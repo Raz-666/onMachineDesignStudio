@@ -31,7 +31,7 @@
 | 8, 1078–1102 | Schreiblast messen und Delayed-Gcode-Funktionalität vollständig erhalten | `P`: `analyse/zeitgeber_inventur.py` indexiert in 20 CFG-Dateien 30 `delayed_gcode`-Sektionen und 62 statische Textreferenzen (`analyse/ZEITGEBER-INVENTAR.tsv`); `_STATE_WATCHER` `macros/01_state.cfg:655,1038`. Tatsächliche SD-/Pi-Last nicht gemessen, Python-Aufrufe nicht im Index. | Lebensdauer und Bedingungen der Timer einzeln prüfen; keine pausierten, entfernten oder zusammengelegten Delayed-Gcodes ohne gesonderte Freigabe. |
 | 9, 1104–1150 | 16 Shutdown-Klassen aus Originalregister, Messen statt Universalerklärung | `P`: `docs/SHUTDOWN_REGISTER.md:23–38` nennt 16 eigene Fallgruppen; lokales `r255` 19/19, `r257` 15/15 + 7/7 Mutationen. Feldlog selbst nicht in diesen Uploads; Registerformulierungen sind keine unabhängige Verifikation. | Siehe Abschnitt 4 unten; Stress-/MCU-Messungen nur mit ausdrücklicher Hardwarefreigabe. |
 | 10, 1151–1180 | Encoder-LCD und Web als alternative Oberflächen mit gemeinsamen Kernfunktionen | `P/G`: LCD `menus/lcd_menues.cfg`; Web-Komponente `web/r2_menu.py:105,277–292`; `r218` 23/25 (stale Fallback/Banner). `docs/LCD_MENU_PORTABILITY.md` macht weitgehende Kompatibilitätsaussagen, die nicht durch echte Displays belegt wurden. | Pfad-/Aktioneninventar und vergleichbare UI-Zustände prüfen; pro Hardware als konfigurationsabhängig/unerprobt kennzeichnen. |
-| 11, 1182–1206 | Optionaler fehlertoleranter Sound/LED, Probe schützen | `P`: `M300` direktes `SET_PIN` `macros/02_sounds.cfg:23`; LED und Quiet `macros/03_leds.cfg:218,316`; `r257` statisch/simuliert. | Ohne Beeper, LED, Plugin und verschiedene MCU-Konfigurationen separat testen; kein geräteübergreifendes No-op versprechen. |
+| 11, 1182–1206 | Optionaler fehlertoleranter Sound, Probe schützen | `P`: `M300` direktes `SET_PIN` `macros/02_sounds.cfg:23`; Sonden-Schutz; `r257` statisch/simuliert. | Ohne Beeper, Plugin und verschiedene MCU-Konfigurationen separat testen; kein geräteübergreifendes No-op versprechen. |
 | 12, 1208–1265 | Maschinenmodell/Bounds, Düsen, Dual-Z, Sensoren und Wipe unterscheiden | `P`: `_bed_limits:5373`, `_nozzle_diameter:5453`, `_gen_nozzle:5487`; Konfigurations-/Geräteabdeckung nicht bewiesen. `MASTER-TODO` E4 ist Nutzerentscheidung, kein Parameter ändern. | Mechanik, Probe, Bett, Generator und Park einzeln modellieren und validieren; konkrete reale Konfiguration nur nach Freigabe testen. |
 | 13, 1267–1278 | Kalibrierungsleiter über LCD/Web, passende Hardware, Profilbindung | `P`: exemplarische Kalibriermakros `macros/12_maintenance.cfg:97,355,375,517,1126`; Sensorloser Shaper `MASTER-TODO` E2. Vollständige Zuordnung zu Original-PDF und Web/Hardware offen. | Kalibrierungsschritt × Vorbedingungen × Ergebnis/Profil × LCD/Web × Teststatus inventarisieren. |
 | 14, 1280–1310 | Bestehende Generatorfamilien, reproduzierbare Einstellungen, Queue, Druckpriorität | `P`: konkrete `make_*`-Funktionen `tools/r2_postproc.py:6026–17432`, `_GEN_OUT_SET` `macros/17_generator.cfg:51`. Bild-/Output-/Fehlerverträge nicht vollständig abgenommen. | Liste je Tool inkl. Datenfluss und Queue-/Registrierungsweg; reale Ressourcen messen. Gesperrte Texturarbeit nicht beginnen. |
@@ -65,7 +65,7 @@ Die Bezeichnungen unten sind knapp aus `docs/SHUTDOWN_REGISTER.md:23–38` über
 | 5 | zweiter Preview-Push pro Auswahl | 120-s-Dedupe; Makrotest R242 |
 | 6 | parallele Lithophane-Jobs/Swap | Queue/RAM-Gate; Makrotest R133b/R223 |
 | 7 | SD-Liste und wiederholte große Scripts | Timeout/Backoff; Makrotest R246c |
-| 8 | redundante LED-Kettenschreibvorgänge | Zustands-Frühausstieg; Makrotest R246d |
+| 8 | redundante Zustands-Schreibvorgänge | Zustands-Frühausstieg; Makrotest R246d |
 | 9 | redundante Metadaten-Rewrites beim Scan | Signatur/Kurzschluss; `r81`, Makrotest R215 |
 | 10 | RAM-Spiegel nach Klipper-Neustart | Spiegel-Nachfüllen; `r142_field_coverage.py` |
 | 11 | Pause/Filamentwechsel neben Bildjob | RAM-Gate; Makrotest R223 |
@@ -73,7 +73,7 @@ Die Bezeichnungen unten sind knapp aus `docs/SHUTDOWN_REGISTER.md:23–38` über
 | 13 | Full-Bed-Mesh zusammen mit Hostlast | adaptives Mesh/KAMP; Makrotest R70 |
 | 14 | Bootstillstand durch ungültigen Makronamen | Namensprüfung; Makrotest R253 |
 | 15 | Bootstillstand durch ungültiges `rename_existing` | Alias M99110; `r166`, `r255` |
-| 16 | Probeabfahrt bei LED-/Serial-Aktivität | `_LED_QUIET`; `r257` und Makrotest R257 |
+| 16 | Probeabfahrt bei Serial-Aktivität | Sonden-Schutz; `r257` und Makrotest R257 |
 
 Aktuell separat nachgelaufen: `analyse/testprotokolle/r255.log` meldet **19 Checks/0 FAIL**, `r166.log` **21 CFG, 2736 Sektionen, 409 Templates**, beide Exit 0; `r257.log` meldet **15 Checks/0 FAIL, 7/7 Mutationen**. Das sind statische und simulierte Tests, keine Klipper-Konfigurationsladung und keine Druckerprüfung. Der Registersatz „gemeinsame Ursache aller …“ ist wegen begrenzter Ereignisdaten keine belastbare Universalaussage.
 

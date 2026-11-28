@@ -494,7 +494,7 @@ def build_pdf(out_pdf):
             untertitel='Beer-Lambert-Durchlichtoptik im stehenden Einspur-Zickzack, mehrfarbiges Stufen- & Höhenlinien-Relief im Flachdruck sowie rastbare Stempel direkt aus Fotos',
             absaetze=[
                 'Ein 3D-gedrucktes Lithophane übersetzt Graustufen nicht in Farbpigmente, sondern '
-                'in präzise Wandstärken: Gegen ein Fenster, ein Teelicht oder eine LED-Kachel '
+                'in präzise Wandstärken: Gegen ein Fenster, ein Teelicht oder eine Licht-Kachel '
                 'gehalten, lässt dünnes weißes PLA an hellen Bildstellen viel Licht passieren, '
                 'während 3,0 mm starke Schattenpartien das Licht exponentiell dämpfen.',
                 'make_lithophane() vereint unter Tools > Lithophane gleich drei vollwertige '
@@ -669,7 +669,7 @@ def build_pdf(out_pdf):
         st += [BOX(
             'Welche Einstellung für welches Motiv? — 3-Sekunden-Regel am Drehrad',
             [
-                '• <b>Echtes Familien-/Urlaubsfoto fürs Fenster oder LED-Licht:</b> '
+                '• <b>Echtes Familien-/Urlaubsfoto fürs Fenster oder Licht:</b> '
                 '<b>Orient = STANDING</b>, <b>Height = 100..120 mm</b>, <b>Layer = 0,12 mm</b>, '
                 '<b>Levels = 0</b>, <b>Frame = ON</b>, <b>Side stands = ON</b>, <b>Brim = 6x</b>. '
                 'Unbedingt <b>weißes oder naturfarbenes PLA</b> laden (Geschwindigkeit steckt '

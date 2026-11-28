@@ -66,7 +66,7 @@ stable - for a fresh install and as a health check after updates:
 - **hardware wizard (R108)**: every printer-specific value asked in English,
   each one validated + confirmed twice - build volume (bed min/max X/Y, Z
   height), probe offsets, nozzle-clean + part-presentation positions.
-  Result: **`r2_hardware.cfg`** - the SECOND variables file
+CAN split chain). Result: **`r2_hardware.cfg`** - the variables file
   that survives deleting `variables.cfg` (your normal settings). Included
   from printer.cfg by one line the wizard adds for you.
 - **object processing** (moonraker): current state shown + explained, offered
@@ -86,7 +86,10 @@ bash ~/printer_data/config/klipper-e3-r2d2/setup.sh --check    # report only
 `update.sh` (R108) additionally asks whether to KEEP or CHANGE the current
 hardware settings before it restarts anything (default: keep), shows
 the object-processing state with an offer to change it, and runs the same
-verified-backup-first routine.
+verified-backup-first routine. LCD persistence needs
+the `gcode_shell_command` extension (KIAUH installs it; setup.sh adds the
+`[gcode_shell_command R2_PERSIST]` section into r2_hardware.cfg when it is
+present - without it, LCD edits simply hold for the running session).
 
 Every edited config file gets a `.r2bak.<timestamp>` backup first; questions
 without input (non-interactive SSH) always take the safe default. Porting to
@@ -365,7 +368,7 @@ update your slicer start gcode accordingly (copy from ORCA.md/CURA.md).
 2. LCD: "Pre-Print > Material > PLA (load preset)" -> back to "Start Print?" ->
    "> PRINT W/ CHANGES"
 3. Watch: homing -> bed heats (announced!) -> mesh -> hotend heats
-   -> prime line beside the object -> happy sound -> printing
+   -> prime line beside the object -> happy sound -> printing (blue band + nozzle light)
 4. During the print: LCD "Live Tuning" -> outer wall to 70% -> takes effect
    immediately (console shows every change)
 5. Test: "Pause next layer" -> parks away from the object -> RESUME -> returns
@@ -397,6 +400,7 @@ update your slicer start gcode accordingly (copy from ORCA.md/CURA.md).
 | Problem | Solution |
 |---|---|
 | `SAVE_VARIABLE` error on first start | wait 10s after boot (init runs 5s after start) - or run `_INIT_DEFAULTS` in the console once, then RESTART |
+
 | Menu shows nothing new | correct `[display]` section? After RESTART re-open the menu (encoder click) |
 | Live Tuning menu invisible during a print | should not happen anymore (state watcher) - run `SHOW_STATUS` and check "Mode:"; it must say `printing` |
 | Adaptive mesh probes everything | slicer "label objects" on / Cura script active? Since .59 the watcher also REPLAYS the file's object definitions at selection - the mesh before a held file is adaptive even then. Plot/label/bridge files bring their own object polygon |

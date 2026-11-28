@@ -204,7 +204,7 @@ Code:
 - Python-Module, Klipper-Konfigurationen, Makros, LCD-Menüs,
   WebUI-Komponenten, Generatoren und Hilfswerkzeuge inventarisieren.
 - Modulverantwortlichkeiten, globale Zustände und Abhängigkeiten.
-- Dateioperationen, Polling, Timer, Delayed-Gcodes, Webhooks, LEDs,
+- Dateioperationen, Polling, Timer, Delayed-Gcodes, Webhooks,
   Sound, Threads und Hintergrundjobs lokalisieren.
 
 Dokumentation:
@@ -1109,7 +1109,7 @@ Die PDFs und docs/SHUTDOWN_REGISTER.md vollständig lesen.
 Eine untersuchte Root-Cause-Analyse fand unmittelbar vor zwei
 Shutdowns blockierte Klippy-Reactor-Zeiten von ca. 0,65–0,68 Sekunden.
 Zeitgleich traten LCD-Callbacks, Delayed-Gcodes, Webhook-/Status-
-Requests und fehlgeschlagene NeoPixel-Updates auf. Das ist Evidenz
+Requests und fehlgeschlagene Display-Updates auf. Das ist Evidenz
 für diese Ereignisse, nicht automatisch für alle Shutdowns.
 
 Das Shutdown-Register enthält nach bisheriger Auswertung 16
@@ -1120,19 +1120,19 @@ Vorfallklassen. Beispiele:
   während G28.
 - 11 parallele Lithophane-Threads und Swap.
 - wiederholte große SD-Scans.
-- unnötige LED-Schreibvorgänge und Metadaten-Rewrites.
-- NeoPixel-Updates während Probing.
+- unnötige Zustands-Schreibvorgänge und Metadaten-Rewrites.
+- Animations-Updates während Probing.
 - serielle Timeouts/Retransmits.
 - rund 300 Macro-WebUI-Polling-Objekte; Reduktion auf 12 Objekte
   mit 2,5-s-Cache wurde als Verbesserung dokumentiert.
-- _LED_QUIET während Homing/Probing.
+- Quiet-Schaltungen während Homing/Probing.
 
 Genaue 16 Klassen aus dem Originalregister übernehmen, nicht aus
 dieser Kurzliste rekonstruieren.
 
 Untersuchen:
-Makros, Delayed-Gcodes, LCD-Callbacks, Webhooks, WebUI-Polling, LEDs,
-NeoPixel, Sound, Python-Dienste, Scans, Metadaten, Generatoren,
+Makros, Delayed-Gcodes, LCD-Callbacks, Webhooks, WebUI-Polling,
+Display, Sound, Python-Dienste, Scans, Metadaten, Generatoren,
 Kamera/Sensoren/Add-ons, Host-MCU-Verbindung USB/UART/CAN, Live Tuning,
 Pre-Print.
 
@@ -1175,11 +1175,11 @@ Bisher vorgeschlagene Menübereiche:
 Print, Pre-Print, Live Tuning, Generators, Calibration, Maintenance,
 Feedback, System. Das ist Planungsstand, nicht ungeprüft endgültig.
 
-Sound/LED-Feedback ist Teil der Produktidentität, aber optional und
+Sound-Feedback ist Teil der Produktidentität, aber optional und
 fehlertolerant. Es darf Druck und MCU-Stabilität nicht beeinträchtigen.
 
 ======================================================================
-11. SOUND UND LEDS
+11. SOUND
 ======================================================================
 
 Sound:
@@ -1196,13 +1196,6 @@ Treiber (Lautsprecher nicht direkt an GPIO), Pi-Analog-/HDMI-Audio
 soweit Modell/Hardware es unterstützen, WebUI WebAudio, stiller Betrieb.
 Keine pauschale Behauptung gleicher Audioausgänge für alle Pi-Modelle.
 
-LED:
-- klipper-led_effect und [neopixel] optional.
-- SET_LED_STATE muss ohne LEDs sicherer No-op sein.
-- R257 _LED_QUIET unterdrückt nach bisherigem Stand Chain-Updates
-  während Homing/Probing; Implementierung verifizieren.
-- LED-Layouts, Chains, DotStar, EBB/CAN und Varianten inventarisieren.
-- Keine unnötigen Updates oder Last.
 
 ======================================================================
 12. HARDWAREKOMPATIBILITÄT UND MASCHINENMODELL
@@ -1583,7 +1576,7 @@ PHASE B – Vollständige technische Inventur
 3. r2_postproc.py und r2_postproc_next.py vollständig untersuchen.
 4. Parser, Modal State, Feature-, Alias-, APPLY_TYPE-, CUSTOM-,
    Geometry-, Bitmap- und Generatorpfade erfassen.
-5. LCD, WebUI, Queue, File Manager, Notifications, Sound, LEDs,
+5. LCD, WebUI, Queue, File Manager, Notifications, Sound,
    Delayed-Gcodes und Save Variables untersuchen.
 6. Kalibrierung, Pre-Print und Live Tuning prüfen.
 7. Hardware- und Konfigurationsannahmen erfassen.
@@ -1634,7 +1627,7 @@ Der Erstbericht muss enthalten:
 8. Queue-/Datei-/Generatorbericht: Pfade, Jobs, Bilder, Benachrichtigung,
    Sound.
 9. Stabilitätsbericht: Shutdowns, Reactor-Last, Delayed-Gcodes, Polling,
-   LEDs, Sound, I/O, Ressourcen.
+   Display, Sound, I/O, Ressourcen.
 10. Kalibrierung und Live Tuning.
 11. Vollständige Backlog-Disposition mit Quellen.
 12. Zielarchitektur und Verantwortlichkeiten.
@@ -1656,7 +1649,7 @@ Der Erstbericht muss enthalten:
 - Keine nicht erkannte Hardware voraussetzen.
 - Optionale Komponenten müssen deaktivierbar sein.
 - Keine langen/blockierenden Arbeiten im Klippy-Reactor.
-- Druck vor Generatoren, UI, Sound und LEDs priorisieren.
+- Druck vor Generatoren, UI, Sound priorisieren.
 - Hintergrundjobs mit Ressourcenlimits.
 - Kein Job-Erfolg ohne echte, validierte und registrierte Ausgabe.
 - Dateibrowser-/Bildauswahl nicht pro Werkzeug unterschiedlich neu bauen.

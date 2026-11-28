@@ -19,7 +19,7 @@ von Boot bis Druckergebnis. Die Historie der Änderungen steht in README.md.
 
 - [ ] Konsole: `Macro system OK: all 19 modules loaded and current
       (build R2-2026-11-19.3)`
-- [ ] ~10 s nach dem Boot: Boot-Sound + LED-Animation
+- [ ] ~10 s nach dem Boot: Boot-Sound
 - [ ] `SHOW_STATUS` antwortet mit Modus/Material/Overrides
 - [ ] Kein Eintrag fehlt: sonst meldet sich `_CHECK_INSTALL` laut mit
       Dateiname
@@ -69,7 +69,7 @@ bewusst angeschweißt). Je ein Probedruck:
 - [ ] Identische Feature-Blöcke fluten die Konsole NICHT (Echo-Gate)
 - [ ] M204-Stürme bleiben aus (Litho/Frame-Dateien drucken durch, kein
       „Timer too close")
-- [ ] LED-Druckzustand: ruhiges blaues Atmen (4 s Takt), kein Flackern
+- [ ] Druckzustand: ruhiges blaues Atmen (4 s Takt), kein Flackern
 
 ## 7. Gemischte Jobs & weitere Generatoren
 
@@ -160,7 +160,7 @@ bewusst angeschweißt). Je ein Probedruck:
       Bestätigung, nicht Fehler-Beep)
 - [ ] `HOST_CHECK`: Pi-Gesundheitsbericht ohne falsche Warnungen
 - [ ] `HOST_CHECK` **zeigt jetzt auch klippys eigene Last** (R215): die
-      Zeile „Reactor: … stalls … failed LED updates“ — nach dem Update
+      Zeile „Reactor: … stalls“ — nach dem Update
       sollte sie „clean – no stalls“ sagen; stehen dort viele Stalls,
       ist der Host zu beschäftigt für die Homing-Phase
 - [ ] **Druckstart ohne MCU-Shutdown** (R215, der .136l-Kettenfix):
@@ -199,7 +199,7 @@ bewusst angeschweißt). Je ein Probedruck:
       die Täler sind voll ausgeprägt (Innenwand folgt der Prägung,
       Wandabstand bleibt eine Linienbreite); FUZZY unverändert
       (nur die Außenwand zittert, wie bei Orca)
-- [ ] **Systemmenü**: Sound + LED-Farben unter System > LED config;
+- [ ] **Systemmenü**: Sound-Einstellungen unter System > Sound;
       die WebUI zeigt denselben Menübaum wie das LCD (Embed aktuell,
       2480 Sektionen)
 - [ ] **Gen jobs**: Clear Queue hält die Flags, solange der Thread lebt
@@ -533,8 +533,8 @@ Klick → **raus aus dem Menü**, Display „Loading profile“ + Start-Beep,
 nach der Werteflut der Done-Beep + „Loaded: N on“. Automatische Lade-
 Pfade (Dateiauswahl) bleiben leise + eine Konsolenzeile.
 
-**6) Keine LED-/Beep-Bursts mehr im Bewegungsmoment.** Homing, Druck-
-start (M24/Layer 1), PAUSE, Filament leer, RESUME: LED-Wechsel + Beep
+**6) Keine Bursts mehr im Bewegungsmoment.**
+start (M24/Layer 1), PAUSE, Filament leer, RESUME: Beep
 kommen jetzt **1–1,5 s später** (modus-geprüft — ein Cancel dazwischen
 killt sie still). Die Aktion selbst bleibt sofort.
 
@@ -786,13 +786,6 @@ Die 32 Feature-Toggles wanderten aus der Datei-Info in ihre Feature-
 Untermenüs (Pre-Print: Datei-Filter; Live: immer klickbar mit
 „(parked)"). Z-Hop bleibt direkt über den Babysteps.
 
-**6) LED-Fortschrittsbalken PRO Job.** Solange ein Watcher-Job arbeitet
-(Generierung, Textur, Segment-Fix, optimierte Kopie), zeigen die Status-
-LEDs einen grünen Balken für DIESEN Job — der nächste Job startet bei 0
-(ein Gesamt-Queue-Balken würde lügen, sobald während des Laufens Jobs
-dazukommen). Nach Job-Ende stellen sich die Status-LEDs wieder her
-(idle/Printing wie zuvor). Gedrosselt auf ~1 Push/1,2 s, respektiert den
-LED-Hauptschalter und die 0,5-Power-Cap-Regel.
 
 ### Field-Check .136aj
 
@@ -809,8 +802,8 @@ LED-Hauptschalter und die 0,5-Power-Cap-Regel.
       kommen mit Ton
 - [ ] Live > Motion > Velocity > IR-Zeile: „IR fl: 15%" — drehen ändert
       den Ironing-Flow (nicht mehr die Speed)
-- [ ] Einen Generator-Job starten (z. B. Kabelbinder) → LED-Balken
-      füllt sich grün, am Ende stellen sich die Status-LEDs zurück
+- [ ] Einen Generator-Job starten (z. B. Kabelbinder) → der Fortschrittsbalken
+      füllt sich grün, am Ende stellt sich der Status zurück
 - [ ] Gen queue > Stop (2× drücken!) → diesmal REALLY Doppelklick:
       erster Druck „Gen: stop?", zweiter beendet
 - [ ] `Macro system OK: all 19 modules loaded and current
@@ -875,7 +868,7 @@ Lasten, die unser eigener Start-Window erzeugt:
    ab — der Rest kommt aus dem letzten Voll-Snapshot. Gilt jetzt auch für
    LCD-Starts (die R215-Ruhe der Web-Seite armierte nur bei ihren eigenen
    Befehlen).
-3. **LED-Frames.** Die animierten Effekte liefen mit 6 fps = sechs
+3. **Frame-Raten.**
    Neopixel-Transfers pro Sekunde auf einer Leitung, die schon im Leerlauf
    Updates verliert (`Neopixel update did not succeed` — jede_FAILURE wird
    von klippy sofort retried = Reactor-Churn). Dauerlauf-Effekte jetzt
@@ -891,7 +884,6 @@ Leerlauf!) und einmal einen **Pi-Neustart um 09:22**. Bitte prüfen:
 - [ ] USB-Kabel Pi↔Board: kurz, geschirmt, ggf. anderes Kabel + Ferrit
 - [ ] Pi-Stromversorgung: kräftiges 5V-Netzteil; auf dem Pi:
       `vcgencmd get_throttled` (muss `0` sein) und `dmesg | grep -i usb`
-- [ ] LED-Datenleitung: 330-Ω-Widerstand in Reihe, gemeinsame Masse
 - [ ] Beim Drucker war um 09:22 ein Neustart des Pi — war der von Dir
       (Stecker/powercycle) oder kam er von allein? (Von allein = Strom)
 - [ ] Alte Textur-/Mirror-Dateien (V04 hatte 6000 Moves/s!) vor dem Druck
@@ -907,14 +899,13 @@ Leerlauf!) und einmal einen **Pi-Neustart um 09:22**. Bitte prüfen:
       darf dabei offen sein (Temperaturen im Dialog klettern live)
 - [ ] `Macro system OK: all 19 modules loaded and current
       (build R2-2026-11-09.138)`
-- [ ] LED-Atmung im Leerlauf läuft (etwas ruhiger als vorher, 3 fps)
 - [ ] Web-UI-Badge zeigt `.138`
 
 **Alles grün?** Dann ist .138 field-clear. Wenn trotzdem wieder ein
 `Timer too close` kommt: sofort die Konsole + `klippy.log` sichern — dann
 ist die Seriell-/Strom-Schicht der nächste Verdächtige (Checkliste oben).
 
-## 28. Die .139-Neuerungen (R243 — der LED-Ready-Crash)
+## 28. Die .139-Neuerungen (R243 — der Ready-Crash)
 
 **Feldlog .138:** Nach dem Einspielen wurde der Drucker **nie wieder
 bereit** — jede Klippy-Runde starb beim Aufwachen mit
@@ -923,7 +914,7 @@ bereit** — jede Klippy-Runde starb beim Aufwachen mit
 Internal error during ready callback: division by zero
 ```
 
-**Ursache (Traceback Zeile 111–123):** Die LED-Bibliothek baut jeden
+**Ursache (Traceback Zeile 111–123):** Die Bibliothek baut jeden
 Cylon-Sweep als `frames = int(Dauer × frame_rate)` Frames und
 interpoliert sie mit `pct = frame / (frames − 1)` — die **einzige**
 solche Division in der ganzen Bibliothek. Die R242-Diät senkte die
@@ -953,7 +944,7 @@ cycle"), das sich selbst heilt, sobald Klippy wieder bereit ist.
 ### Field-Check .139
 
 - [ ] Nach dem Flash: Drucker wird **bereit** (kein
-      `division by zero`, LEDs zeigen die Idle-Atmung)
+      `division by zero`, der Zustand zeigt die Idle-Atmung)
 - [ ] Boot-Pushes des Daemons landen wieder (Konsole: `sd_tree`/`gen_files`
       nur einmalig, dann Ruhe — kein 5-s-Retry mehr)
 - [ ] `Macro system OK: all 19 modules loaded and current
@@ -1042,7 +1033,7 @@ dem Teil. (.140s Auto-Recovery hat den Drucker nach 100 s zurückgebracht —
 erste produktive Rettung, Snapshot liegt in `crash_archive/`.)
 
 **Ursache (zwei Schichten):**
-1. **Falsche Reihenfolge:** `PRINT_END` lief Stats → LED → Melodie →
+1. **Falsche Reihenfolge:** `PRINT_END` lief Stats → Melodie →
    Lüfter → Heater → Cleanup — und parkte den Kopf **zuletzt**. Die Düse
    saß die ganze End-Choreografie über auf dem fertigen Teil.
 2. **Der Stall-Treiber im selben Fenster:** `_OPT_END_CAPTURE` lief als
@@ -1058,7 +1049,7 @@ erste produktive Rettung, Snapshot liegt in `crash_archive/`.)
    nichts verkeilen" bleibt erhalten)
 3. **Präsentationsfahrt: Z+15 mm, Kopf zur Seite** — die Düse verlässt
    das Teil als erstes
-4. Stats → Opt-Capture (SD-Schreibvorgänge) → LED → **Melodie** →
+4. Stats → Opt-Capture (SD-Schreibvorgänge) → **Melodie** →
    Lüfter/Heater → Motoren aus (verzögert) → Mesh-Persistenz
 
 Ab Schritt 3 ist die Move-Queue leer — jeder spätere Reactor-Stall
@@ -1111,8 +1102,6 @@ Menüs lesen `printer['gcode_macro _SDM'].…` statt
   der die Navigation festsetzte) — die WebUI bekommt dafür den
   **`crash`-Knopf** neben `klippy.log`: neuester mcu-Snapshot als .txt
   per Klick (Endpoint `/server/r2_menu/crashreport`).
-- **Ambient-LED-Rahmen** um die WebUI-Seite: zeigt ungefähr die
-  LED-Stimmung des Druckers als sanften Leuchtrahmen — bewusst
   verzögert aus dem Status-Poll, NICHT synchron.
 - **Laden sichtbar:** Der SD-Index-Scan meldet sich einmal pro
   Baum-Änderung: „SD index ready: N entries in X.Xs".
@@ -1178,7 +1167,6 @@ produktive Rettung).
       „(last page)" erscheint live
 - [ ] crash_archive erscheint NICHT mehr im LCD-Browser; WebUI-Knopf
       `crash` lädt den neuesten Snapshot als .txt
-- [ ] LED-Rahmen der WebUI folgt grob dem Drucker (Druck = blauer
       Puls, Heizung = orange, fertig = grün, Alarm = rot)
 - [ ] Ausgewählte Datei drucken → Druck startet ohne `Timer too close`
       (der Startklick schreibt keinen Baum mehr auf Disk)

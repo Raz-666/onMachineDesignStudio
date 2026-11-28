@@ -157,6 +157,7 @@ r2_choice() {   # r2_choice "prompt" default "opt1" "opt2" ... -> R2_VALUE=index
     done
 }
 
+
 # ---- backup + verify (ALWAYS the first step of setup AND update) ----------------------
 r2_backup_one() {   # r2_backup_one <file> <backupdir> -> 0 ok / 1 FATAL (verified!)
     local f="$1" dir="$2" b=""
@@ -190,7 +191,7 @@ r2_backup_candidates() {   # backs up everything this run could possibly touch
     local f
     for f in "$(r2_printercfg)" "$(r2_moonraker)" \
              "${R2_CFG_DIR}/KAMP_Settings.cfg" "$(r2_hwfile)" \
-; do
+             "${R2_PKG_DIR}/macros/01_state.cfg"; do
         r2_backup_one "${f}" "${dir}" || rc=1
     done
     [ -f /etc/systemd/system/r2-postproc.service ] && { r2_backup_one /etc/systemd/system/r2-postproc.service "${dir}" || rc=1; }
@@ -430,8 +431,8 @@ r2_hw_read() {
 
 r2_hw_needs_literal_fix() {   # 0 = the profile has a value Klipper cannot parse
     # R282 (field boot halt): Klipper runs ast.literal_eval on every
-    # variable_* value of a gcode_macro. A bare word (e.g. 'variable_foo:
-    # neopixel') is a Name node -> 'not a valid literal', Klipper REFUSES
+    # variable_* value of a gcode_macro. A bare word ('variable_bed_min_x:
+    # 0') is a Name node -> 'not a valid literal', Klipper REFUSES
     # TO BOOT. Heuristic tripwire for the update keep path (the setup sim
     # runs the exact ast parser as the authority): a value is fine when it
     # starts quoted, looks like a number, or is a True/False/None/collection
@@ -463,7 +464,7 @@ r2_hw_needs_literal_fix() {   # 0 = the profile has a value Klipper cannot parse
 
 r2_hw_quote() {   # variable value -> a value Klipper can BOOT: plain numbers
                   # raw, everything else a quoted Python string. R282 (field
-                  # boot halt): the wizard wrote 'variable_led_type: neopixel'
+                  # boot halt): the wizard wrote a bare 'variable_bed_min_x: 0'
                   # BARE - Klipper runs ast.literal_eval on every variable_*
                   # value of a gcode_macro and REFUSED TO START ('not a valid
                   # literal: <ast.Name object>'). r2_hw_read strips quotes on
@@ -489,7 +490,7 @@ r2_hw_write() {   # regenerates r2_hardware.cfg from R2_HW (keeping unknown keys
         echo "# (build volume, probe offset, clean/present positions)."
         echo "# It deliberately does NOT live in variables.cfg - resetting your print"
         echo "# settings (deleting variables.cfg) can never lose these. Edit here, via"
-        echo "# setup.sh / update.sh."
+        echo "# setup.sh / update.sh, or from the LCD."
         echo "# ====================================================================================="
         echo "[gcode_macro _R2_CONFIG]"
         echo "description: R2 hardware profile (bed limits + positions) - macros AND watcher read this"
@@ -502,34 +503,22 @@ r2_hw_write() {   # regenerates r2_hardware.cfg from R2_HW (keeping unknown keys
         for kk in "${!R2_HW[@]}"; do
             case "${kk}" in
                 bed_min_x|bed_max_x|bed_min_y|bed_max_y|bed_max_z|probe_x|probe_y|\
-                present_x|present_y|wipe_x|wipe_y) ;;
                 *) printf 'variable_%s: %s\n' "${kk}" "$(r2_hw_quote "${R2_HW[${kk}]}")" ;;
             esac
         done
         echo "gcode:"
         echo "    # config carrier only - never runs"
         echo ""
-        # the LCD persister - ONLY when the shell-command extension exists AND
-        # is a VALID Python module. gcode_shell_command (KIAUH) runs the
-        # 'command:' value as a SHELL STRING (subprocess.Popen, shell=True) -
-        # so 'bash <path>' is the correct form, NOT a Python expression. If the
-        # module file itself is corrupted/foreign (invalid Python), Klipper
-        # refuses to boot with 'invalid syntax (gcode_shell_command.py, line N)'
-        # - in that case we write NO sections at all, so the module is never
-        # imported and Klipper boots cleanly (the LCD-persist/audio feature
-        # simply stays off until the module is fixed/installed).
-        _gsc="${R2_KLIPPER_DIR:-${HOME}/klipper}/klippy/extras/gcode_shell_command.py"
-        if [ -f "${_gsc}" ] && python3 -c "compile(open('${_gsc}').read(),'gcode_shell_command.py','exec')" 2>/dev/null; then
-            # R286 L1: host audio playback for the klinke/hdmi audio source
-            echo "# R286 L1: real 8-bit audio playback on the Pi (klinke/hdmi source):"
-            echo "[gcode_shell_command R2_AUDIO_PLAY]"
-            echo "command: bash ${R2_PKG_DIR}/tools/r2_audio_play.sh"
+        # the LCD persister - ONLY when the shell-command extension exists
+        if [ -f "${R2_KLIPPER_DIR:-${HOME}/klipper}/klippy/extras/gcode_shell_command.py" ]; then
+            echo "# LCD edits persist through this helper:"
+            echo "[gcode_shell_command R2_PERSIST]"
+            echo "command: bash ${R2_PKG_DIR}/tools/r2_persist.sh"
             echo "timeout: 10."
             echo "verbose: False"
         else
-            echo "# (audio needs a VALID gcode_shell_command module:"
-            echo "#  ${_gsc} is missing or not valid Python - section NOT written so"
-            echo "#  Klipper boots cleanly. Install/fix the module (KIAUH) to enable.)"
+            echo "# (LCD persistence needs the gcode_shell_command extension - not installed;"
+            echo "#  LCD edits then apply to the running session only. KIAUH installs it.)"
         fi
     } > "${tmp}"
     [ -f "${hw}" ] && cp "${hw}" "${hw}.r2bak"
@@ -606,87 +595,6 @@ R2MIG_PY
     esac
     r2_mode_maybe_reset
     return 1
-}
-
-# ---- LED layout ------------------------------------------------------------------------
-r2_hw_survey() {
-    echo
-    echo "--- general hardware survey (what this printer has) --------------------------------"
-    if [ "${R2_CHECK}" = "1" ]; then
-        echo "[i] (check mode) would print the hardware survey"
-        return 0
-    fi
-    local pc hw
-    pc="$(r2_printercfg)"
-    hw="$(r2_hwfile)"
-    r2_hw_read 2>/dev/null || true
-    local row
-
-    echo "  component            status on this printer"
-    printf '  %-22s %s\n' "----------------------" "----------------------"
-
-    # --- probe: a real probe section in printer.cfg?
-    if grep -qE '^\[(probe|bltouch|micro_probe|eulid|klicky)[[:space:]]' "${pc}" 2>/dev/null; then
-        row="$(grep -E '^\[(probe|bltouch|micro_probe|eulid|klicky)[[:space:]]' "${pc}" 2>/dev/null | head -1)"
-        printf '  %-22s %s\n' "probe" "present - ${row#\[}"
-    elif [ "${R2_HW[probe_type]:-}" != "4" ] && [ -n "${R2_HW[probe_type]:-}" ]; then
-        printf '  %-22s %s\n' "probe" "profile: ${R2_HW[probe_type]} (add the [probe] section in printer.cfg by hand)"
-    else
-        printf '  %-22s %s\n' "probe" "none - manual paper leveling"
-    fi
-
-    # --- sound: M300 macro present?
-    if grep -qE '^\[gcode_macro (M300|_R2_SOUND|R2_SOUND)[[:space:]]' "${pc}" 2>/dev/null \
-       || grep -qE '^\[gcode_macro (M300|_R2_SOUND|R2_SOUND)[[:space:]]' "${R2_CFG_DIR}/../macros/02_sounds.cfg" 2>/dev/null; then
-        printf '  %-22s %s\n' "sound" "macro present (beep/8-bit WAV)"
-    else
-        printf '  %-22s %s\n' "sound" "no M300 macro found"
-    fi
-
-    # --- filament runout
-    if grep -qE '^\[filament_switch|^[ ]*use_filament_sensor[[:space:]]*:[[:space:]]*1' "${pc}" 2>/dev/null; then
-        printf '  %-22s %s\n' "filament runout" "sensor enabled"
-    else
-        printf '  %-22s %s\n' "filament runout" "not enabled"
-    fi
-
-    # --- live retraction
-    if grep -qE '^\[[[:space:]]*retract_[a-z_]*[[:space:]]' "${pc}" 2>/dev/null; then
-        printf '  %-22s %s\n' "live retraction" "[retract_*] present"
-    else
-        printf '  %-22s %s\n' "live retraction" "not configured"
-    fi
-
-    # --- gantry / dual-motor axis
-    local gx gy
-    gx="$(grep -cE '^stepper_x[0-9]' "${pc}" 2>/dev/null || true)"
-    gy="$(grep -cE '^stepper_y[0-9]' "${pc}" 2>/dev/null || true)"
-    if [ "${gx}" -ge 2 ] || [ "${gy}" -ge 2 ]; then
-        printf '  %-22s %s\n' "gantry" "dual-motor axis (X:${gx} Y:${gy})"
-    else
-        printf '  %-22s %s\n' "gantry" "single motor per axis"
-    fi
-
-    # --- shaper (input shaping)
-    if grep -qE '^\[stepper_[xyzab][0-9]*\].*\binput_shaping_[a-z]+_freq' "${pc}" 2>/dev/null \
-       || grep -qE '^\[resonance_tester|^[ ]*shaper_[a-z]+_freq' "${pc}" 2>/dev/null; then
-        printf '  %-22s %s\n' "shaper" "input shaping configured"
-    else
-        printf '  %-22s %s\n' "shaper" "not configured (PID/shaper recalibration is hardware-dependent)"
-    fi
-
-    # --- LCD
-    if grep -qE '^\[lcd_display|^[ ]*lcd_[a-z]+:' "${pc}" 2>/dev/null; then
-        printf '  %-22s %s\n' "LCD" "display configured"
-    else
-        printf '  %-22s %s\n' "LCD" "no LCD section found"
-    fi
-
-    echo
-    echo "    [i] These are the hardware-dependent parts the system's known limits"
-    echo "        refer to (probe / LED / sound / runout / live-retraction / gantry /"
-    echo "        shaper / LCD). The hardware wizard below edits build volume / probe"
-    echo "        / positions; the LED wizard edits the LED layout - both run next."
 }
 
 # ---- hardware wizard --------------------------------------------------------------------

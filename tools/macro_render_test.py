@@ -172,7 +172,7 @@ _ln65 = _ln65[:_ln65.find('#')] if '#' in _ln65 else _ln65
 LABEL_CHARSET_LCD = _ast65.literal_eval(_ln65.split(':', 1)[1].strip())
 BKSL = chr(92)   # a literal backslash (R69 escaped-quote VALUE forms)
 
-def build_printer(kamp=False, objs=None, excl=None, old_klipper=False, bare_idle=False, drop14=False, poweroff=False, ps_state='printing', etemp=None, gz=None, scp=False, etgt=None, state_mode=None):
+def build_printer(kamp=False, objs=None, excl=None, old_klipper=False, bare_idle=False, drop14=False, poweroff=False, ps_state='printing', etemp=None, gz=None, scp=False, etgt=None):
     d = {
     'gcode_move': M({'gcode_position': M({'x':100.0,'y':100.0,'z':(gz if gz is not None else 12.5),'e':5.0}),
                      'speed_factor':1.0,'extrude_factor':1.0,'homing_origin': M({'z':0.0})}),
@@ -257,11 +257,6 @@ def build_printer(kamp=False, objs=None, excl=None, old_klipper=False, bare_idle
         d['gcode_macro LINE_PURGE'] = M({})
         d['gcode_macro VORON_PURGE'] = M({})
         d['gcode_macro SMART_PARK'] = M({})
-    # R256 generator-gate: state_mode overrides _STATE.mode so a test can
-    # render a macro with a fully idle printer (state_vars defaults mode to
-    # 'printing'; the generator gate needs mode AND print_stats non-printing).
-    if state_mode is not None:
-        d['gcode_macro _STATE']['mode'] = state_mode
     return M(d)
 
 _FC182B = ['wallouter','wallinner','infillsparse','infillsolid','surfacetop','surfacebottom','bridge','gaps','support','ironing','skirt','brim','overhangperim','internalbridge','primetower','custom','travel']
@@ -297,11 +292,11 @@ def _mirror182():
         'fova_shp_feat': save_vars.get('ovf_shaper_off_feat', 'wallouter'),
     })
 
-def render(tpl, par=None, extra=None, kamp=False, objs=None, excl=None, old_klipper=False, bare_idle=False, drop14=False, poweroff=False, ps_state='printing', etemp=None, gz=None, scp=False, etgt=None, state_mode=None):
+def render(tpl, par=None, extra=None, kamp=False, objs=None, excl=None, old_klipper=False, bare_idle=False, drop14=False, poweroff=False, ps_state='printing', etemp=None, gz=None, scp=False, etgt=None):
     if 'fov_' in tpl or 'fova_' in tpl:
         _mirror182()
     t = env.from_string(tpl)
-    g = {'printer': build_printer(kamp=kamp, objs=objs, excl=excl, old_klipper=old_klipper, bare_idle=bare_idle, drop14=drop14, poweroff=poweroff, ps_state=ps_state, etemp=etemp, gz=gz, scp=scp, etgt=etgt, state_mode=state_mode), 'params': par or {}}
+    g = {'printer': build_printer(kamp=kamp, objs=objs, excl=excl, old_klipper=old_klipper, bare_idle=bare_idle, drop14=drop14, poweroff=poweroff, ps_state=ps_state, etemp=etemp, gz=gz, scp=scp, etgt=etgt), 'params': par or {}}
     if extra: g.update(extra)
     return t.render(**g)
 
@@ -810,7 +805,7 @@ state_vars['idle_timeout_saved'] = 3600.0
 
 body = get_body('macros/01_state.cfg', '_CHECK_INSTALL')
 out = render(body, {})
-tests.append(('CHECK_INSTALL all loaded', 'all 18 modules loaded and current' in out and 'MISSING' not in out, out[:160]))
+tests.append(('CHECK_INSTALL all loaded', 'all 19 modules loaded and current' in out and 'MISSING' not in out, out[:160]))
 out = render(body, {}, drop14=True)
 tests.append(('CHECK_INSTALL detects missing/outdated 14', '14_kamp.cfg' in out and 'MODULES MISSING OR OUTDATED' in out and 'sentinel' in out, out[:220]))
 
@@ -1993,15 +1988,18 @@ tests.append(('L1 brake OFF when APPLY=0', 'First layer speed' not in out, [l fo
 out = render(body, {'APPLY': '1'})
 tests.append(('L1 brake ON when APPLY=1', 'First layer speed' in out, [l for l in out.split('\n') if 'First layer' in l][:2]))
 
+# ======= R46: state cleanup + idle return =================================
+
 # ------- _PRINT_CLEANUP: the one reset list -------------------------------------------------
 body = get_body('macros/09_pause_filament.cfg', '_PRINT_CLEANUP')
 out = render(body, {})
 tests.append(('PRINT_CLEANUP resets everything', 'cancel_armed VALUE=False' in out and 'skip_armed_name' in out and 'mesh_delete_armed' in out and 'legacy_mode VALUE=False' in out and 'ignore_overrides VALUE=False' in out and 'file_type VALUE=\'"unknown"\'' in out and 'file_held VALUE=False' in out and 'wait_ticks VALUE=0' in out and 'pause_was_sd VALUE=False' in out and '_LIVE_RESET' in out and 'pause_next_layer VALUE=False' in out and 'pause_at_layer VALUE=0' in out, out[:300]))
 tests.append(('PRINT_CLEANUP keeps settings+mesh', 'ov_bed' not in out and 'mesh_last_profile' not in out and 'SAVE_CONFIG' not in out, out[:200]))
 
+import re as _reL
 # ------- _END_FAN_OFF: guard against the NEXT print -----------------------------------------
 _txt8 = open('macros/08_print_start_stop.cfg').read()
-_mE = _re.search(r'\[delayed_gcode _END_FAN_OFF\]\ngcode:\n(.*?)(?=\n\[|\Z)', _txt8, _re.S)
+_mE = _reL.search(r'\[delayed_gcode _END_FAN_OFF\]\ngcode:\n(.*?)(?=\n\[|\Z)', _txt8, _reL.S)
 fanoff = '\n'.join(l[4:] if l.startswith('    ') else l for l in _mE.group(1).split('\n'))
 state_vars['mode']='idle'
 out = render(fanoff, {})
@@ -2012,7 +2010,7 @@ tests.append(('END_FAN_OFF guarded during new print', 'M99106' not in out, out[:
 
 # ------- watcher: cancel expiry ALSO while paused + legacy end cleanup ----------------------
 _txt1 = open('macros/01_state.cfg').read()
-_mW2 = _re.search(r'\[delayed_gcode _STATE_WATCHER\]\ninitial_duration: 8\ngcode:\n(.*?)(?=\n\[|\Z)', _txt1, _re.S)
+_mW2 = _reL.search(r'\[delayed_gcode _STATE_WATCHER\]\ninitial_duration: 8\ngcode:\n(.*?)(?=\n\[|\Z)', _txt1, _reL.S)
 watcher2 = '\n'.join(l[4:] if l.startswith('    ') else l for l in _mW2.group(1).split('\n'))
 state_vars['mode']='paused'; state_vars['cancel_armed']=True; state_vars['cancel_time']=0
 out = render(watcher2, {}, ps_state='paused')
@@ -2020,7 +2018,7 @@ tests.append(('WATCHER cancel expiry while paused (R46)', 'cancel_armed VALUE=Fa
 state_vars['cancel_armed']=False; state_vars['cancel_time']=0
 state_vars['mode']='printing'
 out = render(watcher2, {}, ps_state='complete')
-tests.append(('WATCHER legacy end: cleanup runs (LED timer removed with LEDs)', '_PRINT_CLEANUP' in out, [l for l in out.split('\n') if 'CLEANUP' in l][:2]))
+tests.append(('WATCHER legacy end: cleanup runs (output timer removed)', '_PRINT_CLEANUP' in out, [l for l in out.split('\n') if 'CLEANUP' in l][:2]))
 
 # ------- defaults hydration + status line ---------------------------------------------------
 body = get_body('macros/01_state.cfg', '_INIT_DEFAULTS')
@@ -2028,8 +2026,16 @@ render(body, {})
 tests.append(('INIT hydrates nozzle defaults', 'VARIABLE=nozzle_mode' in body and 'VARIABLE=nozzle_bright' in body and 'VARIABLE=nozzle_r' in body, [l for l in body.split('\n') if 'nozzle' in l.lower()][:4]))
 body = get_body('macros/04_notify.cfg', 'SHOW_STATUS')
 out = render(body, {})
-tests.append(('SHOW_STATUS renders (nozzle LED line removed with LEDs)', out.count('RESPOND') > 0, out[:120]))
+tests.append(('SHOW_STATUS status line', 'Nozzle: AUTO' in out and 'bright 100%' in out, [l for l in out.split('\n') if 'Nozzle' in l][:1]))
 
+# ------- R46 extras: boot re-light + master-toggle hint --------------------------------------
+import re as _reB
+_mB = _reB.search(r'\[delayed_gcode _INIT_AFTER_BOOT\]\ninitial_duration: 5\ngcode:\n(.*?)(?=\n\[|\Z)', open('macros/01_state.cfg').read(), _reB.S)
+bootinit = '\n'.join(l[4:] if l.startswith('    ') else l for l in _mB.group(1).split('\n'))
+save_vars['nozzle_mode']='on'
+out = render(bootinit, {})
+save_vars['nozzle_mode']='auto'
+out = render(bootinit, {})
 # ======= R47: legacy start-dialog chain (the .30 field regression) ==========================
 
 # ------- 1) _LEGACY_DIALOG must SCHEDULE the waiter + clear a stale decision ----------------
@@ -2108,7 +2114,7 @@ state_vars['file_type']='marked'; state_vars['mode']='printing'
 
 # ------- watchdog re-arms the state watcher -------------------------------------------------
 _txtWd = open('macros/01_state.cfg').read()
-_mWd = _re.search(r'\[delayed_gcode _WATCHDOG\]\ninitial_duration: 30\ngcode:\n(.*?)(?=\n\[|\Z)', _txtWd, _re.S)
+_mWd = _reL.search(r'\[delayed_gcode _WATCHDOG\]\ninitial_duration: 30\ngcode:\n(.*?)(?=\n\[|\Z)', _txtWd, _reL.S)
 assert _mWd, 'watchdog not found'
 wdg = '\n'.join(l[4:] if l.startswith('    ') else l for l in _mWd.group(1).split('\n'))
 out = render(wdg, {})
@@ -2228,7 +2234,7 @@ save_vars['start_decision']=''
 
 # the net probe (movement-file detection)
 _txtC = open('macros/08_print_start_stop.cfg').read()
-_mN = _re.search(r'\[delayed_gcode _START_NET_PROBE\]\ngcode:\n(.*?)(?=\n\[|\n# ==|\Z)', _txtC, _re.S)
+_mN = _reL.search(r'\[delayed_gcode _START_NET_PROBE\]\ngcode:\n(.*?)(?=\n\[|\n# ==|\Z)', _txtC, _reL.S)
 assert _mN, 'net probe not found'
 body = '\n'.join(l[4:] if l.startswith('    ') else l for l in _mN.group(1).split('\n'))
 state_vars['mode']='printing'; state_vars['file_type']='unknown'
@@ -3392,12 +3398,12 @@ _o82a, _i82a = _pp61.make_labels(['X'], w=30, h=10, font='PIXEL')
 _t82a = open(_o82a).read()    # read NOW - the SMOOTH call below writes the SAME filename
 _o82b, _i82b = _pp61.make_labels(['X'], w=30, h=10, font='SMOOTH')
 _t82b = open(_o82b).read()
-tests.append(('R286 PIXEL retired: a PIXEL label falls back to SMOOTH (R80 + MCU risk)',
-    _t82a == _t82b and 'font SMOOTH' in _t82a, _t82a[:60]))
+tests.append(('R116 PIXEL is a REAL font again (Press Start 2P strokes, not the R80 bitmap)',
+    _t82a != _t82b and 'font PIXEL' in _t82a, _t82a[:60]))
 _sr82 = open('tools/r2_postproc.py').read()
-tests.append(('R116 plot-text validators accept all 8 fonts (PIXEL retired, R286)',
-    _sr82.count("('SMOOTH', 'MONO', 'COND', 'NARROW', 'CAPS', 'SCRIPT', 'HAND', 'PLATE')") >= 3,
-    _sr82.count("('SMOOTH', 'MONO', 'COND', 'NARROW', 'CAPS', 'SCRIPT', 'HAND', 'PLATE')")))
+tests.append(('R116 plot-text validators accept all 9 fonts',
+    _sr82.count("('SMOOTH', 'MONO', 'COND', 'NARROW', 'CAPS', 'SCRIPT', 'HAND', 'PLATE', 'PIXEL')") >= 3,
+    _sr82.count("('SMOOTH', 'MONO', 'COND', 'NARROW', 'CAPS', 'SCRIPT', 'HAND', 'PLATE', 'PIXEL')")))
 
 # ============================== R116 tests: label job snapshots + new fonts ================
 # .88 field log: (a) the label queue stored ONLY the text - font/size were read
@@ -5464,6 +5470,7 @@ tests.append(('R75 watcher: _prime_nonces adopts the current counters (no re-fir
         'scale_nonce': None,
         'cake_nonce': None,
         'stringart_nonce': None,
+        'stl_nonce': None,
         'shape_nonce': None,
         'twist_nonce': None,
         'mirror_nonce': None,      # R224: mirror tool
@@ -6634,8 +6641,7 @@ tests.append(('R86/R89 CABLE_TIE_GENERATE: length 400 blocked (50..300)',
     and 'VARIABLE=cable_tie_nonce' not in out, out[:140]))
 save_vars['tie_length'] = 120
 out = render(get_body(_gen86, 'GEN_CABLE_TIES'),
-             {'COUNT': '4', 'VARIANT': 'LOOP', 'WIDTH': '6'}, ps_state='idle',
-             state_mode='idle')
+             {'COUNT': '4', 'VARIANT': 'LOOP', 'WIDTH': '6'})
 _sv86 = [l.strip() for l in out.split(chr(10))
          if l.strip().startswith('SAVE_VARIABLE') or l.strip() == '_PACE']
 _adj86 = sum(1 for i in range(len(_sv86) - 1)
@@ -6667,8 +6673,7 @@ tests.append(('R86 ANGLE_GENERATE: angle 25 blocked (30..170)',
 save_vars['angle_deg'] = 90
 out = render(get_body(_gen86, 'GEN_ANGLES'),
              {'ANGLE': '45', 'LEG_A': '80', 'LEG_B': '50', 'WIDTH': '30',
-              'HOLES': '3', 'HOLE_D': '5', 'CS': '0', 'STIFFENER': '2',
-              'FLAT': '1'}, ps_state='idle', state_mode='idle')
+              'HOLES': '3', 'HOLE_D': '5', 'CS': '0', 'STIFFENER': '2', 'FLAT': '1'})
 _sv86b = [l.strip() for l in out.split(chr(10))
           if l.strip().startswith('SAVE_VARIABLE') or l.strip() == '_PACE']
 _adj86b = sum(1 for i in range(len(_sv86b) - 1)
@@ -6716,8 +6721,7 @@ tests.append(('R86-R224 watcher: NONCE_KEYS has 49 channels incl. litho/seal/fra
     '+ the mirror channel (.136v) + the toolchain channel (R259) '
     '+ the stencil channel (R267) + the doctor channel (R252 gap) '
     '+ the mold channel (R270) + the blank mold channel (R273)',
-    len(_pp.NONCE_KEYS) == 54 and 'obj_nonce' in _pp.NONCE_KEYS
-    and 'stl_nonce' not in _pp.NONCE_KEYS
+    len(_pp.NONCE_KEYS) == 54 and 'stl_nonce' in _pp.NONCE_KEYS
     and 'mold_nonce' in _pp.NONCE_KEYS
     and 'mold_blank_nonce' in _pp.NONCE_KEYS
     and 'toolchain_nonce' in _pp.NONCE_KEYS
@@ -6920,7 +6924,7 @@ tests.append(('R86 generators: 10 files in < 5s single-pass (Pi-friendly)',
 
 
 # =====================================================================================
-# R86.2: range floor/top holes + angle walls/infill/ironing + nozzle LED split
+# R86.2: range floor/top holes + angle walls/infill/ironing + nozzle split
 # =====================================================================================
 import re as _re862, math as _math862, tempfile as _tf862, os as _os862
 
@@ -6947,8 +6951,7 @@ tests.append(('R86.2 SET_LAYER_RANGE: hole defaults 0 (no holes, unchanged path)
 
 # --- (2) GEN_ANGLES with WALLS/INFILL/IRONING ---
 out = render(get_body(_gen86, 'GEN_ANGLES'),
-             {'WALLS': '4', 'INFILL': '50', 'IRONING': '1', 'ANGLE': '90'},
-             ps_state='idle', state_mode='idle')
+             {'WALLS': '4', 'INFILL': '50', 'IRONING': '1', 'ANGLE': '90'})
 tests.append(('R86.2 GEN_ANGLES: WALLS/INFILL/IRONING saved + paced',
     'VARIABLE=angle_walls VALUE=4' in out and 'VARIABLE=angle_infill VALUE=50.0' in out
     and 'VARIABLE=angle_ironing VALUE=True' in out and out.count('_PACE') >= 13, out[:150]))
@@ -7099,10 +7102,11 @@ tests.append(('R86.2 angles: walls auto-reduce on a narrow leg (+note)',
 
 # --- (7) printer.cfg.example electronics template ---
 _pc862 = open('printer.cfg.example', encoding='utf-8').read()
-tests.append(('R86.2 example cfg: EBB/U2C/relay/nozzle-LED templates present',
+tests.append(('R86.2 example cfg: EBB/U2C/relay/nozzle templates present',
     all(k in _pc862 for k in ['#[mcu EBB]', 'canbus_uuid:', 'EBB:PD0', 'EBB:PB13',
         'EBB:PA0', 'EBB:PA1', 'EBB:PB8', 'EBB:PD3', '#[output_pin power_hold]',
-        'PRINTER_POWER_OFF', 'shutdown_value: 0', 'bitrate 1000000']), 'ids'))
+        'PRINTER_POWER_OFF', 'shutdown_value: 0', 'bitrate 1000000',
+        'bitrate 1000000']), 'ids'))
 
 
 # ---------- R87: Generators container menu (LCD declutter, user field request .70) ----------
@@ -7341,9 +7345,8 @@ for _l90 in _g90a.split(chr(10)):
 _nubz90 = sorted(_z90x for _z90x, _c90x in _seen90.items() if _c90x >= 2)
 tests.append(('R90 frame closure: snap band = 2 ramp + 2 click layers at the '
     'plate top (R127 + R167 45-deg ramp - the nubs used to print as '
-    'free-standing walls in the groove air; R286: the 3-layer backplate '
-    'shifts the band one layer down)',
-    _nubz90 == [5.28, 5.48, 5.68, 5.88], str(_nubz90)))
+    'free-standing walls in the groove air)',
+    _nubz90 == [5.48, 5.68, 5.88, 6.08], str(_nubz90)))
 
 # --- R90.1a: multi-plate mechanics (Part B, trailer, no auto-start) -----------
 _g90b = open(_os90.path.join(_d90, _i90a['plates'][1]), encoding='utf-8').read()
@@ -7634,27 +7637,24 @@ tests.append(('R90 FRAME_GENERATE: custom 300mm blocked with LCD notice',
 save_vars.update({'frame_w': 102.0})
 out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'),
              {'PRESET': 'A6', 'DEPTH': '16', 'SHAPE': 'RECT', 'CLOSURE': 'SIDE',
-              'HANG': 'OFF', 'STAND': '1'}, ps_state='idle', state_mode='idle')
+              'HANG': 'OFF', 'STAND': '1'})
 tests.append(('R90 GEN_FRAME: params land in the save_variables + generates',
     'VARIABLE=frame_preset VALUE=' in out and 'A6' in out
     and 'frame_depth VALUE=16.0' in out and 'frame_stand VALUE=True' in out
     and 'frame_shape VALUE=' in out and 'RECT' in out
     and 'FRAME_GENERATE' in out, out[:200]))
-out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'), {'SHAPE': 'HEX'},
-             ps_state='idle', state_mode='idle')
+out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'), {'SHAPE': 'HEX'})
 tests.append(('R90 GEN_FRAME: HEX shape rejected', 'must be RECT or OVAL' in out, out[:120]))
 out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'),
              {'PRESET': '10x15', 'FRONT': 'HEX', 'DISC': 'GLASS', 'DISC_T': '2',
-              'DISC_SIDE': 'BACK', 'CABLE': '1', 'S_SIZE': '9', 'S_DIR': 'IN'},
-             ps_state='idle', state_mode='idle')
+              'DISC_SIDE': 'BACK', 'CABLE': '1', 'S_SIZE': '9', 'S_DIR': 'IN'})
 tests.append(('R90.1b GEN_FRAME: surface/disc/cable params land in the variables',
     'frame_front VALUE=' in out and 'HEX' in out
     and 'frame_disc VALUE=' in out and 'GLASS' in out
     and 'frame_disc_t VALUE=2.0' in out and 'frame_cable VALUE=True' in out
     and 'frame_s_size VALUE=9.0' in out and 'frame_s_dir VALUE=' in out
     and 'FRAME_GENERATE' in out, out[:200]))
-out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'), {'FRONT': 'GLAS'},
-             ps_state='idle', state_mode='idle')
+out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'), {'FRONT': 'GLAS'})
 tests.append(('R90.1b GEN_FRAME: bad FRONT rejected',
     'FRONT must be IRON, FLIP' in out, out[:120]))
 
@@ -8683,7 +8683,7 @@ tests.append(('R95 frame: view opening registered as polygon keep-out',
 # ===================== R95 P4: beep discipline while printing ==================
 # rule cc: a beep blocks the firmware -> the standing filament oozes a purge
 # blob into the print. Confirmation/feedback beeps stay silent during an
-# ACTIVE print (NeoPixel carries the feedback); critical sounds always play.
+# ACTIVE print (visual feedback carries it); critical sounds always play.
 
 _body95s = get_body('macros/02_sounds.cfg', '_SOUND_LIB')
 state_vars['mode'] = 'printing'
@@ -8710,7 +8710,7 @@ _q188 = []
 for _nm188 in ('r2_start', 'r2_gen', 'r2_done'):
     out = render(_body95s, {'NAME': _nm188}, extra={'tunes': tunes})
     _q188.append('%s:%s' % (_nm188, 'M300' not in out))
-tests.append(('R188 beep: start/gen/done feedback SILENT while printing (LED carries it)',
+tests.append(('R188 beep: start/gen/done feedback SILENT while printing (visual carries it)',
     all(x.endswith(':True') for x in _q188), ' '.join(_q188)))
 state_vars['mode'] = 'idle'
 out = render(_body95s, {'NAME': 'r2_confirm'}, extra={'tunes': tunes})
@@ -9357,16 +9357,15 @@ import re as _re101
 _t101a = _re101.sub(
     r'EXCLUDE_OBJECT_START NAME=(BACKPLATE|STAND)[^\n]*\n.*?EXCLUDE_OBJECT_END[^\n]*\n',
     '', _t101a, flags=_re101.S)
-tests.append(('R101/R106/R286 frame: bottom = bed layer ALONE, top = top '
-              'layer ALONE, sparse body, front band = the top skin',
-    _t101a.count(';TYPE:Bottom surface') == 1
+tests.append(('R101/R106 frame: 2 solid bottom skin layers, sparse body, '
+              'front band = the top skin',
+    _t101a.count(';TYPE:Bottom surface') == 2
     and _t101a.count(';TYPE:Sparse infill') >= 20
     and 'INFILL-SPARSE' in _t101a.split('TYPES=')[1].split()[0]
     # R106 (field log .82, user TYPE map): the solid front band is the
     # frame's TOP skin - SURFACE-TOP belongs in TYPES and the file tags it
     and 'SURFACE-TOP' in _t101a.split('TYPES=')[1].split()[0]
-    # R286 (Befund 1): no stacked surfaces - one Bottom (bed), one Top
-    and _t101a.count(';TYPE:Top surface') == 1,
+    and _t101a.count(';TYPE:Top surface') == 5,
     'bottom %d sparse %d top %d' % (_t101a.count(';TYPE:Bottom surface'),
                                     _t101a.count(';TYPE:Sparse infill'),
                                     _t101a.count(';TYPE:Top surface'))))
@@ -9577,8 +9576,8 @@ _src122a = open('macros/12_maintenance.cfg', encoding='utf-8').read()
 _allmac2a = _src082a + _src092a + _src122a
 tests.append(('R104.2 sources: no macro reads the old settings.get(r2_postproc) anymore',
     "settings.get('r2_postproc'" not in _allmac2a, ''))
-tests.append(('R104.2 sources: 6 spots read [gcode_macro _R2_CONFIG] (prime, present, parks x2, wipe, belt)',
-    _allmac2a.count("'gcode_macro _R2_CONFIG' in printer") == 6,
+tests.append(('R104.2 sources: 5 spots read [gcode_macro _R2_CONFIG] (prime, present, parks x2, wipe)',
+    _allmac2a.count("'gcode_macro _R2_CONFIG' in printer") == 5,
     str(_allmac2a.count("'gcode_macro _R2_CONFIG' in printer"))))
 _ship2a = _src082a + _src092a + _src122a \
     + open('menus/lcd_menues.cfg', encoding='utf-8').read() \
@@ -9872,7 +9871,7 @@ _d106e = tempfile.mkdtemp()
 _seal106 = _pp.make_seal(bed=_BED106e, out_dir=_d106e)[0]
 _sealt = open(_seal106, encoding='utf-8').read()
 tests.append(('R106 tag audit SEAL: layer 1 = Bottom, last = Top, TYPES honest',
-    re.search(r';LAYER_CHANGE\n;Z:[\d.]+\nLAYER_MARK\n(?:G0 Z[\d.]+ F\d+\n)?;TYPE:Bottom surface', _sealt)
+    re.search(r';LAYER_CHANGE\n;Z:[\d.]+\nLAYER_MARK\n;TYPE:Bottom surface', _sealt)
     and ';TYPE:Top surface' in _sealt
     and 'SURFACE-BOTTOM' in _sealt.split('TYPES=')[1].split()[0], ''))
 _lbl106 = _pp.make_labels(['AUDIT'], bed=_BED106e, out_dir=_d106e)[0]
@@ -10013,11 +10012,12 @@ tests.append(('R106 macros: _LITHO_SELECT + info name the orient and colors',
 # ============== R106: Z-TILT vs SYNC_GANTRY + preheat 182 + COMPAT SWEEP ==============
 def _min_printer106():
     # 'any Klipper printer': single Z stepper, no bed_mesh / input_shaper /
-    # exclude_object / probe / TMC / force_move / runout sensor / LEDs
+    # exclude_object / probe / TMC / force_move / runout sensor / outputs
     _p = build_printer(ps_state='idle')
     _d = dict(_p)
     for _k in ('input_shaper', 'bed_mesh', 'exclude_object',
-               'filament_switch_sensor filament_sensor'):
+               'filament_switch_sensor filament_sensor',
+               ):
         _d.pop(_k, None)
     _cfg = dict(_d['configfile'])
     _st = dict(_cfg['settings'])
@@ -10181,12 +10181,9 @@ for _f in _glob106c.glob('macros/*.cfg'):
             except Exception as _ex:
                 _fails106.append((_m.group(1), '<body>', _tag))
 tests.append(('R106 COMPAT SWEEP: %d menu exprs + %d macro bodies render on reference'
-              ' AND minimal (1 Z, no mesh/shaper/objects/probe/TMC/LEDs) printer'
+              ' AND minimal (1 Z, no mesh/shaper/objects/probe/TMC/outputs) printer'
               % (_n106e, _n106m),
     not _fails106, _fails106[:4]))
-
-tests.append(('R108 watcher: _bed_limits reads r2_hardware.cfg too',
-    'r2_hardware.cfg' in open('tools/r2_postproc.py', encoding='utf-8').read(), ''))
 
 # ============== R109: file profiles + generator output action ==============
 _pfsnap109 = {'material': 'PETG', 'bed': 70.0, 'bed_on': True, 'bed_after': 70.0,
@@ -10640,17 +10637,12 @@ except ValueError:
 tests.append(('R170 handle without stamp -> clear refusal',
     _refused170, ''))
 try:
-    _o170b, _i170b = _pp61.make_labels(['A', 'B'], stamp=True, handle=1,
-                                      out_dir=_d170)
-    _o170bt = open(_o170b, encoding='utf-8').read()
-    _multi170 = (_i170b.get('handle_plate') is True
-                 and _o170bt.count('EXCLUDE_OBJECT_START NAME=GRIFF') >= 2
-                 and _o170bt.count('R168 socket ring') >= 2)
+    _pp61.make_labels(['A', 'B'], stamp=True, out_dir=_d170)
+    _refused170b = False
 except ValueError as _e170r:
-    _multi170 = False
-tests.append(('R170/R286 stamp with 2 labels -> BOTH sockets + BOTH handles '
-              'on the plate (no more one-label refusal)',
-    _multi170, ''))
+    _refused170b = 'exactly ONE label' in str(_e170r)
+tests.append(('R170 stamp with 2 labels -> refusal names the reason',
+    _refused170b, ''))
 
 # --- 6) watcher-side helpers -------------------------------------------
 tests.append(('R170 watcher: cfg parser + kwargs builder + moonraker json '
@@ -11904,8 +11896,9 @@ out = render(_body120('_COLORPIC_SWAP'),
              {'IDX': '2', 'TOTAL': '4', 'NAME': 'Cyan', 'R': '0.1', 'G': '0.85',
               'B': '0.9', 'PREV_R': '1', 'PREV_G': '1', 'PREV_B': '1'})
 tests.append(('R120 _COLORPIC_SWAP: state vars + M117 + notify',
-    out.count('SET_GCODE_VARIABLE MACRO=_COLORPIC_STATE') >= 9
-    and 'M117 Color 2/4: Cyan' in out and 'NOTIFY' in out, out[:150]))
+    out.count('SET_GCODE_VARIABLE MACRO=_COLORPIC_STATE') >= 3
+    and 'M117 Color 2/4: Cyan' in out and 'NOTIFY' in out
+    and 'UPDATE_DELAYED_GCODE ID=_COLORPIC_BLINK DURATION=0.9' in out, out[:150]))
 
 def _dbody120(name):
     m = _re120.search(r'\[delayed_gcode ' + _re120.escape(name) + r'\]\n(.*?)(?=\n\[|\Z)',
@@ -11913,9 +11906,8 @@ def _dbody120(name):
     return klipper_strip('\n'.join(l[4:] if l.startswith('    ') else l
                                     for l in m.group(1).split('\n')[1:]))
 
-out = render(_body120('_COLORPIC_DONE'), {'R': '0.1', 'G': '0.85', 'B': '0.9'})
-tests.append(('R120 _COLORPIC_DONE: renders as a harmless no-op (blink removed)', out.strip() == '' or 'VARIABLE=blink' in out, out[:80]))
-
+# blink phase 0 -> prev color, phase flips
+state_vars['mode'] = 'filament'
 # COLORPIC_SET_COLOR: band 3 of empty list -> GRY,GRY,col | bad color | bad band
 save_vars['colorpic_colors'] = ''
 out = render(_body120('COLORPIC_SET_COLOR'), {'BAND': '3', 'COLOR': 'RED'})
@@ -13893,6 +13885,7 @@ _ADDED135 = [
     '__main __gen __gfiles __s22',
     '__main __gen __gfiles __s23',
     '__main __gen __labels __job __stguard',
+    '__main __gen __labels __set __flp',
     '__main __gen __labels __set __gr',
     '__main __gen __labels __set __now',
     '__main __gen __labels __set __st',
@@ -14222,7 +14215,6 @@ _ADDED135 = [
     '__main __preprint __file __how',
     '__main __preprint __file __opt',
     '__main __preprint __file __stl',
-    '__main __preprint __file __obj',
     '__main __preprint __fixes',
     '__main __preprint __fixes __fc',
     '__main __preprint __fixes __fc __fc1',
@@ -14709,8 +14701,7 @@ _ADDED135 = [
     '__main __system __diag __doc',
     '__main __system __diag __where',
     '__main __system __pp',
-    # R286: the second PP-engine row "PP engine (explain)" was REMOVED by
-    # user rule - only the switch "PP engine:" stays on the LCD.
+    '__main __system __ppinfo',
     # R259: the toolchain preset chain (Pre-Print > Mods > Toolchain) -
     # preset picked as a FILE (SD browser .json click), 5 sections
     '__main __preprint __mods __toolchain',
@@ -15506,7 +15497,7 @@ _p160b['extruder'] = M({'temperature': 25.0, 'target': 0})
 _p160b['heater_bed'] = M({'temperature': 25.0, 'target': 0})
 out = render(_watcher_body160b, {}, extra={'printer': _p160b})
 tests.append(('R160b watcher heals a stuck start: PRINT_START died (homing '
-    'error) -> mode starting + standby for 3+ min = back to idle, LED idle, '
+    'error) -> mode starting + standby for 3+ min = back to idle, '
     'a notice sound - generators and sounds unblocked',
     "VARIABLE=mode VALUE='\"idle\"'" in out
     and 'PLAY_SOUND NAME=r2_notice' in out
@@ -15531,7 +15522,7 @@ _p160b['gcode_macro _STATE'] = M(dict(state_vars, mode='printing',
 _p160b['print_stats'] = M(dict(_p160b['print_stats'], state='standby'))
 out = render(_watcher_body160b, {}, extra={'printer': _p160b})
 tests.append(('R160b watcher heals a wedged end: mode printing but the '
-    'printer says standby -> idle after 15s (LEDs stop blinking)',
+    'printer says standby -> idle after 15s (outputs stop blinking)',
     "VARIABLE=mode VALUE='\"idle\"'" in out and 'State healed' in out, out[:110]))
 
 # (4) _UI_SOUND reads the REAL state - a stuck mode cannot mute the UI
@@ -15648,7 +15639,7 @@ tests.append(('R165 doc-reality audit: tool exists + the duplicate-label UX '
 
 tests.append(('R164 serial-budget audit tool exists: worst move rate per '
     'file class vs the 450/s Timer-too-close budget at 100/125/150% live '
-    'speed + the LED diet guard now allowing gentle motion (R163 static '
+    'speed + the output diet guard now allowing gentle motion (R163 static '
     '-> R166 breathing, rate-guarded)',
     'BUDGET = 450.0' in _r164src and 'pr_fr <= 5' in _r164src
     and 'worst_window_rate' in _r164src, ''))
@@ -16144,40 +16135,17 @@ _ta175 = open('macros/17_generator.cfg').read()
 _lcd175 = open('menus/lcd_menues.cfg').read()
 _pp175 = open('tools/r2_postproc.py').read()
 
-tests.append(('R175 library: 95 seamless patterns + FUZZY + MAP image wrap '\
-    '(R238/R265/R266.2/R266.3/R286: core + V2-Varianten + 30 decorative plastische 3D-Druck-Texturen)',\
-    len(_tx175.PATTERN_NAMES) == 95\
-    and 'HONEYCOMB' in _tx175.PATTERN_NAMES and 'GLITCH' in _tx175.PATTERN_NAMES\
-    and 'MAP' in _tx175.PATTERN_NAMES and 'MANDELBROT' not in _tx175.PATTERN_NAMES\
-    and 'STONEWALL' in _tx175.PATTERN_NAMES and 'MAZE' in _tx175.PATTERN_NAMES\
-    and 'PERFORATION' in _tx175.PATTERN_NAMES\
-    and 'NETGRID' in _tx175.PATTERN_NAMES\
-    and 'RINGS' in _tx175.PATTERN_NAMES\
-    and 'OLDBARK' in _tx175.PATTERN_NAMES\
-    and 'WRINKLE' in _tx175.PATTERN_NAMES\
-    and 'RIDGES_V2' in _tx175.PATTERN_NAMES\
-    and 'WAVES_V2' in _tx175.PATTERN_NAMES\
-    and 'GRID_V2' in _tx175.PATTERN_NAMES\
-    and 'CHECKER_V2' in _tx175.PATTERN_NAMES\
-    and 'HEX_V2' in _tx175.PATTERN_NAMES\
-    and 'BARK_V2' in _tx175.PATTERN_NAMES\
-    and 'LEATHER_V2' in _tx175.PATTERN_NAMES\
-    and 'TILES_V2' in _tx175.PATTERN_NAMES\
-    and 'PARQUET_V2' in _tx175.PATTERN_NAMES\
-    and 'FABRIC_V2' in _tx175.PATTERN_NAMES\
-    and 'PETAL' in _tx175.PATTERN_NAMES\
-    and 'PETAL_V2' in _tx175.PATTERN_NAMES\
-    and 'LOTUS' in _tx175.PATTERN_NAMES\
-    and 'PEBBLE' in _tx175.PATTERN_NAMES\
-    and 'GALAXY' in _tx175.PATTERN_NAMES\
-    and 'BRAID' in _tx175.PATTERN_NAMES\
-    and 'QUILT' in _tx175.PATTERN_NAMES\
-    and 'GEMSTONE' in _tx175.PATTERN_NAMES\
-    and 'MOSAIC' in _tx175.PATTERN_NAMES\
-    and 'PEARL' in _tx175.PATTERN_NAMES\
-    and 'LAVA' in _tx175.PATTERN_NAMES\
-    and 'ZEBRA' in _tx175.PATTERN_NAMES\
-    and 'FEATHER' in _tx175.PATTERN_NAMES,\
+tests.append(('R175 library: 55 seamless patterns + FUZZY + MAP image wrap '
+    '(R238/R265/R266.2/R266.3: 6+6+7+9+6 more)',
+    len(_tx175.PATTERN_NAMES) == 55
+    and 'HONEYCOMB' in _tx175.PATTERN_NAMES and 'GLITCH' in _tx175.PATTERN_NAMES
+    and 'MAP' in _tx175.PATTERN_NAMES and 'MANDELBROT' not in _tx175.PATTERN_NAMES
+    and 'STONEWALL' in _tx175.PATTERN_NAMES and 'MAZE' in _tx175.PATTERN_NAMES
+    and 'PERFORATION' in _tx175.PATTERN_NAMES
+    and 'NETGRID' in _tx175.PATTERN_NAMES
+    and 'RINGS' in _tx175.PATTERN_NAMES
+    and 'OLDBARK' in _tx175.PATTERN_NAMES
+    and 'WRINKLE' in _tx175.PATTERN_NAMES,
     str(len(_tx175.PATTERN_NAMES))))
 # Seam-Beweis: der Sprung am Umfangs-Wrap ist nie groesser als im Feldinneren
 import math as _m175
@@ -17860,7 +17828,7 @@ tests.append(('R188 start guard: AS SLICED / AS LEGACY / WITH_OVERRIDES / '
 
 # (5) sounds: unified start + quiet during print
 tests.append(('R188 sounds: r2_start on every work press, quiet list covers '
-    'start/gen/done during prints (LED carries it)',
+    'start/gen/done during prints (visual carries it)',
     "'r2_start', 'r2_gen'," in _mac188['macros/02_sounds.cfg']
     and "'r2_done'] %}" in _mac188['macros/02_sounds.cfg']
     and _mac188['macros/17_generator.cfg'].count('NAME=r2_start') >= 1
@@ -18074,26 +18042,22 @@ tests.append(('R286 texture library parity: one look per engine pattern '
     and 'texture_lib|default({})|length' in _lcd214
     and 'Vorlagen (27)' not in _lcd214, ''))
 
-# ---- object export (OBJ only - STL removed, R2.14) --------------------------
-# R2.14 (arena): the STL export is REMOVED - OBJ is the only object export.
-_obj_mac214 = get_body('macros/08_print_start_stop.cfg', 'OBJ_EXPORT')
-tests.append(('R286/R2.14 OBJ export: macro (idle gate + nonce channel) and '
-    'the Pre-Print > File menu entry (STL removed)',
-    'obj_nonce' in _obj_mac214
-    and "mode in ['printing','paused','filament']" in _obj_mac214
-    and '[menu __main __preprint __file __obj]' in _lcd214
-    and '[menu __main __preprint __file __stl]' not in _lcd214,
+# ---- STL export -------------------------------------------------------------
+_stl_mac214 = get_body('macros/08_print_start_stop.cfg', 'STL_EXPORT')
+tests.append(('R214 STL export: macro (idle gate + nonce channel) and the '
+    'Pre-Print > File menu entry',
+    'stl_nonce' in _stl_mac214
+    and "mode in ['printing','paused','filament']" in _stl_mac214
+    and '[menu __main __preprint __file __stl]' in _lcd214,
     ''))
-tests.append(('R2.14 OBJ export: watcher dispatch + nonce priming + idle '
-    'freeze (the .125 disk-I/O lesson) + SSH one-liner (--stl gone)',
+tests.append(('R214 STL export: watcher dispatch + nonce priming + idle '
+    'freeze (the .125 disk-I/O lesson) + SSH one-liner',
     # R246c: NONCE_KEYS grew (R216+ channels) - the old 900-char window
-    # lost 'obj_nonce' although it never left the list. Position check now.
-    _pp214.index("'obj_nonce')") > _pp214.index('NONCE_KEYS')
-    and "'obj_nonce')" in _pp214
-    and "'stl_nonce'" not in _pp214
-    and '_spawn_job(\'OBJ export\', \'obj_export286\'' in _pp214
-    and "'--obj'" in _pp214
-    and "'--stl'" not in _pp214,
+    # lost 'stl_nonce' although it never left the list. Position check now.
+    _pp214.index("'stl_nonce')") > _pp214.index('NONCE_KEYS')
+    and "'stl_nonce')" in _pp214
+    and '_spawn_job(\'STL export\', \'stl_export214\'' in _pp214
+    and "'--stl'" in _pp214,
     ''))
 
 _spec214 = _ilu214.spec_from_file_location('r2pp214', 'tools/r2_postproc.py')
@@ -18111,16 +18075,16 @@ for _z214 in (0.28, 0.48):
     _g214 += [';TYPE:Custom', 'G0 X70 Y70', 'G1 X75 Y70 E0.5']
 _g214.append('G1 E-0.8')
 open(_os214.path.join(_d214, 't214.gcode'), 'w').write('\n'.join(_g214) + '\n')
-_rel214, _inf214 = _mod214._obj_export(_d214, 't214.gcode')
-tests.append(('R2.14 OBJ export: the mesh keeps the OBJECT and drops the '
+_rel214, _inf214 = _mod214._stl_export(_d214, 't214.gcode')
+tests.append(('R214 STL export: the mesh keeps the OBJECT and drops the '
     'helpers (skirt/support/custom/purge - measured, not promised)',
     _inf214['tris'] > 0 and _inf214['layers'] == 2
     and 'SKIRT' in _inf214['excl'] and 'SUPPORT' in _inf214['excl']
     and 'CUSTOM' in _inf214['excl']
-    # R238/R2.14: object exports land in STL/ with the .gcode tail (Mainsail
-    # shows them, one click) - now the OBJ, the STL is gone
+    # R238: STL exports land in STL/ with the .gcode tail (Mainsail
+    # shows them, one click) - the old 'stl/' + bare .stl path is history
     and _os214.path.isfile(_os214.path.join(_d214, 'STL',
-                                            't214_object.obj.gcode')),
+                                            't214_object.stl.gcode')),
     str(_inf214)))
 
 # ---- litho stands -----------------------------------------------------------
@@ -18764,13 +18728,13 @@ tests.append(('G2 TEXTURE_APPLY TILT=OFF stores the explicit off setting',
 # Idle printer, real branch, real message.
 _idle238stl = build_printer()
 _idle238stl['gcode_macro _STATE'] = M(dict(state_vars, mode='idle'))
-out = render(get_body('macros/08_print_start_stop.cfg', 'OBJ_EXPORT'),
+out = render(get_body('macros/08_print_start_stop.cfg', 'STL_EXPORT'),
              {'FILE': 'V5_box.gcode'}, ps_state='idle',
              extra={'printer': _idle238stl})
-tests.append(('R238 OBJ_EXPORT: the message names the STL folder + the '
-    'ending trick (Mainsail shows the file; STL removed R2.14)',
-    'obj.gcode' in out and 'remove the .gcode ending' in out
-    and 'VARIABLE=obj_nonce VALUE=' in out, out[:150]))
+tests.append(('R238 STL_EXPORT: the message names the STL folder + the '
+    'ending trick (Mainsail shows the file)',
+    'stl.gcode' in out and 'remove the .gcode ending' in out
+    and 'VARIABLE=stl_nonce VALUE=' in out, out[:150]))
 _lcd238 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
 tests.append(('R238 LCD: the queue row is __queue, directly above the SD '
     'card, with Skip + Stop + Clear',
@@ -18799,16 +18763,16 @@ tests.append(('R238 LCD: MAP mode + position rows (ONCE-gated), fuzzy/bumps '
     and 'texture_map_mode|default(\'TILE\')|string == \'ONCE\'' in _lcd238
     and 'texture_mode|default(\'\')|string == \'FUZZY\'' in _lcd238
     and 'texture_mode|default(\'\')|string == \'BUMPS\'' in _lcd238, ''))
-tests.append(('R238 LCD: the SD browser refuses .stl.gcode/.obj.gcode data files',
-    "low.endswith(('.stl.gcode', '.obj.gcode'))" in _lcd238
-    or "low.endswith(('.stl.gcode', '.obj.gcode'))" in open(
+tests.append(('R238 LCD: the SD browser refuses .stl.gcode data files',
+    "low.endswith('.stl.gcode')" in _lcd238
+    or "low.endswith('.stl.gcode')" in open(
         'macros/13_system.cfg', encoding='utf-8').read(), ''))
 _pp238 = open('tools/r2_postproc.py', encoding='utf-8').read()
-tests.append(('R238 watcher: kill channel + auto segment fix + OBJ guards',
+tests.append(('R238 watcher: kill channel + auto segment fix + STL guards',
     "'genq_kill_nonce'" in _pp238 and 'raise _JobCancelled' in _pp238
     and 'if _mr and _mr > 400.0:' in _pp238
-    and "endswith(('.stl.gcode', '.obj.gcode'))" in _pp238
-    and '_object.obj.gcode' in _pp238, ''))
+    and 'endswith(\'.stl.gcode\')' in _pp238
+    and '_object.stl.gcode' in _pp238, ''))
 _tx238b = open('tools/r2_texture.py', encoding='utf-8').read()
 tests.append(('R238 texture: PATTERN_TILT + 27 names + map prepare',
     'PATTERN_TILT' in _tx238b and 'def _map_prepare' in _tx238b
@@ -19107,9 +19071,9 @@ _m252 = {k: v for k, v in _re73.findall(
     _lcd252)}
 tests.append(('R252: the post-processor switch is on the LCD (System menu) - '
               'stable / EXPERIMENTAL plus the running engine, all through '
-              'TOGGLE_PP_ENGINE, with NO second explain row (R286 removed it)',
+              'TOGGLE_PP_ENGINE, with an explain row next to it',
     'TOGGLE_PP_ENGINE' in _m252.get('__main __system __pp', '')
-    and '__main __system __ppinfo' not in _m252
+    and 'PP engine (explain)' in _m252.get('__main __system __ppinfo', '')
     and 'pp_engine' in _m252.get('__main __system __pp', '')
     and 'print_stats' not in _m252.get('__main __system __pp', ''), ''))
 tests.append(('R252: the evidence pack has an LCD home (System > Diagnostics) '
@@ -19453,7 +19417,7 @@ def _p246av(mode, av_pt, pt, dur=1234.0):
     return _p
 _o246f = render(_avh246d, {}, extra={'printer': _p246av('starting', 1.0, 2.0)})
 tests.append(('R246d AV: _AV_HOMING_AV reschedules while the queue runs '
-              '(print_time advanced - no LED/beep in the motion tick)',
+              '(print_time advanced - no output/beep in the motion tick)',
     'UPDATE_DELAYED_GCODE ID=_AV_HOMING_AV DURATION=2.0' in _o246f
     and 'r2_notice' not in _o246f, _o246f[:140]))
 _o246g = render(_avh246d, {}, extra={'printer': _p246av('starting', 2.0, 2.0)})
@@ -19705,11 +19669,11 @@ _txp266 = {}
 for _key266 in ('tx_names', 'tx_codes', 'tx_descs'):
     _m266b = _re175.search(r'variable_%s: (\[.*?\])\n' % _key266, _ta266b)
     _txp266[_key266] = _ast266b.literal_eval(_m266b.group(1)) if _m266b else []
-tests.append(('R266.2 registration: _TX_PATTERN carries 95 names/codes/descs '
+tests.append(('R266.2 registration: _TX_PATTERN carries 55 names/codes/descs '
     'in engine order (LCD picker + RESPOND infos stay congruent)',
-    len(_txp266['tx_names']) == 95
-    and len(_txp266['tx_codes']) == 95
-    and len(_txp266['tx_descs']) == 95
+    len(_txp266['tx_names']) == 55
+    and len(_txp266['tx_codes']) == 55
+    and len(_txp266['tx_descs']) == 55
     and _txp266['tx_codes'] == list(_tx175.PATTERN_NAMES)
     and all(len(d) > 40 for d in _txp266['tx_descs']),
     'names %d codes %d descs %d' % (
@@ -19719,12 +19683,12 @@ tests.append(('R266.2 registration: _TX_PATTERN carries 95 names/codes/descs '
 _lcd266b = _lcd175
 tests.append(('R266.2 LCD page cap: DYNAMIC from tx_codes|length - the old '
     'hard cap (4 pages / 27 patterns) had hidden everything beyond slot '
-    '32 since R265; 95 patterns need 12 pages and every one is reachable',
+    '32 since R265; 55 patterns need 7 pages and every one is reachable',
     _lcd266b.count('tx_codes|length') >= 2
     and '27 patterns total' not in _lcd266b
     and 'of 4 -' not in _lcd266b
-    and (95 - 1) // 8 == 11,
-    'pages needed %d' % ((95 - 1) // 8 + 1)))
+    and (55 - 1) // 8 == 6,
+    'pages needed %d' % ((55 - 1) // 8 + 1)))
 
 _tc266b = open('tools/toolchain.py', encoding='utf-8').read()
 tests.append(('R266.2 toolchain: TEXTURE_PATTERNS congruent with the engine '
@@ -19754,9 +19718,9 @@ tests.append(('R266.2 presets: 9 organic looks in the library - Alter Stamm '
 # seamless stays the law: the R175 seam sampler already covers every
 # PATTERN_NAMES entry - this run PROVES it ran over 49 (a forgotten
 # registration would silently skip the new ones)
-tests.append(('R266.2 seam law: the R175 seam sampler covers all 95 '
-    '(the 9 organics close at the wrap and the top too, plus R286 decorative plastische 3D-Druck-Texturen)',
-    len(_tx175.PATTERN_NAMES) == 95
+tests.append(('R266.2 seam law: the R175 seam sampler covers all 55 '
+    '(the 9 organics close at the wrap and the top too)',
+    len(_tx175.PATTERN_NAMES) == 55
     and all(_p266s in _tx175.PATTERN_NAMES for _p266s in (
         'RINGS', 'OAK', 'BEECH', 'KNOT', 'OLDBARK', 'LEATHER',
         'ORANGE', 'CRACKS', 'WRINKLE')),

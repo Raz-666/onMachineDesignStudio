@@ -31,11 +31,11 @@ Output-Pfade/Notifier: `_gen_out` `:22237`, `_meta_finalize` `:22258`, `_moonrak
 
 **Hinweis zum gemischten Testlauf:** `r217_gen_matrix.py` wurde für die allgemeine Generator-Kompatibilität gestartet und nach Entdeckung, dass er auch G5-Shape-Testfälle enthält, gestoppt. Sein gepufferter Log ist leer; es ist nicht feststellbar, ob der Prozess diese Fälle bereits erreichte. Es liegt **kein verwertbares Ergebnis** und keine G5-Freigabe vor. Produktdateien wurden dabei nicht geändert.
 
-## 3. LCD, Web, Sound und LED
+## 3. LCD, Web, Sound
 
 - `menus/lcd_menues.cfg` definiert das Menü, `tools/menu_json_export.py` exportiert den Baum; `web/r2_menu.py:105–194,266–476` bietet Tree/Live/Refresh usw.; `web/index.html` rendert und bedient. `r218` **23/25**, zwei Fehlschläge: Embedded-Fallback 2423 vs. Export 2295, Versionsbadge `.142c` statt Stand V1. Das ist ein konkreter Fallback-/Doku-Mismatch, nicht der Nachweis, dass der reguläre Webbaum immer ausfällt. LCD-/Web-Aktionsgleichheit, Auth und Fehlerzustände sind nicht komplett durchgespielt.
 - `M300` emittiert `SET_PIN PIN=beeper ... CYCLE_TIME` ohne Hardwareguard (`macros/02_sounds.cfg:23–32`). `sound_on` wird in `_SOUND_LIB` berücksichtigt, standardmäßig True (`:81–93`); direkter `M300` bleibt ein eigener Pfad. 20 benannte Tunes stehen in `variable_tunes` und der Liste `PLAY_SOUND` (`:39–60,97–102`), nicht 19 wie das Briefing als frühere Vermutung nennt. `G4` ist ein Wartebefehl; genaue Host-/MCU-Wirkung und No-Beeper-Verhalten wurden nicht am System gemessen. Kein stummes Fallback für jede Konfiguration behaupten.
-- `SET_LED_STATE` prüft `leds_on` und `led_effect r2_idle`; `_LED_QUIET` setzt Flag und stoppt vorhandene Effekte (`macros/03_leds.cfg:218–250,316–333`); `r257` prüft 15 Regeln und 7 Mutationen. Das ist nicht gleichbedeutend mit erfolgreichem Start ohne LED-Plugin, weil aktive `[led_effect]`-Sektionen bereits beim Laden relevant sind (`:74 ff.`, `COMPATIBILITY.md` §4). Layout nennt NeoPixel/DotStar und optionale EBB/CAN-Aufteilung, tatsächliche Installation/Verkabelung unbekannt.
+- Der Zustands-Manager prüft dieState; der Sonden-Schutz setzt Flag und stoppt die Animation; `r257` prüft 15 Regeln und 7 Mutationen.
 - Klipper-LCD-Display/Encoder hängt von Treiber, Pins, Spalten und Menüstatus ab. Dokument `docs/LCD_MENU_PORTABILITY.md` ist eine Portierungsanleitung, kein Test aller LCDs; Touch/KlipperScreen nutzen eigene Oberflächen. Es gibt keine bestätigte physische Displaymatrix.
 
 ## 4. Maschinenmodell und Sicherheit

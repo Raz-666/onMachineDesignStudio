@@ -29,7 +29,6 @@ MAN = os.path.join(ROOT, 'MANUAL.md')
 DATEIEN = [
     ('01_state.cfg', 'State & sentinels'),
     ('02_sounds.cfg', 'Sounds'),
-    ('03_leds.cfg', 'LEDs'),
     ('04_notify.cfg', 'Notifications'),
     ('05_materials.cfg', 'Materials & profiles'),
     ('06_temp_controls.cfg', 'Temperatures'),

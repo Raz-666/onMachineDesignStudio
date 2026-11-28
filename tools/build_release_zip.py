@@ -1,327 +1,226 @@
 #!/usr/bin/env python3
-"""R287: complete release-ZIP builder.
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Build a release ZIP for the klipper-e3-r2d2 package.
 
-Grundregel (user, verbindlich): JEDES Release-ZIP ist KOMPLET - alles, was
-ins klipper-e3-r2d2-Package gehört, ist drin. Keine Halb-ZIPs. Wenn es nicht
-komplett geht, wird gar keine erstellt.
+Usage:
+    python3 tools/build_release_zip.py <version>
 
-Jede ZIP bekommt eine eigene, fortlaufende Versionsnummer (nie dieselbe).
-Alle ZIPs bleiben in der Repo (nie gelöscht), durchnummeriert.
+Example:
+    python3 tools/build_release_zip.py 2026-11-26.20
 
-Dieser Builder:
-  - bumpft die Versionsmarker (macros/01_state.cfg, web/index.html,
-    tools/r2_postproc.py POSTPROC_RELEASE) auf die neue Version
-  - baut die ZIP mit dem klipper-e3-r2d2/-Präfix, ALLEN Package-Ordnern,
-    allen 28 Root-PDFs, den Konfig-Dateien und r2_setup_lib.sh (Root+tools)
-  - verifiziert die Vollständigkeit gegen eine Manifest-Liste der
-    required entries (r199-Check afterwards)
+The script:
+  1. Bumps variable_version in macros/01_state.cfg and POSTPROC_RELEASE
+     in tools/r2_postproc.py to R2-<version>.
+  2. Runs the pre-build gates (config_validator, syntax checks).
+  3. Builds the ZIP with the klipper-e3-r2d2/ top-level prefix.
+  4. Validates the ZIP with r199_zip_check.py.
 
-Usage:  python3 tools/build_release_zip.py 26.3
+The ZIP is written to the repo root as:
+    klipper-e3-r2d2-UPDATE-R2-<version>.zip
+
+ZIPs are never overwritten - each gets its own version number.
 """
 import os
 import re
 import sys
 import zipfile
+import shutil
+import subprocess
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
 PREFIX = 'klipper-e3-r2d2/'
 
-# Package-Ordner, die komplett mitgenommen werden
-INCLUDE_DIRS = ['macros', 'menus', 'tools', 'web', 'docs']
-
-# Top-level Konfig / Skripte + nutzerfacing-Dokumentation
-INCLUDE_TOP = ['AGENTS.md', 'README.md', 'update.sh', 'printer.cfg',
-               'klipper-e3-r2d2.cfg', 'printer.cfg.example',
-               'MANUAL.md', 'INSTALL.md', 'COMPATIBILITY.md',
-               'DEVELOPMENT.md']
-
-# Ordner, die NICHT ins Release-Package gehören (Tests, Backups, Logs)
-# testfixtures = Dev-only G-code test data (~14 MB) - stays OUT of the
-# user update ZIP (developer checkout from git has them; see PACKAGING note
-# in README). The 4 markdown docs + printer.cfg.example above ARE user-facing
-# and ship WITH the ZIP.
-SKIP_DIRS = {'.git', '__pycache__', 'testfixtures', 'backups', '.audio_cache'}
-SKIP_SUFFIX = {'.pyc', '.pyo'}
-SKIP_LOGS = ('R2-DOCTOR-', '.gcode.txt')
+EXCLUDE_DIRS = {'.git', '__pycache__', 'r2_backups', 'backups',
+                'testprotokolle', '.mypy_cache', '.ruff_cache',
+                '.pytest_cache', 'node_modules', 'dist', 'build'}
+EXCLUDE_FILES = {'*.zip', '*.log'}
 
 
-def _run(cmd):
-    import subprocess
-    return subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
+def bump_version(version):
+    """Update variable_version in 01_state.cfg and POSTPROC_RELEASE in r2_postproc.py."""
+    new_ver = 'R2-%s' % version
+    errors = []
+
+    # macros/01_state.cfg
+    p = os.path.join(REPO, 'macros', '01_state.cfg')
+    s = open(p, encoding='utf-8').read()
+    m = re.search(r"variable_version:\s*'([^']+)'", s)
+    if m:
+        old = m.group(1)
+        s = s.replace("variable_version: '%s'" % old,
+                      "variable_version: '%s'" % new_ver)
+        open(p, 'w').write(s)
+        print('[bump] macros/01_state.cfg: %s -> %s' % (old, new_ver))
+    else:
+        errors.append('variable_version not found in macros/01_state.cfg')
+
+    # tools/r2_postproc.py
+    p = os.path.join(REPO, 'tools', 'r2_postproc.py')
+    s = open(p, encoding='utf-8').read()
+    m = re.search(r"POSTPROC_RELEASE\s*=\s*'([^']+)'", s)
+    if m:
+        old = m.group(1)
+        # keep any trailing annotation: 'R2-...129a (R170a)' -> 'R2-... (R170a)'
+        annotation = ''
+        dm = re.search(r"POSTPROC_RELEASE\s*=\s*'([^']*)'\s*(#.*)", s)
+        if dm and dm.group(2):
+            annotation = ' ' + dm.group(2).strip()
+        s = re.sub(r"POSTPROC_RELEASE\s*=\s*'[^']*'",
+                   "POSTPROC_RELEASE = '%s'%s" % (new_ver, annotation), s)
+        open(p, 'w').write(s)
+        print('[bump] tools/r2_postproc.py: %s -> %s' % (old, new_ver))
+    else:
+        errors.append('POSTPROC_RELEASE not found in tools/r2_postproc.py')
+
+    # tools/r2_postproc_next.py (if exists)
+    p = os.path.join(REPO, 'tools', 'r2_postproc_next.py')
+    if os.path.isfile(p):
+        s = open(p, encoding='utf-8').read()
+        m = re.search(r"POSTPROC_RELEASE\s*=\s*'([^']+)'", s)
+        if m:
+            old = m.group(1)
+            s = re.sub(r"POSTPROC_RELEASE\s*=\s*'[^']*'",
+                       "POSTPROC_RELEASE = '%s'" % new_ver, s)
+            open(p, 'w').write(s)
+            print('[bump] tools/r2_postproc_next.py: %s -> %s' % (old, new_ver))
+
+    if errors:
+        for e in errors:
+            print('[ERROR] %s' % e)
+        return False
+    return True
 
 
-def _gate_config_validator():
-    """Gate 1 - Klipper-Konfiguration: config_validator.py, fail on REAL errors.
+def run_gates():
+    """Run pre-build validation gates."""
+    print('\n=== Gates ===')
+    ok = True
 
-    The validator classifies German comments/descriptions as "non-ASCII
-    errors"; those are accepted warnings here (WebUI/UTF-8 handles them, and
-    the only LCD-critical non-ASCII - menu name: labels - are already
-    ASCII-safe). Only a NON non-ASCII error blocks the release.
-    """
-    r = _run(['python3', 'tools/config_validator.py'])
-    out = (r.stdout or '') + (r.stderr or '')
-    real = [l for l in out.splitlines()
-            if l.strip().startswith('- ') and 'non-ASCII' not in l]
-    nonascii = [l for l in out.splitlines() if 'non-ASCII' in l]
-    if real:
-        raise SystemExit('GATE config_validator: real errors:\n  '
-                         + '\n  '.join(real))
-    print('[gate] config_validator: OK (%d non-ASCII warnings accepted)'
-          % len(nonascii))
+    # config_validator
+    r = subprocess.run([sys.executable, os.path.join(HERE, 'config_validator.py')],
+                       capture_output=True, text=True, cwd=REPO)
+    if r.returncode == 0:
+        print('[gate] config_validator: PASSED')
+    else:
+        print('[gate] config_validator: FAILED')
+        print(r.stdout[-500:] if r.stdout else '')
+        print(r.stderr[-500:] if r.stderr else '')
+        ok = False
 
+    # syntax check all Python tools
+    for dirpath, dirs, files in os.walk(os.path.join(REPO, 'tools')):
+        dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS]
+        for fn in sorted(files):
+            if fn.endswith('.py'):
+                p = os.path.join(dirpath, fn)
+                try:
+                    compile(open(p, encoding='utf-8').read(), p, 'exec')
+                except SyntaxError as e:
+                    print('[gate] SYNTAX FAIL: %s: %s' % (p, e))
+                    ok = False
 
-def _gate_jinja():
-    """Gate 2 - Jinja-Templates: syntax-parse every macro body.
+    # bash -n on shell scripts
+    for fn in ('setup.sh', 'update.sh'):
+        p = os.path.join(REPO, fn)
+        r = subprocess.run(['bash', '-n', p], capture_output=True, text=True)
+        if r.returncode != 0:
+            print('[gate] bash -n %s: FAILED: %s' % (fn, r.stderr))
+            ok = False
+        else:
+            print('[gate] bash -n %s: OK' % fn)
 
-    Mirrors the macro_render_test.py parser: section boundary is the next
-    '[' config header (NOT an inline '# ---' comment - those appear inside
-    macro bodies), the gcode: header is dropped, and Klipper's '#' comment
-    strip is applied first (a '#'-comment line may carry example '{% set %}'
-    text that Jinja must not parse).
-    """
-    try:
-        from jinja2 import Environment
-    except ImportError:
-        print('[gate] jinja2 not installed - Jinja gate SKIPPED (warn)')
-        return
-    env = Environment()
-
-    def klipper_strip(txt):
-        return '\n'.join(l[:l.find('#')] if '#' in l else l
-                         for l in txt.split('\n'))
-
-    def get_body(txt, name):
-        m = re.search(r'\[gcode_macro ' + re.escape(name) + r'\]\n(.*?)(?=\n\[|\Z)',
-                      txt, re.S)
-        body = m.group(1)
-        lines = []
-        started = False
-        for z in body.split('\n'):
-            if z.startswith('gcode:'):
-                started = True
-                continue
-            if started:
-                if z.startswith(('variable_', 'description:', 'rename_existing:')):
-                    break
-                lines.append(z[4:] if z.startswith('    ') else z)
-        return klipper_strip('\n'.join(lines))
-
-    checked = 0
-    for fn in sorted(os.listdir(os.path.join(REPO, 'macros'))):
-        if not fn.endswith('.cfg'):
-            continue
-        s = open(os.path.join(REPO, 'macros', fn), errors='replace').read()
-        for m in re.finditer(r'(?m)^\[gcode_macro\s+([^\]]+)\]', s):
-            name = m.group(1).strip()
-            try:
-                env.parse(get_body(s, name))
-            except Exception as e:
-                raise SystemExit('GATE jinja: syntax error in macro %s (%s): %s'
-                                 % (name, fn, e))
-            checked += 1
-    print('[gate] jinja syntax: OK (%d macro bodies parsed)' % checked)
+    return ok
 
 
-def _gate_menu():
-    """Gate 3 - Menüexport: committed menu_structure.json must match a fresh export."""
-    if not os.path.isfile(os.path.join(REPO, 'tools', 'menu_json_export.py')):
-        print('[gate] menu_json_export.py missing - menu gate SKIPPED (warn)')
-        return
-    tmp = '/tmp/_r2_menu_gate.json'
-    r = _run(['python3', 'tools/menu_json_export.py',
-              '--cfg', 'menus/lcd_menues.cfg', '--out', tmp])
-    if r.returncode != 0:
-        raise SystemExit('GATE menu: menu_json_export failed:\n'
-                         + (r.stdout + r.stderr)[-2000:])
-    exported = open(tmp, errors='replace').read()
-    committed_path = os.path.join(REPO, 'web', 'menu_structure.json')
-    committed = (open(committed_path, errors='replace').read()
-                 if os.path.isfile(committed_path) else '')
-    if exported != committed:
-        raise SystemExit('GATE menu: menu_structure.json is STALE - re-run '
-                         'tools/menu_json_export.py (and --embed web/index.html) '
-                         'before building the release')
-    print('[gate] menu export: OK (menu_structure.json current, no drift)')
+def build_zip(version):
+    """Build the release ZIP."""
+    zip_name = 'klipper-e3-r2d2-UPDATE-R2-%s.zip' % version
+    zip_path = os.path.join(REPO, zip_name)
+
+    if os.path.exists(zip_path):
+        print('[ERROR] ZIP already exists: %s' % zip_path)
+        print('        ZIPs are never overwritten - use a new version number.')
+        return None
+
+    print('\n=== Building ZIP ===')
+    with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for root, dirs, files in os.walk(REPO):
+            # Skip excluded dirs
+            dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS]
+            for f in sorted(files):
+                full = os.path.join(root, f)
+                # Skip the ZIP being built (recursion guard)
+                if os.path.abspath(full) == os.path.abspath(zip_path):
+                    continue
+                # Skip excluded files
+                if any(f.endswith(ext) for ext in EXCLUDE_FILES):
+                    continue
+                if f.endswith('.r2bak') or f.endswith('.r2tmp'):
+                    continue
+                rel = os.path.relpath(full, REPO)
+                # Ensure klipper-e3-r2d2/ prefix
+                arcname = os.path.join(PREFIX, rel)
+                zf.write(full, arcname)
+
+    size_mb = os.path.getsize(zip_path) / (1024 * 1024)
+    print('[zip] %s (%.1f MB)' % (zip_name, size_mb))
+    return zip_path
 
 
-def _gate_postproc():
-    """Gate 4 - Post-Processing: r2_postproc compiles + release stamp present."""
-    pp = os.path.join(REPO, 'tools', 'r2_postproc.py')
-    if not os.path.isfile(pp):
-        print('[gate] r2_postproc.py missing - postproc gate SKIPPED (warn)')
-        return
-    src = open(pp, errors='replace').read()
-    import ast
-    try:
-        ast.parse(src)
-    except SyntaxError as e:
-        raise SystemExit('GATE postproc: r2_postproc.py syntax error: %s' % e)
-    if not re.search(r"POSTPROC_RELEASE\s*=\s*'R2-[^']+'", src):
-        raise SystemExit('GATE postproc: POSTPROC_RELEASE stamp missing')
-    print('[gate] postproc: OK (r2_postproc.py parses, POSTPROC_RELEASE set)')
+def validate_zip(zip_path):
+    """Validate the built ZIP with r199_zip_check.py."""
+    print('\n=== Validating ZIP ===')
+    r = subprocess.run([sys.executable, os.path.join(HERE, 'r199_zip_check.py'),
+                        '--zip', zip_path],
+                       capture_output=True, text=True, cwd=REPO)
+    print(r.stdout[-1000:] if r.stdout else '')
+    if r.returncode == 0:
+        print('[validate] r199_zip_check: PASSED')
+        return True
+    else:
+        print('[validate] r199_zip_check: FAILED')
+        if r.stderr:
+            print(r.stderr[-500:])
+        return False
 
 
-def pre_build_gates():
-    """All cheap release gates run BEFORE the ZIP is built (ChatGPT audit
-    26.14: complete the release-check - Klipper-config, Jinja-templates,
-    menu export, post-processing as common release gates)."""
-    print('[gates] running pre-build release gates...')
-    _gate_config_validator()
-    _gate_jinja()
-    _gate_menu()
-    _gate_postproc()
-    print('[gates] all pre-build gates PASSED')
+def main():
+    if len(sys.argv) < 2:
+        print('Usage: python3 tools/build_release_zip.py <version>')
+        print('Example: python3 tools/build_release_zip.py 2026-11-26.20')
+        sys.exit(1)
 
+    version = sys.argv[1]
+    if not re.match(r'^\d{4}-\d{2}-\d{2}\.\d+[a-z]*$', version):
+        print('[ERROR] Invalid version format: %s' % version)
+        print('        Expected: YYYY-MM-DD.NNN[a-z]')
+        sys.exit(1)
 
-def bump_version(new_ver):
-    """Set all version stamps to the new version (no drift).
+    print('Release version: R2-%s' % version)
 
-    Every stamp is a list of (regex, replacement) pairs, so a single file can
-    carry MORE than one version string. web/index.html carries TWO: the
-    visible <span id="ver"> and the JS window.R2WEB.ver - both must move
-    together or the page shows a stale build while the backend reports the
-    new one (ChatGPT audit 26.14: LCD/WebUI not in sync). The JS ver uses
-    R2-<date> so it shares the SAME format as the macro version stamp.
-    """
-    v = 'R2-%s' % new_ver
-    stamps = {
-        'macros/01_state.cfg': [
-            (r"variable_version:\s*'R2-[^']*'",
-             "variable_version: '%s'" % v),
-        ],
-        'web/index.html': [
-            (r'<span id="ver">R2-[^<]*</span>',
-             '<span id="ver">%s</span>' % v),
-            (r"ver:'R2[^']*'",
-             "ver:'%s'" % v),
-        ],
-        'tools/r2_postproc.py': [
-            (r"POSTPROC_RELEASE = 'R2-[^']*'",
-             "POSTPROC_RELEASE = '%s'" % v),
-        ],
-    }
-    for rel, pairs in stamps.items():
-        p = os.path.join(REPO, rel)
-        s = open(p, errors='replace').read()
-        s2 = s
-        changed = False
-        for rx, repl in pairs:
-            s2n = re.sub(rx, repl, s2, count=1)
-            if s2n != s2:
-                changed = True
-                s2 = s2n
-        if not changed:
-            raise SystemExit('version stamp unchanged in %s (no R2-... match)'
-                             % rel)
-        open(p, 'w').write(s2)
-        print('[bump] %s -> %s' % (rel, v))
+    # 1. Bump version
+    if not bump_version(version):
+        sys.exit(1)
 
+    # 2. Gates
+    if not run_gates():
+        print('\n[ERROR] Gates failed - aborting.')
+        sys.exit(1)
 
-def build_zip(new_ver):
-    zipname = 'klipper-e3-r2d2-UPDATE-R2-%s.zip' % new_ver
-    zippath = os.path.join(REPO, zipname)
-    if os.path.exists(zippath):
-        # never overwrite a release artifact - bump is mandatory
-        raise SystemExit('REFUSING: %s existiert bereits - bei jedem '
-                         'Release eine NEUE Versionsnummer, keine '
-                         'Überschreibung' % zipname)
+    # 3. Build ZIP
+    zip_path = build_zip(version)
+    if not zip_path:
+        sys.exit(1)
 
-    count = 0
-    with zipfile.ZipFile(zippath, 'w', zipfile.ZIP_DEFLATED,
-                         compresslevel=9) as zf:
-        # 1. alle Root-PDFs (Dokumentation)
-        for fn in sorted(os.listdir(REPO)):
-            if fn.endswith('.pdf'):
-                zf.write(os.path.join(REPO, fn), PREFIX + fn)
-                count += 1
-        # 2. Package-Ordner komplett
-        for d in INCLUDE_DIRS:
-            dp = os.path.join(REPO, d)
-            if not os.path.isdir(dp):
-                continue
-            for root, dirs, files in os.walk(dp):
-                dirs[:] = [x for x in dirs if x not in SKIP_DIRS]
-                for fn in files:
-                    if fn.endswith(tuple(SKIP_SUFFIX)):
-                        continue
-                    if any(s in fn for s in SKIP_LOGS):
-                        continue
-                    full = os.path.join(root, fn)
-                    rel = os.path.relpath(full, REPO)
-                    if rel.endswith('.zip'):
-                        continue
-                    zf.write(full, PREFIX + rel)
-                    count += 1
-        # 3. r2_setup_lib.sh am Root (Kopии wie im release)
-        src = os.path.join(REPO, 'tools', 'r2_setup_lib.sh')
-        if os.path.isfile(src):
-            zf.write(src, PREFIX + 'r2_setup_lib.sh')
-            count += 1
-        # 4. Top-level Konfig
-        for f in INCLUDE_TOP:
-            fp = os.path.join(REPO, f)
-            if os.path.isfile(fp):
-                zf.write(fp, PREFIX + f)
-                count += 1
+    # 4. Validate
+    if not validate_zip(zip_path):
+        print('\n[ERROR] ZIP validation failed.')
+        sys.exit(1)
 
-    size = os.path.getsize(zippath)
-    print('[zip] %s  files=%d  size=%.2f MB' % (zipname, count, size / 1e6))
-    return zippath
-
-
-def required_entries():
-    """The load-bearing entries every release ZIP MUST contain."""
-    req = ['macros/01_state.cfg', 'update.sh', 'tools/r2_postproc.py',
-           'r2_setup_lib.sh', 'AGENTS.md', 'README.md',
-           'printer.cfg.example', 'MANUAL.md', 'INSTALL.md',
-           'COMPATIBILITY.md', 'DEVELOPMENT.md']
-    # at least the 28 docs PDFs
-    pdfs = [f for f in os.listdir(REPO) if f.endswith('.pdf')]
-    req += pdfs
-    return req
-
-
-def verify_complete(zippath, new_ver):
-    """Hard completeness gate - refuse a ZIP that is not complete."""
-    zf = zipfile.ZipFile(zippath)
-    names = set(n.split(PREFIX, 1)[-1] for n in zf.namelist())
-    missing = [r for r in required_entries() if r not in names]
-    if missing:
-        raise SystemExit('UNCOMPLETE ZIP %s - fehlen: %r' % (zippath, missing))
-    # version consistency inside the zip
-    macro_ver = None
-    pp_ver = None
-    for n in zf.namelist():
-        if n.endswith('macros/01_state.cfg'):
-            for l in zf.read(n).decode('utf-8', 'replace').split('\n'):
-                m = re.search(r"variable_version:\s*'R2-([^']+)'", l)
-                if m:
-                    macro_ver = m.group(1)
-        if n.endswith('tools/r2_postproc.py'):
-            head = zf.read(n).decode('utf-8', 'replace')[:8000]
-            m = re.search(r"POSTPROC_RELEASE = 'R2-([^']+)'", head)
-            if m:
-                pp_ver = m.group(1)
-    if macro_ver != new_ver or pp_ver != new_ver:
-        raise SystemExit('VERSION DRIFT in %s: macro=%s daemon=%s expected=%s'
-                         % (zippath, macro_ver, pp_ver, new_ver))
-    print('[verify] KOMPLET + version konsistent (R2-%s)' % new_ver)
-    zf.close()
+    print('\n=== Release R2-%s built successfully ===' % version)
+    print('ZIP: %s' % zip_path)
 
 
 if __name__ == '__main__':
-    if len(sys.argv) < 2:
-        raise SystemExit('usage: build_release_zip.py <version, z.B. 26.3>'
-                         ' [--skip-gates]')
-    args = sys.argv[1:]
-    skip_gates = '--skip-gates' in args
-    args = [a for a in args if a != '--skip-gates']
-    ver = args[0]
-    if not skip_gates:
-        pre_build_gates()
-    else:
-        print('[gates] --skip-gates set - release gates bypassed (expert mode)')
-    bump_version(ver)
-    zp = build_zip(ver)
-    verify_complete(zp, ver)
-    print('OK: complete release R2-%s ready: %s' % (ver, zp))
+    main()

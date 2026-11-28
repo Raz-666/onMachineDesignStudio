@@ -93,7 +93,7 @@ def d_start_stages():
         w=57
         d.add(Rect(x,55,w,30,rx=5,fill=1,stroke=0,fillColor=BLUE if i<len(stages)-1 else GREEN))
         d.add(String(x+w/2,75,n,fontName='DVSB',fontSize=7.6,textAnchor='middle',fillColor=colors.white))
-        d.add(String(x+w/2,64,'LED: '+led,fontName='DVS',fontSize=6.3,textAnchor='middle',fillColor=colors.HexColor('#d7e3f4')))
+        d.add(String(x+w/2,64,'State: '+led,fontName='DVS',fontSize=6.3,textAnchor='middle',fillColor=colors.HexColor('#d7e3f4')))
         d.add(String(x+w/2,43,snd,fontName='DVS',fontSize=6.6,textAnchor='middle',fillColor=GRAY))
         if i<len(stages)-1:
             d.add(Line(x+w+1,70,x+w+8,70,strokeColor=GRAY,strokeWidth=1.2))
@@ -187,7 +187,7 @@ def d_menu():
     subs=[('AS SLICED / AS','LEGACY / cancel',),
           ('speed+accel global,','vel, extrusion,','pause'),
           ('Z-babysteps,','cockpit, material,','temps+fan L2, mesh'),
-          ('load/unload, sync,','sounds, LEDs,','nozzle LED'),
+          ('load/unload, sync,','sounds',''),
           ('cable ties, angles,','lithophane, gaskets,','frames, labels,','plotter'),
           ('vib, level, mesh,','extr, PID, PA, flow,','tower, iron, fil,','KAMP, tests'),
           ('restarts 2x,','shutdown 2x,','save config')]
@@ -196,31 +196,6 @@ def d_menu():
     for line,y,c in zip([l for grp in subs for l in grp],ys,col):
         d.add(String(xs[c]+32,y,line,fontName='DVS',fontSize=5.9,textAnchor='middle',fillColor=GRAY))
     d.add(String(240,12,'Live Tuning appears during a print — for EVERY start mode, legacy included',fontName='DVS',fontSize=7.5,textAnchor='middle',fillColor=GRAY))
-    return d
-
-def d_led():
-    d=Drawing(470,168)
-    d.add(String(235,158,'LED states + sound volume — the audio-visual vocabulary',fontName='DVSB',fontSize=9.5,textAnchor='middle',fillColor=BLUE))
-    states=[('idle','#0a1f4d','breathe'),('waiting','#1c4e8c','blink'),('heating','#b34700','chase'),
-            ('homing','#00666d','scanner'),('leveling','#4d0033','scanner'),('pid','#1c4e8c','blink'),
-            ('printing','#00337a','wave'),('paused','#4d3300','breathe'),('filament','#00333d','chase'),
-            ('alarm','#b30000','strobe'),('finished','#1e7d32','twinkle'),('boot','#1c4e8c','scanner')]
-    for k,(n,hx,pat) in enumerate(states):
-        row, col = divmod(k, 6)
-        x = 10 + col * 77
-        cy = 128 - row * 38
-        c=colors.HexColor(hx)
-        for i in range(4): d.add(Circle(x+i*11,cy,4.2,fillColor=c,stroke=0))
-        d.add(String(x+16,cy-15,n,fontName='DVSB',fontSize=6.8,textAnchor='middle',fillColor=colors.black))
-        d.add(String(x+16,cy-24,pat,fontName='DVS',fontSize=6.2,textAnchor='middle',fillColor=GRAY))
-    d.add(String(6,38,'Sound volume dynamics (M300 V):',fontName='DVSB',fontSize=7.5,fillColor=colors.black))
-    x=6
-    for n,v in [('ticks 0.15',15),('mid 0.35',35),('confirm 0.44',44),('alarm 0.5',50)]:
-        d.add(Rect(x,14,90,12,rx=3,fill=1,stroke=0,fillColor=LGRAY))
-        d.add(Rect(x,14,90*v/50,12,rx=3,fill=1,stroke=0,fillColor=BLUE))
-        d.add(String(x+4,17.5,n,fontName='DVS',fontSize=6.4,fillColor=colors.white)); x+=112
-    d.add(String(6,2,'12 frame states · TOGGLE_LEDS off/on · nozzle LED 5: OWN switch — AUTO/ON/OFF + live dimming & color',
-                 fontName='DVS',fontSize=7,fillColor=GRAY))
     return d
 
 def d_park():
@@ -251,7 +226,7 @@ def d_park():
 def d_runout():
     d=Drawing(480,110)
     d.add(String(240,98,'Filament runout — the friendly way',fontName='DVSB',fontSize=9.5,textAnchor='middle',fillColor=BLUE))
-    steps=[('filament\nempty','alarm\n6 s repeat'),('pause at NEXT\nlayer boundary','clean layer\nfinish'),('filament\nmode','load new\nfilament'),('insert event','squeak\n+ LED'),('RESUME','purge 15 mm\n+ continue')]
+    steps=[('filament\nempty','alarm\n6 s repeat'),('pause at NEXT\nlayer boundary','clean layer\nfinish'),('filament\nmode','load new\nfilament'),('insert event','squeak'),('RESUME','purge 15 mm\n+ continue')]
     x=10
     for i,(a,b) in enumerate(steps):
         w=80
@@ -311,7 +286,7 @@ def d_robot():
     for i in range(4): d.add(Circle(84+i*17,95,5.5,fillColor=colors.HexColor('#0a1f4d'),stroke=0))
     ledc=[colors.HexColor('#0a1f4d'),BLUE,colors.HexColor('#2f6db3'),colors.HexColor('#5b8fd6')]
     for i in range(4): d.add(Circle(60+i*18,42,6,fillColor=ledc[i],stroke=0))
-    d.add(String(87,29,'frame LEDs 1-4',fontName='DVS',fontSize=7,fillColor=GRAY))
+    
     d.add(Circle(160,42,6,fillColor=ORANGE,stroke=0)); d.add(String(160,29,'nozzle',fontName='DVS',fontSize=7,fillColor=GRAY,textAnchor='middle'))
     d.add(Line(80,75,70,52,strokeColor=line,strokeWidth=3)); d.add(Line(140,75,150,52,strokeColor=line,strokeWidth=3))
     d.add(Line(60,52,84,52,strokeColor=line,strokeWidth=3)); d.add(Line(136,52,160,52,strokeColor=line,strokeWidth=3))
@@ -340,7 +315,7 @@ def d_power_tree():
     d.add(Line(60,118,60,92,strokeColor=RED,strokeWidth=1.2))
     box(245,40,220,52,'POWER FROM THE BOARD BUCK = NO\nPi + Neopixels on ~1 A rail:\nbrown-outs, unstable Pi, SD risk',RED,fs=7)
     d.add(Line(100,92,100,118,strokeColor=colors.HexColor('#9bb2cc'),strokeWidth=0))
-    box(245,4,220,28,'DCDC 24V->5V >=3 A feeds Pi + LEDs\nBTT DCDC Mode V1.0 (Neo-PWR1) or buck',GREEN,fs=6.8)
+    box(245,4,220,28,'DCDC 24V->5V >=3 A feeds Pi\nBTT DCDC Mode V1.0 (Neo-PWR1) or buck',GREEN,fs=6.8)
     d.add(Line(355,118,355,32,strokeColor=RED,strokeWidth=1.2))
     return d
 
@@ -359,7 +334,7 @@ def d_supply_target():
     box(372,86,98,44,'5x Neopixel\nexternal 5 V\ndata: PA8 + resistor',PURPLE,fs=6.8)
     d.add(Line(386,150,386,140,strokeColor=RED,strokeWidth=1.6))
     d.add(Line(421,128,421,130,strokeColor=RED,strokeWidth=1.6))
-    d.add(Line(386,140,421,140,strokeColor=RED,strokeWidth=1.6)); d.add(String(300,143,'+5 V (LEDs, own rail)',fontName='DVS',fontSize=7,fillColor=RED))
+    d.add(Line(386,140,421,140,strokeColor=RED,strokeWidth=1.6)); d.add(String(300,143,'+5 V (own rail)',fontName='DVS',fontSize=7,fillColor=RED))
     d.add(Line(300,140,386,140,strokeColor=RED,strokeWidth=1.6))
     d.add(Line(60,120,60,34,strokeColor=colors.black,strokeWidth=1.6))
     d.add(Line(185,128,185,34,strokeColor=colors.black,strokeWidth=1.6))
@@ -368,7 +343,7 @@ def d_supply_target():
     d.add(Line(40,34,455,34,strokeColor=colors.black,strokeWidth=3.4))
     d.add(String(250,20,'COMMON GROUND STAR — every V- tied HERE. Only GND is shared: NEVER tie +5 V of two sources!',
                  fontName='DVSB',fontSize=7.6,textAnchor='middle',fillColor=GREEN))
-    d.add(String(250,8,'SW_USB jumper on the SKR: REMOVE (no USB-5V backfeed) · measure 5.0-5.2 V BEFORE connecting Pi/LEDs',
+    d.add(String(250,8,'SW_USB jumper on the SKR: REMOVE (no USB-5V backfeed) · measure 5.0-5.2 V BEFORE connecting Pi',
                  fontName='DVS',fontSize=7,textAnchor='middle',fillColor=GRAY))
     return d
 
@@ -394,39 +369,6 @@ def d_uart():
     d.add(String(240,12,'[mcu] serial: /dev/ttyAMA0 · baud 250000 · restart_method: command  (pin numbers: verify against the BTT pinout PDF)',
                  fontName='DVS',fontSize=7,textAnchor='middle',fillColor=GRAY))
     return d
-
-def d_neopixel():
-    d=Drawing(480,192)
-    d.add(String(240,180,'Neopixels on their own 5 V — capacitor, resistor, star ground',fontName='DVSB',fontSize=9.5,textAnchor='middle',fillColor=BLUE))
-    d.add(Rect(14,86,104,54,rx=5,stroke=0,fillColor=GREEN))
-    d.add(String(66,124,'DCDC 5 V >=3 A',fontName='DVSB',fontSize=7.6,textAnchor='middle',fillColor=colors.white))
-    d.add(String(66,113,'5.0-5.2 V measured',fontName='DVS',fontSize=6.6,textAnchor='middle',fillColor=colors.white))
-    d.add(String(66,102,'for the LEDs',fontName='DVS',fontSize=6.6,textAnchor='middle',fillColor=colors.white))
-    d.add(Line(118,132,450,132,strokeColor=RED,strokeWidth=2)); d.add(String(448,136,'+5 V',fontName='DVS',fontSize=7,fillColor=RED,textAnchor='end'))
-    d.add(Line(118,100,450,100,strokeColor=colors.black,strokeWidth=1.6)); d.add(String(448,90,'GND',fontName='DVS',fontSize=7,fillColor=GRAY,textAnchor='end'))
-    d.add(Line(160,132,160,116,strokeColor=BLUE,strokeWidth=1.6)); d.add(Line(172,132,172,116,strokeColor=BLUE,strokeWidth=1.6))
-    d.add(Line(160,100,160,116,strokeColor=BLUE,strokeWidth=1.6)); d.add(Line(172,100,172,116,strokeColor=BLUE,strokeWidth=1.6))
-    d.add(String(166,143,'1000 uF',fontName='DVSB',fontSize=7,textAnchor='middle',fillColor=BLUE))
-    for i in range(5):
-        x=214+i*46
-        d.add(Circle(x,116,10,fillColor=colors.HexColor('#0a1f4d') if i==0 else BLUE,stroke=0))
-        d.add(String(x,113,str(i+1),fontName='DVS',fontSize=7,textAnchor='middle',fillColor=colors.white))
-        if i<4: d.add(Line(x+12,116,x+32,116,strokeColor=GRAY,strokeWidth=1.2,strokeDashArray=[2,2]))
-    d.add(String(306,136,'pixels 1-5 (frame) — nozzle LED 5th',fontName='DVS',fontSize=6.8,textAnchor='middle',fillColor=GRAY))
-    d.add(Rect(150,20,120,26,rx=4,stroke=0,fillColor=PURPLE))
-    d.add(String(210,32,'SKR data pin PA8',fontName='DVSB',fontSize=7.4,textAnchor='middle',fillColor=colors.white))
-    d.add(String(210,26,'3.3 V logic',fontName='DVS',fontSize=6.6,textAnchor='middle',fillColor=colors.white))
-    d.add(Rect(292,25,88,16,rx=3,stroke=0,fillColor=LGRAY))
-    d.add(String(336,29.5,'330-470 Ohm',fontName='DVSB',fontSize=7,textAnchor='middle',fillColor=colors.black))
-    d.add(Line(270,33,292,33,strokeColor=PURPLE,strokeWidth=1.8))
-    d.add(Line(380,33,421,33,strokeColor=PURPLE,strokeWidth=1.8)); d.add(Line(421,33,421,104,strokeColor=PURPLE,strokeWidth=1.8))
-    d.add(String(340,16,'series resistor right before DIN — protects pixel 1',fontName='DVS',fontSize=6.8,textAnchor='middle',fillColor=GRAY))
-    d.add(String(70,66,'worst case 5 px x 60 mA = 0.3 A (full white) — firmware LED budget keeps it ~0.1 A',
-                 fontName='DVS',fontSize=7.2,fillColor=GRAY))
-    d.add(String(70,54,'SKR-GND and LED-GND MUST be tied together (star) or data has no reference',
-                 fontName='DVSB',fontSize=7.2,fillColor=GREEN))
-    return d
-
 
 def d_prime():
     d=Drawing(480,132)
@@ -1218,12 +1160,12 @@ def d_wiring():
     d.add(String(225, 188, 'never switch PE', fontName='DVS', fontSize=5.8, textAnchor='middle', fillColor=RED))
     d.add(Rect(120, 140, 96, 34, fillColor=colors.white, strokeColor=BLUE, strokeWidth=1.4))
     d.add(String(168, 160, 'SKR Mini E3 V3', fontName='DVSB', fontSize=7.5, textAnchor='middle', fillColor=BLUE))
-    d.add(String(168, 152, 'bed, X/Y/Z, LCD, frame LEDs', fontName='DVS', fontSize=5.8, textAnchor='middle', fillColor=GRAY))
+    d.add(String(168, 152, 'bed, X/Y/Z, LCD', fontName='DVS', fontSize=5.8, textAnchor='middle', fillColor=GRAY))
     d.add(String(168, 145, 'UART to Pi (10k series!)', fontName='DVS', fontSize=5.8, textAnchor='middle', fillColor=GRAY))
     d.add(Rect(300, 140, 96, 34, fillColor=colors.white, strokeColor=BLUE, strokeWidth=1.4))
     d.add(String(348, 160, 'EBB42 CAN V1.2.1', fontName='DVSB', fontSize=7.5, textAnchor='middle', fillColor=BLUE))
     d.add(String(348, 152, 'at the extruder stepper', fontName='DVS', fontSize=5.8, textAnchor='middle', fillColor=GRAY))
-    d.add(String(348, 145, 'heater, fans, probe, LEDs', fontName='DVS', fontSize=5.8, textAnchor='middle', fillColor=GRAY))
+    d.add(String(348, 145, 'heater, fans, probe', fontName='DVS', fontSize=5.8, textAnchor='middle', fillColor=GRAY))
     d.add(Line(216, 196, 168, 174, strokeColor=BLACK, strokeWidth=1.2))
     d.add(String(178, 184, '24V (switched)', fontName='DVS', fontSize=5.8, fillColor=GRAY))
     d.add(Line(240, 196, 340, 174, strokeColor=BLACK, strokeWidth=1.2))
@@ -1263,7 +1205,7 @@ E+= [Spacer(1,10*mm),Paragraph('R2-D2 Macro System',S['title']),Spacer(1,2*mm),
                'legacy / movement data), the start dialog, pre-print settings, live tuning, pauses, object skip ·<br/>'
                'the generators: RANGE (partial prints), LABELS (nine fonts, auto-grow), PLOTTER (images, text) ·<br/>'
                'the calibration ladder in the right order · maintenance &amp; care · full reference: menus,<br/>'
-               '140+ macros, overrides, sounds, LEDs, troubleshooting, cheat sheet · appendices: installation,<br/>'
+               '140+ macros, overrides, sounds, troubleshooting, cheat sheet · appendices: installation,<br/>'
                'power &amp; electrics, first start',
                S['sub']),Spacer(1,22*mm),
      Paragraph('Companions: INSTALL.md · ISHAPER.md · slicer/ORCA.md + slicer/CURA.md · MANUAL.md (plain text)',S['sub']),
@@ -1278,7 +1220,7 @@ TBL(['Ch.','Topic'],[
  ['7','Filament: load / unload / change / runout / cold pull'],['8','Temperature system L1/L2'],
  ['9','Speed, acceleration &amp; machine limits'],['10','Calibration — the ladder to good prints'],
  ['11','Bed mesh &amp; KAMP'],['12','Purge / prime line'],['13','Maintenance &amp; care'],
- ['14','LCD menu reference'],['15','Overrides reference'],['16','Sound reference'],['17','LED reference'],
+ ['14','LCD menu reference'],['15','Overrides reference'],['16','Sound reference'],
  ['18','Console messages'],['19','System: Klipper &amp; Pi'],['20','Variables &amp; editing'],
  ['21','What happens when a macro executes'],['22','Troubleshooting'],['23','Limits &amp; known behavior'],
  ['24','Cheat sheet: LCD paths &amp; Mainsail commands'],['25','Complete macro index — all macros with parameters'],
@@ -1286,7 +1228,7 @@ TBL(['Ch.','Topic'],[
 ],[14*mm,150*mm],pad=2),
 P('<b>21 diagrams:</b> file flow (3) · state machine + override stack (2) · start choreography (4) · range '
   'variants, font specimens, label anatomy (5) · L1/L2 curves, sequential detection, park anatomy (6) · runout '
-  'flow (7) · calibration ladder (10) · mesh dispatch (11) · prime line (12) · menu tree (14) · LED &amp; volume '
+  'flow (7) · calibration ladder (10) · mesh dispatch (11) · prime line (12) · menu tree (14) · volume '
   'vocabulary (17) · power tree, wiring, UART, Neopixel (B).')]
 
 def chapter(num, title, *flow):
@@ -1317,8 +1259,8 @@ chapter('1','Safety first — fire &amp; hardware',
   H2('What the macro system does for you'),
   *B('Heaters off at print end (heaters_off_at_end) + hotend fan cool-down (cooldown_fan_time, default 30 s).',
      'Pauses KEEP temperatures on purpose (you want to continue) — CANCEL_PRINT turns heaters off.',
-     'SYS_SHUTDOWN: heaters/fans/LEDs off BEFORE the Pi goes down (two presses).',
-     'After a Klipper error: alarm sound + red/white LED strobe, system goes idle.',
+     'SYS_SHUTDOWN: heaters/fans off BEFORE the Pi goes down (two presses).',
+     'After a Klipper error: alarm sound, system goes idle.',
      'Runout pauses at the next layer boundary — detected BEFORE the print starves.',
      'EMERGENCY_STOP (System menu or console) halts everything immediately.'),
   H2('Smoke / heat action plan'),
@@ -1532,7 +1474,7 @@ chapter('3','From file to print — the daily workflow',
 
 
 chapter('4','Scenario library — every file type walked through',
-  CENT(d_start_stages()),CAP("Start choreography — sound + LED at every stage, identical for every start mode"),
+  CENT(d_start_stages()),CAP("Start choreography — sound at every stage, identical for every start mode"),
   H2('The core scenarios'),
   *B('<b>A — sliced, print by layer (normal case):</b> upload, start dialog, AS LEGACY. Purge + layer 1 with L1 '
      'temps + first-layer brake; layer 2: L2 temps, file fan, 100 percent speed',
@@ -1555,7 +1497,7 @@ chapter('4','Scenario library — every file type walked through',
      '<b>J — test the critical middle:</b> range with Floor 0 / Top 2 — the section prints on the bed with a '
      'solid cap: the fastest overhang/clearance test'),
   H2('Filament change mid-print (M600)'),
-  P("Live Tuning > Pause &amp; Control > Change (M600): parks hot, unloads, waits with LED + sound. Load until "
+  P("Live Tuning > Pause &amp; Control > Change (M600): parks hot, unloads, waits with sound. Load until "
     "the sensor clicks, RESUME purges (PURGE_MORE for 15 mm more), the print continues."),
   H2('Typical console session (Mainsail)'),
   CODE('SET_MATERIAL MATERIAL=PETG                      # load preset\n'
@@ -1821,7 +1763,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "ironing. DISC adds a glass/plexi/foil/litho insert: FRONT = in front of the photo, captured by a "
     "1.2mm lip; BACK = behind the photo on the back band (backlit) — the groove grows by the disc "
     "thickness. CABLE (display case only) = a hidden 6mm duct through the bottom bar, opening 2.5mm "
-    "behind the back face straight into the interior — LED wiring without a visible hole. Console: "
+    "behind the back face straight into the interior — wiring without a visible hole. Console: "
     "GEN_FRAME PRESET=10x15 DEPTH=20 CABLE=1 DISC=PLEXI DISC_T=1 DISC_SIDE=BACK."),
   CENT(d_frame_anatomy()),CAP("Cross-section through the wall (front up: ironed front band, bridge "
     "shelf, groove with photo + plate + nubs, back band) and the two closures: BACK = snap-in plate "
@@ -1866,7 +1808,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "first - every darker band prints only its (nested) region on top, so the picture needs NO "
     "backlight and works from every angle. Same image list as the lithophane; the pipeline "
     "stretches the contrast (percentiles + optional boost) and quantizes into 2-8 luminance bands. "
-    "At every band boundary the file calls M600 - the nozzle LED BLINKS from the old to the new "
+    "At every band boundary the file calls M600 - the nozzle "
     "color while you swap, and a purge tower (12x12mm, 15mm probe clearance) takes prime + wipe "
     "after every change. Swap can be switched OFF (every band prints in one color) and Contrast "
     "toggles the boost. Settings: Width 25-230, Bands 2-8, Band height 0.4-3mm (total height = "
@@ -2276,7 +2218,7 @@ chapter('13','Maintenance &amp; care',
      'softening point, pull — the classic fix for partial clogs and stringing after a material change',
      '<b>Z Gantry Sync</b> — re-syncs both Z motors to a common zero; after mechanical work or a visibly tilted gantry',
      '<b>KAMP</b> — mesh/purge/smart-park settings (ch. 11)',
-     '<b>Tests</b> — LED demo, sound demo, self test, status: verify actuators without heating anything'),
+     '<b>Tests</b> — sound demo, self test, status: verify actuators without heating anything'),
   H2('Regular checks (recommended rhythm)'),
   TBL(['When','What'],[
    ['every print','glance at layer 1 — the purge line + first perimeter tell the whole story'],
@@ -2386,9 +2328,9 @@ chapter('14','LCD menu reference',
    ['Plotter (in Tools)','DRAW/DOTS, dot gap, pen offset X/Y/Z, scale X/Y% (bed-capped), corners, frame test, extruder on/off, Fil Z , auto-contrast, Z/speeds '],
    ['Filament','load 60 / unload 90 mm (LCD-settable), M600 change, retraction test - ALSO in Pre-Print and while paused ; cold pull = Maintenance only (wizard: material presets, beep countdown, extruder assist)'],
    ['Z Gantry Sync','run now + boot/print toggles'],['KAMP','mesh/purge/smart-park toggles (when installed)'],
-   ['Tests','sound demo, LED demo, self test'],
+   ['Tests','sound demo, self test'],
   ],[52*mm,112*mm]),
-  P('<b>Macros:</b> load/unload, gantry sync / z tilt, status, sounds on/off, LEDs on/off, Nozzle LED (AUTO/ON/OFF + live brightness/color). <b>System:</b> LED Setup (areas, ch. 17 - only with LED hardware), restarts (2×), '
+  P('<b>Macros:</b> load/unload, gantry sync / z tilt, status, sounds on/off. <b>System:</b> restarts (2×), '
     'Pi shutdown (2×), Force end print, save config (2×, dark-LCD warning), status.'))
 
 
@@ -2423,52 +2365,6 @@ chapter('16','Sound reference',
     'Edit or add tunes in 02_sounds.cfg — 0 Hz = a pure pause.'))
 
 
-chapter('17','LED reference',
-  CENT(d_led()),CAP('12 states + the volume scale — full demo: Maintenance &gt; Tests &gt; LED demo'),
-  TBL(['State','Pattern','When'],[
-   ['idle','calm blue breathing','ready, heaters cold'],['boot','blue/white scanner','system start'],
-   ['waiting','blue/white blink','start dialog waits for you'],['heating','red/orange chase','heaters ramping'],
-   ['homing','fast cyan scanner','G28 running'],['leveling','magenta scanner eye','mesh/screws/offset'],
-   ['pid','blue/white blink','PID tuning'],['printing','slow blue breathing + nozzle light (5 fps: ~1% of the serial budget - LED frames share the bus with the moves)','file running'],
-   ['paused','yellow breathing','any pause'],['filament','cyan/white chase','load/change/runout'],
-   ['alarm','red/white strobe','errors, cold pull PULL NOW'],['finished','green/white twinkle','print done'],
-  ],[30*mm,66*mm,68*mm]),
-  P('Effects come from the klipper-led_effect extension; frame chain = [neopixel printer_leds] 1-4, nozzle light = LED 5. '
-    'TOGGLE_LEDS switches the FRAME off/on (sounds keep playing). After a finished print the celebration runs for '
-    'led_finish_time seconds (default 10) and returns to idle BY ITSELF — it used to twinkle forever.'),
-  P('All effects run at 12 fps: every animated frame is a neopixel transmission on the same '
-    'serial wire the moves travel, and a failed LED readback is resent. The printing state is a steady '
-    'STATIC blue - klipper only transmits CHANGED colors, so a static effect costs zero LED traffic while '
-    'printing (the .122 field log: a Timer-too-close shutdown with 75 of 100 queued serial messages being '
-    'LED data, 28503 failed LED readbacks in one day).'),
-  H2('Nozzle LED — its own switch'),
-  TBL(['Mode','Meaning'],[
-   ['AUTO (default)','work light while printing / filament change (r2_nozzle_on)'],
-   ['ON','always on with YOUR color + brightness — tool light, stays available even with the frame LEDs OFF'],
-   ['OFF','never'],
-  ],[35*mm,129*mm]),
-  *B('LCD: Quick Macros &gt; Nozzle LED — &gt; AUTO (print) / &gt; ON / &gt; OFF (active mode gets the &gt; marker),',
-     'live inputs Bright 5-100% · Red/Green/Blue 0-100% · presets White + Warm — applies IMMEDIATELY, mid-print too',
-     'Console/Mainsail: NOZZLE_LED (status) · MODE=on|off|auto · BRIGHT=0.4 · R=1 G=0.85 B=0.6 · SHOW_STATUS lists all',
-     'POWER RULE: color × brightness is hard-capped at 0.5 per channel — the neopixel port stays safe'),
-  H2('LED areas — status / bed light / nozzle'),
-  P('One chain, three jobs — the split is YOUR choice (e.g. 3 status + 4 bed lighting + 1 nozzle). It lives in the '
-    'hardware profile r2_hardware.cfg (ch. 19b) — the second variables file that survives deleting variables.cfg.'),
-  TBL(['Area','LEDs','What it does'],[
-   ['Status','1 … led_status_n','the animated effects above (frame lighting)'],
-   ['Bed light','next led_bed_n','steady WHITE work light, own ON/OFF + brightness 0-0.5'],
-   ['Nozzle','last of the chain — or own chain (led_nozzle_split=1, e.g. EBB42 over CAN)','work light at the toolhead'],
-  ],[24*mm,52*mm,88*mm]),
-  *B('LCD: System &gt; LED Setup — info (LED_INFO: pin, chain, areas) · master on/off · Status/Bed LEDs count inputs '
-     '(hard-clamped to the real chain_count) · bed light on/off + brightness % · nozzle main/own chain · nozzle mode · hardware info',
-     'Console: LED_INFO · SET_LED_LAYOUT STATUS=3 BED=4 · SET_BED_LIGHT STATE=1|0 TOGGLE=1 BRIGHT=0..0.5',
-     'LCD edits apply IMMEDIATELY and persist into r2_hardware.cfg ([gcode_shell_command R2_PERSIST] — setup.sh adds it '
-     'when the shell-command extension is installed; without it the edit holds for the session)',
-     'The animated [led_effect] ranges are static Klipper config — changing the status count regenerates them '
-     '(tools/r2_persist.sh), one FIRMWARE_RESTART applies; bed light + nozzle index are live right away',
-     'Other SET_LED-compatible chains work too: the wizard writes [neopixel] or [dotstar] (data + clock pin) sections'))
-
-
 chapter('18','Console messages',
   CODE('[OK] success [i] info [!] warning !! error'),
   *B('RESPOND lines carry these prefixes in Mainsail; M117 mirrors the essence onto the LCD',
@@ -2485,7 +2381,7 @@ chapter('19','System: Klipper &amp; Pi',
   TBL(['Command','Effect'],[
    ['SYS_FIRMWARE_RESTART CONFIRM=1','Klipper restart (macros reload) — 2× press'],
    ['SYS_HOST_RESTART CONFIRM=1','Klipper host service restart — 2× press'],
-   ['SYS_SHUTDOWN CONFIRM=1','heaters/fans/LEDs off → Pi shutdown via moonraker (shutdown_machine)'],
+   ['SYS_SHUTDOWN CONFIRM=1','heaters/fans off → Pi shutdown via moonraker (shutdown_machine)'],
    ['SYS_SAVE_CONFIG (2×)','guarded SAVE_CONFIG : refuses during a print, restarts anyway when nothing is pending (R2 settings save instantly), warns that the LCD goes DARK up to 2 min before restarting'],
    ['EMERGENCY_STOP','immediate halt (LCD System / console)'],
    ['HOST_CHECK','Pi health report: throttle/undervoltage flags (now + since boot), CPU temp, load vs. core count, RAM + swap, iowait, TOP CPU/RAM processes (top 5), swap residents BY NAME (VmSwap per process) + service states (avahi/crowsnest/sonar/OE/pigpiod) — honest verdict THROTTLED/SWAPPING/OVERLOADED/OK. LCD: System > Host check'],
@@ -2501,24 +2397,24 @@ chapter('19','System: Klipper &amp; Pi',
   H2('19b. setup.sh / update.sh — wizards, backups, change modes'),
   P('<b>The hardware profile — a second variables file.</b> r2_hardware.cfg (next to printer.cfg, included by one line) '
     'carries everything that makes THIS printer tick: build volume (bed min/max X/Y, Z height), probe offsets, '
-    'nozzle-clean (wipe) + part-presentation positions and the LED layout (ch. 17). Deliberately separate from '
+    'nozzle-clean (wipe) + part-presentation positions. Deliberately separate from '
     'variables.cfg: resetting your print settings can never lose machine compatibility — LCD-editable hardware values '
-    '(LED areas) persist into it. HW_INFO (console / System &gt; LED Setup &gt; Hardware info) shows it at any time.'),
+    'persist into it. HW_INFO (console / System &gt; Hardware info) shows it at any time.'),
   *B('<b>The wizards.</b> bash klipper-e3-r2d2/setup.sh asks every hardware value in English — each entry validated '
      'AND confirmed a second time (mistakes correctable before takeover), summary + final confirmation before the '
-     'profile is written. The LED wizard: LEDs at all? neopixel or dotstar · section name · pin (SKR mini E3: PA8, '
+     'profile is written. The hardware wizard: section name · pin (SKR mini E3: PA8, '
      'EBB42 CAN: EBB:PD3) · chain length · COLOR ORDER (.84: the byte order of the chip - GRB = WS2812 Neopixel, '
      'RGB = WS2811 12V, BGR = APA102 dotstar, RGBW = SK6812-with-white; asked with a plain-English explanation + '
      'validation, for the main chain AND the EBB nozzle chain; a wrong order swaps colors, it breaks nothing) · '
      'status/bed/nozzle areas · EBB split chain · bed brightness. '
      'update.sh asks FIRST whether to KEEP the current settings (default) or re-run the wizards — and re-applies the '
-     'LED layout to the freshly unpacked 03_leds.cfg either way. Since .135 it also REFUSES an update zip '
+     'hardware layout either way. Since .135 it also REFUSES an update zip '
      'without the klipper-e3-r2d2/ top-level folder BEFORE unpacking anything (the .134 zip was accidentally '
      'built flat: it scattered macros/, tools/ ... next to printer.cfg while the package stayed .133 - which '
      'is why .134 kept showing as .133 after that update), and it warns with the exact cleanup list when it '
      'finds those flat-zip remains in your config folder',
      '<b>Backup before anything.</b> Both scripts copy every file the run might change (printer.cfg, moonraker.conf, '
-     'KAMP_Settings.cfg, r2_hardware.cfg, macros/03_leds.cfg, service unit) into r2_backups/&lt;ts&gt;-setup|-update/ '
+     'KAMP_Settings.cfg, r2_hardware.cfg, service unit) into r2_backups/&lt;ts&gt;-setup|-update/ '
      'and VERIFY each copy byte-identical (cmp) BEFORE a single modification — a failed verify aborts the run',
      '<b>Every change is shown first — four ways:</b> [1] automatic (lines inserted before the #*# block; your own '
      'conflicting lines only COMMENTED OUT — never deleted) · [2] commented only (# R2&gt; marker, you activate) · '
@@ -2554,16 +2450,14 @@ chapter('20','Variables &amp; editing',
    ['PA calibration','pa_cal_* (temp, bed, start, step, lines, len, slow, fast, accel, layer, spacing)'],
    ['Flow / tower / ironing','flow_cal_meas/result/target · tt_start/end/step/band/active · iron_cal_temp'],
    ['Cold pull / misc','cold_pull_hot, cold_pull_pull, cooldown_fan_time, heaters_off_at_end, motors_off_at_end'],
-   ['System','sound_on, leds_on, start_confirm, gantry_sync_boot/print, kamp_*, ishaper_*'],
-   ['Nozzle LED','nozzle_mode (auto) · nozzle_bright (1.0) · nozzle_r/g/b (0.9/0.9/0) · led_finish_time (10 s)'],
-  ],[42*mm,122*mm]),
+   ['System','sound_on, start_confirm, gantry_sync_boot/print, kamp_*, ishaper_*'],
+     ],[42*mm,122*mm]),
   TBL(['File','Nice edit spots'],[
    ['05_materials.cfg','variable_presets — the shipped material defaults'],
    ['08_print_start_stop.cfg','_PRIME_LINE (flush 6 · width 1.2 · length 110 · margin 5 · direction right→x0) · _PROBE_STOW (dock hook) · waiting heights Z10/Z40'],
    ['09_pause_filament.cfg','_PARK_HEAD (corner logic · lift 5 mm · anti-ooze −3 mm)'],
    ['12_maintenance.cfg','CALIBRATE_PA + CALIBRATE_PA_SMOOTH defaults · IRONING_CAL zones (F1..F3/S1..S3) · TEMP_TOWER defaults'],
    ['02_sounds.cfg','tunes — triples freq:ms:volume (0 Hz = pause)'],
-   ['03_leds.cfg','colors · patterns (breathe/blink/chase/scanner/strobe/twinkle/wave)'],
    ['01_state.cfg','variable_version · INIT defaults (fresh installs)'],
   ],[42*mm,122*mm]),
   CODE('Golden rules: single braces {…} (NEVER {{ }}) · {% … %} for logic · no {# #} inline comments\n'
@@ -2588,8 +2482,7 @@ chapter('21','What happens when a macro executes',
      'and render FRESH.',
      '<b>2 rename_existing interception:</b> M104/M106/M140/M190/M204/M220/SET_PRESSURE_ADVANCE/SET_RETRACTION are '
      'OUR macros; the real commands live on as M99104 … M99220 and receive the redirected values.',
-     '<b>3 delayed_gcode</b> = "run once in N seconds". _STATE_WATCHER re-schedules every second; LED frames '
-     'come from the led_effect extension.',
+     '<b>3 delayed_gcode</b> = \"run once in N seconds\". _STATE_WATCHER re-schedules every second.',
      '<b>4 State lives twice:</b> fast runtime state in _STATE variables · persistent settings in save_variables.',
      '<b>5 {action_…} calls</b> become host actions — the Pi shutdown is literally moonraker\'s method.',
      '<b>6 Errors abort the chain</b> — risky sequences are split into phases: a hard error in phase 1 cannot kill '
@@ -2738,8 +2631,8 @@ chapter('24','Cheat sheet: LCD paths &amp; Mainsail commands',
   Spacer(1,4*mm),Paragraph('R2-D2 Macro System · %s' % _R2VER,S['cap']))
 
 import json as _json
-_MIDX=_json.loads(r'''[["Sounds \u2014 02_sounds.cfg", [["M300", "P=100, S=1000", "single beep \u2014 wrapper; the real beep lives on as M99300"], ["PLAY_SOUND", "NAME='r2_click'", "play a tune by name (ch. 16)"], ["TOGGLE_SOUNDS", "\u2014", "sounds on/off (persisted: sound_on)"], ["TEST_SOUNDS", "\u2014", "play all 20 tunes in sequence"]]], ["LEDs \u2014 03_leds.cfg", [["SET_LED_STATE", "STATE='idle'", "switch the LED pattern (12 states, ch. 17) - applies the nozzle mode too"], ["NOZZLE_LED", "MODE, BRIGHT, R, G, B", "nozzle light: on/off/auto + live dimming + live color (ch. 17)"], ["TOGGLE_LEDS", "\u2014", "frame LEDs off/on (persisted: leds_on)"], ["TEST_LEDS", "\u2014", "LED test animation"], ["_NOZZLE_SET", "ON", "internal: writes LED 5 (color x brightness, capped 0.5)"]]], ["Notifications \u2014 04_notify.cfg", [["NOTIFY", "TEXT, LEVEL='info', LED, SOUND", "notification helper: text + sound + LED in one call"], ["SHOW_STATUS", "\u2014", "full status: mode, material, overrides, live values"]]], ["Materials \u2014 05_materials.cfg", [["SET_MATERIAL", "MATERIAL=&lt;current>, APPLY_PRESET=1", "select material; APPLY_PRESET=1 also loads its preset"], ["SAVE_MATERIAL_TEMPS", "MATERIAL=&lt;current>", "save current values as this material's preset"], ["SHOW_MATERIAL", "\u2014", "show the current material + its stored preset"]]], ["Temperatures & marks \u2014 06_temp_controls.cfg", [["M104", "S=-1, T", "hotend temp \u2014 interceptor, redirects by layer (real: M99104)"], ["M109", "S=-1, T", "like M104, but waits"], ["M140", "S=-1", "bed temp \u2014 interceptor (real: M99140)"], ["M190", "S=-1", "like M140, but waits"], ["M106", "S=255", "part fan \u2014 scaling + from-layer-2 rule"], ["M204", "P, S, T", "acceleration \u2014 interceptor (M99204): feature accel , else global overwrite ON \u2192 your accel, else file 1:1"], ["LAYER_MARK", "\u2014", "layer marker (inserted by the post-processor)"], ["M220", "S=100", "speed \u2014 interceptor (M99220): L1 cap + stores the clean global % as g_speed_clean "], ["PAUSE_NEXT_LAYER", "REASON='next layer'", "one-shot pause at the next layer boundary"], ["PAUSE_AT_LAYER", "LAYER=0", "one-shot pause at layer n (n greater than 1)"], ["SET_LIVE_HOTEND_TEMP", "T=-1", "change the hotend target live"], ["SET_LIVE_BED_TEMP", "T=-1", "change the bed target live"]]], ["Start dialog & overrides \u2014 07_start_confirm.cfg", [["PRINT_AS_SLICED", "\u2014", "start dialog: answer AS SLICED"], ["PRINT_WITH_OVERRIDES", "\u2014", "alias for AS LEGACY since then (merged mode)"], ["PRINT_AS_LEGACY", "\u2014", "start dialog: AS LEGACY"], ["CANCEL_PENDING_PRINT", "\u2014", "start dialog: cancel (nothing is hot yet)"], ["SET_OVERRIDE_VALUE", "NAME, VALUE", "set one override + switch it ON; feat_on=0 resets the values to the file original "], ["TOGGLE_OVERRIDE", "NAME=''", "flip one override switch"], ["CLEAR_OVERRIDES", "\u2014", "all switches OFF (values stay stored)"], ["TOGGLE_START_CONFIRMATION", "\u2014", "start dialog on/off (persisted: start_confirm)"]]], ["Print start & end \u2014 08_print_start_stop.cfg", [["PRINT_START", "BED, HOTEND_FIRST, HOTEND_AFTER, BED_AFTER, MATERIAL='PLA', LAYER_HEIGHT=0.2, TOTAL_LAYERS=0, OUTER_WALL_SPEED=0, SUPPORT_SPEED=0, IRONING_SPEED=0", "start choreography \u2014 called by the sliced file"], ["START_PRINT", "\u2014", "old macro name: marked = no-op / legacy = real legacy start (dialog or auto-prep,)"], ["PRINT_END", "\u2014", "end choreography: heaters/fans, stats, sound, LED -> idle, _PRINT_CLEANUP"], ["M23", "filename", "the stock SD list file tap (real: M9923): selects the file AND opens the start dialog — a folder link picked there prints like a browser pick"]]], ["Pause & filament \u2014 09_pause_filament.cfg", [["PAUSE", "REASON='User'", "pause + park (mode-aware)"], ["QUICK_PAUSE", "\u2014", "alias for PAUSE"], ["RESUME", "\u2014", "the full resume sequence (ch. 6)"], ["CANCEL_PRINT", "\u2014", "1st press arms (expires 60 s, also while paused), 2nd press cancels + cleanup"], ["M600", "\u2014", "filament change (park, unload, wait for load)"], ["CHANGE_FILAMENT", "\u2014", "M600 for humans \u2014 works from idle too (heats)"], ["CHANGE_FILAMENT_RESUME", "\u2014", "internal continuation after the load"], ["PURGE_MORE", "\u2014", "purge 15 mm more (after change/resume)"], ["M0", "\u2014", "slicer pause \u2014 mapped to PAUSE"], ["M1", "\u2014", "slicer pause \u2014 mapped to PAUSE"], ["_PRINT_CLEANUP", "\u2014", "resets ALL per-print state (PRINT_END/CANCEL/watcher - settings + mesh stay)"]]], ["Live tuning \u2014 10_live_tuning.cfg", [["APPLY_TYPE", "TYPE=''", "feature switch : sets current_type + applies THIS feature\u2019s overrides (speed % × clean global, absolute accel, ironing flow)"], ["SET_OUTER_WALL_SPEED + 11 more per-feature macros", "\u2014", "per-feature setters : forward to feat_spd/feat_acc + ON \u2014 % on top of the CLEAN global"], ["SET_GLOBAL_SPEED", "PERCENT=100", "global speed % (M220 style, never capped); the running feature stays on top — re-applied immediately"], ["SET_GLOBAL_ACCEL", "ACCEL=4000", "global acceleration, mm/s\u00b2; a feature with its own accel keeps it"],
-    ["SET_GLOBAL_ACCEL_PERCENT", "PERCENT=100", "scales ALL per-feature accel limits by % (10-300) in the same ratio - the global accel stays absolute"], ["SET_LIVE_VELOCITY", "VELOCITY=300", "max velocity, live"], ["SET_LIVE_MINIMUM_CRUISE_RATIO", "VALUE=0.5", "minimum cruise ratio, live"], ["SET_LIVE_SQUARE_CORNER", "VALUE=5", "square corner velocity, live"], ["SET_FLOW_RATE", "PERCENT=100", "global flow % (M221)"], ["SET_LIVE_PRESSURE_ADVANCE", "VALUE=0.045", "pressure advance, live"], ["SET_LIVE_PA_SMOOTH", "TIME=0", "PA smooth time, live"], ["SET_LIVE_RETRACTION", "LENGTH, SPEED, UNRETRACT_SPEED, EXTRA", "live retraction \u2014 one parameter, the others stay"], ["SET_RETRACTION", "RETRACT_LENGTH=0, RETRACT_SPEED=35, UNRETRACT_SPEED", "firmware retraction \u2014 interceptor, override-aware"], ["SET_PRESSURE_ADVANCE", "ADVANCE, SMOOTH_TIME", "interceptor \u2014 with the PA override ON your value wins"], ["SET_FAN_SCALE", "PERCENT=100", "fan scaling % (25-150 x the file value)"], ["SET_FAN_LIVE", "PERCENT=, ON=1", "your ABSOLUTE fan % - beats hold, scale, clamp and the layer-1 rule; ON=0 hands control back to the file chain"], ["SET_FAN_CLAMP", "ON=-1, MIN=-1, MAX=-1, BRIDGE=-1", "fan curve clamp: every M106 between MIN/MAX %, BRIDGE lifts on bridges (0=off)"], ["SET_FEAT_PA", "FEATURE, PA=-1", "pressure advance for ONE feature, 0=off - global PA returns after"], ["SET_FEAT_SHAPER_OFF", "FEATURE, STATE=-1", "input shaper OFF while one feature prints - freqs restored, safety net at end/cancel"], ["SET_UNRETRACT_EXTRA", "EXTRA=-1", "every unretract adds EXTRA mm - seals the dot after a travel"], ["SET_IRONING_FLOW", "PERCENT=100", "ironing-only flow override \u2014 separate from the global flow"], ["PARAM_SOURCES", "\u2014", "value provenance : file | your override | LIVE now, for every parameter \u2014 LCD: Live > Sources"], ["TOGGLE_FIRST_LAYER_RULES", "\u2014", "first-layer rules (L1/L2 temps + fan off) also in AS SLICED on/off "], ["SET_IRONING_TEMP", "T=0", "compat stub \u2014 use the temp overrides"], ["BABYSTEP_UP", "\u2014", "Z +0.04 mm live (SET_GCODE_OFFSET MOVE=1)"], ["BABYSTEP_DOWN", "\u2014", "Z --0.04 mm live"], ["BABYSTEP_UP_FINE", "\u2014", "Z +0.12 mm \u2014 quick rescue step"], ["BABYSTEP_DOWN_FINE", "\u2014", "Z --0.12 mm \u2014 quick rescue step"]]], ["Gantry \u2014 11_gantry_sync.cfg", [["SYNC_GANTRY", "FORCE=0, QUIET=0", "mechanical Z gantry sync (needs [force_move])"], ["TOGGLE_GANTRY_SYNC_BOOT", "\u2014", "sync at every boot on/off"], ["TOGGLE_GANTRY_SYNC_PRINT", "\u2014", "sync at every print start on/off"]]], ["Maintenance & calibration \u2014 12_maintenance.cfg", [["TUNE_PID", "HEATER='extruder', TARGET=210, FAN=-1, AUTOSAVE=1", "PID tune; FAN=% runs with the fan on (like printing)"], ["CALIBRATE_MESH", "\u2014", "full bed mesh now (at bed temperature)"], ["SET_MESH_TRAVEL", "SPEED=120", "cap the mesh travel speed, 0 = off "], ["HOST_CHECK", "\u2014", "Pi health report: throttle, temp, load, RAM/swap, top processes, swap residents + services "], ["LOAD_BED_MESH", "PROFILE=''", "load a mesh profile (menu list)"], ["DELETE_MESH", "PROFILE=''", "delete a profile (2x confirm)"], ["LEVEL_BED_SCREWS", "\u2014", "screw leveling with console report"], ["CALIBRATE_PROBE_OFFSET", "\u2014", "probe Z offset \u2014 paper method, TESTZ, SAVE_CONFIG"], ["CALIBRATE_EXTRUDER", "TEMP=210, MEASURED=0, STEP=''", "extruder steps: mark 120 mm, extrude 100, enter the rest"], ["TEST_RETRACTION", "\u2014", "retract/unretract pairs at temperature"], ["LOAD_FILAMENT", "LENGTH via load_length", "heat if cold + feed load_length mm (default 60, LCD 20-150;)"], ["UNLOAD_FILAMENT", "\u2014", "heat + reverse (unload_length, LCD 40-150)"], ["CALIBRATE_PA", "TEMP, BED, START, STEP, LINES, LEN, SLOW, FAST, ACCEL, LAYER, SPACING, WIDTH \u2014 all from menu/preset", "PA pattern print"], ["PA_RESULT", "SEG=0, VALUE=-1", "SEG=best line: PA computed + set live \u00b7 VALUE=... skips the math"], ["CALIBRATE_PA_SMOOTH", "START=0.02, STEP=0.01, LINES=19", "smooth-time pattern with YOUR PA fixed ; mesh + prime first; babystepping works"], ["PA_SMOOTH_RESULT", "SEG=n", "line n \u2192 smooth = start+(n-1)\u00b7step, set live + override ON"], ["COLD_PULL", "MATERIAL, CYCLES, HOT, PULL, RLEN, RSPD, BEEP, STEP=finish", "cold pull WIZARD : material presets, flush+mold, beep countdown, assisted pull, verify"], ["SET_COLD_PULL_MATERIAL", "MATERIAL=PLA|PETG|ABS|TPU", "cold pull preset temperatures"], ["CALIBRATE_SHAPER", "AXIS='BOTH', FREQ_START, FREQ_END, MAX_SMOOTHING, AUTOSAVE", "input shaper measurement (ADXL; ISHAPER.md)"], ["DUMP_RESONANCES", "AXIS='BOTH'", "export raw shaper data"], ["SAVE_MESH_AT_TEMP", "\u2014", "save the mesh as a bed-temp profile (e.g. r2_60C)"], ["MESH_BY_INDEX", "INDEX=-1", "load a mesh by menu index"], ["UNLOAD_MESH", "\u2014", "clear the mesh + level again next time"], ["SELF_TEST", "\u2014", "system self test \u2014 run before long prints"], ["FLOW_CAL", "MEASURE=&lt;menu>, TARGET", "wall measurement -> suggested flow %"], ["FLOW_CAL_APPLY", "\u2014", "apply the suggested flow (override ON, 50-150 % guard)"], ["TEMP_TOWER_START", "START=200, END=230, STEP=5, BAND=10", "temperature tower (marker + legacy files)"], ["TEMP_TOWER_STOP", "\u2014", "stop early (otherwise the last temperature holds)"], ["IRONING_CAL", "F1=10, F2=15, F3=20, S1=20, S2=30, S3=40, TEMP=200, BED=60, LAYER=0.2, LEN=40, WID=24, ACCEL=3000", "3-zone ironing test card"]]], ["System \u2014 13_system.cfg", [["SYS_FIRMWARE_RESTART", "CONFIRM=0", "Klipper restart (2x)"], ["SYS_HOST_RESTART", "CONFIRM=0", "host services restart (2x)"], ["SYS_SHUTDOWN", "CONFIRM=0", "heaters/fans/LEDs off, then Pi shutdown (2x)"], ["HOST_RESTART_INFO", "\u2014", "explains what a host restart does"], ["EMERGENCY_STOP", "\u2014", "immediate full halt"],
+_MIDX=_json.loads(r'''[["Sounds \u2014 02_sounds.cfg", [["M300", "P=100, S=1000", "single beep \u2014 wrapper; the real beep lives on as M99300"], ["PLAY_SOUND", "NAME='r2_click'", "play a tune by name (ch. 16)"], ["TOGGLE_SOUNDS", "\u2014", "sounds on/off (persisted: sound_on)"], ["TEST_SOUNDS", "\u2014", "play all 20 tunes in sequence"]]], [["Notifications \u2014 04_notify.cfg", [["NOTIFY", "TEXT, LEVEL='info', SOUND", "notification helper: text + sound in one call"], ["SHOW_STATUS", "\u2014", "full status: mode, material, overrides, live values"]]], ["Materials \u2014 05_materials.cfg", [["SET_MATERIAL", "MATERIAL=&lt;current>, APPLY_PRESET=1", "select material; APPLY_PRESET=1 also loads its preset"], ["SAVE_MATERIAL_TEMPS", "MATERIAL=&lt;current>", "save current values as this material's preset"], ["SHOW_MATERIAL", "\u2014", "show the current material + its stored preset"]]], ["Temperatures & marks \u2014 06_temp_controls.cfg", [["M104", "S=-1, T", "hotend temp \u2014 interceptor, redirects by layer (real: M99104)"], ["M109", "S=-1, T", "like M104, but waits"], ["M140", "S=-1", "bed temp \u2014 interceptor (real: M99140)"], ["M190", "S=-1", "like M140, but waits"], ["M106", "S=255", "part fan \u2014 scaling + from-layer-2 rule"], ["M204", "P, S, T", "acceleration \u2014 interceptor (M99204): feature accel , else global overwrite ON \u2192 your accel, else file 1:1"], ["LAYER_MARK", "\u2014", "layer marker (inserted by the post-processor)"], ["M220", "S=100", "speed \u2014 interceptor (M99220): L1 cap + stores the clean global % as g_speed_clean "], ["PAUSE_NEXT_LAYER", "REASON='next layer'", "one-shot pause at the next layer boundary"], ["PAUSE_AT_LAYER", "LAYER=0", "one-shot pause at layer n (n greater than 1)"], ["SET_LIVE_HOTEND_TEMP", "T=-1", "change the hotend target live"], ["SET_LIVE_BED_TEMP", "T=-1", "change the bed target live"]]], ["Start dialog & overrides \u2014 07_start_confirm.cfg", [["PRINT_AS_SLICED", "\u2014", "start dialog: answer AS SLICED"], ["PRINT_WITH_OVERRIDES", "\u2014", "alias for AS LEGACY since then (merged mode)"], ["PRINT_AS_LEGACY", "\u2014", "start dialog: AS LEGACY"], ["CANCEL_PENDING_PRINT", "\u2014", "start dialog: cancel (nothing is hot yet)"], ["SET_OVERRIDE_VALUE", "NAME, VALUE", "set one override + switch it ON; feat_on=0 resets the values to the file original "], ["TOGGLE_OVERRIDE", "NAME=''", "flip one override switch"], ["CLEAR_OVERRIDES", "\u2014", "all switches OFF (values stay stored)"], ["TOGGLE_START_CONFIRMATION", "\u2014", "start dialog on/off (persisted: start_confirm)"]]], ["Print start & end \u2014 08_print_start_stop.cfg", [["PRINT_START", "BED, HOTEND_FIRST, HOTEND_AFTER, BED_AFTER, MATERIAL='PLA', LAYER_HEIGHT=0.2, TOTAL_LAYERS=0, OUTER_WALL_SPEED=0, SUPPORT_SPEED=0, IRONING_SPEED=0", "start choreography \u2014 called by the sliced file"], ["START_PRINT", "\u2014", "old macro name: marked = no-op / legacy = real legacy start (dialog or auto-prep,)"], ["PRINT_END", "\u2014", "end choreography: heaters/fans, stats, sound, then _PRINT_CLEANUP"], ["M23", "filename", "the stock SD list file tap (real: M9923): selects the file AND opens the start dialog — a folder link picked there prints like a browser pick"]]], ["Pause & filament \u2014 09_pause_filament.cfg", [["PAUSE", "REASON='User'", "pause + park (mode-aware)"], ["QUICK_PAUSE", "\u2014", "alias for PAUSE"], ["RESUME", "\u2014", "the full resume sequence (ch. 6)"], ["CANCEL_PRINT", "\u2014", "1st press arms (expires 60 s, also while paused), 2nd press cancels + cleanup"], ["M600", "\u2014", "filament change (park, unload, wait for load)"], ["CHANGE_FILAMENT", "\u2014", "M600 for humans \u2014 works from idle too (heats)"], ["CHANGE_FILAMENT_RESUME", "\u2014", "internal continuation after the load"], ["PURGE_MORE", "\u2014", "purge 15 mm more (after change/resume)"], ["M0", "\u2014", "slicer pause \u2014 mapped to PAUSE"], ["M1", "\u2014", "slicer pause \u2014 mapped to PAUSE"], ["_PRINT_CLEANUP", "\u2014", "resets ALL per-print state (PRINT_END/CANCEL/watcher - settings + mesh stay)"]]], ["Live tuning \u2014 10_live_tuning.cfg", [["APPLY_TYPE", "TYPE=''", "feature switch : sets current_type + applies THIS feature\u2019s overrides (speed % × clean global, absolute accel, ironing flow)"], ["SET_OUTER_WALL_SPEED + 11 more per-feature macros", "\u2014", "per-feature setters : forward to feat_spd/feat_acc + ON \u2014 % on top of the CLEAN global"], ["SET_GLOBAL_SPEED", "PERCENT=100", "global speed % (M220 style, never capped); the running feature stays on top — re-applied immediately"], ["SET_GLOBAL_ACCEL", "ACCEL=4000", "global acceleration, mm/s\u00b2; a feature with its own accel keeps it"],
+    ["SET_GLOBAL_ACCEL_PERCENT", "PERCENT=100", "scales ALL per-feature accel limits by % (10-300) in the same ratio - the global accel stays absolute"], ["SET_LIVE_VELOCITY", "VELOCITY=300", "max velocity, live"], ["SET_LIVE_MINIMUM_CRUISE_RATIO", "VALUE=0.5", "minimum cruise ratio, live"], ["SET_LIVE_SQUARE_CORNER", "VALUE=5", "square corner velocity, live"], ["SET_FLOW_RATE", "PERCENT=100", "global flow % (M221)"], ["SET_LIVE_PRESSURE_ADVANCE", "VALUE=0.045", "pressure advance, live"], ["SET_LIVE_PA_SMOOTH", "TIME=0", "PA smooth time, live"], ["SET_LIVE_RETRACTION", "LENGTH, SPEED, UNRETRACT_SPEED, EXTRA", "live retraction \u2014 one parameter, the others stay"], ["SET_RETRACTION", "RETRACT_LENGTH=0, RETRACT_SPEED=35, UNRETRACT_SPEED", "firmware retraction \u2014 interceptor, override-aware"], ["SET_PRESSURE_ADVANCE", "ADVANCE, SMOOTH_TIME", "interceptor \u2014 with the PA override ON your value wins"], ["SET_FAN_SCALE", "PERCENT=100", "fan scaling % (25-150 x the file value)"], ["SET_FAN_LIVE", "PERCENT=, ON=1", "your ABSOLUTE fan % - beats hold, scale, clamp and the layer-1 rule; ON=0 hands control back to the file chain"], ["SET_FAN_CLAMP", "ON=-1, MIN=-1, MAX=-1, BRIDGE=-1", "fan curve clamp: every M106 between MIN/MAX %, BRIDGE lifts on bridges (0=off)"], ["SET_FEAT_PA", "FEATURE, PA=-1", "pressure advance for ONE feature, 0=off - global PA returns after"], ["SET_FEAT_SHAPER_OFF", "FEATURE, STATE=-1", "input shaper OFF while one feature prints - freqs restored, safety net at end/cancel"], ["SET_UNRETRACT_EXTRA", "EXTRA=-1", "every unretract adds EXTRA mm - seals the dot after a travel"], ["SET_IRONING_FLOW", "PERCENT=100", "ironing-only flow override \u2014 separate from the global flow"], ["PARAM_SOURCES", "\u2014", "value provenance : file | your override | LIVE now, for every parameter \u2014 LCD: Live > Sources"], ["TOGGLE_FIRST_LAYER_RULES", "\u2014", "first-layer rules (L1/L2 temps + fan off) also in AS SLICED on/off "], ["SET_IRONING_TEMP", "T=0", "compat stub \u2014 use the temp overrides"], ["BABYSTEP_UP", "\u2014", "Z +0.04 mm live (SET_GCODE_OFFSET MOVE=1)"], ["BABYSTEP_DOWN", "\u2014", "Z --0.04 mm live"], ["BABYSTEP_UP_FINE", "\u2014", "Z +0.12 mm \u2014 quick rescue step"], ["BABYSTEP_DOWN_FINE", "\u2014", "Z --0.12 mm \u2014 quick rescue step"]]], ["Gantry \u2014 11_gantry_sync.cfg", [["SYNC_GANTRY", "FORCE=0, QUIET=0", "mechanical Z gantry sync (needs [force_move])"], ["TOGGLE_GANTRY_SYNC_BOOT", "\u2014", "sync at every boot on/off"], ["TOGGLE_GANTRY_SYNC_PRINT", "\u2014", "sync at every print start on/off"]]], ["Maintenance & calibration \u2014 12_maintenance.cfg", [["TUNE_PID", "HEATER='extruder', TARGET=210, FAN=-1, AUTOSAVE=1", "PID tune; FAN=% runs with the fan on (like printing)"], ["CALIBRATE_MESH", "\u2014", "full bed mesh now (at bed temperature)"], ["SET_MESH_TRAVEL", "SPEED=120", "cap the mesh travel speed, 0 = off "], ["HOST_CHECK", "\u2014", "Pi health report: throttle, temp, load, RAM/swap, top processes, swap residents + services "], ["LOAD_BED_MESH", "PROFILE=''", "load a mesh profile (menu list)"], ["DELETE_MESH", "PROFILE=''", "delete a profile (2x confirm)"], ["LEVEL_BED_SCREWS", "\u2014", "screw leveling with console report"], ["CALIBRATE_PROBE_OFFSET", "\u2014", "probe Z offset \u2014 paper method, TESTZ, SAVE_CONFIG"], ["CALIBRATE_EXTRUDER", "TEMP=210, MEASURED=0, STEP=''", "extruder steps: mark 120 mm, extrude 100, enter the rest"], ["TEST_RETRACTION", "\u2014", "retract/unretract pairs at temperature"], ["LOAD_FILAMENT", "LENGTH via load_length", "heat if cold + feed load_length mm (default 60, LCD 20-150;)"], ["UNLOAD_FILAMENT", "\u2014", "heat + reverse (unload_length, LCD 40-150)"], ["CALIBRATE_PA", "TEMP, BED, START, STEP, LINES, LEN, SLOW, FAST, ACCEL, LAYER, SPACING, WIDTH \u2014 all from menu/preset", "PA pattern print"], ["PA_RESULT", "SEG=0, VALUE=-1", "SEG=best line: PA computed + set live \u00b7 VALUE=... skips the math"], ["CALIBRATE_PA_SMOOTH", "START=0.02, STEP=0.01, LINES=19", "smooth-time pattern with YOUR PA fixed ; mesh + prime first; babystepping works"], ["PA_SMOOTH_RESULT", "SEG=n", "line n \u2192 smooth = start+(n-1)\u00b7step, set live + override ON"], ["COLD_PULL", "MATERIAL, CYCLES, HOT, PULL, RLEN, RSPD, BEEP, STEP=finish", "cold pull WIZARD : material presets, flush+mold, beep countdown, assisted pull, verify"], ["SET_COLD_PULL_MATERIAL", "MATERIAL=PLA|PETG|ABS|TPU", "cold pull preset temperatures"], ["CALIBRATE_SHAPER", "AXIS='BOTH', FREQ_START, FREQ_END, MAX_SMOOTHING, AUTOSAVE", "input shaper measurement (ADXL; ISHAPER.md)"], ["DUMP_RESONANCES", "AXIS='BOTH'", "export raw shaper data"], ["SAVE_MESH_AT_TEMP", "\u2014", "save the mesh as a bed-temp profile (e.g. r2_60C)"], ["MESH_BY_INDEX", "INDEX=-1", "load a mesh by menu index"], ["UNLOAD_MESH", "\u2014", "clear the mesh + level again next time"], ["SELF_TEST", "\u2014", "system self test \u2014 run before long prints"], ["FLOW_CAL", "MEASURE=&lt;menu>, TARGET", "wall measurement -> suggested flow %"], ["FLOW_CAL_APPLY", "\u2014", "apply the suggested flow (override ON, 50-150 % guard)"], ["TEMP_TOWER_START", "START=200, END=230, STEP=5, BAND=10", "temperature tower (marker + legacy files)"], ["TEMP_TOWER_STOP", "\u2014", "stop early (otherwise the last temperature holds)"], ["IRONING_CAL", "F1=10, F2=15, F3=20, S1=20, S2=30, S3=40, TEMP=200, BED=60, LAYER=0.2, LEN=40, WID=24, ACCEL=3000", "3-zone ironing test card"]]], ["System \u2014 13_system.cfg", [["SYS_FIRMWARE_RESTART", "CONFIRM=0", "Klipper restart (2x)"], ["SYS_HOST_RESTART", "CONFIRM=0", "host services restart (2x)"], ["SYS_SHUTDOWN", "CONFIRM=0", "heaters/fans off, then Pi shutdown (2x)"], ["HOST_RESTART_INFO", "\u2014", "explains what a host restart does"], ["EMERGENCY_STOP", "\u2014", "immediate full halt"],
     ["FILE_CHECK", "RETAG=0, CONFIRM=0", "g-code inventory: tag version census (current/old/untouched/plotter) on console + LCD; RETAG=1 CONFIRM=1 upgrades old files (.r2bak backup, never while printing)"]]], ["KAMP \u2014 14_kamp.cfg", [["TOGGLE_KAMP_MESH", "\u2014", "KAMP adaptive mesh on/off"], ["TOGGLE_KAMP_PURGE", "\u2014", "KAMP purge on/off"], ["SET_KAMP_PURGE_TYPE", "TYPE='LINE'", "KAMP purge style: LINE or VORON"], ["TOGGLE_KAMP_SMART_PARK", "\u2014", "KAMP smart parking on/off"], ["KAMP_STATUS", "\u2014", "KAMP configuration report"]]], ["Objects \u2014 15_objects.cfg", [["SKIP_OBJECT", "NAME=''", "arm a skip for one object (2x confirm)"], ["SKIP_CURRENT_OBJECT", "\u2014", "skip the object currently printing (2x)"], ["SKIP_DISARM", "\u2014", "disarm a pending skip"], ["SHOW_OBJECTS", "\u2014", "list objects + skip state"]]]]''')
 # R63: extend the index programmatically (no JSON escaping games)
 for _g in _MIDX:
@@ -2756,14 +2649,11 @@ _MIDX.append(["Labels — 16_labels.cfg ", [
     ["LABEL_DEL_CHAR", "—", "delete the character at the cursor position"],
     ["LABEL_CLEAR_TEXT", "—", "clear the edit buffer"],
     ["LABEL_INFO", "—", "queue + size + font + bed-fit info"]]])
-# R86.2: SET_LAYER_RANGE (08 group) + SET_NOZZLE_SPLIT (LEDs group)
+# R86.2: SET_LAYER_RANGE (08 group)
 for _g in _MIDX:
     if _g[0].startswith('Print start & end'):
         _g[1].append(["SET_LAYER_RANGE", "START, END, FLOOR, FLOOR_SHAPE (0/1), FLOOR_FILL (0/1), TOP, TOP_SHAPE, TOP_FILL, FLOOR_HOLE, TOP_HOLE, BRIM",
                       "layer-range excerpt: raft + cap + centered floor/top holes (E14 15 / E27 28 mm presets, ch. 5.1)"])
-    if _g[0].startswith('LEDs'):
-        _g[1].append(["SET_NOZZLE_SPLIT", "STATE=0/1",
-                      "nozzle LEDs on their own EBB42 chain (1) or LED 5 of the main chain (0) - persisted (ch. 26)"])
 # R86: part generators in the index
 _MIDX.append(["Part generators — 17_generator.cfg", [
     ["GEN_CABLE_TIES", "COUNT=6, LENGTH=120, WIDTH=8, LAYERS=3, VARIANT='CLASSIC', LAYER_H=0.2, BRIM=1",
@@ -2846,7 +2736,7 @@ chapter('25','Complete macro index — all macros with parameters', *_flow29)
 
 chapter('26','Electronics &amp; expansion — U2C + EBB42 + Relay V1.2',
   P("One four-wire harness to the toolhead instead of a thick bundle, the printer switchable off while "
-    "the Pi stays on, nozzle LEDs at the print head. All OPTIONAL — the system runs unchanged on a bare "
+    "the Pi stays on. All OPTIONAL — the system runs unchanged on a bare "
     "SKR Mini E3 V3. Pin data from BigTreeTech's GitHub (EBB repo, Relay V1.2 manual) and Klipper's "
     "sample-bigtreetech-ebb-canbus-v1.2.cfg."),
   CENT(d_wiring()),CAP('The whole architecture: relay in the 230V phase, Pi on its own PSU, U2C as the CAN bridge, one 4-wire harness to the EBB42'),
@@ -2855,7 +2745,7 @@ chapter('26','Electronics &amp; expansion — U2C + EBB42 + Relay V1.2',
      'Remove the old 5V-from-SKR line (never two sources!).',
      '<b>U2C V2.1</b> on the Pi USB (powered by the Pi, stays alive) — USB to CAN, 120R jumper ON (one end of the bus).',
      '<b>EBB42 CAN V1.2.1 at the extruder stepper</b> — one 4-wire harness replaces heater + 2 fans + probe + '
-     'stepper + LED cables. 120R ON (the other end) — exactly TWO terminators total.',
+     'stepper cables. 120R ON (the other end) — exactly TWO terminators total.',
      '<b>Relay V1.2 in the 230V phase</b> — 10A/250VAC vs ~1.5A printer load. Control input (3.3–5V logic) from '
      'a free SKR pin held HIGH by Klipper: Klipper dead = printer OFF (fail-safe). Your DC-DC 5V module is '
      'not needed here — keep it as a spare.',
@@ -2873,10 +2763,9 @@ chapter('26','Electronics &amp; expansion — U2C + EBB42 + Relay V1.2',
    ['6','Hotend fan','→ EBB','existing, shortened','~15 cm','FAN (PA1), max 1A'],
    ['7','Part fan','→ EBB','existing, shortened','~20 cm','FAN (PA0), max 1A'],
    ['8','MicroProbe','→ EBB','BLTouch-style, shortened','20–25 cm','probe: PB8 signal, PB9 control/power'],
-   ['9','Nozzle LEDs','strip → EBB','3-pin 5V/GND/DATA','15–20 cm','RGB (PD3), max ~15 LEDs full white'],
-   ['10','Filament sensor (opt.)','→ EBB','2-pin','~20 cm','PB4 (switch) / PB3 (motion)'],
+      ['10','Filament sensor (opt.)','→ EBB','2-pin','~20 cm','PB4 (switch) / PB3 (motion)'],
   ],[8*mm,34*mm,38*mm,38*mm,16*mm,32*mm]),
-  P("Stays where it is: X endstop (stationary on the gantry — SKR), frame LEDs 1–4 (SKR neopixel port, "
+  P("Stays where it is: X endstop (stationary on the gantry — SKR), "
     "chain_count 4 after the split), bed + Z + Y. Reuse existing cables by SHORTENING them at the toolhead "
     "end — the long run to the bay is only the 4-wire harness."),
   H2('26.3 Firmware: flashing the EBB42 (once)'),
@@ -2889,9 +2778,8 @@ chapter('26','Electronics &amp; expansion — U2C + EBB42 + Relay V1.2',
        'Found canbus_uuid=...   -> [mcu EBB] in printer.cfg (template: printer.cfg.example)'),
   H2('26.4 printer.cfg changes'),
   P("Move to the EBB: extruder (PD0 / !PD1 / !PD2, TMC2209 UART PA15), heater PB13, thermistor PA3, part "
-    "fan PA0, hotend fan PA1, MicroProbe PB8/PB9, optional filament sensor PB4, nozzle LEDs PD3. Then: "
-    "[neopixel printer_leds] chain_count 5→4, [neopixel nozzle_led] on EBB:PD3, uncomment "
-    "[led_effect r2_nozzle_on_split] in 03_leds.cfg, SET_NOZZLE_SPLIT STATE=1 (once — persisted)."),
+    "fan PA0, hotend fan PA1, MicroProbe PB8/PB9, optional filament sensor PB4."),
+
   H2('26.5 Relay V1.2 — printer OFF, Pi stays on'),
   P("Mains L through the relay to the PSU (N + PE direct). 5V_IN + GND from the SKR\'s [output_pin "
     "power_hold] (value: 1, shutdown_value: 0). The relay button = manual power-on. PRINTER_POWER_OFF "
@@ -2900,11 +2788,7 @@ chapter('26','Electronics &amp; expansion — U2C + EBB42 + Relay V1.2',
   P('<b>SAFETY:</b> 230V is lethal — plug pulled, or an electrician. Never switch or interrupt PE; only L '
     'goes through the relay. Ferrules + strain relief on the mains side. Do NOT use the 10A relay on the '
     '24V side — the bed alone draws ~10A DC (arcing). The relay PCB carries live power on open pads — '
-    'enclosed bay only. Termination check with everything off: CAN-H to CAN-L = ~60 ohm (two 120R).'),
-  H2('26.6 NeoPixel limits at the EBB'),
-  P("The EBB42 RGB port shares the board 5V rail — budget 1A total: ~15 WS2812 at full white is the hard "
-    "ceiling. The system caps every channel at 0.5 anyway, so 15 LEDs run cool. More LEDs: feed the strip "
-    "from its own 5V supply (common GND!), keep only DATA from the EBB."))
+    'enclosed bay only. Termination check with everything off: CAN-H to CAN-L = ~60 ohm (two 120R).'))
 
 chapter('A','Appendix A: Installation (detailed)',
   H2('3.1 Requirements'),
@@ -2918,8 +2802,7 @@ chapter('A','Appendix A: Installation (detailed)',
    ['[firmware_retraction]','live retraction + retraction overrides + test'],
    ['[filament_switch_sensor filament_sensor]','runout handling — NAME matters, pause_on_runout: False'],
    ['[pwm_cycle_time beeper] pin PB5','sounds — pwm_cycle_time NOT output_pin (runtime frequency!)'],
-   ['[neopixel printer_leds] PA8, 5 LEDs','frame effects 1-4, nozzle light 5 — klipper-led_effect required'],
-   ['[display] (st7920)','LCD menus (12864, 16 characters per line)'],
+      ['[display] (st7920)','LCD menus (12864, 16 characters per line)'],
    ['[force_move] enable_force_move: True','SYNC_GANTRY needs SET_KINEMATIC_POSITION'],
    ['[screws_tilt_adjust] / [bed_mesh] + adaptive_margin: 5','leveling / meshing'],
    ['[probe] / [resonance_tester]+[adcx345]','see 3.3 / optional shaper calibration'],
@@ -2936,16 +2819,10 @@ chapter('A','Appendix A: Installation (detailed)',
   CODE('[filament_switch_sensor filament_sensor]\nswitch_pin: !PC15 # YOUR pin\npause_on_runout: False\n'
        'runout_gcode: _FILAMENT_RUNOUT\ninsert_gcode: _FILAMENT_INSERTED'),
   *B('Motion sensors (BTT Smart) may add runout_distance: 3.0',
-     'Without a sensor everything else runs fine — runout simply never triggers'),
-  H2('3.5 LEDs'),P('5 LEDs on PA8 (GRBGR): 1-4 = frame effects, 5 = nozzle light. Effects come from the '
-    'klipper-led_effect extension (12 states, r2_idle autostarts). The nozzle light has its OWN switch: AUTO '
-    '(work light while printing) / ON (always on, your color — a tool light even with the frame LEDs OFF) / OFF, '
-    'plus live dimming + color (Quick Macros &gt; Nozzle LED). More pixels / other chains: the setup LED wizard '
-    'configures [neopixel]/[dotstar] + the areas for you (r2_hardware.cfg) - or edit [neopixel printer_leds] + the '
-    'effects in 03_leds.cfg — POWER RULE ≤ 0.5/channel. See ch. B for the power side (external 5 V!).'))
+     'Without a sensor everything else runs fine — runout simply never triggers'))
 
 
-chapter('B','Appendix B: Power &amp; electrics (SKR mini E3 v3.0, Pi, LEDs)',
+chapter('B','Appendix B: Power &amp; electrics (SKR mini E3 v3.0, Pi)',
   P('Voltage domains, safe supply for the Pi Zero 2 W and Neopixels, the UART serial link, multi-PSU ground rules '
     'and silent-fan mods. Based on the BTT wiring guide and BTT/community findings; verify every rail with a '
     'multimeter before connecting anything.'),
@@ -2960,12 +2837,12 @@ chapter('B','Appendix B: Power &amp; electrics (SKR mini E3 v3.0, Pi, LEDs)',
      'plug-in <b>BTT DCDC Mode V1.0 module</b> (MP1584, ~3 A ideal; BTT documents up to 30 Neopixel). Alternative: '
      'any good external 24V→5V buck ≥3 A from the 24 V rail.'),
   H2('4.3 Target wiring: one 24 V source, dedicated 5 V rails, one ground star'),
-  CENT(d_supply_target()),CAP('Recommended: DCDC/buck from the 24 V PSU for Pi and LEDs — no second mains device, star ground stays simple'),
+  CENT(d_supply_target()),CAP('Recommended: DCDC/buck from the 24 V PSU for the Pi — no second mains device, star ground stays simple'),
   CODE('MULTI-SUPPLY GOLDEN RULES\n'
-       '1 Tie ALL V- (GND) of every supply/buck to ONE star point — common reference for UART + LED data\n'
+       '1 Tie ALL V- (GND) of every supply/buck to ONE star point — common reference\n'
        '2 NEVER parallel the +5 V (or +24 V) of two different sources — undefined currents, dead regulators\n'
        '3 SW_USB jumper on the SKR: REMOVE — stops USB-5 V fighting the board 5 V (backfeed)\n'
-       '4 Fuse each 5 V rail; Pi wiring >= 24 AWG, LED wiring short + thick\n'
+       '4 Fuse each 5 V rail; Pi wiring >= 24 AWG, wiring short + thick\n'
        '5 Measure every rail BEFORE first connect: 5.0-5.2 V, correct polarity, no shorts to GND\n'
        '6 External 5 V PSU instead of a buck? Same rules — and its housing must not bridge the DC rails'),
   H2('4.4 Powering the Pi Zero 2 W — the three options'),
@@ -2988,8 +2865,7 @@ chapter('B','Appendix B: Power &amp; electrics (SKR mini E3 v3.0, Pi, LEDs)',
   P('Flash the UART firmware once via SD card (BTT GitHub ships prebuilt images). Afterwards the USB-C port is only '
     'needed for recovery. Pin numbers: verify against the BTT pinout PDF of your board revision.'),
   H2('4.6 Neopixels safely on external 5 V'),
-  CENT(d_neopixel()),CAP('The three life-insurances: 1000 µF at the first pixel, 330-470 Ω in the data line, common ground'),
-  *B('<b>1000 µF electrolytic</b> across +5 V/GND at the first pixel — eats the inrush when the strip lights up',
+    *B('<b>1000 µF electrolytic</b> across +5 V/GND at the first pixel — eats the inrush when the strip lights up',
      '<b>330-470 Ω series resistor</b> right before DIN — protects pixel 1 from data ringing',
      '<b>common ground with the SKR is mandatory</b> — otherwise the 3.3 V data has no reference and pixels glitch',
      'long wires or ghost pixels → add a 74AHCT125 level shifter (3.3 → 5 V data)',
@@ -3007,12 +2883,11 @@ chapter('B','Appendix B: Power &amp; electrics (SKR mini E3 v3.0, Pi, LEDs)',
      'continuity: every V− lands on the star point (GND-Pi ↔ GND-SKR beeps)',
      'NO continuity between separate +5 V rails','SW_USB jumper removed, Neo-PWR1 set to your 5 V source',
      'all joints soldered + heat-shrunk; no stray strands; wires not pinched in the frame',
-     'boot order: 24 V PSU → SKR → buck rails stable → Pi → LEDs'),
+     'boot order: 24 V PSU → SKR → buck rails stable → Pi'),
   H2('4.9 Where do I connect what? (quick reference)'),
   TBL(['Signal / Load','Comes from','Goes to','Watch out'],[
    ['Pi Zero 2 W, 5 V','DCDC/buck 5 V (>=2.5 A)','micro-USB PWR (best) or GPIO 2+6','GPIO path bypasses the Pi polyfuse'],
-   ['Neopixels, 5 V','same buck (LED rail) or own buck','pixel 1 +5 V','1000 uF + common ground with the SKR'],
-   ['Neopixel data','SKR pin PA8 (3.3 V)','330-470 Ohm -> DIN of pixel 1','74AHCT125 for long wires'],
+      ['Neopixel data','SKR pin PA8 (3.3 V)','330-470 Ohm -> DIN of pixel 1','74AHCT125 for long wires'],
    ['UART serial','Pi GPIO 14/15','TFT port RX/TX (crossover)','GND mandatory - verify BTT pinout'],
    ['Filament sensor','5 V + GND (SKR)','signal -> !PC15','pause_on_runout: False'],
    ['Silent fans 12 V','buck 24V->12V','fan+ from buck, fan- to FAN port','low-side switching - polarity!'],
@@ -3022,15 +2897,15 @@ chapter('B','Appendix B: Power &amp; electrics (SKR mini E3 v3.0, Pi, LEDs)',
 chapter('C','Appendix C: First start &amp; updates',
   *B('upload the folder → includes at the end of printer.cfg → RESTART',
      'console: "Macro system OK: all 19 modules loaded and current (build %s)"' % _R2VER,
-     '~10 s later: boot sound + LED animation','SHOW_STATUS → mode, material, overrides',
-     'Maintenance &gt; Tests &gt; Sound demo / LED demo / Self test'),
+     '~10 s later: boot sound','SHOW_STATUS → mode, material, overrides',
+     'Maintenance &gt; Tests &gt; Sound demo / Self test'),
   H2('Updating to a new build'),
   *B('upload the UPDATE zip in Mainsail into the config folder (where printer.cfg lives)',
      'SSH: bash ~/printer_data/config/klipper-e3-r2d2/update.sh — unzips the newest uploaded zip over the old folder, checks, restarts',
      'from an older release (no update.sh on the Pi yet): cd ~/printer_data/config, unzip -o <zip>, bash klipper-e3-r2d2/update.sh',
      'mixed old/new files are detected by _CHECK_INSTALL at boot — it names the stale files',
      'all settings live in variables.cfg — they survive every update (new keys migrate automatically)'),
-  H2('Daily health check'),P('SELF_TEST (LEDs, sound, sensor, probe) + SHOW_STATUS before long prints.'))
+  H2('Daily health check'),P('SELF_TEST (sound, sensor, probe) + SHOW_STATUS before long prints.'))
 
 
 doc=Doc(os.path.join(os.path.dirname(__file__),'..','MANUAL.pdf'))

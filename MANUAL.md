@@ -41,15 +41,15 @@ reference tables at the end. Installation and wiring live in the appendices.
 14. [LCD menu reference](#14-lcd-menu-reference)
 15. [Overrides reference](#15-overrides-reference)
 16. [Sound reference](#16-sound-reference)
-17. [Console messages](#17-console-messages)
-18. [System: Klipper & Pi](#18-system-klipper--pi)
-19. [Variables & editing the .cfg files](#19-variables--editing-the-cfg-files)
-20. [What happens when a macro executes](#20-what-happens-when-a-macro-executes)
-21. [Troubleshooting](#21-troubleshooting)
-22. [Limits & known behavior](#22-limits--known-behavior)
-23. [Cheat sheet: LCD paths & Mainsail commands](#23-cheat-sheet-lcd-paths--mainsail-commands)
-24. [Complete macro index](#24-complete-macro-index)
-25. [Electronics & expansion — U2C + EBB42 + Relay V1.2](#25-electronics--expansion--u2c--ebb42--relay-v12)
+18. [Console messages](#18-console-messages)
+19. [System: Klipper & Pi](#19-system-klipper--pi)
+20. [Variables & editing the .cfg files](#20-variables--editing-the-cfg-files)
+21. [What happens when a macro executes](#21-what-happens-when-a-macro-executes)
+22. [Troubleshooting](#22-troubleshooting)
+23. [Limits & known behavior](#23-limits--known-behavior)
+24. [Cheat sheet: LCD paths & Mainsail commands](#24-cheat-sheet-lcd-paths--mainsail-commands)
+25. [Complete macro index](#25-complete-macro-index)
+26. [Electronics & expansion — U2C + EBB42 + Relay V1.2](#26-electronics--expansion--u2c--ebb42--relay-v12)
 
 Appendices: [A Installation](#appendix-a-installation-detailed) ·
 [B Power & electrics](#appendix-b-power--electrics) ·
@@ -441,7 +441,7 @@ version:
 
 PRINT_END (or a planned end, or the end of a legacy file) runs the full
 choreography: lift, park away from the part, stats on the console, fanfare,
-cooldown with the part fan, heaters off. `_PRINT_CLEANUP`
+cooldown with the part fan, heaters off. The print-end cleanup runs and returns to idle by itself. `_PRINT_CLEANUP`
 resets all per-print state — the next print starts clean, with your pre-print
 settings, the selected material and the loaded mesh deliberately KEPT.
 
@@ -875,7 +875,7 @@ PAUSE_AT_LAYER LAYER=17
 CANCEL_PRINT                                    # twice within 60 s
 ```
 
-## 5. The generators: Range, Labels, Plotter, Cable ties, Angles, Lithophanes (+ Spray stencils), ColorPic, Gaskets, Frames, Bricks, Kits & Figures, String Art, Geometry, Scale/Taper, Twist, Mirror, OBJ export, Toolchain (preset chains)
+## 5. The generators: Range, Labels, Plotter, Cable ties, Angles, Lithophanes (+ Spray stencils), ColorPic, Gaskets, Frames, Bricks, Kits & Figures, String Art, Geometry, Scale/Taper, Twist, Mirror, STL export, Toolchain (preset chains)
 
 Thirteen generators turn the printer into a manufacturing tool of its own:
 partial prints from any G-code, label plates from typed text, pen plots from
@@ -939,7 +939,7 @@ the gcodes directory — `Labels/`, `CableTies/`, `Angles/`, `Gaskets/`,
 `Frames/`, `Litho/`, `ColorPic/`, `Bricks/`, `Kit/`, `Figures/`, `Plot/`,
 `Range/`, `Texture/`, `Towers/` (calibration/test prints) — and since
 .136n: `Shapes/`, `Scale/`, `Twist/`, `STL/` (geometry generator, the
-scale/taper tool, the twist tool, the OBJ export). The root stays
+scale/taper tool, the twist tool, the STL export). The root stays
 clean for your sliced files and sources. The LCD file browser and Mainsail
 navigate the folders natively; the Gen files list shows the file name and
 selects/deletes via the relative path. **Sort order:** the ROOT lists
@@ -1551,7 +1551,7 @@ thickness range dark→light). Both modes hard-clamp to the bed (aspect
 kept) — a value can never produce an oversized plate.
 
 **Material & light:** white or natural PLA glows best. The effect unfolds
-with back-light 20–50 mm behind the plate (window, LED, tea light with a
+with back-light 20–50 mm behind the plate (window, tea light with a
 diffuser). Big plates above ~120 mm can be printed in two halves and glued.
 
 **Housekeeping** — `Delete image` (2-press confirm: press the slot, press it
@@ -2035,7 +2035,7 @@ Layer, Ironing, Brim, **Swap**, **Contrast**, Vers → CREATE →
 | Bands | 2–8 luminance levels — band 0 = the lightest color and covers the whole area (the base) |
 | Band height | each band's thickness in mm (total height = bands × band height) |
 | Colors | comma palette codes light→dark (WHT GRY BLK RED ORG YEL GRN BLU PUR BRN PNK CYA GLD SIL); fewer codes than bands = auto-filled |
-| Swap | ON (default): M600 at every band boundary — the nozzle light dims while you swap, the **purge tower** (12×12 mm, 15 mm probe clearance) takes prime + wipe after every change. OFF: every band prints without a filament change (one color) |
+| Swap | ON (default): M600 at every band boundary — swap the filament at the boundary, the **purge tower** (12×12 mm, 15 mm probe clearance) takes prime + wipe after every change. OFF: every band prints without a filament change (one color) |
 | Contrast | extra boost after the stretch — band edges stand out (sketches, logos, text) |
 | Ironing | smoothing pass over every band cap |
 
@@ -2187,17 +2187,16 @@ steadily rising Z — no top, no infill, the classic vase. Output:
 `Shapes/` folder. Console: `GEN_SHAPE SHAPE=CYLINDER X=40 Y=40 Z=20
 WALLS=1 INFILL=0 BASE=3`.
 
-### 5.19 OBJ export — a g-code file back into the slicer (.136n / R2.14)
+### 5.19 STL export — a g-code file back into the slicer (.136n)
 
-Pre-Print > File > OBJ: the SELECTED R2-generated file (labels,
+Pre-Print > Tools > STL: the SELECTED R2-generated file (labels,
 gaskets, angles, figures, shapes — every generator output) becomes a
-**watertight Wavefront OBJ mesh** again — one solid per EXCLUDE_OBJECT,
-real extrusion widths as wall thicknesses, floors and top surfaces closed.
+**watertight STL mesh** again — one solid per EXCLUDE_OBJECT, real
+extrusion widths as wall thicknesses, floors and top surfaces closed.
 The mesh opens in every common 3D program (Blender, PrusaSlicer,
-Cura, Fusion). R2.14: the STL export was REMOVED completely — OBJ is the
-only object export (same triangles, vertex-deduped). Start sound +
+Cura, Fusion); export as OBJ works the same way. Start sound +
 LCD notify when the file is done; output lands next to the source in
-the `STL/` folder — named `name_object.obj.gcode`: Mainsail
+the `STL/` folder — named `name_object.stl.gcode`: Mainsail
 shows it in the file list, one click downloads it, strip the `.gcode`
 ending and every 3D program opens it.
 
@@ -2964,7 +2963,7 @@ wrong moment at print start) - but the flat stock `vsdlist` is not a
 limitation any more: the post-processor mirrors **every printable file of a
 subfolder as a link in the gcodes root** (up to 200, three levels deep,
 `<subfolder>_<name>.gcode` on a name clash; a real root file always wins, dead
-links are swept, `.stl.gcode`/`.obj.gcode` exports never appear). Klipper opens the link
+links are swept, `.stl.gcode` exports never appear). Klipper opens the link
 directly, so the stock list holds the whole library and M23 (our takeover of
 the file tap) routes the pick into the normal start dialog. Nothing is copied
 and nothing is moved - the file keeps its folder. Additionally, the two
@@ -3009,7 +3008,7 @@ What follows from that:
   `Frames_V05….gcode` in the root, the link is not created; the root copy is
   what prints.
 - **Limits on purpose:** max 200 links, three folder levels deep, name clash
-  → `<subfolder>_<name>.gcode`, `.stl.gcode`/`.obj.gcode` exports never appear (they are
+  → `<subfolder>_<name>.gcode`, `.stl.gcode` exports never appear (they are
   not print jobs). The watcher never processes a link (it would re-tag the
   original through the link on every pass) — the original is processed in its
   own folder, once.
@@ -3032,12 +3031,12 @@ confirms by double press (Create, Apply, Fix…) plays the start tune on the
 second press and returns you to where you decide — no zombie rows after the
 kick-off, no third press by accident.
 
-**Menu order** — Pre-Print: File info (incl. `OBJ: shell`, .136m/R2.14) ·
+**Menu order** — Pre-Print: File info (incl. `STL: object only`, .136m) ·
 Fixes (incl. the File check list — the same six entries as System > File
 check, .136m — **plus `Fix: Quality` and `Fix: Speed`**, .136n) · Tools
 (Offset, Texture, Range, **Scale X/Y with the Taper option**,
 **Twist**, **Mirror**, **Toolchain (preset chains, R259)**, Cake cut,
-Plotter, OBJ export) ·
+Plotter, STL export) ·
 **Material** (shows the current material — Load preset now / Save
 current / Reset for PLA, PETG, TPU, ABS/ASA) · Temps ·
 Motion · Features ·
@@ -3116,9 +3115,9 @@ For the console equivalents (`SET_FAN_LIVE`, `SET_FAN_HOLD`, …) see ch. 6.1.
 | Range/Stop | Stop@ layer + From/To (capped to the selected file's layer count!) + Floor/Top (each FOOTPRINT or OUTLINE, each GRID or SOLID fill) + Brim + Create excerpt (ch. C.1) |
 | Filament | Load / Load length / Unload / Unload length / Change (M600) — available BEFORE the print too |
 | File fixes (in File menu) | **Ret:** verdict line (FIX!/can/fixed/fw) · RetFix ON/OFF — auto-treats every NEW upload's clean retract pairs into G10/G11 (old Bowden-era files) · RetFix file (offered only for fix/can) + Vol->mm fix + Fix flow cap (Cap value) + Fix travel accel (TAcc value) — repair the SELECTED file directly on disk (start beep + done beep, markers survive) |
-| OBJ: shell (.136m / R2.14) | **G-code → OBJ** of the selected file: every extrusion move becomes a ribbon of measured width + layer height — a mesh of the PURE OBJECT. Supports, skirt, brim, prime tower, custom helper blocks and the ironing pass are skipped (the summary names what went out). Result: `gcodes/STL/<name>_object.obj.gcode` — view it, re-slice it, share it. Idle only (the watcher reads the whole source). Console: `OBJ_EXPORT FILE=…` |
+| STL: object only (.136m) | **G-code → STL** of the selected file: every extrusion move becomes a ribbon of measured width + layer height — a mesh of the PURE OBJECT. Supports, skirt, brim, prime tower, custom helper blocks and the ironing pass are skipped (the summary names what went out). Result: `gcodes/stl/<name>_object.stl` — view it, re-slice it, share it. Idle only (the watcher reads the whole source). Console: `STL_EXPORT FILE=…` |
 | Plotter | only when a plot file is selected: PEN FILE · pen speed % · Pen Z · Shift X/Y · Reset overrides — at the very END of Pre-Print |
-| Texture | acts on the SELECTED file: File (shows the target) · Mode OFF/Fuzzy/Bumps · Fuz thick · Fuz dens · Pattern (**library of 54 + MAP**, 3 pages, seamless snap) · Around · Height · Depth · Seed · Img (MAP source) · **Fixed presets** (Orca/Hide/Subtle/Grip) · **Vorlagen** (.136m: the LIBRARY, 95 looks since R253 — appearance names like Rattan/Sandstein/Seil; one press loads ALL settings and the answer names them: pattern, size, depth, direction; delete refuses, your own save under such a name numbers itself; own page counter) + **My presets** · > Apply (2×) · How it works — writes a NEW `_TX` file (ch. 5.9), never auto-starts |
+| Texture | acts on the SELECTED file: File (shows the target) · Mode OFF/Fuzzy/Bumps · Fuz thick · Fuz dens · Pattern (**library of 21 + MAP**, 3 pages, seamless snap) · Around · Height · Depth · Seed · Img (MAP source) · **Fixed presets** (Orca/Hide/Subtle/Grip) · **Vorlagen** (.136m: the LIBRARY, 27 looks since R253 — appearance names like Rattan/Sandstein/Seil; one press loads ALL settings and the answer names them: pattern, size, depth, direction; delete refuses, your own save under such a name numbers itself; own page counter) + **My presets** · > Apply (2×) · How it works — writes a NEW `_TX` file (ch. 5.9), never auto-starts |
 
 **Labels** (in Tools)
 
@@ -3198,7 +3197,7 @@ while plotting (ch. C.3).
 |---|---|
 | Images | the shared image list (newest first, 10 slots) — slot press = Create |
 | Settings | Width 25–230 mm · Bands 2–8 · Band height 0.4–3 mm · Band colors (per-band palette picker, light→dark, auto ramp) · Layer 0.08–0.3 · Ironing ON/OFF · Brim 0–8 · Swap ON/OFF · Contrast ON/OFF · Vers |
-| How it works | the band principle, M600 + color swap, purge tower, Mainsail one-liner |
+| How it works | the band principle, M600, purge tower, Mainsail one-liner |
 
 Dependency rules the menu enforces itself: Flat mode hides the Angle input
 and the Rib submenu (a straight splice has neither), and the leg entries
@@ -3219,7 +3218,7 @@ manual shaper override without accelerometer) →
 **Tests** (sound/self test/status).
 
 **Macros (Quick Macros):** load/unload, gantry sync / z tilt, status, sounds on/off,
-(LED control removed - the nozzle light is no longer configurable via LCD)
+sound on/off
 R/G/B + presets.
 
 **System:** File check (+ Retag old 2×), **Gen jobs** (queue state + clear,
@@ -3228,7 +3227,7 @@ R/G/B + presets.
 post-processor, one press, plus an explain row), **Diagnostics > Log pack**
 (collects the evidence file for a support round — nothing to type), **MCU
 Recovery** (auto-recovery
-ON/OFF — see ch. 19), status.
+ON/OFF — see ch. 19), status, 
 
 ## 15. Overrides reference
 
@@ -3278,15 +3277,14 @@ purge blob into the part (micro pause → stutter). While the print is ACTIVE
 the confirmation and feedback tunes stay **silent**: r2_confirm, r2_click,
 r2_start / r2_gen / r2_done (work + queue + success), r2_happy,
 r2_heating/r2_hot (live temperature changes) —
-the NeoPixel effects carry the feedback instead. Critical tunes ALWAYS play:
+the feedback carries the state instead. Critical tunes ALWAYS play:
 pause, filament change, dialogs/questions, alarms, errors — and after the
 print everything is back to normal.
 
 Volume lives inside the tune triples (0.05-0.5 duty). Edit/add tunes in
 02_sounds.cfg — 0 Hz = a pure pause.
 
-
-## 17. Console messages
+## 18. Console messages
 
 `[OK]` success · `[i]` info · `[!]` warning · `!!` error. M117 mirrors the
 essence onto the LCD. Typical lines you will meet:
@@ -3304,7 +3302,7 @@ Print running (legacy file) - live tuning and overwrites ACTIVE
 === PRINT RUNNING === / Print finished: NAME (duration)
 ```
 
-## 18. System: Klipper & Pi
+## 19. System: Klipper & Pi
 
 | Command | Effect |
 |---|---|
@@ -3439,7 +3437,7 @@ switch took effect. **No restart, no `sudo`.** The way back is the same press:
 - `--engine=stable` on the command line beats the switch, for the case that
   the display is unreachable:
   `python3 tools/r2_postproc.py --watch ~/printer_data/gcodes --engine=stable`
-- The diagnostics (`--file-check`, generators, `--obj`) always run on the
+- The diagnostics (`--file-check`, generators, `--stl`) always run on the
   **stable** code, so the troubleshooting tools work even while an experiment
   is broken.
 
@@ -3448,7 +3446,7 @@ switch took effect. **No restart, no `sudo`.** The way back is the same press:
 **The hardware profile — a second variables file.** `r2_hardware.cfg` (next to
 printer.cfg, included by one line) carries everything that makes THIS printer
 tick: build volume (bed min/max X/Y, Z height), probe offsets, nozzle-clean
-(wipe) + part-presentation positions. It is
+(wipe) + part-presentation positions, and the hardware layout. It is
 deliberately separate from `variables.cfg`: resetting your print settings
 (deleting the normal variables file) can never lose machine compatibility —
 and the LCD-editable hardware values persist into it. `HW_INFO`
@@ -3457,8 +3455,10 @@ and the LCD-editable hardware values persist into it. `HW_INFO`
 **The wizards.** `bash klipper-e3-r2d2/setup.sh` asks every hardware value in
 English — each entry validated AND confirmed a second time (mistakes can be
 corrected before anything is taken over), a summary + final confirmation
-before the profile is written. `update.sh` asks FIRST whether to **keep**
-the current hardware settings (default) or re-run the wizards. Since .135 it also
+before the profile is written. The hardware wizard asks for the section name, pin, chain
+length, color order, status/bed-light/nozzle areas, EBB split chain, bed
+brightness. `update.sh` asks FIRST whether to **keep** the current hardware
+settings (default) or re-run the wizards. Since .135 it also
 REFUSES an update zip without the `klipper-e3-r2d2/` top-level folder before
 unpacking anything (the .134 zip was accidentally built flat: it scattered
 `macros/`, `tools/` … next to printer.cfg while the package stayed .133 —
@@ -3490,7 +3490,7 @@ on a Pi Zero 2 W / Pi 3 (the analysis costs RAM on every upload — with it off,
 KAMP meshes full-bed on such files and the purge falls back to our own line).
 Keep / turn on / turn off — the change goes through the four modes above.
 
-## 19. Variables & editing the .cfg files
+## 20. Variables & editing the .cfg files
 
 Persistent settings live in ~/printer_data/variables.cfg — change via LCD/console;
 never edit the file while Klipper runs. Runtime state lives in _STATE (not persisted).
@@ -3505,6 +3505,7 @@ never edit the file while Klipper runs. Runtime state lives in _STATE (not persi
 | Flow / tower / ironing | flow_cal_* · tt_start/end/step/band/active · iron_cal_temp |
 | Cold pull / misc | cold_pull_hot, cold_pull_pull, cooldown_fan_time, heaters_off_at_end, motors_off_at_end |
 | System | sound_on, start_confirm, gantry_sync_*, kamp_*, ishaper_* |
+
 | Hardware profile (r2_hardware.cfg — survives a variables.cfg reset!) | bed limits + Z height · probe_x/y · present_x/y · wipe_x/y |
 | Generators / texture | *_nonce job counters · texture_mode/thick/density/pattern/scale/amp/dir · file_check_retag |
 
@@ -3533,6 +3534,7 @@ Nice edit spots per file:
 | 09_pause_filament.cfg | _PARK_HEAD (corner logic · lift 5 mm · anti-ooze −3 mm) |
 | 12_maintenance.cfg | CALIBRATE_PA defaults · IRONING_CAL zones · TEMP_TOWER defaults |
 | 02_sounds.cfg | tunes — triples freq:ms:volume |
+
 | 01_state.cfg | variable_version · INIT defaults |
 
 ```
@@ -3557,7 +3559,7 @@ inline comments in gcode · SAVE_VARIABLE names lowercase · True/False capitali
 | 12 screws | screw positions live in [screws_tilt_adjust] in printer.cfg → ADJUST TO YOUR PRINTER |
 | 15 objects | console users can always use Klipper's native EXCLUDE_OBJECT as well |
 
-## 20. What happens when a macro executes
+## 21. What happens when a macro executes
 
 ### 21.1 The idea in one worked example — from upload to finished print
 
@@ -3619,7 +3621,7 @@ is a switch you can turn off.
    error in phase 1 cannot kill phase 2; it just never runs. Look ABOVE in the
    console for the first real error.
 
-## 21. Troubleshooting
+## 22. Troubleshooting
 
 | Symptom | Cause → fix |
 |---|---|
@@ -3661,7 +3663,7 @@ is a switch you can turn off.
 
 Diagnostics: SHOW_STATUS · SELF_TEST · KAMP_STATUS · HOST_CHECK (Pi health) · _CHECK_INSTALL at boot.
 
-## 22. Limits & known behavior
+## 23. Limits & known behavior
 
 - **nozzle diameter = printer.cfg truth**: every generator (labels, ties,
   angles, frames, litho, seals, bridge) reads `[extruder] nozzle_diameter`
@@ -3710,7 +3712,7 @@ Diagnostics: SHOW_STATUS · SELF_TEST · KAMP_STATUS · HOST_CHECK (Pi health) �
   (like KAMP's `_KAMP_Settings`) is the only valid carrier; `setup.sh`
   migrates an old section automatically (backup included).
 
-## 23. Cheat sheet: LCD paths & Mainsail commands
+## 24. Cheat sheet: LCD paths & Mainsail commands
 
 **LCD quick paths**
 
@@ -3860,7 +3862,7 @@ stay with Mainsail.
 | **Zoff** | Z offset (babystepping total) | **RetLen / RetSpd / Unret** | retract length / speed / unretract speed |
 | **MCR** | minimum cruise ratio | **SCV** | square corner velocity |
 
-## 24. Complete macro index
+## 25. Complete macro index
 416 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **272 public + 114 internal macros exist in total** (386 `gcode_macro` + 30 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
@@ -3893,7 +3895,6 @@ stay with Mainsail.
 | _SOUND_LIB | TUNE='', NAME='' | Internal sound database (do not call directly) |
 | _UI_SOUND | NAME='r2_click' | UI confirmation sound - SILENT while a print runs: queue management and generator presses beep when idle, never into a running print. Errors and alarms (NOTIFY SOUND=...) keep their sound - always. |
 | _V02_SOUNDS |  | Version sentinel of 02_sounds.cfg |
-
 
 ### Notifications — 04_notify.cfg (3)
 | Macro | Parameters | Purpose |
@@ -3983,13 +3984,13 @@ stay with Mainsail.
 | **G28** |  | Home - tells the host that the machine is moving |
 | **M23** | `filename` (rawparams) | the stock SD list's file tap (real: M9923): selects the file via SDCARD_PRINT_FILE **and** opens the start dialog — a folder link picked there prints exactly like a browser pick; the stripped `_fn` also takes the plain `/name.gcode` Klipper passes |
 | **M24** |  | Start/resume SD print - fresh starts ask first |
-| **PRINT_END** |  | end choreography: heaters/fans per settings, stats, sound, full _PRINT_CLEANUP |
+| **PRINT_END** |  | end choreography: heaters/fans per settings, stats, sound, then full _PRINT_CLEANUP |
 | **PRINT_START** | BED, HOTEND_FIRST, HOTEND_AFTER, BED_AFTER, MATERIAL='PLA', LAYER_HEIGHT=0.2, TOTAL_LAYERS=0, OUTER_WALL_SPEED=0, SUPPORT_SPEED=0, IRONING_SPEED=0 | start choreography — called by the sliced file |
 | **RETRACT_FIX** | STATE=1 | Old-file rescue - rewrite the retracts of the NEXT upload to G10/G11 (your retraction applies) |
 | **SDCARD_PRINT_FILE** | FILENAME='' | Print button: load the file, hold it at position 0, ask first |
 | **SET_LAYER_RANGE** | START, END, FLOOR, FLOOR_SHAPE (0/1), FLOOR_FILL (0/1), TOP, TOP_SHAPE, TOP_FILL, FLOOR_HOLE, TOP_HOLE, BRIM | layer-range excerpt with raft/cap, centered floor+top holes (E14/E27 presets: ch. 5.1); refuses while a print runs |
 | **START_PRINT** |  | old macro name: marked = no-op · legacy = real legacy start (dialog or auto-prep) |
-| **OBJ_EXPORT** | FILE=printer.print_stats.filename | default('' |
+| **STL_EXPORT** | FILE=printer.print_stats.filename | default('' |
 | _APPLY_OVERRIDES_CORE |  | Apply PA/retract/accel/flow overwrites |
 | _DIALOG_PEEK |  | Start dialog opened - force a fresh file-info peek |
 | _FILE_INFO | MATERIAL, SLICER, FW, VOLUMETRIC, OPT=0, RETRACT, RETRACT_STATUS='', RETRACT_MAX=0, LAYER_HEIGHT=0, TOTAL_LAYERS=0, LINE_WIDTH=0, LINE_WIDTH_FIRST=0, LINE_WIDTH_WALL=0, FLOW_RATIO=0, PA=0, BY_OBJECT=0, TYPES, CUSTOMGROUPS, NOZZLE=0, WALL_LOOPS=0, IRONING_FLOW=0, DERIVED=0, CONF=0, COVER=0, MAXRATE=0, TRAVEL=0, SEAM, SEAMN=0 | File parameters - injected by the R2 post-processor |
@@ -4111,7 +4112,6 @@ stay with Mainsail.
 | **BED_SCREWS_ROUND** |  | Bed screws - new round (re-measure all screws) |
 | **BED_SCREWS_START** |  | Bed screw calibration on the LCD (Mainsail flow) - start |
 | **BRIDGE_TEST** | OUT | build the bridging test file (long + short bridge) |
-| **CALIBRATE_BELT** | MODE=TEST (default); MODE=COMPUTE X= Y= REF=; MODE=STATUS; MODE=RESET | belt-drive geometry: safe in-bed motion test (uses _R2_CONFIG limits, never hardcoded coords) + linear stretch scale stored in save_variables.belt_comp_x/y (diagnostic store; motion-layer applies the actual position-proportional correction — audit P1-02 rebuild) |
 | **CALIBRATE_EXTRUDER** | TEMP=210, MEASURED=0, STEP='' | extruder steps: mark 120 mm, extrude 100, enter the rest |
 | **CALIBRATE_MESH** |  | full bed mesh now (at bed temperature) |
 | **CALIBRATE_PA** | TEMP, BED, START, STEP, LINES, LEN, SLOW, FAST, ACCEL, LAYER, SPACING, WIDTH — all from menu/preset | PA pattern print |
@@ -4288,8 +4288,9 @@ stay with Mainsail.
 | **COLORPIC_SET_COLOR** | BAND=1, COLOR='' | ColorPic: store the color of one band (BAND=2 COLOR=RED) |
 | **GEN_COLORPIC** | SRC='photo.png', WIDTH=25–230, BANDS=2–8, BANDH=0.4–3, COLORS='WHT,GRY,BLK', LAYER_H, IRONING=0/1, BRIM=0–8, SWAP=0/1, CONTRAST=0/1 | console/Mainsail color picture: sets everything + creates (SWAP=0 prints every band without a filament change) |
 | _COLORPIC_DONE | R=1, G=1, B=1 | ColorPic: filament changed - steady new color |
+
 | _COLORPIC_STATE |  | ColorPic blink state |
-| _COLORPIC_SWAP | IDX=0, TOTAL=0, NAME='?', PREV_R=1, PREV_G=1, PREV_B=1, R=1, G=1, B=1 | ColorPic: announce the next color |
+| _COLORPIC_SWAP | IDX=0, TOTAL=0, NAME='?', R=1, G=1, B=1 | ColorPic: announce the next color |
 | _V18_COLORPIC |  | Version sentinel of 18_colorpic.cfg |
 
 ### Bricks — 19_bricks.cfg (12)
@@ -4345,7 +4346,7 @@ stay with Mainsail.
 | _SAVE_AFTER_CAL | — | delayed_gcode hook (12_maintenance.cfg) |
 | _GEN_ARM_CLEAR | — | delayed_gcode hook (17_generator.cfg) |
 | _COLORPIC_BLINK | — | delayed_gcode hook (18_colorpic.cfg) |
-## 25. Electronics & expansion — U2C + EBB42 + Relay V1.2
+## 26. Electronics & expansion — U2C + EBB42 + Relay V1.2
 
 One four-wire harness to the toolhead instead of a thick bundle, the printer
 switchable off while the Pi stays on. All of
@@ -4426,9 +4427,7 @@ toolhead end — the long run to the bay is now only the 4-wire harness.
 Move to the EBB: extruder stepper (PD0/!PD1/!PD2, TMC2209 UART PA15), hotend
 heater (PB13) + thermistor (PA3), part fan (PA0), hotend fan (PA1),
 MicroProbe (PB8/PB9), optional filament sensor (PB4).
-Delete the old copies on the SKR pins (LED sections are no longer part of the
-system — the LED macros and the `[neopixel]`/`[led_effect]` sections were
-removed in 26.20).
+Delete the old copies on the SKR pins.
 
 ### 26.5 Relay V1.2 — printer OFF, Pi stays on
 
@@ -4458,13 +4457,6 @@ pin. Power-on flow: press the button → boards boot → **FIRMWARE_RESTART**
   parallel — the standard termination check).
 - After a relay-off, the EBB was unpowered while Klipper ran — expect one
   "MCU shutdown/lost" message; FIRMWARE_RESTART after power-on is normal.
-
-### 26.6 NeoPixel limits at the EBB
-
-(The EBB42's RGB port is no longer used by the system — LED control was
-removed in 26.20.)
-
----
 
 ## Appendix A: Installation (detailed)
 
@@ -4515,7 +4507,7 @@ Without it everything falls back to the Ender-3 default 220×220 and the
 console notes that on every watcher start. Optional positions:
 `variable_present_x`/`variable_present_y` (PRINT_END part presentation,
 default 10/228) and `variable_wipe_x`/`variable_wipe_y` (nozzle-wipe pad
-anchor, −1 = axis-minimum corner) — all clamped to the axes, see chapter 22.
+anchor, −1 = axis-minimum corner) — all clamped to the axes, see chapter 23.
 A raw `[r2_postproc]` section (pre-.82) HALTS Klipper — `setup.sh` migrates it.
 
 ### A.3 Z-probe variants
@@ -4538,7 +4530,6 @@ insert_gcode: _FILAMENT_INSERTED
 
 Motion sensors (BTT Smart) may add `runout_distance: 3.0`. Without a sensor
 everything else runs fine — runout simply never triggers.
-
 
 ## Appendix B: Power & electrics
 
@@ -4603,14 +4594,6 @@ Pi: `/boot/config.txt` → `enable_uart=1`, `dtoverlay=disable-bt`;
 28 KiB. Then `[mcu] serial: /dev/ttyAMA0 · baud: 250000 · restart_method: command`.
 Pin numbers: verify against the BTT pinout PDF of your board revision.
 
-### B.6 Neopixels safely on external 5 V
-
-- **1000 µF electrolytic** across +5 V/GND at the first pixel (inrush)
-- **330-470 Ω series resistor** right before DIN (protects pixel 1)
-- **common ground with the SKR is mandatory** — otherwise the 3.3 V data has no reference
-- long wires or ghost pixels → 74AHCT125 level shifter
-- Budget: 5 px × 60 mA = 0.3 A worst case (full white) — a ≥3 A buck has headroom
-
 ### B.7 Silent fan mods
 
 | Mod | Wiring | Notes |
@@ -4643,7 +4626,7 @@ system). Better a quiet fan at full speed than a fast one slowed down.
 ## Appendix C: First start & updates
 
 - upload the folder → includes at the end of printer.cfg → RESTART
-- console: `Macro system OK: all 18 modules loaded and current (build R2-2026-11-20.0)`
+- console: `Macro system OK: all 19 modules loaded and current (build R2-2026-11-19.3)`
 - ~10 s later: boot sound
 - SHOW_STATUS → mode, material, overrides · Maintenance > Tests > demos + self test
 

@@ -155,7 +155,7 @@ def _parse_frames_menu():
             '__hng': 'Hang: TOP / BOTTOM / LEFT / RIGHT / OFF',
             '__hrg': 'Hang ring (Außenöse): ON / OFF',
             '__std': 'Stand (Aufstellerbein): ON / OFF',
-            '__cbl': 'Cable duct (LED-Kanal CASE): ON / OFF',
+            '__cbl': 'Cable duct (Kanal CASE): ON / OFF',
             '__go': 'Create frame (2× Klick = Start)',
         }
         for suf, label in clean_map.items():
@@ -371,7 +371,7 @@ def build_pdf(out_pdf):
             hang='TOP', stand=True, disc='PLEXI', disc_t=1.5, disc_side='FRONT',
             nozzle=0.4, out_dir=tmpdir)
 
-        # 3. Tiefer LED-Schaukasten (CASE >= 15 mm, SIDE-Einschub + Kabelkanal)
+        # 3. Tiefer Leuchtkasten (CASE >= 15 mm, SIDE-Einschub + Kabelkanal)
         p_case, i_case = pp.make_frame(
             preset='9x13', depth=22.0, frame_w=12.0, closure='SIDE',
             disc='LITHO', disc_t=2.8, disc_side='BACK', cable=True,
@@ -472,7 +472,7 @@ def build_pdf(out_pdf):
             '<b>Depth &gt;= 15 mm -&gt; Schaukasten (CASE):</b> Baut denselben Falzkopf auf '
             'einem tiefen Hohlkasten (bis 60 mm Tiefe!). Mit <b>Disc = LITHO</b>, '
             '<b>Disc side = BACK</b> und <b>Cable = ON</b> entsteht ein kompletter '
-            'LED-Leuchtkasten samt unsichtbarem Kabeldurchlass in der unteren Wand.'
+            'Leuchtkasten samt unsichtbarem Kabeldurchlass in der unteren Wand.'
         )
         st += [IMG(fig1, width_mm=162)]
         st += CAP(
@@ -548,7 +548,7 @@ def build_pdf(out_pdf):
                 '• Wählst du in ArtisticStrings Shape = RECT und Preset = 10x15 (102 × 152 mm), '
                 'passt das fertige Fadenkunstwerk ohne jede Maßkorrektur in einen 10x15-Rahmen!',
                 '• Für stehende oder liegende Lithophane im Leuchtkasten: Depth = 20..25 mm (CASE), '
-                'Cable = ON für einen USB-LED-Streifen und Disc = LITHO wählen.',
+                'Cable = ON für einen USB-Streifen und Disc = LITHO wählen.',
             ],
             kind='tip',
         )]

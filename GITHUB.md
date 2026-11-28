@@ -11,7 +11,7 @@ bash ~/printer_data/config/klipper-e3-r2d2/update.sh --git
 Der Befehl holt den Stand von GitHub, prüft den Downgrade-Schutz
 (Zähler-Regel wie beim Zip), setzt die Paketdateien auf den Origin-Stand
 und fährt dann die komplette bekannte Choreographie durch: Include-Check,
-Version, LED-Profil neu anwenden, FIRMWARE_RESTART, Watcher-Neustart +
+Version, FIRMWARE_RESTART, Watcher-Neustart +
 Census, Web-LCD-Refresh. Deine persönlichen Dateien (`printer.cfg`,
 `r2_hardware.cfg`, `variables.cfg`, `moonraker.conf`) liegen **außerhalb**
 des Repos und werden nie angefasst.
@@ -81,7 +81,7 @@ git clone https://github.com/DEIN_NAME/klipper-e3-r2d2.git
 #    (privates Repo:  git clone git@github.com:DEIN_NAME/klipper-e3-r2d2.git)
 
 # c) erster Lauf: "already up to date" + komplette Choreographie
-#    (LED-Profil, Includes, Restarts, Watcher-Census, Web-LCD)
+#    (Includes, Restarts, Watcher-Census, Web-LCD)
 bash klipper-e3-r2d2/update.sh --git
 ```
 

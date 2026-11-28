@@ -37,7 +37,7 @@ D={
 'D6':('Beibehalten','P1','Alle Dokumente','Datenherkunft','verbindliche Regel statt separate einmalige Aufgabe','jeder Bildinhalt aus echtem Algorithmus und echten Parametern','MASTER-TODO:190'),
 'E1':('Konflikt/technische Klärung','P0','Probe/Host/MCU','Feldlog/Hardwarefreigabe','historische Behauptung nicht unabh. geprüft; Probe und Reactor getrennt untersuchen','ohne Bewegung zuerst Konfiguration/Log; später beaufsichtigte Sicherheitsprüfung','MASTER-TODO:196; r255/r257'),
 'E2':('Erledigt unverifiziert','P1','Input Shaper','Hardwarekonfiguration','manueller Pfad beschrieben, kein Maschinennachweis','Override/Restore/kein Sensor auf geeigneter Testinstanz','MASTER-TODO:210'),
-'E3':('Erledigt unverifiziert','P0','LED/Probe','E1','statischer und mutierter Guard-Test grün; Drucker offen','LED-Zustand und Queue/Last bei echtem Homing nach Freigabe','r257.log 15+7'),
+'E3':('Erledigt unverifiziert','P0','Probe','E1','statischer und mutierter Guard-Test grün; Drucker offen','Queue/Last bei echtem Homing nach Freigabe','r257.log 15+7'),
 'E4':('Konflikt/technische Klärung','P0','Probe/Z-Limit','E1 und Nutzerfreigabe','-2 nur Vorschlag, keine Änderung an realer printer.cfg','Homing/Probe mit verifizierter Maschine und sicherem Verfahren','MASTER-TODO:233'),
 }
 rows=list(pat.finditer(s)); found={m.group(2) for m in rows}

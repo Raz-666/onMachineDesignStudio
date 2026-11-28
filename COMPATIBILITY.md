@@ -1,12 +1,5 @@
 # Running the R2 macro system on OTHER printers
 
-> **Current release:** `R2-2026-11-26.15`. The portability model below was
-> written at R103/R104 (release .81) and the machine-model audit that follows
-> at R274; the model itself is still the active one — the historical
-> release labels in the text mark when each portability claim was first
-> written/verified, not the current build. Re-check against the shipped
-> `tools/r274_compat_check.py` before porting to a new machine.
-
 Compatibility report & portability model (R103/R104, status of release .81;
 R274 machine-model audit: every claim below that is testable offline is now
 PROVEN by `tools/r274_compat_check.py` - synthetic foreign printers against
@@ -99,8 +92,11 @@ showed 109 MB of cold swap on a perfectly healthy Pi flagged as „SWAPPING").
 
 | Feature | Needs | Without it |
 |---|---|---|
+
+| Hardware areas (R108) | hardware profile `r2_hardware.cfg` (setup wizard generates + includes it) | defaults: bed limits + probe + positions (the R2 reference layout - pre-R108 behaviour) |
+| LCD persistence | `gcode_shell_command` extension (KIAUH) + `[gcode_shell_command R2_PERSIST]` (setup.sh writes it into r2_hardware.cfg when the module exists) | LCD edits apply to the running session only |
 | Per-file profiles (R109) | `save_variables` (`file_profiles` dict, `gen_out`, `file_profiles_on`, `file_profiles_autosave`) - LCD *Pre-Print > Profiles* | plain variables.cfg keys, auto-migrated at boot; profile key = path under the gcodes root (any slicer) |
-| Hardware profile (R108) | `r2_hardware.cfg` next to printer.cfg: build volume, probe offsets, clean/present positions - the SECOND variables file (survives deleting variables.cfg) | Ender-3 reference defaults; `[gcode_macro _R2_CONFIG]` in printer.cfg keeps working (the wizard migrates it - old block only commented out) |
+| Hardware profile (R108) | `r2_hardware.cfg` next to printer.cfg: build volume, probe offsets, clean/present positions - the variables file (survives deleting variables.cfg) | Ender-3 reference defaults; `[gcode_macro _R2_CONFIG]` in printer.cfg keeps working (the wizard migrates it - old block only commented out) |
 | Sounds (02_sounds.cfg) | buzzer on a pin (`M300`) | silent, everything else works |
 | Filament sensor (09_) | `[filament_switch_sensor]` | runout protection inactive |
 | LCD menus | a display in Klipper + `menus/lcd_menues.cfg` include | Mainsail console commands work regardless (all GEN_* macros are console-callable with parameters) |

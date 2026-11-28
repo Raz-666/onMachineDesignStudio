@@ -124,7 +124,7 @@ Export (2472) aufgefrischt; R220: 2474 (zwei TYPES-Zeilen in beiden File-info-Me
 | **Kinematik** | ja | Makros sprechen nur G28/G90/M204/M220 — kinematik-agnostic. **CoreXY**: kein Z-Tilt nötig; `SYNC_GANTRY` (11_gantry_sync, Bettschlepper-Dual-Z) einfach ungenutzt lassen — es feuert nur bei LCD-Aufruf/Boot-Toggle |
 | **Input Shaper** | ja | ISHAPER-Anleitung; CoreXY misst A/B statt X/Y — von Klipper-Seite identisch |
 | **Purge-Line** | ja | Positioniert aus den Bett-Grenzen, nicht hartkodiert |
-| **MCU-Watchdog, LEDs, Watcher** | ja | reine Host-/Pi-Seite, druckerunabhängig |
+| **MCU-Watchdog, Watcher** | ja | reine Host-/Pi-Seite, druckerunabhängig |
 | **Volumenstrom-Wächter** | ja | hotend-, nicht druckerabhängig (MAXRATE aus der Datei gemessen) |
 | **Standardwerte** | Erfahrungswerte Ender-3-Klasse | first_layer_speed, Accel-Defaults etc. — alles per Override einstellbar; ein CoreXY druckt danach einfach schneller, sobald du die Werte hochsetzt |
 
@@ -189,7 +189,7 @@ Fallback (mit Konsolen-Hinweis beim Start).
 
 **Beweis der Portabilität im Test-Netz:** der R106-Kompatibilitäts-Sweep rendet alle
 1.690 Menü-Ausdrücke + 315 Makro-Körper auf einem **Minimal-Drucker** (eine Z-Achse,
-kein Mesh/Shaper/Probe/TMC/LEDs) — wenn etwas drucker-spezifisch
+kein Mesh/Shaper/Probe/TMC) — wenn etwas drucker-spezifisch
 voraussetzen würde, fiele er um. r140/r141/r187 rechnen Generator-Geometrien über
 Bett-/Düsen-Kombinationen.
 
@@ -223,7 +223,7 @@ systemtest 214/0). Dazu NEU in dieser Runde:
 | Neues Werkzeug | Deckt | Ergebnis |
 |---|---|---|
 | **tools/r217_gen_matrix.py** | „sämtliche Generatoren × Parameter × Düsen × Betten" als eigene Achsen: 5 Düsen × 7 Generatoren, 8 Betten × 6 Generatoren, 30 Parameter-Grenz-/Invalid-Varianten, Determinismus (I13, byte-identisch), Düsen-Skalierung (I14) — 13 Invarianten pro Datei (I1–I12 + I13/I14) | **1.314 Checks, 0 FAIL** |
-| **tools/r217_field_bug_radar.py** | die Bug-KLASSEN, die grüne Tests nie fingen (Abschnitt D): Moonraker-API-Fläche, Menu-Single-Brace-Traps, Jinja-Filter, E-Short-Float-Regexe, Banker's-Rounding auf Mindestabständen, Version-/Export-Drift, LED-FPS, M204-Regel, ;TYPE:-Label-Kanon | **15 Checks + 1 Advisory, 0 FAIL** |
+| **tools/r217_field_bug_radar.py** | die Bug-KLASSEN, die grüne Tests nie fingen (Abschnitt D): Moonraker-API-Fläche, Menu-Single-Brace-Traps, Jinja-Filter, E-Short-Float-Regexe, Banker's-Rounding auf Mindestabständen, Version-/Export-Drift, M204-Regel, ;TYPE:-Label-Kanon | **15 Checks + 1 Advisory, 0 FAIL** |
 | r216_stringart_check.py (.136n) | die 7 StringArt-Feldbefunde | 19/19 |
 
 ---

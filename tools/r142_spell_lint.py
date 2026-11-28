@@ -32,7 +32,7 @@ WHITELIST = set('''
 klipper mainsail moonraker fluidd orca prusa superslicer cura
 mcu tmc pid pa bedell macro macros gcode gcodes m117 m104 m109 m106 m107
 m600 m190 m140 m84 m112 heatmap idex
-lcd neopixel pwm neopixels leds cfg jinja
+lcd pwm cfg jinja
 plla pla abs petg asa tpu pc ppa
 pidfine tunez brim vase litho lithophane colorpic
 backslash retraction unretract deretraction retract retfix

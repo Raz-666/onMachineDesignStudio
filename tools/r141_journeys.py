@@ -386,7 +386,7 @@ def mode_of(sim):
 
 # ============================================================== JOURNEY A ==
 def journey_normal():
-    s = Sim(sections=['pwm_cycle_time beeper', 'neopixel printer_leds',
+    s = Sim(sections=['pwm_cycle_time beeper',
                       'display', 'probe', 'virtual_sdcard', 'pause_resume',
                       'display_status', 'respond', 'filament_switch_sensor fil_runout',
                       'tmc2209 stepper_x', 'save_variables'])
@@ -574,7 +574,7 @@ def journey_developer():
     """R186: the DEVELOPER session - console-driven, raw per-feature tuning,
     diagnostics, the sound library and the tagger's resolution ladder on a
     hand-written custom file."""
-    s = Sim(sections=['pwm_cycle_time beeper', 'neopixel printer_leds',
+    s = Sim(sections=['pwm_cycle_time beeper',
                       'display', 'probe', 'virtual_sdcard', 'pause_resume',
                       'display_status', 'respond', 'filament_switch_sensor fil_runout',
                       'tmc2209 stepper_x', 'save_variables'])

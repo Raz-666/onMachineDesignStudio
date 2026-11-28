@@ -40,10 +40,9 @@
 #  --force ONCE (the installed script cannot know better); from .136ad on
 #  the gate counts the odometer correctly (see r2_sfx_val below).
 #
-#  R108: the update ALSO asks whether to KEEP or CHANGE the LED settings and
-#  the hardware profile (r2_hardware.cfg), shows the moonraker object-
-#  processing state with an offer to change it, and re-applies the LED
-#  the freshly unpacked macros. Backup FIRST + verified
+#  R108: the update asks whether to KEEP or CHANGE the hardware profile
+#  (r2_hardware.cfg), shows the moonraker object-processing state with an
+#  offer to change it. Backup FIRST + verified
 #  (cmp) before anything is touched - a failed verify aborts.
 # =====================================================================================
 set -u
@@ -151,7 +150,7 @@ done
 #     updates with ONE command: fetch origin, downgrade-check via the
 #     odometer (same rule as the zip gate), reset the package to origin's
 #     state, then the FULL update.sh choreography (include check, version,
-#     LED re-apply, FIRMWARE_RESTART, watcher census, web-LCD refresh).
+#     FIRMWARE_RESTART, watcher census, web-LCD refresh).
 #     One-time setup (bundle -> GitHub -> clone on the Pi): see GITHUB.md.
 if [ "${1:-}" = "--git" ]; then
     if ! command -v git >/dev/null 2>&1; then
@@ -406,9 +405,7 @@ if grep -q 'variable_charset:.*#' "${DIR}/macros/16_labels.cfg" 2>/dev/null; the
 fi
 echo "[ok] no '#' in variable_charset (the .47/.48 boot-blocker is fixed here)"
 
-# --- 4b) R108: hardware profile - keep or change? -------------------------------------
-#     The unpack replaces the macros; the hardware profile values are
-#     re-applied right after.
+# --- 4b) R108: hardware profile - keep or change? -----------------------------------
 if [ -f "${DIR}/tools/r2_setup_lib.sh" ]; then
     [ "${R2_LIB_LOADED}" = "0" ] && {
         . "${DIR}/tools/r2_setup_lib.sh"
@@ -421,34 +418,25 @@ if [ -f "${DIR}/tools/r2_setup_lib.sh" ]; then
         for _k in bed_min_x bed_max_x bed_min_y bed_max_y; do
             [ -n "${R2_HW[${_k}]:-}" ] && printf '      %-16s %s\n' "${_k}:" "${R2_HW[${_k}]}"
         done
-        r2_ask "Keep the current LED + hardware settings?" y
+        r2_ask "Keep the current hardware settings?" y
         if [ "${R2_YN}" = "y" ]; then
-            # ALWAYS re-render r2_hardware.cfg from its parsed values (r2_hw_read
-            # loaded them just above). Two fixes ride on this re-render:
-            #  - the gcode_shell_command command strings are written as PYTHON
-            #    (Klipper-native gcode_shell_command.py compiles them at connect).
-            #    The legacy 'command: bash <path>' form is invalid Python and broke
-            #    the boot ('Internal error during connect: invalid syntax'). The
-            #    keep path used to skip r2_hw_write, so the broken string stayed.
-            #  - R282 (field boot halt): pre-fix wizard profiles carry BARE string
-            #    values (bare strings, e.g. unquoted) - Klipper's ast.literal_eval
-            #    refuses to boot. Re-rendering writes quoted strings.
-            # r2_hw_write writes from R2_HW (the parsed values), so the user's
-            # settings are PRESERVED - only the rendering (quoted strings + fixed
-            # command) is updated.
+            # R282 (field boot halt): profiles written by the pre-fix wizard
+            # carry BARE string values ('variable_bed_min_x: 0') -
+            # Klipper runs ast.literal_eval on every variable_* value and
+            # refuses to boot ('not a valid literal: <ast.Name object>').
+            # Re-render the profile from its parsed values - but ONLY when
+            # such a bare value exists: healthy profiles stay byte-identical.
             if r2_hw_needs_literal_fix; then
-                echo "[fix] hardware profile: bare string values present (R282) - re-rendering with quoted strings"
+                r2_hw_write
+                echo "[fix] hardware profile re-written with quoted string values (Klipper literal rule, R282)"
             fi
-            r2_hw_write
-            echo "[fix] hardware profile re-rendered (gcode_shell_command command strings -> valid Python)"
         else
-            r2_hw_survey
             r2_hw_wizard
         fi
     else
         echo "[i] no r2_hardware.cfg yet (pre-R108 install or Ender-3 defaults)"
         r2_ask "Run the hardware wizard now?" n
-        [ "${R2_YN}" = "y" ] && { r2_hw_survey; r2_hw_wizard; }
+        [ "${R2_YN}" = "y" ] && r2_hw_wizard
     fi
     r2_object_processing
 fi
@@ -649,7 +637,7 @@ fi
 # --- 7) hint: the environment wizard --------------------------------------------------
 if [ -f "${DIR}/setup.sh" ]; then
     echo "[i] environment wizard available (zram vs SD-swap, optional services like"
-    echo "        OctoPrint + friends, KAMP, LED effects, RAM, swappiness):"
+    echo "        OctoPrint + friends, KAMP, RAM, swappiness):"
     echo "        bash ${DIR}/setup.sh        (--check = report only)"
     echo "    (.110: with swap in use on the SD card, zram alone is the biggest"
     echo "     Timer too close relief a Pi Zero 2 W can get - setup.sh section 9)"

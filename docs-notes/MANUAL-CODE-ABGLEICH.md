@@ -15,7 +15,7 @@ unten — damit niemand sie ein zweites Mal für Fehler hält.
 | Prüfung | Umfang | Aussagekraft |
 |---|---|---|
 | **A** Makro-Index (Kap. 25) | 409 Einträge gegen 379 `gcode_macro` + 30 `delayed_gcode` | vollständig: jeder gelistete Name existiert, jeder öffentliche Makro ist gelistet |
-| **B** Zahlen im Text | Index-Zahlen, LED-Zustände | zählbar geprüft |
+| **B** Zahlen im Text | Index-Zahlen, Statuszustände | zählbar geprüft |
 | **C** LCD-Pfade | 158 Paare „Obermenü > erster Unterzweig" gegen 2295 Menüzweige | prüft die **erste** Ebene; tiefere Ebenen nur, wo der Anzeigename exakt passt |
 | **D** Variablennamen | in Backticks genannte `ov_*`/`f_*`/`zh_*` | nur was als Code markiert ist |
 | **E** Befehle in Code-Blöcken | 27 Blöcke | Befehlszeilen-Form; Prosa wird ignoriert |

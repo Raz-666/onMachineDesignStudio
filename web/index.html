@@ -142,7 +142,7 @@
     pointer-events:none;max-width:60vw;z-index:9}
   .toast.show{opacity:1}
   /* ==== R216 (.136n): the design-studio header, big LCD-knob buttons,
-     emergency stop, LED-frame breathing, dev line ==== */
+     emergency stop, dev line ==== */
   header{display:flex;flex-direction:column;gap:6px;padding:8px 16px 9px;
     border-bottom:1px solid var(--line);background:rgba(13,20,36,.6);
     flex:none;flex-wrap:nowrap}
@@ -214,37 +214,6 @@
     white-space:nowrap;flex:none;max-width:46%}
   #searchres .sr .sn{color:var(--cmd);overflow:hidden;text-overflow:ellipsis;
     white-space:nowrap}
-  /* R216 LED frames: pure CSS, no timers, no requests - each of the four
-     panels breathes on its own phase (deliberately NOT synchronized like
-     the printer's LED chain). Compositor-only opacity/box-shadow - the
-     Pi never notices, the MCU never hears about it. */
-  .ledframe{position:relative}
-  .ledframe:after{content:'';position:absolute;inset:-1px;border-radius:12px;
-    pointer-events:none;border:1px solid transparent;
-    box-shadow:0 0 10px 0 #39d98a00, inset 0 0 8px 0 #39d98a00;
-    animation:ledbreathe 7.5s ease-in-out infinite}
-  #p_menu.ledframe:after{animation-delay:0s;animation-duration:8.2s;
-    --ledc:#39d98a}
-  #p_detail.ledframe:after{animation-delay:-2.7s;animation-duration:6.9s;
-    --ledc:#4da3ff}
-  #p_notif.ledframe:after{animation-delay:-4.9s;animation-duration:7.8s;
-    --ledc:#ffd479}
-  #p_console.ledframe:after{animation-delay:-1.6s;animation-duration:9.1s;
-    --ledc:#c9a6ff}
-  @keyframes ledbreathe{
-    0%,100%{border-color:#39d98a18;box-shadow:0 0 6px 0 #39d98a05}
-    50%{border-color:color-mix(in srgb,var(--ledc,#39d98a) 38%,transparent);
-        box-shadow:0 0 14px 0
-          color-mix(in srgb,var(--ledc,#39d98a) 16%,transparent)}
-  }
-  .ledpulse:after{animation:ledpulse .9s ease-out 2}
-  @keyframes ledpulse{
-    0%{border-color:#ffd47988;box-shadow:0 0 18px 2px #ffd47933}
-    100%{border-color:#39d98a18;box-shadow:0 0 6px 0 #39d98a05}
-  }
-  @media(prefers-reduced-motion:reduce){
-    .ledframe:after{animation:none;border-color:#39d98a22}
-  }
   @media(max-width:900px){
     /* R213: narrow screens stack - but the page STILL never scrolls:
        every panel keeps its own internal scroll and the rows share the
@@ -261,23 +230,6 @@
     #dash{font-size:calc(var(--fs) - 1.5px);gap:4px 14px;padding:6px 12px}
   }
 
-/* R246 (.142): ambient LED frame - roughly the printer's LED mood as a
-   soft glowing border, updated from the status poll on purpose (2-5s
-   lag = never in sync with the physical LEDs, per user spec) */
-body[data-led]::after{content:'';position:fixed;inset:0;pointer-events:none;
-  z-index:0;border-radius:8px;
-  box-shadow:inset 0 0 14px 2px var(--r2lc,transparent);}
-@keyframes r2ledpulse{0%,100%{box-shadow:inset 0 0 10px 2px var(--r2lc,transparent)}
-  50%{box-shadow:inset 0 0 30px 6px var(--r2lc,transparent)}}
-@keyframes r2ledslow{0%,100%{box-shadow:inset 0 0 6px 1px var(--r2lc,transparent)}
-  50%{box-shadow:inset 0 0 20px 4px var(--r2lc,transparent)}}
-body[data-led=printing]{--r2lc:rgba(60,140,255,.55);animation:r2ledpulse 2.4s ease-in-out infinite}
-body[data-led=heating],body[data-led=pid]{--r2lc:rgba(255,150,50,.5);animation:r2ledpulse 1.7s ease-in-out infinite}
-body[data-led=idle],body[data-led=waiting],body[data-led=boot]{--r2lc:rgba(70,130,240,.3);animation:r2ledslow 5s ease-in-out infinite}
-body[data-led=finished]{--r2lc:rgba(70,220,120,.4);animation:r2ledslow 3s ease-in-out 6}
-body[data-led=paused],body[data-led=filament]{--r2lc:rgba(255,210,60,.4);animation:r2ledslow 3.5s ease-in-out infinite}
-body[data-led=homing],body[data-led=leveling]{--r2lc:rgba(80,220,220,.4);animation:r2ledpulse 2.8s ease-in-out infinite}
-body[data-led=alarm]{--r2lc:rgba(255,70,70,.6);animation:r2ledpulse 1s ease-in-out infinite}
 </style>
 </head>
 <body>
@@ -344,7 +296,7 @@ body[data-led=alarm]{--r2lc:rgba(255,70,70,.6);animation:r2ledpulse 1s ease-in-o
     </div></div>
 </div>
 <main>
-  <section class="panel ledframe" id="p_menu">
+  <section class="panel" id="p_menu">
     <h2>Menu <span class="hint">Mirror of the 12864 LCD - hidden rows stay hidden</span>
       <span class="fzc" title="Font size of this panel">
         <button class="pbtn" id="fzm-" title="smaller">A-</button>
@@ -364,7 +316,7 @@ body[data-led=alarm]{--r2lc:rgba(255,70,70,.6);animation:r2ledpulse 1s ease-in-o
       Klipper; hidden rows would be invisible on the LCD too.
       <b>^ up</b> or a click on the breadcrumb leads back up.</div>
   </section>
-  <section class="panel ledframe" id="p_detail">
+  <section class="panel" id="p_detail">
     <h2>Details &amp; Send <span class="hint">G-code is evaluated before sending</span>
       <span class="fzc" title="Font size of this panel">
         <button class="pbtn" id="fzd-" title="smaller">A-</button>
@@ -380,7 +332,7 @@ body[data-led=alarm]{--r2lc:rgba(255,70,70,.6);animation:r2ledpulse 1s ease-in-o
         (exactly what the LCD would run).</span>
     </div>
   </section>
-  <section class="panel ledframe" id="p_notif">
+  <section class="panel" id="p_notif">
     <h2>LCD Notifications <span class="hint">M117 display line + history</span>
       <span class="fzc" title="Font size of this panel">
         <button class="pbtn" id="fzn-" title="smaller">A-</button>
@@ -389,7 +341,7 @@ body[data-led=alarm]{--r2lc:rgba(255,70,70,.6);animation:r2ledpulse 1s ease-in-o
     <div class="nhist">History <span class="hint" style="margin-left:4px">newest first</span></div>
     <ul class="nlist" id="notiflist"></ul>
   </section>
-  <section class="panel ledframe" id="p_console">
+  <section class="panel" id="p_console">
     <h2>Console <span class="hint" style="margin-left:0">Echo/RESPOND - newest on top, filter as you type</span>
       <span style="margin-left:auto;display:flex;gap:6px;align-items:center">
         <input id="confilter" placeholder="filter...">
@@ -1353,12 +1305,6 @@ function renderNotif(){
   }
   try{ul.scrollTop=0;}catch(e){}
 }
-function ledPulse(panelId){
-  const p=$(panelId); if(!p)return;
-  p.classList.remove('ledpulse');
-  void p.offsetWidth;              /* restart the CSS animation */
-  p.classList.add('ledpulse');
-  setTimeout(()=>p.classList.remove('ledpulse'),2200);
 }
 
 function renderConsole(store){
@@ -1392,12 +1338,6 @@ function dashUpdate(){
              'd_pa','d_acc','d_prog','d_layer','d_time','d_eta','d_feat'];
   if(!P){ids.forEach(id=>set(id,'-'));return;}
   const S=P['gcode_macro _STATE']||{};
-  /* R246: ambient LED frame - the printer's last LED state, gently
-     lagging behind (poll cadence). Unknown/empty = frame off. */
-  {const ll=String(S.last_led||'').toLowerCase().replace(/[^a-z]/g,'');
-   const bd=document.body&&document.body.dataset;   /* R246: guard - mini DOMs have no body */
-   if(bd){if(ll&&bd.led!==ll)bd.led=ll;
-     else if(!ll&&bd.led)delete bd.led;}}
   const ex=P.extruder||{},hb=P.heater_bed||{},fan=P.fan||{};
   const gm=P.gcode_move||{},th=P.toolhead||{},ps=P.print_stats||{};
   const vsc=P.virtual_sdcard||{},ds=P.display_status||{};
@@ -1510,7 +1450,6 @@ async function pollAll(){
         String(P.display_status.message):'';
       const _was216=LASTMSG;
       notifIngest(m);
-      if(m&&m!==_was216)ledPulse('p_notif');   /* R216 LED feedback */
     }else{
       P=null;
       if(LIVE){   // R210: offline page keeps its 'embedded' badge

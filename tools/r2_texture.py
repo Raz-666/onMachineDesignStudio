@@ -3231,7 +3231,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
         _led240 = [0, 0]                # R240: [bytes seen, lines seen]
         _led240_sz = max(1, os.path.getsize(src))
         for line in fi:
-            # R240: LED progress bar for this texture job (best effort)
+            # R240: progress tracking for this texture job (best effort)
             if progress is not None:
                 _led240[0] += len(line)
                 _led240[1] += 1

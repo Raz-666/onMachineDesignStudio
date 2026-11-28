@@ -6,7 +6,7 @@ printer that has no beeper (or a different sound output) and/or not the Creality
 
 Companion documents:
 [Web UI feasibility](WEBUI_MOONRAKER.md) - [LCD menu portability](LCD_MENU_PORTABILITY.md)
-Base portability model (bed, probe, MCU, LEDs): see [COMPATIBILITY.md](../COMPATIBILITY.md)
+Base portability model (bed, probe, MCU): see [COMPATIBILITY.md](../COMPATIBILITY.md)
 
 ---
 
@@ -74,16 +74,17 @@ in the 100+ call sites (`_SOUND_LIB NAME=...` stays as is).
 | Piezo on EXP1 (Creality 4.2.2/4.2.7 boards) | `[pwm_cycle_time beeper] pin: PC6` | only the pin changes - the common case |
 | 5 V buzzer (non-piezo, "DC buzzer") | same section, it simply clicks instead of beeping | acceptable, or leave it off |
 | `[output_pin beeper] pwm: True` (classic Klipper sample) | works too - `SET_PIN ... CYCLE_TIME` is supported by pwm output pins | alternative pin type, same macro |
-| I2S / RGB speaker boards (Bambu-class, KlipperScreen boxes) | **no M300 equivalent** | use Option A (silent) + LEDs + Web-UI sounds |
+| I2S / RGB speaker boards (Bambu-class, KlipperScreen boxes) | **no M300 equivalent** | use Option A (silent) + Web-UI sounds |
 
 ### 2.4 What carries the feedback when the printer is silent
 
 The system was designed for degraded-sound operation already (R95, rule cc:
 feedback beeps stay silent *during* prints on every printer - oozing guard):
 
-1. **NeoPixel effects** - `SET_LED_STATE` runs on every state change
-   (idle / heating / printing / paused / error / dialog). `[neopixel]` is
-   optional in the same way; without it `SET_LED_STATE` degrades to a no-op
+1. **Visual state effects** - state changes are processed on every
+   transition (idle / heating / printing / paused / error / dialog).
+   The corresponding hardware output is optional; without it the state
+   change degrades to a no-op
    with one console notice.
 2. **`M117` status line** - shown in Mainsail/Fluidd header and on any LCD.
 3. **`RESPOND MSG=...`** - 565 call sites across the macros; every decision a

@@ -1,6 +1,6 @@
 # R2-D2 / onMachineDesignStudio — System Overview
 
-**Description baseline:** repository `main` as of 26 November 2026 (source build label: R2-2026-11-26.15). This document summarizes documented capabilities and architecture. It is not an independent safety certification or a guarantee that every feature works on every printer.
+**Description baseline:** repository `main` as of 18 November 2026 (source build label: R2-2026-11-18.2). This document summarizes documented capabilities and architecture. It is not an independent safety certification or a guarantee that every feature works on every printer.
 
 ## In brief
 
@@ -125,12 +125,12 @@ This describes the project’s scope and design, not an industry-first claim. Mo
 The system is constrained by Klipper’s host reactor, MCU communication, memory, SD-card I/O, and available print time. Potential hot spots include:
 
 - **Large Klipper menus and Jinja:** `menus/lcd_menues.cfg` is large and contains many dynamic entries. The tools inventory notes that Klipper renders dynamic menu text in its reactor; menu/status interaction can therefore contribute to workload.
-- **Feature boundaries and command frequency:** `APPLY_TYPE`, layer markers, status messages, fan/PA/acceleration changes, and LED updates consume processing and/or communication. Frequent transitions or highly segmented G-code can magnify the cost.
-- **File and geometry analysis:** G-code streaming is covered by tests, but geometric rasterization, image processing, OBJ export, large files, and broad audits consume CPU, RAM, and I/O.
+- **Feature boundaries and command frequency:** `APPLY_TYPE`, layer markers, status messages, fan/PA/acceleration changes, and status updates consume processing and/or communication. Frequent transitions or highly segmented G-code can magnify the cost.
+- **File and geometry analysis:** G-code streaming is covered by tests, but geometric rasterization, image processing, STL export, large files, and broad audits consume CPU, RAM, and I/O.
 - **Generator jobs:** lithophanes, ColorPic, String Art, and rasterized kits may take considerably longer on a Pi Zero 2 than small label or connector jobs. Queues, background work, RAM gates, and `nice` reduce risk but do not remove it.
 - **Watcher and large file collections:** Large G-code directories, metadata/symlink management, rescans, and growing archives can increase I/O and processing time.
 - **Live web requests:** The Web LCD polls printer status. Caches, object filtering, and quiet windows in the implementation reduce requests, but multiple clients, log retrieval, or poor timing can still add host workload.
-- **LEDs during probing/homing:** LED updates share a communication path with motion on some hardware. The repository documents quieting LEDs during probe/homing phases and other mitigations for “Timer too close.”
+- **Probing/homing:** Output updates share a communication path with motion on some hardware. The repository documents quieting output during probe/homing phases and other mitigations for “Timer too close.”
 - **Persistent writes:** Frequent writes of large state to the SD card can block the host or wear the card. The project moves rebuildable large lists to RAM and mirrors hot-path values in `_STATE`; persistent settings still involve I/O.
 - **Practical guidance:** On a resource-constrained Pi, avoid generators and broad audits during time-sensitive print phases, configure optional services/object processing deliberately, and inspect host/Klipper logs during real prints.
 
@@ -147,11 +147,11 @@ The system is constrained by Klipper’s host reactor, MCU communication, memory
 
 - **Bed area:** For a non-reference printer, set the real usable area in the hardware configuration (`_R2_CONFIG`/`r2_hardware.cfg`). Axis limits and usable bed area are not necessarily the same.
 - **Probe:** Probe offsets, reachable area, parking, and prime-line placement must match the hardware. Supervise the first print.
-- **LEDs/sounds:** LED effects need `klipper-led_effect` and matching `[neopixel]`/`[dotstar]` configuration; sound needs a suitable buzzer. Optional hardware features may be unavailable or need disabling when hardware is absent.
+- **Sounds:** Sound features need a suitable buzzer. Optional hardware features may be unavailable or need disabling when hardware is absent.
 - **Runout/filament:** A filament sensor and exact configuration section names are required. Without a sensor there is no automatic runout detection.
 - **Live retraction:** Requires Klipper firmware retraction and compatible slicer/G-code settings. Without it, live control is limited.
 - **Gantry sync:** `SYNC_GANTRY` targets the documented parallel-wired dual-Z arrangement; independent-Z machines should use the appropriate Klipper leveling method such as Z-Tilt/QGL.
-- **Optional host/printer capabilities:** Input-shaper measurement needs an accelerometer; LCD/Web LCD and persistent LED setup may need optional components/extensions.
+- **Optional host/printer capabilities:** Input-shaper measurement needs an accelerometer; LCD/Web LCD may need optional components/extensions.
 - **G-code interpretation:** Parsing and transformation depend on dialect and modal-state handling. Unusual/proprietary macros or unsupported movement modes can limit analysis or conversion.
 
 ## Limits and responsible use

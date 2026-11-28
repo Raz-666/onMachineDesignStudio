@@ -53,9 +53,9 @@ import sys
 import time
 import zlib
 import struct
+import gzip        # R216: _stl_export opens .gz sources (NameError in .136m)
 import json
 import ast
-import gc           # R286: memory hygiene - explicit collect after each file (watcher RAM)
 
 TAG = '; R2-POSTPROC v5'
 
@@ -78,7 +78,7 @@ def _core_stamp():
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
 POSTPROC_RELEASE = 'R2-2026-11-26.20'
-POSTPROC_BUILD = 'R286'
+POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
 # and no speed/accel/nozzle parameters. Files carrying an OLD tag are UPGRADED
@@ -730,7 +730,6 @@ def audit_tag_geometry(path, cell_mm=1.5, fil_dia=1.75, max_conflicts=50):
     """
     cell_mm = max(0.5, float(cell_mm))
     fil_area = math.pi * (max(0.5, float(fil_dia)) * 0.5) ** 2
-    import gzip  # R286: lazy (Generator-only .gz)
     opener = gzip.open if str(path).lower().endswith('.gz') else open
 
     x = y = 0.0
@@ -1651,11 +1650,6 @@ class _GenE:
         self.ret_mm = 0.6         # R87.2: retract over open holes (direct drive)
         self.ret_feed = 2400
         self.g11_pending = False  # R231: write G11 before the first ink line
-        # R286 MCU-OPTIMIZATION: segment-merge state
-        self._last_dir = None     # (dx, dy) of the last emitted G1 move
-        self._last_feed = 0.0
-        self._last_e_per_mm = 0.0
-        self._merged_seg = 0
         if not e_rel:
             out.append('G92 E0   ; R2-RANGE: generated geometry E starts at 0')
 
@@ -1704,48 +1698,12 @@ class _GenE:
             # ends right here - the first generated ink line prints wet
             self.out.append('G11   ; R231: unretract after the transition')
             self.g11_pending = False
-        # R286 MCU-OPTIMIZATION: merge this move with the previous one if
-        # they are collinear (same direction, same feed, same E-per-mm).
-        # The previous move's endpoint becomes this move's endpoint, the
-        # E totals accumulate - geometry is identical, MCU commands drop.
-        if (self.px is not None and self.py is not None
-                and self._last_dir is not None
-                and abs(feed - self._last_feed) < 1e-6
-                and abs(e_per_mm - self._last_e_per_mm) < 1e-9):
-            ldx, ldy = self._last_dir
-            dx = x1 - self.px; dy = y1 - self.py
-            ld = math.hypot(ldx, ldy); cd = math.hypot(dx, dy)
-            if (ld > 1e-6 and cd > 1e-6
-                    and abs(dx * ldy - dy * ldx) / (ld * cd) < 1e-4
-                    and (dx * ldx + dy * ldy) > 0):
-                # merge: replace the last line's endpoint + E
-                _li = len(self.out) - 1
-                if _li >= 0 and self.out[_li].startswith('G1 '):
-                    if self.e_rel:
-                        _new_e = self.out[_li].split('E')[-1].split()[0]
-                        _new_e = float(_new_e) + e
-                        self.out[_li] = 'G1 X%.3f Y%.3f E%.5f F%d' % (x1, y1, _new_e, feed)
-                    else:
-                        self.acc += e
-                        _prev_e = self.out[_li].split('E')[-1].split()[0]
-                        _prev_e = float(_prev_e)
-                        self.out[_li] = 'G1 X%.3f Y%.3f E%.5f F%d' % (x1, y1, _prev_e + e, feed)
-                    self._merged_seg = getattr(self, '_merged_seg', 0) + 1
-                    self.px, self.py = x1, y1
-                    self._last_dir = (dx, dy)
-                    self._last_feed = feed
-                    self._last_e_per_mm = e_per_mm
-                    return
         if self.e_rel:
             self.out.append('G1 X%.3f Y%.3f E%.5f F%d' % (x1, y1, e, feed))
         else:
             self.acc += e
             self.out.append('G1 X%.3f Y%.3f E%.5f F%d' % (x1, y1, self.acc, feed))
         self.px, self.py = x1, y1
-        dx = x1 - x0; dy = y1 - y0
-        self._last_dir = (dx, dy)
-        self._last_feed = feed
-        self._last_e_per_mm = e_per_mm
 
     def loop(self, pts, e_per_mm, feed):
         self.move(pts[0][0], pts[0][1], 4800)
@@ -1997,8 +1955,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                floor_shape='hull', floor_fill='grid',
                top_shape='hull', top_fill='solid',
                floor_hole=0.0, top_hole=0.0, out_dir=None, inside=1):
-    """
-R62/R73/R74: create <stem>_L<s>-<e>.gcode next to src.
+    """R62/R73/R74: create <stem>_L<s>-<e>.gcode next to src.
 
     The excerpt starts ON THE BED: layer START prints as the FIRST layer at
     Z=first_h (0.2mm by default), all following layers keep their original
@@ -2050,88 +2007,13 @@ R62/R73/R74: create <stem>_L<s>-<e>.gcode next to src.
     body through the Z/E shift straight into the output file. Output is
     byte-identical to the previous builder (R81 golden test).
     """
-    notes = []          # R74: human-readable generation notes
-
-    # R286 field fix: the start layer was clamped to >= 2 (legacy), so a
-    # range that legitimately begins on layer 1 was refused with "Range:
-    # invalid" - the user had to pick layer 2 or 3 as the start every time.
-    # Layer 1 is a valid range start (it is the first printed layer): clamp
-    # to >= 1 and let the end > start check below guard the window.
-    start = max(1, int(start))
+    start = max(2, int(start))
     end_raw = int(end)
 
     # ---- pass A: stream once - marks, modal state, anchors, trackers ------
     # Replaces 'lines = f.read().split(chr(10))' (the R81 RAM killer).
     marks = []
-    _zsamp287 = []        # R287: (line_idx, z) for spiral-vase layer synthesis
     n_stream = 0
-    # R287: PRE-PASS - spiral-vase layer synthesis. A vase (1 wall) carries
-    # only the base LAYER_MARKs while _FILE_INFO claims the true count: the
-    # body Z rises with EVERY move, so there is no LAYER_MARK per layer and
-    # make_range counted only the base marks (3) and refused every range
-    # beyond layer 3 ("file has 3 layers"). Detect the spiral (few real
-    # marks vs a high TOTAL_LAYERS claim) and synthesize one mark per
-    # layer_height Z-crossing BEFORE the main pass, so a_idx/lay1/layn and
-    # the body scan all work like a normal file.
-    _spiral287 = False
-    _lh287 = None
-    _fi287 = None
-    _zmin287 = None
-    _zmax287 = None
-    _realmarks287 = 0
-    _zlast287 = None
-    _claim287 = 0
-    _li287 = 0
-    _markset287 = set()      # R287: line indices that are (synthetic) marks
-    with open(src, 'r', errors='replace') as _pf:
-        for _raw287 in _pf:
-            _ls287 = _raw287.strip()
-            if _fi287 is None and _ls287.startswith('_FILE_INFO'):
-                _fi287 = _ls287
-                _mcl287 = re.search(r'TOTAL_LAYERS=(\d+)', _ls287)
-                if _mcl287:
-                    _claim287 = int(_mcl287.group(1))
-                _mlh287 = re.search(r'LAYER_HEIGHT=([\d.]+)', _ls287)
-                if _mlh287:
-                    _lh287 = float(_mlh287.group(1))
-            if _ls287 == 'LAYER_MARK':
-                _realmarks287 += 1
-            _mz287 = re.search(r'^;Z:([\d.]+)', _ls287)
-            if _mz287:
-                _z287 = float(_mz287.group(1))
-                if _zmin287 is None:
-                    _zmin287 = _z287
-                _zmax287 = _z287
-            _mzm287 = re.search(r'\bZ([\d.]+)', _ls287)
-            if _mzm287 and _ls287.startswith(('G0', 'G1', 'G2', 'G3')):
-                _z287 = float(_mzm287.group(1))
-                if _zmin287 is None:
-                    _zmin287 = _z287
-                _zmax287 = _z287
-    # spiral when the claim is far above the real mark count
-    if _claim287 and _realmarks287 < _claim287 * 0.1 and _zmax287 and _zmin287:
-        _spiral287 = True
-        if _lh287 is None:
-            _lh287 = (_zmax287 - _zmin287) / float(_claim287)
-        if _lh287 and _lh287 > 0:
-            # re-scan: append a synthetic mark at each Z layer boundary
-            with open(src, 'r', errors='replace') as _pf2:
-                _li287 = 0
-                _prevz287 = None
-                _nextbound287 = _zmin287 + _lh287
-                for _raw287 in _pf2:
-                    _ls287 = _raw287.strip()
-                    _mzm287 = re.search(r'\bZ([\d.]+)', _ls287)
-                    if _mzm287 and _ls287.startswith(('G0', 'G1', 'G2', 'G3')):
-                        _z287 = float(_mzm287.group(1))
-                        if _prevz287 is None:
-                            _prevz287 = _z287
-                        if _z287 >= _nextbound287 - 1e-6:
-                            _markset287.add(_li287)
-                            _nextbound287 += _lh287
-                        _prevz287 = _z287
-                    _li287 += 1
-
     trailing_empty = False
     a_idx = None
     pre_a = None       # R187: a Z-only move directly BEFORE the start mark -
@@ -2183,7 +2065,7 @@ R62/R73/R74: create <stem>_L<s>-<e>.gcode next to src.
             i = n_stream
             n_stream += 1
             ls = line.strip()
-            is_mark = (ls == 'LAYER_MARK') or (i in _markset287)
+            is_mark = (ls == 'LAYER_MARK')
             # R187: running 'last Z move + height before the start mark'
             if a_idx is None and not is_mark:
                 _c187 = _stripped(line)
@@ -2234,7 +2116,7 @@ R62/R73/R74: create <stem>_L<s>-<e>.gcode next to src.
                     if c.startswith('APPLY_TYPE'):
                         _ma94 = re.match(r'APPLY_TYPE\s+TYPE=(\S+)', c)
                         if _ma94:
-                            cut_key = _canon_type(_ma94.group(1))
+                            cut_key = _ma94.group(1)
                     if c == 'M83':
                         e_rel = True
                     elif c == 'M82':
@@ -2281,9 +2163,6 @@ R62/R73/R74: create <stem>_L<s>-<e>.gcode next to src.
                         m = ZWORD_RE.search(c)
                         if m:
                             z_mod = float(m.group(1))
-                            # R287: collect Z samples for spiral-vase layer
-                            # synthesis (a vase has no LAYER_MARKs in its body)
-                            _zsamp287.append((i, z_mod))
                         m = EWORD_RE.search(c)
                         if m and not e_rel:
                             e_abs = float(m.group(1))
@@ -2301,9 +2180,6 @@ R62/R73/R74: create <stem>_L<s>-<e>.gcode next to src.
                         if _z_first_ext187 is None:
                             _z_in_body_z187 = True   # Z before the first ink
                         _z_eff187 = float(_mz187.group(1))
-                        # R287: also collect Z samples in the body (spiral
-                        # synthesis needs the full Z span, not just the head)
-                        _zsamp287.append((i, _z_eff187))
                         if z0 is None:
                             z0 = _z_eff187
                         z_end_body = _z_eff187
@@ -2337,6 +2213,108 @@ R62/R73/R74: create <stem>_L<s>-<e>.gcode next to src.
     top = max(0, min(int(top), 10))
     inside = 1 if str(inside).lower() in ('1', 'true', 'yes', 'on') else 0
     end = min(end_raw, len(marks))   # R231: clamp before the scan as well
+    notes = []
+    # R231: the window-overlap clamp must run BEFORE the body scan too - the
+    # scan skips layers the floor/cap REPLACE, and it must skip exactly the
+    # layers the generator will REALLY replace (floor=6 on a 4-layer window
+    # clamps to 3: layer 5 keeps its ink and WALL-OUTER stayed honest)
+    _nbody231 = end - start + 1
+    if inside and floor + top >= _nbody231:
+        _over224 = floor + top - (_nbody231 - 1)
+        top = max(0, top - _over224)
+        _over224 = floor + top - (_nbody231 - 1)
+        if _over224 > 0:
+            floor = max(0, floor - _over224)
+        notes.append('floor+top exceeded the window - clamped to %d/%d '
+                     '(at least one body layer stays)' % (floor, top))
+    if a_idx is not None:
+        _b = b_idx if b_idx is not None else n_stream
+        # R159 (.119) FIELD FIX: seed the scan with the state ACTIVE AT THE
+        # CUT. A spiral vase states its ';TYPE:Outer wall' ONCE near the top
+        # - layers 7+ carry no ;TYPE: at all, so WALL-OUTER never entered
+        # bstats and the excerpt's _FILE_INFO said TYPES=INFILL-SOLID,BRIM
+        # (raft + brim only). The pre-print menu then offered exactly those
+        # two WRONG features while Live Tuning showed the real one (field
+        # log .115: 'the features shown do not exist, the existing ones are
+        # missing'). The body opens by re-asserting the cut-active feature -
+        # the same feature must land in TYPES=/FS_/FA_.
+        _frun = cut_key  # canonical type of the current body segment
+        _fv = f_mod      # modal F (mm/min) at the cut
+        _acc = acc_mod   # last M204 (mm/s2) in effect there
+        _fvre = re.compile(r'F(\d+(?:\.\d+)?)')
+        _evre = re.compile(r'\bE(-?\d*\.?\d+)')
+        _mk231 = 0          # R231: LAYER_MARKs inside the window
+        _nwin231 = end - start + 1
+        with open(src, 'r', errors='replace') as f:
+            _i = 0
+            for raw in f:
+                _ls = raw.strip()
+                if _i >= a_idx and _i < _b:
+                    if _ls == 'LAYER_MARK':
+                        _mk231 += 1
+                    # R231: replaced in-window layers never print - their
+                    # ink must not enter bstats (a SURFACE-TOP that only
+                    # exists in a replaced layer showed in TYPES while the
+                    # file carried no marker for it)
+                    _repl231 = bool(inside and (floor > 0 or top > 0)
+                                    and (_mk231 <= floor
+                                         or _mk231 > _nwin231 - top))
+                    _mty = TYPE_RE.match(raw)
+                    if _mty:
+                        body_types += 1
+                        _frun = _canon_type(_mty.group(1))
+                    elif _ls.startswith('APPLY_TYPE'):
+                        body_applies += 1
+                        _ma94 = re.match(r'APPLY_TYPE\s+TYPE=(\S+)', _ls)
+                        if _ma94:
+                            _frun = _ma94.group(1)
+                    elif _ls.startswith('M204'):
+                        _mp94 = re.search(r'[PS](\d+(?:\.\d+)?)', _ls)
+                        if _mp94:
+                            _acc = float(_mp94.group(1))
+                    elif _ls.startswith(('G0 ', 'G1 ', 'G2 ', 'G3 ')):
+                        # R231: G2/G3 arcs carry ink too - a revolved vase
+                        # walls almost entirely on arcs, the G1-only scan
+                        # saw a body with (almost) no feature ink
+                        _mf94 = _fvre.search(_ls)
+                        if _mf94:
+                            _fv = float(_mf94.group(1))
+                        _me94 = _evre.search(_ls)
+                        if _me94 and float(_me94.group(1)) > 0:
+                            _ink180 += 1
+                        if (not _repl231 and _me94 and _frun
+                                and float(_me94.group(1)) > 0):
+                            _sp94 = round(_fv / 60.0, 2) if _fv else 0.0
+                            d = bstats.setdefault(_frun, {'f': {}, 'acc': None})
+                            d['f'][_sp94] = d['f'].get(_sp94, 0) + 1
+                            if _acc is not None:
+                                d['acc'] = _acc
+                _i += 1
+        if _ink180 == 0:
+            # R180: an excerpt that prints NOTHING is not a range. Field
+            # chain cake->range: a cake half with z_offset sits empty for
+            # its first layers, the excerpt copied markers but no ink -
+            # the menus advertised WALL-OUTER for a file that prints air.
+            raise ValueError(
+                'layers %d..%d contain no extrusion - pick a range where '
+                'the object actually prints (this half starts higher)' %
+                (start, end))
+    else:
+        body_types = body_applies = 0   # invalid range - the checks below raise
+
+    total = len(marks)
+    if total < 2:
+        raise ValueError('no LAYER_MARK layers found - the file is not processed yet')
+    # V1 (13.11.2026, FIELD CAUSE of the 'Range error' after a cake cut):
+    # the cake/split tool rebuilds the file from motion segments and writes the
+    # old header through to BOTH halves. The ';LAYER_CHANGE / LAYER_MARK / ;Z:'
+    # block is NOT motion - it falls into the pass-through branch, so the head
+    # keeps its few markers while the body holds the whole part. Layer counter
+    # and marker list then describe a file that no longer exists, and every
+    # range request lands outside -> "Range error" without a word about why.
+    # The file names itself (R177 header), so the diagnosis is exact, not a
+    # guess: a CUT half with a marker/claim mismatch is refused with the reason.
+    # A spiral vase (no cake header) is NOT affected - it keeps its old path.
     _iscut = False
     try:
         with open(src, 'r', errors='replace') as _fh:
@@ -2353,7 +2331,6 @@ R62/R73/R74: create <stem>_L<s>-<e>.gcode next to src.
         _mcl = re.search(r'TOTAL_LAYERS=(\d+)', file_info_line)
         if _mcl:
             _claim = int(_mcl.group(1))
-    total = len(marks)
     if _iscut and _claim and total >= 2 and _claim > 4 * total:
         raise ValueError(
             'this file is a CAKE CUT half - and a cut half cannot be ranged: '
@@ -2645,49 +2622,6 @@ R62/R73/R74: create <stem>_L<s>-<e>.gcode next to src.
                                                          th['cy'], th['r_out'])]
             _serp_g(gt, segs, eph, _RANGE_FLOOR_F, spacing)
 
-    # R94: body feature scan - the source's OWN ;TYPE:/APPLY_TYPE features
-    # inside the window [a_idx, b). bstats (and the excerpt's _FILE_INFO)
-    # must describe what the excerpt REALLY prints. Without this scan a
-    # body feature stated in a window layer (e.g. ;TYPE:gap fill in layer 5)
-    # was dropped at write time: its ;TYPE: line was removed by the bstats
-    # membership check below and the moves printed under the cut feature's
-    # type (field log .73 - the R94 GAPS crash). Ink-aware: a feature counts
-    # only when it has an extruding move in the window. cur_feat starts at
-    # the modal feature active at the cut; ;TYPE:/APPLY_TYPE switch it.
-    # cut_key is seeded separately (below) with the cut speed, so it is
-    # skipped here to keep that seeding authoritative.
-    if a_idx is not None:
-        _cur94 = cut_key
-        _bs_src = open(src, 'r', errors='replace')
-        try:
-            _bs_i = 0
-            for _raw94 in _bs_src:
-                _ls94 = _raw94[:-1] if _raw94.endswith('\n') else _raw94
-                if a_idx <= _bs_i < b:
-                    _c94 = _stripped(_ls94)
-                    _mt94 = TYPE_RE.match(_ls94)
-                    if _mt94:
-                        _ck94 = _canon_type(_mt94.group(1))
-                        if _ck94:
-                            _cur94 = _ck94
-                            body_types += 1
-                    elif _c94.startswith('APPLY_TYPE'):
-                        _ma94 = re.match(r'APPLY_TYPE\s+TYPE=(\S+)', _c94)
-                        if _ma94:
-                            _ck94 = _canon_type(_ma94.group(1))
-                            if _ck94:
-                                _cur94 = _ck94
-                                body_applies += 1
-                    elif _cur94 and RMOVE_RE.match(_c94):
-                        _me94 = EWORD_RE.search(_c94)
-                        if _me94 and float(_me94.group(1)) > 0.0 \
-                                and _cur94 != cut_key \
-                                and _cur94 not in bstats:
-                            bstats[_cur94] = {'f': {}, 'acc': None}
-                _bs_i += 1
-        finally:
-            _bs_src.close()
-
     # R87.2: feature diagnostics for the excerpt header (out_lines is built
     # right below - the notes must be complete before that)
     if body_types > 0 and body_applies == 0:
@@ -2928,7 +2862,7 @@ R62/R73/R74: create <stem>_L<s>-<e>.gcode next to src.
                             continue
                     elif c.startswith('APPLY_TYPE'):
                         _oa180 = re.match(r'APPLY_TYPE\s+TYPE=(\S+)', c)
-                        if _oa180 and _canon_type(_oa180.group(1)) not in bstats:
+                        if _oa180 and _oa180.group(1) not in bstats:
                             idx += 1
                             continue
                     drop = False
@@ -5052,14 +4986,9 @@ _LABEL_STROKE_FONTS = {
     'SCRIPT': (FONT_SCRIPT, FONT_META_SCRIPT, False),
     'HAND':   (FONT_HAND, FONT_META_HAND, False),
     'PLATE':  (FONT_PLATE, FONT_META_PLATE, False),
-    # R286 (Befund 4b): PIXEL retired (R80 field log .63: unreadable + the
-    # MCU-Shutdown risk) - removed from the printable fonts. A saved PIXEL
-    # selection falls back to SMOOTH (the normalization above).
+    'PIXEL':  (FONT_PIXEL, FONT_META_PIXEL, False),
 }
 _LABEL_FONT_CACHE = {}
-# R286: hard cap on the font-glyph cache (see the store site below). Bounded
-# cache = bounded long-lived watcher RAM; the cache is only a render speed-up.
-_LABEL_FONT_CACHE_MAX = 100
 
 
 def _label_glyphs(font):
@@ -5134,12 +5063,6 @@ def _label_glyphs(font):
         _need183 = max(_xs183) + 0.15
         if _need183 > _cv183[0]:
             glyphs[_cg183] = (_need183, _cv183[1])
-    # R286: bound the font-glyph cache - each distinct label font (and its
-    # rendered glyph set) would otherwise accumulate in the long-lived
-    # watcher daemon forever. Cap it; the cache is a pure speed-up, losing
-    # it only costs a re-render on the next use of that font.
-    if len(_LABEL_FONT_CACHE) >= _LABEL_FONT_CACHE_MAX:
-        _LABEL_FONT_CACHE.clear()
     _LABEL_FONT_CACHE[font] = glyphs
     return glyphs
 
@@ -6252,13 +6175,6 @@ def label_preview(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4,
     all_lines = []
     for t in texts:
         ls = [x.strip() for x in t.split('~') if x.strip()]
-        # R286 (Befund: kyrillische / nicht-unterstuetzte Zeichen im Label):
-        # Zeichen ausserhalb LABEL_CHARSET werden SICHER zu '?' ersetzt, damit
-        # sie nicht ungestuerd in die Render-Geometrie gelangen (ein kyrill-
-        #isches 'T' U+0422 sah wie ein lateinisches 'T' aus und landete im
-        # G-Code). Konsistent mit der Datei-Lese-Sanitisierung (L9286).
-        _lc_allowed = set(LABEL_CHARSET)
-        ls = [''.join(ch if ch in _lc_allowed else '?' for ch in x) for x in ls]
         if not ls:
             raise ValueError('label "%s" has no text' % t[:16])
         if len(ls) > 5:
@@ -6614,7 +6530,7 @@ def _make_stamp_handle(fit, out_dir='.', material='PLA', nozzle=0.6,
     z_knob = fit.z_cone + (fit.GRIP_R - fit.R_P)   # knob cylinder start
     bore_end = fit.z_ramp_up + 0.6                 # bore ceiling height
     stem = _gen_stem(src_stem, 'IMG')
-    fname = 'V%02d_Griff%s.gcode' % (_next_gen_version(out_dir), stem)
+    fname = 'V%02d_Griff_%s.gcode' % (_next_gen_version(out_dir), stem)
     fname = _dedupe_gen_fname(out_dir, fname)
     out = os.path.join(out_dir, fname)
     fil = FIL_AREA
@@ -6896,13 +6812,6 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
     all_lines = []
     for t in texts:
         ls = [x.strip() for x in t.split('~') if x.strip()]
-        # R286 (Befund: kyrillische / nicht-unterstuetzte Zeichen im Label):
-        # Zeichen ausserhalb LABEL_CHARSET werden SICHER zu '?' ersetzt, damit
-        # sie nicht ungestuerd in die Render-Geometrie gelangen (ein kyrill-
-        #isches 'T' U+0422 sah wie ein lateinisches 'T' aus und landete im
-        # G-Code). Konsistent mit der Datei-Lese-Sanitisierung.
-        _lc_allowed = set(LABEL_CHARSET)
-        ls = [''.join(ch if ch in _lc_allowed else '?' for ch in x) for x in ls]
         if not ls:
             raise ValueError('label "%s" has no text' % t[:16])
         if len(ls) > 5:
@@ -7299,26 +7208,29 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
     stamp_base = max(3.5, min(float(stamp_base or 5.0), 15.0))
     stamp_tol = max(0.10, min(float(stamp_tol or 0.25), 0.50))
     fit168 = None
+    cx168 = cy168 = None
     if stamp:
-        # R286 (Befund 4c): MULTIPLE stamp labels per job are allowed -
-        # every stamp label carries its own snap socket under its text and
-        # its own handle on the plate (the old 'exactly ONE label per job'
-        # rule dropped the handles when the job had more than one stamp).
-        if any(lb['circ'] for lb in labels):
+        if len(labels) > 1:
+            raise ValueError('stamp labels: exactly ONE label per job '
+                             '(got %d) - the socket sits under the text'
+                             % len(labels))
+        if labels[0]['circ']:
             raise ValueError('stamp labels print without the label hole '
                              '(Hole=0) - the snap socket IS the mount')
         fit168 = _StampFit168(tol=stamp_tol, layer_h=layer_h)
         _need168 = max(stamp_base, fit168.d5 + 2.0 * layer_h + 0.4)
         while first_h + (base_layers - 1) * layer_h < _need168:
             base_layers += 1
-        for lb0 in labels:
-            if min(lb0['w'], lb0['h']) < 2.0 * fit168.r_e + 6.0:
-                raise ValueError('stamp label too small: the socket '
-                                 '(d%.1fmm) needs a label of at least '
-                                 '%.0fx%.0fmm'
-                                 % (2.0 * fit168.r_e,
-                                    2.0 * fit168.r_e + 6.0,
-                                    2.0 * fit168.r_e + 6.0))
+        lb0 = labels[0]
+        cx168 = lb0['x'] + lb0['w'] / 2.0
+        cy168 = lb0['y'] + lb0['h'] / 2.0
+        if min(lb0['w'], lb0['h']) < 2.0 * fit168.r_e + 6.0:
+            raise ValueError('stamp label too small: the socket '
+                             '(d%.1fmm) needs a label of at least '
+                             '%.0fx%.0fmm'
+                             % (2.0 * fit168.r_e,
+                                2.0 * fit168.r_e + 6.0,
+                                2.0 * fit168.r_e + 6.0))
         if handle == 1 and not mirror_x:
             pass    # noted in the job message; no hidden flips
 
@@ -7329,7 +7241,7 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
     # the on-plate handle snaps exactly like the standalone file's.
     _hplate170 = bool(fit168 is not None and handle == 1)
     _hl170 = 0
-    _hpos170 = []
+    _hpos170 = None
     if _hplate170:
         _hl170 = max(6, int(math.ceil(fit168.total_grip / layer_h)))
         _hr170 = fit168.GRIP_R + 2.5
@@ -7345,23 +7257,10 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
         _by1h = max(r[3] for r in _rects170)
         _cxh = (_bx0h + _bx1h) / 2.0
         _cyh = (_by0h + _by1h) / 2.0
-        # R286 (Befund 4c): ONE handle PER stamp label - the candidates are
-        # the four sides of the label cluster; each placed handle keeps its
-        # clearance from every label, the tower and the handles already
-        # placed. The handles MUST land on the plate (the user's complaint:
-        # the handles were missing when the job had more than one stamp).
-        _ncand170 = len(labels)
-        if _ncand170 > 4:
-            raise ValueError('%d stamp handles do not fit the plate - at '
-                             'most 4 handles (one per cluster side), use '
-                             'Handle=2 (separate files) for more'
-                             % _ncand170)
         for _hx, _hy in ((_bx1h + _cl170 + _hr170, _cyh),
                          (_bx0h - _cl170 - _hr170, _cyh),
                          (_cxh, _by0h - _cl170 - _hr170),
                          (_cxh, _by1h + _cl170 + _hr170)):
-            if len(_hpos170) >= _ncand170:
-                break
             if not (ux0 <= _hx - _hr170 and _hx + _hr170 <= ux1
                     and uy0 <= _hy - _hr170 and _hy + _hr170 <= uy1):
                 continue
@@ -7373,19 +7272,13 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
                         - max(_hy - _hr170, _ry0 - _cl170) > 0.0):
                     _ok170 = False
                     break
-            for (_hpx, _hpy) in _hpos170:
-                if (min(_hx + _hr170, _hpx + _hr170)
-                        - max(_hx - _hr170, _hpx - _hr170) > 0.0
-                        and min(_hy + _hr170, _hpy + _hr170)
-                        - max(_hy - _hr170, _hpy - _hr170) > 0.0):
-                    _ok170 = False
-                    break
             if _ok170:
-                _hpos170.append((_hx, _hy))
-        if len(_hpos170) < _ncand170:
-            raise ValueError('no room for %d handle(s) on the plate - '
+                _hpos170 = (_hx, _hy)
+                break
+        if _hpos170 is None:
+            raise ValueError('no room for the handle on the plate - '
                              'fewer/smaller labels, a smaller gap, or '
-                             'Handle=2 (separate file)' % _ncand170)
+                             'Handle=2 (separate file)')
     if dry_layout:
         # R170: layout probe only - packing + handle placement decided,
         # NOTHING is written (the split loop fires dozens of these per job;
@@ -7406,81 +7299,68 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
 
     def handle_block(z, li):
         """R170: one handle layer - LAST object of the layer, z-hop
-        approach (never skims a finished label), bore ceiling bridged.
-        R286 (Befund 4c): one block PER handle - a job with several
-        stamps carries one handle per stamp, all on the plate."""
+        approach (never skims a finished label), bore ceiling bridged."""
+        _hx, _hy = _hpos170
         _ew170 = layer_h_eff(li) * wid / fil
         _zbot170 = (first_h + (li - 2) * layer_h) if li > 1 else 0.0
         _bore_end170 = fit168.z_ramp_up + 0.6
-        for _hx, _hy in _hpos170:
-            L.append('G0 Z%.3f F600   ; R170: hop over to the handle'
-                     % (z + 3.0))
-            pen.travel(_hx - _handle_r170(z) - wid, _hy, 4800)
-            L.append('G0 Z%.3f F600' % z)
-            L.append('EXCLUDE_OBJECT_START NAME=GRIFF')
-            if li == 1 and brim:
-                L.append(';TYPE:Brim')
-                # R183: same air-gap fix as the label base brim - the
-                # handle wall ink reaches its radius, the first brim line
-                # keeps clear
-                _bgap183 = wid + 0.35
-                for off in (_bgap183 + wid, _bgap183):
-                    _emit_loop(pen, _circle(_hx, _hy,
-                                            _handle_r170(z) + off),
-                               _ew170, 900)
-            L.append(';TYPE:Outer wall')
-            _emit_loop(pen, _circle(_hx, _hy, _handle_r170(z) - wid / 2.0),
+        L.append('G0 Z%.3f F600   ; R170: hop over to the handle' % (z + 3.0))
+        pen.travel(_hx - _handle_r170(z) - wid, _hy, 4800)
+        L.append('G0 Z%.3f F600' % z)
+        L.append('EXCLUDE_OBJECT_START NAME=GRIFF')
+        if li == 1 and brim:
+            L.append(';TYPE:Brim')
+            # R183: same air-gap fix as the label base brim - the handle
+            # wall ink reaches its radius, the first brim line keeps clear
+            _bgap183 = wid + 0.35
+            for off in (_bgap183 + wid, _bgap183):
+                _emit_loop(pen, _circle(_hx, _hy, _handle_r170(z) + off),
+                           _ew170, 900)
+        L.append(';TYPE:Outer wall')
+        _emit_loop(pen, _circle(_hx, _hy, _handle_r170(z) - wid / 2.0),
+                   _ew170, 900 if li == 1 else 1800)
+        if _zbot170 < _bore_end170:
+            L.append(';TYPE:Inner wall')
+            _emit_loop(pen, _circle(_hx, _hy, fit168.BORE + wid / 2.0),
                        _ew170, 900 if li == 1 else 1800)
-            if _zbot170 < _bore_end170:
-                L.append(';TYPE:Inner wall')
+            if _zbot170 < _bore_end170 <= z:
+                L.append(';TYPE:Bridge')
+                _rb = fit168.BORE + wid * 0.5
+                _nb = max(6, int((2.0 * _rb) / max(wid, 0.4)))
+                for _k in range(_nb + 1):
+                    _off = -_rb + (2.0 * _rb) * _k / _nb
+                    _hh = math.sqrt(max(0.0, _rb * _rb - _off * _off))
+                    pen.travel(_hx - _hh, _hy + _off, 4800)
+                    pen.extrude(_hx + _hh, _hy + _off,
+                                2.0 * _hh * _ew170, 1300)
+                L.append(';TYPE:Internal bridge')
                 _emit_loop(pen, _circle(_hx, _hy, fit168.BORE + wid / 2.0),
-                           _ew170, 900 if li == 1 else 1800)
-                if _zbot170 < _bore_end170 <= z:
-                    L.append(';TYPE:Bridge')
-                    _rb = fit168.BORE + wid * 0.5
-                    _nb = max(6, int((2.0 * _rb) / max(wid, 0.4)))
-                    for _k in range(_nb + 1):
-                        _off = -_rb + (2.0 * _rb) * _k / _nb
-                        _hh = math.sqrt(max(0.0, _rb * _rb
-                                             - _off * _off))
-                        pen.travel(_hx - _hh, _hy + _off, 4800)
-                        pen.extrude(_hx + _hh, _hy + _off,
-                                    2.0 * _hh * _ew170, 1300)
-                    L.append(';TYPE:Internal bridge')
-                    _emit_loop(pen, _circle(_hx, _hy,
-                                            fit168.BORE + wid / 2.0),
-                               _ew170, 1200)
-            if z > fit168.z_cone:
-                L.append(';TYPE:Inner wall')
-                _emit_loop(pen, _circle(_hx, _hy,
-                                        _handle_r170(z) - 1.5 * wid),
-                           _ew170, 1800)
-                _rbk = min(_handle_r170(z),
-                           _handle_r170(max(0.0, z - layer_h)))
-                _rr = _rbk - 2.0 * wid
-                while _rr > _rbk - 5.0 * wid and _rr > wid:
-                    _emit_loop(pen, _circle(_hx, _hy, _rr), _ew170, 2400)
-                    _rr -= wid
-                # R286 (Befund 1): the cap is solid hatch on every layer,
-                # but only the TOP layer carries 'Top surface' - no stacked
-                # top on top, and the top never sits directly on the sparse
-                # cone body (the layers below are solid infill).
-                _capk = (li == _hl170)
-                L.append(';TYPE:%s' % ('Top surface' if _capk
-                                       else 'Internal solid infill'))
-                _sq = max(wid, (_rbk - 5.0 * wid) / math.sqrt(2.0))
-                _sp = wid
-                _sg = _hatch(_hx - _sq, _hy - _sq, _hx + _sq, _hy + _sq,
-                             None, _sp, 45.0 if li % 2 else 135.0)
-                _emit_fill(pen, _sg, _ew170, 2400, _sp)
-            elif z > _bore_end170 + layer_h:
-                L.append(';TYPE:Internal solid infill')
-                _rr = _handle_r170(z) - 1.5 * wid
-                while _rr > wid * 0.6:
-                    _emit_loop(pen, _circle(_hx, _hy, _rr), _ew170, 2400)
-                    _rr -= wid
-            pen.holes = []
-            L.append('EXCLUDE_OBJECT_END NAME=GRIFF')
+                           _ew170, 1200)
+        if z > fit168.z_cone:
+            L.append(';TYPE:Inner wall')
+            _emit_loop(pen, _circle(_hx, _hy, _handle_r170(z) - 1.5 * wid),
+                       _ew170, 1800)
+            _rbk = min(_handle_r170(z), _handle_r170(max(0.0, z - layer_h)))
+            _rr = _rbk - 2.0 * wid
+            while _rr > _rbk - 5.0 * wid and _rr > wid:
+                _emit_loop(pen, _circle(_hx, _hy, _rr), _ew170, 2400)
+                _rr -= wid
+            _capk = (li > _hl170 - 4)
+            L.append(';TYPE:%s' % ('Top surface' if _capk
+                                   else 'Sparse infill'))
+            _sq = max(wid, (_rbk - 5.0 * wid) / math.sqrt(2.0))
+            _sp = wid if _capk else wid * 100.0 / 12.0
+            _sg = _hatch(_hx - _sq, _hy - _sq, _hx + _sq, _hy + _sq, None,
+                         _sp, 45.0 if li % 2 else 135.0)
+            _emit_fill(pen, _sg, _ew170, 2400, _sp)
+        elif z > _bore_end170 + layer_h:
+            L.append(';TYPE:Internal solid infill')
+            _rr = _handle_r170(z) - 1.5 * wid
+            while _rr > wid * 0.6:
+                _emit_loop(pen, _circle(_hx, _hy, _rr), _ew170, 2400)
+                _rr -= wid
+        pen.holes = []
+        L.append('EXCLUDE_OBJECT_END NAME=GRIFF')
 
     def _lb_contour(lb, inset):
         """R119: this label's wall contour in ABSOLUTE coords, the path
@@ -7662,9 +7542,6 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
     if tower:
         # R194 (.135): the purge tower is tagged PRIME-TOWER now
         types.append('PRIME-TOWER')
-    # R287: Layer 1 is the BOTTOM surface (standard slicer first layer).
-    # The rule is the SEQUENCE: after this one bottom layer come solid
-    # infill layers - never a SECOND bottom. Top surface closes the print.
     types.append('SURFACE-BOTTOM')
     if brim:
         types.insert(0, 'BRIM')
@@ -7673,10 +7550,9 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
     else:
         types += ['SURFACE-TOP']
     if _hplate170:
-        _hpos_txt = ', '.join('(%.0f,%.0f)' % h for h in _hpos170)
-        a('; R170: handle(s) ON THE PLATE at %s - printed LAST on'
+        a('; R170: handle ON THE PLATE at (%.0f,%.0f) - printed LAST on'
           ' every layer (%d layers, the file tops out at the handle)'
-          % (_hpos_txt, _hl170))
+          % (_hpos170[0], _hpos170[1], _hl170))
     a('_FILE_INFO MATERIAL=%s LAYER_HEIGHT=%.2g TOTAL_LAYERS=%d LINE_WIDTH=%.2g '
       'LINE_WIDTH_FIRST=%.2g LINE_WIDTH_WALL=%.2g FLOW_RATIO=1 NOZZLE=%.1f '
       'WALL_LOOPS=2 SPEED_OUTER=40 SPEED_FIRST=25 SPEED_TRAVEL=150%s TYPES=%s BY_OBJECT=0'
@@ -7715,16 +7591,13 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
           % (tower[0] + tw / 2.0, tower[1] + tw / 2.0, poly))
     if _hplate170:
         _hr170 = fit168.GRIP_R + 2.5
-        # R286: one GRIFF object covering ALL handles (a bounding rect
-        # around every placed handle - the LCD shows the whole group).
-        _gx0 = min(h[0] for h in _hpos170) - _hr170
-        _gy0 = min(h[1] for h in _hpos170) - _hr170
-        _gx1 = max(h[0] for h in _hpos170) + _hr170
-        _gy1 = max(h[1] for h in _hpos170) + _hr170
         poly = '[[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f]]' % (
-            _gx0, _gy0, _gx1, _gy0, _gx1, _gy1, _gx0, _gy1)
+            _hpos170[0] - _hr170, _hpos170[1] - _hr170,
+            _hpos170[0] + _hr170, _hpos170[1] - _hr170,
+            _hpos170[0] + _hr170, _hpos170[1] + _hr170,
+            _hpos170[0] - _hr170, _hpos170[1] + _hr170)
         a('EXCLUDE_OBJECT_DEFINE NAME=GRIFF CENTER=%.1f,%.1f POLYGON=%s'
-          % ((_gx0 + _gx1) / 2.0, (_gy0 + _gy1) / 2.0, poly))
+          % (_hpos170[0], _hpos170[1], poly))
     ps = 'PRINT_START MATERIAL=%s LAYER_HEIGHT=%.2g TOTAL_LAYERS=%d OUTER_WALL_SPEED=40' % (
         material, layer_h, _total170)
     if ironing:
@@ -7803,12 +7676,7 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
         if lb['circ']:
             keep = (lb['circ'][0] + lx, lb['circ'][1] + ly, lb['circ'][2] + 2.0 * wid)
         # ---- R168: the stamp socket under this label ------------------
-        # R286: the socket sits under THIS label's text (per-label center,
-        # not one global center) - every stamp label in the job gets its
-        # own socket.
         if fit168 is not None:
-            _sx168 = lb['x'] + lb['w'] / 2.0
-            _sy168 = lb['y'] + lb['h'] / 2.0
             _zb168 = z - layer_h_eff(layer_idx)
             _r168 = (fit168.sock_r(min(z, fit168.d5 - 1e-9))
                      if _zb168 < fit168.d5 else None)
@@ -7816,10 +7684,10 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
             if _r168 is not None:
                 L.append(';TYPE:Outer wall')
                 L.append('APPLY_TYPE TYPE=WALL-OUTER   ; R168 socket ring')
-                _emit_loop(pen, _circle(_sx168, _sy168,
+                _emit_loop(pen, _circle(cx168, cy168,
                                         _r168 + wid / 2.0),
                            e_wall, 1500 if first else 2400)
-                keep = (_sx168, _sy168, _r168 + wid + 0.2)
+                keep = (cx168, cy168, _r168 + wid + 0.2)
             if _ceil168:
                 L.append(';TYPE:Bridge')
                 L.append('APPLY_TYPE TYPE=BRIDGE   ; R168 socket ceiling')
@@ -7829,18 +7697,18 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
                     _off168 = -_rb168 + (2.0 * _rb168) * _k168 / _n168
                     _hh168 = math.sqrt(max(0.0, _rb168 * _rb168
                                            - _off168 * _off168))
-                    pen.travel(_sx168 - _hh168, _sy168 + _off168, 4800)
-                    pen.extrude(_sx168 + _hh168, _sy168 + _off168,
+                    pen.travel(cx168 - _hh168, cy168 + _off168, 4800)
+                    pen.extrude(cx168 + _hh168, cy168 + _off168,
                                 2.0 * _hh168 * e_wall, 1300)
                 L.append(';TYPE:Internal bridge')
                 L.append('APPLY_TYPE TYPE=INTERNAL-BRIDGE')
-                _emit_loop(pen, _circle(_sx168, _sy168,
+                _emit_loop(pen, _circle(cx168, cy168,
                                         fit168.r_ce + wid / 2.0),
                            e_wall, 1200)
             if _zb168 >= fit168.d5:
                 sparse_l = False     # solid above the closed ceiling
             if _r168 is not None:
-                pen.holes = [(_sx168, _sy168, _r168)]
+                pen.holes = [(cx168, cy168, _r168)]
             else:
                 pen.holes = []
         # R106 (user TYPE map): first fill on the bed = Bottom surface,
@@ -8228,11 +8096,10 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
     _gen_normalize_speeds(out)   # R159: uniform 60/1500 + travel 180/8000
     out_handle168 = None
     if fit168 is not None and handle == 2:      # R170: 2 = own file
-        # R286: the standalone handle file prints at the BED CENTER (its
-        # own file, no labels on the plate) - _make_stamp_handle defaults.
         out_handle168, _hi168 = _make_stamp_handle(
             fit168, out_dir=out_dir, material=material, nozzle=nozzle,
-            wid=wid, layer_h=layer_h, src_stem=first_name)
+            wid=wid, layer_h=layer_h, src_stem=first_name,
+            cx=cx168, cy=cy168)
     info = {'file': fname, 'count': n, 'cols': cols, 'rows': rows,
             'mirror_x': mirror_x, 'mirror_y': mirror_y,
             'flip': bool(flip), 'raised': raised_t231,
@@ -8240,8 +8107,8 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
             'handle_file': (os.path.basename(out_handle168)
                             if out_handle168 else None),
             'handle_plate': _hplate170,      # R170: handle on the plate
-            'handle_pos': ([(round(h[0], 1), round(h[1], 1))
-                            for h in _hpos170] if _hpos170 else None),
+            'handle_pos': (round(_hpos170[0], 1), round(_hpos170[1], 1))
+                          if _hpos170 else None,
             'file_layers': _total170,
             'jobs': ([{'font': jb['font'], 'w': round(jb['w'], 1),
                        'h': round(jb['h'], 1), 'grown': jb.get('grown', False)}
@@ -8854,9 +8721,8 @@ def _reso_plate_content(axis, data, measure):
     _pick = 'PICK: VIBRATION CAL > APPLY %s' % axis.upper()
     _ph = _fit_h(_pick, 4.2, W - 8.0)
     if measure(_pick, _ph) > W - 8.0:
-        # very wide font: shorter wording instead of overflowing the plate
-        # border (R286: the resonance plate prints SMOOTH now - PIXEL is
-        # retired, R80 + the MCU-Shutdown risk)
+        # very wide font (PIXEL print plates): shorter wording instead of
+        # overflowing the plate border
         _pick = 'PICK: APPLY %s' % axis.upper()
         _ph = _fit_h(_pick, 4.2, W - 8.0)
     texts.append((_pick, 4.0, 2.5, _ph, 'l'))
@@ -8960,7 +8826,7 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
         pw = max(20.0, min(RESO_PLATE_W, (bmax_x - bmin_x) - 4))
         ph = max(20.0, min(RESO_PLATE_H, (bmax_y - bmin_y) - 4))
         font = str(v.get('plot_text_font', 'SMOOTH') or 'SMOOTH').upper()
-        if font not in ('SMOOTH', 'MONO', 'COND', 'NARROW', 'CAPS', 'SCRIPT', 'HAND', 'PLATE'):
+        if font not in ('SMOOTH', 'MONO', 'COND', 'NARROW', 'CAPS', 'SCRIPT', 'HAND', 'PLATE', 'PIXEL'):
             font = 'SMOOTH'
         lays = []
         lay_w = sum(1 for _ in plates)
@@ -8977,7 +8843,7 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
             for pl in polys:
                 lays.append([(bx + (px / RESO_PLATE_W) * pw * sx,
                               oy + (py / RESO_PLATE_H) * ph * sy) for px, py in pl])
-        fname = 'V%02d_Resonance%splot.gcode' % (
+        fname = 'V%02d_Resonance_%s_plot.gcode' % (
             _next_gen_version(out_dir), suffix)
         fname = _dedupe_gen_fname(out_dir, fname)
         out = os.path.join(out_dir, fname)
@@ -9024,11 +8890,9 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
     a('; wall_loops = 2')
     contents = {}
     for ax, gx, gy in plates:
-        # R286 (Befund 4b): PIXEL retired (R80 + the MCU-Shutdown risk) -
-        # the resonance plate prints SMOOTH now.
         strokes, texts = _reso_plate_content(ax, data[ax],
-                                             lambda t, h: _measure_text(t, h, 'SMOOTH'))
-        txt_strokes = _render_texts(texts, 'SMOOTH')
+                                             lambda t, h: _measure_text(t, h, 'PIXEL'))
+        txt_strokes = _render_texts(texts, 'PIXEL')
         contents[ax] = (gx, gy, strokes, txt_strokes)
         poly = '[[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f]]' % (
             gx, gy, gx + RESO_PLATE_W, gy, gx + RESO_PLATE_W, gy + RESO_PLATE_H, gx, gy + RESO_PLATE_H)
@@ -9115,7 +8979,7 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
     a('M107')
     a('PRINT_END')
 
-    fname = 'V%02d_Resonance%s.gcode' % (
+    fname = 'V%02d_Resonance_%s.gcode' % (
         _next_gen_version(out_dir), suffix)
     fname = _dedupe_gen_fname(out_dir, fname)
     out = os.path.join(out_dir, fname)
@@ -9386,7 +9250,7 @@ def text_convert(path, out=None, var_path=None):
     page_h = (bmax_y - bmin_y) - 8.0
     size = max(6.0, min(_vf('plot_text_size', 7.0), 20.0))    # R73: >=6mm caps
     font = str(v.get('plot_text_font', 'SMOOTH') or 'SMOOTH').upper()
-    if font not in ('SMOOTH', 'MONO', 'COND', 'NARROW', 'CAPS', 'SCRIPT', 'HAND', 'PLATE'):
+    if font not in ('SMOOTH', 'MONO', 'COND', 'NARROW', 'CAPS', 'SCRIPT', 'HAND', 'PLATE', 'PIXEL'):
         font = 'SMOOTH'
     cols, size = _fit_text_page(raw, page_w, page_h, size, font)
     extrude = int(_vf('plot_extrude', 0)) == 1
@@ -9876,10 +9740,9 @@ NONCE_KEYS = ('preview_nonce', 'range_nonce', 'label_gen_nonce', 'reso_nonce',
               # R174 (.129 field log): SD browser image click - the copy of an
               # image from a subfolder to the g-codes root (litho/plot sources)
               'img_pick_nonce',
-              # R2.14 (arena): the STL export channel is REMOVED - OBJ is
-              # the only object export. The OBJ nonce is primed like the
-              # rest so a restart never re-fires an old export
-              'obj_nonce',
+              # R214 (.136m): object-only STL export channel - primed like
+              # the rest so a restart never re-fires an old export
+              'stl_nonce',
               # R259: toolchain preset chain (TOOLCHAIN_APPLY -> one job,
               # every step feeds the next) - primed like the rest
               'toolchain_nonce',
@@ -9964,7 +9827,7 @@ _GEN_NAME_RE = re.compile(r'^(?:V\d+_|00_)')
 #   * same basename in two folders -> the NEWEST wins the plain name, the
 #     other gets '<Folder>_<name>' (a tap must never be ambiguous)
 #   * links whose target vanished are removed
-#   * .stl.gcode / .obj.gcode exports are DATA, never linked (not printable)
+#   * .stl.gcode exports are DATA, never linked (not printable)
 #   * bounded: at most LINK_CAP links, newest first (the display stays sane)
 LINK_CAP = 200
 LINK_MAX_DEPTH = 3
@@ -9996,16 +9859,13 @@ def _sync_root_links(directory, quiet=True):
     cand = {}
     base_depth = root.rstrip(os.sep).count(os.sep)
     for dp, dns, fns in os.walk(root):
-        # R286 (L10): the crash_archive folder holds crash snapshots for
-        # Mainsail download only - never expose them as printable SD links.
-        dns[:] = [d for d in dns if not d.startswith('.')
-                  and d.lower() != 'crash_archive']
+        dns[:] = [d for d in dns if not d.startswith('.')]
         if dp.rstrip(os.sep).count(os.sep) - base_depth >= LINK_MAX_DEPTH:
             dns[:] = []
         if os.path.realpath(dp) == rroot:
             continue                      # the root itself is not a source
         for fn in fns:
-            if not fn.endswith('.gcode') or fn.lower().endswith(('.stl.gcode', '.obj.gcode')):
+            if not fn.endswith('.gcode') or fn.lower().endswith('.stl.gcode'):
                 continue
             if fn.startswith('.') or "'" in fn or '"' in fn:
                 continue
@@ -10109,7 +9969,7 @@ def _is_data_file(path):
     grew 27 MB -> 44 MB, the triangle count sat at a garbage offset and no
     viewer could open it). Every text path must ask this first."""
     q = str(path).replace('\\', '/').lower()
-    return q.endswith(('.stl.gcode', '.obj.gcode')) or '/stl/' in q
+    return q.endswith('.stl.gcode') or '/stl/' in q
 
 
 def _is_gen_name(name):
@@ -10117,7 +9977,7 @@ def _is_gen_name(name):
     R238: STL exports (.stl.gcode) are DATA, not g-code - never processed,
     retagged or counted, even though their name matches."""
     return (bool(_GEN_NAME_RE.match(name)) and str(name).endswith('.gcode')
-            and not str(name).lower().endswith(('.stl.gcode', '.obj.gcode')))
+            and not str(name).lower().endswith('.stl.gcode'))
 
 
 # R160 (.120): the feature types the _FILE_INFO macro can display (FS_/FA_
@@ -10307,11 +10167,9 @@ def _klippy_reactor_stats(path=None):
     except OSError:
         return None
     stalls = _re215.findall(r'Reactor \d+\.\d+ busy for (\d+\.\d+)', data)
-    neo = data.count('Neopixel update did not succeed')
-    if not stalls and not neo:
-        return (0, 0.0, 0)
-    return (len(stalls), max(float(x) for x in stalls) if stalls else 0.0,
-            neo)
+    if not stalls:
+        return (0, 0.0)
+    return (len(stalls), max(float(x) for x in stalls) if stalls else 0.0)
 
 
 def _host_verdict(throttle_bits, load1, cores, swap_used_mb, swap_eaters=None,
@@ -10369,14 +10227,14 @@ def _reactor_verdict(rs):
     """R215: the reactor numbers as a verdict line (None = no log found)."""
     if rs is None:
         return None, 'Reactor: klippy.log not found - no stall count this time'
-    n, worst, neo = rs
-    if n == 0 and neo == 0:
-        return True, ('Reactor: clean - no stalls, no failed LED updates in '
+    n, worst = rs
+    if n == 0:
+        return True, ('Reactor: clean - no stalls in '
                       'the recent log. Just-in-time phases (homing) are safe.')
-    bad = n >= 60 or worst >= 0.25 or neo >= 20
+    bad = n >= 60 or worst >= 0.25
     return (not bad,
-            'Reactor: %d stall(s) up to %.3fs + %d failed LED update(s) '
-            'recently%s' % (n, worst, neo,
+            'Reactor: %d stall(s) up to %.3fs '
+            'recently%s' % (n, worst,
                             ' - klippy was BLOCKED repeatedly; the next homing '
                             'can hit Timer too close' if bad else
                             ' - occasional stalls are normal, watch the trend'))
@@ -10615,7 +10473,7 @@ def host_check(host='127.0.0.1', port=7125, cores=None):
     reason = None if ok else ('THROTTLED' if throttle_bits else
                               'SWAPPING' if 'SWAPPING' in verdict else
                               'OVERLOADED')
-    # R215: klippy's own symptoms - reactor stalls + failed LED updates
+    # R215: klippy's own symptoms - reactor stalls
     try:
         rok, rline = _reactor_verdict(_klippy_reactor_stats())
         lines.append(rline)
@@ -10707,8 +10565,6 @@ def make_status_plot(out=None, var_path=None, host='127.0.0.1', port=7125):
             ovs.append('%s(%s)' % (label, v.get(key, '?')))
     a('Overwrites: %s' % (' '.join(ovs[:5]) + (' +%d' % (len(ovs) - 5) if len(ovs) > 5 else '')
                           if ovs else 'NONE'))
-    a('Nozzle LED %s %s%%' % (str(v.get('nozzle_mode', 'auto')).upper(),
-                              pct(v.get('nozzle_bright', 1.0))))
     if not st:
         a('(!) live values offline - static only')
     else:
@@ -10729,7 +10585,7 @@ def make_status_plot(out=None, var_path=None, host='127.0.0.1', port=7125):
     page_h = (bmax_y - bmin_y) - 8.0
     size = max(6.0, min(_vf('plot_text_size', 7.0), 20.0))    # R73: >=6mm caps
     font = str(v.get('plot_text_font', 'SMOOTH') or 'SMOOTH').upper()
-    if font not in ('SMOOTH', 'MONO', 'COND', 'NARROW', 'CAPS', 'SCRIPT', 'HAND', 'PLATE'):
+    if font not in ('SMOOTH', 'MONO', 'COND', 'NARROW', 'CAPS', 'SCRIPT', 'HAND', 'PLATE', 'PIXEL'):
         font = 'SMOOTH'
     cols, size = _fit_text_page(lines, page_w, page_h, size, font)
     extrude = int(_vf('plot_extrude', 0)) == 1
@@ -10954,7 +10810,7 @@ def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1
     a('RESPOND MSG="[bridge] done - inspect sag + stringing; better bridges: higher speed, more fan, less flow"')
     a('PRINT_END')
 
-    fname = 'V%02d_Bridge%dmm%dpct.gcode' % (
+    fname = 'V%02d_Bridge_%dmm_%dpct.gcode' % (
         _next_gen_version(out_dir), round(length), short_pct)
     fname = _dedupe_gen_fname(out_dir, fname)
     out = os.path.join(out_dir, fname)
@@ -11625,7 +11481,7 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
                             'M107   ; R2-STRINGART: first layer = fan off']
             + _gen_markers(L[i0:]))
     outl.append('PRINT_END')
-    base = 'V%02d_StringArt%s' % (_next_gen_version(out_dir), stem or pattern)
+    base = 'V%02d_StringArt_%s' % (_next_gen_version(out_dir), stem or pattern)
     if shape == 'RECT':
         base += '_%dx%d' % (round(size_w), round(size_h))
     fname = base + '.gcode'
@@ -11966,7 +11822,7 @@ def make_cable_ties(count=6, length=120.0, width=8.0, layers=3, variant='CLASSIC
                             'M107   ; R2-TIES: first layer = fan off']
             + _gen_markers(L[i0:]))
 
-    fname = 'V%02d_Ties%.0fx%.0f%s.gcode' % (
+    fname = 'V%02d_Ties_%.0fx%.0f_%s.gcode' % (
         _next_gen_version(out_dir), length, width, variant[:3])
     fname = _dedupe_gen_fname(out_dir, fname)
     out = os.path.join(out_dir, fname)
@@ -12486,11 +12342,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
     if solid_ft < 1:
         raise ValueError('front band too thin for %.1fmm deep grooves - '
                          'increase DEPTH or use direction OUT' % float(s_deep))
-    # R286 (Befund: Frame Tool): the backplate is exactly THREE layers -
-    # enough for the snap fit (the nubs ride over its top edge), one solid
-    # top skin for the hang keyhole. The old 0.8mm target made 4 layers at
-    # 0.2mm and was more than the plate needs.
-    bp_layers = 3
+    bp_layers = max(3, int(round(0.8 / layer_h)))
     st_layers = max(6, int(round(1.2 / layer_h)))
     stud_layers = 6
     total_layers = frame_layers
@@ -12508,10 +12360,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
     # -0.35mm/side: the plate was OVERSIZE by 0.7mm total plus elephant
     # foot - a press fit no force could close ('never a single one fit').
     # New: 0.35mm play per side - the plate drops in, the nubs click.
-    # R286 (Befund 3): 0.15mm play per side now - the 0.35 left the plate
-    # too loose (the MINI backplate fell out, ~0.5-1mm short of the snap).
-    # 0.15 still slides in, the nubs grip; the plate is ~0.4mm larger.
-    _play167 = 0.15
+    _play167 = 0.35
     # nub reach measured from the wall's LIGHT edge: play + 0.2mm overlap
     # (the old nub reached 1.2mm past the CONTOUR - deeper into the shaft
     # than the comment's '0.2mm overlap' by 6x - nothing could click past)
@@ -12565,7 +12414,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                      cable_w / 2, -ph / 2 + 0.2)
         notes.append('cable duct: 6mm slot through the bottom bar, 2.5mm '
                      'behind the back face - hidden from the front, opens '
-                     'straight into the case interior (LED wiring)')
+                     'straight into the case interior')
     side_slot = None
     if closure == 'SIDE':
         # slit through the LEFT wall, open across the groove band and the
@@ -12581,29 +12430,17 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
     # frame left; right column = backplate (top) + stand (below). 4mm gaps,
     # 2mm plate rim - a 10x15 frame with border 10 still fits beside its plate
     gap = 3.0
-    # R286 (Befund 3): the SIDE plate is ~1mm WIDER than the BACK one (it
-    # slides through the wall slot, so it does not need the shaft drop-in
-    # clearance) - clamped to the shaft fit so it never jams. The play
-    # itself is set in the nub section above (0.15mm per side, R286).
     if closure == 'BACK':
-        # R127 -> R167 -> R286: the plate must pass through the photo shaft
-        # with the line-width math above (see the nub section): play per
-        # side, both closures share the drop-in size.
+        # R127 -> R167: the plate must pass through the photo shaft with
+        # the line-width math above (see the nub section): 0.35mm play
+        # per side, both closures share it (SIDE slides through a wall
+        # slot with the same light-size math, the plate ends up in the
+        # shaft anyway).
         bw, bh = (pw - 2 * wid - 2 * _play167,
                   ph - 2 * wid - 2 * _play167)
     else:
         bw, bh = (pw - 2 * wid - 2 * _play167,
                   ph - 2 * wid - 2 * _play167)
-        # R286: the SIDE plate slides through the wall slot - it can be
-        # wider than the BACK drop-in plate, but never past the shaft fit
-        # (plate outer = bw + wid <= shaft light = pw - wid).
-        _bw_max = pw - 2 * wid - 0.15
-        _bw_side = min(bw + 1.0, _bw_max)
-        if _bw_side < bw + 0.95:
-            notes.append('side backplate widened %.2fmm (clamped to the '\
-                         'shaft fit - the slot slide needs the width, the '\
-                         'shaft sets the ceiling)' % (_bw_side - bw))
-        bw = _bw_side
     sw, sh = (26.0, 62.0) if stand else (0.0, 0.0)
     bx0, by0, bx1, by1 = bed
     ux0, uy0 = bx0 + bed_margin, by0 + bed_margin
@@ -12966,21 +12803,10 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                         a(';TYPE:Bottom surface')
                         _emit_serp(pen, segs, ew, 1500, spacing * 2.5)
                     elif skin == 'bottom':
-                        # R286 (Befund 1): the bottom skin is the BED layer
-                        # only - every layer above it is solid infill, never
-                        # another 'Bottom surface' (user rule: bottom = the
-                        # lowest layer alone). The hatch stays solid.
-                        a(';TYPE:Internal solid infill')
+                        a(';TYPE:Bottom surface')
                         _emit_fill(pen, segs, ew, 2700, spacing)
                     elif skin == 'top':
-                        # R286 (Befund 1): the top skin is the TOP layer of
-                        # the face only - never stacked 'Top surface' on
-                        # 'Top surface'. The band below the visible face is
-                        # solid infill. The visible face is the front band in
-                        # BOTH orientations (in FLIP it prints FIRST, but it
-                        # is still the geometric top face - R286 Befund FLIP).
-                        a(';TYPE:%s' % ('Top surface' if eli == frame_layers
-                                        else 'Internal solid infill'))
+                        a(';TYPE:Top surface')
                         _emit_fill(pen, segs, ew, 2700, spacing)
                     elif inner is photo_c and infill < 100.0:
                         # R101: sparse body - its own feature tag so the
@@ -13137,13 +12963,8 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                 ew = e_w(li)
                 # R99 (field log .75): was ';TYPE:Top surface infill' - not in
                 # the TYPE map, so the structured fronts ran as APPLY_TYPE
-                # TYPE=CUSTOM instead of SURFACE-TOP.
-                # R286 (Befund 1): the pattern IS the visible face, but only
-                # the LAST pattern layer carries 'Top surface' - never a
-                # stacked top on top (the layers below are the face's solid
-                # structure).
-                a(';TYPE:%s' % ('Top surface' if li == frame_layers
-                                else 'Internal solid infill'))
+                # TYPE=CUSTOM instead of SURFACE-TOP
+                a(';TYPE:Top surface')
                 if front == 'LINES':
                     hs = _ring_hatch(outer_c, lip_c if lip else view_c,
                                      float(s_space), float(s_angle))
@@ -13227,14 +13048,10 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                     # the geometry of layer frame_layers+1-li (front on bed)
                     eli = frame_layers + 1 - li if front == 'FLIP' else li
                     if eli <= n_bb:
-                        # R101 (field log .78): solid skin at the back face.
-                        # R286 (Befund: FLIP): the surface NAMES follow the
-                        # GEOMETRIC faces, never the print order - in FLIP
-                        # the front band (the visible face, printed FIRST on
-                        # the bed) must stay 'Top surface' and the back band
-                        # (printed last) stays 'Bottom surface'. The old
-                        # FLIP inversion tagged the visible face as bottom.
-                        _sk101 = ('bottom' if eli <= bot_sol else None)
+                        # R101 (field log .78): solid skin at the back face
+                        # (bottom in normal orientation, top when FLIP)
+                        _sk101 = (('bottom' if front != 'FLIP' else 'top')
+                                  if eli <= bot_sol else None)
                         _notch = (cable_box if eli <= n_cable_l else None)
                         if front == 'FLIP' and side_slot and eli == n_bb:
                             # R106: in FLIP the back band prints ABOVE the
@@ -13278,12 +13095,10 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                             # R106 (field log .82): the front band IS the
                             # frame's top skin - was mistagged Internal solid
                             # infill, so SURFACE-TOP overrides never reached
-                            # the visible face (user TYPE map).
-                            # R286 (Befund: FLIP): the visible front face is
-                            # 'Top surface' in BOTH orientations - in FLIP
-                            # it prints FIRST (on the bed) but it is still
-                            # the face the user looks at, never 'bottom'.
-                            emit_ring(eli, _fin, skin='top')
+                            # the visible face (user TYPE map)
+                            emit_ring(eli, _fin,
+                                      skin=('top' if front != 'FLIP'
+                                            else 'bottom'))
                         else:
                             # R90.1b structure layer: walls only + pattern
                             emit_ring(eli, _fin, hatch=False)
@@ -14037,13 +13852,10 @@ def make_angles(count=2, angle_deg=90, leg_a=60.0, leg_b=60.0, width=25.0,
                 L.append(';TYPE:Inner wall')
                 _emit_loop(pen, _circle(ox + hx, oy + hy, d / 2.0), e_wall,
                            1500 if first else 2400)
-            # R106 (user TYPE map): first fill = Bottom surface, the top
-            # plate layer = Top surface. R286 (Befund 1): the countersink
-            # zone keeps its two-layer GEOMETRY (cs_d1/cs_d2) but only the
-            # LAST plate layer carries 'Top surface' - never a stacked top
-            # on top (the layer below is solid infill).
+            # R106 (user TYPE map): first fill = Bottom surface, the top 2
+            # plate layers (countersink/ironing zone) = Top surface
             L.append(';TYPE:%s' % ('Bottom surface' if first else
-                                   'Top surface' if plate_z == layers else
+                                   'Top surface' if top else
                                    'Internal solid infill'))
             # R86.2: INFILL % - line spacing wid at 100 (solid), wider below;
             # the hatch runs INSIDE the walls (no overlap with the loops)
@@ -14111,10 +13923,10 @@ def make_angles(count=2, angle_deg=90, leg_a=60.0, leg_b=60.0, width=25.0,
             + _gen_markers(L[i0:]))
 
     if flat:
-        fname = 'V%02d_Flat%.0fx%.0f.gcode' % (
+        fname = 'V%02d_Flat_%.0fx%.0f.gcode' % (
             _next_gen_version(out_dir), la + lb, width)
     else:
-        fname = 'V%02d_Angle%ddeg%.0fx%.0f.gcode' % (
+        fname = 'V%02d_Angle_%ddeg_%.0fx%.0f.gcode' % (
             _next_gen_version(out_dir), round(theta), la, lb)
     fname = _dedupe_gen_fname(out_dir, fname)   # R160b: never overwrite
     out = os.path.join(out_dir, fname)
@@ -14277,7 +14089,7 @@ def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
     oxs = [(cx + px, cy + py) for (px, py) in pts]
 
     fname_kind = kind.replace(' ', '')
-    fname = 'V%02d_Shape%s%.0fx%.0fx%.0f%s.gcode' % (
+    fname = 'V%02d_Shape_%s_%.0fx%.0fx%.0f%s.gcode' % (
         _next_gen_version(out_dir), fname_kind, w, h, height,
         '_vase' if vase else '')
     fname = _dedupe_gen_fname(out_dir, fname)
@@ -14334,19 +14146,9 @@ def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
         if is_bottom or is_top or (infill > 0 and not vase):
             inner = _loops_at(li)[-1]
             if is_bottom or is_top or infill >= 99.5:
-                # R286 (Befund 1): bottom = the bed layer ALONE, top = the
-                # last layer ALONE. The base/cap interior is solid infill,
-                # and a cap that rises out of a sparse body starts with a
-                # Bridge (user rule: no top directly on sparse infill).
-                if li == 1:
-                    _tag = 'Bottom surface'
-                elif is_top and li == total_layers:
-                    _tag = 'Top surface'
-                elif is_top and infill < 99.5 and li - 1 > n_base:
-                    _tag = 'Bridge'
-                else:
-                    _tag = 'Internal solid infill'
-                L.append(';TYPE:%s' % _tag)
+                L.append(';TYPE:%s' % ('Bottom surface' if is_bottom else
+                                       'Top surface' if is_top else
+                                       'Internal solid infill'))
                 _sp = wid
             else:
                 L.append(';TYPE:Sparse infill')
@@ -14876,7 +14678,7 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                          'purge at the park position after every swap')
 
     stem = _gen_stem(src, 'IMG')
-    fname = 'V%02d_%s%s.gcode' % (
+    fname = 'V%02d_%s_%s.gcode' % (
         _next_gen_version(out_dir), 'Stempel' if stamp else 'LithoF', stem)
     fname = _dedupe_gen_fname(out_dir, fname)
     out = os.path.join(out_dir, fname)
@@ -15586,7 +15388,7 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
             notes.append('%s: bridge fallback - an island stayed separate'
                          ' after 80 bridges' % label)
         masks.append((label, mask))
-        fname = 'V%02d_%s%s.gcode' % (
+        fname = 'V%02d_%s_%s.gcode' % (
             _next_gen_version(out_dir), label, stem)
         fname = _dedupe_gen_fname(out_dir, fname)
         out = os.path.join(out_dir, fname)
@@ -15898,7 +15700,6 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
     arcs_seen = [0]
     types_seen = [False]   # R253 lesson: a file with NO ;TYPE: lines at all
                            # is not 'all CUSTOM' - nothing gets excluded then
-    import gzip  # R286: lazy (Generator-only .gz)
     opener = gzip.open if str(src).lower().endswith('.gz') else open
 
     def _see270(x, y):
@@ -17121,7 +16922,7 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
                         yield m
 
                 lab290 = 'FormLinks' if side == 'L' else 'FormRechts'
-                fn290 = 'V%02d_%s%s.gcode' % (_next_gen_version(out_dir),
+                fn290 = 'V%02d_%s_%s.gcode' % (_next_gen_version(out_dir),
                                                lab290, stem)
                 fn290 = _dedupe_gen_fname(out_dir, fn290)
                 pending270.append(
@@ -17268,7 +17069,7 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
         if K_m * layer_h > 235.0:
             raise ValueError('the master would be %.0fmm tall - over the '
                              'Z range' % (K_m * layer_h))
-        fname = 'V%02d_Master%s.gcode' % (_next_gen_version(out_dir), stem)
+        fname = 'V%02d_Master_%s.gcode' % (_next_gen_version(out_dir), stem)
         fname = _dedupe_gen_fname(out_dir, fname)
         pending270.append((_write270(os.path.join(out_dir, fname), 'Master',
                                     _m_master(), K_m,
@@ -17508,7 +17309,7 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
                     prev = cavc
                     yield m
 
-            fname = 'V%02d_%s%s%s.gcode' % (_next_gen_version(out_dir),
+            fname = 'V%02d_%s%s_%s.gcode' % (_next_gen_version(out_dir),
                                              lab, tag, stem)
             fname = _dedupe_gen_fname(out_dir, fname)
             if _secaxis270 == 'X':
@@ -17597,7 +17398,7 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
                     grooves_bot[0] = _grooves270(m, cav)
                 yield m
 
-        fname = 'V%02d_FormUnten%s.gcode' % (_next_gen_version(out_dir), stem)
+        fname = 'V%02d_FormUnten_%s.gcode' % (_next_gen_version(out_dir), stem)
         fname = _dedupe_gen_fname(out_dir, fname)
         pending270.append((_write270(os.path.join(out_dir, fname),
                                     'FormUnten', _m_bot(), n_bot,
@@ -17686,7 +17487,7 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
                     _grooves270(m, cav)
                 yield m
 
-        fname = 'V%02d_FormOben%s.gcode' % (_next_gen_version(out_dir), stem)
+        fname = 'V%02d_FormOben_%s.gcode' % (_next_gen_version(out_dir), stem)
         fname = _dedupe_gen_fname(out_dir, fname)
         pending270.append((_write270(os.path.join(out_dir, fname),
                                     'FormOben', _m_top(), n_top,
@@ -18198,7 +17999,7 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                      % (_st214_base, _st214_overlap))
 
     stem = _gen_stem(src, 'IMG')
-    fname = 'V%02d_Litho%s.gcode' % (
+    fname = 'V%02d_Litho_%s.gcode' % (
         _next_gen_version(out_dir), stem)
     fname = _dedupe_gen_fname(out_dir, fname)
     out = os.path.join(out_dir, fname)
@@ -18315,12 +18116,10 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
             frac = 1.0 - (li * layer_h) / float(height_real or 1.0)
             for sd, sx in (('L', x0 - _st214_fw), ('R', x0 + width_mm)):
                 a('EXCLUDE_OBJECT_START NAME=LITHO_STAND_%s' % sd)
-                # feature tags mirror the plate: bottom / core / top.
-                # R286 (Befund 1): bottom = the bed layer ALONE, top = the
-                # last layer ALONE - never a stacked surface tag.
-                if li == 1:
+                # feature tags mirror the plate: bottom / core / top
+                if li <= 2:
                     a(_apply_type_lines('SURFACE-BOTTOM'))
-                elif li == rows:
+                elif li > rows - 2:
                     a(_apply_type_lines('SURFACE-TOP'))
                 else:
                     a(_apply_type_lines('WALL-OUTER'))
@@ -18880,7 +18679,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
         n_by = dict((k, sum(1 for c in plist if c['kind'] == k))
                     for k in sorted(set(c['kind'] for c in plist)))
         if label:
-            fname = 'V%02d_Bricks%s.gcode' % (v, label)
+            fname = 'V%02d_Bricks_%s.gcode' % (v, label)
             fname = _dedupe_gen_fname(out_dir, fname)
         else:
             fname = 'V%02d_Bricks.gcode' % (v,)
@@ -19928,7 +19727,7 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
     for (label, plate_ci, plist) in plates:
         v += 1
         # R160d: plate letter behind the version (V05_A_BrickKit_box)
-        fname = 'V%02d_%sBrickKit%s.gcode' % (v, label, stem)
+        fname = 'V%02d_%s_BrickKit_%s.gcode' % (v, label, stem)
         fname = _dedupe_gen_fname(out_dir, fname)
         outp = os.path.join(out_dir, fname)
         out_files.append(fname)
@@ -20346,7 +20145,7 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
                      + nl_stud)
         for c in cells:
             c['nl'] = single_nl
-        fname = 'V%%02d_Figures%03dSINGLE.gcode' % (
+        fname = 'V%%02d_Figure_s%03d_SINGLE.gcode' % (
             max(25, min(int(round(scale)), 300)),)
     else:
         cells = []
@@ -20370,7 +20169,7 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
                 c['nl'] = nl_arm
             else:
                 c['nl'] = nl_sock + nl_hed + nl_stud
-        fname = 'V%%02d_Figuress%03dPARTS.gcode' % (
+        fname = 'V%%02d_Figures_s%03d_PARTS.gcode' % (
             max(25, min(int(round(scale)), 300)),)
 
     # ---- plates ------------------------------------------------------------
@@ -21195,7 +20994,7 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
     (nested) region on top. colors = comma palette codes, light->dark
     (default ramps per band count, see COLORPIC_DEFAULTS). band_h = each
     band's thickness in mm (the total height = bands * band_h).
-    Filament change at every band boundary: the nozzle LED BLINKS from the
+    Filament change at every band boundary: the nozzle
     current color to the next one while you swap (the file calls
     _COLORPIC_SWAP / M600 / _COLORPIC_DONE - the system purge strip cleans
     the nozzle before the new band starts).
@@ -21289,7 +21088,7 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
                          'purge at the park position after every swap')
 
     stem = _gen_stem(src, 'IMG')
-    fname = 'V%02d_ColorPic%s.gcode' % (
+    fname = 'V%02d_ColorPic_%s.gcode' % (
         _next_gen_version(out_dir), stem)
     fname = _dedupe_gen_fname(out_dir, fname)
     out = os.path.join(out_dir, fname)
@@ -21339,7 +21138,7 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
                               n_band, layer_h, total_layers * layer_h))
         a('; picture %.1f x %.1f mm in XY - NO backlight needed, the visible'
           ' top surface IS the picture' % (width_real, height_real))
-        a('; colors light->dark: %s - M600 at every boundary, the nozzle LED'
+        a('; colors light->dark: %s - M600 at every boundary, the nozzle'
           ' blinks old->new while you swap filament'
           % ', '.join('%s (%s)' % (c120, COLORPIC_PALETTE[c120][0])
                       for c120 in _cols120))
@@ -21401,7 +21200,7 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
             a('LAYER_MARK')
             _swap120 = (swap and li > 1 and j == 0)
             if _swap120:
-                # ---- band boundary: LED announcement + filament change ----
+                # ---- band boundary: filament change ----
                 _pv120 = COLORPIC_PALETTE[_cols120[k - 1]]
                 _nx120 = COLORPIC_PALETTE[_cols120[k]]
                 a('_COLORPIC_SWAP IDX=%d TOTAL=%d NAME="%s" R=%.2f G=%.2f '
@@ -21638,11 +21437,6 @@ def make_seal(od=40.0, id_=20.0, height=1.2, profile='FLAT', ironing=False,
         a(';LAYER_CHANGE')
         a(';Z:%.3f' % z)
         a('LAYER_MARK')
-        # R286 (Befund 2): the nozzle must ACTUALLY rise to the layer - the
-        # old file only wrote the ;Z comment and never moved (the ring printed
-        # 'in the air' at the bed height / the previous Z). Same set_z the
-        # other generators use (G0 Z + the R216 ink-grid reset).
-        pen.set_z(z)
         a(';TYPE:%s' % ('Bottom surface' if li == 1 else
                          'Top surface' if li == layers else
                          'Internal solid infill'))
@@ -21683,7 +21477,7 @@ def make_seal(od=40.0, id_=20.0, height=1.2, profile='FLAT', ironing=False,
     a('M107')
     a('PRINT_END')
 
-    fname = 'V%02d_Seal%.0fx%.0fx%.2g.gcode' % (
+    fname = 'V%02d_Seal_%.0fx%.0fx%.2g.gcode' % (
         _next_gen_version(out_dir), od, id_, height_real)
     fname = _dedupe_gen_fname(out_dir, fname)
     out = os.path.join(out_dir, fname)
@@ -22053,22 +21847,15 @@ _STL_TARGET_BOXES216 = 45000   # R216: viewer budget (~27 MB / 540k tris) -
                                # texture strokes) are dropped and named
 
 
-def _obj_export(directory, rel, out_dir=None):
-    """R2.14 (arena): rebuild the object-only Wavefront OBJ from a finished
-    G-code. Returns (rel_obj, info_dict). Reads the source, never writes it.
-
-    The STL binary export was REMOVED (R2.14) - the OBJ is now the ONLY
-    object export. Same outer-skin rule (supports/skirt/brim/prime tower/
-    custom helpers/ironing/infill skipped), same triangles, vertex-deduped
-    text mesh (was the R286 parallel OBJ). Every viewer/slicer that opened
-    the former STL opens the OBJ."""
+def _stl_export(directory, rel, out_dir=None):
+    """R214: rebuild the object-only STL from a finished G-code. Returns
+    (rel_stl, info_dict). Reads the source, never writes it."""
     rel = str(rel).strip().strip('/').replace('\\', '/')
     for bad in (';', '"', "'", '#'):
         rel = rel.replace(bad, '')
     src = os.path.join(directory, rel)
     if not os.path.isfile(src):
         raise FileNotFoundError('file not found: %s' % rel)
-    import gzip  # R286: lazy (Generator-only .gz)
     opener = gzip.open if src.lower().endswith('.gz') else open
     with opener(src, 'rt', errors='replace') as f:
         raw = f.read()
@@ -22385,10 +22172,7 @@ def _obj_export(directory, rel, out_dir=None):
         _dec216 = int(math.ceil(float(_nseg216) / _STL_TARGET_BOXES216))
     _zidx216 = {z: i for i, z in enumerate(zs)}
 
-    # ---- pass 3: stream the ribbon boxes into a Wavefront OBJ ------------------
-    # R2.14 (arena): the STL binary export is REMOVED - the OBJ is the ONLY
-    # object export. Same outer-skin rule, same triangles, vertex-deduped
-    # text mesh (was the R286 parallel OBJ).
+    # ---- pass 3: stream the ribbon boxes into a binary STL ---------------
     outdir = out_dir or os.path.join(directory, 'STL')
     os.makedirs(outdir, exist_ok=True)
     base = os.path.basename(rel)
@@ -22396,128 +22180,108 @@ def _obj_export(directory, rel, out_dir=None):
         if base.lower().endswith(ext):
             base = base[:-len(ext)]
             break
-    out = os.path.join(outdir, base + '_object.obj.gcode')
+    out = os.path.join(outdir, base + '_object.stl.gcode')
     n_tri = 0
     n_box = 0
     import tempfile as _tempfile_stl
-    _obj_fd, _obj_tmp = _tempfile_stl.mkstemp(prefix='.r2obj_',
-                                              suffix='.tmp', dir=outdir)
-    _obj_fo = os.fdopen(_obj_fd, 'w', encoding='utf-8')
-    _obj_v = {}          # OBJ: rounded-vertex -> 1-based index (dedup)
-    _obj_n = 0           # OBJ: vertex counter
+    _stl_fd, _stl_tmp = _tempfile_stl.mkstemp(prefix='.r2stl_', suffix='.tmp',
+                                              dir=outdir)
     try:
-        _obj_fo.write('# R2 object-only OBJ: supports/skirt/brim/prime tower/'
-                      'custom/ironing skipped - same triangles as the former '
-                      'STL, vertex-deduped\n')
+        with os.fdopen(_stl_fd, 'wb') as fo:
+            fo.write(struct.pack('<80sI', b'R2 object-only STL (R214): '
+                                 b'supports/skirt/brim/prime tower/custom/ironing '
+                                 b'skipped - ribbons from extrusion moves', 0))
+            cnt_pos = fo.tell() - 4
 
-        def _obj_tri(ax, ay, az, bx, by, bz, cx, cy, cz):
-            nonlocal _obj_n, n_tri
-            idx = []
-            for (px, py, pz) in ((ax, ay, az), (bx, by, bz), (cx, cy, cz)):
-                key = (round(px, 4), round(py, 4), round(pz, 4))
-                vi = _obj_v.get(key)
-                if vi is None:
-                    _obj_n += 1
-                    vi = _obj_n
-                    _obj_v[key] = vi
-                    _obj_fo.write('v %.4f %.4f %.4f\n' % (px, py, pz))
-                idx.append(vi)
-            _obj_fo.write('f %d %d %d\n' % tuple(idx))
-            n_tri += 1
+            def _tri(ax, ay, az, bx, by, bz, cx, cy, cz):
+                nonlocal n_tri
+                if not all(math.isfinite(c)
+                           for c in (ax, ay, az, bx, by, bz, cx, cy, cz)):
+                    return
+                ux, uy, uz = bx - ax, by - ay, bz - az
+                vx, vy, vz = cx - ax, cy - ay, cz - az
+                nxn = uy * vz - uz * vy
+                nyn = uz * vx - ux * vz
+                nzn = ux * vy - uy * vx
+                ln = (nxn * nxn + nyn * nyn + nzn * nzn) ** 0.5
+                if ln < 1e-12:
+                    return          # degenerate zero-area facet - skip
+                fo.write(struct.pack('<12fH', nxn / ln, nyn / ln, nzn / ln,
+                                     ax, ay, az, bx, by, bz, cx, cy, cz, 0))
+                n_tri += 1
 
-        for r in runs:
-            pts, zv, e_sum, len_sum = r[0], r[1], r[2], r[3]
-            if n_box >= _STL_MAX_BOXES214:
-                break
-            zb, zt = z_h[round(zv, 4)]
-            if _dec216 > 1:
-                zt = zb + (zt - zb) * _dec216    # R253: covers k layers
-            h = zt - zb
-            if h <= 1e-6 or len_sum <= 1e-6:
-                continue
-            w = e_sum * _STL_FIL_AREA214 / (len_sum * h)
-            if not math.isfinite(w):
-                continue
-            w = min(1.5, max(0.30, w)) * 0.5
-            if _dec216 > 1 and (_zidx216.get(round(zv, 4), 0) % _dec216):
-                continue                # R253: this layer band is folded into
-                                            # the previous kept one
-            q = pts[0]
-            for _i in range(1, len(pts)):
-                (x0, y0), (x1, y1) = q, pts[_i]
-                q = pts[_i]
-                dx, dy = x1 - x0, y1 - y0
-                L = (dx * dx + dy * dy) ** 0.5
-                if L < 1e-6 or not math.isfinite(L):
-                    continue
-                nxh, nyh = -dy / L * w, dx / L * w
-                ax, ay = x0 + nxh, y0 + nyh        # left @ start
-                bx, by = x0 - nxh, y0 - nyh        # right @ start
-                cx, cy = x1 - nxh, y1 - nyh        # right @ end
-                dx2, dy2 = x1 + nxh, y1 + nyh      # left @ end
-                _obj_tri(ax, ay, zt, bx, by, zt, cx, cy, zt)      # top 1
-                _obj_tri(ax, ay, zt, cx, cy, zt, dx2, dy2, zt)    # top 2
-                _obj_tri(ax, ay, zb, dx2, dy2, zb, cx, cy, zb)    # bottom 1
-                _obj_tri(ax, ay, zb, cx, cy, zb, bx, by, zb)      # bottom 2
-                _obj_tri(ax, ay, zb, ax, ay, zt, dx2, dy2, zt)    # left 1
-                _obj_tri(ax, ay, zb, dx2, dy2, zt, dx2, dy2, zb)  # left 2
-                _obj_tri(bx, by, zb, cx, cy, zb, cx, cy, zt)      # right 1
-                _obj_tri(bx, by, zb, cx, cy, zt, bx, by, zt)      # right 2
-                _obj_tri(ax, ay, zb, bx, by, zb, bx, by, zt)      # start cap 1
-                _obj_tri(ax, ay, zb, bx, by, zt, ax, ay, zt)      # start cap 2
-                _obj_tri(cx, cy, zb, dx2, dy2, zb, dx2, dy2, zt)  # end cap 1
-                _obj_tri(cx, cy, zb, dx2, dy2, zt, cx, cy, zt)    # end cap 2
-                n_box += 1
+            for r in runs:
+                pts, zv, e_sum, len_sum = r[0], r[1], r[2], r[3]
                 if n_box >= _STL_MAX_BOXES214:
                     break
-        if n_tri <= 0:
-            raise RuntimeError('no non-degenerate mesh facets generated')
-        _obj_fo.flush()
-        os.fsync(_obj_fo.fileno())
-        _obj_fo.close()
-        os.replace(_obj_tmp, out)
+                zb, zt = z_h[round(zv, 4)]
+                if _dec216 > 1:
+                    zt = zb + (zt - zb) * _dec216    # R253: covers k layers
+                h = zt - zb
+                if h <= 1e-6 or len_sum <= 1e-6:
+                    continue
+                w = e_sum * _STL_FIL_AREA214 / (len_sum * h)
+                if not math.isfinite(w):
+                    continue
+                w = min(1.5, max(0.30, w)) * 0.5
+                if _dec216 > 1 and (_zidx216.get(round(zv, 4), 0) % _dec216):
+                    continue                # R253: this layer band is folded into
+                                            # the previous kept one
+                q = pts[0]
+                for _i in range(1, len(pts)):
+                    (x0, y0), (x1, y1) = q, pts[_i]
+                    q = pts[_i]
+                    dx, dy = x1 - x0, y1 - y0
+                    L = (dx * dx + dy * dy) ** 0.5
+                    if L < 1e-6 or not math.isfinite(L):
+                        continue
+                    nxh, nyh = -dy / L * w, dx / L * w
+                    ax, ay = x0 + nxh, y0 + nyh        # left @ start
+                    bx, by = x0 - nxh, y0 - nyh        # right @ start
+                    cx, cy = x1 - nxh, y1 - nyh        # right @ end
+                    dx2, dy2 = x1 + nxh, y1 + nyh      # left @ end
+                    _tri(ax, ay, zt, bx, by, zt, cx, cy, zt)      # top 1
+                    _tri(ax, ay, zt, cx, cy, zt, dx2, dy2, zt)    # top 2
+                    _tri(ax, ay, zb, dx2, dy2, zb, cx, cy, zb)    # bottom 1
+                    _tri(ax, ay, zb, cx, cy, zb, bx, by, zb)      # bottom 2
+                    _tri(ax, ay, zb, ax, ay, zt, dx2, dy2, zt)    # left 1
+                    _tri(ax, ay, zb, dx2, dy2, zt, dx2, dy2, zb)  # left 2
+                    _tri(bx, by, zb, cx, cy, zb, cx, cy, zt)      # right 1
+                    _tri(bx, by, zb, cx, cy, zt, bx, by, zt)      # right 2
+                    _tri(ax, ay, zb, bx, by, zb, bx, by, zt)      # start cap 1
+                    _tri(ax, ay, zb, bx, by, zt, ax, ay, zt)      # start cap 2
+                    _tri(cx, cy, zb, dx2, dy2, zb, dx2, dy2, zt)  # end cap 1
+                    _tri(cx, cy, zb, dx2, dy2, zt, cx, cy, zt)    # end cap 2
+                    n_box += 1
+                    if n_box >= _STL_MAX_BOXES214:
+                        break
+            if n_tri <= 0:
+                raise RuntimeError('no non-degenerate mesh facets generated')
+            fo.seek(cnt_pos)
+            fo.write(struct.pack('<I', n_tri))
+            fo.flush()
+            os.fsync(fo.fileno())
+        os.replace(_stl_tmp, out)
     except Exception:
         try:
-            os.unlink(_obj_tmp)
+            os.unlink(_stl_tmp)
         except OSError:
             pass
-        if _obj_fo is not None and not _obj_fo.closed:
-            try:
-                _obj_fo.close()
-            except Exception:
-                pass
         raise
-    # ---- prove the OBJ is a real Wavefront mesh -------------------------------
-    # Same silent-corruption guard as the former STL: the OBJ must carry
-    # vertices AND faces, and the face indices must stay within the vertex
-    # count. The field .142h export was silently corrupted AFTER writing (the
-    # watcher tagged it as a print file and put text in front of it) - this
-    # check makes any future corruption loud instead of silent.
+    # ---- R253: prove the file really IS a binary STL -------------------
+    # The field .142h export was silently corrupted AFTER writing (the
+    # watcher tagged it as a print file and put text in front of the binary
+    # header) - a 44 MB file no viewer could load. The scan guard above
+    # stops that; this check makes any future corruption loud instead of
+    # silent.
     try:
-        with open(out, 'r', encoding='utf-8', errors='replace') as _chk:
-            _vlines = _flines = 0
-            _maxidx = 0
-            for _ln in _chk:
-                _s = _ln.strip()
-                if _s.startswith('v '):
-                    _vlines += 1
-                elif _s.startswith('f '):
-                    _flines += 1
-                    for _tok in _s[2:].split():
-                        try:
-                            _iv = int(_tok.split('/')[0])
-                        except ValueError:
-                            continue
-                        if _iv > _maxidx:
-                            _maxidx = _iv
-            if _vlines <= 0 or _flines <= 0:
-                raise RuntimeError(
-                    'the written OBJ has no vertices or faces (corrupt): '
-                    'v=%d f=%d' % (_vlines, _flines))
-            if _maxidx > _vlines:
-                raise RuntimeError(
-                    'the written OBJ references vertex %d but only %d '
-                    'vertices exist (index overflow)' % (_maxidx, _vlines))
+        with open(out, 'rb') as _chk:
+            _head253 = _chk.read(84)
+        if len(_head253) < 84 or not _head253.startswith(b'R2 object-only STL'):
+            raise RuntimeError(
+                'the written file does not start with the binary STL header '
+                '(something prepended text to it - data must not be tagged): '
+                '%r' % _head253[:32])
     except OSError:
         pass
     info = {'file': out, 'boxes': n_box, 'tris': n_tri,
@@ -22525,7 +22289,7 @@ def _obj_export(directory, rel, out_dir=None):
             'excl': excl_mm, 'capped': n_box >= _STL_MAX_BOXES214,
             'untyped': not seen_type, 'relaxed': _relax214,
             'decimated': bool(_dec216 > 1), 'decim_step': _dec216,
-            'segments': _nseg216, 'obj_vertices': _obj_n}
+            'segments': _nseg216}
     return os.path.relpath(out, directory), info
 
 def _optimize_copy(directory, rel, snap):
@@ -22980,7 +22744,7 @@ def _segments_fix_file(path, tol=0.12):
             if _rw237.startswith('EXCLUDE_OBJECT_DEFINE'):
                 _rw237 = _eod_compact(_rw237)   # R239: heal spaced polygons
             fo.write(_rw237)
-            # R240: LED progress bar - this pass IS the job's visible work
+            # R240: job progress tracking - this pass IS the job's visible work
             _led240[0] += len(raw)
             _led240[1] += 1
             if not _led240[1] % 4096:
@@ -24521,11 +24285,7 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
         # wholesale - name the conflict codes so File info can explain it
         if summary.get('tag_mismatch'):
             info.append('TAGMISMATCH=%s' % ','.join(summary['tag_mismatch']))
-        info.append('CONF=%g' % _GeomScan.compute_conf(
-            derived=True,
-            cover_frac=(geom.cls_len / geom.tot_len) if geom.tot_len > 0 else 0.0,
-            conflicts=len(summary.get('geom_conflicts') or []),
-            tagged=False))
+        info.append('CONF=%g' % _GeomScan.CONF)
         if geom.tot_len > 0:
             info.append('COVER=%d' % round(100.0 * geom.cls_len / geom.tot_len))
     if geom.max_rate > 0:
@@ -24655,22 +24415,6 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
     summary['tagged'] = True
     summary['marks_added'] = len(insert_at)
     summary['info_added'] = True
-    # R286 field fix (L8: watcher RAM 208.8 MB @ v19.3): the audit data
-    # (type_at, tagged_seq193, geom.ranges/fstat, marks, insert_at,
-    # feat_stats, tv_hist, zs_fall) stays REFERENCED after processing and
-    # accumulates in the watcher daemon across prints. They are only needed
-    # for the _FILE_INFO computation above, so drop them and force a GC -
-    # the daemon then returns to its base RSS instead of growing per file.
-    # summary itself is returned intact (no field it needs lives here).
-    for _m in ('type_at', 'tagged_seq193', 'mark_set', 'insert_at',
-               'comment_matches', 'zs_fall', 'feat_stats', 'tv_hist',
-               '_seq193', 'bstats', '_own94', '_cgrps213', 'geom', 'geom2',
-               'lay1', 'layn', 'cur_layer', 'excludes', 'info', 'notes'):
-        try:
-            del locals()[_m]
-        except KeyError:
-            pass
-    gc.collect()
     return summary
 
 
@@ -25032,36 +24776,13 @@ class _GeomScan:
         mean gap >= 3 mm -> INFILL-SPARSE, denser -> INFILL-SOLID
       - layer 1 solid fills -> SURFACE-BOTTOM; the LAST layer's -> SURFACE-TOP
       - curved/open non-hatch paths stay UNCLASSIFIED (no silent guessing)
-    Derived features carry a CONFIDENCE in _FILE_INFO that is a REAL estimate
-    of the derivation accuracy, not a fixed 0.7 (R286 user: 'CONF nach dem
-    Tagging mit einer realen Einschätzung zur Genauigkeit der Ableitung,
-    immer 1.0 anpeilen'). CONF is computed from the coverage and the geometry
-    conflict count (see compute_conf below): a tagged file (the slicer wrote
-    the tags) is authoritative -> CONF=1.0; a derived file reaches up to 1.0
-    when the coverage is complete and there are no geometry conflicts.
-    Bridges are NOT guessed (needs the layer below - documented limit).
+    Derived features carry a fixed confidence of 0.7 (DERIVED=1 CONF=0.7 in
+    _FILE_INFO, COVER=% of extrusion length classified). Bridges are NOT
+    guessed (needs the layer below - documented limit).
     """
 
-    # R286: CONF is computed (see compute_conf) - not a fixed 0.7. The class
-    # constant is kept as the DERIVED baseline only for backward reference.
     CONF = 0.7
     MAX_PTS = 300000          # per-layer point cap (~4.8 MB worst case)
-
-    @staticmethod
-    def compute_conf(derived, cover_frac=1.0, conflicts=0, tagged=True):
-        """R286: real confidence estimate for the derivation accuracy.
-
-        tagged (the slicer wrote ;TYPE: tags) -> authoritative, CONF=1.0.
-        derived (geometry re-derived, no/tag-mismatched tags):
-            coverage (fraction of extrusion length classified) drives the
-            value up; geometry conflicts push it down. A complete, conflict-
-            free derivation reaches 1.0 (the 1.0 target the user asked for).
-        """
-        if not derived:
-            return 1.0
-        conf = 0.5 + 0.5 * max(0.0, min(1.0, cover_frac))
-        conf -= 0.08 * min(conflicts, 5)
-        return max(0.3, min(1.0, round(conf, 2)))
 
     def __init__(self, fil_dia=1.75):
         self.x = 0.0
@@ -25087,10 +24808,6 @@ class _GeomScan:
         self._p_f = None
         self._p_len = 0
         self.ranges = []          # [(i, j, feature)] - polyline starts
-        self._prev_r0 = 0         # R286: range index where the previous
-                                  # layer's ranges start (layer-sequence rule)
-        self._prev_layer_feats = set()  # R286: features of the last
-                                       # classified layer (top/bottom order rule)
         self.fstat = {}           # feature -> {speed_mm_s: move count}
         self.vase = False         # R153: spiral detected -> one feature rules
         self._vn153 = 0           # rising-Z extruding move run
@@ -25107,9 +24824,6 @@ class _GeomScan:
                                   # groups - the layer ABOVE (checked one
                                   # classify pass later + the final pass)
                                   # decides top skin vs internal solid
-        self._sup_pend286 = []    # R286: pending SUPPORT groups (bbox +
-                                  # range idxs), resolved to SUPPORT-INTERFACE
-                                  # by the model ink of the layer above
         self.cls_len = 0.0
         self.tot_len = 0.0
         self.layers_classified = 0
@@ -25283,13 +24997,8 @@ class _GeomScan:
                 self._close_poly()
                 self._classify()
                 self.polys = []
-                _old_lz = self.layer_z
                 self.layer_idx = getattr(self, 'layer_idx', 0) + 1
                 self.layer_z = self.z
-                # R286: track the layer height (the overhang scan needs the
-                # 45-degree cone reach = the layer height)
-                if _old_lz is not None and self.z is not None:
-                    self.layer_h = abs(self.z - _old_lz)
                 self._comment_pending = False
                 self._seam_layer = False
             if self.layer_z is None and self.z is not None:
@@ -25441,19 +25150,6 @@ class _GeomScan:
         # = the candidate was the top skin. Runs after this layer number
         # is counted, before this layer's own features are decided.
         self._solid216_check(grid)
-        # R286: SUPPORT-INTERFACE resolution - the support layers below
-        # meet the model: the uppermost support layer whose region has
-        # MODEL material above it is the support INTERFACE (the roof the
-        # model rests on), not plain support. One-layer lookback like the
-        # solid check. Runs right after, before this layer is classified.
-        self._sup_interface286(grid, layer_no)
-        # R286 (Befund 1): the layer-sequence GROUND RULE bookkeeping -
-        # the ranges of the layer BELOW are already final now (the solid
-        # check re-tagged them); their features drive the top/bottom
-        # order rule for THIS layer.
-        _r0 = len(self.ranges)
-        self._prev_layer_feats = set(
-            r[2] for r in self.ranges[self._prev_r0:_r0])
 
         # ---- walls ---------------------------------------------------------------
         loops.sort(key=lambda t: -t[0])
@@ -25480,17 +25176,6 @@ class _GeomScan:
             else:
                 # no usable bitmap - the R111 nesting fallback
                 feat = 'WALL-INNER' if nesting_inner else 'WALL-OUTER'
-            # R286: OVERHANG-PERIM - a WALL-OUTER whose outer edge leans out
-            # beyond the 45-degree cone of the layer below. Distinct from
-            # BRIDGE (a horizontal deck, _airscan193): this is a WALL whose
-            # edge overhangs. The layer below is the most recent picture.
-            if (feat == 'WALL-OUTER' and not first_layer
-                    and self._prev_grids):
-                _oh = self._overhang_scan(
-                    pts, self._prev_grids[-1],
-                    getattr(self, 'layer_h', 0.2) or 0.2)
-                if _oh >= 0.5:
-                    feat = 'OVERHANG-PERIM'
             if not nesting_inner:
                 outers.append((bb, pts))
                 if feat == 'WALL-OUTER' and not self._seam_layer:
@@ -25611,46 +25296,8 @@ class _GeomScan:
                         _c216 = {'layer': layer_no, 'idxs': [],
                                  'seq': None,
                                  'bbox': (_bx0, _by0, _bx1, _by1)}
-                _sup286 = None
-                if sup_set:
-                    _sbx0 = _sby0 = 1e30
-                    _sbx1 = _sby1 = -1e30
-                    for (_sb, _so, _sij, _ssp, _spl, _spi) in items:
-                        if _spi in sup_set:
-                            for (_spx, _spy) in polys[_spi][2][:2]:
-                                _sbx0 = min(_sbx0, _spx)
-                                _sbx1 = max(_sbx1, _spx)
-                                _sby0 = min(_sby0, _spy)
-                                _sby1 = max(_sby1, _spy)
-                    if _sbx1 > _sbx0 and _sby1 > _sby0:
-                        _sup286 = {'layer': layer_no, 'bbox':
-                                   (_sbx0, _sby0, _sbx1, _sby1),
-                                   'idxs': []}
                 for (_b, _o, ij, speed, plen, pi) in items:
                     f181 = 'SUPPORT' if pi in sup_set else feat
-                    # R286 (Befund 1): the layer-sequence GROUND RULE -
-                    # 'Top surface' is always the UPPERMOST finishing
-                    # surface, never stacked on another Top; 'Bottom
-                    # surface' is the LOWEST layer alone, never a second
-                    # Bottom on it. After Sparse infill the next solid
-                    # deck is a BRIDGE, not a Top. Support ranges keep
-                    # their tag (they are not part of the model stack).
-                    if f181 == 'SURFACE-TOP' \
-                            and 'SURFACE-TOP' in self._prev_layer_feats:
-                        f181 = 'INFILL-SOLID'
-                    elif f181 == 'SURFACE-BOTTOM' \
-                            and 'SURFACE-BOTTOM' in self._prev_layer_feats:
-                        f181 = 'INFILL-SOLID'
-                    elif f181 == 'SURFACE-TOP' \
-                            and 'INFILL-SPARSE' in self._prev_layer_feats \
-                            and not is_last:
-                        # R286 (Befund 1, fix .137): the BRIDGE rule fires only
-                        # on MID-print layers. The last layer's dense hatch over
-                        # sparse infill IS the top surface (the print ends
-                        # there), never a bridge. Without the is_last guard a
-                        # final top skin was mislabeled BRIDGE and printed
-                        # with bridge speed.
-                        f181 = 'BRIDGE'
                     _ri216 = len(self.ranges)
                     self.ranges.append((ij[0], ij[1], f181))
                     self.fstat.setdefault(f181, {})
@@ -25660,8 +25307,6 @@ class _GeomScan:
                     self._seq_add(layer_no, f181)
                     if _c216 is not None:
                         _c216['idxs'].append((_ri216, speed, 1))
-                    if _sup286 is not None and pi in sup_set:
-                        _sup286['idxs'].append((_ri216, speed, 1))
                 if _c216 is not None:
                     # the seq stream entry this group added (if it added
                     # one - a second solid group in the same layer shares
@@ -25672,28 +25317,6 @@ class _GeomScan:
                                                         'INFILL-SOLID')):
                         _c216['seq'] = _sq0216
                     self._solid216.append(_c216)
-                if _sup286 is not None:
-                    # the seq entry the group added (consecutive support
-                    # ranges share one entry, like the solid groups)
-                    if (self.seq193 and self.seq193[-1]
-                            == (layer_no, 'SUPPORT')):
-                        _sup286['seq'] = len(self.seq193) - 1
-                    self._sup_pend286.append(_sup286)
-                    # only the most recent pending support of a region
-                    # matters (the interface is the TOP support layer);
-                    # older entries covered by the new bbox are dropped
-                    if len(self._sup_pend286) > 1:
-                        _nb = _sup286['bbox']
-                        self._sup_pend286 = [
-                            p for p in self._sup_pend286[:-1]
-                            if not (p['bbox'][0] < _nb[2]
-                                    and _nb[0] < p['bbox'][2]
-                                    and p['bbox'][1] < _nb[3]
-                                    and _nb[1] < p['bbox'][3])]
-        # R286 (Befund 1): the ranges of THIS layer are complete now -
-        # the next classify run sees them as 'the layer below' (top/bottom
-        # order rule + overhang scan bookkeeping).
-        self._prev_r0 = _r0
         # R193 (.135): the layer picture becomes 'the layer below' for the
         # next call - the air scan compares against it (kept only when
         # usable; an unusable bitmap never poisons the scan).
@@ -25703,64 +25326,6 @@ class _GeomScan:
         if grid.ok:
             self._prev_grids.append(grid)
             del self._prev_grids[:-4]
-
-    def _sup_interface286(self, grid, layer_no):
-        """R286: SUPPORT-INTERFACE - the uppermost support layer whose roof
-        touches the model above.
-
-        A pending support group (registered in _classify) whose region has
-        MODEL ink on the layer directly above IS the support interface: the
-        model rests on that support roof. Groups with NO ink above are
-        plain interior support (they carry the interface below them) and
-        stay SUPPORT. One-layer lookback: each group is resolved on the
-        very next classified layer, so no bookkeeping survives long.
-        """
-        if not self._sup_pend286 or not grid.ok:
-            return
-        keep = []
-        for _sup in self._sup_pend286:
-            if _sup['layer'] != layer_no - 1:
-                # not the layer directly below this one - still pending
-                keep.append(_sup)
-                continue
-            bx0, by0, bx1, by1 = _sup['bbox']
-            if bx1 <= bx0 or by1 <= by0:
-                keep.append(_sup)
-                continue
-            cx0 = max(0, int((bx0 - grid.ox) / grid.CELL))
-            cx1 = min(grid.w - 1, int((bx1 - grid.ox) / grid.CELL))
-            cy0 = max(0, int((by0 - grid.oy) / grid.CELL))
-            cy1 = min(grid.h - 1, int((by1 - grid.oy) / grid.CELL))
-            if cx1 <= cx0 or cy1 <= cy0:
-                keep.append(_sup)
-                continue
-            # ink fraction over the support region: a real model roof has
-            # dense ink; a sparse wisp (a wall passing over) is no roof
-            stride = max(1, int(((cx1 - cx0 + 1)
-                                 * (cy1 - cy0 + 1)) ** 0.5 / 250))
-            cells = ink = 0
-            for cy in range(cy0, cy1 + 1, stride):
-                row = cy * grid.w
-                for cx in range(cx0, cx1 + 1, stride):
-                    cells += 1
-                    if grid.g[row + cx]:
-                        ink += 1
-            if cells and ink / cells >= 0.25:
-                # model material above = this support roof is the interface
-                for (_ri, _sp, _cnt) in _sup['idxs']:
-                    if 0 <= _ri < len(self.ranges) \
-                            and self.ranges[_ri][2] == 'SUPPORT':
-                        self.ranges[_ri] = (self.ranges[_ri][0],
-                                            self.ranges[_ri][1],
-                                            'SUPPORT-INTERFACE')
-                        self._fmove192('SUPPORT',
-                                       'SUPPORT-INTERFACE', _sp, _cnt)
-                _sq = _sup.get('seq')
-                if _sq is not None and _sq < len(self.seq193) \
-                        and self.seq193[_sq] == (layer_no - 1, 'SUPPORT'):
-                    self.seq193[_sq] = (layer_no - 1, 'SUPPORT-INTERFACE')
-            # resolved (either way) - only unresolved groups survive
-        self._sup_pend286 = keep
 
     def _solid216_check(self, grid, final=False):
         """R216 (.136n) stage 7: the layers check EACH OTHER - the
@@ -25788,14 +25353,6 @@ class _GeomScan:
                 keep.append(cand)
                 continue
             flip = final
-            # R286 (Befund 1): the final pass flips the last layer's
-            # solid candidates to Top surface - but the GROUND RULE
-            # forbids a Top on Top. If the layer BELOW the last one
-            # already carried Top surface, this candidate stays
-            # INFILL-SOLID (it is not the uppermost finishing surface).
-            if flip and cand['layer'] == self.layers_classified \
-                    and 'SURFACE-TOP' in self._prev_layer_feats:
-                flip = False
             if not final:
                 if grid is not None and grid.ok:
                     bx0, by0, bx1, by1 = cand['bbox']
@@ -25858,62 +25415,6 @@ class _GeomScan:
         if self.seq193 and self.seq193[-1] == (layer_no, feat):
             return
         self.seq193.append((layer_no, feat))
-
-    def _overhang_scan(self, pts, below, layer_h):
-        """R286: OVERHANG-PERIM - a wall whose outer edge leans out beyond
-        the 45-degree cone of the layer below.
-
-        The user's rule, drawn: a wall is an OVERHANG when the material
-        BELOW does not reach up to the wall's outer edge within the
-        45-degree cone - the horizontal reach of the cone equals the layer
-        height, so a wall edge with NO ink below within layer_h of the
-        edge (measured perpendicular to the edge) is steeper than 45 deg
-        and is an overhang, not a plain wall.
-
-        Distinction from BRIDGE (the user's explicit ask):
-          - BRIDGE    = a HORIZONTAL deck (hatch) spanning a void, anchored
-                        at both ends on the layer below (_airscan193).
-          - OVERHANG  = a WALL/contour whose outer edge leans out over air -
-                        the wall itself is the overhanging feature.
-        A wall whose edge is fully supported below stays WALL-OUTER; only
-        the genuinely unsupported edge becomes OVERHANG-PERIM.
-
-        Returns the overhang fraction (0..1) of the edge length.
-        """
-        if below is None or not below.ok or layer_h <= 0:
-            return 0.0
-        # sample the edge at ~1.2mm steps, probe the perpendicular reach
-        # of the 45-degree cone (= layer_h) on the layer below
-        n = 0
-        over = 0
-        for k in range(1, len(pts)):
-            (x0, y0), (x1, y1) = pts[k - 1], pts[k]
-            dx, dy = x1 - x0, y1 - y0
-            sl = math.hypot(dx, dy)
-            if sl <= 1e-9:
-                continue
-            ux, uy = dx / sl, dy / sl          # unit along the edge
-            px, py = -uy, ux                    # unit perpendicular (left)
-            steps = max(1, int(sl / 1.2))
-            for q in range(steps + 1):
-                t = q / steps
-                x, y = x0 + dx * t, y0 + dy * t
-                n += 1
-                # probe both perpendicular sides within the cone reach
-                found = False
-                for sgn in (1.0, -1.0):
-                    for d in (0.4, layer_h * 0.6, layer_h):
-                        if below._ink_at(x + px * sgn * d,
-                                         y + py * sgn * d):
-                            found = True
-                            break
-                    if found:
-                        break
-                if not found:
-                    over += 1
-        if n == 0:
-            return 0.0
-        return over / n
 
     def _airscan193(self, items, polys, prevs, loops, layer_no):
         """R193 (.135) stage 5a: the CROSS-LAYER AIR SCAN - bridging by
@@ -26115,89 +25616,6 @@ class _GeomScan:
         # R216 (.136n) stage 7 FINAL pass: everything still pending had no
         # layer above it after all (the file ended) - it WAS the top skin
         self._solid216_check(None, final=True)
-        # R286 (user): DERIVE Ironing + Prime-Tower by sequence rules - not
-        # only the Slicer tag. The S1-S4 hard rules (audit) are reused to
-        # INFER the feature where the slicer did not tag it:
-        #   - IRONING: a thin, low-flow pass that rides on a SURFACE-TOP of
-        #     the SAME layer (S2) - a smoothing pass over the deck.
-        #   - PRIME-TOWER: a detached, dense structure that spans many layers
-        #     from layer 1 upward (a purge/prime tower), kept out of the
-        #     model stack.
-        self._derive_iron_tower()
-
-    def _derive_iron_tower(self):
-        """R286: derive IRONING + PRIME-TOWER from the classified sequence.
-
-        The slicer tags these only when it knows them; untagged / foreign
-        files carry no tag. The sequence rules (S1-S4, audited) are reused
-        to INFER them:
-          - IRONING: a pass in the SAME layer AFTER a SURFACE-TOP, with a
-            thin cross-section (low flow) over the same deck -> smoothing
-            pass -> IRONING. S1: never on layer 1.
-          - PRIME-TOWER: a detached dense structure present on many
-            consecutive layers starting at layer 1, at a fixed footprint
-            -> purge tower -> PRIME-TOWER (excluded from the model stack).
-        """
-        if not self.seq193 or not self.ranges:
-            return
-        # IRONING derivation (S2): a layer that has SURFACE-TOP followed by
-        # a later low-flow pass over the same deck.
-        # Build per-layer feature list in order (seq193 is (layer, feat)).
-        by_layer = {}
-        for (uln, feat) in self.seq193:
-            by_layer.setdefault(uln, []).append(feat)
-        for uln, feats in by_layer.items():
-            if uln <= 1:
-                continue                      # S1: no ironing on layer 1
-            if 'SURFACE-TOP' in feats:
-                # a top exists; a pass AFTER it that is not a wall/top is a
-                # candidate ironing pass -> tag the later entries IRONING.
-                seen_top = False
-                newfeats = []
-                for f in feats:
-                    if f == 'SURFACE-TOP':
-                        seen_top = True
-                        newfeats.append(f)
-                    elif seen_top and f in ('INFILL-SPARSE',
-                                            'INFILL-SOLID'):
-                        newfeats.append('IRONING')
-                    else:
-                        newfeats.append(f)
-                # rewrite the sequence entries for this layer
-                idx = [i for i, (u, _f) in enumerate(self.seq193)
-                       if u == uln]
-                for i, f in zip(idx, newfeats):
-                    if self.seq193[i][1] != f:
-                        self.seq193[i] = (uln, f)
-                        self._fmove192(self.seq193[i][1], f, 0, 0)
-
-        # PRIME-TOWER derivation: a detached, DENSE structure that spans many
-        # layers from layer 1. A prime/purge tower is COMPACT and DENSE (walls
-        # + solid infill, no sparse infill) and sits separate from the model;
-        # the model itself carries sparse infill / bridges / support in its
-        # early layers. Heuristic (S3-adjacent): the first >=4 unit layers
-        # hold ONLY dense features (WALL-OUTER/WALL-INNER/INFILL-SOLID, no
-        # INFILL-SPARSE/BRIDGE/SUPPORT) -> that compact stack is the tower.
-        # The model (which has sparse infill in layer 1-4) is NOT a tower.
-        first_dense = {}
-        for (uln, feat) in self.seq193:
-            if uln >= 5:
-                break
-            if feat in ('WALL-OUTER', 'WALL-INNER', 'INFILL-SOLID'):
-                first_dense[uln] = True
-            elif feat in ('INFILL-SPARSE', 'BRIDGE', 'SUPPORT',
-                          'SURFACE-BOTTOM'):
-                # a model feature in the early layers -> not a bare tower
-                first_dense.clear()
-                break
-        if len(first_dense) >= 4 and 1 in first_dense:
-            for i, (uln, feat) in enumerate(self.seq193):
-                if uln in first_dense and feat in (
-                        'WALL-OUTER', 'WALL-INNER', 'INFILL-SOLID'):
-                    if self.seq193[i][1] != 'PRIME-TOWER':
-                        self.seq193[i] = (uln, 'PRIME-TOWER')
-                        self._fmove192(self.seq193[i][1], 'PRIME-TOWER',
-                                       0, 0)
 
     def _resolve_block(self):
         """R213: the CUSTOM block ended - NUMBER it (C1..C9), never
@@ -26941,40 +26359,18 @@ def _moonraker_gcode(script, host='127.0.0.1', port=7125, timeout=8.0,
     return False
 
 
-# R240 (.136aj): the per-job LED progress bar. While a watcher job works
-# (generation, texture, segment fix, optimized copy, STL export) the frame
-# LEDs show a GREEN progress bar for THAT job - it restarts at 0 when the
-# next job begins (per the .136ai field wish: a whole-queue bar would lie
-# as soon as jobs get added while it runs). _LED_JOB_PROGRESS (03_leds.cfg)
-# draws the bar, _LED_JOB_DONE restores the normal state LEDs. Best effort
-# + throttled (max ~1 push/1.2s and only on >= 2% steps) - the Pi Zero
-# never sees more than one tiny HTTP POST per second from this.
-_LED_BAR = {'t': 0.0, 'pct': -1}
-
-
+# R240: the per-job progress feedback was an LED progress bar driven by
+# _LED_JOB_PROGRESS/_LED_JOB_DONE in 03_leds.cfg. With the LED layer
+# removed, the callbacks are kept as no-ops so the job progress plumbing
+# stays structurally intact without any LED traffic.
 def _job_led(pct, force=False):
-    """R240: push the job progress bar to the LEDs (throttled, best effort)."""
-    try:
-        now = time.monotonic()
-        pct = max(0, min(100, int(pct)))
-        if not force:
-            if (now - _LED_BAR['t'] < 1.2
-                    and abs(pct - _LED_BAR['pct']) < 2):
-                return
-        _LED_BAR['t'] = now
-        _LED_BAR['pct'] = pct
-        _moonraker_gcode('_LED_JOB_PROGRESS PCT=%d' % pct, loud=False)
-    except Exception:                               # noqa: BLE001
-        pass
+    """R240: job progress callback (LED layer removed - no-op)."""
+    return
 
 
 def _job_led_done():
-    """R240: a watcher job ended - restore the state LEDs (best effort)."""
-    try:
-        _LED_BAR['pct'] = -1
-        _moonraker_gcode('_LED_JOB_DONE', loud=False)
-    except Exception:                               # noqa: BLE001
-        pass
+    """R240: a watcher job ended (LED layer removed - no-op)."""
+    return
 
 
 def _moonraker_json(ep, body=None, timeout=4.0):
@@ -27118,7 +26514,7 @@ def _meta_finalize(p, src=None, force=False):
             return 'foreign'           # not one of ours - hands off
         # R238: STL exports are binary data despite the .gcode tail -
         # the Mainsail download trick. Never parse them as g-code.
-        if p.replace('\\', '/').lower().endswith(('.stl.gcode', '.obj.gcode')) \
+        if p.replace('\\', '/').lower().endswith('.stl.gcode') \
                 or '/stl/' in p.replace('\\', '/').lower():
             return 'foreign'
         st = gcode_meta.finalize(p, src=src)
@@ -27515,9 +26911,6 @@ def file_check_scan(directory):
     for name in sorted(os.listdir(directory)):
         if not name.lower().endswith('.gcode'):
             continue
-        # R287 PIC: preview images are user-only, never census-listed
-        if '_PIC' in name.upper():
-            continue
         if os.path.islink(os.path.join(directory, name)):
             continue                      # R249: root links -> own folder
         if not os.path.isfile(os.path.join(directory, name)):
@@ -27531,9 +26924,6 @@ def file_check_scan(directory):
             continue
         for name in _subnames:
             if not name.lower().endswith('.gcode'):
-                continue
-            # R287 PIC: preview images are user-only, never census-listed
-            if '_PIC' in name.upper():
                 continue
             if not os.path.isfile(os.path.join(_sp, name)):
                 continue
@@ -27625,8 +27015,7 @@ def _mem_available_mb():
 
 
 def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
-                sxt=None, syt=None,
-                scale_xy_mid=100.0, scale_xy_pos=50.0, scale_xy_curve='bezier'):
+                sxt=None, syt=None):
     """R176 (.130 wish list): scale a file in X/Y with honest extrusion.
 
     A print road is L x w x h; the layer height h stays, so every move's
@@ -27644,12 +27033,6 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     E math still per-move exact (the factor is evaluated at every move's
     own Z). Without taper the output is byte-identical to the classic
     uniform scale.
-
-    R286 ScaleXY middle scaling (scale_xy_mid/scale_xy_pos/scale_xy_curve):
-    modulates the XY scale along Z - 100% at bottom and top,
-    scale_xy_mid% at the middle Z position. Active only when
-    5% < pos < 95% and mid != 100%. Curve: 'linear' or 'bezier'
-    (smoothstep transition).
     """
     import math as _m176
     from r2_texture import _arc_points as _ap176, _parse_move as _pm176, \
@@ -27670,23 +27053,6 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     if abs(sx - 1.0) < 1e-9 and abs(sy - 1.0) < 1e-9 and _tt216:
         raise ValueError('100%%/100%% changes nothing - pick at least one '
                          'axis (or a top factor for a taper)')
-    # R286 ScaleXY middle scaling: percent params, validated
-    try:
-        _sxy_mid = float(scale_xy_mid)
-        _sxy_pos = float(scale_xy_pos)
-    except (TypeError, ValueError):
-        raise ValueError('scale_xy_mid/scale_xy_pos must be numbers')
-    if not (0.0 <= _sxy_mid <= 300.0):
-        raise ValueError('scale_xy_mid %.1f%% out of range (0..300)'
-                         % _sxy_mid)
-    if not (0.0 <= _sxy_pos <= 100.0):
-        raise ValueError('scale_xy_pos %.1f%% out of range (0..100)'
-                         % _sxy_pos)
-    _sxy_curve = str(scale_xy_curve).lower()
-    if _sxy_curve not in ('linear', 'bezier'):
-        raise ValueError("scale_xy_curve %r must be 'linear' or 'bezier'"
-                         % (scale_xy_curve,))
-    _sxy_active = (5.0 < _sxy_pos < 95.0) and abs(_sxy_mid - 100.0) > 1e-6
     if not os.path.isfile(src):
         raise ValueError('source file not found: %s' % src)
     base = os.path.basename(src)
@@ -27763,36 +27129,11 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     zspan = (zmax - zmin) if zmax > zmin else 0.0
 
     def _fac176(z):
-        """(fx, fy) at height z - constant without taper.
-        R286 ScaleXY: the middle scaling modulates sx/sy along Z -
-        100% at bottom and top, scale_xy_mid% at the middle position,
-        with a linear or bezier transition. Active only when
-        5% < pos < 95% and mid != 100%."""
+        """(fx, fy) at height z - constant without taper."""
         if not taper or zspan <= 0.0 or z is None:
-            fx, fy = sx, sy
-        else:
-            t = max(0.0, min(1.0, (z - zmin) / zspan))
-            fx = sx + (sxt - sx) * t
-            fy = sy + (syt - sy) * t
-        if _sxy_active and zspan > 0.0 and z is not None:
-            _u = max(0.0, min(1.0, (z - zmin) / zspan))
-            _f = _sxy_pos / 100.0
-            if _sxy_curve == 'bezier':
-                if _u <= _f:
-                    _e = _u / _f
-                    _w = _e * _e * (3.0 - 2.0 * _e)
-                else:
-                    _e = (_u - _f) / (1.0 - _f)
-                    _w = 1.0 - _e * _e * (3.0 - 2.0 * _e)
-            else:  # linear
-                if _u <= _f:
-                    _w = _u / _f
-                else:
-                    _w = 1.0 - (_u - _f) / (1.0 - _f)
-            _amp = 1.0 + (_sxy_mid / 100.0 - 1.0) * _w
-            fx = fx * _amp
-            fy = fy * _amp
-        return fx, fy
+            return sx, sy
+        t = max(0.0, min(1.0, (z - zmin) / zspan))
+        return (sx + (sxt - sx) * t, sy + (syt - sy) * t)
     w0, h0 = maxx - minx, maxy - miny
     _fxm = max(sx, sxt) if taper else sx
     _fym = max(sy, syt) if taper else sy
@@ -28674,7 +28015,7 @@ def _recovery_l3_mark():
 def _recovery_archive(directory):
     """R244: snapshot klippy.log into gcodes/crash_archive/ BEFORE any
     restart rotates it away - the stall composition (reactor busy lines,
-    neopixel retries, the shutdown dump) is the evidence the next fix is
+    the shutdown dump) is the evidence the next fix is
     built on. The folder shows up in the SD browser like every other
     folder; capped at 7 snapshots (oldest first)."""
     try:
@@ -29174,22 +28515,6 @@ def watch(directory, interval=5.0, once=False):
             _busyck281[0] = _nw281
             return _printer_busy()
 
-        def _import_pic_render():
-            # R287 PIC: lazily load the preview renderer (stdlib only). The
-            # module lives next to this file in tools/.
-            try:
-                import importlib.util as _ilu
-                _pp = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                   'r287_pic_render.py')
-                if not os.path.isfile(_pp):
-                    return None
-                _spec = _ilu.spec_from_file_location('r287_pic_render', _pp)
-                _mod = _ilu.module_from_spec(_spec)
-                _spec.loader.exec_module(_mod)
-                return _mod
-            except Exception:                             # noqa: BLE001
-                return None
-
         def _work_file281(p, fn, key):
             # R281: EVERY per-file rewrite (center-exclude upgrade, meta
             # finalize, the tagging pass - which now also VERIFIES the
@@ -29267,21 +28592,6 @@ def watch(directory, interval=5.0, once=False):
                 else:
                     stats['processed'] += 1
                     NEW_PREVIEW.append(p)
-                    # R287 PIC: render a visual preview next to the processed
-                    # file so the user can SEE it at the LCD before printing.
-                    # The preview is a .gcode file with _PIC in its name -
-                    # the watcher skips those (see the PIC skip below), so it
-                    # is never re-processed. Best-effort: a render failure
-                    # never breaks the processing itself.
-                    try:
-                        _pic_mod = _import_pic_render()
-                        if _pic_mod is not None:
-                            _pic_mod.render(p, os.path.join(
-                                os.path.dirname(p),
-                                _pic_mod.pic_name(fn)))
-                    except Exception as _e287pic:        # noqa: BLE001
-                        print('[pic] %s: render skipped (%r)' % (fn, _e287pic),
-                              flush=True)
                     print(f'[ok] {fn}: +{s["marks_added"]} LAYER_MARK ({s["method"]}), '
                           f'+{s["types"]} APPLY_TYPE, _FILE_INFO layers={s["layers"]}, '
                           f'by_object={s["by_object"]}'
@@ -29328,7 +28638,7 @@ def watch(directory, interval=5.0, once=False):
                 # FRONT of the binary header, so the triangle count sat at
                 # the wrong offset and NO viewer could open it ('one showed
                 # only a sphere'). Data is data: never tag, never list.
-                if fn.lower().endswith(('.stl.gcode', '.obj.gcode')) \
+                if fn.lower().endswith('.stl.gcode') \
                         or '/stl/' in p.replace('\\', '/').lower():
                     continue
                 # R249: a root LINK is a pointer to an output that is scanned
@@ -29370,14 +28680,6 @@ def watch(directory, interval=5.0, once=False):
                           'and the rest retry on the next pass' % fn,
                           flush=True)
                     return
-                # R287 PIC: preview images carry the PIC tag in their name
-                # ('name_PIC.gcode'). They are USER-ONLY visual previews for
-                # Clipper/Mainsail download - NEVER processed, tagged or
-                # counted as print files. The renderer writes them next to
-                # the generated G-code; the watcher skips them here.
-                if '_PIC' in fn.upper():
-                    stats['files'] -= 1
-                    continue
                 _work_file281(p, fn, key)
         # R98 (field log .75): backlog bookkeeping - the initial message
         # reports what is deferred, the last chunk reports completion
@@ -29521,7 +28823,7 @@ def watch(directory, interval=5.0, once=False):
                 _JOB_STATE['zombie'] = None
                 _JOB_STATE['busy'] = False
                 _JOB_YIELD['on'] = False
-                _job_led_done()     # R240: a zombie job ended - LEDs back
+                _job_led_done()     # R240: a zombie job ended
                 try:
                     _moonraker_gcode(
                         'SAVE_VARIABLE VARIABLE=gen_busy VALUE=0\n'
@@ -29619,9 +28921,6 @@ def watch(directory, interval=5.0, once=False):
                     pass
             _JOB_STATE['busy'] = True
             _JOB_YIELD['on'] = True
-            # R240 (.136aj): per-job LED progress bar starts HERE - the bar
-            # restarts at 0 for every job (a whole-queue bar would lie the
-            # moment jobs get added while it runs - field wish .136ai).
             _job_led(1, force=True)
             # R188 (.134): LIVE work begins - gen_busy=1 blocks print
             # starts (LCD: 'Wait: generating') until the post-job stamping
@@ -29799,7 +29098,7 @@ def watch(directory, interval=5.0, once=False):
                     try:
                         if _o and os.path.isfile(_o) \
                                 and str(_o).endswith('.gcode') \
-                                and not str(_o).lower().endswith(('.stl.gcode', '.obj.gcode')):
+                                and not str(_o).lower().endswith('.stl.gcode'):
                             # R253: MOVERATE is the SUSTAINED demand now (the
                             # number the serial budget is about); the worst
                             # single segment rides along as MOVERATEMAX.
@@ -29842,7 +29141,7 @@ def watch(directory, interval=5.0, once=False):
                 _JOB_STATE['kill'] = None    # R238: cancel door closed
                 _JOB_STATE['thread'] = None      # R224: zombie net off
                 _JOB_STATE['zombie'] = None
-                _job_led_done()     # R240: bar off, state LEDs back
+                _job_led_done()     # R240: job ended
                 # R224 (.136s field log): a fresh generator file must show
                 # up in the LCD SD browser IMMEDIATELY - the tree push used
                 # to wait for the next idle pass and RAM-low paused those
@@ -30053,10 +29352,9 @@ def watch(directory, interval=5.0, once=False):
                 # same lesson as .125 above.
                 'del_nonce', 'img_pick_nonce', 'scale_nonce',
                 'cake_nonce', 'stringart_nonce',
-                # R2.14 (arena): the OBJ export reads the whole source and
-                # writes a mesh - that is disk I/O, it waits for idle like
-                # the rest (the STL export was removed)
-                'obj_nonce',
+                # R214: the STL export reads the whole source and writes a
+                # mesh - that is disk I/O, it waits for idle like the rest
+                'stl_nonce',
                 # R216: the shape generator + the twist tool write
                 # files - same rule
                 'shape_nonce', 'twist_nonce', 'mirror_nonce',
@@ -30253,7 +29551,7 @@ def watch(directory, interval=5.0, once=False):
                 last_litho_del_nonce = _np.get('litho_del_nonce')
                 last_opt_nonce = _np.get('opt_nonce')              # R169
                 last_opt_load_nonce = _np.get('opt_load_nonce')    # R169
-                last_obj_nonce = _np.get('obj_nonce')                  # R286
+                last_stl_nonce = _np.get('stl_nonce')                  # R214
                 last_opt_list_pushed = None                         # R169 (no nonce)
                 last_opt_list_try = 0.0
                 # R170: live label fit + queue bed-fit + shutdown watchdog
@@ -30441,49 +29739,59 @@ def watch(directory, interval=5.0, once=False):
             except Exception as _e169o:                          # noqa: BLE001
                 print('[opt] dispatch error: %r' % _e169o, flush=True)
 
-            # ---- R286: object-only OBJ export (Pre-Print > File > OBJ) ----
+            # ---- R214: object-only STL export (Pre-Print > File > STL) ------
             try:
-                _on286 = rv.get('obj_nonce', '')
-                if _on286 and _on286 != last_obj_nonce:
-                    last_obj_nonce = _on286
-                    _of286 = str(rv.get('obj_file', '')).strip().strip('\'"')
+                _sn214 = rv.get('stl_nonce', '')
+                if _sn214 and _sn214 != last_stl_nonce:
+                    last_stl_nonce = _sn214
+                    _sf214 = str(rv.get('stl_file', '')).strip().strip('\'"')
 
-                    def _job286(_rel286=_of286):
+                    def _job214(_rel214=_sf214):
                         try:
-                            _relout286, _inf286 = _obj_export(
-                                directory, _rel286)
-                            _msg286 = ('[obj] shell OBJ saved: %s '
-                                       '(%d ribbons, %d layers, %d tris, '
-                                       '%d vertices)'
-                                       % (_relout286, _inf286['boxes'],
-                                          _inf286['layers'], _inf286['tris'],
-                                          _inf286.get('obj_vertices', 0)))
-                            _msg286 += (' - outer skin: internal infill '
+                            _relout214, _inf214 = _stl_export(
+                                directory, _rel214)
+                            _msg214 = ('[stl] shell STL saved: %s '
+                                       '(%d ribbons, %d layers, %d tris)'
+                                       % (_relout214, _inf214['boxes'],
+                                          _inf214['layers'], _inf214['tris']))
+                            if _inf214.get('decimated'):
+                                _msg214 += (
+                                    ' - decimated to the viewer budget '
+                                    '(every %d. layer band kept, full XY)'
+                                    % _inf214.get('decim_step', 1))
+                            if _inf214['capped']:
+                                _msg214 += (' - CAPPED at %d ribbons, mesh '
+                                            'truncated' % _inf214['boxes'])
+                            if _inf214.get('relaxed'):
+                                _msg214 += (' - NOTE: this file names no '
+                                            'outer wall, the inner wall is '
+                                            'the surface (R253)')
+                            _msg214 += (' - outer skin: internal infill '
                                         'skipped - Mainsail: STL folder, '
                                         'download + remove the .gcode '
                                         'ending, every 3D program opens it')
-                            print(_msg286, flush=True)
+                            print(_msg214, flush=True)
                             try:
                                 _moonraker_gcode(
-                                    'RESPOND MSG="%s"\nM117 OBJ saved\n'
+                                    'RESPOND MSG="%s"\nM117 STL saved\n'
                                     '_SOUND_LIB NAME=r2_done'
-                                    % _msg286.replace('"', ''))
+                                    % _msg214.replace('"', ''))
                             except Exception:                   # noqa: BLE001
                                 pass
-                        except Exception as _e286:             # noqa: BLE001
-                            print('[obj] export FAILED: %r' % _e286, flush=True)
+                        except Exception as _e214:             # noqa: BLE001
+                            print('[stl] export FAILED: %r' % _e214, flush=True)
                             try:
                                 _moonraker_gcode(
-                                    'RESPOND MSG="[obj] export FAILED: %s"'
-                                    '\nM117 OBJ failed\n'
+                                    'RESPOND MSG="[stl] export FAILED: %s"'
+                                    '\nM117 STL failed\n'
                                     '_SOUND_LIB NAME=r2_error'
-                                    % str(_e286).replace('"', '')
-                                     .replace(';', '')[:120])
+                                    % str(_e214).replace('"', '')
+                                                 .replace(';', '')[:120])
                             except Exception:                   # noqa: BLE001
                                 pass
-                    _spawn_job('OBJ export', 'obj_export286', _job286)
-            except Exception as _e286o:                          # noqa: BLE001
-                print('[obj] dispatch error: %r' % _e286o, flush=True)
+                    _spawn_job('STL export', 'stl_export214', _job214)
+            except Exception as _e214o:                          # noqa: BLE001
+                print('[stl] dispatch error: %r' % _e214o, flush=True)
 
             # ---- R169 (E2): load an optimized file's values into Pre-Print -------
             try:
@@ -30795,7 +30103,7 @@ def watch(directory, interval=5.0, once=False):
                             # only ever reached the poll log, never the LCD.
                             try:
                                 _nl62 = 0
-                                with open(src_path, errors='replace') as _fh62:
+                                with open(sp, errors='replace') as _fh62:
                                     for _ln62 in _fh62:
                                         if _ln62.startswith(';LAYER_CHANGE'):
                                             _nl62 += 1
@@ -32276,7 +31584,7 @@ def watch(directory, interval=5.0, once=False):
                         _cmsg120 += ' | colors: ' + ','.join(
                             info_c.get('color_names', info_c['colors']))
                         _cmsg120 += (' | M600 at every color change - the nozzle '
-                                     'LED blinks to the next color while you swap')
+                                     'the next color is announced while you swap')
                         _moonraker_gcode(
                             'RESPOND MSG="%s"\nM117 ColorPic ready\n'
                             '_SOUND_LIB NAME=r2_done' % _cmsg120
@@ -32729,7 +32037,6 @@ def watch(directory, interval=5.0, once=False):
                     or 'CENTER',
                     tilt=str(rv.get('texture_tilt', 'OFF') or 'OFF').upper()
                          in ('1', 'ON', 'TRUE', 'YES'),
-                    blur=float(rv.get('texture_blur', 0.0) or 0.0),
                     bed=_bed91,
                     version=max(1, min(int(float(
                         rv.get('gen_version', 1) or 1)), 99)))
@@ -33057,19 +32364,6 @@ def watch(directory, interval=5.0, once=False):
             except Exception:                           # noqa: BLE001
                 pass
             print('[toolchain] add guard: %s' % _ve285a, flush=True)
-        except Exception as _ve285b:                   # noqa: BLE001
-            # R287: the add dispatch used to catch ONLY ValueError - any other
-            # exception (TypeError, AttributeError, ...) escaped the guard and
-            # crashed the watcher thread => MCU shutdown when adding a tool.
-            # Catch EVERYTHING so a bad job never takes the printer down.
-            try:
-                _moonraker_gcode(
-                    'RESPOND MSG="Chain add failed (recovered): %s"\n'
-                    'M117 Chain add error\n_SOUND_LIB NAME=r2_error'
-                    % str(_ve285b).replace('"', "'")[:200])
-            except Exception:                           # noqa: BLE001
-                pass
-            print('[toolchain] add guard (all): %r' % _ve285b, flush=True)
 
         # -- OP: DEL / UP / DOWN / CLEAR / GOTO ------------------------------
         try:
@@ -33139,17 +32433,6 @@ def watch(directory, interval=5.0, once=False):
             except Exception:                           # noqa: BLE001
                 pass
             print('[toolchain] op guard: %s' % _ve285o, flush=True)
-        except Exception as _ve285oa:                  # noqa: BLE001
-            # R287: OP dispatch caught ONLY ValueError - a TypeError/AttributeError
-            # escaped the guard and crashed the watcher thread (MCU shutdown).
-            try:
-                _moonraker_gcode(
-                    'RESPOND MSG="Chain op failed (recovered): %s"\n'
-                    'M117 Chain op error\n_SOUND_LIB NAME=r2_error'
-                    % str(_ve285oa).replace('"', "'")[:200])
-            except Exception:                           # noqa: BLE001
-                pass
-            print('[toolchain] op guard (all): %r' % _ve285oa, flush=True)
 
         # -- SAVE: die Liste als eigenes Preset (.json im Toolchain-Ordner) --
         try:
@@ -33235,17 +32518,6 @@ def watch(directory, interval=5.0, once=False):
             except Exception:                           # noqa: BLE001
                 pass
             print('[toolchain] load guard: %s' % _ve285l, flush=True)
-        except Exception as _ve285la:                  # noqa: BLE001
-            # R287: LOAD dispatch caught ONLY ValueError - a malformed JSON or
-            # a TypeError escaped and crashed the watcher thread.
-            try:
-                _moonraker_gcode(
-                    'RESPOND MSG="Chain load failed (recovered): %s"\n'
-                    'M117 Chain load error\n_SOUND_LIB NAME=r2_error'
-                    % str(_ve285la).replace('"', "'")[:200])
-            except Exception:                           # noqa: BLE001
-                pass
-            print('[toolchain] load guard (all): %r' % _ve285la, flush=True)
 
         # R259: the TOOLCHAIN - a preset FILE chains the real tools: every
         # step feeds the next (Scale -> Twist -> ...), ONE queue entry, only
@@ -33424,18 +32696,6 @@ def watch(directory, interval=5.0, once=False):
             except Exception:                           # noqa: BLE001
                 pass
             print(f'[toolchain] guard: {ve259}', flush=True)
-        except Exception as ve259a:                  # noqa: BLE001
-            # R287: the R259 toolchain dispatch caught ONLY ValueError. A
-            # TypeError/AttributeError (bad preset data) escaped the guard and
-            # crashed the watcher thread => MCU shutdown on a bad chain.
-            try:
-                _moonraker_gcode(
-                    'RESPOND MSG=\"Toolchain failed (recovered): %s\"\n'
-                    'M117 Chain error\n_SOUND_LIB NAME=r2_error'
-                    % str(ve259a)[:200])
-            except Exception:                           # noqa: BLE001
-                pass
-            print(f'[toolchain] guard (all): {ve259a!r}', flush=True)
 
         # R177 (.130 wish list): the CAKE CUT - split a print with a
         # plane. Angles in all three axes (0.5 deg grid), the plane runs
@@ -34356,7 +33616,7 @@ def watch(directory, interval=5.0, once=False):
                 # to back - every SAVE_VARIABLE rewrites the WHOLE variables
                 # file synchronously on the SD card, klippy's reactor
                 # stalled up to 1.9 s per push while the LCD redrew and the
-                # nozzle LED chain updated -> 'Timer too close'. ONE
+                # the chain updated -> 'Timer too close'. ONE
                 # batched script = ONE reactor wakeup + ONE file write.
                 # Folder lists are capped at 200 entries - bounded worst
                 # case, no change for a real folder.
@@ -34712,7 +33972,7 @@ def _pp_engine_gate(argv):
     """Hand over to the experimental copy when the switch says so.
 
     Returns the engine this process is running as. Called from main() for
-    --watch only: the diagnostics (--file-check, --obj, generators) always
+    --watch only: the diagnostics (--file-check, --stl, generators) always
     run on the STABLE code, so a broken experiment can never take the
     troubleshooting tools down with it.
     """
@@ -34925,16 +34185,13 @@ def main():
         out, nl = make_range(args[1], int(args[2]), int(args[3]), floor=fl, top=tp, brim=br)
         print(f'[ok] {out}: {nl} layers (floor {fl}/top {tp}/brim {br}) - start via the dialog')
         return
-    if args[0] == '--obj':
-        # R2.14 (arena): SSH one-liner - object-only Wavefront OBJ from a
-        # finished G-code. The STL export was REMOVED - OBJ is the only
-        # object export (same outer skin, same triangles, vertex-deduped).
-        #   r2_postproc.py --obj mypart.gcode [OUTDIR=]
-        # Output: <folder>/STL/mypart_object.obj.gcode
-        # (Mainsail: download, strip the .gcode ending).
+    if args[0] == '--stl':
+        # R214: SSH one-liner - object-only STL from a finished G-code.
+        #   r2_postproc.py --stl mypart.gcode
+        # Output: <folder>/STL/mypart_object.stl.gcode (Mainsail: download, strip .gcode).
         if len(args) < 2:
-            print('usage: r2_postproc.py --obj FILE.gcode [OUTDIR=]')
-            print('  object-only OBJ export: supports, skirt, brim, prime tower,')
+            print('usage: r2_postproc.py --stl FILE.gcode [OUTDIR=]')
+            print('  object-only export: supports, skirt, brim, prime tower,')
             print('  custom helpers and ironing are skipped')
             sys.exit(1)
         kw214 = {}
@@ -34942,26 +34199,25 @@ def main():
             if '=' in a214:
                 k214, v214 = a214.split('=', 1)
                 kw214[k214.upper()] = v214
-        rel214, info214 = _obj_export(
+        rel214, info214 = _stl_export(
             os.path.dirname(os.path.abspath(args[1])) or '.',
             os.path.basename(args[1]),
             out_dir=kw214.get('OUTDIR'))
-        print('[obj] %s: %d ribbons / %d layers / %.1f m object extrusion '
-              '-> %d triangles (%d vertices, vertex-deduped)%s'
+        print('[stl] %s: %d ribbons / %d layers / %.1f m object extrusion '
+              '-> %d triangles%s'
               % (rel214, info214['runs'], info214['layers'],
                  info214['incl_mm'] / 1000.0, info214['tris'],
-                 info214.get('obj_vertices', 0),
                  ' (CAPPED - file too complex, mesh truncated)' if info214['capped'] else ''))
         if info214['excl']:
-            print('[obj] skipped: ' + ', '.join(
+            print('[stl] skipped: ' + ', '.join(
                 '%s %.1fm' % (k214.lower(), v214 / 1000.0)
                 for k214, v214 in sorted(info214['excl'].items())))
         if info214.get('relaxed'):
-            print('[obj] NOTE: this file names no outer wall (no WALL-OUTER/'
+            print('[stl] NOTE: this file names no outer wall (no WALL-OUTER/'
                   'TOP/BOTTOM) - the inner wall + gap fill are exported so '
                   'the object is not empty. The surface is the inner line.')
         if info214['untyped']:
-            print('[obj] NOTE: the file has no ;TYPE comments at all - '
+            print('[stl] NOTE: the file has no ;TYPE comments at all - '
                   'only typed blocks export (run RETAG if this surprises you)')
         return
     if args[0] == '--file-check':

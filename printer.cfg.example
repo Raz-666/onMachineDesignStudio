@@ -233,7 +233,7 @@ horizontal_move_z: 6
 # Filament runout sensor - the name "filament_sensor" is used by the macros!
 #   runout_gcode = filament empty -> R2 alarm + gentle pause at the NEXT LAYER
 #                  boundary (direct drive: enough filament left to finish the layer)
-#   insert_gcode = filament inserted -> R2 confirmation + sound
+#   insert_gcode = filament inserted -> R2 confirmation
 # pause_on_runout MUST stay False - the macros do EVERYTHING themselves
 # (alarm, planned pause, filament mode with purge on resume, sounds).
 # -------------------------------------------------------------------------------------
@@ -360,7 +360,7 @@ enable_force_move: True
 #[include klipper-e3-r2d2/macros/15_objects.cfg]
 #[include klipper-e3-r2d2/macros/16_labels.cfg]   # R63 label generator (LCD 'Labels' menu)
 #[include klipper-e3-r2d2/macros/17_generator.cfg]  # R86 part generators (Kabelbinder + Winkel)
-#[include klipper-e3-r2d2/macros/18_colorpic.cfg]  # R120 color picture generator (ColorPic, M600 color swaps)
+#[include klipper-e3-r2d2/macros/18_colorpic.cfg]  # R120 color picture generator (ColorPic, M600)
 #[include klipper-e3-r2d2/macros/19_bricks.cfg]  # R121 building bricks generator (Tools > Bricks)
 
 # =====================================================================================
@@ -418,59 +418,3 @@ enable_force_move: True
 # filament sensor (if you have one on the toolhead):
 #[filament_switch_sensor switch_sensor]
 #switch_pin: EBB:PB4
-
-# ---- BTT Relay V1.2 (230V side!) - printer off while the Pi stays on ----------------
-# Relay control input (5V_IN + GND on the relay) from a free SKR pin. While
-# klipper runs the pin is HIGH = printer on. Klipper shutdown/crash -> pin
-# drops -> relay opens: FAIL-SAFE (a dead host cannot leave heaters powered).
-#[output_pin power_hold]
-#pin: PC13                      # ADJUST: a free 3.3V-capable pin on your board
-#value: 1
-#shutdown_value: 0
-#
-#[gcode_macro PRINTER_POWER_OFF]
-#description: Heaters off, then cut the printer power (the Pi stays on!)
-#gcode:
-#    {% if printer.idle_timeout.state == 'Printing' or printer.print_stats.state == 'printing' %}
-#        RESPOND MSG="Printer power OFF refused - a print is running"
-#        M117 Refused: printing
-#    {% else %}
-#        M104 S0
-#        M140 S0
-#        M106 S0
-#        RESPOND MSG="Printer power OFF in 3s - the Pi stays on (relay V1.2)"
-#        G4 P1500
-#        SET_PIN PIN=power_hold VALUE=0
-#    {% endif %}
-## power ON after a relay-off: press the button on the relay module (or wire
-## your own), then FIRMWARE_RESTART (the boards were completely off).
-
-# ---- R2 hardware profile (OPTIONAL - the defaults fit the Ender-3 reference) ---------
-# R108: the preferred form is the DEDICATED FILE r2_hardware.cfg in this folder
-# (setup-generate it with: bash klipper-e3-r2d2/setup.sh - the hardware wizard
-# asks every value). It is the SECOND variables file: printer-specific hardware
-# values that SURVIVE deleting variables.cfg (the normal settings file).
-# Include it once (setup does that for you, with your choice of apply mode):
-#[include r2_hardware.cfg]
-#
-# You can also keep the block right here instead (KAMP-style settings macro -
-# a raw custom section like the old [r2_postproc] of R92..R81 makes Klipper
-# REFUSE to boot: 'Section ... is not a valid config section'!). Values (mm):
-#[gcode_macro _R2_CONFIG]
-#description: R2 hardware profile (bed limits + positions) - macros AND watcher read this
-#variable_bed_min_x: 0.0         # printable bed, ONE truth for generators + parks
-#variable_bed_max_x: 220.0
-#variable_bed_min_y: -3.0
-#variable_bed_max_y: 217.0
-#variable_bed_max_z: 250.0       # build height
-#variable_probe_x: 0.0           # probe offset (informational - [probe] stays the truth)
-#variable_probe_y: 0.0
-## optional positions (defaults shown = the reference machine):
-#variable_present_x: 10.0        # PRINT_END part presentation (always axis-clamped)
-#variable_present_y: 228.0
-#variable_wipe_x: -1.0           # nozzle-wipe pad anchor; -1 = axis-minimum corner
-#variable_wipe_y: -1.0
-#gcode:
-#    # config carrier only - never runs
-
-#[include klipper-e3-r2d2/menus/lcd_menues.cfg]

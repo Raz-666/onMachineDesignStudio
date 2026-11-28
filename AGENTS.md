@@ -1,7 +1,7 @@
 # AGENTS.md — Einstieg für Coding-Agenten (Codex, Claude, …)
 
 Dieses Repo ist das **R2-D2 Ender-3 Klipper-Makrosystem** des Nutzers
-(Modded Ender-3: SKR Mini E3 V3.0, Linear Rails, Dual-Z parallel, 5 NeoPixel,
+(Modded Ender-3: SKR Mini E3 V3.0, Linear Rails, Dual-Z parallel,
 BMG Direct Drive, MicroProbe, 12864-LCD, Mainsail). Sprache des Projekts ist
 **Deutsch** (Doku, Menüs, Meldungen) – Antworten an den Nutzer auf Deutsch,
 du-Anrede, technisch präzise, ohne Fülltext.

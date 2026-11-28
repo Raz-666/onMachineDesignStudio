@@ -568,7 +568,7 @@ def build(toc_seiten=None):
         '<b>Nichts während eines Drucks.</b> Aufträge, die eine Datei '
         'umschreiben, warten auf Leerlauf - der Daemon prüft '
         '<font face="DVSM">print_stats</font> und stellt sich in die Warteschlange.',
-        '<b>Jeder Auftrag meldet sich.</b> Der Fortschritt läuft als LED-Ring '
+        '<b>Jeder Auftrag meldet sich.</b> Der Fortschritt läuft als Statusanzeige '
         'und als Meldung im Konsolenfenster; ein stiller Auftrag ist ein '
         'Fehler, kein Erfolg.',
         '<b>Fehler werden gemeldet, nicht geschluckt.</b> Ein nicht gefundenes '

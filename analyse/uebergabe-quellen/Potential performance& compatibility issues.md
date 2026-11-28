@@ -7,12 +7,12 @@ The repository targets a Raspberry Pi Zero 2 W / Klipper host and prioritizes re
 ### Stack
 - **Languages:** Python 88.1%, HTML 9.7%, Shell 2.2%
 - **Runtime:** Klipper, Moonraker, Jinja-templated G-code macros, systemd
-- **Notable libraries/tools:** Jinja2, Klipper led_effect, KAMP, Moonraker APIs
+- **Notable libraries/tools:** Jinja2, KAMP, Moonraker APIs
 - **License:** GNU GPL-3.0-or-later
 
 ## Potential performance issues
 
-- **Klipper serial-bus flooding.** Feature changes, LED effects, status messages, and repeated `SET_GCODE_VARIABLE` calls can generate substantial MCU traffic. The code contains explicit serial-budget and `Timer too close` protections, but very frequent `APPLY_TYPE`, `M106`, M204, or PA changes remain potential hotspots.
+- **Klipper serial-bus flooding.** Feature changes, status messages, and repeated `SET_GCODE_VARIABLE` calls can generate substantial MCU traffic. The code contains explicit serial-budget and `Timer too close` protections, but very frequent `APPLY_TYPE`, `M106`, M204, or PA changes remain potential hotspots.
 - **Large Jinja macro rendering.** Files such as `macros/10_live_tuning.cfg` perform complex conditional rendering and repeatedly query printer state. This can make macros expensive to evaluate, particularly on slower Pis or during homing and print-start windows.
 - **Full G-code and STL processing.** The Python tools and generators can perform geometric calculations, image decoding, STL validation, and whole-file rewrites. Large lithophanes, textures, and long G-code files may consume substantial CPU and memory.
 - **Web-status polling.** `web/r2_menu.py` still polls printer state from Moonraker and caches results for only 2.5 seconds. Polling too aggressively or asking for unpruned objects could stall Klippy's reactor.
@@ -27,7 +27,7 @@ The repository targets a Raspberry Pi Zero 2 W / Klipper host and prioritizes re
 ## How it's organized
 
 ```text
-macros/          Klipper state, print control, tuning, maintenance, LEDs
+macros/          Klipper state, print control, tuning, maintenance
 menus/           12864 LCD menu definition
 slicer/          Orca/Cura post-processing integration
 tools/           G-code post-processing, generators, audits, test harnesses
@@ -79,7 +79,7 @@ This repository is primarily a **Klipper macro system**, with a Python host-side
 
 - `printer.cfg.example` supplies hardware sections and include ordering.
 - `macros/01_state.cfg` stores volatile and persistent state.
-- `macros/02_sounds.cfg` through `19_bricks.cfg` implement the print state machine, LCD actions, live tuning, maintenance, LEDs, and generators.
+- `macros/02_sounds.cfg` through `19_bricks.cfg` implement the print state machine, LCD actions, live tuning, maintenance, and generators.
 - `menus/lcd_menues.cfg` exposes macros as a 12864 LCD hierarchy.
 - `tools/r2_postproc.py` runs on the Pi as a systemd watcher.
 - `tools/r2_job_service.py` manages background generation and validates outputs.
@@ -125,7 +125,7 @@ Slicer output
 - **Macro execution can block Klippy.** Files like `10_live_tuning.cfg` and print-state macros execute Jinja loops and repeatedly query printer objects. Functions should avoid long macros in hot paths such as homing, feature boundaries, and every layer.
 - **State synchronization writes.** `SAVE_VARIABLE` operations can trigger disk writes and Klippy config reload effects. The code reduces this with `_STATE` mirrors, but repeated `_SYNC_*` calls or file modifications could still create I/O bursts.
 - **Frequent feature changes.** `APPLY_TYPE` sends M220/M221, acceleration updates, PA, fan, and Jinja expressions per feature boundary. Large files with frequent alternating feature comments can produce many serial commands.
-- **LED and sound traffic.** LED animations and `M300` events may add many MCU operations. The repository documents MCU flooding as a historical issue.
+- **Sound traffic.** `M300` events may add MCU operations. The repository documents MCU flooding as a historical issue.
 - **Post-processing is CPU-heavy.** `_litho_grid`, JPEG/PNG decoding, geometry rasterization, and G-code streams can consume an entire Pi core. Image decoders materialize many RGB/luma structures despite step subsampling.
 - **G-code range and STL analysis are highly expensive.** Range extraction, feature audits, `audit_tag_geometry`, and STL export perform full-stream parsing and grid/raster operations. `r2_postproc.py` contains several long loops and retains several per-file structures.
 - **One-job queue only partially isolates CPU.** `_JOB_YIELD` pauses every few iterations, but image decode and STL writing can perform long internal operations without yielding.
@@ -152,10 +152,10 @@ Slicer output
 - **Path and filesystem assumptions.** The code assumes Linux paths, `/proc`, systemd, Moonraker’s `~/printer_data` layout, GNU tools, and a writable SD card. Windows, macOS, or containers may fail.
 - **Symlink security and portability.** `os.link`, `O_NOFOLLOW`, `dir_fd`, and symlink assumptions are Linux-specific and may fail on filesystems or containers.
 - **G-code output must be 3D-printer-safe.** The geometry generators use bed-limit heuristics and Slicers' printer profiles. Incorrect config values or larger toolhead geometry can place generated objects outside printable or probed areas.
-- **Hardware profile assumptions.** Some macros assume Creality 12864, BTT SKR Mini E3, MicroProbe, Ender‑3 dimensions, and a specific NeoPixel layout. Compatibility is not automatic.
+- **Hardware profile assumptions.** Some macros assume Creality 12864, BTT SKR Mini E3, MicroProbe, Ender‑3 dimensions, and a specific display layout. Compatibility is not automatic.
 - **KAMP availability.** Adaptive mesh and purge behavior differs with or without KAMP, object processing enabled, or Moonraker support.
 - **Filament and retract assumptions.** Firmware retraction requires `[firmware_retraction]`; Bowden/direct profiles differ, and live retraction is unsupported or partial without Klipper macros.
-- **Klipper MCU timing.** Repeated LED updates, G10/G11, live shaper changes, and status pushes may interact badly with old MCU firmware or slower hosts.
+- **Klipper MCU timing.** Repeated display updates, G10/G11, live shaper changes, and status pushes may interact badly with old MCU firmware or slower hosts.
 - **Power and shutdown safety.** Pi shutdown depends on Moonraker and correct relay wiring. [USB/CAN] and optional BTT electronics sections contain hardware-specific, commented examples that can be unsafe if modified incorrectly.
 - **Python standard-library-only claim.** The host tools avoid pip dependencies, but optional features expect Pillow-like external support or system utilities such as `unzip`, `systemctl`, `ps`, `vmstat`, and `vcgencmd`.
 

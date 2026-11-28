@@ -53,7 +53,7 @@ def parse_menu_cfg(path):
                     last_key = None
                     continue
                 # R216 (.136n field report: web 'Sounds' toggle dead): a
-                # NON-menu section ([gcode_macro ...], [neopixel ...]) is a
+                # NON-menu section ([gcode_macro ...], [output_pin ...]) is a
                 # hard boundary - its keys belong to IT, never to the menu
                 # section above. The old parser kept 'cur' alive and the
                 # sentinel macro's empty 'gcode:' OVERWROTE the Sounds

@@ -317,7 +317,7 @@ def _fig_topography_and_timeline(info_4, parsed_4, out_png):
     dr.text((830, 30), 'B. 16-Lagen-Leiter, M600-Punkte & Spulenbedarf',
             fill='#1c4e8c', font=f_title)
     dr.text((832, 58),
-            '4 Bänder × 4 Schichten @ 0,20 mm = 3,20 mm Gesamthöhe · 3× LED-geführter M600-Wechsel',
+            '4 Bänder × 4 Schichten @ 0,20 mm = 3,20 mm Gesamthöhe · 3× geführter M600-Wechsel',
             fill='#58595b', font=f_sm)
 
     n_tot = info_4['layers']
@@ -369,7 +369,7 @@ def _fig_topography_and_timeline(info_4, parsed_4, out_png):
 
 
 def _fig_palettes_and_ramps(out_png):
-    """Abb. 2: Vollständige 14er-Farbpalette `COLORPIC_PALETTE` samt LED-RGB-Werten
+    """Abb. 2: Vollständige 14er-Farbpalette `COLORPIC_PALETTE` samt RGB-Werten
     und allen 7 eingebauten Auto-Rampen `COLORPIC_DEFAULTS[2..8]` direkt aus
     `r2_postproc.py` gezeichnet."""
     W_img, H_img = 1520, 520
@@ -383,10 +383,10 @@ def _fig_palettes_and_ramps(out_png):
     # Linke Hälfte: 14 Palettencodes
     dr.rounded_rectangle((22, 18, 748, 502), radius=10,
                          fill='#f8fafd', outline='#bfd0e6', width=2)
-    dr.text((38, 30), 'A. Die 14 Paletten-Codes (COLORPIC_PALETTE + LED-RGB)',
+    dr.text((38, 30), 'A. Die 14 Paletten-Codes (COLORPIC_PALETTE + RGB)',
             fill='#1c4e8c', font=f_title)
     dr.text((40, 58),
-            'Beim Wechsel blinkt die Hotend-LED abwechselnd in alter und neuer RGB-Farbe:',
+            'Beim Wechsel wird die Hotend-Lichtfarbe abwechselnd in alter und neuer RGB-Farbe angezeigt:',
             fill='#58595b', font=f_sm)
 
     codes = list(pp.COLORPIC_PALETTE.keys())
@@ -399,7 +399,7 @@ def _fig_palettes_and_ramps(out_png):
         dr.rounded_rectangle((bx, by, bx + 54, by + 40), radius=6,
                              fill=_rgb_hex(code), outline='#334155', width=2)
         dr.text((bx + 66, by + 2), '%s — %s' % (code, name), fill='#163c6e', font=f_lbl)
-        dr.text((bx + 66, by + 22), 'LED RGB (%.2f, %.2f, %.2f)' % (r, g, b),
+        dr.text((bx + 66, by + 22), 'RGB (%.2f, %.2f, %.2f)' % (r, g, b),
                 fill='#58595b', font=f_sm)
 
     # Rechte Hälfte: Die 7 Standard-Rampen für 2..8 Farben
@@ -483,7 +483,7 @@ def build_pdf(out_pdf):
                 ['Farbbänder & Bandhöhe', 'Colors = 2 .. 8 Bänder (Default 4) · BandH = 0,4 .. 3,0 mm (Default 0,8 mm)'],
                 ['Bildbreite & Spurgeometrie', 'Width = 25 .. 230 mm (Höhe folgt Seitenverhältnis) · wid = max(0,4, 1,08·Düse)'],
                 ['Farbpalette & Auto-Rampen', '14 Drei-Buchstaben-Codes (WHT..SIL) + 7 fertige Rampen für 2..8 Farben'],
-                ['Spulenwechsel & LED-Führung', '_COLORPIC_SWAP blinkt Alt->Neu-RGB + M600 + pen.set_z(z) + 12×12-Purge-Tower'],
+                ['Spulenwechsel & Farbführung', '_COLORPIC_SWAP zeigt Alt->Neu-RGB + M600 + pen.set_z(z) + 12×12-Purge-Tower'],
                 ['Decklagen-Veredelung', 'Ironing = ON bügelt jede Band-Deckschicht (cap) mit 15 % Fluss @ 0,45 mm'],
                 ['Ausgabeordner & Dateiname', 'gcodes/ColorPic/Vnn_ColorPic_<Stamm>.gcode'],
             ],
@@ -493,7 +493,7 @@ def build_pdf(out_pdf):
         doc.add_cover(
             kicker='GENERATOR-FACHHEFT · BILD-ZU-GEOMETRIE-FAMILIE (D3 / D6)',
             titel='ColorPicture (Farbbild)',
-            untertitel='Mehrfarbiger Auflicht-Posterdruck auf jedem Ein-Extruder-Drucker durch streng geschachtelte Luminanz-Plateaus, LED-geführte M600-Wechsel und Purge-Tower',
+            untertitel='Mehrfarbiger Auflicht-Posterdruck auf jedem Ein-Extruder-Drucker durch streng geschachtelte Luminanz-Plateaus, geführte M600-Wechsel und Purge-Tower',
             absaetze=[
                 'Während ein Lithophane erst vor einer Lichtquelle zum Leben erwacht, ist ein '
                 'ColorPicture ein echtes, opakes Wandbild oder Schild im normalen Raumlicht — '
@@ -562,7 +562,7 @@ def build_pdf(out_pdf):
         )
 
         # ---- Kapitel 2 ------------------------------------------------------
-        st += H1('14er-Farbpalette, LED-Führung & der R149-Z-Reset', '2')
+        st += H1('14er-Farbpalette, Farbführung & der R149-Z-Reset', '2')
         st += P(
             'Unter <b>macros/18_colorpic.cfg</b> und <b>make_colorpic()</b> arbeitet das '
             'Farbsystem komplett blind-tauglich: An jeder Bandgrenze (<b>li &gt; 1</b> und '
@@ -575,7 +575,7 @@ def build_pdf(out_pdf):
             'blinken — man sieht schon aus 3 Metern Entfernung im Raum, welche Spule als '
             'Nächstes eingelegt werden muss!',
             '<b>M600 + _COLORPIC_DONE:</b> Parkt den Druckkopf sicher, wirft das alte Filament '
-            'aus, wartet auf den Spulenwechsel und schaltet die LED nach RESUME wieder ruhig.',
+            'aus, wartet auf den Spulenwechsel und schaltet das Licht nach RESUME wieder ruhig.',
             '<b>Der lebenswichtige R149-Fix — pen.set_z(z) direkt nach M600:</b> Beim Parken und '
             'Spülen hebt <b>M600</b> die Z-Achse um ~10 mm an. Ohne explizite Z-Rückstellung '
             'würde das nächste Band in der Luft drucken — deshalb erzwingt <b>pen.set_z(z)</b> '
@@ -639,7 +639,7 @@ def build_pdf(out_pdf):
         st += [BOX(
             'Blind-Regel: Du musst dem Drucker NICHT die echten Farben verraten!',
             [
-                '• Die Codes <b>WHT, CYA, BLU, BLK</b> steuern die LED-Erinnerung und den '
+                '• Die Codes <b>WHT, CYA, BLU, BLK</b> steuern die Farb-Erinnerung und den '
                 'Header-Kommentar — physikalisch entscheidet allein, <b>welche Spule du beim '
                 'Piepen tatsächlich einlegst</b>!',
                 '• <b>Einzige Pflichtregel für fotorealistische Motive:</b> Lege als <b>erste</b> '
