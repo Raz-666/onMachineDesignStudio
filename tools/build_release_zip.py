@@ -17,6 +17,7 @@ The script:
 
 ZIPs are never overwritten - each gets its own version number.
 """
+import fnmatch
 import os
 import re
 import sys
@@ -30,7 +31,7 @@ PREFIX = 'klipper-e3-r2d2/'
 EXCLUDE_DIRS = {'.git', '__pycache__', 'r2_backups', 'backups',
                 'testprotokolle', '.mypy_cache', '.ruff_cache',
                 '.pytest_cache', 'node_modules', 'dist', 'build'}
-EXCLUDE_FILES = {'*.zip', '*.log'}
+EXCLUDE_FILES = ['*.zip', '*.log']
 
 
 def bump_version(version):
@@ -118,7 +119,7 @@ def build_zip(version):
                 full = os.path.join(root, f)
                 if os.path.abspath(full) == os.path.abspath(zip_path):
                     continue
-                if any(f.endswith(ext) for ext in EXCLUDE_FILES):
+                if any(fnmatch.fnmatch(f, pat) for pat in EXCLUDE_FILES):
                     continue
                 if f.endswith('.r2bak') or f.endswith('.r2tmp'):
                     continue
