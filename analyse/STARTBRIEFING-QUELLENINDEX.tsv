@@ -374,7 +374,7 @@ SB-L1123	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1123	unnötige Zustands-Schreibvor
 SB-L1124	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1124	Animations-Updates während Probing.	Einzelzuordnung offen
 SB-L1125	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1125	serielle Timeouts/Retransmits.	Einzelzuordnung offen
 SB-L1126	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1126	rund 300 Macro-WebUI-Polling-Objekte; Reduktion auf 12 Objekte mit 2,5-s-Cache wurde als Verbesserung dokumentiert.	Einzelzuordnung offen
-SB-L1128	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1128	Quiet-Schaltungen während Homing/Probing.	Einzelzuordnung offen
+SB-L1128	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1128	_LED_QUIET während Homing/Probing.	Einzelzuordnung offen
 SB-L1140	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1140	Druck hat absolute Priorität.	Einzelzuordnung offen
 SB-L1141	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1141	Asynchrone/gebündelte Aufrufe.	Einzelzuordnung offen
 SB-L1142	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1142	Begrenzte Callback-Laufzeiten.	Einzelzuordnung offen
@@ -390,7 +390,7 @@ SB-L1190	11 SOUND	1190	Guarded-M300-Verhalten und Hardwareerkennung prüfen.	Ein
 SB-L1191	11 SOUND	1191	_SOUND_LIB enthält nach bisherigem Stand 19 Tunes; exakt inventarisieren.	Einzelzuordnung offen
 SB-L1200	11 SOUND	1200	optionale Display-Erweiterung.	Einzelzuordnung offen
 SB-L1201	11 SOUND	1201	Der Zustands-Setzer muss ohne Hardware ein sicherer No-op sein.	Einzelzuordnung offen
-SB-L1202	11 SOUND	1202	R257 Quiet-Schaltungen unterdrücken nach bisherigem Stand Chain-Updates während Homing/Probing; Implementierung verifizieren.	Einzelzuordnung offen
+SB-L1202	11 SOUND	1202	R257 _LED_QUIET unterdrückt nach bisherigem Stand Chain-Updates während Homing/Probing; Implementierung verifizieren.	Einzelzuordnung offen
 SB-L1204	11 SOUND	1204	Hardware-Layouts, Pins und Varianten inventarisieren.	Einzelzuordnung offen
 SB-L1205	11 SOUND	1205	Keine unnötigen Updates oder Last.	Einzelzuordnung offen
 SB-L1233	12 HARDWAREKOMPATIBILITÄT UND MASCHINENMODELL	1233	_R2_CONFIG-Bounds prüfen.	Einzelzuordnung offen

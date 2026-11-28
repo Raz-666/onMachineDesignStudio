@@ -1988,7 +1988,7 @@ tests.append(('L1 brake OFF when APPLY=0', 'First layer speed' not in out, [l fo
 out = render(body, {'APPLY': '1'})
 tests.append(('L1 brake ON when APPLY=1', 'First layer speed' in out, [l for l in out.split('\n') if 'First layer' in l][:2]))
 
-# ======= R46: state cleanup + idle return =================================
+# ======= R46: state cleanup + idle return ==================================
 
 # ------- _PRINT_CLEANUP: the one reset list -------------------------------------------------
 body = get_body('macros/09_pause_filament.cfg', '_PRINT_CLEANUP')
