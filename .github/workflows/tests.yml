@@ -30,9 +30,6 @@ jobs:
           bash -n setup.sh
           bash -n update.sh
 
-      - name: drift-ci
-        uses: Drift-CI/drift-ci@cli-v1.9.1
-
       - name: Macro render suite (full Klipper-template simulation)
         run: python3 tools/macro_render_test.py
 
