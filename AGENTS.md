@@ -15,51 +15,59 @@ du-Anrede, technisch präzise, ohne Fülltext.
 
 ---
 
-## Aktueller Stand (2026-11-25)
+## Aktueller Stand (2026-11-26, Release R2-2026-11-26.24)
 
-- Release-Stand: **V7 (`R2-2026-11-19.3`, Build `R285`)** — gemergt auf `main`
-  über **PR #26** (Merge-Commit `0772a15`). Inhalt dieser Runde: Setup-Retry-Pfad
-  (R284), Toolchain-Jobliste als LCD-State (R285, kein Preset-File mehr), Feldreport
-  17.11. (Textur-Label, Vase-E, Brick-Öffnungen, R286–R288), Brick-Katalog-Wachstum
-  auf **90 Codes** (Baseplates BP, Gears G12–G40, Achsen AX2/AX4/AX6/AH2x2, Dome D2x2,
-  R289) und vertikale Standing-Molds mit Auto-Split (R290). Engine = volle
-  `r2_postproc.py` R2.85; `r2_postproc_next.py` ist die experimentelle Kopie mit
-  R252-Handover. Checks dieser Runde: `r288_brick_openings_check.py`,
-  `r289_brick_families_check.py`, `r290_vsplit_check.py`; macro_render 2141/2141,
-  r81 23/23 (V7-Re-Freeze, A/B bewiesen), r276–279 22/22/25/25/25, r234 38/0.
-- Vorgänger-Stand: **V6 (`R2-2026-11-19.2`)** (PR #22 → `main`): Gießformen-Generator **J2** (R270–R273), Fremddrucker-Audit **J7** (R274), M82-Bogen-Extrusionsfix in `Twist`/`Mirror` (R276), **Sektion D komplett** (alle 13/13 D3-Generator-PDFs + alle 7/7 D4-Modifikator-PDFs = 28 Root-PDFs, R275–R279) sowie **Gesamtbriefing-Abgleich §§ 20–28** (`analyse/GESAMTBRIEFING-ABGLEICH-20-28.md`, R280).
-- Release-Historie: V1 `R2-2026-11-13.1` → V2 `R2-2026-11-18.1` → V3 `R2-2026-11-18.2` → V4 `R2-2026-11-18.3` → V5 `R2-2026-11-19.1` → V6 `R2-2026-11-19.2` → **V7 `R2-2026-11-19.3`**.
-  Das finale V7-ZIP liegt nach Merge in `releases/` (gitignored) mit `.sha256`-Sidecar (aus `origin/main` ohne `analyse/` gebaut und per `r199_zip_check.py` geprüft).
-- Der **Drucker ist im Umbau** — keine Hardware-Tests, keine Feldabnahme,
+- **Aktiver Session-Branch:** `arena/6ce4402e-onmachinedesignstudio`.
+  **HEAD = `2dd9e07` (Release 26.24)** — lokal == Remote, gepusht.
+- **Release-Stand:** **R2-2026-11-26.24**. Trackte Release-ZIPs:
+  `26.1` … `26.24` (alle im Repo, Download-Links im PR/Repo-Bereich).
+  **Nächste Release-Version: 26.25.**
+- **Inhalt 26.24:** **R271 Toolchain-Absturz-Fix** (Wurzel:
+  `TypeError: apply_scale() got an unexpected keyword argument 'scale_xy_mid'`
+  — Adapter `tools/toolchain_steps.py:104–127` vs Engine `tools/r2_postproc.py:27861`)
+  + **R285 ScaleXY-Middle** (`apply_scale` auf 3 Z-Punkte Bottom→Middle→Top
+  mit bezier/linearer Interpolation; Middle X/Y + Position + Curve; LCD-Menü
+  `__midx/__midy/__midpos/__midcurve`, Registry, `TOOL_VAR_MAP`, Web-Menü exportiert
+  sha `a72f17d5508fb527`). Verifizierung: `test_toolchain.py` 61/61,
+  `test_toolchain_steps.py` OK, config_validator sauber, 4 Real-Chain-Läufe grün.
+- **Engine:** **EINE** Engine — `tools/r2_postproc.py` == `tools/r2_postproc_next.py`,
+  SHA256 `3bac7032ba7e910ccf0b4cf343824ad6efcb8432b5d27757b4da6f6c06cb25fb`.
+  Switch-Makros (`R2_POSTPROC_SWITCH`) sind No-Op. **NICHT löschen.**
+- **LED-Entfernung:** **alle LED-Verte komplett entfernt** (Commit `e6f5585`);
+  Inventar: `docs/LED_LEGACY_INVENTORY.txt`; WebUI-Fake-Farbeffekte ebenfalls entfernt.
+  Werkzeug: `tools/strip_leds.py`.
+- **Erledigt 26.15–26.23:** STL-Export entfernt (OBJ-only), LCD-Umlaute transliteriert,
+  Live-Tuning-Variablen in `_STATE`, Menu-Sync-Guard, `gcode_shell_command`
+  (`command: bash <path>` ist korrekt — Klipper-native/KIAUH führt Shell-String via
+  `subprocess.Popen` aus), TASK-TRACKER.md.
+- **Offene Funktionsbugs (Prioritätsreihenfolge):**
+  (1) **Range-Tool „Range error"** (blauer Bildschirm; **NIEMALS „Range Rover"** —
+  das war ein Versprecher) → (2) Texturing-Verzerrung → (3) Velocity-Live-Tuning-Runtime
+  → (4) Feature-Listen → (5) Druckgeschwindigkeit. ScaleXY-Middle + Toolchain-Absturz
+  sind **behoben**.
+- **Die AUTORISATIVE Aufgabenliste für Agenten:**
+  **`docs-notes/HANDOVER-TASKS.md`** — vollständige, kommentierte Aufgabenliste
+  (TEIL A erledigt / TEIL B Prioritäten / TEIL C offen + Feld / TEIL D Ideen),
+  mit Commit-Beleg, Grundregeln und dem **einzigen Handover-Prompt** für den
+  nächsten Agenten. Daneben `docs-notes/TASK-TRACKER.md` (46-Punkte-Rekonstruktion
+  + Änderungsprotokoll).
+- **Der Drucker ist im Umbau** — keine Hardware-Tests, keine Feldabnahme,
   keine `printer.cfg`-Änderungen ohne explizites Go + Test-Fenster.
-  Die dafür gesammelte **Feld-Abnahme-Checkliste** steht in
-  `docs-notes/MASTER-TODO.md`, Abschnitt „G. Feld-Abnahme-Checkliste".
-- Erledigt: D5 (Creative-Freedom-PDF, Titel + Kapitel + Schlusssatz,
-  Commit-Serie dieser Branch). Release-Berichte unter `docs/RELEASE_*.md`.
-- **STL-Export ENTFERNT (R2.14, Nutzer-Entscheidung):** Der OBJ-Export ist
-  zuverlässig (R286, gleiche Triangle-Pipeline, vertex-deduped) → der STL-Export
-  wurde vollständig entfernt. `_stl_export` → `_obj_export` (OBJ-only), `STL_EXPORT`
-  -Makro + `__stl`-Menü entfernt, `--stl` → `--obj`, Skip-Logik erweitert auf
-  `.obj.gcode`. Bestandsaufnahme bleibt in `analyse/STL-EXPORT-AUDIT.md`.
-- **D1 ist freigegeben:** MANUAL.md aktuell halten; Kap. 14 ergänzt.
-- **D3/D4 sind ERLEDIGT** (28/28 Root-PDFs, R275–R279 — siehe V6-Stand oben).
-- **Gesamtprüfung ist beauftragt:** Punkte B/C aus dem Gespräch gegen Code,
-  Tests und alle bereitgestellten Recherchen prüfen. Keine erneute Rückfrage
-  zur bereits beauftragten Einzelprüfung. Noch keine Gesamt-Abnahme. Der Nutzer hat nun die Umsetzung des Gesamtumbaus
-  beauftragt; schrittweise implementieren und prüfen, nicht erneut dieselbe
-  Freigabe erfragen. Hardware-Grenzen bleiben bestehen.
-
-Nach jeder größeren abgeschlossenen Arbeit: Übergabestand aktualisieren,
-auf dem aktuellen Session-Branch committen und genau diesen Branch pushen.
-Bestehenden PR ergänzen; nicht ohne Freigabe mergen.
+- **NICHT verwechseln:** Dieses Repo ist **nicht** auf `main` mergiert in dieser
+  Session — PR **#34** ist offen (Branch `arena/6ce4402e-onmachinedesignstudio`).
+  **Merge erst nach Nutzer-Go.**
 
 ## Bindende Regeln (nicht verhandelbar)
 
 1. **Evidenz vor Behauptungen.** Jede Aussage mit Code-, Test- oder
    Log-Fundstelle. Ungeprüfte KI-Texte sind kein Beleg.
-2. **`docs-notes/MASTER-TODO.md` ist die einzige Aufgabenliste.** Erledigt
-   wird abgehakt + mit Commit genannt. **`OFFENE-FRAGEN.md`** listet nur,
-   was auf eine Nutzer-Entscheidung wartet.
+2. **Aufgabenlisten:** `docs-notes/HANDOVER-TASKS.md` ist die **aktuelle,
+   priorisierte Aufgabenliste** (TEIL A–D + Verifizierungsprotokoll) — beginne
+   dort. `docs-notes/MASTER-TODO.md` ist die **historische, vollständige
+   Rekonstruktion** aller Nutzer-Forderungen (Stand 19.3/V7) — sie bleibt
+   als Vollständigkeitsdokument erhalten, wird aber nicht mehr als Arbeitsliste
+   genutzt. Erledigt wird in beiden abgehakt + mit Commit genannt.
+   **`OFFENE-FRAGEN.md`** listet nur, was auf eine Nutzer-Entscheidung wartet.
 3. **Kein Hardware-Anspruch ohne Feldnachweis.** „Am Drucker getestet"
    nur, wenn der Nutzer es bestätigt hat. Sonst: „offline geprüft".
 4. **Originalschutz.** Nutzer-Dateien (`printer.cfg`, Quell-G-Code) nie

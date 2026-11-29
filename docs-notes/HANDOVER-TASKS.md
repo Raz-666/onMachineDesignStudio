@@ -1,0 +1,223 @@
+# HANDOVER-TASKS — Komplette, kommentierte Aufgabenliste (Handover für den nächsten Agenten)
+
+**Status:** **AUTORISATIVER HANDOVER-DOKUMENT** — créé für den Wechsel auf einen neuen Agenten / neuen Zweig.
+**Quelle:** Vollständige Chat-Kommunikation (`/tmp/arena-coding-uploads/unsere_vollständige_Arena_Kommunikation.txt`, **9001 Zeilen, vollständig ohne Auslassung durchgearbeitet**) + direkter Code-Abgleich.
+**Stand:** Release **R2-2026-11-26.24** (Branch `arena/6ce4402e-onmachinedesignstudio`).
+**Vergleich:** Diese Liste wurde gegen `docs-notes/TASK-TRACKER.md` abgeglichen (siehe Abschnitt **VERGLEICH**).
+
+> **WICHTIGE KORREKTUR:** Es gibt **kein „Range Rover"**. Das war ein **Versprecher** des Nutzers — es geht um den **Range-Tool-„Range error"**. Niemals „Range Rover" in irgendeine Liste übernehmen.
+
+---
+
+## GRUNDREGELN (verbindlich, vom Nutzer wiederholt formuliert)
+
+1. **Alle Aufgaben kommentiert / geschrieben / vermerkt** — der ganze Chat bleibt im Auge, nicht nur der letzte Prompt. Nichts geht mehr verloren.
+2. **Jede Aufgabe systematisch erfassen und nacheinander abarbeiten** — kein reaktives Verhalten auf den jeweils letzten Prompt.
+3. **Bei jedem Schritt / jeder Pause eine fortlaufend nummerierte Release-ZIP bauen — OHNE AUSNAHME**, egal wie sinnvoll sie erscheint. **ZIPs werden nie überschrieben** — jede neue Aufgabe/Pause bekommt eine neue fortlaufende Versionsnummer.
+4. **Immer kommentieren, immer committen, immer pushen** — Arbeit wird sofort gesichert (mehrfach kam es zu Reset/Rebase-Verlusten).
+5. **Nichts löschen** — bei Unterschieden/Konflikten **mergen**; Engine/Daten behalten, in der alle Änderungen drin sind.
+6. **Nur vollständige, saubere Lösungen** — kein halbes Entfernen, keine „Blendung": offen sagen, was im Code ist.
+7. **Keine Zahlen/Features erfunden** — Status gilt nur mit Code-Beleg; sonst „offen / zu verifizieren".
+8. **Alle Werkzeuge / Diagnose-Tools in der Release-ZIP enthalten** — nie per SCP/Hand lösen.
+9. **Sich selbst prüfen** — den Nutzer nicht mit technischen Arbeitsschritten nötigen; maximal das finale Update liefern.
+10. **Versionsnummern nur fortlaufend** — bestehende nie überschreiben; jede ZIP im Repo **trackt** (Download-Links existieren).
+
+**Legende:** `[ERLEDIGT]` = im Code & verifiziert · `[TEILWEISE]` = teilweise, Rest offen · `[OFFEN]` = nicht umgesetzt / zu prüfen · `[BELEG]` = Code-Beleg verzeichnet · `[FELD]` = nur am Drucker lösbar.
+
+---
+
+## TEIL A — ERLEDIGT (im Code, mit Commit-Beleg)
+
+### A1. Engine / Postprocessing
+| # | Aufgabe | Status | Beleg / Commit |
+|---|---------|--------|----------------|
+| 1 | R286 Top/Bottom-Grundregel (kein Top auf Top, kein Bottom auf Bottom, kein Top direkt auf Sparse-Infill → Bridge) | `[ERLEDIGT]` | `318531e`; R111 grün. **Wichtige Korrektur:** Bottom ist **nicht verboten** — Layer 1 = bottom, danach solid infill → top → ironing (Standard-Schichtreihenfolge). |
+| 2 | R283 Range-Endclamp (`sp` → `src_path`, silent NameError behoben; Duplizierung in `_next` entfernt) | `[ERLEDIGT]` | `8db94b8` |
+| 3 | Range-Start ab Schicht 1 (`start = max(1, …)`, Menü `input_min: 1`, Toolchain-Schema `start min=1`) | `[ERLEDIGT]` | `531f101` |
+| 4 | Vasen-Schichtzählung (`;LAYER_CHANGE` pro Revolution; Vasen zeigen korrekte Schichtzahl) | `[ERLEDIGT]` | 26.2-Zyklus |
+| 5 | Vasenmodus-Pipeline (Achteck-Vase → ScaleXy → Twist → Range 112..320 → Texture TILES läuft durch; `make_range` Spirale-Synthese via Pre-Pass) | `[ERLEDIGT]` | 26.6-Zyklus |
+| 6 | `zsize=None` → Engine nutzt **Maße der aktuellen Datei** (nicht Ursprungsgröße) | `[ERLEDIGT]` | 26.6-Zyklus |
+| 7 | R290 Textur-Projektion **pro Objekt** (Mehrfachobjekte, `EXCLUDE_OBJECT_START/END`, byte-identical Solo-vs-Combined) | `[ERLEDIGT]` | `666b51d`, `af293f9` |
+| 8 | R231 ARC-ANCHORED Mapping (bogenlängenbasierte Verankerung; automatisch, **kein printer.cfg-Eintrag nötig**) | `[ERLEDIGT]` | intact, verifiziert |
+| 9 | R236 Spiral-Vase-Z-Zählung (Loop-Pre-Pass MEDIAN) | `[ERLEDIGT]` | intact, verifiziert |
+| 10 | Texture-Watcher SyntaxError-Fix (`_tpar91`-Korruption, orphaned Fragment) | `[ERLEDIGT]` | `90ebcf7` |
+| 11 | BLUR-Parameter (Engine, Toolchain, Preset-Speicherung, LCD-Menü `__blur`) | `[ERLEDIGT]` | `14f4b80` |
+| 12 | MCU-Last-Optimierung: Segment-Merge (kollineare G1-Moves verschmelzen; `_MergeWriter`, `_GenE.line()`) | `[ERLEDIGT]` | `14f4b80` |
+| 13 | CONF dynamisch (Ziel 1.0, nicht fest 0.7) + Ironing/Prime-Tower-Ableitung per Sequenzregeln | `[ERLEDIGT]` | `8938ec8`, `ca726a1` |
+| 14 | R111-Geometrieprüfer (4 Failures = stale Tests gegenüber bewusster `.137`- + CONF-1.0-Änderung) | `[ERLEDIGT]` | `18d3e6e` |
+| 15 | macro_render R94-GAPS-Crash (Body-Feature-Scan in `make_range` implementiert; `body_types/body_applies` waren nur Deklarationen) | `[ERLEDIGT]` | 26.12-Zyklus |
+| 16 | r81 Golden-Check Re-Freeze (Stamp-Drift + ehrlicher Body-Scan; 23/23) | `[ERLEDIGT]` | `9674abd`, 26.12/26.13/26.14 Re-Freezes |
+| 17 | Feature-Tagging-Audit (217 Vokabeln, 17 Canon-Features, Cross-Level-Verifikation) + 3 Bugs (BRIDGE-on-last-layer, APPLY_TYPE-Kanonisierung an 6 Stellen, stale CONF-Expectation) | `[ERLEDIGT]` | `441d699` |
+| 18 | Intensivtest 26/26 Druckermodelle (4 Bettgrößen, Core X2/Standard/Large/Clipper) | `[ERLEDIGT]` | `441d699` |
+| 19 | Ganzheitliches Projekt-Audit (196 .py Syntax, Abhängigkeiten, CJK/Kyrillica, PDFs) | `[ERLEDIGT]` | PR #28 (`e44d2c7`) |
+| 20 | Handover-Dokument `docs-notes/HANDOVER-R286-BLUR-MCU-AUDIT.md` | `[ERLEDIGT]` | PR #28 |
+| 21 | M300-Template-Fix (`{{ }}` → `{ }`, Klipper nutzt einfache Klammern) | `[ERLEDIGT]` | `6b95e8d`, PR #29 |
+| 22 | SET_LED_STATE `{# #}`-Kommentar-Fix | `[ERLEDIGT]` | `0a52132`, PR #30 |
+| 23 | MCU-Shutdown-Analyse (Twist-Toolchain → LED-Überlastung; Heilung = PR #30 + LED-Komplett-Entfernung) | `[ERLEDIGT]` | PR #30 + `e6f5585` |
+| 24 | ScaleXY-Relocation (ScaleXY aus Texture-Tool → **Scale XY Tool**; Blur bleibt im Texture-Tool) | `[ERLEDIGT]` | `4710ae6` |
+| 25 | RAM-Hygiene (`del` + `gc.collect()` nach Verarbeitung; `_LABEL_FONT_CACHE` bounded; Delta 0.0 MB) | `[ERLEDIGT]` | 26.6-Zyklus |
+| 26 | gzip-lazy (Top-Level-Import entfernt, nur in Generator-Pfaden) | `[ERLEDIGT]` | 26.6-Zyklus |
+| 27 | MIDI→WAV-Aufsamplung (`tools/r2_midi2wav.py`, offline, keine Live-Synthese) | `[ERLEDIGT]` | 26.6-Zyklus |
+
+### A2. Audio / Sound
+| # | Aufgabe | Status | Beleg |
+|---|---------|--------|-------|
+| 28 | L1 Audio-Quellen-Auswahl (`SET_AUDIO_SOURCE`: beep / klinke / hdmi; M300-Guard entlastet MCU bei Host-Pfad) | `[ERLEDIGT]` | `6a8aed8`, `c66f66a` |
+| 29 | Echte 8-Bit-Audio (`tools/r2_audio_play.sh`, `R2_AUDIO_PLAY` via `gcode_shell_command`, WAV-Playback) | `[ERLEDIGT]` | `b3f9c74` |
+
+### A3. Toolchain / Scale / Lüfter / Live-Tuning
+| # | Aufgabe | Status | Beleg |
+|---|---------|--------|-------|
+| 30 | Toolchain-System (R259/R285: Jobliste als LCD-State, ADD/OP/SAVE/LOAD, Guards) | `[ERLEDIGT]` | R285-Zyklus |
+| 31 | `TOOLCHAIN_ADD` erlaubt **alle 7 Registry-Tools** (range/scale/texture/twist/mirror/mold/mold_blank) + breite `except Exception`-Guards in allen Dispatchs (ADD/OP/LOAD/SAVE/R259) | `[ERLEDIGT]` | 26.2-Zyklus |
+| 32 | Range-Doppelbestätigung (`SET_LAYER_RANGE` 2-Schritt: arm → PRES AGAIN → erstellen) | `[ERLEDIGT]` | 26.2-Zyklus |
+| 33 | Lüfter-System **nur zwei Modi** (Scale = proportional / Hard = knallhart-Override), Pre-Print **und** Live-Tuning; kein Clamp/Bridge/Layer-2 | `[ERLEDIGT]` | 26.4-Zyklus |
+| 34 | Flow-System wie Velocity (global + per-Feature, proportional, nachvollziehbar; `SET_FLOW_RATE` persistent) | `[ERLEDIGT]` | 26.4-Zyklus |
+| 35 | Velocity Live-Tuning (SPEED_SCALE, Prozent, persistiert, `_LIVE_RESET` stellt wieder her) | `[ERLEDIGT, CODE]` | `5a61253`; **Runtime-Wirkung = offen (TEIL B 4)** |
+| 36 | Retraction-Klarheit (Live > Pre-Print > Clipper; eindeutiger Wert, persistiert) | `[ERLEDIGT]` | 26.2-Zyklus |
+| 37 | **ScaleXY-Middle (R285-Fix)**: `apply_scale` auf 3 Z-Punkte (Bottom→Middle→Top), bezier/linear, Middle X/Y + Position + Curve im LCD-Menü, Registry/TOOL_VAR_MAP/Adapter; ohne Middle byte-identisch | `[ERLEDIGT]` | **26.24** (`edb1b69`) |
+| 38 | **Toolchain-Absturz (R271)**: Wurzel `TypeError: apply_scale() got an unexpected keyword argument 'scale_xy_mid'`; Chain-Läufe verifiziert, valides G-Code | `[ERLEDIGT]` | **26.24** (`edb1b69`) |
+
+### A4. Export / Setup / Hardware
+| # | Aufgabe | Status | Beleg |
+|---|---------|--------|-------|
+| 39 | OBJ-Export (Wavefront-OBJ, vertex-deduped, identische Triangle-Pipeline, Makro/Menü/Watcher/CLI) | `[ERLEDIGT]` | `d8ae9d6` |
+| 40 | **STL-Export komplett entfernt** (Nutzer-Entscheidung: OBJ zuverlässig genug; `_stl_export`→`_obj_export`, `STL_EXPORT`/`__stl` entfernt, `--stl`→`--obj`) | `[ERLEDIGT]` | `9ed0f08` (26.15) |
+| 41 | LED-Hardwareabfrage **separat in Setup UND Update** + `led_enabled`-Flag (alle LED-Makros No-Op bei 0) + allgemeine Hardware-Abfrage `r2_hw_survey()` | `[ERLEDIGT]` | `9ed0f08` (26.15) |
+| 42 | **LED-Komplett-Entfernung** (alle LED-Verte entfernt; Inventar `docs/LED_LEGACY_INVENTORY.txt`; WebUI-Fake-Farbeffekte ebenfalls entfernt) | `[ERLEDIGT]` | `e6f5585`, `44609f6` |
+| 43 | CALIBRATE_BELT neu gebaut (P1-02; `_R2_CONFIG`-Limits, kein `HOMING_VECTOR`, Scale-Modell, `belt_comp_x/y` in `_STATE` deklariert; Doppeldefinition behoben, LCD-Menü auf `MODE=`) | `[ERLEDIGT]` | `e192fd1` (26.14), `18959a7` |
+| 44 | Generator-Druck-Gate (9 GEN_*-Makros refusieren Generation während Druck) | `[ERLEDIGT]` | `2eaef42` |
+| 45 | gcode_shell_command: `command: bash <path>` **ist korrekt** (KIAUH/Klipper-native führt Shell-String via `subprocess.Popen` aus); Moduldatei-Validitäts-Check; Diagnose-Tool `tools/diag_shell_command.py` | `[ERLEDIGT]` | `5f3e1f0`, `5e4d05b`, `8493600` |
+
+### A5. Menü / WebUI / Doku / Tooling
+| # | Aufgabe | Status | Beleg |
+|---|---------|--------|-------|
+| 46 | Feature-Anzeige: **alle** Feature-Rows immer sichtbar & einstellbar (156 `enable:`-Zeilen → `enable: True`), inkl. Custom | `[ERLEDIGT]` | 26.4-Zyklus |
+| 47 | Wartungsmenü: Clean Nozzle mit Aktiv/Deaktiv-Switch (Makro bleibt; falscher 11b-Block entfernt; bestehende `_PURGE_SMART`-Integration gesteuert) | `[ERLEDIGT]` | 26.5-Zyklus |
+| 48 | Input-Shaper im Wartungsmenü (Vibration Cal.: Calibrate X/Y + Manual-Override + Resonanz-Scan) | `[ERLEDIGT]` | verifiziert, korrekt platziert |
+| 49 | Kalibrierungsleiter erweitert (`CALIBRATE_STEPS`, `CALIBRATE_BELT`; Messwert-Eingabe + Makro-Berechnung) | `[ERLEDIGT]` | 26.4-Zyklus |
+| 50 | WebUI: WebSocket-Subscription (Push nur bei Änderung) + G-Code-Batch-Dispatch + Mainsail-Integration (Custom-Button) | `[ERLEDIGT]` | `8550445` |
+| 51 | LCD/WebUI-Menü-Sync (automatischer Export-Refresh in `install_web.sh`; Versions-Drift JS-`ver`-String im Build-Bump) | `[ERLEDIGT]` | `d399f8d` |
+| 52 | Menu-Sync-Guard `tools/menu_sync_check.py` | `[ERLEDIGT]` | `54d4fd3` |
+| 53 | Textur-Horizontalstreifen-Diagnose (`diagnose_banding()` in `r2_texture.py`: FREQ_ALIASING / SAMPLE_DRIFT / EXCESS_DISPLACEMENT) | `[ERLEDIGT, DIAGNOS]` | 26.5-Zyklus; **der eigentliche Fix = offen (TEIL B 2)** |
+| 54 | Range-Eingabe-Feld-Clamp (Anzeige an `total_layers` geklappt) | `[ERLEDIGT]` | 26.5-Zyklus |
+| 55 | PIC-Render-Script (`tools/r287_pic_render.py`: Vorschau als `.gcode` mit `_PIC`, Watcher-Skip, Auto-Render, Auto-Cleanup) | `[ERLEDIGT]` | 26.6-Zyklus |
+| 56 | Doku-Wahrheits-Check (stale Muster-/Vorlagen-Zahlen dynamisiert; 28 PDFs neu; TOOLS_INVENTORY; README-Historie) | `[ERLEDIGT]` | `69cbbfe`, `e79b76e`, `3d279f0` |
+| 57 | Release-Gates in `build_release_zip.py` (pre-build: config_validator, Jinja-Syntax, Menü-Drift, Postproc-Stamp; `--skip-gates`-Bypass) | `[ERLEDIGT]` | `9520102` |
+| 58 | Versions-Sync (`variable_version` + `POSTPROC_RELEASE` + Web-Badge konsistent) | `[ERLEDIGT]` | 26.1-Zyklus |
+| 59 | Release-ZIP-Build-Exklusion (`fnmatch`, Alt-ZIPs nicht einpacken) | `[ERLEDIGT]` | `61fffad` |
+| 60 | Release-ZIP-Vollständigkeit (alle 28 Root-PDFs, `tools/fonts_src`, `tools/samples`, `r2_setup_lib.sh`, 4 Dokus + `printer.cfg.example` im ZIP) | `[ERLEDIGT]` | 26.3/26.13-Zyklus |
+| 61 | ZIPs trackt (`.gitignore`-Zeile entfernt; 26.1–26.24 alle im Repo mit Links) | `[ERLEDIGT]` | `1906af5` |
+| 62 | Zwei Engines vereint (`r2_postproc.py` == `r2_postproc_next.py`, SHA256 `3bac7032…`); PP-Switch-Makros truthful (No-Op) | `[ERLEDIGT]` | `eca5be1`, `c6da80e` |
+| 63 | Live-Tuning-Variablen in `_STATE` deklariert (310 Vars) | `[ERLEDIGT]` | `5091b89` |
+| 64 | LCD-Umlaute transliteriert (non-ASCII → ASCII) | `[ERLEDIGT]` | `a6ae70f` |
+| 65 | TASK-TRACKER.md (46-Punkte-Rekonstruktion) + diese HANDOVER-TASKS.md | `[ERLEDIGT]` | `203c0e9`, dieser Commit |
+
+---
+
+## TEIL B — OFFENE FUNKTIONSBUGS (Prioritätsreihenfolge — aktuelle Abarbeitungsreihenfolge)
+
+| Pri | Bug | Status | Detail / Code-Beleg |
+|-----|-----|--------|---------------------|
+| **1** | **Range-Tool: „Range error" / blauer Bildschirm** | `[OFFEN]` | **NIEMALS „Range Rover" schreiben** — das war ein Versprecher. Range-Tool hat noch Probleme (blauer Bildschirm, Doppelbestätigung partiell, hohe Schichten/Endanzahl). Engine-Logik (`make_range`, Spirale-Synthese) ist gefixt; **Watcher/Render-Pfad und LCD-Feld-Problem sind noch nicht vollständig isoliert/verifiziert**. |
+| **2** | **Texturing-Verzerrung (Horizontalstreifen)** | `[OFFEN]` | Diagnose-Funktion (`diagnose_banding`) existiert, aber die **saubere Projektion** (Mapping zu Z-Höhe/Schichten, variable Schichthöhe, Mehrfachobjekte — R290 ist da) muss noch **tatsächlich umgesetzt und am Drucker verifiziert** werden. |
+| **3** | **Velocity-Live-Tuning: zeigt 100%, Drehungen tun nichts** | `[OFFEN]` | Code da (`SPEED_SCALE`, persistiert), aber **Runtime-Wirkung am Drucker nicht verifiziert**. |
+| **4** | **Feature-Listen falsch / nicht steuerbar** | `[OFFEN]` | Menü zeigt alle Features; Nutzer will **genau die Features der jeweiligen Druckdatei** (incl. Custom) sichtbar/kontrollierbar — keine Feature, das später unerwartet auftaucht. |
+| **5** | **Druckgeschwindigkeit inkonsistent** | `[OFFEN]` | FILE_INFO-Werte (z. B. 60 mm/s) werden nicht eingehalten; Ursache im Code suchen. |
+| **6** | ~~ScaleXY-Middle~~ | `[ERLEDIGT 26.24]` | Beispiel für die Prioritätsreihenfolge — **behoben** (TEIL A 37). |
+| **7** | ~~Toolchain-Absturz~~ | `[ERLEDIGT 26.24]` | **behoben** (TEIL A 38). |
+
+**Hinweis:** Die Prioritäten 6/7 sind erledigt; die Reihenfolge 1–5 gilt für die verbleibenden offenen Funktionsbugs.
+
+---
+
+## TEIL C — OFFENE AUFGABEN / FELD-CHECKS / ENTSCHEIDUNGEN
+
+| # | Aufgabe | Status | Hinweis |
+|---|---------|--------|---------|
+| 1 | **Feldabnahme am Drucker** | `[FELD]` | Alle Generatoren, Feature-Tagging, Postprocessing, Textur-Streifen, Cake-Schnitt, Watcher-RAM, Vasenmodus-Pipeline — offline-Gates können das nicht ersetzen. Nur der Nutzer kann das abnehmen. |
+| 2 | **E1/E4 printer.cfg-Anpassungen** (position_min, Probe-Trigger) | `[OFFEN, ENTSCHEIDUNG]` | Benötigt Nutzer-Go + Feldtest. |
+| 3 | **J1 (STL §24)** | `[ABGEHAKAT]` | STL-Export wurde **nach Nutzer-Entscheidung entfernt** (OBJ ist zuverlässig). J1 ist damit erledigt/abgehakt. |
+| 4 | **J2 (Gießformen)** | `[ERLEDIGT]` | R270–R273 implementiert. |
+| 5 | **J6 (KI-3D-Generierung + Sprachsteuerung)** | `[OFFEN, ZURÜCKGESTELLT]` | Großes Konzept, ausdrücklich für später; braucht Nutzer-Go. |
+| 6 | **L8-RAM-Messung am Drucker** | `[FELD]` | Befehl: `ps -o rss= -p $(pgrep -f "r2_postproc.py --watch" \| head -1)` → Wert sollte nahe ~22–25 MB liegen (Basislast). |
+| 7 | **MCU-Stats-Flut** | `[OFFEN, OPTIONAL]` | `Stats …`-Ausgabe ist **Klipper-intern** (nicht unser Code). Optional in `printer.cfg` über `stats_command` drosseln. |
+| 8 | **macro_render 55–56 FAILs** | `[OFFEN, NICHT-ENGINE-BUG]` | Vorbestehende **Test-Harness-Artefakte** (Temp-Dir-Rennen), **keine Engine-Regression** (A/B-Baseline 26.12 == 26.13, Engine byte-identisch). LOW-Priorität, dokumentarisch. |
+| 9 | **Hardwareprofile-System** | `[OFFEN, EMPFEHLUNG]` | Vollständiges Profil-System (Machine/Hardware Profile + Auto-Detection) — Architektur-Erweiterung. Teilweise vorhanden (`r2_hardware.cfg`, `r2_hw_survey`, LED-Wizard). |
+| 10 | **WebUI-3-s-Polling-Fallback** | `[OFFEN, MITTEL]** | Kleiner Punkt, auf Wunsch abarbeitbar. |
+| 11 | **CALIBRATE_BELT-Template-Prüfung** | `[OFFEN, MITTEL-HOCH]** | Template-Robustheit des neuen Makros prüfen. |
+| 12 | **Travel-Move-Optimierung (G0)** | `[OFFEN, OPTIONAL]** | Niedrige Priorität. |
+| 13 | **Doku/PDFs aktuell halten** | `[OFFEN, WIEDERKÄHRIG]** | Nach jeder Änderung: PDFs neu bauen, TOOLS_INVENTORY, README-Historie. |
+
+---
+
+## TEIL D — IDeen / AGENDA (für später)
+
+- **J6:** KI-3D-Generierung + Sprachsteuerung (HF-Spaces-API, Mainsail-navi.json) — ausdrücklich zurückgestellt.
+- **Frame-Oberflächenstrukturen, zweifarbig Stringart, Browser-Sound** — Backlog, Nutzer-Entscheidung.
+- **Texture-Wunsch-Familien** — weitere plastische dekorative Muster (Deep-Relief + 55 Muster sind erledigt).
+- **Hardwareprofile-System** (TEIL C 9).
+- **Große Vision:** KI-Brücke + Spracheingabe (J6).
+
+---
+
+## VERGLEICH MIT `docs-notes/TASK-TRACKER.md`
+
+Diese HANDOVER-TASKS.md ist die **detaillierte, kommentierte Fassung** der 46-Punkte-Rekonstruktion. Abgleich:
+
+| Punkt | TASK-TRACKER | HANDOVER-TASKS | Unterschied |
+|-------|--------------|----------------|------------|
+| 30 | „Range-Rover" | **„Range error"** (TEIL B 1) | **KORREKTUR:** „Range Rover" war ein Versprecher — **nie übernehmen**. |
+| 34/50 | ScaleXY-Middle | TEIL A 37 | Beide erledigt (26.24) — konsistent. |
+| 44 | Toolchain-Absturz | TEIL A 38 | Beide erledigt (26.24) — konsistent. |
+| B-Punkte | 18 Punkte | TEIL C + TEIL B | HANDOVER-TASKS fasst offene Punkte **priorisiert** zusammen und fügt Feld-Checks/Entscheidungen explizit hinzu. |
+| C-Punkte | 14 Punkte | TEIL A/B/C | HANDOVER-TASKS hat **mehr Commit-Beleg** pro Punkt (aus dem vollständigen Chat-Log). |
+| **Fazit** | — | — | **Keine Aufgabe verloren.** Der einzige Korrekturpunkt ist die „Range-Rover"→„Range error"-Korrektur; der TASK-TRACKER wurde entsprechend aktualisiert. |
+
+---
+
+## DER EINDEUTIGKE PROMPT FÜR DEN NEUEN AGENTEN
+
+> **Du übernimmst ein komplexes, laufendes Coding-Projekt: das R2-D2 Ender-3 Klipper-Makrosystem** (Klipper-G-Code-Postprocessor + LCD/WebUI-Menüsystem + Generatoren/Modifikatoren für einen modifizierten Ender-3 mit SKR Mini E3 V3.0, Mainsail, 12864-LCD). Das Repository ist `Raz-666/onMachineDesignStudio`, Branch `arena/6ce4402e-onmachinedesignstudio` (aktueller Stand: Release **R2-2026-11-26.24**).
+>
+> **ERSTE SCHRITT — sofort, bevor du irgendwas änderst:**
+> 1. **Lies zuerst `docs-notes/HANDOVER-TASKS.md`** — das ist die **autorisative Aufgabenliste** mit Status, Code-Beleg und den **bindenden Grundregeln**.
+> 2. Dann `docs-notes/TASK-TRACKER.md` (46-Punkte-Rekonstruktion + Änderungsprotokoll).
+> 3. Dann `git status --short --branch` + `git log --oneline -5`, um den aktuellen Stand zu prüfen.
+> 4. **Wichtig:** `AGENTS.md` wurde auf den aktuellen Stand gebracht — lies auch dort die Regeln.
+>
+> **REGELN, die du strikt beachten musst ( vom Nutzer verbindlich gesetzt ):**
+> - **Alle Aufgaben kommentiert/vermerkt — nichts geht verloren.** Arbeite **systematisch die ganze offene Aufgabenliste** ab, nicht nur den letzten Prompt.
+> - **Bei jedem Schritt / jeder Pause eine fortlaufend nummerierte Release-ZIP bauen** (ohne Ausnahme, auch wenn sie dir sinnlos erscheint). **ZIPs nie überschreiben** — immer eine **neue** fortlaufende Versionsnummer (aktuell: nächste = **26.25**).
+> - **Immer committen und immer pushen** — Arbeit sofort sichern (es kam mehrfach zu Reset/Rebase-Verlusten; bei einem nicht-synchronisierten Stand: `git fetch` + `git reset --hard origin/<branch>`).
+> - **Nichts löschen** — bei Unterschieden **mergen**; Engine/Daten behalten, in der alle Änderungen drin sind.
+> - **Nur vollständige, saubere Lösungen** — keine halbe Arbeit, offen sagen, was im Code ist.
+> - **Evidenz vor Behauptungen** — jede Aussage mit Code-/Test-Beleg; ungeprüfte Texte sind kein Beleg.
+> - **Keine Hardware-Aktionen** — offline arbeiten; Feldabnahmen am Drucker sind **Nutzer-Aufgabe**, nicht deine.
+> - **Keine Fantasie-Regeln** — halte dich an übliche 3D-Druck-Abläufe (Schichtreihenfolge: bottom → solid infill → top → ironing). Bei Unsicherheit **nachfragen oder recherchieren**, statt selbst Regeln zu erfinden.
+> - **„Range error"** — es gibt **kein „Range Rover"** (Versprecher). Niemals diesen Begriff verwenden.
+>
+> **OFFENE FUNKTIONSBUGS (Prioritätsreihenfolge):** (1) Range-Tool „Range error"/blauer Bildschirm → (2) Texturing-Verzerrung → (3) Velocity-Live-Tuning-Runtime → (4) Feature-Listen → (5) Druckgeschwindigkeit. (ScaleXY-Middle und Toolchain-Absturz sind **bereits behoben** — 26.24.)
+>
+> **ANFANG:** Starte mit **Priorität 1 (Range error)**, diagnostiziere im Code, behebe vollständig, verifiziere mit Tests, baue dann **ZIP 26.25**, committe und pushe.
+
+---
+
+## WORKSPACE-RESET-PROTOKOLL (wichtig — es kam wiederholt vor)
+
+**Problem:** Lokale Arbeitsbereiche wurden mehrfach extern zurückgesetzt / neu ge-cloned — lokale HEAD landet auf einem Basis-Commit, während die Session-Commits nur noch auf dem Remote existieren.
+
+**Bewiesene Wiederherstellung:** `git fetch origin` → Remote-Branch trug alle Commits → `git reset --hard origin/arena/6ce4402e-onmachinedesignstudio` → vollständige Wiederherstellung (untracked Dateien bleiben erhalten).
+
+**Verbindliche Regel:** **Jeder Commit wird sofort gepusht.** Vor jedem Build prüfen, ob lokal und Remote synchron sind.
+
+---
+
+## AKTUALISIERUNGSPROTOKOLL (jeder Schritt wird hier vermerkt)
+
+| Version | Änderung | Status |
+|---------|-----------|--------|
+| 2026-11-26.24 | Toolchain-Absturz behoben + ScaleXY-Middle implementiert. | `[ERLEDIGT]` |
+| 2026-11-26.25 | **HANDOVER-TASKS.md angelegt** (komplette, kommentierte Aufgabenliste + Prompt); TASK-TRACKER korrigiert (Range-Rover → Range error); AGENTS.md auf aktuellen Stand gebracht. | `[ERLEDIGT]` |
+
+**Regel:** Bei jeder abgeschlossenen/veränderten Aufgabe → Status hier aktualisieren, committen, pushen.

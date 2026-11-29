@@ -66,7 +66,7 @@
 | 27 | Vasen-Schichtzählung | `[OFFEN]` | `;LAYER_CHANGE`-Logik in Engine vorhanden; Zählung nicht final verifiziert. |
 | 28 | Range-Doppelbestätigung / blauer Bildschirm | `[OFFEN]` | CONFIRM-Logik (`_START_CONFIRM_WAITER`) in `macros/08_print_start_stop.cfg` — Doppelbestätigung und blauer Bildschirm **nicht klar**, zu diagnostizieren. |
 | 29 | Crash-Ordner-Scan | `[OFFEN]` | Scan-Routine für Crash-Ordner fehlt / nicht implementiert. |
-| 30 | Range-Rover | `[OFFEN]` | „Range-Rover" nicht identifizierbar im Code — genauer Befund erforderlich. |
+| 30 | **Range-Tool: „Range error"** | `[OFFEN]` | **Korrektur:** „Range-Rover" war ein **Versprecher** — es ist das **Range-Tool-Problem „Range error"** (blauer Bildschirm / Range-Feld). **NIEMALS „Range Rover" weitergeben** — dieser Begriff in keiner Liste. Engine-Logik (`make_range`, Spirale-Synthese) gefixt; Watcher/Render-Pfad & LCD-Feld-Problem **noch nicht vollständig isoliert/verifiziert**. |
 | 31 | MCU-Shutdown beim Aufheizen / Homing | `[OFFEN]` | **Nicht diagnostiziert** — MCU-Shutdown unter Aufheizen/Homing prüfen. |
 | 32 | Textur-Horizontalstreifen | `[OFFEN]` | **NICHT behoben** — Textur-Verzerrung (Horizontalstreifen) offen. |
 | 33 | Druckgeschwindigkeit inkonsistent | `[OFFEN]` | Geschwindigkeiten variieren — Ursache im Code suchen (Priorität 6). |
