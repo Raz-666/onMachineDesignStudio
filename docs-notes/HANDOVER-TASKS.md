@@ -82,7 +82,7 @@
 | # | Aufgabe | Status | Beleg |
 |---|---------|--------|-------|
 | 39 | OBJ-Export (Wavefront-OBJ, vertex-deduped, identische Triangle-Pipeline, Makro/Menü/Watcher/CLI) | `[ERLEDIGT]` | `d8ae9d6` |
-| 40 | **STL-Export komplett entfernt** (Nutzer-Entscheidung: OBJ zuverlässig genug; `_stl_export`→`_obj_export`, `STL_EXPORT`/`__stl` entfernt, `--stl`→`--obj`) | `[ERLEDIGT]` | `9ed0f08` (26.15) |
+| 40 | **STL-Export komplett entfernt** (Nutzer-Entscheidung: OBJ zuverlässig genug; `_stl_export`→`_obj_export`, `STL_EXPORT`/`__stl` entfernt, `--stl`→`--obj`) | `[ERLEDIGT 26.15, 26.26 WIEDERHERGESTELLT]` | **26.20-Regression durch `442e17d` (STL-Export war wieder da) → 26.26 vollständig restauriert** (Engine/Makro/Menü/CLI/Tests); `9ed0f08` → `e1c4606` |
 | 41 | LED-Hardwareabfrage **separat in Setup UND Update** + `led_enabled`-Flag (alle LED-Makros No-Op bei 0) + allgemeine Hardware-Abfrage `r2_hw_survey()` | `[ERLEDIGT]` | `9ed0f08` (26.15) |
 | 42 | **LED-Komplett-Entfernung** (alle LED-Verte entfernt; Inventar `docs/LED_LEGACY_INVENTORY.txt`; WebUI-Fake-Farbeffekte ebenfalls entfernt) | `[ERLEDIGT]` | `e6f5585`, `44609f6` |
 | 43 | CALIBRATE_BELT neu gebaut (P1-02; `_R2_CONFIG`-Limits, kein `HOMING_VECTOR`, Scale-Modell, `belt_comp_x/y` in `_STATE` deklariert; Doppeldefinition behoben, LCD-Menü auf `MODE=`) | `[ERLEDIGT]` | `e192fd1` (26.14), `18959a7` |
@@ -220,5 +220,6 @@ Diese HANDOVER-TASKS.md ist die **detaillierte, kommentierte Fassung** der 46-Pu
 | 2026-11-26.24 | Toolchain-Absturz behoben + ScaleXY-Middle implementiert. | `[ERLEDIGT]` |
 | 2026-11-26.25 | **HANDOVER-TASKS.md angelegt** (komplette, kommentierte Aufgabenliste + Prompt); TASK-TRACKER korrigiert (Range-Rover → Range error); AGENTS.md auf aktuellen Stand gebracht. |
 | 2026-11-26.25 | **RANGE-ERROR-FIX:** R286-Regression (`442e17d`) restauriert (Engine/Makro/LCD/Watcher); Release 26.25 gebaut+trackt. | `[ERLEDIGT]` |
+| 2026-11-26.26 | **STL-ENTFERNUNG WIEDERHERGESTELLT** (R2.14-Entscheidung, Regression `442e17d`) + **Range-Excerpt-PRINT_END als letzte Zeile**; Release 26.26 gebaut+trackt. | `[ERLEDIGT]` |
 
 **Regel:** Bei jeder abgeschlossenen/veränderten Aufgabe → Status hier aktualisieren, committen, pushen.

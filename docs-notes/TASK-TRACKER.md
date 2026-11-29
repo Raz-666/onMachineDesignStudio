@@ -131,6 +131,7 @@
 |----------------|-----------|--------|--------|
 | 2026-11-26.23 | Dokument angelegt; LED-Inventar + `strip_leds.py` trackt; Wiederherstellung nach Reset protokolliert. | `[ERLEDIGT]` | (dieser Commit) |
 | 2026-11-26.24 | **Toolchain-Absturz behoben (Wurzel: `apply_scale`-Signatur)** + **ScaleXY-Middle implementiert** (3 Z-Punkte, LCD-Menü, Registry, Adapter); TASK-TRACKER aktualisiert. | `[ERLEDIGT]` | (dieser Commit) |
+| 2026-11-26.26 | **STL-ENTFERNUNG WIEDERHERGESTELLT** (Regression durch `442e17d`: Engine `_stl_export`/Makro `STL_EXPORT`/Menü `__stl`/CLI `--stl` waren wieder da → `test_stl_mesh` 8 Errors) + **Range-Excerpt-PRINT_END als letzte Zeile** (Megatest-Tail-Gate); r81 re-frozen (26.25b-Klasse). |
 | 2026-11-26.25 | **RANGE-ERROR-FIX:** R286-Regression (verursacht durch Commit `442e17d`/26.20) vollständig restauriert: Engine `start=max(1,…)`, Watcher R283-Pre-Scan `sp`→`src_path` + Duplikation entfernt, Makro `start<1`, LCD `__from` min 1 / `__to` min 2 + Clamps; Release 26.25 gebaut+trackt. | `[ERLEDIGT]` | `b4c8ea9` + `9cbe955` |
 
 **Regel:** Bei jeder abgeschlossenen/veränderten Aufgabe → Status hier aktualisieren, committen, pushen.
