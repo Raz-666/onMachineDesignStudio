@@ -220,6 +220,7 @@ Diese HANDOVER-TASKS.md ist die **detaillierte, kommentierte Fassung** der 46-Pu
 | 2026-11-26.24 | Toolchain-Absturz behoben + ScaleXY-Middle implementiert. | `[ERLEDIGT]` |
 | 2026-11-26.25 | **HANDOVER-TASKS.md angelegt** (komplette, kommentierte Aufgabenliste + Prompt); TASK-TRACKER korrigiert (Range-Rover → Range error); AGENTS.md auf aktuellen Stand gebracht. |
 | 2026-11-26.25 | **RANGE-ERROR-FIX:** R286-Regression (`442e17d`) restauriert (Engine/Makro/LCD/Watcher); Release 26.25 gebaut+trackt. | `[ERLEDIGT]` |
+| 2026-11-26.26-CI | **PR #34 CI-`suite` COMPLETE GREEN (CI-Fix-2)**: macro_render **2074/2074**, R81 golden **23/23**, CI **13/13 Steps**. 31 stale Tests modernisiert (Texture/Flow/Generator-Guard/R224/R98/R104.2/R106/R111/R120/R135/Watcher); `drift-ci`-Step entfernt (kein Provider/suite); R81-Referenzen 26.26-Stamp re-frozen. **PR #34 merge-fähig.** |
 | 2026-11-26.26 | **STL-ENTFERNUNG WIEDERHERGESTELLT** (R2.14-Entscheidung, Regression `442e17d`) + **Range-Excerpt-PRINT_END als letzte Zeile**; Release 26.26 gebaut+trackt. | `[ERLEDIGT]` |
 
 **Regel:** Bei jeder abgeschlossenen/veränderten Aufgabe → Status hier aktualisieren, committen, pushen.
