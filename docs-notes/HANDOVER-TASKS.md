@@ -119,7 +119,7 @@
 
 | Pri | Bug | Status | Detail / Code-Beleg |
 |-----|-----|--------|---------------------|
-| **1** | **Range-Tool: „Range error" / blauer Bildschirm** | `[OFFEN]` | **NIEMALS „Range Rover" schreiben** — das war ein Versprecher. Range-Tool hat noch Probleme (blauer Bildschirm, Doppelbestätigung partiell, hohe Schichten/Endanzahl). Engine-Logik (`make_range`, Spirale-Synthese) ist gefixt; **Watcher/Render-Pfad und LCD-Feld-Problem sind noch nicht vollständig isoliert/verifiziert**. |
+| **1** | **Range-Tool: „Range error" / blauer Bildschirm** | `[ERLEDIGT 26.25, CODE]` | **NIEMALS „Range Rover" schreiben** — das war ein Versprecher. **BEHEBEN 26.25:** Wurzel = **Regression durch Commit `442e17d` (26.20, LED-Entfernung)**, die drei R286-Fixes revertierte: Engine `start = max(2, …)` → `max(1, …)`; Watcher R283-Pre-Scan-`sp` (NameError, stillschweigend gefangen → Endclamp funktionierte nie, ValueError nur im Poll-Log = der „Range error"-Blauschirm) → `src_path` + Duplizierung entfernt; Makro `start < 2` → `< 1`; LCD `__from` min 2→1 + total_layers-Clamp, `__to` min 3→2 + Clamp, RESPOND-Text From 1../To 2... **Verifiziert** (Chain-Tests, config_validator, menu-sync, test_toolchain). **Feld-Abnahme am Drucker = TEIL C 1.** |
 | **2** | **Texturing-Verzerrung (Horizontalstreifen)** | `[OFFEN]` | Diagnose-Funktion (`diagnose_banding`) existiert, aber die **saubere Projektion** (Mapping zu Z-Höhe/Schichten, variable Schichthöhe, Mehrfachobjekte — R290 ist da) muss noch **tatsächlich umgesetzt und am Drucker verifiziert** werden. |
 | **3** | **Velocity-Live-Tuning: zeigt 100%, Drehungen tun nichts** | `[OFFEN]` | Code da (`SPEED_SCALE`, persistiert), aber **Runtime-Wirkung am Drucker nicht verifiziert**. |
 | **4** | **Feature-Listen falsch / nicht steuerbar** | `[OFFEN]` | Menü zeigt alle Features; Nutzer will **genau die Features der jeweiligen Druckdatei** (incl. Custom) sichtbar/kontrollierbar — keine Feature, das später unerwartet auftaucht. |
@@ -135,7 +135,7 @@
 
 | # | Aufgabe | Status | Hinweis |
 |---|---------|--------|---------|
-| 1 | **Feldabnahme am Drucker** | `[FELD]` | Alle Generatoren, Feature-Tagging, Postprocessing, Textur-Streifen, Cake-Schnitt, Watcher-RAM, Vasenmodus-Pipeline — offline-Gates können das nicht ersetzen. Nur der Nutzer kann das abnehmen. |
+| 1 | **Feldabnahme am Drucker** (inkl. **Range-Error-Fix 26.25**) | `[FELD]` | Alle Generatoren, Feature-Tagging, Postprocessing, Textur-Streifen, Cake-Schnitt, Watcher-RAM, Vasenmodus-Pipeline + **Range-Tool mit Schicht-1-Start und hohen Schichten** — offline-Gates können das nicht ersetzen. Nur der Nutzer kann das abnehmen. |
 | 2 | **E1/E4 printer.cfg-Anpassungen** (position_min, Probe-Trigger) | `[OFFEN, ENTSCHEIDUNG]` | Benötigt Nutzer-Go + Feldtest. |
 | 3 | **J1 (STL §24)** | `[ABGEHAKAT]` | STL-Export wurde **nach Nutzer-Entscheidung entfernt** (OBJ ist zuverlässig). J1 ist damit erledigt/abgehakt. |
 | 4 | **J2 (Gießformen)** | `[ERLEDIGT]` | R270–R273 implementiert. |
@@ -218,6 +218,7 @@ Diese HANDOVER-TASKS.md ist die **detaillierte, kommentierte Fassung** der 46-Pu
 | Version | Änderung | Status |
 |---------|-----------|--------|
 | 2026-11-26.24 | Toolchain-Absturz behoben + ScaleXY-Middle implementiert. | `[ERLEDIGT]` |
-| 2026-11-26.25 | **HANDOVER-TASKS.md angelegt** (komplette, kommentierte Aufgabenliste + Prompt); TASK-TRACKER korrigiert (Range-Rover → Range error); AGENTS.md auf aktuellen Stand gebracht. | `[ERLEDIGT]` |
+| 2026-11-26.25 | **HANDOVER-TASKS.md angelegt** (komplette, kommentierte Aufgabenliste + Prompt); TASK-TRACKER korrigiert (Range-Rover → Range error); AGENTS.md auf aktuellen Stand gebracht. |
+| 2026-11-26.25 | **RANGE-ERROR-FIX:** R286-Regression (`442e17d`) restauriert (Engine/Makro/LCD/Watcher); Release 26.25 gebaut+trackt. | `[ERLEDIGT]` |
 
 **Regel:** Bei jeder abgeschlossenen/veränderten Aufgabe → Status hier aktualisieren, committen, pushen.
