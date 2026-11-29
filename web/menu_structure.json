@@ -1,14 +1,14 @@
 {
  "generator": "menu_json_export.py (.136j R211)",
  "source": "lcd_menues.cfg",
- "sections": 2385,
+ "sections": 2389,
  "counts": {
   "list": 326,
   "command": 1454,
   "vsdlist": 1,
-  "input": 604
+  "input": 608
  },
- "sha256": "6521a2627241a657",
+ "sha256": "a72f17d5508fb527",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -5514,6 +5514,62 @@
           "gcode": [
            "SAVE_VARIABLE VARIABLE=scale_top_y VALUE={menu.input|round|int}",
            "RESPOND MSG=\"Scale top Y {menu.input|round|int}%% - taper to this at the TOP (0 = off, 25..300%%)\""
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __preprint __mods __scale __midx",
+          "type": "input",
+          "name": "Middle X: {'%d' % menu.input}%",
+          "input": "{printer['save_variables'].variables.scale_xy_mid_x|default(0)}",
+          "input_min": "0",
+          "input_max": "300",
+          "input_step": "5",
+          "gcode": [
+           "SAVE_VARIABLE VARIABLE=scale_xy_mid_x VALUE={menu.input|round|int}",
+           "RESPOND MSG=\"Scale middle X {menu.input|round|int}%% - factor at the middle (0 = off)\""
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __preprint __mods __scale __midy",
+          "type": "input",
+          "name": "Middle Y: {'%d' % menu.input}%",
+          "input": "{printer['save_variables'].variables.scale_xy_mid_y|default(0)}",
+          "input_min": "0",
+          "input_max": "300",
+          "input_step": "5",
+          "gcode": [
+           "SAVE_VARIABLE VARIABLE=scale_xy_mid_y VALUE={menu.input|round|int}",
+           "RESPOND MSG=\"Scale middle Y {menu.input|round|int}%% - factor at the middle (0 = off)\""
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __preprint __mods __scale __midpos",
+          "type": "input",
+          "name": "Middle pos: {'%d' % menu.input}%",
+          "input": "{printer['save_variables'].variables.scale_xy_mid_pos|default(50)}",
+          "input_min": "0",
+          "input_max": "100",
+          "input_step": "5",
+          "gcode": [
+           "SAVE_VARIABLE VARIABLE=scale_xy_mid_pos VALUE={menu.input|round|int}",
+           "RESPOND MSG=\"Middle position {menu.input|round|int}%% of the object height\""
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __preprint __mods __scale __midcurve",
+          "type": "input",
+          "name": "{'Middle curve: ' ~ ('bezier (smooth)' if menu.input|int == 1 else 'linear')}",
+          "input": "{1 if printer['save_variables'].variables.scale_xy_mid_curve|default('bezier')|string == 'bezier' else 0}",
+          "input_min": "0",
+          "input_max": "1",
+          "input_step": "1",
+          "gcode": [
+           "SAVE_VARIABLE VARIABLE=scale_xy_mid_curve VALUE=\"\\\"{ 'bezier' if menu.input|int == 1 else 'linear' }\\\"\"",
+           "RESPOND MSG=\"Middle curve { 'bezier' if menu.input|int == 1 else 'linear' } - smooth S-curve or straight line\""
           ],
           "children": []
          },
