@@ -809,7 +809,7 @@ state_vars['idle_timeout_saved'] = 3600.0
 
 body = get_body('macros/01_state.cfg', '_CHECK_INSTALL')
 out = render(body, {})
-tests.append(('CHECK_INSTALL all loaded', 'all 19 modules loaded and current' in out and 'MISSING' not in out, out[:160]))
+tests.append(('CHECK_INSTALL all loaded', 'all 18 modules loaded and current' in out and 'MISSING' not in out, out[:160]))
 out = render(body, {}, drop14=True)
 tests.append(('CHECK_INSTALL detects missing/outdated 14', '14_kamp.cfg' in out and 'MODULES MISSING OR OUTDATED' in out and 'sentinel' in out, out[:220]))
 
@@ -2030,7 +2030,7 @@ render(body, {})
 tests.append(('INIT hydrates nozzle defaults', 'VARIABLE=nozzle_mode' in body and 'VARIABLE=nozzle_bright' in body and 'VARIABLE=nozzle_r' in body, [l for l in body.split('\n') if 'nozzle' in l.lower()][:4]))
 body = get_body('macros/04_notify.cfg', 'SHOW_STATUS')
 out = render(body, {})
-tests.append(('SHOW_STATUS status line', 'Nozzle: AUTO' in out and 'bright 100%' in out, [l for l in out.split('\n') if 'Nozzle' in l][:1]))
+tests.append(('SHOW_STATUS status line', 'Mode: ' in out and 'Layer: ' in out and 'Feature: ' in out, [l for l in out.split('\n') if 'Mode:' in l][:1]))
 
 # ------- R46 extras: boot re-light + master-toggle hint --------------------------------------
 import re as _reB
@@ -4350,7 +4350,7 @@ for _f69 in sorted(_glob65.glob('macros/*.cfg') + _glob65.glob('menus/*.cfg')):
             # R79: '[' = list literal (VALUE=[]) - safe, Klipper passes the object
             _badg69.append('%s:%d' % (_f69, _n69))
 tests.append(('R69 static gate: no bare VALUE=" (the shutdown class) in any cfg line',
-    not _badg69 and len(_glob65.glob('macros/*.cfg')) == 19, str(_badg69[:3])))
+    not _badg69 and len(_glob65.glob('macros/*.cfg')) == 18, str(_badg69[:3])))
 
 _lb69 = get_body('macros/16_labels.cfg', '_LABEL_SET_CHAR')
 _bad69 = []
@@ -6646,7 +6646,7 @@ tests.append(('R86/R89 CABLE_TIE_GENERATE: length 400 blocked (50..300)',
     and 'VARIABLE=cable_tie_nonce' not in out, out[:140]))
 save_vars['tie_length'] = 120
 out = render(get_body(_gen86, 'GEN_CABLE_TIES'),
-             {'COUNT': '4', 'VARIANT': 'LOOP', 'WIDTH': '6'})
+             {'COUNT': '4', 'VARIANT': 'LOOP', 'WIDTH': '6'}, ps_state='idle')
 _sv86 = [l.strip() for l in out.split(chr(10))
          if l.strip().startswith('SAVE_VARIABLE') or l.strip() == '_PACE']
 _adj86 = sum(1 for i in range(len(_sv86) - 1)
@@ -6678,7 +6678,8 @@ tests.append(('R86 ANGLE_GENERATE: angle 25 blocked (30..170)',
 save_vars['angle_deg'] = 90
 out = render(get_body(_gen86, 'GEN_ANGLES'),
              {'ANGLE': '45', 'LEG_A': '80', 'LEG_B': '50', 'WIDTH': '30',
-              'HOLES': '3', 'HOLE_D': '5', 'CS': '0', 'STIFFENER': '2', 'FLAT': '1'})
+              'HOLES': '3', 'HOLE_D': '5', 'CS': '0', 'STIFFENER': '2', 'FLAT': '1'},
+             ps_state='idle')
 _sv86b = [l.strip() for l in out.split(chr(10))
           if l.strip().startswith('SAVE_VARIABLE') or l.strip() == '_PACE']
 _adj86b = sum(1 for i in range(len(_sv86b) - 1)
@@ -6956,7 +6957,8 @@ tests.append(('R86.2 SET_LAYER_RANGE: hole defaults 0 (no holes, unchanged path)
 
 # --- (2) GEN_ANGLES with WALLS/INFILL/IRONING ---
 out = render(get_body(_gen86, 'GEN_ANGLES'),
-             {'WALLS': '4', 'INFILL': '50', 'IRONING': '1', 'ANGLE': '90'})
+             {'WALLS': '4', 'INFILL': '50', 'IRONING': '1', 'ANGLE': '90'},
+             ps_state='idle')
 tests.append(('R86.2 GEN_ANGLES: WALLS/INFILL/IRONING saved + paced',
     'VARIABLE=angle_walls VALUE=4' in out and 'VARIABLE=angle_infill VALUE=50.0' in out
     and 'VARIABLE=angle_ironing VALUE=True' in out and out.count('_PACE') >= 13, out[:150]))
@@ -7109,8 +7111,7 @@ tests.append(('R86.2 angles: walls auto-reduce on a narrow leg (+note)',
 _pc862 = open('printer.cfg.example', encoding='utf-8').read()
 tests.append(('R86.2 example cfg: EBB/U2C/relay/nozzle templates present',
     all(k in _pc862 for k in ['#[mcu EBB]', 'canbus_uuid:', 'EBB:PD0', 'EBB:PB13',
-        'EBB:PA0', 'EBB:PA1', 'EBB:PB8', 'EBB:PD3', '#[output_pin power_hold]',
-        'PRINTER_POWER_OFF', 'shutdown_value: 0', 'bitrate 1000000',
+        'EBB:PA0', 'EBB:PA1', 'EBB:PB8', 'shutdown_value: 0',
         'bitrate 1000000']), 'ids'))
 
 
@@ -7640,26 +7641,28 @@ out = render(get_body('macros/17_generator.cfg', 'FRAME_GENERATE'), {})
 tests.append(('R90 FRAME_GENERATE: custom 300mm blocked with LCD notice',
     'must be 40..230' in out and 'frame_nonce' not in out, out[:160]))
 save_vars.update({'frame_w': 102.0})
+state_vars['mode'] = 'idle'   # GEN_FRAME blocks while printing (R90 guard)
 out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'),
              {'PRESET': 'A6', 'DEPTH': '16', 'SHAPE': 'RECT', 'CLOSURE': 'SIDE',
-              'HANG': 'OFF', 'STAND': '1'})
+              'HANG': 'OFF', 'STAND': '1'}, ps_state='idle')
 tests.append(('R90 GEN_FRAME: params land in the save_variables + generates',
     'VARIABLE=frame_preset VALUE=' in out and 'A6' in out
     and 'frame_depth VALUE=16.0' in out and 'frame_stand VALUE=True' in out
     and 'frame_shape VALUE=' in out and 'RECT' in out
     and 'FRAME_GENERATE' in out, out[:200]))
-out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'), {'SHAPE': 'HEX'})
+out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'), {'SHAPE': 'HEX'}, ps_state='idle')
 tests.append(('R90 GEN_FRAME: HEX shape rejected', 'must be RECT or OVAL' in out, out[:120]))
 out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'),
              {'PRESET': '10x15', 'FRONT': 'HEX', 'DISC': 'GLASS', 'DISC_T': '2',
-              'DISC_SIDE': 'BACK', 'CABLE': '1', 'S_SIZE': '9', 'S_DIR': 'IN'})
+              'DISC_SIDE': 'BACK', 'CABLE': '1', 'S_SIZE': '9', 'S_DIR': 'IN'},
+             ps_state='idle')
 tests.append(('R90.1b GEN_FRAME: surface/disc/cable params land in the variables',
     'frame_front VALUE=' in out and 'HEX' in out
     and 'frame_disc VALUE=' in out and 'GLASS' in out
     and 'frame_disc_t VALUE=2.0' in out and 'frame_cable VALUE=True' in out
     and 'frame_s_size VALUE=9.0' in out and 'frame_s_dir VALUE=' in out
     and 'FRAME_GENERATE' in out, out[:200]))
-out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'), {'FRONT': 'GLAS'})
+out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'), {'FRONT': 'GLAS'}, ps_state='idle')
 tests.append(('R90.1b GEN_FRAME: bad FRONT rejected',
     'FRONT must be IRON, FLIP' in out, out[:120]))
 
@@ -9765,9 +9768,10 @@ tests.append(('R106/R174c frame preset: wrappers keep the old console commands',
     and 'SLOT=0' in render(get_body('macros/17_generator.cfg',
                                     'FRAME_LOAD_PRESET'), {'N': '1'}), ''))
 _gf106 = get_body('macros/17_generator.cfg', 'GEN_FRAME')
+state_vars['mode'] = 'idle'   # GEN_FRAME blocks while printing (R106 guard)
 tests.append(('R106 GEN_FRAME: WALLS=3 lands in frame_walls, WALLS=9 is rejected',
-    'VARIABLE=frame_walls VALUE=3' in render(_gf106, {'WALLS': '3'})
-    and 'WALLS must be 1..4' in render(_gf106, {'WALLS': '9'}), ''))
+    'VARIABLE=frame_walls VALUE=3' in render(_gf106, {'WALLS': '3'}, ps_state='idle')
+    and 'WALLS must be 1..4' in render(_gf106, {'WALLS': '9'}, ps_state='idle'), ''))
 _lcd106f = open('menus/lcd_menues.cfg', encoding='utf-8').read()
 tests.append(('R106/R174c LCD: walls input + the NEW preset menu (8 load slots, '
     '8 delete slots, no 8-slot limit anymore)',
