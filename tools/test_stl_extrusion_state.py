@@ -23,12 +23,29 @@ def width(module, root, mode, reset=False):
             f'G1 X20 Y0 {first}\n' + ('G92 E0\n' if reset and mode == 'M82' else '') +
             f';TYPE:External perimeter\nG1 X40 Y0 {second}\n').encode()
     src = root / 'source.gcode'; src.write_bytes(data)
-    rel, info = module._stl_export(str(root), src.name)
+    # R2.14: OBJ is the only object export. The OLD engine (backup module)
+    # still writes binary STL - parse by the file's own format, not by the
+    # name of the calling function.
+    rel, info = module._obj_export(str(root), src.name) if hasattr(module, '_obj_export') \
+        else module._stl_export(str(root), src.name)
     mesh = (root / rel).read_bytes()
     ys = []
-    for n in range(info['tris']):
-        values = struct.unpack_from('<12fH', mesh, 84 + n * 50)
-        ys.extend((values[4], values[7], values[10]))
+    if rel.lower().endswith('.obj.gcode'):
+        # Wavefront OBJ (text): v x y z lines + f a b c faces
+        verts = []
+        for ln in mesh.decode(errors='replace').splitlines():
+            if ln.startswith('v '):
+                parts = ln.split()
+                verts.append((float(parts[1]), float(parts[2]), float(parts[3])))
+        for ln in mesh.decode(errors='replace').splitlines():
+            if ln.startswith('f '):
+                idx = [int(t.split('/')[0]) - 1 for t in ln.split()[1:4]]
+                ys.extend(verts[i][1] for i in idx)
+    else:
+        # legacy binary STL: 80-byte header + uint32 count + 50 B per tri
+        for n in range(info['tris']):
+            values = struct.unpack_from('<12fH', mesh, 84 + n * 50)
+            ys.extend((values[4], values[7], values[10]))
     assert src.read_bytes() == data
     return max(ys) - min(ys), info
 
