@@ -76,3 +76,4 @@ jobs:
 
       - name: Megatest (101 generator runs at parameter extremes)
         run: python3 tools/megatest.py
+      

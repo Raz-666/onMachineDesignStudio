@@ -37,7 +37,7 @@ questions around it):
      the menu, beep, show 'Loading profile' and confirm with a done
      sound; automatic loads stay quiet plus one console line.
 
-  6) 'Timer too close' right before prints / at pause moments: LED
+  6) 'Timer too close' right before prints / at pause moments: Output
      switches + beeps never fire in the SAME reactor tick as the motion
      burst they announce (homing, M24, layer 1, PAUSE, filament-out,
      RESUME) - they follow 1-1.5s later, mode-guarded.
@@ -335,7 +335,7 @@ kick2 = len(re.findall(
     menus))
 check('E8: the this-file pre load kicks you out too', kick2 == 1, str(kick2))
 
-print('--- F) AV stagger: no LED/beep in the motion tick --------------------')
+print('--- F) AV stagger: no output/beep in the motion tick ------------------')
 # R246d: the _AV bodies self-reschedule now (motion-deferrent retries,
 # DURATION 2.0/2.5) - those retry lines live INSIDE the [delayed_gcode]
 # bodies and are not flow triggers. Count only the FLOW-side triggers
@@ -368,7 +368,7 @@ for d in set(defs):
                   and '.mode' not in dm.group(1)):   # R246d: s246d.mode
         _av_guarded = False
 check('F4: all five AV delayed codes are mode-guarded', _av_guarded)
-# render proof: a cancelled print must not light the wrong LED
+# render proof: a cancelled print must not trigger the wrong output
 dg = re.search(r'\[delayed_gcode _AV_PRINT_AV\]\ngcode:\n(.*?)\n\n', m09 + m08,
                re.S)
 if not dg:
@@ -379,10 +379,10 @@ if dg:
         {'mode': 'printing'})}))
     o2 = render(dg.group(1), M({'gcode_macro _STATE': M(
         {'mode': 'idle'})}))
-    check('F6: printing mode -> LED + beep arrive',
-          'SET_LED_STATE STATE=printing' in o1 and 'r2_printing' in o1)
+    check('F6: printing mode -> output + beep arrive',
+          'SET_OUTPUT_STATE STATE=printing' in o1 and 'r2_printing' in o1)
     check('F7: cancelled meanwhile (idle) -> NOTHING plays',
-          'SET_LED_STATE' not in o2 and '_SOUND_LIB' not in o2)
+          'SET_OUTPUT_STATE' not in o2 and '_SOUND_LIB' not in o2)
 check('F8: the homing burst still shows M117 instantly',
       re.search(r'M117 Homing\.\.\.\n\s*#\s*R236[^\n]*\n'
                 r'(\s*#[^\n]*\n)*\s*UPDATE_DELAYED_GCODE ID=_AV_HOMING_AV',

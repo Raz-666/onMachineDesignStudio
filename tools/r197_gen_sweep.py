@@ -328,9 +328,9 @@ doc = mje.export(os.path.join(REPO, 'menus', 'lcd_menues.cfg'),
 # R220: TYPES summary rows in both File info menus (2472 -> 2474)
 # R223 (.136u): System > Gen jobs - queue visibility + clear
 # (.136s field log; 2474 -> 2479: list + how/state/clear/clear-now)
-# R224 (.136v): menu consolidation - the __macros sound/LED duplicates and
-# the mirror/cake-yaw inputs are gone, the nozzle-LED block moved under
-# __system __ledcfg __noz (2479 -> 2473), the Mirror tool
+# R224 (.136v): menu consolidation - the __macros sound duplicates and
+# the mirror/cake-yaw inputs are gone, the nozzle-block moved under
+# __system __noz (2479 -> 2473), the Mirror tool
 # adds its folder back (2473 -> 2477; R224 adds 3 preset rows -> 2480)
 # R231 (.136ac): label generator gains the Flip toggle (build-plate-readable
 # mirrored text) - one more input section (2480 -> 2481)
@@ -714,7 +714,7 @@ _srv210.objects['klippy_apis'] = _API210(
      'extruder': {'temperature': 200.0, 'target': 210,
                   'pressure_advance': 0.095},
      'configfile': {'settings': {'stepper_z1': {'a': 1},
-                                 'neopixel nozzle_led': {'b': 2}}},
+                                 'output_pin nozzle_light': {'b': 2}}},
      'bed_mesh': {'profile_name': 'r2',
                   'profiles': {'r2': {'points': [1, 2] * 50},
                                'default': {'points': [1] * 100}}},
@@ -741,7 +741,7 @@ check('T2c live R210: per-object retry survives a bad object '
 check('T2c live R210: fat values PRUNED to what the menus read '
       '(configfile.settings keys-only, exclude_object names-only)',
       _lv210['objects']['configfile']['settings'] ==
-      {'stepper_z1': None, 'neopixel nozzle_led': None}
+      {'stepper_z1': None}
       and _lv210['objects']['exclude_object']['objects'] ==
       [{'name': 'O1'}, {'name': 'O2'}]
       and 'configfile.settings(values)' in _lv210.get('pruned', [])
@@ -904,9 +904,10 @@ else:
             'ret_len': 0.75, 'ret_spd': 35.0,
             'ret_unret': 35.0, 'ret_unretx': 35.0},
         'gcode_macro _PREVIEW': {'type': 'range', 'name': 'TL_new.gcode'},
-        'gcode_macro _R2_CONFIG': {'led_status_n': 4, 'led_bed_n': 6,
-                                   'led_bed_on': 1, 'led_bed_bright': 0.4,
-                                   'led_nozzle_split': 0},
+        'gcode_macro _R2_CONFIG': {'bed_min_x': 5.0,
+                                   'bed_max_x': 230.0,
+                                   'bed_min_y': 5.0,
+                                   'bed_max_y': 225.0},
         'gcode_macro _MATERIALS': {'last': 'PLA'},
         # R246 (.142): the LCD mirror lives in _SDM now - the page renders
         # the optimized/queue/sd slots against it (names + enables), so
@@ -920,7 +921,7 @@ else:
                                     'tx_codes': ['RIDGES', 'WAVES'],
                                     'tx_descs': ['d1', 'd2']},
         'save_variables': {'variables': {
-            'opt_cnt': 3, 'sound_on': True, 'leds_on': True,
+            'opt_cnt': 3, 'sound_on': True,
             'material': 'PETG', 'ov_bed': 65, 'ov_bed_after': 65,
             'ov_hotend_first': 225, 'ov_hotend_after': 215,
             'ov_flow': 100, 'ov_outer_wall': 100, 'ov_ironing_speed': 20,
@@ -955,7 +956,6 @@ else:
         'bed_mesh': {'profile_name': 'r2',
                      'profiles': {'r2': {}, 'default': {}}},
         'configfile': {'settings': {'stepper_z1': None,
-                                    'neopixel nozzle_led': None,
                                     'bed_mesh': None,
                                     'exclude_object': None}},
         'exclude_object': {'objects': [{'name': 'Object_1'},

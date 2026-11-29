@@ -40,10 +40,9 @@
 #  --force ONCE (the installed script cannot know better); from .136ad on
 #  the gate counts the odometer correctly (see r2_sfx_val below).
 #
-#  R108: the update ALSO asks whether to KEEP or CHANGE the LED settings and
-#  the hardware profile (r2_hardware.cfg), shows the moonraker object-
-#  processing state with an offer to change it, and re-applies the LED
-#  layout to the freshly unpacked 03_leds.cfg. Backup FIRST + verified
+#  R108: the update asks whether to KEEP or CHANGE the hardware profile
+#  (r2_hardware.cfg), shows the moonraker object-processing state with an
+#  offer to change it. Backup FIRST + verified
 #  (cmp) before anything is touched - a failed verify aborts.
 # =====================================================================================
 set -u
@@ -151,7 +150,7 @@ done
 #     updates with ONE command: fetch origin, downgrade-check via the
 #     odometer (same rule as the zip gate), reset the package to origin's
 #     state, then the FULL update.sh choreography (include check, version,
-#     LED re-apply, FIRMWARE_RESTART, watcher census, web-LCD refresh).
+#     FIRMWARE_RESTART, watcher census, web-LCD refresh).
 #     One-time setup (bundle -> GitHub -> clone on the Pi): see GITHUB.md.
 if [ "${1:-}" = "--git" ]; then
     if ! command -v git >/dev/null 2>&1; then
@@ -357,7 +356,7 @@ else
     # 19_bricks (R121) were never added here, so a missing include for
     # them went undetected although INSTALL.md and _CHECK_INSTALL
     # (the boot selftest) demand them
-    for f in 01_state 02_sounds 03_leds 04_notify 05_materials 06_temp_controls \
+    for f in 01_state 02_sounds 04_notify 05_materials 06_temp_controls \
              07_start_confirm 08_print_start_stop 09_pause_filament 10_live_tuning \
              11_gantry_sync 12_maintenance 13_system 14_kamp 15_objects 16_labels \
              17_generator 18_colorpic 19_bricks; do
@@ -406,9 +405,7 @@ if grep -q 'variable_charset:.*#' "${DIR}/macros/16_labels.cfg" 2>/dev/null; the
 fi
 echo "[ok] no '#' in variable_charset (the .47/.48 boot-blocker is fixed here)"
 
-# --- 4b) R108: LED settings + hardware profile - keep or change? -----------------------
-#     The unpack just replaced macros/03_leds.cfg (effect index ranges back
-#     to the 1-4 default) - the profile values are re-applied right after.
+# --- 4b) R108: hardware profile - keep or change? -----------------------------------
 if [ -f "${DIR}/tools/r2_setup_lib.sh" ]; then
     [ "${R2_LIB_LOADED}" = "0" ] && {
         . "${DIR}/tools/r2_setup_lib.sh"
@@ -418,13 +415,13 @@ if [ -f "${DIR}/tools/r2_setup_lib.sh" ]; then
     if [ -f "$(r2_hwfile)" ]; then
         echo "[i] hardware profile: $(r2_hwfile)"
         r2_hw_read
-        for _k in bed_min_x bed_max_x bed_min_y bed_max_y led_type led_section led_status_n led_bed_n led_nozzle_split; do
+        for _k in bed_min_x bed_max_x bed_min_y bed_max_y; do
             [ -n "${R2_HW[${_k}]:-}" ] && printf '      %-16s %s\n' "${_k}:" "${R2_HW[${_k}]}"
         done
-        r2_ask "Keep the current LED + hardware settings?" y
+        r2_ask "Keep the current hardware settings?" y
         if [ "${R2_YN}" = "y" ]; then
             # R282 (field boot halt): profiles written by the pre-fix wizard
-            # carry BARE string values ('variable_led_type: neopixel') -
+            # carry BARE string values ('variable_bed_min_x: 0') -
             # Klipper runs ast.literal_eval on every variable_* value and
             # refuses to boot ('not a valid literal: <ast.Name object>').
             # Re-render the profile from its parsed values - but ONLY when
@@ -433,16 +430,13 @@ if [ -f "${DIR}/tools/r2_setup_lib.sh" ]; then
                 r2_hw_write
                 echo "[fix] hardware profile re-written with quoted string values (Klipper literal rule, R282)"
             fi
-            r2_apply_led_layout
-            echo "[ok] LED layout re-applied to the freshly unpacked 03_leds.cfg"
         else
             r2_hw_wizard
-            r2_led_wizard
         fi
     else
         echo "[i] no r2_hardware.cfg yet (pre-R108 install or Ender-3 defaults)"
-        r2_ask "Run the hardware + LED wizard now?" n
-        [ "${R2_YN}" = "y" ] && { r2_hw_wizard; r2_led_wizard; }
+        r2_ask "Run the hardware wizard now?" n
+        [ "${R2_YN}" = "y" ] && r2_hw_wizard
     fi
     r2_object_processing
 fi
@@ -643,7 +637,7 @@ fi
 # --- 7) hint: the environment wizard --------------------------------------------------
 if [ -f "${DIR}/setup.sh" ]; then
     echo "[i] environment wizard available (zram vs SD-swap, optional services like"
-    echo "        OctoPrint + friends, KAMP, LED effects, RAM, swappiness):"
+    echo "        OctoPrint + friends, KAMP, RAM, swappiness):"
     echo "        bash ${DIR}/setup.sh        (--check = report only)"
     echo "    (.110: with swap in use on the SD card, zram alone is the biggest"
     echo "     Timer too close relief a Pi Zero 2 W can get - setup.sh section 9)"

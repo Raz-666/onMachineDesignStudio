@@ -10,8 +10,8 @@ for 0.541'), built from our own start-window loads:
      each through moonraker->webhooks->klippy while homing plans moves),
   2. the fat web poll (save_variables = the whole variables dict
      serialized inside klippy, every 3 s),
-  3. 6 fps LED frames on a link that drops neopixel updates at idle
-     ('Neopixel update did not succeed' - klippy retries = churn),
+  3. 6 fps output frames on a link that drops output updates at idle
+     ('Output update did not succeed' - klippy retries = churn),
   4. the _WATCHDOG re-arming _STATE_WATCHER at 0.5 s (20% fast ticks).
 
 This battery pins all four fixes + the version bump + the ch. 27 docs.
@@ -131,26 +131,24 @@ check('B5: cached save_variables is served as a COPY (prune deletes keys)',
       "dict(self._sv_cache['variables'])" in rm
       and "dict(svv['variables'])" in rm)
 
-print('--- C) LED frames + watchdog cadence ----------------------------------')
+print('--- C) LED removal + watchdog cadence ---------------------------------')
 
-led = rd('macros', '03_leds.cfg')
-
-
-def fr(eff):
-    m = re.search(r'\[led_effect %s\]\n(?:[^\[]*\n)*?frame_rate:\s*(\d+)' % eff,
-                  led)
-    return int(m.group(1)) if m else None
-
-
-check('C1: Dauerlauf effects at 3 fps (idle/waiting/heating/homing/'
-      'leveling/pid)',
-      all(fr(e) == 3 for e in ('r2_idle', 'r2_waiting', 'r2_heating',
-                               'r2_homing', 'r2_leveling', 'r2_pid')))
-check('C2: boot stays 6 (pre-motion), printing stays 5 (r164 budget)',
-      fr('r2_boot') == 6 and fr('r2_printing') == 5)
-check('C3: R242 comment explains the frame diet in 03_leds.cfg',
-      'R242' in led and 'Neopixel update did not' in led
-      and 'frame_rate' in led)
+# LED layer removed - verify no LED effects exist
+led_file = os.path.join(HERE, '..', 'macros', '03_leds.cfg')
+check('C1: macros/03_leds.cfg does not exist (LED layer removed)',
+      not os.path.isfile(led_file))
+_led_effects = 0
+for _dirpath, _dirs, _files in os.walk(os.path.join(HERE, '..')):
+    if os.sep + '.git' in _dirpath:
+        continue
+    for _fn in sorted(_files):
+        if _fn.endswith('.cfg'):
+            for _raw in open(os.path.join(_dirpath, _fn), encoding='utf-8'):
+                if not _raw.lstrip().startswith('#'):
+                    if re.match(r'^\[led_effect\s+', _raw):
+                        _led_effects += 1
+check('C2: zero [led_effect] sections in all cfg files',
+      _led_effects == 0, 'found %d' % _led_effects)
 
 st = rd('macros', '01_state.cfg')
 m = re.search(r'\[delayed_gcode _WATCHDOG\]\ninitial_duration: 30\ngcode:\n'
@@ -163,7 +161,7 @@ check('C4: watchdog re-arms the watcher at its OWN cadence (1 s, not 0.5)',
 print('--- D) version + docs -------------------------------------------------')
 
 # R243 (.139): the version checks moved with the release (same pattern as
-# r240 F1). Ch. 27 stays as history; ch. 28 documents the LED ready-crash.
+# r240 F1). Ch. 27 stays as history; ch. 28 documents the LED crash history.
 _live = []
 for _f in sorted(os.listdir(os.path.join(HERE, '..', 'macros'))):
     if _f.endswith('.cfg'):
@@ -182,7 +180,7 @@ html = rd('web', 'index.html')
 check('D2: web badge == 01_state version',
       ('<span id="ver">%s</span>' % _ver) in html, _ver)
 ta = rd('TESTANLEITUNG.md')
-check('D3: TESTANLEITUNG ch. 27 (diet, history) + ch. 28 (LED crash fix)',
+check('D3: TESTANLEITUNG ch. 27 (history) + ch. 28 (LED crash history)',
       '## 27. Die .138-Neuerungen (R242' in ta
       and '## 28. Die .139-Neuerungen (R243' in ta
       and 'Start-Fenster-Di\u00e4t' in ta

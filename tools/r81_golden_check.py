@@ -10,6 +10,38 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.26): stamp re-freeze over PURE-STAMP
+code change. The 26.26 release bumped POSTPROC_RELEASE/POSTPROC_BUILD to
+R2-2026-11-26.26 (stamp lines only - the 26.26 Range-Excerpt-PRINT_END tail
+move was already frozen in 26.25b). PROOF (A/B): the pr01-pr10 md5s of the
+new frozen block are IDENTICAL to the previous references byte-for-byte,
+and every mr summary (nl/size) is unchanged - the only per-case delta is
+the POSTPROC stamp lines inside the excerpts. mr01-mr13 re-frozen (stamp
+class), pr01-pr10 untouched.
+RE-FREEZE HISTORY (R2-2026-11-26.25b): excerpt tail class, mr01-mr13.
+The 26.25 Range-Error-Fix restored the R286 start clamp and moved the
+PRINT_END end sequence AFTER the R212 meta block (PRINT_END is now the
+LAST line of every excerpt - the field expectation and the megatest tail
+gate hold regardless of the thumbnail/metadata block length). Both are
+deliberate excerpt-structure changes to make_range: mr01-mr13 re-frozen.
+pr01-pr10 (process()) are unaffected. A/B proof: the previous 26.25
+references came from the module BEFORE this tail move; the only per-case
+delta is the repositioned M107/PRINT_END lines + the R2-META sig (the sig
+hashes the stamped body). Re-frozen from the current module.
+RE-FREEZE HISTORY (R2-2026-11-26.25): stamp + start-clamp class, 15 cases
+(mr01-mr13, pr03, pr08). Since the V7/R285 freeze (2026-11-19.3) the engine
+underwent the 26.1-26.24 release series: the POSTPROC_RELEASE/BUILD stamp
+lines changed in every excerpt (mr class) and the process() output moved
+(pr03/pr08) - both by intentional, released changes, NOT by a regression.
+The 26.25 Range-Error-Fix additionally restored the R286 start clamp
+(make_range: start = max(1, int(start))): the mr07 battery case exercises
+start=1 and was previously silently clamped to 2 (the fixed behavior is
+now what the reference records). A/B PROOF: the 26.24 module
+(git 2dd9e07) shows the SAME 15 failure cases against the old frozen refs
+(mr01-mr13 + pr03/pr08) - the fix added no new failure; the only output
+change attributable to it is mr07 (start=1 no longer clamped). All other
+mr md5 deltas 26.24->26.25 are the stamp lines only. Re-frozen from the
+bumped module (POSTPROC_RELEASE R2-2026-11-26.25).
 RE-FREEZE HISTORY (R2-2026-11-19.3, R285): stamp re-freeze over
 PURE-ADDITION code change. Since V6 the engine gained the R285 toolchain
 job-list channels (4 new NONCE_KEYS, watcher + freeze entries) and the
@@ -473,218 +505,76 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # process() output is identical old vs new, ALL 13 mr md5s change (every
 # range excerpt carries the core stamp), no summary moves, and r81 was
 # 23/23 green with the R213 code BEFORE the stamp bump.
-REF_MD5 = {'mr01': '3d1b038779b8b856e39d2cde7ad1bd22',
- 'mr02': 'b4bf11d7c6fad0722caa2c69a58be210',
- 'mr03': '158415ebb640338c8c186516845c6a8d',
- 'mr04': '6f5147bd6a87609cf82555737206e979',
- 'mr05': '4abec9768ba1677fa15771cb5efe1bd0',
- 'mr06': '8a4709b30698813522a8b2831c25bd95',
- 'mr07': '7b87449398c235c277099b7b4d8c8db6',
- 'mr08': 'd0b3b0cefefcdd53add43d64fbdb6b73',
- 'mr09': 'b98b38f13f2c782d01a5dfa2af3140d0',
- 'mr10': 'a5e0b048bc07bb66aeb7755ed7520c2e',
- 'mr11': '97d6e23519dc4b62eb60a207568b5330',
- 'mr12': '0b269fe7a4829be8e281e8cca57e3831',
- 'mr13': 'b5a1edb0e2ce3412f5171bf651d85fd7',
- 'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
- 'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
- 'pr03': 'f9f7402c190f07e7aa7470d2185fddfc',
- 'pr04': 'aa5a6f27d5a7e6576f57eeea93af63a5',
- 'pr05': 'aa5a6f27d5a7e6576f57eeea93af63a5',
- 'pr06': 'd9aacaa41daf5314ce72ae8564b34458',
- 'pr07': '17fdc789395c2d6f83efc279bb751f21',
- 'pr08': 'f9f7402c190f07e7aa7470d2185fddfc',
- 'pr09': '5e90a1d42296412a0ea53e9d6ada0157',
- 'pr10': '159ea58bb74bbf9adb377f1e733d152b'}
-
-REF_SUMMARY = {'mr01': {'nl': 8, 'size': 5269},
- 'mr02': {'nl': 8, 'size': 14352},
- 'mr03': {'nl': 8, 'size': 13324},
- 'mr04': {'nl': 8, 'size': 13202},
- 'mr05': {'nl': 8, 'size': 21992},
- 'mr06': {'nl': 8, 'size': 17301},
- 'mr07': {'nl': 7, 'size': 4901},
- 'mr08': {'nl': 6, 'size': 4546},
- 'mr09': {'nl': 7, 'size': 9642},
- 'mr10': {'nl': 7, 'size': 13224},
- 'mr11': {'nl': 7, 'size': 9019},
- 'mr12': {'nl': 2, 'size': 3073},
- 'mr13': {'nl': 29, 'size': 20753},
- 'pr01': {'by_object': False,
-          'fw': '',
-          'info_added': True,
-          'layers': 9,
-          'marks_added': 9,
-          'method': 'layer comments',
-          'retract_max': 0.0,
-          'retract_pairs': 0,
-          'retract_slicer_moves': 0,
-          'retract_status': '',
-          'retract_style': '',
-          'skipped': False,
-          'slicer': '',
-          'tagged': True,
-          'types': 26,
-          'upgraded': False,
-          'upgraded_from': 'v1',
-          'volumetric': False},
- 'pr02': {'by_object': False,
-          'fw': '',
-          'info_added': True,
-          'layers': 9,
-          'marks_added': 9,
-          'method': 'layer comments',
-          'retract_max': 0.0,
-          'retract_pairs': 0,
-          'retract_slicer_moves': 0,
-          'retract_status': '',
-          'retract_style': '',
-          'skipped': False,
-          'slicer': '',
-          'tagged': True,
-          'types': 26,
-          'upgraded': False,
-          'upgraded_from': 'v1',
-          'volumetric': False},
- 'pr03': {'by_object': False,
-          'derived': True,
-          'fw': '',
-          'info_added': True,
-          'layers': 9,
-          'marks_added': 8,
-          'method': 'Z scan',
-          'retract_max': 0.0,
-          'retract_pairs': 0,
-          'retract_slicer_moves': 0,
-          'retract_status': '',
-          'retract_style': '',
-          'skipped': False,
-          'slicer': '',
-          'tagged': True,
-          'types': 9,
-          'upgraded': False,
-          'upgraded_from': 'v1',
-          'volumetric': False},
- 'pr04': {'by_object': False,
-          'fw': '',
-          'info_added': True,
-          'layers': 9,
-          'marks_added': 9,
-          'method': 'layer comments',
-          'retract_max': 0.0,
-          'retract_pairs': 0,
-          'retract_slicer_moves': 0,
-          'retract_status': '',
-          'retract_style': '',
-          'skipped': False,
-          'slicer': '',
-          'tagged': True,
-          'types': 26,
-          'upgraded': True,
-          'upgraded_from': 'v4',
-          'volumetric': False},
- 'pr05': {'by_object': False,
-          'fw': '',
-          'info_added': True,
-          'layers': 9,
-          'marks_added': 9,
-          'method': 'layer comments',
-          'retract_max': 0.0,
-          'retract_pairs': 0,
-          'retract_slicer_moves': 0,
-          'retract_status': '',
-          'retract_style': '',
-          'skipped': False,
-          'slicer': '',
-          'tagged': True,
-          'types': 26,
-          'upgraded': True,
-          'upgraded_from': 'v1',
-          'volumetric': False},
- 'pr06': {'by_object': False,
-          'fw': '',
-          'info_added': True,
-          'layers': 9,
-          'marks_added': 9,
-          'method': 'layer comments',
-          'retract_max': 0.0,
-          'retract_pairs': 0,
-          'retract_slicer_moves': 0,
-          'retract_status': '',
-          'retract_style': '',
-          'skipped': False,
-          'slicer': '',
-          'tagged': True,
-          'types': 26,
-          'upgraded': False,
-          'upgraded_from': 'v1',
-          'volumetric': False},
- 'pr07': {'by_object': False,
-          'info_added': False,
-          'layers': 0,
-          'marks_added': 0,
-          'method': None,
-          'retract_pairs': 0,
-          'skipped': True,
-          'tagged': False,
-          'types': 0,
-          'upgraded': False,
-          'upgraded_from': 'v1'},
- 'pr08': {'by_object': False,
-          'derived': True,
-          'fw': '',
-          'info_added': True,
-          'layers': 9,
-          'marks_added': 8,
-          'method': 'Z scan',
-          'retract_max': 0.0,
-          'retract_pairs': 0,
-          'retract_slicer_moves': 0,
-          'retract_status': '',
-          'retract_style': '',
-          'skipped': False,
-          'slicer': '',
-          'tagged': True,
-          'types': 9,
-          'upgraded': False,
-          'upgraded_from': 'v1',
-          'volumetric': False},
- 'pr09': {'by_object': False,
-          'fw': '',
-          'info_added': True,
-          'layers': 9,
-          'marks_added': 9,
-          'method': 'layer comments',
-          'retract_max': 0.0,
-          'retract_pairs': 0,
-          'retract_slicer_moves': 0,
-          'retract_status': '',
-          'retract_style': '',
-          'skipped': False,
-          'slicer': '',
-          'tagged': True,
-          'types': 26,
-          'upgraded': False,
-          'upgraded_from': 'v1',
-          'volumetric': False},
- 'pr10': {'by_object': False,
-          'fw': '',
-          'info_added': True,
-          'layers': 9,
-          'marks_added': 9,
-          'method': 'layer comments',
-          'retract_max': 0.0,
-          'retract_pairs': 0,
-          'retract_slicer_moves': 0,
-          'retract_status': '',
-          'retract_style': '',
-          'skipped': False,
-          'slicer': '',
-          'tagged': True,
-          'types': 26,
-          'upgraded': False,
-          'upgraded_from': 'v1',
-          'volumetric': False}}
+# RE-FREEZE HISTORY (R2-2026-11-26.9): the mr/pr goldens were stale - the
+# 26.6-era make_range changes (vase-mode feature-marker honesty: WALL-OUTER
+# is no longer re-derived inside a vase-style range excerpt, the body opens
+# with the SURFACE-TOP active at the cut) legitimately changed the mr
+# output, but the references were never re-frozen. PROOF (A/B, current vs
+# the 26.5 module f7c7168-parent): for mr13 the MOTION lines (G0/G1/G2/G3)
+# are byte-identical (385 == 385) - the delta is ONLY metadata (the
+# _FILE_INFO TYPES list, the ;TYPE:/APPLY_TYPE WALL-OUTER markers, the
+# R231 note lines); pr03/pr08 are byte-identical between 26.5 and current
+# (their frozen md5 was simply stale - they re-derive via Z-scan the same
+# way). pr01/pr02/pr04-pr10 stay byte-identical (process() untouched).
+# Re-frozen from the current module; r81 now 23/23 green.
+# RE-FREEZE HISTORY (R2-2026-11-26.11): the references drifted again after the
+# 26.11 stamp bump (POSTPROC_RELEASE changed -> the `; R2-GEN core ...` header
+# line length changes by +2 bytes per mr file), so the mr md5s went stale by
+# exactly 2 bytes each. This is metadata drift only, NO motion/logic change:
+# the only difference is the version stamp inside the generated header.
+# Re-frozen from the CURRENT module (26.11); r81 now 23/23 byte-identical
+# (md5 AND summaries). A stamp bump must ALWAYS be followed by a re-freeze
+# here - the goldens are version-stamp-sensitive by design.
+REF_MD5 = {
+    'mr01': 'fe10a424dee33545c6aa70adb81ca1a9',
+    'mr02': '639760efe4e42db84f3cbbd3e2c39dee',
+    'mr03': '2bd6c656b5c3b89f9dc660499eb93985',
+    'mr04': '428027dbd9cbcaf02c224b1769390682',
+    'mr05': '34cbf37fc0a98b494d8aa12a469648d9',
+    'mr06': 'faaa5628b06973b00ef8df3eb9b4f5d1',
+    'mr07': 'b9fb54b9a7c8ce06ee9faade71b70608',
+    'mr08': 'b6ee737bc879cb3122268ff013a54287',
+    'mr09': '8c7fe22b3ec16e0335fa09ba9bfd2db0',
+    'mr10': '2d32d07d6705361c74e9fc86a5d8b493',
+    'mr11': '76e1d81268439503822c2c1ec30f84f9',
+    'mr12': '5b18eb0aec59d0b11016358de05e06f8',
+    'mr13': '8aede639f677f2a138c522ef9c6f7ee8',
+    'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
+    'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
+    'pr03': 'f9f7402c190f07e7aa7470d2185fddfc',
+    'pr04': 'aa5a6f27d5a7e6576f57eeea93af63a5',
+    'pr05': 'aa5a6f27d5a7e6576f57eeea93af63a5',
+    'pr06': 'd9aacaa41daf5314ce72ae8564b34458',
+    'pr07': '17fdc789395c2d6f83efc279bb751f21',
+    'pr08': 'f9f7402c190f07e7aa7470d2185fddfc',
+    'pr09': '5e90a1d42296412a0ea53e9d6ada0157',
+    'pr10': '159ea58bb74bbf9adb377f1e733d152b',
+}
+REF_SUMMARY = {
+    'mr01': {'nl': 8, 'size': 5271},
+    'mr02': {'nl': 8, 'size': 14354},
+    'mr03': {'nl': 8, 'size': 13326},
+    'mr04': {'nl': 8, 'size': 13204},
+    'mr05': {'nl': 8, 'size': 21994},
+    'mr06': {'nl': 8, 'size': 17303},
+    'mr07': {'nl': 8, 'size': 5073},
+    'mr08': {'nl': 6, 'size': 4547},
+    'mr09': {'nl': 7, 'size': 9644},
+    'mr10': {'nl': 7, 'size': 13226},
+    'mr11': {'nl': 7, 'size': 9021},
+    'mr12': {'nl': 2, 'size': 3075},
+    'mr13': {'nl': 29, 'size': 20755},
+    'pr01': {'by_object': False, 'fw': '', 'info_added': True, 'layers': 9, 'marks_added': 9, 'method': 'layer comments', 'retract_max': 0.0, 'retract_pairs': 0, 'retract_slicer_moves': 0, 'retract_status': '', 'retract_style': '', 'skipped': False, 'slicer': '', 'tagged': True, 'types': 26, 'upgraded': False, 'upgraded_from': 'v1', 'volumetric': False},
+    'pr02': {'by_object': False, 'fw': '', 'info_added': True, 'layers': 9, 'marks_added': 9, 'method': 'layer comments', 'retract_max': 0.0, 'retract_pairs': 0, 'retract_slicer_moves': 0, 'retract_status': '', 'retract_style': '', 'skipped': False, 'slicer': '', 'tagged': True, 'types': 26, 'upgraded': False, 'upgraded_from': 'v1', 'volumetric': False},
+    'pr03': {'by_object': False, 'derived': True, 'fw': '', 'info_added': True, 'layers': 9, 'marks_added': 8, 'method': 'Z scan', 'retract_max': 0.0, 'retract_pairs': 0, 'retract_slicer_moves': 0, 'retract_status': '', 'retract_style': '', 'skipped': False, 'slicer': '', 'tagged': True, 'types': 9, 'upgraded': False, 'upgraded_from': 'v1', 'volumetric': False},
+    'pr04': {'by_object': False, 'fw': '', 'info_added': True, 'layers': 9, 'marks_added': 9, 'method': 'layer comments', 'retract_max': 0.0, 'retract_pairs': 0, 'retract_slicer_moves': 0, 'retract_status': '', 'retract_style': '', 'skipped': False, 'slicer': '', 'tagged': True, 'types': 26, 'upgraded': True, 'upgraded_from': 'v4', 'volumetric': False},
+    'pr05': {'by_object': False, 'fw': '', 'info_added': True, 'layers': 9, 'marks_added': 9, 'method': 'layer comments', 'retract_max': 0.0, 'retract_pairs': 0, 'retract_slicer_moves': 0, 'retract_status': '', 'retract_style': '', 'skipped': False, 'slicer': '', 'tagged': True, 'types': 26, 'upgraded': True, 'upgraded_from': 'v1', 'volumetric': False},
+    'pr06': {'by_object': False, 'fw': '', 'info_added': True, 'layers': 9, 'marks_added': 9, 'method': 'layer comments', 'retract_max': 0.0, 'retract_pairs': 0, 'retract_slicer_moves': 0, 'retract_status': '', 'retract_style': '', 'skipped': False, 'slicer': '', 'tagged': True, 'types': 26, 'upgraded': False, 'upgraded_from': 'v1', 'volumetric': False},
+    'pr07': {'by_object': False, 'info_added': False, 'layers': 0, 'marks_added': 0, 'method': None, 'retract_pairs': 0, 'skipped': True, 'tagged': False, 'types': 0, 'upgraded': False, 'upgraded_from': 'v1'},
+    'pr08': {'by_object': False, 'derived': True, 'fw': '', 'info_added': True, 'layers': 9, 'marks_added': 8, 'method': 'Z scan', 'retract_max': 0.0, 'retract_pairs': 0, 'retract_slicer_moves': 0, 'retract_status': '', 'retract_style': '', 'skipped': False, 'slicer': '', 'tagged': True, 'types': 9, 'upgraded': False, 'upgraded_from': 'v1', 'volumetric': False},
+    'pr09': {'by_object': False, 'fw': '', 'info_added': True, 'layers': 9, 'marks_added': 9, 'method': 'layer comments', 'retract_max': 0.0, 'retract_pairs': 0, 'retract_slicer_moves': 0, 'retract_status': '', 'retract_style': '', 'skipped': False, 'slicer': '', 'tagged': True, 'types': 26, 'upgraded': False, 'upgraded_from': 'v1', 'volumetric': False},
+    'pr10': {'by_object': False, 'fw': '', 'info_added': True, 'layers': 9, 'marks_added': 9, 'method': 'layer comments', 'retract_max': 0.0, 'retract_pairs': 0, 'retract_slicer_moves': 0, 'retract_status': '', 'retract_style': '', 'skipped': False, 'slicer': '', 'tagged': True, 'types': 26, 'upgraded': False, 'upgraded_from': 'v1', 'volumetric': False},
+}
 CASES = [
     ('mr01', dict(src='vase_m83.gcode', start=5, end=12)),
     ('mr02', dict(src='vase_m83.gcode', start=5, end=12, floor=2, brim=1)),

@@ -127,7 +127,7 @@ r141_journeys (2.342, inkl. Journey F).
 | **LCD 12864 (20×4, Menübaum)** | Voll | Alle Menü-Templates single-brace Jinja (R155-Regel, von r166 geprüft: 2.586 Sektionen / 360 Templates klipper-parse-kompatibel); Listen scrollen, 40 Browser-Slots + 24+24 Gen-files-Slots rein Menü-seitig, kein Firmware-Limit |
 | **Kleinere Text-Displays (16×2 hd44780)** | Funktional | M117/RESPOND funktionieren; Menü-Namen sind auf ~15 Zeichen getrimmt entworfen (V-Nummer vorne = immer unterscheidbar); line_length=16 nur Config |
 | **Mainsail / Fluidd (Web)** | Voll | Alle Meldungen laufen über RESPOND/NOTIFY (Konsole) + M117 (Statuszeile); Datei-Browser = Moonraker-eigene (unbegrenzt); Gen-files-Liste ist LCD-only, im Web über den Dateibrowser erreichbar |
-| **Sounds/Chirps** | Voll | `_SOUND_LIB`/`_PLAY_JOB_START` etc. laufen über den konfigurierten Output (LED/PIEZO), web-seitig als Konsole sichtbar |
+| **Sounds/Chirps** | Voll | `_SOUND_LIB`/`_PLAY_JOB_START` etc. laufen über den konfigurierten Output (PIEZO), web-seitig als Konsole sichtbar |
 | **Klipper-Updates** | Geschützt | Stale-Daemon-Sirene (R166) meldet, wenn laufender Watcher älter als die Macros auf Disk ist; r110_setup_sim prüft 10 Szenarien (install/update/check/EOF/Idempotenz) |
 
 Bewusst NICHT portabel (Projekt-Entscheidung): Menüstruktur ist an das 20×4-Layout

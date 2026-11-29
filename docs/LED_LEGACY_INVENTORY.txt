@@ -1,0 +1,278 @@
+# LED_LEGACY_INVENTORY.txt
+# Inventar aller LED-Verte im Repo (vor LED-Komplett-Entfernung, Release 26.20)
+# Format: Datei:Zeilennummer -> Zeile
+# Sortiert nach Datei. 246 LED-Verte in 13 Dateien.
+# ======================================================================
+
+# ---- macros/01_state.cfg ----
+261:# chain (STOP_LED_EFFECTS + SET_LED_EFFECT + nozzle + bedlight = 4 neopixel
+264:# descent (1ms step interval) - 'Timer too close'. _LED_QUIET stops the effect
+413:    {% if sv.leds_on|default(None) is none      %}SAVE_VARIABLE VARIABLE=leds_on VALUE=True{% endif %}
+527:    {% if sv.led_finish_time|default(None) is none %}SAVE_VARIABLE VARIABLE=led_finish_time VALUE=10{% endif %}  # s finished celebration
+626:        _NOZZLE_SET ON=1
+672:            SET_LED_STATE STATE=printing
+717:            SET_LED_STATE STATE=printing
+947:        SET_LED_STATE STATE=idle
+952:        SET_LED_STATE STATE=finished
+953:        # celebration for led_finish_time seconds, then back to idle breathing (R46)
+954:        UPDATE_DELAYED_GCODE ID=_LED_TO_IDLE DURATION={sv.led_finish_time|default(10)|float}
+990:        SET_LED_STATE STATE=alarm
+1008:            SET_LED_STATE STATE=idle
+1022:            SET_LED_STATE STATE=idle
+1034:    # R257: self-heal for the probe-quiet LED guard. _LED_QUIET ON=0 runs right
+1039:        _LED_QUIET ON=0
+
+# ---- macros/03_leds.cfg ----
+2:#  03_leds.cfg - R2-D2 style Neopixel effects (library: klipper-led_effect)
+4:#  REQUIREMENT: klipper-led_effect (julianschill) installed. The [neopixel] section
+12:#  Usage (normally done automatically by SET_LED_STATE):
+13:#     SET_LED_EFFECT EFFECT=r2_printing   -> start effect
+14:#     STOP_LED_EFFECTS                    -> all off
+19:#  led_nozzle_split=1 (SET_NOZZLE_SPLIT STATE=1). The setup LED wizard does
+23:#     2. uncomment [led_effect r2_nozzle_on_split] below
+24:#     3. SET_NOZZLE_SPLIT STATE=1  (persisted; 0 = old single-chain behaviour)
+37:#                                 SET_LED-compatible chains work the same way)
+38:#  The [led_effect] ranges above are STATIC Klipper config: setup.sh / the LCD
+41:#     NOZZLE_LED MODE=on|off|auto         -> AUTO: work light while printing
+44:#     NOZZLE_LED BRIGHT=0..1              -> live dimming
+45:#     NOZZLE_LED R=.. G=.. B=..           -> live color (0..1 per channel)
+64:# by zero' - klippy died at EVERY startup, printer dead): the led_effect
+74:[led_effect r2_boot]
+83:[led_effect r2_idle]
+92:[led_effect r2_waiting]
+101:[led_effect r2_heating]
+112:[led_effect r2_homing]
+124:[led_effect r2_leveling]
+133:[led_effect r2_pid]
+149:[led_effect r2_printing]
+159:# (menu 'Quick Macros > Nozzle LED') bypasses it via SET_LED - see NOZZLE_LED.
+160:[led_effect r2_nozzle_on]
+169:# with [neopixel nozzle_led] in printer.cfg + SET_NOZZLE_SPLIT STATE=1 ------
+170:#[led_effect r2_nozzle_on_split]
+179:[led_effect r2_paused]
+188:[led_effect r2_filament]
+197:[led_effect r2_alarm]
+206:[led_effect r2_finished]
+215:#  SET_LED_STATE - central switch: sets the matching effect + nozzle light
+218:[gcode_macro SET_LED_STATE]
+219:description: Set LED state (e.g. SET_LED_STATE STATE=printing)
+223:    # MUTED - see _LED_QUIET below. The wanted state is recorded, so the strip
+230:    # Every call used to run the full chain - STOP_LED_EFFECTS + effect
+247:    {% set has_eff = 'led_effect r2_idle' in printer %}
+248:    {% set split = (rc.led_nozzle_split|default(sv.nozzle_split|default(0))|int == 1) and 'led_effect r2_nozzle_on_split' in printer %}
+249:    # only if LEDs are on AND the led_effect library is really installed
+250:    {% if sv.leds_on|default(True) and has_eff %}
+251:        STOP_LED_EFFECTS
+252:        {% if st == 'boot' %}          SET_LED_EFFECT EFFECT=r2_boot
+253:        {% elif st == 'idle' %}        SET_LED_EFFECT EFFECT=r2_idle
+254:        {% elif st == 'waiting' %}     SET_LED_EFFECT EFFECT=r2_waiting
+255:        {% elif st == 'heating' %}     SET_LED_EFFECT EFFECT=r2_heating
+256:        {% elif st == 'homing' %}      SET_LED_EFFECT EFFECT=r2_homing
+257:        {% elif st == 'leveling' %}    SET_LED_EFFECT EFFECT=r2_leveling
+258:        {% elif st == 'pid' %}         SET_LED_EFFECT EFFECT=r2_pid
+259:        {% elif st == 'printing' %}    SET_LED_EFFECT EFFECT=r2_printing
+260:        {% elif st == 'paused' %}      SET_LED_EFFECT EFFECT=r2_paused
+261:        {% elif st == 'filament' %}    SET_LED_EFFECT EFFECT=r2_filament
+262:        {% elif st == 'alarm' %}       SET_LED_EFFECT EFFECT=r2_alarm
+263:        {% elif st == 'finished' %}    SET_LED_EFFECT EFFECT=r2_finished
+270:            _NOZZLE_SET ON=1
+272:            _NOZZLE_SET ON=0
+274:            SET_LED_EFFECT EFFECT=r2_nozzle_on{% if split %}_split{% endif %}
+276:            _NOZZLE_SET ON=0
+281:            _BEDLIGHT_SET ON=1
+283:            _BEDLIGHT_SET ON=0
+290:            {% if has_eff %}SET_LED_EFFECT EFFECT=r2_nozzle_on{% if split %}_split{% endif %} STOP=1{% endif %}
+291:            _NOZZLE_SET ON=1
+293:            _NOZZLE_SET ON=0
+295:        {% if bn > 0 %}_BEDLIGHT_SET ON=0{% endif %}
+301:# _LED_QUIET - R257 (.142m): mute the LED animation while the PROBE is moving.
+304:#  every state change here writes the strip 2-4 times in a row (STOP_LED_EFFECTS,
+305:#  SET_LED_EFFECT, nozzle, bedlight). A single G28/setup round is harmless - but
+316:[gcode_macro _LED_QUIET]
+325:            {% if sv.leds_on|default(True) and 'led_effect r2_idle' in printer %}
+326:                STOP_LED_EFFECTS
+332:            SET_LED_STATE STATE={s.last_led|default('idle')|string} FORCE=1
+337:# _NOZZLE_SET - write the manual nozzle light (LED 5): ON=1 -> your color/brightness,
+341:[gcode_macro _NOZZLE_SET]
+358:            SET_LED LED={rc.led_nozzle_section|default('nozzle_led')} RED={r|round(3)} GREEN={g|round(3)} BLUE={b|round(3)}
+360:            SET_LED LED={rc.led_nozzle_section|default('nozzle_led')} RED=0 GREEN=0 BLUE=0
+368:            SET_LED LED={lsec} INDEX={sn + bn + 1} RED={r|round(3)} GREEN={g|round(3)} BLUE={b|round(3)}
+370:            SET_LED LED={lsec} INDEX={sn + bn + 1} RED=0 GREEN=0 BLUE=0
+375:# SET_NOZZLE_SPLIT - R86.2: nozzle LEDs on their own chain (EBB42, pin PD3)?
+379:# really exist, otherwise SET_LED errors on the missing [neopixel] section.
+381:[gcode_macro SET_NOZZLE_SPLIT]
+386:        RESPOND MSG="SET_NOZZLE_SPLIT STATE=1 (own [neopixel nozzle_led] chain on the EBB) or STATE=0 (LED 5 on the main chain)"
+397:        SET_LED_STATE STATE={printer['gcode_macro _STATE'].last_led|default('idle')} FORCE=1
+401:# _BEDLIGHT_SET - write the bed work-light LEDs (steady white, R108). Own switch
+402:# + brightness (hardware profile), re-applied by SET_LED_STATE after every state
+405:[gcode_macro _BEDLIGHT_SET]
+421:        SET_LED LED={lsec} INDEX={i} RED={br|round(3)} GREEN={br|round(3)} BLUE={br|round(3)}
+425:        SET_LED LED={lsec} INDEX={i} RED=0 GREEN=0 BLUE=0
+431:# SET_BED_LIGHT - public switch (LCD System > LED Setup):
+432:#   SET_BED_LIGHT STATE=1|0 | TOGGLE=1 | BRIGHT=0..0.5
+437:[gcode_macro SET_BED_LIGHT]
+471:            _BEDLIGHT_SET ON={new_on}
+477:# SET_LED_LAYOUT - the area split (LCD System > LED Setup):
+478:#   SET_LED_LAYOUT STATUS=<n> BED=<n>   (one or both)
+480:# (rule: geometry values never exceed the machine). The animated [led_effect]
+485:[gcode_macro SET_LED_LAYOUT]
+503:            RESPOND MSG="Usage: SET_LED_LAYOUT STATUS=<n> BED=<n> (status first, bed work light after them)"
+533:# LED_INFO - the full picture (console): chain + pin from the REAL config
+536:[gcode_macro LED_INFO]
+545:    {% set split = (rc.led_nozzle_split|default(sv.nozzle_split|default(0))|int == 1) and ('led_effect r2_nozzle_on_split' in printer) %}
+556:        RESPOND MSG="  master {'on' if sv.leds_on|default(True) else 'off'} | nozzle mode {sv.nozzle_mode|default('auto')} | LCD: System > LED Setup"
+563:# NOZZLE_LED - the public switch (LCD 'Quick Macros > Nozzle LED' + Mainsail):
+564:#   NOZZLE_LED                  -> status report
+565:#   NOZZLE_LED MODE=on|off|auto -> AUTO: work light while printing (default)
+568:#   NOZZLE_LED BRIGHT=0..1      -> live dimming
+569:#   NOZZLE_LED R=.. G=.. B=..   -> live color (0..1 each channel)
+572:[gcode_macro NOZZLE_LED]
+586:        RESPOND MSG="[!] NOZZLE_LED: MODE must be ON, OFF or AUTO"
+614:        SET_LED_STATE STATE={cur} FORCE=1
+622:# _LED_TO_IDLE - after a finished print the 'finished' celebration runs for
+623:# led_finish_time seconds (default 10, Pre-Print independent: SAVE_VARIABLE
+624:# VARIABLE=led_finish_time VALUE=...), then the LEDs return to idle breathing.
+628:[delayed_gcode _LED_TO_IDLE]
+636:        SET_LED_STATE STATE=idle
+640:[gcode_macro TOGGLE_LEDS]
+643:    {% set on = not printer['save_variables'].variables.leds_on|default(True) %}
+644:    SAVE_VARIABLE VARIABLE=leds_on VALUE={on}
+645:    {% if on %}SET_LED_STATE STATE=idle FORCE=1{% else %}STOP_LED_EFFECTS{% endif %}
+651:[gcode_macro TEST_LEDS]
+658:        SET_LED_STATE STATE={st}
+661:    SET_LED_STATE STATE=idle
+677:#  The watcher pushes _LED_JOB_PROGRESS PCT=0..100 via moonraker (throttled,
+678:#  best effort) and _LED_JOB_DONE at the end - which restores the state LEDs
+682:[gcode_macro _LED_JOB_PROGRESS]
+690:    {% if sv.leds_on|default(True) and sn > 0 and pct >= 0 and pct <= 100 %}
+691:        STOP_LED_EFFECTS
+695:                SET_LED LED={lsec} INDEX={i} RED=0 GREEN=0.4 BLUE=0
+697:                SET_LED LED={lsec} INDEX={i} RED=0.04 GREEN=0.04 BLUE=0.04
+702:[gcode_macro _LED_JOB_DONE]
+709:    SET_LED_STATE STATE={back} FORCE=1
+
+# ---- macros/04_notify.cfg ----
+30:    {% if led != '' %}SET_LED_STATE STATE={led}{% endif %}
+61:    RESPOND MSG="Nozzle LED: {sv.nozzle_mode|default('auto')|string|upper} | bright {(sv.nozzle_bright|default(1.0)|float*100)|round|int}% | color ({sv.nozzle_r|default(0.9)|float|round(2)},{sv.nozzle_g|default(0.9)|float|round(2)},{sv.nozzle_b|default(0.85)|float|round(2)}) - set: NOZZLE_LED MODE=on/off/auto BRIGHT=0-1 R= G= B= (LCD: Quick Macros > Nozzle LED)"
+
+# ---- macros/07_start_confirm.cfg ----
+121:                SET_LED_STATE STATE=printing
+150:                SET_LED_STATE STATE=printing
+185:                SET_LED_STATE STATE=printing
+215:            SET_LED_STATE STATE=idle
+
+# ---- macros/08_print_start_stop.cfg ----
+49:    _LED_QUIET ON=1
+51:    _LED_QUIET ON=0
+64:        _LED_QUIET ON=0
+144:            SET_LED_STATE STATE=waiting
+789:            SET_LED_STATE STATE=idle
+1187:    SET_LED_STATE STATE=waiting
+1600:    SET_LED_STATE STATE=waiting
+2231:    SET_LED_STATE STATE=finished
+2232:    # celebration for led_finish_time seconds (default 10), then back to idle
+2234:    UPDATE_DELAYED_GCODE ID=_LED_TO_IDLE DURATION={sv.led_finish_time|default(10)|float}
+2287:    SET_LED_STATE STATE=boot
+2301:        SET_LED_STATE STATE=idle
+2362:            SET_LED_STATE STATE=homing
+2394:            SET_LED_STATE STATE=printing
+
+# ---- macros/09_pause_filament.cfg ----
+400:        SET_LED_STATE STATE=idle
+422:            SET_LED_STATE STATE=alarm
+424:            SET_LED_STATE STATE=idle
+463:            {% if 'led_effect r2_idle' in printer %}STOP_LED_EFFECTS{% endif %}
+465:            SET_LED_STATE STATE=filament
+622:            SET_LED_STATE STATE=idle
+648:        SET_LED_STATE STATE=alarm
+680:            {% if 'led_effect r2_idle' in printer %}STOP_LED_EFFECTS{% endif %}
+682:            SET_LED_STATE STATE=filament
+691:        SET_LED_STATE STATE=idle
+734:        SET_LED_STATE STATE=paused
+744:            {% if 'led_effect r2_idle' in printer %}STOP_LED_EFFECTS{% endif %}
+746:            SET_LED_STATE STATE=filament
+754:        SET_LED_STATE STATE=printing
+
+# ---- macros/11_gantry_sync.cfg ----
+127:        _LED_QUIET ON=1
+129:        _LED_QUIET ON=0
+
+# ---- macros/12_maintenance.cfg ----
+31:    SET_LED_STATE STATE=pid
+218:        _LED_QUIET ON=1
+220:        _LED_QUIET ON=0
+233:        _LED_QUIET ON=1
+235:        _LED_QUIET ON=0
+361:        _LED_QUIET ON=1
+363:        _LED_QUIET ON=0
+606:            SET_LED_STATE STATE=heating
+630:            SET_LED_STATE STATE=leveling
+925:            SET_LED_STATE STATE=heating
+937:            SET_LED_STATE STATE=leveling
+976:            SET_LED_STATE STATE=idle
+1027:        SET_LED_STATE STATE=idle
+1062:                SET_LED_STATE STATE=heating
+1086:                SET_LED_STATE STATE=alarm
+1102:            SET_LED_STATE STATE=idle
+1172:            SET_LED_STATE STATE=leveling
+1203:    SET_LED_STATE STATE=finished
+1306:    SET_LED_STATE STATE=finished
+1333:    SET_LED_STATE STATE=finished
+1343:    SET_LED_STATE STATE=idle
+1449:            SET_LED_STATE STATE=heating
+1575:            SET_LED_STATE STATE=heating
+1729:            SET_LED_STATE STATE=heating
+
+# ---- macros/13_system.cfg ----
+19:        STOP_LED_EFFECTS
+31:        STOP_LED_EFFECTS
+45:        STOP_LED_EFFECTS
+71:        STOP_LED_EFFECTS
+128:            STOP_LED_EFFECTS
+135:            STOP_LED_EFFECTS
+243:        SET_LED_STATE STATE=idle
+
+# ---- macros/14_kamp.cfg ----
+84:    _LED_QUIET ON=1
+118:    _LED_QUIET ON=0
+
+# ---- macros/15_objects.cfg ----
+56:            SET_LED_STATE STATE=alarm
+58:            SET_LED_STATE STATE={('paused' if s.mode == 'paused' else 'printing')}
+
+# ---- macros/18_colorpic.cfg ----
+14:#  SET_LED_STATE STATE=filament would restart the static r2_nozzle_on work
+39:# _COLORPIC_LED_APPLY - write the nozzle LED directly (mirrors _NOZZLE_SET's
+42:# LED only while it runs). No SET_LED when the LEDs are off (leds_on).
+44:[gcode_macro _COLORPIC_LED_APPLY]
+48:    {% if sv.leds_on|default(True) %}
+61:            SET_LED LED={rc.led_nozzle_section|default('nozzle_led')} RED={r|round(3)} GREEN={g|round(3)} BLUE={b|round(3)}
+63:            SET_LED LED={lsec} INDEX={sn + bn + 1} RED={r|round(3)} GREEN={g|round(3)} BLUE={b|round(3)}
+92:    _COLORPIC_LED_APPLY R={params.R|default(1)|float} G={params.G|default(1)|float} B={params.B|default(1)|float}
+100:# blinking LED behind; the next SET_LED_STATE re-owns the chain anyway).
+108:            _COLORPIC_LED_APPLY R={cs.pr|float} G={cs.pg|float} B={cs.pb|float}
+111:            _COLORPIC_LED_APPLY R={cs.nr|float} G={cs.ng|float} B={cs.nb|float}
+129:    _COLORPIC_LED_APPLY R={params.R|default(1)|float} G={params.G|default(1)|float} B={params.B|default(1)|float}
+
+# ---- menus/lcd_menues.cfg ----
+17227:gcode: TEST_LEDS
+17396:name: LEDs: {('ON' if printer['save_variables'].variables.leds_on|default(True) else 'OFF')}
+17397:gcode: TOGGLE_LEDS
+17456:gcode: LED_INFO
+17460:name: All LEDs: {('ON' if printer['save_variables'].variables.leds_on|default(True) else 'OFF')}
+17461:gcode: TOGGLE_LEDS
+17471:    SET_LED_LAYOUT STATUS={menu.input}
+17481:    SET_LED_LAYOUT BED={menu.input}
+17487:gcode: SET_BED_LIGHT TOGGLE=1
+17498:    SET_BED_LIGHT BRIGHT={(menu.input|float / 100)|round(2)}
+17506:    SET_NOZZLE_SPLIT STATE={0 if cur == 1 else 1}
+17519:gcode: NOZZLE_LED MODE=auto
+17524:gcode: NOZZLE_LED MODE=on
+17529:gcode: NOZZLE_LED MODE=off
+17539:    NOZZLE_LED BRIGHT={menu.input|round(2)}
+17549:    NOZZLE_LED R={menu.input|round(2)}
+17559:    NOZZLE_LED G={menu.input|round(2)}
+17569:    NOZZLE_LED B={menu.input|round(2)}
+17574:gcode: NOZZLE_LED R=1 G=1 B=1
+17579:gcode: NOZZLE_LED R=1 G=0.85 B=0.6
+

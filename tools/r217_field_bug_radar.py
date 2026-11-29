@@ -17,7 +17,7 @@ missed. This tool hunts the CLASSES, not the instances:
   C4  Pin/version drift        - tests asserting yesterday's counts
       (r140 pinned 6 armed fixes while the code had 8; macro_render
       pinned .136m while the repo was .136n).
-  C5  Runtime/perf traps       - LED reactor storms (MCU shutdown in
+  C5  Runtime/perf traps       - Output reactor storms (MCU shutdown in
       .136m), M204 storms ('Timer too close', .125).
   C6  Label drift              - a ';TYPE:' literal that _lookup_type
       does not know silently degrades to CUSTOM ('Internal sparse
@@ -216,11 +216,11 @@ ck('C4 web/menu_structure.json is a fresh export (re-exported now, '
    'fresh %s vs disk %s' % (m and m.group(1), _dsha and _dsha.group(1)))
 
 # ================= C5: runtime / perf traps =================================
-LEDS = rd('macros/03_leds.cfg')
+OUTS = rd('macros/02_sounds.cfg')
 _rates = [float(r) for r in re.findall(
-    r'(?:frame_rate|update_rate|fps)[:=]\s*([\d.]+)', LEDS, re.I)]
+    r'(?:frame_rate|update_rate|fps)[:=]\s*([\d.]+)', OUTS, re.I)]
 _hi = [r for r in _rates if r > 6.0]
-ck('C5 every LED effect runs <= 6 fps (12 fps blocked the reactor 4.1s '
+ck('C5 every output effect runs <= 6 fps (12 fps blocked the reactor 4.1s '
    '-> MCU shutdown, .136m field log)', not _hi, 'too fast: %s' % _hi)
 
 ck('C5 normalize keeps the travel-accel M204 >= 2mm rule (the M204 '

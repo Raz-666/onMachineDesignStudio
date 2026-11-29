@@ -267,7 +267,7 @@ mk_sb() {   # fresh sandbox: fake HOME + printer.cfg with all 19 includes
     sb="$(mktemp -d "${TMP}/sb.XXXXXX")"
     SBS+=("${sb}")
     mkdir -p "${sb}/home/printer_data/config"
-    for f in 01_state 02_sounds 03_leds 04_notify 05_materials 06_temp_controls \
+    for f in 01_state 02_sounds 04_notify 05_materials 06_temp_controls \
              07_start_confirm 08_print_start_stop 09_pause_filament 10_live_tuning \
              11_gantry_sync 12_maintenance 13_system 14_kamp 15_objects 16_labels \
              17_generator 18_colorpic 19_bricks; do

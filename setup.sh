@@ -14,9 +14,9 @@
 #    1. environment     Pi / user / systemd / sudo / git / network
 #    2. config location printer.cfg, the 19 include lines, [r2_postproc] bed
 #    2b. hardware        r2_hardware.cfg - the SECOND variables file (build
-#        profile +      volume, probe offsets, clean/present positions, LED
-#        LED wizard    layout). Every value asked + confirmed; survives a
-#                       variables.cfg reset. LED chains: neopixel/dotstar,
+#        profile +      volume, probe offsets, clean/present positions.
+#                       Every value asked + confirmed; survives a
+#                       variables.cfg reset.
 #                       mainboard pin or EBB CAN split chain
 #    3. Klipper stack   klipper / moonraker / mainsail services + API check
 #    4. Python          the watcher is stdlib-only -> compile + smoke check
@@ -24,7 +24,6 @@
 #                       (the unit file is templated to YOUR user + paths)
 #    6. KAMP            optional adaptive meshing & purging - detected,
 #                       offered for installation (clone + config patches)
-#    7. LED effects     klipper-led_effect (needed by 03_leds.cfg [led_effect])
 #    8. RAM + services  top RAM consumers, known-optional services (camera,
 #                       octoprint, ModemManager, ...) -> ask before disabling
 #    9. swap            usage + vm.swappiness tuning offer
@@ -51,7 +50,6 @@ CFG_DIR_DEFAULT="${HOME_DIR}/printer_data/config"
 CFG="${R2_PRINTER_CFG:-${CFG_DIR_DEFAULT}/printer.cfg}"
 MOONRAKER="http://127.0.0.1:7125"
 KAMP_REPO_URL="https://github.com/kyleisah/Klipper-Adaptive-Meshing-Purging.git"
-LED_REPO_URL="https://github.com/julianschill/klipper-led_effect.git"
 TS="$(date +%Y%m%d-%H%M%S)"
 CHECK_ONLY=0
 [ "${1:-}" = "--check" ] && CHECK_ONLY=1
@@ -163,7 +161,7 @@ fi
 # =====================================================================================
 echo
 echo "--- 1) environment ---------------------------------------------------------------"
-command -v git >/dev/null 2>&1 && ok "git available" || warn "git missing (needed for KAMP / LED effects installation)"
+command -v git >/dev/null 2>&1 && ok "git available" || warn "git missing (needed for KAMP installation)"
 if curl -s -f -m 5 -o /dev/null https://github.com 2>/dev/null; then
     ok "internet reachable"
     NET=1
@@ -198,7 +196,7 @@ if [ -n "${CFG_DIR}" ]; then
     # 19_bricks (R121) were never added here, so a missing include for
     # them went undetected although INSTALL.md and _CHECK_INSTALL
     # (the boot selftest) demand them
-    for f in 01_state 02_sounds 03_leds 04_notify 05_materials 06_temp_controls \
+    for f in 01_state 02_sounds 04_notify 05_materials 06_temp_controls \
              07_start_confirm 08_print_start_stop 09_pause_filament 10_live_tuning \
              11_gantry_sync 12_maintenance 13_system 14_kamp 15_objects 16_labels \
              17_generator 18_colorpic 19_bricks; do
@@ -217,10 +215,10 @@ if [ -n "${CFG_DIR}" ]; then
 
     # ---- R2 hardware profile (R108): the SECOND variables file --------------
     # r2_hardware.cfg holds the printer-specific values (bed limits, probe
-    # offsets, clean/present positions, LED layout). It is INCLUDED from
+    # offsets, clean/present positions). It is INCLUDED from
     # printer.cfg and survives deleting variables.cfg - resetting the normal
     # settings file can never lose machine compatibility. LCD-editable
-    # hardware values (LED areas) persist into it too (R2_PERSIST).
+    # hardware values persist into it too (R2_PERSIST).
     if [ "${R2_LIB_LOADED}" = "1" ]; then
         if grep -qE '^\[r2_postproc\]' "${CFG}"; then
             warn "LEGACY [r2_postproc] section found - Klipper CANNOT BOOT with it"
@@ -260,17 +258,15 @@ R2PY_RAW
         if [ -f "$(r2_hwfile)" ]; then
             ok "hardware profile present: $(r2_hwfile) (survives variables.cfg resets)"
             r2_ensure_include
-            r2_apply_led_layout
-            r2_ask "Open the hardware + LED wizard anyway (check / change values)?" n
+            r2_ask "Open the hardware wizard anyway (check / change values)?" n
         else
             info "no r2_hardware.cfg yet - the wizard asks every printer-specific value"
-            info "   (build volume, probe offsets, clean/present positions, LED layout)."
+            info "   (build volume, probe offsets, clean/present positions)."
             info "   On the Ender-3 reference the defaults are fine - Enter-through takes them."
-            r2_ask "Run the hardware + LED wizard now?" n
+            r2_ask "Run the hardware wizard now?" n
         fi
         if [ "${R2_YN}" = "y" ]; then
             r2_hw_wizard
-            r2_led_wizard
         fi
     else
         info "wizard library not loaded - hardware profile not offered (see step 0)"
@@ -539,320 +535,3 @@ if [ "${KAMP_OK}" -eq 0 ]; then
 fi
 
 # =====================================================================================
-#  7) LED effects (klipper-led_effect - needed by 03_leds.cfg)
-# =====================================================================================
-echo
-echo "--- 7) LED effects (klipper-led_effect) -------------------------------------------"
-KLIPPER_DIR="${R2_KLIPPER_DIR:-${HOME_DIR}/klipper}"
-LED_OK=0
-if [ -e "${KLIPPER_DIR}/klippy/extras/led_effect.py" ]; then
-    ok "led_effect module linked into klipper"
-    LED_OK=1
-elif [ -d "${HOME_DIR}/klipper-led_effect" ]; then
-    warn "klipper-led_effect repo present but module not linked (run its installer)"
-else
-    warn "klipper-led_effect NOT installed - the [led_effect] sections in 03_leds.cfg"
-    info "     would make Klipper refuse to boot. Install it OR comment the sections out."
-fi
-if [ "${LED_OK}" -eq 0 ]; then
-    if [ "${NET}" -eq 1 ] && command -v git >/dev/null 2>&1; then
-        ask_yn "Install klipper-led_effect now? (its installer RESTARTS klipper)" n
-        if [ "${ASK_ANSWER}" = "y" ]; then
-            (
-                cd "${HOME_DIR}" \
-                && git clone --quiet "${LED_REPO_URL}" \
-                && cd klipper-led_effect \
-                && ./install-led_effect.sh
-            ) && fix "klipper-led_effect installed (klipper restarted by its installer)" \
-              || warn "led_effect installation failed - manual: INSTALL.md / KIAUH"
-            if [ -f "${MOONRAKER_CONF}" ] && ! grep -q 'update_manager led_effect' "${MOONRAKER_CONF}"; then
-                ask_yn "Add the moonraker update-manager entry for led_effect?" n
-                if [ "${ASK_ANSWER}" = "y" ]; then
-                    if [ "${R2_LIB_LOADED}" = "1" ]; then
-                        r2_change_block "${MOONRAKER_CONF}" "led_effect update-manager entry" \
-"[update_manager led_effect]
-type: git_repo
-path: ${HOME_DIR}/klipper-led_effect
-origin: ${LED_REPO_URL}
-is_system_service: False"
-                    else
-                        backup_file "${MOONRAKER_CONF}" >/dev/null
-                        printf '\n[update_manager led_effect]\ntype: git_repo\npath: %s/klipper-led_effect\norigin: %s\nis_system_service: False\n' \
-                            "${HOME_DIR}" "${LED_REPO_URL}" >> "${MOONRAKER_CONF}"
-                        fix "moonraker.conf: led_effect update-manager entry added"
-                    fi
-                fi
-            fi
-        fi
-    else
-        info "offline or no git - manual install: cd ~ && git clone ${LED_REPO_URL}"
-        info "     cd klipper-led_effect && ./install-led_effect.sh"
-    fi
-fi
-# R284: re-verify after the install attempt (or the decline) - the section
-# must not close on the stale 'NOT installed' warn when the install actually
-# linked the module, nor on a 'fix' line when the clone died.
-if [ "${LED_OK}" -eq 0 ]; then
-    if [ -e "${KLIPPER_DIR}/klippy/extras/led_effect.py" ]; then
-        fix "led_effect re-check: module now linked into klipper"
-    else
-        warn "led_effect still missing after this run's step"
-        R284_RECHECK="${R284_RECHECK} led_effect"
-    fi
-fi
-if [ -n "${CFG_DIR}" ]; then
-    if grep -q '^\[neopixel' "${CFG}"; then
-        ok "[neopixel] section(s) in printer.cfg (LED hardware present)"
-    else
-        info "no [neopixel] in printer.cfg - if LEDs live in another included file, ignore this"
-    fi
-fi
-
-# =====================================================================================
-#  8) RAM + optional services
-# =====================================================================================
-echo
-echo "--- 8) RAM & services --------------------------------------------------------------"
-if command -v free >/dev/null 2>&1; then
-    free -h | sed 's/^/     /'
-    SWAP_USED="$(awk '/^Swap:/ {print $3}' /proc/meminfo 2>/dev/null)"
-    [ -z "${SWAP_USED}" ] && SWAP_USED="$(awk '/^Swap:/ {print $3}' <(free -b 2>/dev/null))"
-    info "swap in use is NOT an error - the kernel parks idle pages there. It only"
-    info "matters if the printer STUTTERS under load. Freeing RAM = disabling what"
-    info "you do not use (below) - that is the honest lever, not fighting the swap."
-fi
-if [ "${HAVE_SYSTEMD}" -eq 1 ]; then
-    echo
-    info "top services by RAM:"
-    _ram_list="$(systemctl list-units --type=service --state=running --no-legend --no-pager 2>/dev/null \
-      | awk '{print $1}' \
-      | while read -r s; do
-            m="$(systemctl show "$s" -p MemoryCurrent --value 2>/dev/null)"
-            case "$m" in ''|'[not set]'|'0') continue ;; esac
-            echo "$m $s"
-        done | sort -rn | head -12 \
-      | while read -r b s; do printf '%9s  %s\n' "$(hsize "$b")" "$s"; done)"
-    if [ -n "${_ram_list}" ]; then
-        echo "${_ram_list}" | sed 's/^/     /'
-    else
-        info "   service memory accounting is off on this OS (normal on Raspberry Pi OS)"
-        info "   -> HOST_CHECK on the LCD/console shows the per-process RAM instead (ps-based)"
-    fi
-    echo
-    info "known-optional services on a print server (nothing is touched without your OK):"
-    # R104.1: iterate an ARRAY, never 'echo | while read' - the old pipe loop fed
-    # the confirmation read from the CANDIDATE LIST itself, so the prompts
-    # answered themselves and every second candidate was silently skipped
-    # (field log .81: ModemManager + triggerhappy 'skipped without a keypress')
-    #           unit                what it is                                    why optional
-    _CANDS=(
-        "ModemManager|mobile-broadband modem manager|no LTE modem on a printer"
-        "crowsnest|webcam stack (Mainsail camera)|only if you never use the camera"
-        "webcamd|webcam stream (older setups)|only if you never use the camera"
-        "octoprint|OctoPrint server|you are using Mainsail instead"
-        "octoeverywhere|OctoEverywhere cloud access|only if you do not use it"
-        "sonar|webcam presence stats (dw-sonar)|only with a camera you still use"
-        "go2rtc|camera streaming helper|only with a camera you still use"
-        "KlipperScreen|touchscreen UI|only without a touchscreen"
-        "cups|paper printing system|not needed on a 3D printer"
-        "triggerhappy|GPIO hotkey daemon|rarely used"
-        "moonraker-obico|Obico cloud monitoring|only if you do not use Obico"
-        "bluetooth|bluetooth daemon|no BT devices on a print server"
-        "hciuart|bluetooth UART helper|same"
-    )
-    # R149 (.110 field request): anything ELSE running that smells like a
-    # second print-server stack (an Elegoo/OctoPrint companion box, a second
-    # klipper instance...) gets REPORTED even when it is not on the list -
-    # every unknown unit matching these patterns is shown with its RAM.
-    _EXTRA="$(systemctl list-units --type=service --state=running --no-legend --no-pager 2>/dev/null \
-      | awk '{print $1}' | grep -Ei 'elegoo|octoprint|obico|simplyprint|spaghetti|astroprint' \
-      | grep -vxF "$(printf '%s\n' "${_CANDS[@]}" | cut -d'|' -f1)" || true)"
-    for _unit in ${_EXTRA}; do
-        MEM="$(systemctl show "${_unit}" -p MemoryCurrent --value 2>/dev/null)"
-        _mem_txt=""
-        case "${MEM}" in ''|'[not set]') ;; *) _mem_txt=" ($(hsize "${MEM}"))" ;; esac
-        echo
-        warn "ALSO running: ${_unit}${_mem_txt} - not on the known list (looks like a second print-server stack)"
-        info "      same options as below apply: leave it, or stop + disable it yourself:"
-        info "      sudo systemctl disable --now ${_unit}"
-    done
-    for _cand in "${_CANDS[@]}"; do
-        IFS='|' read -r unit what why <<< "${_cand}"
-        if svc_active "${unit}"; then
-            MEM="$(systemctl show "${unit}" -p MemoryCurrent --value 2>/dev/null)"
-            _mem_txt=""
-            case "${MEM}" in ''|'[not set]') ;; *) _mem_txt=" ($(hsize "${MEM}"))" ;; esac
-            echo
-            warn "${unit} is RUNNING${_mem_txt} - ${what} (${why})"
-            if [ "${CHECK_ONLY}" -eq 1 ]; then
-                echo "[i] (check mode) would offer to disable ${unit}"
-            else
-                printf '     disable it now? [y/N]: '
-                # read from the TERMINAL (/dev/tty), never from a pipe: this
-                # loop must not steal stdin - that was the skip bug. The
-                # 2>/dev/null comes FIRST so a missing tty fails silently.
-                _ans=""
-                if ! read -r _ans 2>/dev/null < /dev/tty; then
-                    _ans=""
-                    echo
-                fi
-                case "$(printf '%s' "${_ans}" | tr '[:upper:]' '[:lower:]')" in
-                    y|yes|j|ja)
-                        if ${SUDO} systemctl disable --now "${unit}" 2>/dev/null; then
-                            echo "[fix]  ${unit} disabled + stopped"
-                        else
-                            echo "[!]    could not disable ${unit} (sudo?) - manual:"
-                            echo "       sudo systemctl disable --now ${unit}"
-                        fi
-                        # R149 (.110 field request): removal instructions per
-                        # service - deliberately GUIDED, never automatic: an
-                        # uninstall must be a conscious act, the disable above
-                        # already frees the RAM.
-                        case "${unit}" in
-                            octoprint)
-                                echo "       want it GONE? that is a manual act:"
-                                echo "         systemctl disable --now octoprint"
-                                echo "         rm /etc/systemd/system/octoprint.service"
-                                echo "         rm -rf ~/oprint ~/.octoprint   (your OctoPrint data!)"
-                                echo "         sudo systemctl daemon-reload"
-                                ;;
-                            crowsnest|sonar|octoeverywhere|moonraker-obico|go2rtc)
-                                echo "       want it GONE? its installer ships the remover:"
-                                echo "         ~/crowsnest/tools/install -u   (crowsnest)"
-                                echo "         or: rm -rf <its folder> + remove its service file,"
-                                echo "             then: sudo systemctl daemon-reload"
-                                ;;
-                        esac
-                        ;;
-                esac
-            fi
-        fi
-    done
-    echo
-    info "never touched by this script: klipper, moonraker, mainsail, r2-postproc,"
-    info "wpa_supplicant, ssh, swap itself."
-else
-    info "no systemd - RAM overview via processes:"
-    ps aux --sort=-rss 2>/dev/null | head -8 | awk '{printf "     %6.0f MiB  %s\n", $6/1024, $11}'
-fi
-
-# =====================================================================================
-#  9) swap behaviour
-# =====================================================================================
-echo
-echo "--- 9) swap tuning -----------------------------------------------------------------"
-# ---- 9a) zram: compressed swap IN RAM (.110 field request) --------------------------
-# The .109 field data: 254MB of swap IN USE on the SD card - every page klippy
-# needs back comes from slow SD I/O, the 'Timer too close' amplifier. zram
-# keeps a compressed copy in RAM: ~3x effective, no SD wear, no I/O latency.
-if swapon --show 2>/dev/null | grep -q '^/dev/zram'; then
-    _zram_txt="$(swapon --show 2>/dev/null | awk '$1 ~ /^\/dev\/zram/ {printf "%s %s prio %s\n", $1, $3, $4}' | head -1)"
-    fix "zram already active (${_zram_txt}) - compressed RAM swap is doing its job"
-else
-    info "zram = compressed swap inside RAM (~3x effective, no SD card wear, no"
-    info "read-back latency). On a 512MB Pi Zero 2 W this is the single best"
-    info "upgrade against 'Timer too close' shutdowns under memory pressure."
-    info "needs: internet + sudo (package: zram-tools, ~100KB). undo anytime:"
-    info "   sudo apt-get purge zram-tools"
-    if [ "${CHECK_ONLY}" -eq 1 ]; then
-        echo "[i] (check mode) would offer to install zram-tools + configure 50% RAM, zstd, prio 100"
-    else
-        ask_yn "Install zram (zram-tools) now?" n
-        if [ "${ASK_ANSWER}" = "y" ]; then
-            if ${SUDO} apt-get update -qq 2>/dev/null && ${SUDO} apt-get install -y -qq zram-tools >/dev/null 2>&1; then
-                printf '# R2 print server - set by setup.sh %s\nALGO=zstd\nPERCENT=50\nPRIORITY=100\n' "${TS}" \
-                    | ${SUDO} tee /etc/default/zramswap >/dev/null
-                ${SUDO} systemctl restart zramswap 2>/dev/null || ${SUDO} systemctl restart zramswap.service 2>/dev/null
-                if swapon --show 2>/dev/null | grep -q '^/dev/zram'; then
-                    fix "zram active: $(swapon --show 2>/dev/null | awk '$1 ~ /^\/dev\/zram/ {printf "%s (%s, prio %s)", $1, $3, $4; exit}') - the SD swap is now the overflow, not the workhorse"
-                    # the SD swap (dphys-swapfile) stays as the safety net, but it
-                    # should not carry the load: offer to shrink it to 200MB -
-                    # CONFIG ONLY, applies at the next reboot (a live swapoff on a
-                    # box with swap in use can wedge it)
-                    if [ -f /etc/dphys-swapfile ] && grep -qE '^CONF_SWAPSIZE=(7[5-9][0-9]|[1-9][0-9]{3,})' /etc/dphys-swapfile 2>/dev/null; then
-                        info "your SD swap is large (>=750MB) - with zram taking the load, 200MB"
-                        info "is plenty as overflow. Config-only change, applies at the NEXT REBOOT."
-                        ask_yn "Shrink the SD swap to 200MB (edit /etc/dphys-swapfile)?" n
-                        if [ "${ASK_ANSWER}" = "y" ]; then
-                            ${SUDO} sed -i 's/^CONF_SWAPSIZE=.*/CONF_SWAPSIZE=200/' /etc/dphys-swapfile \
-                                && fix "SD swap will be 200MB after the next reboot (was: $(grep '^CONF_SWAPSIZE' /etc/dphys-swapfile | cut -d= -f2)MB in the old line)"
-                        fi
-                    fi
-                else
-                    warn "zram-tools installed but zram0 did not come up - check:"
-                    warn "   systemctl status zramswap; cat /etc/default/zramswap"
-                    R284_RECHECK="${R284_RECHECK} zram"
-                fi
-            else
-                warn "apt install failed (offline? repo?) - manual:"
-                warn "   sudo apt-get install zram-tools"
-                warn "   echo -e 'ALGO=zstd\nPERCENT=50\nPRIORITY=100' | sudo tee /etc/default/zramswap"
-                warn "   sudo systemctl restart zramswap"
-                R284_RECHECK="${R284_RECHECK} zram"
-            fi
-        fi
-    fi
-fi
-echo
-SWAPPINESS="$(cat /proc/sys/vm/swappiness 2>/dev/null || echo '?')"
-info "vm.swappiness = ${SWAPPINESS} (default 60 - the kernel swaps out READ-ONLY pages early)"
-if [ "${SWAPPINESS}" != "?" ] && [ "${SWAPPINESS}" -gt 10 ] 2>/dev/null; then
-    info "print servers prefer 10: keep active printing data in RAM, only truly"
-    info "idle pages go to swap. This does NOT disable swap - it just stops the"
-    info "kernel from swapping things it will need again soon."
-    ask_yn "Set vm.swappiness=10 persistently (/etc/sysctl.d/99-r2-printserver.conf)?" n
-    if [ "${ASK_ANSWER}" = "y" ]; then
-        if [ -n "${SUDO}" ] || [ "$(id -u)" -eq 0 ]; then
-            printf '# R2 print server - set by setup.sh %s\nvm.swappiness = 10\n' "${TS}" \
-                | ${SUDO} tee /etc/sysctl.d/99-r2-printserver.conf >/dev/null \
-                && ${SUDO} sysctl --system >/dev/null 2>&1 \
-                && fix "vm.swappiness=10 persistent (was ${SWAPPINESS})"
-        else
-            info "no sudo - manual:"
-            info "   echo 'vm.swappiness = 10' | sudo tee /etc/sysctl.d/99-r2-printserver.conf"
-            info "   sudo sysctl --system"
-        fi
-    fi
-fi
-
-# =====================================================================================
-#  10) summary
-# =====================================================================================
-echo
-echo "== summary ========================================================================"
-[ -n "${RESULT_OK}" ]   && printf 'OK / healthy:%b\n' "${RESULT_OK}"
-[ -n "${RESULT_FIX}" ]  && printf 'Fixed just now:%b\n' "${RESULT_FIX}"
-[ -n "${RESULT_WARN}" ] && printf 'Needs your attention (state at start - see what was fixed just now):\n%b\n' "${RESULT_WARN}"
-if [ "${R2_LIB_LOADED}" = "1" ] && [ -f "${R2_MODE_FILE}" ]; then
-    echo
-    echo "[i] manual changes collected in: ${R2_MODE_FILE}"
-    echo "    (mode 3 = the SAFEST way: your files were not touched at all -"
-    echo "     copy the noted lines to the marked places by hand)"
-fi
-
-# ---- R284: the retry path - never end silently on a missing component ------
-# A component installed (or attempted) this run was verified right at its
-# section; whatever is STILL incomplete is named here, and one keypress
-# re-runs the whole wizard so the user sees it turn green instead of
-# wondering whether the install worked at all.
-if [ -n "${R284_RECHECK}" ]; then
-    echo
-    echo "== component re-run ============================================================="
-    echo "[!] still incomplete after this run:${R284_RECHECK}"
-    echo "    The package works without them - the sections above explain what"
-    echo "    each one adds. Installed something by hand just now or fixed the"
-    echo "    network? Re-run the checks and watch them turn green:"
-    if [ "${CHECK_ONLY}" -eq 1 ]; then
-        echo "    (check mode) would offer: bash ${DIR}/setup.sh"
-    else
-        ask_yn "Re-run setup.sh now to re-verify?" n
-        if [ "${ASK_ANSWER}" = "y" ]; then
-            echo "[i] re-running: bash ${DIR}/setup.sh $*"
-            exec bash "${DIR}/setup.sh" "$@"
-        fi
-        echo "[i] later:  bash ${DIR}/setup.sh"
-    fi
-fi
-echo
-echo "package version: $(sed -n "s/^[[:space:]]*variable_version: *'\(R2-[0-9-]*\.[0-9]*\)'.*/\1/p" "${DIR}/macros/01_state.cfg" 2>/dev/null | head -1)"
-echo "== setup done - happy printing! =="

@@ -441,7 +441,9 @@ class MenuRegistryTests(unittest.TestCase):
         self.assertEqual(registry['range']['params']['range_floor']['max'], 10)
         # Dynamische Menue-Grenze (total_layers): keine statische Pruefung.
         start = registry['range']['params']['range_start']
-        self.assertEqual(start['min'], 2)
+        # R286 + 26.25 Range-Error-Fix: Range-Start ab Schicht 1 (input_min: 1)
+        # - der Regression (input_min: 2 durch Commit 442e17d) widerrufen.
+        self.assertEqual(start['min'], 1)
         self.assertNotIn('max', start)
         self.assertIn('note', start)
 
@@ -694,7 +696,9 @@ class TestR285JobList(unittest.TestCase):
 
     def test_params_from_vars_snapshots_the_lcd_state(self):
         p = toolchain.params_from_vars('scale', self.RV)
-        self.assertEqual(p, {'x': 110, 'y': 120, 'top_x': 0, 'top_y': 0})
+        self.assertEqual(p, {'x': 110, 'y': 120, 'top_x': 0, 'top_y': 0,
+                            'mid_x': 0, 'mid_y': 0, 'mid_pos': 50,
+                            'mid_curve': 'bezier'})
         p = toolchain.params_from_vars('texture', self.RV)
         self.assertEqual(p['pattern'], 'CROCHET')
         self.assertEqual(p['depth_mm'], 0.4)

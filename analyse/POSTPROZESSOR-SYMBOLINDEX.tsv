@@ -452,7 +452,7 @@ Funktion	_pid_cmdline207	21989	22000	R207 (.136f field log): a rival watcher's c
 Funktion	_watch_duplicate_sweep	22003	22075	R133i (field log .101): the STARTUP takeover alone is not enough.
 Funktion	_moonraker_gcode	22078	22098	Send a g-code script to Klipper via moonraker's local HTTP API (best
 Funktion	_job_led	22112	22125	R240: push the job progress bar to the LEDs (throttled, best effort).
-Funktion	_job_led_done	22128	22134	R240: a watcher job ended - restore the state LEDs (best effort).
+Funktion	_job_state_done	22128	22134	R240: a watcher job ended - restore the state (best effort).
 Funktion	_moonraker_json	22137	22153	R170: GET (body None) or POST a moonraker API endpoint, return the
 Funktion	_parse_label_cfgs	22156	22176	R170: parse the LCD queue's per-job snapshots
 Funktion	_label_job_kwargs	22179	22234	R170: the label job's make_labels kwargs from save_variables - ONE

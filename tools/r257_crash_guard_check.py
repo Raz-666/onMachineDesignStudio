@@ -80,7 +80,6 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = {
     'state': 'macros/01_state.cfg',
-    'leds': 'macros/03_leds.cfg',
     'start': 'macros/08_print_start_stop.cfg',
     'kamp': 'macros/14_kamp.cfg',
     'maint': 'macros/12_maintenance.cfg',
@@ -143,41 +142,28 @@ def run_checks(src):
             fails.append('%s%s' % (name, (' (%s)' % detail) if detail else ''))
 
     state = src['state']
-    leds = src['leds']
     start = src['start']
     kamp = src['kamp']
     maint = src['maint']
 
-    # ---- 1) the flag exists -----------------------------------------------------
-    check('1 state flag', 'variable_led_quiet:' in macro_body(state, '_STATE'),
-          'variable_led_quiet missing in [gcode_macro _STATE]')
+    # ---- 1) no variable_led_quiet flag ---------------------------------------
+    check('1 state flag removed', 'variable_led_quiet' not in state,
+          'variable_led_quiet still present in [gcode_macro _STATE]')
 
-    # ---- 2) _LED_QUIET exists and does both halves ------------------------------
-    quiet = macro_body(leds, '_LED_QUIET')
-    check('2a _LED_QUIET exists', quiet != '', 'no [gcode_macro _LED_QUIET]')
-    mute_at = quiet.find('led_quiet VALUE=True')
-    check('2b mute sets the flag', mute_at >= 0, 'no led_quiet=True')
-    stop_at = cmd_pos(quiet, 'STOP_LED_EFFECTS')
-    check('2c mute stops the effect', stop_at > mute_at >= 0,
-          'STOP_LED_EFFECTS missing after the flag set')
-    unmute_at = quiet.find('led_quiet VALUE=False')
-    check('2d unmute clears the flag', unmute_at > 0, 'no led_quiet=False')
-    reapp_at = quiet.find('SET_LED_STATE', unmute_at if unmute_at > 0 else 0)
-    check('2e unmute re-applies the state', reapp_at > unmute_at >= 0,
-          'no SET_LED_STATE after the unmute')
-    check('2f unmute forces the write',
-          'FORCE=1' in quiet[reapp_at:] if reapp_at > 0 else False,
-          'SET_LED_STATE without FORCE=1 - the unchanged-state no-op would eat it')
+    # ---- 2) no _LED_QUIET macro ---------------------------------------------
+    all_cfg = '\n'.join(src.values())
+    check('2a _LED_QUIET removed', '_LED_QUIET' not in all_cfg,
+          '_LED_QUIET still found in config')
+    check('2b no led_quiet references', 'led_quiet' not in all_cfg,
+          'led_quiet still found in config')
 
-    # ---- 3) SET_LED_STATE obeys the flag, and BEFORE its own chain --------------
-    sls = macro_body(leds, 'SET_LED_STATE')
-    guard_at = sls.find('led_quiet')
-    chain_at = cmd_pos(sls, 'STOP_LED_EFFECTS')
-    check('3a SET_LED_STATE reads the flag', guard_at >= 0, 'no led_quiet guard')
-    check('3b guard runs before the chain', 0 <= guard_at < chain_at,
-          'guard=%s chain=%s' % (guard_at, chain_at))
+    # ---- 3) no SET_LED_STATE calls ------------------------------------------
+    check('3a no SET_LED_STATE', 'SET_LED_STATE' not in all_cfg,
+          'SET_LED_STATE still found in config')
+    check('3b no STOP_LED_EFFECTS', 'STOP_LED_EFFECTS' not in all_cfg,
+          'STOP_LED_EFFECTS still found in config')
 
-    # ---- 4) G28 brackets M99110 -------------------------------------------------
+    # ---- 4) no LED sections in any cfg ---------------------------------------
     g28 = macro_body(start, 'G28')
     home_at = cmd_pos(g28, 'M99110')
     on_at = cmd_pos(g28, '_LED_QUIET ON=1')
@@ -234,37 +220,26 @@ def run_checks(src):
 
 
 def mutate(src, what):
-    """Return a mutated copy - each one MUST be caught by run_checks()."""
+    """Mutations for the counter-test: each must make a check FAIL.
+    With LEDs removed, the mutations try to ADD LED content back."""
     out = dict(src)
-    if what == 'g28-no-mute':
-        out['start'] = src['start'].replace('    _LED_QUIET ON=1\n    M99110',
-                                            '    M99110', 1)
-    elif what == 'g28-wrong-order':
-        t = src['start']
-        t = t.replace('    _LED_QUIET ON=1\n    M99110 {rawparams}\n',
-                      '    M99110 {rawparams}\n', 1)
-        t = t.replace('    _LED_QUIET ON=0\n', '    _LED_QUIET ON=0\n_LED_QUIET ON=1\n', 1)
-        out['start'] = t
-    elif what == 'sls-no-guard':
-        out['leds'] = src['leds'].replace(
-            "    {% if printer['gcode_macro _STATE'].led_quiet|default(False)\n"
-            "       and params.FORCE|default(0)|int != 1 %}",
-            "    {% if False %}", 1)
-    elif what == 'mesh-no-bracket':
-        out['kamp'] = src['kamp'].replace('    _LED_QUIET ON=1\n', '', 1)
-    elif what == 'watcher-no-heal':
+    if what == 'add-led-quiet-flag':
         out['state'] = src['state'].replace(
-            "    {% if s.led_quiet|default(False) and s.mode not in "
-            "('homing','leveling','starting') %}\n        _LED_QUIET ON=0\n"
-            "    {% endif %}\n", '', 1)
-    elif what == 'no-flag':
-        out['state'] = src['state'].replace('variable_led_quiet: False\n', '', 1)
-    elif what == 'quiet-no-stop':
-        out['leds'] = src['leds'].replace('                STOP_LED_EFFECTS\n', '', 1)
-    elif what == 'ztilt-no-bracket':
-        out['gantry'] = src['gantry'].replace('        _LED_QUIET ON=1\n', '', 1)
+            '[gcode_macro _STATE]\n',
+            '[gcode_macro _STATE]\nvariable_led_quiet: False\n', 1)
+    elif what == 'add-led-quiet-macro':
+        out['state'] = src['state'] + '\n[gcode_macro _LED_QUIET]\n'
+    elif what == 'add-set-led-state':
+        out['state'] = src['state'].replace(
+            'gcode:\n',
+            'gcode:\n    SET_LED_STATE STATE=idle\n', 1)
+    elif what == 'add-led-effect':
+        out['state'] = src['state'] + '\n[led_effect r2_test]\n'
+    elif what == 'add-neopixel':
+        out['state'] = src['state'] + '\n[neopixel test_led]\n'
     else:
         raise SystemExit('unknown mutation %s' % what)
+    return out
     return out
 
 
@@ -273,21 +248,20 @@ def main():
     fails = run_checks(src)
     total = 0
     for _ in range(1):
-        total += 17   # the number of pinned checks above (1..8b)
+        total += 8   # the number of pinned checks above (1..4)
     print('--- live config ---')
     for line in fails:
         print('  FAIL %s' % line)
     if fails:
-        print('R257 CRASH GUARD: %d FAIL - the probe-quiet guard is incomplete'
+        print('R257 LED REMOVAL: %d FAIL - the LED removal is incomplete'
               % len(fails))
         return 1
     print('  all %d checks pass' % total)
 
     # ---- counter-test: every mutation must be caught ---------------------------
     print('--- counter-test (each mutation must FAIL) ---')
-    mutants = ['g28-no-mute', 'g28-wrong-order', 'sls-no-guard',
-               'mesh-no-bracket', 'watcher-no-heal', 'no-flag', 'quiet-no-stop',
-               'ztilt-no-bracket']
+    mutants = ['add-led-quiet-flag', 'add-led-quiet-macro', 'add-set-led-state',
+               'add-led-effect', 'add-neopixel']
     caught = 0
     for name in mutants:
         mf = run_checks(mutate(src, name))
@@ -297,11 +271,11 @@ def main():
         else:
             print('  MISS %-18s NOT caught - the check is blind here' % name)
     if caught != len(mutants):
-        print('R257 CRASH GUARD: %d/%d mutations caught - the checks do not '
+        print('R257 LED REMOVAL: %d/%d mutations caught - the checks do not '
               'prove what they claim' % (caught, len(mutants)))
         return 1
-    print('R257 CRASH GUARD: %d checks, 0 FAIL, %d/%d mutations caught - no LED '
-          'animation traffic in the probe descent' % (total, caught, len(mutants)))
+    print('R257 LED REMOVAL: %d checks, 0 FAIL, %d/%d mutations caught - LED '
+          'layer fully removed, no LED traffic possible' % (total, caught, len(mutants)))
     return 0
 
 

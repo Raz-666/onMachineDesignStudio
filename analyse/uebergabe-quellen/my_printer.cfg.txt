@@ -56,7 +56,6 @@ enable_force_move: True
 
 [include klipper-e3-r2d2/macros/01_state.cfg]
 [include klipper-e3-r2d2/macros/02_sounds.cfg]
-[include klipper-e3-r2d2/macros/03_leds.cfg]
 [include klipper-e3-r2d2/macros/04_notify.cfg]
 [include klipper-e3-r2d2/macros/05_materials.cfg]
 [include klipper-e3-r2d2/macros/06_temp_controls.cfg]
@@ -495,16 +494,11 @@ menu_timeout: 600          # Sekunden Inaktivität bis Menü verlassen
 
 
 # -------------------------------------------------------------------------------------
-# NEOPIXEL – 5 LEDs: Index 1-4 = Rahmen, Index 5 = Düsen-LED (Beleuchtung des Drucks)
 # Am Neopixel-Port des SKR Mini E3 V3.0 (5V!). Max. Helligkeit wird in den Effekten
 # auf 50% begrenzt (Werte <= 0.5), um das Board zu schonen – bitte auch bei eigenen
 # Effekten beibehalten!
 # -------------------------------------------------------------------------------------
 
-[neopixel printer_leds]
-pin: PA8                    # Neopixel-Port des Boards
-chain_count: 5              # 4x Rahmen + 1x Duese (Reihenfolge = Verkabelung, ANPASSEN)
-color_order: GRB            # ANPASSEN: je nach Streifen GRB oder RGB (letzte = Duesen-LED)
 
 
 
@@ -553,9 +547,9 @@ heating_gain: 1
 # Filament runout sensor - the name "filament_sensor" is used by the macros!
 #   runout_gcode = filament empty -> R2 alarm + gentle pause at the NEXT LAYER
 #                  boundary (direct drive: enough filament left to finish the layer)
-#   insert_gcode = filament inserted -> R2 confirmation + LED
+#   insert_gcode = filament inserted -> R2 confirmation
 # pause_on_runout MUST stay False - the macros do EVERYTHING themselves
-# (alarm, planned pause, filament mode with purge on resume, LEDs, sounds).
+# (alarm, planned pause, filament mode with purge on resume, sounds).
 # -------------------------------------------------------------------------------------
 
 [filament_switch_sensor filament_sensor]   # Schalter-Teil: Filament-ENDE

@@ -125,12 +125,12 @@ Das ist eine Aussage über Projektumfang und Architektur, kein belegter Branchen
 Die Maschine ist durch Klipper-Hostreaktor, MCU-Kommunikation, Speicher, SD-Karte und verfügbare Druckzeit begrenzt. Potenzielle Hotspots sind:
 
 - **Umfangreiche Klipper-Menüs und Jinja:** `menus/lcd_menues.cfg` ist groß und enthält viele dynamische Menüeinträge. Das Inventardokument hebt hervor, dass Klipper die dynamischen Menütexte im Reaktor rendert. Menü-/Statusaufrufe können daher zur Last beitragen.
-- **Featuregrenzen und Befehlsfrequenz:** `APPLY_TYPE`, Layer-Marker, Statusmeldungen, Lüfter-/PA-/Beschleunigungswechsel und LED-Aktualisierungen erzeugen Arbeit bzw. Kommunikation. Häufige Wechsel oder sehr kleinteilige G-Code-Segmente können das verstärken.
+- **Featuregrenzen und Befehlsfrequenz:** `APPLY_TYPE`, Layer-Marker, Statusmeldungen, Lüfter-/PA-/Beschleunigungswechsel und Status-Aktualisierungen erzeugen Arbeit bzw. Kommunikation. Häufige Wechsel oder sehr kleinteilige G-Code-Segmente können das verstärken.
 - **Datei- und Geometrieanalyse:** G-Code-Streaming ist auf Speicherverbrauch hin getestet, aber Geometrie-Rasterung, Bildverarbeitung, STL-Export, große Dateien und umfangreiche Audits kosten CPU, RAM und I/O.
 - **Generatorjobs:** Lithophanes, ColorPic, String Art und kitbasierte Rasterung können auf einem Pi Zero 2 deutlich länger dauern als kleine Label- oder Verbinderjobs. Job-Queue, Hintergrundverarbeitung, RAM-Gates und `nice` mindern Risiken, beseitigen sie nicht.
 - **Datei-Watcher und viele Dateien:** Große G-Code-Verzeichnisse, Metadaten-/Symlinkverwaltung, Re-Scans und Archivwachstum können I/O und Laufzeit erhöhen.
 - **Live-Webabfragen:** Das Web-LCD fragt Statusdaten ab. Caches, Objektfilterung und „quiet windows“ reduzieren laut Implementierung die Abfragen, aber mehrere Clients, Logs oder ungünstiges Timing können weiter Hostlast erzeugen.
-- **LEDs und Sondieren/Homing:** LED-Ausgaben teilen sich je nach Hardware den Kommunikationspfad mit Druckbewegungen. Die Projektdateien dokumentieren deshalb LED-Ruhe während Homing/Probephasen und weitere Schutzmaßnahmen gegen „Timer too close“.
+- **Sondieren/Homing:** Ausgaben teilen sich je nach Hardware den Kommunikationspfad mit Druckbewegungen. Die Projektdateien dokumentieren deshalb Ruhephasen während Homing/Probe und weitere Schutzmaßnahmen gegen „Timer too close“.
 - **Persistente Schreibvorgänge:** Häufiges Schreiben großer Zustände auf SD-Karte kann den Host blockieren bzw. die Karte belasten. Das Projekt verschiebt große, neu erzeugbare Listen in RAM und spiegelt Hot-Path-Werte in `_STATE`; persistente Änderungen bleiben trotzdem I/O.
 - **Zusammenfassung:** Für einen Raspberry Pi mit knappen Ressourcen sollte man Generatoren und große Audits nicht während zeitkritischer Druckphasen ausführen, Objektverarbeitung und optionale Dienste bewusst konfigurieren und reale Drucke mit Host-/Klipperlogs beobachten.
 
@@ -147,11 +147,11 @@ Die Maschine ist durch Klipper-Hostreaktor, MCU-Kommunikation, Speicher, SD-Kart
 
 - **Bettbereich:** Für andere Drucker muss der echte nutzbare Bereich in der Hardwarekonfiguration (`_R2_CONFIG`/`r2_hardware.cfg`) korrekt gesetzt werden. Achsgrenzen und nutzbare Bettfläche sind nicht immer identisch.
 - **Probe:** Probe-Offsets, erreichbare Fläche, Parken und Prime-Linie müssen zur realen Hardware passen. Beim ersten Druck beaufsichtigen.
-- **LEDs/Sounds:** LED-Effekte benötigen `klipper-led_effect` sowie passende `[neopixel]`/`[dotstar]`-Konfiguration; Sound erfordert passenden Beeper. Fehlt optionale Hardware, können diese Funktionen ausfallen oder müssen deaktiviert werden.
+- **Sounds:** Sound-Funktionen erfordern einen passenden Beeper. Fehlt optionale Hardware, können diese Funktionen ausfallen oder müssen deaktiviert werden.
 - **Runout/Filament:** Filamentsensor und exakte Abschnittsnamen der Konfiguration sind erforderlich. Ohne Sensor gibt es keine automatische Runout-Erkennung.
 - **Live-Retraktion:** Benötigt Klipper-Firmware-Retraktion und eine passende Slicer-/G-Codekonfiguration. Ohne diese ist die Live-Wirkung eingeschränkt.
 - **Gantry-Sync:** `SYNC_GANTRY` ist für den dokumentierten parallel verdrahteten Dual-Z-Aufbau; unabhängige Z-Motoren sollten die passende Klipper-Nivellierung wie Z-Tilt/QGL verwenden.
-- **Optionale Drucker-/Host-Features:** Input Shaper braucht Messhardware für Messungen; LCD-/Web-LCD und LED-Persistenz können optionale Komponenten oder Erweiterungen benötigen.
+- **Optionale Drucker-/Host-Features:** Input Shaper braucht Messhardware für Messungen; LCD-/Web-LCD kann optionale Komponenten oder Erweiterungen benötigen.
 - **G-Code-Interpretation:** Die Konvertierung ist parser- und dialectabhängig. Fehlerhafte, ungewöhnliche oder proprietäre G-Code-Makros sowie nicht erkannte Bewegungsmodi können Analyse und Transformation begrenzen.
 
 ## Grenzen und verantwortungsvolle Nutzung

@@ -2,7 +2,6 @@ id	definition	initial_duration_roh	textreferenzen_anzahl	textreferenzen
 _INIT_AFTER_BOOT	macros/01_state.cfg:606	5	0	
 _WATCHDOG	macros/01_state.cfg:635	30	1	macros/01_state.cfg:643
 _STATE_WATCHER	macros/01_state.cfg:655	8	2	macros/01_state.cfg:644; macros/01_state.cfg:1038
-_LED_TO_IDLE	macros/03_leds.cfg:628		2	macros/01_state.cfg:951; macros/08_print_start_stop.cfg:2228
 _START_CONFIRM_WAITER	macros/07_start_confirm.cfg:85		6	macros/07_start_confirm.cfg:98; macros/07_start_confirm.cfg:159; macros/07_start_confirm.cfg:245; macros/08_print_start_stop.cfg:145; macros/08_print_start_stop.cfg:1191; macros/08_print_start_stop.cfg:1606
 _HOMING_GUARD_OFF	macros/08_print_start_stop.cfg:57		1	macros/08_print_start_stop.cfg:44
 _LEGACY_HOME2	macros/08_print_start_stop.cfg:1105		1	macros/08_print_start_stop.cfg:1103

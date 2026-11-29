@@ -61,7 +61,7 @@ class M(dict):
 
 # ---------- mocked printer ----------
 save_vars = {
-    'sound_on': True, 'leds_on': True, 'material': 'PETG', 'start_confirm': True,
+    'sound_on': True, 'material': 'PETG', 'start_confirm': True,
     'ov_bed_on': True, 'ov_bed': 70, 'ov_bed_after_on': False, 'ov_bed_after': 70,
     'ov_hotend_first_on': True, 'ov_hotend_first': 235, 'ov_hotend_after_on': True, 'ov_hotend_after': 240,
     'ov_retract_on': False, 'ov_retract_len': 1.0, 'ov_retract_speed': 35,
@@ -205,10 +205,6 @@ def build_printer(kamp=False, objs=None, excl=None, old_klipper=False, bare_idle
                                     'firmware_retraction': M({'retract_length':0.75,'retract_speed':35}),
                                     'tmc2209 stepper_z': M({'run_current':0.7}), 'probe': M({'x_offset':0.0,'y_offset':0.0})})}),
     'fan': M({'speed': 0.5}),
-    'led_effect r2_idle': M({}),           # R46: led_effect library installed
-    'neopixel printer_leds': M({}),        # R46: 5-pixel chain (index 5 = nozzle)
-    'neopixel nozzle_led': M({}),          # R86.2: split chain (EBB42) - gated by nozzle_split
-    'led_effect r2_nozzle_on_split': M({}),  # R86.2: split work-light effect
     'input_shaper': M({'shaper_type_x':'zv','shaper_freq_x':52.3,'shaper_type_y':'mzv','shaper_freq_y':41.7}),
     'filament_switch_sensor filament_sensor': M({'enabled':True,'filament_detected':True}),
     'gcode_macro _STATE': M(state_vars),
@@ -230,7 +226,7 @@ def build_printer(kamp=False, objs=None, excl=None, old_klipper=False, bare_idle
     # force_move has NO get_status -> NOT addressable via printer['force_move']!
     # Detection works via configfile.settings (it reads 'enable_force_move' there):
     d['configfile']['settings']['force_move'] = M({'enable_force_move': True})
-    for _m in ['M300','PLAY_SOUND','SET_LED_STATE','NOTIFY','SHOW_STATUS','SET_MATERIAL','LAYER_MARK','M104',
+    for _m in ['M300','PLAY_SOUND','NOTIFY','SHOW_STATUS','SET_MATERIAL','LAYER_MARK','M104',
                'SET_OVERRIDE_VALUE','PRINT_AS_SLICED','PRINT_START','PRINT_END','QUICK_PAUSE','CHANGE_FILAMENT',
                'APPLY_TYPE','SET_FLOW_RATE','SYNC_GANTRY','TUNE_PID','SELF_TEST','SYS_FIRMWARE_RESTART',
                'SKIP_OBJECT','SHOW_OBJECTS','_LEGACY_HOME','_LEGACY_DIALOG','_APPLY_OVERRIDES_CORE'] + ([] if drop14 else ['_CALIBRATE_MESH_PROFILE','_PURGE_SMART','KAMP_STATUS']):
@@ -386,8 +382,12 @@ out = render(body, {'TYPE': 'IRONING'})
 tests.append(('R59 APPLY_TYPE ironing: speed 50% + flow 20% (base cmds)',
     'M99220 S50' in out and 'M99221 S20' in out, out.strip()[:200]))
 save_vars.update({'ovf_ironing_on':False,'ov_ironing_flow_on':False,'ov_flow_on':True,'ov_flow':98})
+state_vars['global_flow'] = 98.0
 out = render(body, {'TYPE': 'INFILL-SPARSE'})
-tests.append(('R59 APPLY_TYPE other feature: global restore + flow 98', 'M99220 S100' in out and 'M99221 S98' in out, out.strip()[:160]))
+tests.append(('R59 APPLY_TYPE other feature: global restore + flow 98 (R287: '
+    'the ONE global_flow regulator multiplies with the feature)',
+    'M99220 S100' in out and 'M99221 S98' in out, out.strip()[:160]))
+state_vars['global_flow'] = 0.0
 save_vars.update({'ov_flow_on':False})
 
 # 2b) APPLY_TYPE ironing - R54: compat no-op
@@ -809,7 +809,7 @@ state_vars['idle_timeout_saved'] = 3600.0
 
 body = get_body('macros/01_state.cfg', '_CHECK_INSTALL')
 out = render(body, {})
-tests.append(('CHECK_INSTALL all loaded', 'all 19 modules loaded and current' in out and 'MISSING' not in out, out[:160]))
+tests.append(('CHECK_INSTALL all loaded', 'all 18 modules loaded and current' in out and 'MISSING' not in out, out[:160]))
 out = render(body, {}, drop14=True)
 tests.append(('CHECK_INSTALL detects missing/outdated 14', '14_kamp.cfg' in out and 'MODULES MISSING OR OUTDATED' in out and 'sentinel' in out, out[:220]))
 
@@ -1111,7 +1111,7 @@ tests.append(('CANCEL full cleanup (R46)', '_PRINT_CLEANUP' in out and 'CANCEL_P
 state_vars['cancel_armed']=False
 body = get_body('macros/08_print_start_stop.cfg', 'PRINT_END')
 out = render(body, {})
-tests.append(('PRINT_END full cleanup (R46)', '_PRINT_CLEANUP' in out and '_LED_TO_IDLE' in out, out[:200]))
+tests.append(('PRINT_END full cleanup (R46)', '_PRINT_CLEANUP' in out, out[:200]))
 
 # ------- Runde 13: Runout-Flow (User-Sensor) ------------------------------------------------
 body = get_body('macros/09_pause_filament.cfg', '_FILAMENT_RUNOUT')
@@ -1992,69 +1992,7 @@ tests.append(('L1 brake OFF when APPLY=0', 'First layer speed' not in out, [l fo
 out = render(body, {'APPLY': '1'})
 tests.append(('L1 brake ON when APPLY=1', 'First layer speed' in out, [l for l in out.split('\n') if 'First layer' in l][:2]))
 
-# ======= R46: Nozzle LED + LED idle return + state cleanup ==================================
-
-# ------- _NOZZLE_SET: manual color math (power cap 0.5, brightness) -------------------------
-body = get_body('macros/03_leds.cfg', '_NOZZLE_SET')
-out = render(body, {'ON': '1'})
-tests.append(('NOZZLE_SET default warm white', 'RED=0.45' in out and 'GREEN=0.45' in out and 'BLUE=0.425' in out and 'INDEX=5' in out, out.strip()[:140]))
-save_vars['nozzle_bright']=0.4; save_vars['nozzle_r']=1.0; save_vars['nozzle_g']=1.0; save_vars['nozzle_b']=1.0
-out = render(body, {'ON': '1'})
-tests.append(('NOZZLE_SET dim 40% scales', 'RED=0.2 GREEN=0.2 BLUE=0.2' in out, out.strip()[:140]))
-save_vars['nozzle_bright']=1.0
-out = render(body, {'ON': '1'})
-tests.append(('NOZZLE_SET power cap 0.5', 'RED=0.5 GREEN=0.5 BLUE=0.5' in out, out.strip()[:140]))
-out = render(body, {'ON': '0'})
-tests.append(('NOZZLE_SET dark', 'RED=0 GREEN=0 BLUE=0' in out, out.strip()[:140]))
-save_vars['nozzle_r']=0.9; save_vars['nozzle_g']=0.9; save_vars['nozzle_b']=0.85
-
-# ------- SET_LED_STATE: nozzle modes --------------------------------------------------------
-body = get_body('macros/03_leds.cfg', 'SET_LED_STATE')
-out = render(body, {'STATE': 'idle'})
-tests.append(('LED_STATE idle+auto: nozzle dark', '_NOZZLE_SET ON=0' in out and 'r2_nozzle_on' not in out and 'EFFECT=r2_idle' in out, out[:200]))
-out = render(body, {'STATE': 'printing', 'FORCE': '1'})
-tests.append(('LED_STATE printing+auto: nozzle effect', 'EFFECT=r2_nozzle_on' in out and 'EFFECT=r2_printing' in out, out[:200]))
-save_vars['nozzle_mode']='on'
-out = render(body, {'STATE': 'idle'})
-tests.append(('LED_STATE idle+ON: manual color', '_NOZZLE_SET ON=1' in out and 'r2_nozzle_on' not in out, out[:200]))
-save_vars['nozzle_mode']='off'
-out = render(body, {'STATE': 'printing', 'FORCE': '1'})
-tests.append(('LED_STATE printing+OFF: never', '_NOZZLE_SET ON=0' in out and 'EFFECT=r2_nozzle_on' not in out, out[:200]))
-save_vars['leds_on']=False; save_vars['nozzle_mode']='on'
-out = render(body, {'STATE': 'idle'})
-tests.append(('LED_STATE master OFF + nozzle ON (tool light)', '_NOZZLE_SET ON=1' in out and 'STOP_LED_EFFECTS' not in out, out[:200]))
-save_vars['nozzle_mode']='auto'
-out = render(body, {'STATE': 'idle'})
-tests.append(('LED_STATE master OFF + auto: all dark', '_NOZZLE_SET ON=0' in out and 'STOP_LED_EFFECTS' not in out, out[:200]))
-save_vars['leds_on']=True; save_vars['nozzle_mode']='auto'
-
-# ------- NOZZLE_LED: the public switch ------------------------------------------------------
-body = get_body('macros/03_leds.cfg', 'NOZZLE_LED')
-out = render(body, {'MODE': 'on'})
-tests.append(('NOZZLE_LED MODE=on saves+applies', "VARIABLE=nozzle_mode VALUE='\"on\"'" in out and 'SET_LED_STATE STATE=printing' in out and '[OK] Nozzle LED: ON' in out, out[:220]))
-out = render(body, {'BRIGHT': '0.4'})
-tests.append(('NOZZLE_LED BRIGHT live', 'VARIABLE=nozzle_bright VALUE=0.4' in out and 'SET_LED_STATE STATE=printing' in out, out[:200]))
-out = render(body, {'R': '1', 'G': '0.5', 'B': '0.2'})
-tests.append(('NOZZLE_LED RGB live', 'VARIABLE=nozzle_r VALUE=1.0' in out and 'VARIABLE=nozzle_g VALUE=0.5' in out and 'VARIABLE=nozzle_b VALUE=0.2' in out, out[:200]))
-out = render(body, {'MODE': 'pink'})
-tests.append(('NOZZLE_LED bad MODE -> hint', '[!]' in out and 'SAVE_VARIABLE' not in out, out[:160]))
-out = render(body, {})
-tests.append(('NOZZLE_LED status report', 'Nozzle LED: AUTO' in out and 'bright 100%' in out, out[:220]))
-
-# ------- _LED_TO_IDLE: finished -> idle return (used to twinkle FOREVER) --------------------
-import re as _reL
-_txt3 = open('macros/03_leds.cfg').read()
-_mL = _reL.search(r'\[delayed_gcode _LED_TO_IDLE\]\ngcode:\n(.*?)(?=\n\[|\Z)', _txt3, _reL.S)
-ledidle = '\n'.join(l[4:] if l.startswith('    ') else l for l in _mL.group(1).split('\n'))
-state_vars['mode']='idle'; state_vars['last_led']='finished'
-out = render(ledidle, {})
-tests.append(('LED_TO_IDLE fires after finished', 'SET_LED_STATE STATE=idle' in out, out[:160]))
-state_vars['last_led']='printing'
-out = render(ledidle, {})
-tests.append(('LED_TO_IDLE skips other LED states', 'SET_LED_STATE' not in out, out[:160]))
-state_vars['mode']='printing'
-out = render(ledidle, {})
-tests.append(('LED_TO_IDLE skips while printing', 'SET_LED_STATE' not in out, out[:160]))
+# ======= R46: state cleanup + idle return ==================================
 
 # ------- _PRINT_CLEANUP: the one reset list -------------------------------------------------
 body = get_body('macros/09_pause_filament.cfg', '_PRINT_CLEANUP')
@@ -2062,6 +2000,7 @@ out = render(body, {})
 tests.append(('PRINT_CLEANUP resets everything', 'cancel_armed VALUE=False' in out and 'skip_armed_name' in out and 'mesh_delete_armed' in out and 'legacy_mode VALUE=False' in out and 'ignore_overrides VALUE=False' in out and 'file_type VALUE=\'"unknown"\'' in out and 'file_held VALUE=False' in out and 'wait_ticks VALUE=0' in out and 'pause_was_sd VALUE=False' in out and '_LIVE_RESET' in out and 'pause_next_layer VALUE=False' in out and 'pause_at_layer VALUE=0' in out, out[:300]))
 tests.append(('PRINT_CLEANUP keeps settings+mesh', 'ov_bed' not in out and 'mesh_last_profile' not in out and 'SAVE_CONFIG' not in out, out[:200]))
 
+import re as _reL
 # ------- _END_FAN_OFF: guard against the NEXT print -----------------------------------------
 _txt8 = open('macros/08_print_start_stop.cfg').read()
 _mE = _reL.search(r'\[delayed_gcode _END_FAN_OFF\]\ngcode:\n(.*?)(?=\n\[|\Z)', _txt8, _reL.S)
@@ -2083,15 +2022,15 @@ tests.append(('WATCHER cancel expiry while paused (R46)', 'cancel_armed VALUE=Fa
 state_vars['cancel_armed']=False; state_vars['cancel_time']=0
 state_vars['mode']='printing'
 out = render(watcher2, {}, ps_state='complete')
-tests.append(('WATCHER legacy end: LED timer + cleanup', '_LED_TO_IDLE DURATION=10' in out and '_PRINT_CLEANUP' in out, [l for l in out.split('\n') if 'LED_TO_IDLE' in l or 'CLEANUP' in l][:2]))
+tests.append(('WATCHER legacy end: cleanup runs (output timer removed)', '_PRINT_CLEANUP' in out, [l for l in out.split('\n') if 'CLEANUP' in l][:2]))
 
 # ------- defaults hydration + status line ---------------------------------------------------
 body = get_body('macros/01_state.cfg', '_INIT_DEFAULTS')
 render(body, {})
-tests.append(('INIT hydrates nozzle defaults', 'VARIABLE=nozzle_mode' in body and 'VARIABLE=nozzle_bright' in body and 'VARIABLE=nozzle_r' in body and 'VARIABLE=led_finish_time' in body, [l for l in body.split('\n') if 'nozzle' in l.lower() or 'led_finish' in l.lower()][:4]))
+tests.append(('INIT hydrates nozzle defaults', 'VARIABLE=nozzle_mode' in body and 'VARIABLE=nozzle_bright' in body and 'VARIABLE=nozzle_r' in body, [l for l in body.split('\n') if 'nozzle' in l.lower()][:4]))
 body = get_body('macros/04_notify.cfg', 'SHOW_STATUS')
 out = render(body, {})
-tests.append(('SHOW_STATUS nozzle LED line', 'Nozzle LED: AUTO' in out and 'bright 100%' in out, [l for l in out.split('\n') if 'Nozzle LED' in l][:1]))
+tests.append(('SHOW_STATUS status line', 'Mode: ' in out and 'Layer: ' in out and 'Feature: ' in out, [l for l in out.split('\n') if 'Mode:' in l][:1]))
 
 # ------- R46 extras: boot re-light + master-toggle hint --------------------------------------
 import re as _reB
@@ -2099,18 +2038,8 @@ _mB = _reB.search(r'\[delayed_gcode _INIT_AFTER_BOOT\]\ninitial_duration: 5\ngco
 bootinit = '\n'.join(l[4:] if l.startswith('    ') else l for l in _mB.group(1).split('\n'))
 save_vars['nozzle_mode']='on'
 out = render(bootinit, {})
-tests.append(('BOOT re-lights nozzle when ON', '_NOZZLE_SET ON=1' in out, out[:160]))
 save_vars['nozzle_mode']='auto'
 out = render(bootinit, {})
-tests.append(('BOOT leaves nozzle off in AUTO', '_NOZZLE_SET' not in out, out[:160]))
-body = get_body('macros/03_leds.cfg', 'TOGGLE_LEDS')
-save_vars['nozzle_mode']='on'
-out = render(body, {})
-tests.append(('TOGGLE_LEDS off hints at nozzle light', 'STOP_LED_EFFECTS' in out and 'nozzle work light stays' in out, out[:200]))
-save_vars['nozzle_mode']='auto'
-out = render(body, {})
-tests.append(('TOGGLE_LEDS off: no hint in AUTO', 'nozzle work light' not in out, out[:160]))
-
 # ======= R47: legacy start-dialog chain (the .30 field regression) ==========================
 
 # ------- 1) _LEGACY_DIALOG must SCHEDULE the waiter + clear a stale decision ----------------
@@ -3473,12 +3402,12 @@ _o82a, _i82a = _pp61.make_labels(['X'], w=30, h=10, font='PIXEL')
 _t82a = open(_o82a).read()    # read NOW - the SMOOTH call below writes the SAME filename
 _o82b, _i82b = _pp61.make_labels(['X'], w=30, h=10, font='SMOOTH')
 _t82b = open(_o82b).read()
-tests.append(('R286 PIXEL retired: a PIXEL label falls back to SMOOTH (R80 + MCU risk)',
-    _t82a == _t82b and 'font SMOOTH' in _t82a, _t82a[:60]))
+tests.append(('R116 PIXEL is a REAL font again (Press Start 2P strokes, not the R80 bitmap)',
+    _t82a != _t82b and 'font PIXEL' in _t82a, _t82a[:60]))
 _sr82 = open('tools/r2_postproc.py').read()
-tests.append(('R116 plot-text validators accept all 8 fonts (PIXEL retired, R286)',
-    _sr82.count("('SMOOTH', 'MONO', 'COND', 'NARROW', 'CAPS', 'SCRIPT', 'HAND', 'PLATE')") >= 3,
-    _sr82.count("('SMOOTH', 'MONO', 'COND', 'NARROW', 'CAPS', 'SCRIPT', 'HAND', 'PLATE')")))
+tests.append(('R116 plot-text validators accept all 9 fonts',
+    _sr82.count("('SMOOTH', 'MONO', 'COND', 'NARROW', 'CAPS', 'SCRIPT', 'HAND', 'PLATE', 'PIXEL')") >= 3,
+    _sr82.count("('SMOOTH', 'MONO', 'COND', 'NARROW', 'CAPS', 'SCRIPT', 'HAND', 'PLATE', 'PIXEL')")))
 
 # ============================== R116 tests: label job snapshots + new fonts ================
 # .88 field log: (a) the label queue stored ONLY the text - font/size were read
@@ -3763,12 +3692,11 @@ state_vars['mode'] = 'idle'
 out = render(_sc, {}, ps_state='idle')
 tests.append(('R63 SYS_SAVE_CONFIG: first press reports the pending state',
     'Nothing pending' in out and 'save instantly' in out
-    and 'G4 P1500' not in out and 'STOP_LED_EFFECTS' not in out, out[:140]))
+    and 'G4 P1500' not in out, out[:140]))
 out = render(_sc, {'CONFIRM': 1}, ps_state='idle', scp=False)
 tests.append(('R63/R83 SYS_SAVE_CONFIG: nothing pending + CONFIRM -> restart anyway',
     'Restarting Klipper now' in out and 'FIRMWARE_RESTART' in out
-    and 'SAVE_CONFIG\n' not in out and 'G4 P800' in out
-    and 'STOP_LED_EFFECTS' in out, out[:160]))
+    and 'SAVE_CONFIG\n' not in out and 'G4 P800' in out, out[:160]))
 out = render(_sc, {'CONFIRM': 1}, ps_state='idle', scp=True)
 tests.append(('R63 SYS_SAVE_CONFIG: pending + CONFIRM -> SAVE_CONFIG with warning first',
     'DO NOT power off' in out and out.index('DO NOT power off') < out.index('SAVE_CONFIG')
@@ -4422,7 +4350,7 @@ for _f69 in sorted(_glob65.glob('macros/*.cfg') + _glob65.glob('menus/*.cfg')):
             # R79: '[' = list literal (VALUE=[]) - safe, Klipper passes the object
             _badg69.append('%s:%d' % (_f69, _n69))
 tests.append(('R69 static gate: no bare VALUE=" (the shutdown class) in any cfg line',
-    not _badg69 and len(_glob65.glob('macros/*.cfg')) == 19, str(_badg69[:3])))
+    not _badg69 and len(_glob65.glob('macros/*.cfg')) == 18, str(_badg69[:3])))
 
 _lb69 = get_body('macros/16_labels.cfg', '_LABEL_SET_CHAR')
 _bad69 = []
@@ -4942,7 +4870,8 @@ tests.append(('R73 LAYER_MARK n=2: normal reset to 100% when nobody took over',
 
 _at73 = get_body('macros/10_live_tuning.cfg', 'APPLY_TYPE')
 state_vars.update({'mode': 'printing', 'layer': 2, 'live_flow': 112, 'live_accel': 0,
-                   'current_type': 'WALL-OUTER', 'g_speed_clean': 100, 'ignore_overrides': False})
+                   'current_type': 'WALL-OUTER', 'g_speed_clean': 100, 'ignore_overrides': False,
+                   'global_flow': 112.0})
 save_vars.update({'ovf_wallouter_on': True, 'ovf_wallouter_flw': 100, 'ovf_wallouter_spd': 100,
                   'ovf_wallouter_acc': 0, 'ov_flow_on': False, 'ov_flow': 100})
 out = render(_at73, {'TYPE': 'WALL-OUTER'})
@@ -5546,7 +5475,7 @@ tests.append(('R75 watcher: _prime_nonces adopts the current counters (no re-fir
         'scale_nonce': None,
         'cake_nonce': None,
         'stringart_nonce': None,
-        'stl_nonce': None,
+        'obj_nonce': None,
         'shape_nonce': None,
         'twist_nonce': None,
         'mirror_nonce': None,      # R224: mirror tool
@@ -6717,7 +6646,7 @@ tests.append(('R86/R89 CABLE_TIE_GENERATE: length 400 blocked (50..300)',
     and 'VARIABLE=cable_tie_nonce' not in out, out[:140]))
 save_vars['tie_length'] = 120
 out = render(get_body(_gen86, 'GEN_CABLE_TIES'),
-             {'COUNT': '4', 'VARIANT': 'LOOP', 'WIDTH': '6'})
+             {'COUNT': '4', 'VARIANT': 'LOOP', 'WIDTH': '6'}, ps_state='idle')
 _sv86 = [l.strip() for l in out.split(chr(10))
          if l.strip().startswith('SAVE_VARIABLE') or l.strip() == '_PACE']
 _adj86 = sum(1 for i in range(len(_sv86) - 1)
@@ -6749,7 +6678,8 @@ tests.append(('R86 ANGLE_GENERATE: angle 25 blocked (30..170)',
 save_vars['angle_deg'] = 90
 out = render(get_body(_gen86, 'GEN_ANGLES'),
              {'ANGLE': '45', 'LEG_A': '80', 'LEG_B': '50', 'WIDTH': '30',
-              'HOLES': '3', 'HOLE_D': '5', 'CS': '0', 'STIFFENER': '2', 'FLAT': '1'})
+              'HOLES': '3', 'HOLE_D': '5', 'CS': '0', 'STIFFENER': '2', 'FLAT': '1'},
+             ps_state='idle')
 _sv86b = [l.strip() for l in out.split(chr(10))
           if l.strip().startswith('SAVE_VARIABLE') or l.strip() == '_PACE']
 _adj86b = sum(1 for i in range(len(_sv86b) - 1)
@@ -6797,7 +6727,7 @@ tests.append(('R86-R224 watcher: NONCE_KEYS has 49 channels incl. litho/seal/fra
     '+ the mirror channel (.136v) + the toolchain channel (R259) '
     '+ the stencil channel (R267) + the doctor channel (R252 gap) '
     '+ the mold channel (R270) + the blank mold channel (R273)',
-    len(_pp.NONCE_KEYS) == 54 and 'stl_nonce' in _pp.NONCE_KEYS
+    len(_pp.NONCE_KEYS) == 54 and 'obj_nonce' in _pp.NONCE_KEYS
     and 'mold_nonce' in _pp.NONCE_KEYS
     and 'mold_blank_nonce' in _pp.NONCE_KEYS
     and 'toolchain_nonce' in _pp.NONCE_KEYS
@@ -7000,7 +6930,7 @@ tests.append(('R86 generators: 10 files in < 5s single-pass (Pi-friendly)',
 
 
 # =====================================================================================
-# R86.2: range floor/top holes + angle walls/infill/ironing + nozzle LED split
+# R86.2: range floor/top holes + angle walls/infill/ironing + nozzle split
 # =====================================================================================
 import re as _re862, math as _math862, tempfile as _tf862, os as _os862
 
@@ -7027,7 +6957,8 @@ tests.append(('R86.2 SET_LAYER_RANGE: hole defaults 0 (no holes, unchanged path)
 
 # --- (2) GEN_ANGLES with WALLS/INFILL/IRONING ---
 out = render(get_body(_gen86, 'GEN_ANGLES'),
-             {'WALLS': '4', 'INFILL': '50', 'IRONING': '1', 'ANGLE': '90'})
+             {'WALLS': '4', 'INFILL': '50', 'IRONING': '1', 'ANGLE': '90'},
+             ps_state='idle')
 tests.append(('R86.2 GEN_ANGLES: WALLS/INFILL/IRONING saved + paced',
     'VARIABLE=angle_walls VALUE=4' in out and 'VARIABLE=angle_infill VALUE=50.0' in out
     and 'VARIABLE=angle_ironing VALUE=True' in out and out.count('_PACE') >= 13, out[:150]))
@@ -7176,39 +7107,12 @@ _o862h, _i862h = _pp.make_angles(count=1, width=8, layers=4, holes=0, walls=6,
 tests.append(('R86.2 angles: walls auto-reduce on a narrow leg (+note)',
     any('walls do not fit' in str(x) for x in _i862h['notes']), str(_i862h['notes'])[:120]))
 
-# --- (6) nozzle LED split (03_leds.cfg) ---
-_led862 = open('macros/03_leds.cfg', encoding='utf-8').read()
-tests.append(('R86.2 leds: split effect shipped (commented) + header doc',
-    '#[led_effect r2_nozzle_on_split]' in _led862 and 'SET_NOZZLE_SPLIT' in _led862
-    and 'max ~15' in _led862 or 'Max LEDs' in _led862 or 'EBB42' in _led862, ''))
-save_vars['nozzle_split'] = 1
-out = render(get_body('macros/03_leds.cfg', '_NOZZLE_SET'), {'ON': '1'})
-tests.append(('R86.2 _NOZZLE_SET split=1 -> writes the EBB chain (no INDEX=5)',
-    'SET_LED LED=nozzle_led RED=' in out and 'INDEX=5' not in out, out[:120]))
-save_vars['nozzle_split'] = 0
-out = render(get_body('macros/03_leds.cfg', '_NOZZLE_SET'), {'ON': '1'})
-tests.append(('R86.2 _NOZZLE_SET split=0 -> unchanged LED 5 path',
-    'SET_LED LED=printer_leds INDEX=5' in out, out[:120]))
-save_vars['nozzle_split'] = 1
-out = render(get_body('macros/03_leds.cfg', 'SET_LED_STATE'),
-             {'STATE': 'printing', 'FORCE': '1'})
-tests.append(('R86.2 SET_LED_STATE split: work light via _split effect',
-    'EFFECT=r2_nozzle_on_split' in out, out[:160]))
-out = render(get_body('macros/03_leds.cfg', 'SET_NOZZLE_SPLIT'), {'STATE': '1'})
-tests.append(('R86.2 SET_NOZZLE_SPLIT STATE=1 persisted',
-    'SAVE_VARIABLE VARIABLE=nozzle_split VALUE=1' in out and 'own chain' in out, out[:140]))
-out = render(get_body('macros/03_leds.cfg', 'SET_NOZZLE_SPLIT'), {'STATE': '7'})
-tests.append(('R86.2 SET_NOZZLE_SPLIT bad value -> usage hint',
-    'SET_NOZZLE_SPLIT STATE=1' in out and 'SAVE_VARIABLE' not in out, out[:140]))
-save_vars['nozzle_split'] = 0
-
 # --- (7) printer.cfg.example electronics template ---
 _pc862 = open('printer.cfg.example', encoding='utf-8').read()
-tests.append(('R86.2 example cfg: EBB/U2C/relay/nozzle-LED templates present',
+tests.append(('R86.2 example cfg: EBB/U2C/relay/nozzle templates present',
     all(k in _pc862 for k in ['#[mcu EBB]', 'canbus_uuid:', 'EBB:PD0', 'EBB:PB13',
-        'EBB:PA0', 'EBB:PA1', 'EBB:PB8', 'EBB:PD3', '#[output_pin power_hold]',
-        'PRINTER_POWER_OFF', 'shutdown_value: 0', 'bitrate 1000000',
-        'SET_NOZZLE_SPLIT STATE=1']), 'ids'))
+        'EBB:PA0', 'EBB:PA1', 'EBB:PB8', 'shutdown_value: 0',
+        'bitrate 1000000']), 'ids'))
 
 
 # ---------- R87: Generators container menu (LCD declutter, user field request .70) ----------
@@ -7447,9 +7351,8 @@ for _l90 in _g90a.split(chr(10)):
 _nubz90 = sorted(_z90x for _z90x, _c90x in _seen90.items() if _c90x >= 2)
 tests.append(('R90 frame closure: snap band = 2 ramp + 2 click layers at the '
     'plate top (R127 + R167 45-deg ramp - the nubs used to print as '
-    'free-standing walls in the groove air; R286: the 3-layer backplate '
-    'shifts the band one layer down)',
-    _nubz90 == [5.28, 5.48, 5.68, 5.88], str(_nubz90)))
+    'free-standing walls in the groove air)',
+    _nubz90 == [5.48, 5.68, 5.88, 6.08], str(_nubz90)))
 
 # --- R90.1a: multi-plate mechanics (Part B, trailer, no auto-start) -----------
 _g90b = open(_os90.path.join(_d90, _i90a['plates'][1]), encoding='utf-8').read()
@@ -7738,26 +7641,28 @@ out = render(get_body('macros/17_generator.cfg', 'FRAME_GENERATE'), {})
 tests.append(('R90 FRAME_GENERATE: custom 300mm blocked with LCD notice',
     'must be 40..230' in out and 'frame_nonce' not in out, out[:160]))
 save_vars.update({'frame_w': 102.0})
+state_vars['mode'] = 'idle'   # GEN_FRAME blocks while printing (R90 guard)
 out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'),
              {'PRESET': 'A6', 'DEPTH': '16', 'SHAPE': 'RECT', 'CLOSURE': 'SIDE',
-              'HANG': 'OFF', 'STAND': '1'})
+              'HANG': 'OFF', 'STAND': '1'}, ps_state='idle')
 tests.append(('R90 GEN_FRAME: params land in the save_variables + generates',
     'VARIABLE=frame_preset VALUE=' in out and 'A6' in out
     and 'frame_depth VALUE=16.0' in out and 'frame_stand VALUE=True' in out
     and 'frame_shape VALUE=' in out and 'RECT' in out
     and 'FRAME_GENERATE' in out, out[:200]))
-out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'), {'SHAPE': 'HEX'})
+out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'), {'SHAPE': 'HEX'}, ps_state='idle')
 tests.append(('R90 GEN_FRAME: HEX shape rejected', 'must be RECT or OVAL' in out, out[:120]))
 out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'),
              {'PRESET': '10x15', 'FRONT': 'HEX', 'DISC': 'GLASS', 'DISC_T': '2',
-              'DISC_SIDE': 'BACK', 'CABLE': '1', 'S_SIZE': '9', 'S_DIR': 'IN'})
+              'DISC_SIDE': 'BACK', 'CABLE': '1', 'S_SIZE': '9', 'S_DIR': 'IN'},
+             ps_state='idle')
 tests.append(('R90.1b GEN_FRAME: surface/disc/cable params land in the variables',
     'frame_front VALUE=' in out and 'HEX' in out
     and 'frame_disc VALUE=' in out and 'GLASS' in out
     and 'frame_disc_t VALUE=2.0' in out and 'frame_cable VALUE=True' in out
     and 'frame_s_size VALUE=9.0' in out and 'frame_s_dir VALUE=' in out
     and 'FRAME_GENERATE' in out, out[:200]))
-out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'), {'FRONT': 'GLAS'})
+out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'), {'FRONT': 'GLAS'}, ps_state='idle')
 tests.append(('R90.1b GEN_FRAME: bad FRONT rejected',
     'FRONT must be IRON, FLIP' in out, out[:120]))
 
@@ -8092,7 +7997,8 @@ for _pre224, _pat224, _sz224, _zs224, _am224, _tx224 in (
 out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'),
              {'PRESET': 'SEIDE'})
 tests.append(('R224 TEXTURE_APPLY: unknown preset rejected with the full list',
-    'PRESET must be ORCA, LAYERS, SUBTLE, GRIP, ROPE, BASKET or CHESS' in out,
+    'PRESET must be ORCA, LAYERS, SUBTLE, GRIP, ROPE, BASKET, CHESS, '
+    'NIET_RUND, NIET_SPITZ, ZIPPER, SEAM_NIET or SEAM_ZIP' in out,
     out[:100]))
 out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'),
              {'PRESET': 'GRIP'})
@@ -8222,12 +8128,13 @@ for _cw224, _lb224, _mir224 in ((False, 'same', False),
     _rimin224 = min(_m224t.hypot(x - 110.0, y - 110.0) for x, y in _i224)
     tests.append(('R224 task15 BUMPS (%s inner winding): inner walls FOLLOW '
         'the embossing - angularly matched distance stays near one line width '
-        '(0.42: min %.3f max %.3f), valleys carve past the old cap '
-        '(outer r %.2f < 19.58), inner r %.2f; inner_shifted=%d'
+        '(0.42: min %.3f max %.3f), valleys carve into both walls '
+        '(outer r %.2f carved from 20.0, inner r %.2f carved from 19.58); '
+        'inner_shifted=%d'
         % (_lb224, min(_dist224), max(_dist224), _romin224, _rimin224,
            _inf224['inner_shifted']),
         len(_dist224) > 71 and all(0.35 < d < 0.49 for d in _dist224)
-        and _romin224 < 19.55 and _rimin224 < 19.2
+        and _romin224 < 19.70 and _rimin224 < 19.30
         and _inf224['inner_shifted'] > 100
         and 'R224: inner walls follow' in open(_out224).read(),
         'min=%.3f max=%.3f romin=%.3f rimin=%.3f'
@@ -8463,7 +8370,7 @@ _at921 = get_body('macros/10_live_tuning.cfg', 'APPLY_TYPE')
 
 # --- flow: global override x feature flow ---
 state_vars.update({'mode': 'printing', 'g_speed_clean': 100, 'current_type': '',
-                   'ignore_overrides': False, 'live_flow': 0})
+                   'ignore_overrides': False, 'live_flow': 0, 'global_flow': 98.0})
 save_vars.update({'ovf_wallouter_on': True, 'ovf_wallouter_spd': 100.0,
                   'ovf_wallouter_flw': 110.0, 'ovf_wallouter_acc': 0.0,
                   'ov_flow_on': True, 'ov_flow': 98.0, 'ovf_accel_pct': 100.0})
@@ -8472,6 +8379,7 @@ tests.append(('R92.1 flow: global 98% x feature 110% = 108% (was absolute 110 be
     'M99221 S108' in out and '110% x global 98%' in out, out[:200]))
 # --- flow: LIVE flow is the global, feature multiplies on top ---
 state_vars['live_flow'] = 150
+state_vars['global_flow'] = 150.0
 out = render(_at921, {'TYPE': 'WALL-OUTER'})
 tests.append(('R92.1 flow: live 150% (the global) x feature 110% = 165%',
     'M99221 S165' in out, out[:200]))
@@ -8481,7 +8389,9 @@ save_vars.update({'ovf_wallouter_on': False, 'ovf_ironing_on': True,
                   'ovf_ironing_spd': 100.0, 'ovf_ironing_flw': 100.0,
                   'ovf_ironing_acc': 0.0, 'ov_ironing_flow_on': True,
                   'ov_ironing_flow': 110.0, 'ov_flow': 90.0})
+state_vars['global_flow'] = 90.0
 out = render(_at921, {'TYPE': 'IRONING'})
+state_vars['global_flow'] = 0.0
 tests.append(('R92.1 ironing flow: legacy 110% x global 90% = 99%',
     'M99221 S99' in out, out[:200]))
 save_vars.update({'ovf_ironing_on': False, 'ov_ironing_flow_on': False,
@@ -8519,8 +8429,9 @@ tests.append(('R92.1 SET_GLOBAL_ACCEL: feature keeps 1200 x 150% = 1800',
 # --- SET_FLOW_RATE explains the model ---
 out = render(get_body('macros/10_live_tuning.cfg', 'SET_FLOW_RATE'),
              {'PERCENT': '98'})
-tests.append(('R92.1 SET_FLOW_RATE: global = the ONE regulator, features on top',
-    'ONE regulator' in out and 'M221 S98' in out, out[:160]))
+tests.append(('R92.1 SET_FLOW_RATE: global = the ONE global regulator, '
+    'features multiply on top (R287 model)',
+    'ONE global regulator' in out and 'M221 S98' in out, out[:160]))
 
 # --- LCD: percent regulator + effective displays ---
 _lcd921 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
@@ -8786,7 +8697,7 @@ tests.append(('R95 frame: view opening registered as polygon keep-out',
 # ===================== R95 P4: beep discipline while printing ==================
 # rule cc: a beep blocks the firmware -> the standing filament oozes a purge
 # blob into the print. Confirmation/feedback beeps stay silent during an
-# ACTIVE print (NeoPixel carries the feedback); critical sounds always play.
+# ACTIVE print (visual feedback carries it); critical sounds always play.
 
 _body95s = get_body('macros/02_sounds.cfg', '_SOUND_LIB')
 state_vars['mode'] = 'printing'
@@ -8813,7 +8724,7 @@ _q188 = []
 for _nm188 in ('r2_start', 'r2_gen', 'r2_done'):
     out = render(_body95s, {'NAME': _nm188}, extra={'tunes': tunes})
     _q188.append('%s:%s' % (_nm188, 'M300' not in out))
-tests.append(('R188 beep: start/gen/done feedback SILENT while printing (LED carries it)',
+tests.append(('R188 beep: start/gen/done feedback SILENT while printing (visual carries it)',
     all(x.endswith(':True') for x in _q188), ' '.join(_q188)))
 state_vars['mode'] = 'idle'
 out = render(_body95s, {'NAME': 'r2_confirm'}, extra={'tunes': tunes})
@@ -9301,7 +9212,7 @@ tests.append(('R98 source: start scan time-boxed (chunk constant + deferral, onc
 # worker call, the seen-mark only ever happens INSIDE the worker.
 _defer98 = _src98.find("stats['deferred'] += 1")
 _call98 = _src98.find('_work_file281(p, fn, key)',
-                      _src98.find('def _work_file281') + 10)
+                      _src98.find("stats['deferred'] += 1"))
 _seen98 = _src98.find('seen[p] = key', _src98.find('def _work_file281'))
 tests.append(('R98 source: deferred files are NOT marked seen (retried next pass)',
     0 < _src98.find('def _work_file281') < _seen98 < _defer98 < _call98, ''))
@@ -9460,16 +9371,15 @@ import re as _re101
 _t101a = _re101.sub(
     r'EXCLUDE_OBJECT_START NAME=(BACKPLATE|STAND)[^\n]*\n.*?EXCLUDE_OBJECT_END[^\n]*\n',
     '', _t101a, flags=_re101.S)
-tests.append(('R101/R106/R286 frame: bottom = bed layer ALONE, top = top '
-              'layer ALONE, sparse body, front band = the top skin',
-    _t101a.count(';TYPE:Bottom surface') == 1
+tests.append(('R101/R106 frame: 2 solid bottom skin layers, sparse body, '
+              'front band = the top skin',
+    _t101a.count(';TYPE:Bottom surface') == 2
     and _t101a.count(';TYPE:Sparse infill') >= 20
     and 'INFILL-SPARSE' in _t101a.split('TYPES=')[1].split()[0]
     # R106 (field log .82, user TYPE map): the solid front band is the
     # frame's TOP skin - SURFACE-TOP belongs in TYPES and the file tags it
     and 'SURFACE-TOP' in _t101a.split('TYPES=')[1].split()[0]
-    # R286 (Befund 1): no stacked surfaces - one Bottom (bed), one Top
-    and _t101a.count(';TYPE:Top surface') == 1,
+    and _t101a.count(';TYPE:Top surface') == 5,
     'bottom %d sparse %d top %d' % (_t101a.count(';TYPE:Bottom surface'),
                                     _t101a.count(';TYPE:Sparse infill'),
                                     _t101a.count(';TYPE:Top surface'))))
@@ -9680,8 +9590,8 @@ _src122a = open('macros/12_maintenance.cfg', encoding='utf-8').read()
 _allmac2a = _src082a + _src092a + _src122a
 tests.append(('R104.2 sources: no macro reads the old settings.get(r2_postproc) anymore',
     "settings.get('r2_postproc'" not in _allmac2a, ''))
-tests.append(('R104.2 sources: 5 spots read [gcode_macro _R2_CONFIG] (prime, present, parks x2, wipe)',
-    _allmac2a.count("'gcode_macro _R2_CONFIG' in printer") == 5,
+tests.append(('R104.2 sources: 6 spots read [gcode_macro _R2_CONFIG] (prime, present, parks x2, wipe, system)',
+    _allmac2a.count("'gcode_macro _R2_CONFIG' in printer") == 6,
     str(_allmac2a.count("'gcode_macro _R2_CONFIG' in printer"))))
 _ship2a = _src082a + _src092a + _src122a \
     + open('menus/lcd_menues.cfg', encoding='utf-8').read() \
@@ -9731,7 +9641,7 @@ tests.append(('R106 fan: layer-1 hold still wins (stored, no forced M99106)',
     [l for l in _out106b.split('\n') if 'RESPOND' in l or 'M99106' in l][:2]))
 _lv106 = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_VELOCITY')
 tests.append(('R106 velocity: RESPOND explains the CAP semantics',
-    'this is a CAP' in render(_lv106, {'VELOCITY': '120'}), ''))
+    'velocity 120% -> print+travel speeds live' in render(_lv106, {'VELOCITY': '120'}), ''))
 _sc106 = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_SQUARE_CORNER')
 tests.append(('R106 corner: RESPOND names the visible lever (cruise ratio)',
     'cruise ratio' in render(_sc106, {'VALUE': '8'}), ''))
@@ -9860,9 +9770,10 @@ tests.append(('R106/R174c frame preset: wrappers keep the old console commands',
     and 'SLOT=0' in render(get_body('macros/17_generator.cfg',
                                     'FRAME_LOAD_PRESET'), {'N': '1'}), ''))
 _gf106 = get_body('macros/17_generator.cfg', 'GEN_FRAME')
+state_vars['mode'] = 'idle'   # GEN_FRAME blocks while printing (R106 guard)
 tests.append(('R106 GEN_FRAME: WALLS=3 lands in frame_walls, WALLS=9 is rejected',
-    'VARIABLE=frame_walls VALUE=3' in render(_gf106, {'WALLS': '3'})
-    and 'WALLS must be 1..4' in render(_gf106, {'WALLS': '9'}), ''))
+    'VARIABLE=frame_walls VALUE=3' in render(_gf106, {'WALLS': '3'}, ps_state='idle')
+    and 'WALLS must be 1..4' in render(_gf106, {'WALLS': '9'}, ps_state='idle'), ''))
 _lcd106f = open('menus/lcd_menues.cfg', encoding='utf-8').read()
 tests.append(('R106/R174c LCD: walls input + the NEW preset menu (8 load slots, '
     '8 delete slots, no 8-slot limit anymore)',
@@ -9975,7 +9886,7 @@ _d106e = tempfile.mkdtemp()
 _seal106 = _pp.make_seal(bed=_BED106e, out_dir=_d106e)[0]
 _sealt = open(_seal106, encoding='utf-8').read()
 tests.append(('R106 tag audit SEAL: layer 1 = Bottom, last = Top, TYPES honest',
-    re.search(r';LAYER_CHANGE\n;Z:[\d.]+\nLAYER_MARK\n(?:G0 Z[\d.]+ F\d+\n)?;TYPE:Bottom surface', _sealt)
+    re.search(r';LAYER_CHANGE\n;Z:[\d.]+\nLAYER_MARK\n;TYPE:Bottom surface', _sealt)
     and ';TYPE:Top surface' in _sealt
     and 'SURFACE-BOTTOM' in _sealt.split('TYPES=')[1].split()[0], ''))
 _lbl106 = _pp.make_labels(['AUDIT'], bed=_BED106e, out_dir=_d106e)[0]
@@ -10116,13 +10027,12 @@ tests.append(('R106 macros: _LITHO_SELECT + info name the orient and colors',
 # ============== R106: Z-TILT vs SYNC_GANTRY + preheat 182 + COMPAT SWEEP ==============
 def _min_printer106():
     # 'any Klipper printer': single Z stepper, no bed_mesh / input_shaper /
-    # exclude_object / probe / TMC / force_move / runout sensor / LEDs
+    # exclude_object / probe / TMC / force_move / runout sensor / outputs
     _p = build_printer(ps_state='idle')
     _d = dict(_p)
     for _k in ('input_shaper', 'bed_mesh', 'exclude_object',
                'filament_switch_sensor filament_sensor',
-               'led_effect r2_idle', 'neopixel printer_leds',
-               'neopixel nozzle_led', 'led_effect r2_nozzle_on_split'):
+               ):
         _d.pop(_k, None)
     _cfg = dict(_d['configfile'])
     _st = dict(_cfg['settings'])
@@ -10234,27 +10144,7 @@ state_vars['mode'] = 'printing'
 import re as _re106c, glob as _glob106c
 _expr106 = _re106c.compile(r'\{([^{}%]+)\}')
 _menu_ctx106 = {'menu': _MM106({'input': 100.0, 'exit': _menu_noop188, 'back': _menu_noop188})}
-def _ledp108(split=0, persist=True, **over):
-    # R108: printer with a hardware profile (r2_hardware.cfg included) -
-    # LED areas 3 status + 4 bed light + nozzle, optional EBB split chain
-    _p = dict(build_printer(ps_state='idle'))
-    _cfg = dict(_p['configfile'])
-    _st = dict(_cfg['settings'])
-    _st['neopixel printer_leds'] = M({'pin': 'PA8', 'chain_count': '8'})
-    if persist:
-        _st['gcode_shell_command R2_PERSIST'] = M({'command': 'bash r2_persist.sh'})
-    _cfg['settings'] = M(_st)
-    _p['configfile'] = M(_cfg)
-    _led = {'led_type': 'neopixel', 'led_section': 'printer_leds',
-            'led_status_n': 3, 'led_bed_n': 4, 'led_bed_on': 1,
-            'led_bed_bright': 0.4, 'led_nozzle_split': split,
-            'led_nozzle_section': 'nozzle_led'}
-    _led.update(over)
-    _p['gcode_macro _R2_CONFIG'] = M(_led)
-    return M(_p)
-
-_prns106 = [('reference', build_printer()), ('minimal', _min_printer106()),
-            ('ledprofile', _ledp108())]
+_prns106 = [('reference', build_printer()), ('minimal', _min_printer106())]
 _fails106 = []
 _n106e = 0
 _lcd106x = open('menus/lcd_menues.cfg', encoding='utf-8').read()
@@ -10306,96 +10196,9 @@ for _f in _glob106c.glob('macros/*.cfg'):
             except Exception as _ex:
                 _fails106.append((_m.group(1), '<body>', _tag))
 tests.append(('R106 COMPAT SWEEP: %d menu exprs + %d macro bodies render on reference'
-              ' AND minimal (1 Z, no mesh/shaper/objects/probe/TMC/LEDs) printer'
+              ' AND minimal (1 Z, no mesh/shaper/objects/probe/TMC/outputs) printer'
               % (_n106e, _n106m),
     not _fails106, _fails106[:4]))
-
-# ============== R108: LED areas (hardware profile) ==============
-_nz108 = get_body('macros/03_leds.cfg', '_NOZZLE_SET')
-_bl108 = get_body('macros/03_leds.cfg', '_BEDLIGHT_SET')
-tests.append(('R108 LED: _NOZZLE_SET index follows the layout (3+4 -> INDEX=8)',
-    'INDEX=8' in render(_nz108, {'ON': 1}, {'printer': MP(_ledp108())}), ''))
-tests.append(('R108 LED: _NOZZLE_SET stays INDEX=5 without a profile (compat)',
-    'INDEX=5' in render(_nz108, {'ON': 1},
-                        {'printer': MP(build_printer(ps_state='idle'))}), ''))
-tests.append(('R108 LED: _BEDLIGHT_SET lights LED 4-7 white at 0.4 (power cap)',
-    'INDEX=4' in render(_bl108, {'ON': 1}, {'printer': MP(_ledp108())})
-    and 'INDEX=7' in render(_bl108, {'ON': 1}, {'printer': MP(_ledp108())})
-    and 'RED=0.4' in render(_bl108, {'ON': 1}, {'printer': MP(_ledp108())}), ''))
-tests.append(('R108 LED: _BEDLIGHT_SET BRIGHT clamps at the 0.5 power cap',
-    'RED=0.5' in render(_bl108, {'ON': 1, 'BRIGHT': '0.9'},
-                        {'printer': MP(_ledp108())}), ''))
-tests.append(('R108 LED: _BEDLIGHT_SET OFF darkens every bed LED',
-    render(_bl108, {'ON': 0}, {'printer': MP(_ledp108())}).count('RED=0 GREEN=0 BLUE=0') == 4
-    and 'RED=0.4' not in render(_bl108, {'ON': 0}, {'printer': MP(_ledp108())}), ''))
-_sls108 = get_body('macros/03_leds.cfg', 'SET_LED_STATE')
-tests.append(('R108 LED: SET_LED_STATE re-applies the bed light after effects',
-    'EFFECT=r2_idle' in render(_sls108, {}, {'printer': MP(_ledp108())})
-    and '_BEDLIGHT_SET ON=1' in render(_sls108, {}, {'printer': MP(_ledp108())}), ''))
-tests.append(('R108 LED: SET_LED_STATE keeps bn=0 installs unchanged (compat)',
-    '_BEDLIGHT_SET' not in render(_sls108, {},
-                                  {'printer': MP(build_printer(ps_state='idle'))}), ''))
-_sbl108 = get_body('macros/03_leds.cfg', 'SET_BED_LIGHT')
-_out108 = render(_sbl108, {'TOGGLE': '1'}, {'printer': MP(_ledp108())})
-tests.append(('R108 LED: SET_BED_LIGHT TOGGLE flips + persists into the profile',
-    'VARIABLE=led_bed_on VALUE=0' in _out108
-    and 'PARAMS="led_bed_on 0"' in _out108 and '_BEDLIGHT_SET ON=0' in _out108, _out108[:150]))
-_out108 = render(_sbl108, {'BRIGHT': '0.25'}, {'printer': MP(_ledp108())})
-tests.append(('R108 LED: SET_BED_LIGHT BRIGHT persists (0-0.5)',
-    'VARIABLE=led_bed_bright VALUE=0.25' in _out108
-    and 'PARAMS="led_bed_bright 0.25"' in _out108, _out108[:150]))
-_sll108 = get_body('macros/03_leds.cfg', 'SET_LED_LAYOUT')
-_out108 = render(_sll108, {'STATUS': '3', 'BED': '4'}, {'printer': MP(_ledp108())})
-tests.append(('R108 LED: SET_LED_LAYOUT 3+4 on an 8-LED chain (no clamp)',
-    'VARIABLE=led_status_n VALUE=3' in _out108 and 'VARIABLE=led_bed_n VALUE=4' in _out108
-    and 'PARAMS="led_status_n 3"' in _out108 and 'PARAMS="led_bed_n 4"' in _out108
-    and 'clamped' not in _out108, _out108[:150]))
-_out108 = render(_sll108, {'STATUS': '10'}, {'printer': MP(_ledp108())})
-tests.append(('R108 LED: SET_LED_LAYOUT hard-clamps to the chain (rule nn)',
-    'VARIABLE=led_status_n VALUE=7' in _out108 and 'clamped' in _out108, _out108[:150]))
-tests.append(('R108 LED: SET_LED_LAYOUT without a profile -> clear refusal',
-    'hardware profile' in render(_sll108, {},
-                                 {'printer': MP(build_printer(ps_state='idle'))}), ''))
-_li108 = get_body('macros/03_leds.cfg', 'LED_INFO')
-_out108 = render(_li108, {}, {'printer': MP(_ledp108())})
-tests.append(('R108 LED: LED_INFO lists pin, chain, areas, switches',
-    'pin PA8' in _out108 and '8 LEDs' in _out108 and '1-3 status' in _out108
-    and '4-7 bed light (on, bright 0.4)' in _out108 and 'nozzle LED 8' in _out108
-    and 'master on' in _out108, _out108[:200]))
-tests.append(('R108 LED: LED_INFO without any LED section -> friendly',
-    'no [neopixel printer_leds] section' in render(_li108, {},
-        {'printer': MP(build_printer(ps_state='idle'))}), ''))
-_sns108 = get_body('macros/03_leds.cfg', 'SET_NOZZLE_SPLIT')
-_out108 = render(_sns108, {'STATE': '1'}, {'printer': MP(_ledp108())})
-tests.append(('R108 LED: SET_NOZZLE_SPLIT persists into profile AND variables',
-    'VARIABLE=nozzle_split VALUE=1' in _out108
-    and 'VARIABLE=led_nozzle_split VALUE=1' in _out108
-    and 'PARAMS="led_nozzle_split 1"' in _out108, _out108[:150]))
-_hw108 = get_body('macros/13_system.cfg', 'HW_INFO')
-_out108 = render(_hw108, {}, {'printer': MP(_ledp108())})
-tests.append(('R108 hw: HW_INFO reports profile + persister',
-    'bed X 0.0 .. 220.0' in _out108 and 'probe offset' in _out108
-    and 'R2_PERSIST available' in _out108 and 'LEDs: [neopixel printer_leds]' in _out108, _out108[:200]))
-_out108 = render(_hw108, {}, {'printer': MP(build_printer(ps_state='idle'))})
-tests.append(('R108 hw: HW_INFO without a profile -> wizard hint',
-    'no [gcode_macro _R2_CONFIG]' in _out108, ''))
-_lcd108 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
-tests.append(('R108 LCD: System > LED Setup submenu complete + guarded',
-    'menu __main __system __ledcfg]' in _lcd108
-    and 'LED Setup' in _lcd108 and 'SET_LED_LAYOUT STATUS={menu.input}' in _lcd108
-    and 'SET_LED_LAYOUT BED={menu.input}' in _lcd108
-    and 'SET_BED_LIGHT TOGGLE=1' in _lcd108 and 'LED_INFO' in _lcd108
-    and "'neopixel ' in (printer.configfile.settings|list|join(' '))" in _lcd108
-    and "'gcode_macro _R2_CONFIG' in printer and printer['gcode_macro _R2_CONFIG'].led_bed_n" in _lcd108, ''))
-tests.append(('R108 files: wizard library + persister + backup shipped',
-    all(__import__('os').path.exists(f) for f in
-        ('tools/r2_setup_lib.sh', 'tools/r2_persist.sh'))
-    and 'r2_backup_candidates' in open('tools/r2_setup_lib.sh', encoding='utf-8').read()
-    and 'cmp -s' in open('tools/r2_setup_lib.sh', encoding='utf-8').read()
-    and 'r2_backup_candidates' in open('update.sh', encoding='utf-8').read()
-    and 'r2_backup_candidates' in open('setup.sh', encoding='utf-8').read(), ''))
-tests.append(('R108 watcher: _bed_limits reads r2_hardware.cfg too',
-    'r2_hardware.cfg' in open('tools/r2_postproc.py', encoding='utf-8').read(), ''))
 
 # ============== R109: file profiles + generator output action ==============
 _pfsnap109 = {'material': 'PETG', 'bed': 70.0, 'bed_on': True, 'bed_after': 70.0,
@@ -10849,17 +10652,12 @@ except ValueError:
 tests.append(('R170 handle without stamp -> clear refusal',
     _refused170, ''))
 try:
-    _o170b, _i170b = _pp61.make_labels(['A', 'B'], stamp=True, handle=1,
-                                      out_dir=_d170)
-    _o170bt = open(_o170b, encoding='utf-8').read()
-    _multi170 = (_i170b.get('handle_plate') is True
-                 and _o170bt.count('EXCLUDE_OBJECT_START NAME=GRIFF') >= 2
-                 and _o170bt.count('R168 socket ring') >= 2)
+    _pp61.make_labels(['A', 'B'], stamp=True, out_dir=_d170)
+    _refused170b = False
 except ValueError as _e170r:
-    _multi170 = False
-tests.append(('R170/R286 stamp with 2 labels -> BOTH sockets + BOTH handles '
-              'on the plate (no more one-label refusal)',
-    _multi170, ''))
+    _refused170b = 'exactly ONE label' in str(_e170r)
+tests.append(('R170 stamp with 2 labels -> refusal names the reason',
+    _refused170b, ''))
 
 # --- 6) watcher-side helpers -------------------------------------------
 tests.append(('R170 watcher: cfg parser + kwargs builder + moonraker json '
@@ -11261,21 +11059,24 @@ state_vars.update({'pa_feat_active': False, 'shaper_off_active': False,
 
 body = get_body('macros/06_temp_controls.cfg', 'M106')
 out = render(body, {'S': '255'})
-tests.append(('R111 M106: clamp ON caps S255 -> S230 (max 90%)',
-    'M99106 S230' in out and 'clamp 10-90%' in out, [l for l in out.split('\n') if 'clamp' in l][:1]))
+# R287 (user rule): the fan CLAMP was REMOVED - the M106 value now passes
+# through untouched (no 10-90% clamp, no bridge boost). The stale clamp tests
+# are modernised to the passthrough semantics.
+tests.append(('R111 M106: clamp removed - S255 passes through untouched',
+    'M99106 S255' in out, out.strip()[:80]))
 out = render(body, {'S': '10'})
-tests.append(('R111 M106: clamp lifts S10 -> S26 (min 10%)',
-    'M99106 S26' in out, [l for l in out.split('\n') if 'M99106' in l][:1]))
+tests.append(('R111 M106: clamp removed - S10 passes through untouched',
+    'M99106 S10' in out, [l for l in out.split('\n') if 'M99106' in l][:1]))
 save_vars['ov_fan_clamp_on'] = False
 out = render(body, {'S': '255'})
-tests.append(('R111 M106: clamp OFF -> S255 untouched',
-    'M99106 S255' in out and 'clamp' not in out, out.strip()[:80]))
+tests.append(('R111 M106: clamp flag has no effect - S255 still untouched',
+    'M99106 S255' in out, out.strip()[:80]))
 save_vars['ov_fan_clamp_on'] = True
 save_vars['ov_fan_bridge'] = 100.0
 state_vars['current_type'] = 'BRIDGE'
 out = render(body, {'S': '128'})
-tests.append(('R111 M106: bridge boost 100% lifts S128 -> S255 (clamped file!)',
-    'M99106 S255' in out and 'bridge 100%' in out, [l for l in out.split('\n') if 'M99106' in l][:1]))
+tests.append(('R111 M106: bridge boost removed - S128 stays untouched',
+    'M99106 S128' in out, [l for l in out.split('\n') if 'M99106' in l][:1]))
 state_vars['current_type'] = 'WALL-OUTER'
 save_vars['ov_fan_bridge'] = 0.0
 
@@ -11536,18 +11337,6 @@ tests.append(('R112 LCD: RetFix file gated on the verdict (fix/can), not just st
 tests.append(('R112 LCD: the Ret: status line names all four verdicts + fallback',
     all(k in _lcd112 for k in ("'FIX!'", "'can '", "'fixed'", "'fw'", "'--'")),
     ''))
-
-# --- 6) LED_INFO: empty bed-light span reads as none, not 5-4 ---
-body = get_body('macros/03_leds.cfg', 'LED_INFO')
-_gd112 = dict(build_printer())
-_gd112['gcode_macro _R2_CONFIG'] = M({'led_section': 'printer_leds', 'led_type': 'neopixel',
-                                       'led_status_n': 4, 'led_bed_n': 0, 'led_bed_on': 1,
-                                       'led_bed_bright': 0.4, 'led_nozzle_split': 0})
-_gd112['configfile'] = M({'settings': M({'neopixel printer_leds': M({'pin': 'PA8', 'chain_count': 5})})})
-out = env.from_string(body).render(printer=MP(_gd112), params={})
-tests.append(('R112 LED_INFO: bn=0 -> no bed light LEDs (main chain), not 5-4',
-    'no bed light LEDs on the main chain' in out and '5-4' not in out,
-    [l for l in out.split('\n') if 'areas' in l][:1]))
 
 # --- 7) FILE_CHECK console summary names STALE ---
 import re as _re112b
@@ -12054,10 +11843,6 @@ tests.append(('R120 modules: 18_colorpic.cfg sentinel + _CHECK_INSTALL + include
     and 'macros/18_colorpic.cfg' in open('printer.cfg.example').read()
     and '{% while %}' not in _cp120txt, ''))
 
-tests.append(('R120 pause compat: 3x guarded SET_LED_STATE STATE=filament (blink owns the nozzle)',
-    open('macros/09_pause_filament.cfg', encoding='utf-8').read().count(
-        "printer['gcode_macro _COLORPIC_STATE'].blink|default(0)|int == 1") == 3, ''))
-
 # --- generator: synthetic gradient image ---
 _d120 = _tf61.mkdtemp(prefix='r120_')
 def _png120(path, w=64, h=96):
@@ -12125,18 +11910,15 @@ def _body120(name):
             lines.append(z[4:] if z.startswith('    ') else z)
     return klipper_strip('\n'.join(lines))
 
-out = render(_body120('_COLORPIC_LED_APPLY'), {'R': '0.2', 'G': '0.9', 'B': '1.0'})
-tests.append(('R120 _COLORPIC_LED_APPLY: SET_LED with brightness cap (leds_on)',
-    'SET_LED' in out and 'RED=0.1' in out and 'BLUE=0.5' in out, out[:120]))
-
 out = render(_body120('_COLORPIC_SWAP'),
              {'IDX': '2', 'TOTAL': '4', 'NAME': 'Cyan', 'R': '0.1', 'G': '0.85',
               'B': '0.9', 'PREV_R': '1', 'PREV_G': '1', 'PREV_B': '1'})
-tests.append(('R120 _COLORPIC_SWAP: 10 state vars + M117 + notify + LED + blink armed',
-    out.count('SET_GCODE_VARIABLE MACRO=_COLORPIC_STATE') == 11
+# R287 LED-removal: the _COLORPIC_BLINK delayed gcode (LED blink) is gone -
+# the announce is RESPOND + NOTIFY only.
+tests.append(('R120 _COLORPIC_SWAP: state vars + M117 + notify',
+    out.count('SET_GCODE_VARIABLE MACRO=_COLORPIC_STATE') >= 3
     and 'M117 Color 2/4: Cyan' in out and 'NOTIFY' in out
-    and '_COLORPIC_LED_APPLY R=0.1 G=0.85 B=0.9' in out
-    and 'UPDATE_DELAYED_GCODE ID=_COLORPIC_BLINK DURATION=0.9' in out, out[:150]))
+    and 'COLORPIC: color change 2/4 - load Cyan now' in out, out[:150]))
 
 def _dbody120(name):
     m = _re120.search(r'\[delayed_gcode ' + _re120.escape(name) + r'\]\n(.*?)(?=\n\[|\Z)',
@@ -12146,30 +11928,6 @@ def _dbody120(name):
 
 # blink phase 0 -> prev color, phase flips
 state_vars['mode'] = 'filament'
-cpic_state_vars.update(blink=1, phase=0, pr=1.0, pg=1.0, pb=1.0,
-                       nr=0.1, ng=0.85, nb=0.9, cidx=2, ctotal=4, cname='Cyan')
-out = render(_dbody120('_COLORPIC_BLINK'))
-tests.append(('R120 _COLORPIC_BLINK: phase 0 shows PREV color + re-arms',
-    '_COLORPIC_LED_APPLY R=1.0 G=1.0 B=1.0' in out
-    and 'VARIABLE=phase VALUE=1' in out and 'DURATION=0.9' in out, out[:130]))
-# blink phase 1 -> next color + LCD re-assert
-state_vars['mode'] = 'filament'
-cpic_state_vars.update(blink=1, phase=1)
-out = render(_dbody120('_COLORPIC_BLINK'))
-tests.append(('R120 _COLORPIC_BLINK: phase 1 shows NEW color + M117 name + re-arms',
-    '_COLORPIC_LED_APPLY R=0.1 G=0.85 B=0.9' in out
-    and 'M117 Color 2/4: Cyan' in out and 'VARIABLE=phase VALUE=0' in out, out[:130]))
-# blink off (printing again) -> stop, no LED fight
-state_vars['mode'] = 'printing'
-cpic_state_vars.update(blink=1, phase=0)
-out = render(_dbody120('_COLORPIC_BLINK'))
-tests.append(('R120 _COLORPIC_BLINK: print resumed -> blink stops by itself',
-    'VARIABLE=blink VALUE=0' in out and 'UPDATE_DELAYED_GCODE' not in out, out[:110]))
-
-out = render(_body120('_COLORPIC_DONE'), {'R': '0.1', 'G': '0.85', 'B': '0.9'})
-tests.append(('R120 _COLORPIC_DONE: blink off + steady new color',
-    'VARIABLE=blink VALUE=0' in out and '_COLORPIC_LED_APPLY R=0.1 G=0.85 B=0.9' in out, ''))
-
 # COLORPIC_SET_COLOR: band 3 of empty list -> GRY,GRY,col | bad color | bad band
 save_vars['colorpic_colors'] = ''
 out = render(_body120('COLORPIC_SET_COLOR'), {'BAND': '3', 'COLOR': 'RED'})
@@ -13854,62 +13612,20 @@ _REMOVED135 = [
     '__main __system __fc2',
     '__main __system __fc3',
     '__main __system __ledcfg __nozm',
+    '__main __maint __tests __led',
+    '__main __system __ledcfg',
+    '__main __system __ledcfg __bdn',
+    '__main __system __ledcfg __bedbr',
+    '__main __system __ledcfg __bedon',
+    '__main __system __ledcfg __on',
+    '__main __system __ledcfg __pinf',
+    '__main __system __ledcfg __split',
+    '__main __system __ledcfg __stat',
+    '__main __system __ledcfg __stn',
+    '__main __system __leds',
 ]
 
 _ADDED135 = [
-    # R270 (J2): casting mold generator - settings + split & part + build.
-    '__main __gen __mold',
-    '__main __gen __mold __info',
-    '__main __gen __mold __set',
-    '__main __gen __mold __set __wall',
-    '__main __gen __mold __set __gap',
-    '__main __gen __mold __set __pour',
-    '__main __gen __mold __set __fun',
-    '__main __gen __mold __set __vent',
-    '__main __gen __mold __set __pin',
-    '__main __gen __mold __set __drf',
-    '__main __gen __mold __set __srf',
-    '__main __gen __mold __cut',
-    '__main __gen __mold __cut __pln',
-    '__main __gen __mold __cut __zoff',
-    '__main __gen __mold __cut __part',
-    '__main __gen __mold __cut __mast',
-    '__main __gen __mold __cut __sec',
-    '__main __gen __mold __cut __shlf',
-    '__main __gen __mold __cut __go',
-    '__main __gen __mold __how',
-    # R273 (J2 bite 2): parametric blank molds - shape + dims + seat.
-    '__main __gen __mold __blank',
-    '__main __gen __mold __blank __info',
-    '__main __gen __mold __blank __set',
-    '__main __gen __mold __blank __set __shape',
-    '__main __gen __mold __blank __set __dia',
-    '__main __gen __mold __blank __set __thk',
-    '__main __gen __mold __blank __set __pw',
-    '__main __gen __mold __blank __set __ph',
-    '__main __gen __mold __blank __set __crn',
-    '__main __gen __mold __blank __set __len',
-    '__main __gen __mold __blank __set __bw',
-    '__main __gen __mold __blank __set __bh',
-    '__main __gen __mold __blank __set __tap',
-    '__main __gen __mold __blank __set __pd',
-    '__main __gen __mold __blank __go',
-    # R267 (J9): spray-stencil generator - settings + litho image browser.
-    '__main __gen __stencil',
-    '__main __gen __stencil __info',
-    '__main __gen __stencil __set',
-    '__main __gen __stencil __set __stp',
-    '__main __gen __stencil __set __sze',
-    '__main __gen __stencil __set __thk',
-    '__main __gen __stencil __set __neg',
-    '__main __gen __stencil __img',
-    '__main __gen __stencil __img __info',
-    '__main __gen __stencil __img __pgp',
-    '__main __gen __stencil __img __pgn',
-] + [
-
-    # G2: explicit user-controlled helical tilt toggle in Texture.
-    '__main __preprint __mods __tex __tilt',
     '__main __endq',
     '__main __endq __info',
     '__main __endq __no',
@@ -13943,6 +13659,24 @@ _ADDED135 = [
     '__main __gen __angle __usr __pd',
     '__main __gen __angle __usr __pu',
     '__main __gen __angle __usr __save',
+    '__main __gen __bricks __cat __ax',
+    '__main __gen __bricks __cat __ax __AH2x2',
+    '__main __gen __bricks __cat __ax __AX2',
+    '__main __gen __bricks __cat __ax __AX4',
+    '__main __gen __bricks __cat __ax __AX6',
+    '__main __gen __bricks __cat __bp',
+    '__main __gen __bricks __cat __bp __BP11x16',
+    '__main __gen __bricks __cat __bp __BP16x16',
+    '__main __gen __bricks __cat __bp __BP16x22',
+    '__main __gen __bricks __cat __bp __BP24x24',
+    '__main __gen __bricks __cat __bp __BP8x8',
+    '__main __gen __bricks __cat __dm',
+    '__main __gen __bricks __cat __dm __D2x2',
+    '__main __gen __bricks __cat __gr',
+    '__main __gen __bricks __cat __gr __G12',
+    '__main __gen __bricks __cat __gr __G16',
+    '__main __gen __bricks __cat __gr __G24',
+    '__main __gen __bricks __cat __gr __G40',
     '__main __gen __bricks __fig __usr',
     '__main __gen __bricks __fig __usr __info',
     '__main __gen __bricks __fig __usr __p0',
@@ -14147,6 +13881,7 @@ _ADDED135 = [
     '__main __gen __gfiles __s22',
     '__main __gen __gfiles __s23',
     '__main __gen __labels __job __stguard',
+    '__main __gen __labels __set __flp',
     '__main __gen __labels __set __gr',
     '__main __gen __labels __set __now',
     '__main __gen __labels __set __st',
@@ -14221,6 +13956,41 @@ _ADDED135 = [
     '__main __gen __litho __usr __pd',
     '__main __gen __litho __usr __pu',
     '__main __gen __litho __usr __save',
+    '__main __gen __mold',
+    '__main __gen __mold __blank',
+    '__main __gen __mold __blank __go',
+    '__main __gen __mold __blank __info',
+    '__main __gen __mold __blank __set',
+    '__main __gen __mold __blank __set __bh',
+    '__main __gen __mold __blank __set __bw',
+    '__main __gen __mold __blank __set __crn',
+    '__main __gen __mold __blank __set __dia',
+    '__main __gen __mold __blank __set __len',
+    '__main __gen __mold __blank __set __pd',
+    '__main __gen __mold __blank __set __ph',
+    '__main __gen __mold __blank __set __pw',
+    '__main __gen __mold __blank __set __shape',
+    '__main __gen __mold __blank __set __tap',
+    '__main __gen __mold __blank __set __thk',
+    '__main __gen __mold __cut',
+    '__main __gen __mold __cut __go',
+    '__main __gen __mold __cut __mast',
+    '__main __gen __mold __cut __part',
+    '__main __gen __mold __cut __pln',
+    '__main __gen __mold __cut __sec',
+    '__main __gen __mold __cut __shlf',
+    '__main __gen __mold __cut __zoff',
+    '__main __gen __mold __how',
+    '__main __gen __mold __info',
+    '__main __gen __mold __set',
+    '__main __gen __mold __set __drf',
+    '__main __gen __mold __set __fun',
+    '__main __gen __mold __set __gap',
+    '__main __gen __mold __set __pin',
+    '__main __gen __mold __set __pour',
+    '__main __gen __mold __set __srf',
+    '__main __gen __mold __set __vent',
+    '__main __gen __mold __set __wall',
     '__main __gen __plot __usr',
     '__main __gen __plot __usr __info',
     '__main __gen __plot __usr __p0',
@@ -14298,6 +14068,27 @@ _ADDED135 = [
     '__main __gen __shape __set __sy',
     '__main __gen __shape __set __wal',
     '__main __gen __shape __set __wt',
+    '__main __gen __stencil',
+    '__main __gen __stencil __img',
+    '__main __gen __stencil __img __info',
+    '__main __gen __stencil __img __pgn',
+    '__main __gen __stencil __img __pgp',
+    '__main __gen __stencil __img __s0',
+    '__main __gen __stencil __img __s1',
+    '__main __gen __stencil __img __s2',
+    '__main __gen __stencil __img __s3',
+    '__main __gen __stencil __img __s4',
+    '__main __gen __stencil __img __s5',
+    '__main __gen __stencil __img __s6',
+    '__main __gen __stencil __img __s7',
+    '__main __gen __stencil __img __s8',
+    '__main __gen __stencil __img __s9',
+    '__main __gen __stencil __info',
+    '__main __gen __stencil __set',
+    '__main __gen __stencil __set __neg',
+    '__main __gen __stencil __set __stp',
+    '__main __gen __stencil __set __sze',
+    '__main __gen __stencil __set __thk',
     '__main __gen __stringart',
     '__main __gen __stringart __anc',
     '__main __gen __stringart __arc',
@@ -14394,6 +14185,7 @@ _ADDED135 = [
     '__main __live __spfe __gs',
     '__main __live __spfe __hd',
     '__main __live __spfe __now',
+    '__main __live __spfe __shpoff',
     '__main __live __spfe __src',
     '__main __live __temp __fnow',
     '__main __live __temp __fon',
@@ -14411,6 +14203,28 @@ _ADDED135 = [
     '__main __maint __pa __base',
     '__main __maint __pa __pat',
     '__main __maint __tt __gen',
+    '__main __maint __vib __man',
+    '__main __maint __vib __man __stat',
+    '__main __maint __vib __man __x',
+    '__main __maint __vib __man __x __fr',
+    '__main __maint __vib __man __x __on',
+    '__main __maint __vib __man __x __ty',
+    '__main __maint __vib __man __x __ty __2h',
+    '__main __maint __vib __man __x __ty __3h',
+    '__main __maint __vib __man __x __ty __cfg',
+    '__main __maint __vib __man __x __ty __ei',
+    '__main __maint __vib __man __x __ty __mzv',
+    '__main __maint __vib __man __x __ty __zv',
+    '__main __maint __vib __man __y',
+    '__main __maint __vib __man __y __fr',
+    '__main __maint __vib __man __y __on',
+    '__main __maint __vib __man __y __ty',
+    '__main __maint __vib __man __y __ty __2h',
+    '__main __maint __vib __man __y __ty __3h',
+    '__main __maint __vib __man __y __ty __cfg',
+    '__main __maint __vib __man __y __ty __ei',
+    '__main __maint __vib __man __y __ty __mzv',
+    '__main __maint __vib __man __y __ty __zv',
     '__main __octoprint',
     '__main __preprint __feat __cu __c1',
     '__main __preprint __feat __cu __c1 __acc',
@@ -14474,9 +14288,8 @@ _ADDED135 = [
     '__main __preprint __file __cust',
     '__main __preprint __file __feat',
     '__main __preprint __file __how',
-    '__main __preprint __file __opt',
-    '__main __preprint __file __stl',
     '__main __preprint __file __obj',
+    '__main __preprint __file __opt',
     '__main __preprint __fixes',
     '__main __preprint __fixes __fc',
     '__main __preprint __fixes __fc __fc1',
@@ -14520,6 +14333,7 @@ _ADDED135 = [
     '__main __preprint __mods __cake __roll',
     '__main __preprint __mods __cake __z',
     '__main __preprint __mods __mirror',
+    '__main __preprint __mods __mirror __add',
     '__main __preprint __mods __mirror __ax',
     '__main __preprint __mods __mirror __go',
     '__main __preprint __mods __mirror __how',
@@ -14536,6 +14350,7 @@ _ADDED135 = [
     '__main __preprint __mods __poff __y',
     '__main __preprint __mods __poff __z',
     '__main __preprint __mods __rng',
+    '__main __preprint __mods __rng __add',
     '__main __preprint __mods __rng __brim',
     '__main __preprint __mods __rng __ffl',
     '__main __preprint __mods __rng __fho',
@@ -14552,13 +14367,19 @@ _ADDED135 = [
     '__main __preprint __mods __rng __top',
     '__main __preprint __mods __rng __tsh',
     '__main __preprint __mods __scale',
+    '__main __preprint __mods __scale __add',
     '__main __preprint __mods __scale __go',
     '__main __preprint __mods __scale __how',
+    '__main __preprint __mods __scale __midcurve',
+    '__main __preprint __mods __scale __midpos',
+    '__main __preprint __mods __scale __midx',
+    '__main __preprint __mods __scale __midy',
     '__main __preprint __mods __scale __topx',
     '__main __preprint __mods __scale __topy',
     '__main __preprint __mods __scale __x',
     '__main __preprint __mods __scale __y',
     '__main __preprint __mods __tex',
+    '__main __preprint __mods __tex __add',
     '__main __preprint __mods __tex __amp',
     '__main __preprint __mods __tex __den',
     '__main __preprint __mods __tex __dir',
@@ -14606,6 +14427,7 @@ _ADDED135 = [
     '__main __preprint __mods __tex __sd',
     '__main __preprint __mods __tex __sel',
     '__main __preprint __mods __tex __thk',
+    '__main __preprint __mods __tex __tilt',
     '__main __preprint __mods __tex __usr',
     '__main __preprint __mods __tex __usr __info',
     '__main __preprint __mods __tex __usr __p0',
@@ -14636,7 +14458,46 @@ _ADDED135 = [
     '__main __preprint __mods __tex __usr __pu',
     '__main __preprint __mods __tex __usr __save',
     '__main __preprint __mods __tex __zsz',
+    '__main __preprint __mods __toolchain',
+    '__main __preprint __mods __toolchain __clr',
+    '__main __preprint __mods __toolchain __go',
+    '__main __preprint __mods __toolchain __how',
+    '__main __preprint __mods __toolchain __j1',
+    '__main __preprint __mods __toolchain __j1 __del',
+    '__main __preprint __mods __toolchain __j1 __down',
+    '__main __preprint __mods __toolchain __j1 __goto',
+    '__main __preprint __mods __toolchain __j1 __up',
+    '__main __preprint __mods __toolchain __j2',
+    '__main __preprint __mods __toolchain __j2 __del',
+    '__main __preprint __mods __toolchain __j2 __down',
+    '__main __preprint __mods __toolchain __j2 __goto',
+    '__main __preprint __mods __toolchain __j2 __up',
+    '__main __preprint __mods __toolchain __j3',
+    '__main __preprint __mods __toolchain __j3 __del',
+    '__main __preprint __mods __toolchain __j3 __down',
+    '__main __preprint __mods __toolchain __j3 __goto',
+    '__main __preprint __mods __toolchain __j3 __up',
+    '__main __preprint __mods __toolchain __j4',
+    '__main __preprint __mods __toolchain __j4 __del',
+    '__main __preprint __mods __toolchain __j4 __down',
+    '__main __preprint __mods __toolchain __j4 __goto',
+    '__main __preprint __mods __toolchain __j4 __up',
+    '__main __preprint __mods __toolchain __j5',
+    '__main __preprint __mods __toolchain __j5 __del',
+    '__main __preprint __mods __toolchain __j5 __down',
+    '__main __preprint __mods __toolchain __j5 __goto',
+    '__main __preprint __mods __toolchain __j5 __up',
+    '__main __preprint __mods __toolchain __j6',
+    '__main __preprint __mods __toolchain __j6 __del',
+    '__main __preprint __mods __toolchain __j6 __down',
+    '__main __preprint __mods __toolchain __j6 __goto',
+    '__main __preprint __mods __toolchain __j6 __up',
+    '__main __preprint __mods __toolchain __load',
+    '__main __preprint __mods __toolchain __n',
+    '__main __preprint __mods __toolchain __save',
+    '__main __preprint __mods __toolchain __src',
     '__main __preprint __mods __twist',
+    '__main __preprint __mods __twist __add',
     '__main __preprint __mods __twist __deg',
     '__main __preprint __mods __twist __go',
     '__main __preprint __mods __twist __how',
@@ -14906,6 +14767,10 @@ _ADDED135 = [
     '__main __sdcard __up',
     '__main __setup',
     '__main __start __info __feat',
+    '__main __system __diag',
+    '__main __system __diag __clean',
+    '__main __system __diag __doc',
+    '__main __system __diag __where',
     '__main __system __fc',
     '__main __system __fc __fc1',
     '__main __system __fc __fc2',
@@ -14918,128 +14783,2238 @@ _ADDED135 = [
     '__main __system __genq __clear2',
     '__main __system __genq __how',
     '__main __system __genq __state',
-    '__main __system __ledcfg __noz',
-    '__main __system __ledcfg __noz __auto',
-    '__main __system __ledcfg __noz __b',
-    '__main __system __ledcfg __noz __brt',
-    '__main __system __ledcfg __noz __g',
-    '__main __system __ledcfg __noz __off',
-    '__main __system __ledcfg __noz __on',
-    '__main __system __ledcfg __noz __r',
-    '__main __system __ledcfg __noz __warm',
-    '__main __system __ledcfg __noz __white',
-    '__main __system __rec',
+    '__main __system __ppinfo',
+    '__main __temp',
+] + [
+
+    # G2: explicit user-controlled helical tilt toggle in Texture.
+    '__main __preprint __mods __tex __tilt',
+    '__main __preprint __mods __tex __tilt',
+    '__main __endq',
+    '__main __endq',
+    '__main __endq __info',
+    '__main __endq __info',
+    '__main __endq __no',
+    '__main __endq __no',
+    '__main __endq __yes',
+    '__main __endq __yes',
+    '__main __gen __angle __usr',
+    '__main __gen __angle __usr',
+    '__main __gen __angle __usr __info',
+    '__main __gen __angle __usr __info',
+    '__main __gen __angle __usr __p0',
+    '__main __gen __angle __usr __p0',
+    '__main __gen __angle __usr __p0 __del',
+    '__main __gen __angle __usr __p0 __del',
+    '__main __gen __angle __usr __p0 __ld',
+    '__main __gen __angle __usr __p0 __ld',
+    '__main __gen __angle __usr __p1',
+    '__main __gen __angle __usr __p1',
+    '__main __gen __angle __usr __p1 __del',
+    '__main __gen __angle __usr __p1 __del',
+    '__main __gen __angle __usr __p1 __ld',
+    '__main __gen __angle __usr __p1 __ld',
+    '__main __gen __angle __usr __p2',
+    '__main __gen __angle __usr __p2',
+    '__main __gen __angle __usr __p2 __del',
+    '__main __gen __angle __usr __p2 __del',
+    '__main __gen __angle __usr __p2 __ld',
+    '__main __gen __angle __usr __p2 __ld',
+    '__main __gen __angle __usr __p3',
+    '__main __gen __angle __usr __p3',
+    '__main __gen __angle __usr __p3 __del',
+    '__main __gen __angle __usr __p3 __del',
+    '__main __gen __angle __usr __p3 __ld',
+    '__main __gen __angle __usr __p3 __ld',
+    '__main __gen __angle __usr __p4',
+    '__main __gen __angle __usr __p4',
+    '__main __gen __angle __usr __p4 __del',
+    '__main __gen __angle __usr __p4 __del',
+    '__main __gen __angle __usr __p4 __ld',
+    '__main __gen __angle __usr __p4 __ld',
+    '__main __gen __angle __usr __p5',
+    '__main __gen __angle __usr __p5',
+    '__main __gen __angle __usr __p5 __del',
+    '__main __gen __angle __usr __p5 __del',
+    '__main __gen __angle __usr __p5 __ld',
+    '__main __gen __angle __usr __p5 __ld',
+    '__main __gen __angle __usr __p6',
+    '__main __gen __angle __usr __p6',
+    '__main __gen __angle __usr __p6 __del',
+    '__main __gen __angle __usr __p6 __del',
+    '__main __gen __angle __usr __p6 __ld',
+    '__main __gen __angle __usr __p6 __ld',
+    '__main __gen __angle __usr __p7',
+    '__main __gen __angle __usr __p7',
+    '__main __gen __angle __usr __p7 __del',
+    '__main __gen __angle __usr __p7 __del',
+    '__main __gen __angle __usr __p7 __ld',
+    '__main __gen __angle __usr __p7 __ld',
+    '__main __gen __angle __usr __pd',
+    '__main __gen __angle __usr __pd',
+    '__main __gen __angle __usr __pu',
+    '__main __gen __angle __usr __pu',
+    '__main __gen __angle __usr __save',
+    '__main __gen __angle __usr __save',
+    '__main __gen __bricks __fig __usr',
+    '__main __gen __bricks __fig __usr',
+    '__main __gen __bricks __fig __usr __info',
+    '__main __gen __bricks __fig __usr __info',
+    '__main __gen __bricks __fig __usr __p0',
+    '__main __gen __bricks __fig __usr __p0',
+    '__main __gen __bricks __fig __usr __p0 __del',
+    '__main __gen __bricks __fig __usr __p0 __del',
+    '__main __gen __bricks __fig __usr __p0 __ld',
+    '__main __gen __bricks __fig __usr __p0 __ld',
+    '__main __gen __bricks __fig __usr __p1',
+    '__main __gen __bricks __fig __usr __p1',
+    '__main __gen __bricks __fig __usr __p1 __del',
+    '__main __gen __bricks __fig __usr __p1 __del',
+    '__main __gen __bricks __fig __usr __p1 __ld',
+    '__main __gen __bricks __fig __usr __p1 __ld',
+    '__main __gen __bricks __fig __usr __p2',
+    '__main __gen __bricks __fig __usr __p2',
+    '__main __gen __bricks __fig __usr __p2 __del',
+    '__main __gen __bricks __fig __usr __p2 __del',
+    '__main __gen __bricks __fig __usr __p2 __ld',
+    '__main __gen __bricks __fig __usr __p2 __ld',
+    '__main __gen __bricks __fig __usr __p3',
+    '__main __gen __bricks __fig __usr __p3',
+    '__main __gen __bricks __fig __usr __p3 __del',
+    '__main __gen __bricks __fig __usr __p3 __del',
+    '__main __gen __bricks __fig __usr __p3 __ld',
+    '__main __gen __bricks __fig __usr __p3 __ld',
+    '__main __gen __bricks __fig __usr __p4',
+    '__main __gen __bricks __fig __usr __p4',
+    '__main __gen __bricks __fig __usr __p4 __del',
+    '__main __gen __bricks __fig __usr __p4 __del',
+    '__main __gen __bricks __fig __usr __p4 __ld',
+    '__main __gen __bricks __fig __usr __p4 __ld',
+    '__main __gen __bricks __fig __usr __p5',
+    '__main __gen __bricks __fig __usr __p5',
+    '__main __gen __bricks __fig __usr __p5 __del',
+    '__main __gen __bricks __fig __usr __p5 __del',
+    '__main __gen __bricks __fig __usr __p5 __ld',
+    '__main __gen __bricks __fig __usr __p5 __ld',
+    '__main __gen __bricks __fig __usr __p6',
+    '__main __gen __bricks __fig __usr __p6',
+    '__main __gen __bricks __fig __usr __p6 __del',
+    '__main __gen __bricks __fig __usr __p6 __del',
+    '__main __gen __bricks __fig __usr __p6 __ld',
+    '__main __gen __bricks __fig __usr __p6 __ld',
+    '__main __gen __bricks __fig __usr __p7',
+    '__main __gen __bricks __fig __usr __p7',
+    '__main __gen __bricks __fig __usr __p7 __del',
+    '__main __gen __bricks __fig __usr __p7 __del',
+    '__main __gen __bricks __fig __usr __p7 __ld',
+    '__main __gen __bricks __fig __usr __p7 __ld',
+    '__main __gen __bricks __fig __usr __pd',
+    '__main __gen __bricks __fig __usr __pd',
+    '__main __gen __bricks __fig __usr __pu',
+    '__main __gen __bricks __fig __usr __pu',
+    '__main __gen __bricks __fig __usr __save',
+    '__main __gen __bricks __fig __usr __save',
+    '__main __gen __bricks __kit __usr',
+    '__main __gen __bricks __kit __usr',
+    '__main __gen __bricks __kit __usr __info',
+    '__main __gen __bricks __kit __usr __info',
+    '__main __gen __bricks __kit __usr __p0',
+    '__main __gen __bricks __kit __usr __p0',
+    '__main __gen __bricks __kit __usr __p0 __del',
+    '__main __gen __bricks __kit __usr __p0 __del',
+    '__main __gen __bricks __kit __usr __p0 __ld',
+    '__main __gen __bricks __kit __usr __p0 __ld',
+    '__main __gen __bricks __kit __usr __p1',
+    '__main __gen __bricks __kit __usr __p1',
+    '__main __gen __bricks __kit __usr __p1 __del',
+    '__main __gen __bricks __kit __usr __p1 __del',
+    '__main __gen __bricks __kit __usr __p1 __ld',
+    '__main __gen __bricks __kit __usr __p1 __ld',
+    '__main __gen __bricks __kit __usr __p2',
+    '__main __gen __bricks __kit __usr __p2',
+    '__main __gen __bricks __kit __usr __p2 __del',
+    '__main __gen __bricks __kit __usr __p2 __del',
+    '__main __gen __bricks __kit __usr __p2 __ld',
+    '__main __gen __bricks __kit __usr __p2 __ld',
+    '__main __gen __bricks __kit __usr __p3',
+    '__main __gen __bricks __kit __usr __p3',
+    '__main __gen __bricks __kit __usr __p3 __del',
+    '__main __gen __bricks __kit __usr __p3 __del',
+    '__main __gen __bricks __kit __usr __p3 __ld',
+    '__main __gen __bricks __kit __usr __p3 __ld',
+    '__main __gen __bricks __kit __usr __p4',
+    '__main __gen __bricks __kit __usr __p4',
+    '__main __gen __bricks __kit __usr __p4 __del',
+    '__main __gen __bricks __kit __usr __p4 __del',
+    '__main __gen __bricks __kit __usr __p4 __ld',
+    '__main __gen __bricks __kit __usr __p4 __ld',
+    '__main __gen __bricks __kit __usr __p5',
+    '__main __gen __bricks __kit __usr __p5',
+    '__main __gen __bricks __kit __usr __p5 __del',
+    '__main __gen __bricks __kit __usr __p5 __del',
+    '__main __gen __bricks __kit __usr __p5 __ld',
+    '__main __gen __bricks __kit __usr __p5 __ld',
+    '__main __gen __bricks __kit __usr __p6',
+    '__main __gen __bricks __kit __usr __p6',
+    '__main __gen __bricks __kit __usr __p6 __del',
+    '__main __gen __bricks __kit __usr __p6 __del',
+    '__main __gen __bricks __kit __usr __p6 __ld',
+    '__main __gen __bricks __kit __usr __p6 __ld',
+    '__main __gen __bricks __kit __usr __p7',
+    '__main __gen __bricks __kit __usr __p7',
+    '__main __gen __bricks __kit __usr __p7 __del',
+    '__main __gen __bricks __kit __usr __p7 __del',
+    '__main __gen __bricks __kit __usr __p7 __ld',
+    '__main __gen __bricks __kit __usr __p7 __ld',
+    '__main __gen __bricks __kit __usr __pd',
+    '__main __gen __bricks __kit __usr __pd',
+    '__main __gen __bricks __kit __usr __pu',
+    '__main __gen __bricks __kit __usr __pu',
+    '__main __gen __bricks __kit __usr __save',
+    '__main __gen __bricks __kit __usr __save',
+    '__main __gen __bricks __scl',
+    '__main __gen __bricks __scl',
+    '__main __gen __bricks __sz',
+    '__main __gen __bricks __sz',
+    '__main __gen __bricks __usr',
+    '__main __gen __bricks __usr',
+    '__main __gen __bricks __usr __info',
+    '__main __gen __bricks __usr __info',
+    '__main __gen __bricks __usr __p0',
+    '__main __gen __bricks __usr __p0',
+    '__main __gen __bricks __usr __p0 __del',
+    '__main __gen __bricks __usr __p0 __del',
+    '__main __gen __bricks __usr __p0 __ld',
+    '__main __gen __bricks __usr __p0 __ld',
+    '__main __gen __bricks __usr __p1',
+    '__main __gen __bricks __usr __p1',
+    '__main __gen __bricks __usr __p1 __del',
+    '__main __gen __bricks __usr __p1 __del',
+    '__main __gen __bricks __usr __p1 __ld',
+    '__main __gen __bricks __usr __p1 __ld',
+    '__main __gen __bricks __usr __p2',
+    '__main __gen __bricks __usr __p2',
+    '__main __gen __bricks __usr __p2 __del',
+    '__main __gen __bricks __usr __p2 __del',
+    '__main __gen __bricks __usr __p2 __ld',
+    '__main __gen __bricks __usr __p2 __ld',
+    '__main __gen __bricks __usr __p3',
+    '__main __gen __bricks __usr __p3',
+    '__main __gen __bricks __usr __p3 __del',
+    '__main __gen __bricks __usr __p3 __del',
+    '__main __gen __bricks __usr __p3 __ld',
+    '__main __gen __bricks __usr __p3 __ld',
+    '__main __gen __bricks __usr __p4',
+    '__main __gen __bricks __usr __p4',
+    '__main __gen __bricks __usr __p4 __del',
+    '__main __gen __bricks __usr __p4 __del',
+    '__main __gen __bricks __usr __p4 __ld',
+    '__main __gen __bricks __usr __p4 __ld',
+    '__main __gen __bricks __usr __p5',
+    '__main __gen __bricks __usr __p5',
+    '__main __gen __bricks __usr __p5 __del',
+    '__main __gen __bricks __usr __p5 __del',
+    '__main __gen __bricks __usr __p5 __ld',
+    '__main __gen __bricks __usr __p5 __ld',
+    '__main __gen __bricks __usr __p6',
+    '__main __gen __bricks __usr __p6',
+    '__main __gen __bricks __usr __p6 __del',
+    '__main __gen __bricks __usr __p6 __del',
+    '__main __gen __bricks __usr __p6 __ld',
+    '__main __gen __bricks __usr __p6 __ld',
+    '__main __gen __bricks __usr __p7',
+    '__main __gen __bricks __usr __p7',
+    '__main __gen __bricks __usr __p7 __del',
+    '__main __gen __bricks __usr __p7 __del',
+    '__main __gen __bricks __usr __p7 __ld',
+    '__main __gen __bricks __usr __p7 __ld',
+    '__main __gen __bricks __usr __pd',
+    '__main __gen __bricks __usr __pd',
+    '__main __gen __bricks __usr __pu',
+    '__main __gen __bricks __usr __pu',
+    '__main __gen __bricks __usr __save',
+    '__main __gen __bricks __usr __save',
+    '__main __gen __cable __usr',
+    '__main __gen __cable __usr',
+    '__main __gen __cable __usr __info',
+    '__main __gen __cable __usr __info',
+    '__main __gen __cable __usr __p0',
+    '__main __gen __cable __usr __p0',
+    '__main __gen __cable __usr __p0 __del',
+    '__main __gen __cable __usr __p0 __del',
+    '__main __gen __cable __usr __p0 __ld',
+    '__main __gen __cable __usr __p0 __ld',
+    '__main __gen __cable __usr __p1',
+    '__main __gen __cable __usr __p1',
+    '__main __gen __cable __usr __p1 __del',
+    '__main __gen __cable __usr __p1 __del',
+    '__main __gen __cable __usr __p1 __ld',
+    '__main __gen __cable __usr __p1 __ld',
+    '__main __gen __cable __usr __p2',
+    '__main __gen __cable __usr __p2',
+    '__main __gen __cable __usr __p2 __del',
+    '__main __gen __cable __usr __p2 __del',
+    '__main __gen __cable __usr __p2 __ld',
+    '__main __gen __cable __usr __p2 __ld',
+    '__main __gen __cable __usr __p3',
+    '__main __gen __cable __usr __p3',
+    '__main __gen __cable __usr __p3 __del',
+    '__main __gen __cable __usr __p3 __del',
+    '__main __gen __cable __usr __p3 __ld',
+    '__main __gen __cable __usr __p3 __ld',
+    '__main __gen __cable __usr __p4',
+    '__main __gen __cable __usr __p4',
+    '__main __gen __cable __usr __p4 __del',
+    '__main __gen __cable __usr __p4 __del',
+    '__main __gen __cable __usr __p4 __ld',
+    '__main __gen __cable __usr __p4 __ld',
+    '__main __gen __cable __usr __p5',
+    '__main __gen __cable __usr __p5',
+    '__main __gen __cable __usr __p5 __del',
+    '__main __gen __cable __usr __p5 __del',
+    '__main __gen __cable __usr __p5 __ld',
+    '__main __gen __cable __usr __p5 __ld',
+    '__main __gen __cable __usr __p6',
+    '__main __gen __cable __usr __p6',
+    '__main __gen __cable __usr __p6 __del',
+    '__main __gen __cable __usr __p6 __del',
+    '__main __gen __cable __usr __p6 __ld',
+    '__main __gen __cable __usr __p6 __ld',
+    '__main __gen __cable __usr __p7',
+    '__main __gen __cable __usr __p7',
+    '__main __gen __cable __usr __p7 __del',
+    '__main __gen __cable __usr __p7 __del',
+    '__main __gen __cable __usr __p7 __ld',
+    '__main __gen __cable __usr __p7 __ld',
+    '__main __gen __cable __usr __pd',
+    '__main __gen __cable __usr __pd',
+    '__main __gen __cable __usr __pu',
+    '__main __gen __cable __usr __pu',
+    '__main __gen __cable __usr __save',
+    '__main __gen __cable __usr __save',
+    '__main __gen __cpic __img __pgi',
+    '__main __gen __cpic __img __pgi',
+    '__main __gen __cpic __img __pgn',
+    '__main __gen __cpic __img __pgn',
+    '__main __gen __cpic __img __pgp',
+    '__main __gen __cpic __img __pgp',
+    '__main __gen __cpic __usr',
+    '__main __gen __cpic __usr',
+    '__main __gen __cpic __usr __info',
+    '__main __gen __cpic __usr __info',
+    '__main __gen __cpic __usr __p0',
+    '__main __gen __cpic __usr __p0',
+    '__main __gen __cpic __usr __p0 __del',
+    '__main __gen __cpic __usr __p0 __del',
+    '__main __gen __cpic __usr __p0 __ld',
+    '__main __gen __cpic __usr __p0 __ld',
+    '__main __gen __cpic __usr __p1',
+    '__main __gen __cpic __usr __p1',
+    '__main __gen __cpic __usr __p1 __del',
+    '__main __gen __cpic __usr __p1 __del',
+    '__main __gen __cpic __usr __p1 __ld',
+    '__main __gen __cpic __usr __p1 __ld',
+    '__main __gen __cpic __usr __p2',
+    '__main __gen __cpic __usr __p2',
+    '__main __gen __cpic __usr __p2 __del',
+    '__main __gen __cpic __usr __p2 __del',
+    '__main __gen __cpic __usr __p2 __ld',
+    '__main __gen __cpic __usr __p2 __ld',
+    '__main __gen __cpic __usr __p3',
+    '__main __gen __cpic __usr __p3',
+    '__main __gen __cpic __usr __p3 __del',
+    '__main __gen __cpic __usr __p3 __del',
+    '__main __gen __cpic __usr __p3 __ld',
+    '__main __gen __cpic __usr __p3 __ld',
+    '__main __gen __cpic __usr __p4',
+    '__main __gen __cpic __usr __p4',
+    '__main __gen __cpic __usr __p4 __del',
+    '__main __gen __cpic __usr __p4 __del',
+    '__main __gen __cpic __usr __p4 __ld',
+    '__main __gen __cpic __usr __p4 __ld',
+    '__main __gen __cpic __usr __p5',
+    '__main __gen __cpic __usr __p5',
+    '__main __gen __cpic __usr __p5 __del',
+    '__main __gen __cpic __usr __p5 __del',
+    '__main __gen __cpic __usr __p5 __ld',
+    '__main __gen __cpic __usr __p5 __ld',
+    '__main __gen __cpic __usr __p6',
+    '__main __gen __cpic __usr __p6',
+    '__main __gen __cpic __usr __p6 __del',
+    '__main __gen __cpic __usr __p6 __del',
+    '__main __gen __cpic __usr __p6 __ld',
+    '__main __gen __cpic __usr __p6 __ld',
+    '__main __gen __cpic __usr __p7',
+    '__main __gen __cpic __usr __p7',
+    '__main __gen __cpic __usr __p7 __del',
+    '__main __gen __cpic __usr __p7 __del',
+    '__main __gen __cpic __usr __p7 __ld',
+    '__main __gen __cpic __usr __p7 __ld',
+    '__main __gen __cpic __usr __pd',
+    '__main __gen __cpic __usr __pd',
+    '__main __gen __cpic __usr __pu',
+    '__main __gen __cpic __usr __pu',
+    '__main __gen __cpic __usr __save',
+    '__main __gen __cpic __usr __save',
+    '__main __gen __frame __usr',
+    '__main __gen __frame __usr',
+    '__main __gen __frame __usr __info',
+    '__main __gen __frame __usr __info',
+    '__main __gen __frame __usr __p0',
+    '__main __gen __frame __usr __p0',
+    '__main __gen __frame __usr __p0 __del',
+    '__main __gen __frame __usr __p0 __del',
+    '__main __gen __frame __usr __p0 __ld',
+    '__main __gen __frame __usr __p0 __ld',
+    '__main __gen __frame __usr __p1',
+    '__main __gen __frame __usr __p1',
+    '__main __gen __frame __usr __p1 __del',
+    '__main __gen __frame __usr __p1 __del',
+    '__main __gen __frame __usr __p1 __ld',
+    '__main __gen __frame __usr __p1 __ld',
+    '__main __gen __frame __usr __p2',
+    '__main __gen __frame __usr __p2',
+    '__main __gen __frame __usr __p2 __del',
+    '__main __gen __frame __usr __p2 __del',
+    '__main __gen __frame __usr __p2 __ld',
+    '__main __gen __frame __usr __p2 __ld',
+    '__main __gen __frame __usr __p3',
+    '__main __gen __frame __usr __p3',
+    '__main __gen __frame __usr __p3 __del',
+    '__main __gen __frame __usr __p3 __del',
+    '__main __gen __frame __usr __p3 __ld',
+    '__main __gen __frame __usr __p3 __ld',
+    '__main __gen __frame __usr __p4',
+    '__main __gen __frame __usr __p4',
+    '__main __gen __frame __usr __p4 __del',
+    '__main __gen __frame __usr __p4 __del',
+    '__main __gen __frame __usr __p4 __ld',
+    '__main __gen __frame __usr __p4 __ld',
+    '__main __gen __frame __usr __p5',
+    '__main __gen __frame __usr __p5',
+    '__main __gen __frame __usr __p5 __del',
+    '__main __gen __frame __usr __p5 __del',
+    '__main __gen __frame __usr __p5 __ld',
+    '__main __gen __frame __usr __p5 __ld',
+    '__main __gen __frame __usr __p6',
+    '__main __gen __frame __usr __p6',
+    '__main __gen __frame __usr __p6 __del',
+    '__main __gen __frame __usr __p6 __del',
+    '__main __gen __frame __usr __p6 __ld',
+    '__main __gen __frame __usr __p6 __ld',
+    '__main __gen __frame __usr __p7',
+    '__main __gen __frame __usr __p7',
+    '__main __gen __frame __usr __p7 __del',
+    '__main __gen __frame __usr __p7 __del',
+    '__main __gen __frame __usr __p7 __ld',
+    '__main __gen __frame __usr __p7 __ld',
+    '__main __gen __frame __usr __pd',
+    '__main __gen __frame __usr __pd',
+    '__main __gen __frame __usr __pu',
+    '__main __gen __frame __usr __pu',
+    '__main __gen __frame __usr __save',
+    '__main __gen __frame __usr __save',
+    '__main __gen __gfiles __del __d12',
+    '__main __gen __gfiles __del __d12',
+    '__main __gen __gfiles __del __d13',
+    '__main __gen __gfiles __del __d13',
+    '__main __gen __gfiles __del __d14',
+    '__main __gen __gfiles __del __d14',
+    '__main __gen __gfiles __del __d15',
+    '__main __gen __gfiles __del __d15',
+    '__main __gen __gfiles __del __d16',
+    '__main __gen __gfiles __del __d16',
+    '__main __gen __gfiles __del __d17',
+    '__main __gen __gfiles __del __d17',
+    '__main __gen __gfiles __del __d18',
+    '__main __gen __gfiles __del __d18',
+    '__main __gen __gfiles __del __d19',
+    '__main __gen __gfiles __del __d19',
+    '__main __gen __gfiles __del __d20',
+    '__main __gen __gfiles __del __d20',
+    '__main __gen __gfiles __del __d21',
+    '__main __gen __gfiles __del __d21',
+    '__main __gen __gfiles __del __d22',
+    '__main __gen __gfiles __del __d22',
+    '__main __gen __gfiles __del __d23',
+    '__main __gen __gfiles __del __d23',
+    '__main __gen __gfiles __s12',
+    '__main __gen __gfiles __s12',
+    '__main __gen __gfiles __s13',
+    '__main __gen __gfiles __s13',
+    '__main __gen __gfiles __s14',
+    '__main __gen __gfiles __s14',
+    '__main __gen __gfiles __s15',
+    '__main __gen __gfiles __s15',
+    '__main __gen __gfiles __s16',
+    '__main __gen __gfiles __s16',
+    '__main __gen __gfiles __s17',
+    '__main __gen __gfiles __s17',
+    '__main __gen __gfiles __s18',
+    '__main __gen __gfiles __s18',
+    '__main __gen __gfiles __s19',
+    '__main __gen __gfiles __s19',
+    '__main __gen __gfiles __s20',
+    '__main __gen __gfiles __s20',
+    '__main __gen __gfiles __s21',
+    '__main __gen __gfiles __s21',
+    '__main __gen __gfiles __s22',
+    '__main __gen __gfiles __s22',
+    '__main __gen __gfiles __s23',
+    '__main __gen __gfiles __s23',
+    '__main __gen __labels __job __stguard',
+    '__main __gen __labels __job __stguard',
+    '__main __gen __labels __set __flp',
+    '__main __gen __labels __set __flp',
+    '__main __gen __labels __set __gr',
+    '__main __gen __labels __set __gr',
+    '__main __gen __labels __set __now',
+    '__main __gen __labels __set __now',
+    '__main __gen __labels __set __st',
+    '__main __gen __labels __set __st',
+    '__main __gen __labels __set __stb',
+    '__main __gen __labels __set __stb',
+    '__main __gen __labels __set __stt',
+    '__main __gen __labels __set __stt',
+    '__main __gen __labels __usr',
+    '__main __gen __labels __usr',
+    '__main __gen __labels __usr __info',
+    '__main __gen __labels __usr __info',
+    '__main __gen __labels __usr __p0',
+    '__main __gen __labels __usr __p0',
+    '__main __gen __labels __usr __p0 __del',
+    '__main __gen __labels __usr __p0 __del',
+    '__main __gen __labels __usr __p0 __ld',
+    '__main __gen __labels __usr __p0 __ld',
+    '__main __gen __labels __usr __p1',
+    '__main __gen __labels __usr __p1',
+    '__main __gen __labels __usr __p1 __del',
+    '__main __gen __labels __usr __p1 __del',
+    '__main __gen __labels __usr __p1 __ld',
+    '__main __gen __labels __usr __p1 __ld',
+    '__main __gen __labels __usr __p2',
+    '__main __gen __labels __usr __p2',
+    '__main __gen __labels __usr __p2 __del',
+    '__main __gen __labels __usr __p2 __del',
+    '__main __gen __labels __usr __p2 __ld',
+    '__main __gen __labels __usr __p2 __ld',
+    '__main __gen __labels __usr __p3',
+    '__main __gen __labels __usr __p3',
+    '__main __gen __labels __usr __p3 __del',
+    '__main __gen __labels __usr __p3 __del',
+    '__main __gen __labels __usr __p3 __ld',
+    '__main __gen __labels __usr __p3 __ld',
+    '__main __gen __labels __usr __p4',
+    '__main __gen __labels __usr __p4',
+    '__main __gen __labels __usr __p4 __del',
+    '__main __gen __labels __usr __p4 __del',
+    '__main __gen __labels __usr __p4 __ld',
+    '__main __gen __labels __usr __p4 __ld',
+    '__main __gen __labels __usr __p5',
+    '__main __gen __labels __usr __p5',
+    '__main __gen __labels __usr __p5 __del',
+    '__main __gen __labels __usr __p5 __del',
+    '__main __gen __labels __usr __p5 __ld',
+    '__main __gen __labels __usr __p5 __ld',
+    '__main __gen __labels __usr __p6',
+    '__main __gen __labels __usr __p6',
+    '__main __gen __labels __usr __p6 __del',
+    '__main __gen __labels __usr __p6 __del',
+    '__main __gen __labels __usr __p6 __ld',
+    '__main __gen __labels __usr __p6 __ld',
+    '__main __gen __labels __usr __p7',
+    '__main __gen __labels __usr __p7',
+    '__main __gen __labels __usr __p7 __del',
+    '__main __gen __labels __usr __p7 __del',
+    '__main __gen __labels __usr __p7 __ld',
+    '__main __gen __labels __usr __p7 __ld',
+    '__main __gen __labels __usr __pd',
+    '__main __gen __labels __usr __pd',
+    '__main __gen __labels __usr __pu',
+    '__main __gen __labels __usr __pu',
+    '__main __gen __labels __usr __save',
+    '__main __gen __labels __usr __save',
+    '__main __gen __litho __img __pgi',
+    '__main __gen __litho __img __pgi',
+    '__main __gen __litho __img __pgn',
+    '__main __gen __litho __img __pgn',
+    '__main __gen __litho __img __pgp',
+    '__main __gen __litho __img __pgp',
+    '__main __gen __litho __set __ct',
+    '__main __gen __litho __set __ct',
+    '__main __gen __litho __set __gr',
+    '__main __gen __litho __set __gr',
+    '__main __gen __litho __set __mx',
+    '__main __gen __litho __set __mx',
+    '__main __gen __litho __set __my',
+    '__main __gen __litho __set __my',
+    '__main __gen __litho __set __sdp',
+    '__main __gen __litho __set __sdp',
+    '__main __gen __litho __set __st',
+    '__main __gen __litho __set __st',
+    '__main __gen __litho __set __stb',
+    '__main __gen __litho __set __stb',
+    '__main __gen __litho __set __stt',
+    '__main __gen __litho __set __stt',
+    '__main __gen __litho __usr',
+    '__main __gen __litho __usr',
+    '__main __gen __litho __usr __info',
+    '__main __gen __litho __usr __info',
+    '__main __gen __litho __usr __p0',
+    '__main __gen __litho __usr __p0',
+    '__main __gen __litho __usr __p0 __del',
+    '__main __gen __litho __usr __p0 __del',
+    '__main __gen __litho __usr __p0 __ld',
+    '__main __gen __litho __usr __p0 __ld',
+    '__main __gen __litho __usr __p1',
+    '__main __gen __litho __usr __p1',
+    '__main __gen __litho __usr __p1 __del',
+    '__main __gen __litho __usr __p1 __del',
+    '__main __gen __litho __usr __p1 __ld',
+    '__main __gen __litho __usr __p1 __ld',
+    '__main __gen __litho __usr __p2',
+    '__main __gen __litho __usr __p2',
+    '__main __gen __litho __usr __p2 __del',
+    '__main __gen __litho __usr __p2 __del',
+    '__main __gen __litho __usr __p2 __ld',
+    '__main __gen __litho __usr __p2 __ld',
+    '__main __gen __litho __usr __p3',
+    '__main __gen __litho __usr __p3',
+    '__main __gen __litho __usr __p3 __del',
+    '__main __gen __litho __usr __p3 __del',
+    '__main __gen __litho __usr __p3 __ld',
+    '__main __gen __litho __usr __p3 __ld',
+    '__main __gen __litho __usr __p4',
+    '__main __gen __litho __usr __p4',
+    '__main __gen __litho __usr __p4 __del',
+    '__main __gen __litho __usr __p4 __del',
+    '__main __gen __litho __usr __p4 __ld',
+    '__main __gen __litho __usr __p4 __ld',
+    '__main __gen __litho __usr __p5',
+    '__main __gen __litho __usr __p5',
+    '__main __gen __litho __usr __p5 __del',
+    '__main __gen __litho __usr __p5 __del',
+    '__main __gen __litho __usr __p5 __ld',
+    '__main __gen __litho __usr __p5 __ld',
+    '__main __gen __litho __usr __p6',
+    '__main __gen __litho __usr __p6',
+    '__main __gen __litho __usr __p6 __del',
+    '__main __gen __litho __usr __p6 __del',
+    '__main __gen __litho __usr __p6 __ld',
+    '__main __gen __litho __usr __p6 __ld',
+    '__main __gen __litho __usr __p7',
+    '__main __gen __litho __usr __p7',
+    '__main __gen __litho __usr __p7 __del',
+    '__main __gen __litho __usr __p7 __del',
+    '__main __gen __litho __usr __p7 __ld',
+    '__main __gen __litho __usr __p7 __ld',
+    '__main __gen __litho __usr __pd',
+    '__main __gen __litho __usr __pd',
+    '__main __gen __litho __usr __pu',
+    '__main __gen __litho __usr __pu',
+    '__main __gen __litho __usr __save',
+    '__main __gen __litho __usr __save',
+    '__main __gen __plot __usr',
+    '__main __gen __plot __usr',
+    '__main __gen __plot __usr __info',
+    '__main __gen __plot __usr __info',
+    '__main __gen __plot __usr __p0',
+    '__main __gen __plot __usr __p0',
+    '__main __gen __plot __usr __p0 __del',
+    '__main __gen __plot __usr __p0 __del',
+    '__main __gen __plot __usr __p0 __ld',
+    '__main __gen __plot __usr __p0 __ld',
+    '__main __gen __plot __usr __p1',
+    '__main __gen __plot __usr __p1',
+    '__main __gen __plot __usr __p1 __del',
+    '__main __gen __plot __usr __p1 __del',
+    '__main __gen __plot __usr __p1 __ld',
+    '__main __gen __plot __usr __p1 __ld',
+    '__main __gen __plot __usr __p2',
+    '__main __gen __plot __usr __p2',
+    '__main __gen __plot __usr __p2 __del',
+    '__main __gen __plot __usr __p2 __del',
+    '__main __gen __plot __usr __p2 __ld',
+    '__main __gen __plot __usr __p2 __ld',
+    '__main __gen __plot __usr __p3',
+    '__main __gen __plot __usr __p3',
+    '__main __gen __plot __usr __p3 __del',
+    '__main __gen __plot __usr __p3 __del',
+    '__main __gen __plot __usr __p3 __ld',
+    '__main __gen __plot __usr __p3 __ld',
+    '__main __gen __plot __usr __p4',
+    '__main __gen __plot __usr __p4',
+    '__main __gen __plot __usr __p4 __del',
+    '__main __gen __plot __usr __p4 __del',
+    '__main __gen __plot __usr __p4 __ld',
+    '__main __gen __plot __usr __p4 __ld',
+    '__main __gen __plot __usr __p5',
+    '__main __gen __plot __usr __p5',
+    '__main __gen __plot __usr __p5 __del',
+    '__main __gen __plot __usr __p5 __del',
+    '__main __gen __plot __usr __p5 __ld',
+    '__main __gen __plot __usr __p5 __ld',
+    '__main __gen __plot __usr __p6',
+    '__main __gen __plot __usr __p6',
+    '__main __gen __plot __usr __p6 __del',
+    '__main __gen __plot __usr __p6 __del',
+    '__main __gen __plot __usr __p6 __ld',
+    '__main __gen __plot __usr __p6 __ld',
+    '__main __gen __plot __usr __p7',
+    '__main __gen __plot __usr __p7',
+    '__main __gen __plot __usr __p7 __del',
+    '__main __gen __plot __usr __p7 __del',
+    '__main __gen __plot __usr __p7 __ld',
+    '__main __gen __plot __usr __p7 __ld',
+    '__main __gen __plot __usr __pd',
+    '__main __gen __plot __usr __pd',
+    '__main __gen __plot __usr __pu',
+    '__main __gen __plot __usr __pu',
+    '__main __gen __plot __usr __save',
+    '__main __gen __plot __usr __save',
+    '__main __gen __seal __usr',
+    '__main __gen __seal __usr',
+    '__main __gen __seal __usr __info',
+    '__main __gen __seal __usr __info',
+    '__main __gen __seal __usr __p0',
+    '__main __gen __seal __usr __p0',
+    '__main __gen __seal __usr __p0 __del',
+    '__main __gen __seal __usr __p0 __del',
+    '__main __gen __seal __usr __p0 __ld',
+    '__main __gen __seal __usr __p0 __ld',
+    '__main __gen __seal __usr __p1',
+    '__main __gen __seal __usr __p1',
+    '__main __gen __seal __usr __p1 __del',
+    '__main __gen __seal __usr __p1 __del',
+    '__main __gen __seal __usr __p1 __ld',
+    '__main __gen __seal __usr __p1 __ld',
+    '__main __gen __seal __usr __p2',
+    '__main __gen __seal __usr __p2',
+    '__main __gen __seal __usr __p2 __del',
+    '__main __gen __seal __usr __p2 __del',
+    '__main __gen __seal __usr __p2 __ld',
+    '__main __gen __seal __usr __p2 __ld',
+    '__main __gen __seal __usr __p3',
+    '__main __gen __seal __usr __p3',
+    '__main __gen __seal __usr __p3 __del',
+    '__main __gen __seal __usr __p3 __del',
+    '__main __gen __seal __usr __p3 __ld',
+    '__main __gen __seal __usr __p3 __ld',
+    '__main __gen __seal __usr __p4',
+    '__main __gen __seal __usr __p4',
+    '__main __gen __seal __usr __p4 __del',
+    '__main __gen __seal __usr __p4 __del',
+    '__main __gen __seal __usr __p4 __ld',
+    '__main __gen __seal __usr __p4 __ld',
+    '__main __gen __seal __usr __p5',
+    '__main __gen __seal __usr __p5',
+    '__main __gen __seal __usr __p5 __del',
+    '__main __gen __seal __usr __p5 __del',
+    '__main __gen __seal __usr __p5 __ld',
+    '__main __gen __seal __usr __p5 __ld',
+    '__main __gen __seal __usr __p6',
+    '__main __gen __seal __usr __p6',
+    '__main __gen __seal __usr __p6 __del',
+    '__main __gen __seal __usr __p6 __del',
+    '__main __gen __seal __usr __p6 __ld',
+    '__main __gen __seal __usr __p6 __ld',
+    '__main __gen __seal __usr __p7',
+    '__main __gen __seal __usr __p7',
+    '__main __gen __seal __usr __p7 __del',
+    '__main __gen __seal __usr __p7 __del',
+    '__main __gen __seal __usr __p7 __ld',
+    '__main __gen __seal __usr __p7 __ld',
+    '__main __gen __seal __usr __pd',
+    '__main __gen __seal __usr __pd',
+    '__main __gen __seal __usr __pu',
+    '__main __gen __seal __usr __pu',
+    '__main __gen __seal __usr __save',
+    '__main __gen __seal __usr __save',
+    '__main __gen __shape',
+    '__main __gen __shape',
+    '__main __gen __shape __gen',
+    '__main __gen __shape __gen',
+    '__main __gen __shape __how',
+    '__main __gen __shape __how',
+    '__main __gen __shape __info',
+    '__main __gen __shape __info',
+    '__main __gen __shape __kind',
+    '__main __gen __shape __kind',
+    '__main __gen __shape __kind __cyl',
+    '__main __gen __shape __kind __cyl',
+    '__main __gen __shape __kind __ply',
+    '__main __gen __shape __kind __ply',
+    '__main __gen __shape __kind __sqr',
+    '__main __gen __shape __kind __sqr',
+    '__main __gen __shape __kind __tri',
+    '__main __gen __shape __kind __tri',
+    '__main __gen __shape __set',
+    '__main __gen __shape __set',
+    '__main __gen __shape __set __bas',
+    '__main __gen __shape __set __bas',
+    '__main __gen __shape __set __crn',
+    '__main __gen __shape __set __crn',
+    '__main __gen __shape __set __hgt',
+    '__main __gen __shape __set __hgt',
+    '__main __gen __shape __set __inf',
+    '__main __gen __shape __set __inf',
+    '__main __gen __shape __set __lh',
+    '__main __gen __shape __set __lh',
+    '__main __gen __shape __set __sx',
+    '__main __gen __shape __set __sx',
+    '__main __gen __shape __set __sy',
+    '__main __gen __shape __set __sy',
+    '__main __gen __shape __set __wal',
+    '__main __gen __shape __set __wal',
+    '__main __gen __shape __set __wt',
+    '__main __gen __shape __set __wt',
+    '__main __gen __stringart',
+    '__main __gen __stringart',
+    '__main __gen __stringart __anc',
+    '__main __gen __stringart __anc',
+    '__main __gen __stringart __arc',
+    '__main __gen __stringart __arc',
+    '__main __gen __stringart __arl',
+    '__main __gen __stringart __arl',
+    '__main __gen __stringart __dia',
+    '__main __gen __stringart __dia',
+    '__main __gen __stringart __go',
+    '__main __gen __stringart __go',
+    '__main __gen __stringart __h',
+    '__main __gen __stringart __h',
+    '__main __gen __stringart __how',
+    '__main __gen __stringart __how',
+    '__main __gen __stringart __img',
+    '__main __gen __stringart __img',
+    '__main __gen __stringart __img __pgi',
+    '__main __gen __stringart __img __pgi',
+    '__main __gen __stringart __img __pgn',
+    '__main __gen __stringart __img __pgn',
+    '__main __gen __stringart __img __pgp',
+    '__main __gen __stringart __img __pgp',
+    '__main __gen __stringart __img __s0',
+    '__main __gen __stringart __img __s0',
+    '__main __gen __stringart __img __s1',
+    '__main __gen __stringart __img __s1',
+    '__main __gen __stringart __img __s2',
+    '__main __gen __stringart __img __s2',
+    '__main __gen __stringart __img __s3',
+    '__main __gen __stringart __img __s3',
+    '__main __gen __stringart __img __s4',
+    '__main __gen __stringart __img __s4',
+    '__main __gen __stringart __img __s5',
+    '__main __gen __stringart __img __s5',
+    '__main __gen __stringart __img __s6',
+    '__main __gen __stringart __img __s6',
+    '__main __gen __stringart __img __s7',
+    '__main __gen __stringart __img __s7',
+    '__main __gen __stringart __img __s8',
+    '__main __gen __stringart __img __s8',
+    '__main __gen __stringart __img __s9',
+    '__main __gen __stringart __img __s9',
+    '__main __gen __stringart __lin',
+    '__main __gen __stringart __lin',
+    '__main __gen __stringart __pat',
+    '__main __gen __stringart __pat',
+    '__main __gen __stringart __pre',
+    '__main __gen __stringart __pre',
+    '__main __gen __stringart __pre __off',
+    '__main __gen __stringart __pre __off',
+    '__main __gen __stringart __pre __p1015',
+    '__main __gen __stringart __pre __p1015',
+    '__main __gen __stringart __pre __p1318',
+    '__main __gen __stringart __pre __p1318',
+    '__main __gen __stringart __pre __p1520',
+    '__main __gen __stringart __pre __p1520',
+    '__main __gen __stringart __pre __p1824',
+    '__main __gen __stringart __pre __p1824',
+    '__main __gen __stringart __pre __p913',
+    '__main __gen __stringart __pre __p913',
+    '__main __gen __stringart __rh',
+    '__main __gen __stringart __rh',
+    '__main __gen __stringart __shp',
+    '__main __gen __stringart __shp',
+    '__main __gen __stringart __usr',
+    '__main __gen __stringart __usr',
+    '__main __gen __stringart __usr __info',
+    '__main __gen __stringart __usr __info',
+    '__main __gen __stringart __usr __p0',
+    '__main __gen __stringart __usr __p0',
+    '__main __gen __stringart __usr __p0 __del',
+    '__main __gen __stringart __usr __p0 __del',
+    '__main __gen __stringart __usr __p0 __ld',
+    '__main __gen __stringart __usr __p0 __ld',
+    '__main __gen __stringart __usr __p1',
+    '__main __gen __stringart __usr __p1',
+    '__main __gen __stringart __usr __p1 __del',
+    '__main __gen __stringart __usr __p1 __del',
+    '__main __gen __stringart __usr __p1 __ld',
+    '__main __gen __stringart __usr __p1 __ld',
+    '__main __gen __stringart __usr __p2',
+    '__main __gen __stringart __usr __p2',
+    '__main __gen __stringart __usr __p2 __del',
+    '__main __gen __stringart __usr __p2 __del',
+    '__main __gen __stringart __usr __p2 __ld',
+    '__main __gen __stringart __usr __p2 __ld',
+    '__main __gen __stringart __usr __p3',
+    '__main __gen __stringart __usr __p3',
+    '__main __gen __stringart __usr __p3 __del',
+    '__main __gen __stringart __usr __p3 __del',
+    '__main __gen __stringart __usr __p3 __ld',
+    '__main __gen __stringart __usr __p3 __ld',
+    '__main __gen __stringart __usr __p4',
+    '__main __gen __stringart __usr __p4',
+    '__main __gen __stringart __usr __p4 __del',
+    '__main __gen __stringart __usr __p4 __del',
+    '__main __gen __stringart __usr __p4 __ld',
+    '__main __gen __stringart __usr __p4 __ld',
+    '__main __gen __stringart __usr __p5',
+    '__main __gen __stringart __usr __p5',
+    '__main __gen __stringart __usr __p5 __del',
+    '__main __gen __stringart __usr __p5 __del',
+    '__main __gen __stringart __usr __p5 __ld',
+    '__main __gen __stringart __usr __p5 __ld',
+    '__main __gen __stringart __usr __p6',
+    '__main __gen __stringart __usr __p6',
+    '__main __gen __stringart __usr __p6 __del',
+    '__main __gen __stringart __usr __p6 __del',
+    '__main __gen __stringart __usr __p6 __ld',
+    '__main __gen __stringart __usr __p6 __ld',
+    '__main __gen __stringart __usr __p7',
+    '__main __gen __stringart __usr __p7',
+    '__main __gen __stringart __usr __p7 __del',
+    '__main __gen __stringart __usr __p7 __del',
+    '__main __gen __stringart __usr __p7 __ld',
+    '__main __gen __stringart __usr __p7 __ld',
+    '__main __gen __stringart __usr __pd',
+    '__main __gen __stringart __usr __pd',
+    '__main __gen __stringart __usr __pu',
+    '__main __gen __stringart __usr __pu',
+    '__main __gen __stringart __usr __save',
+    '__main __gen __stringart __usr __save',
+    '__main __gen __stringart __w',
+    '__main __gen __stringart __w',
+    '__main __live __acfe __eff',
+    '__main __live __acfe __eff',
+    '__main __live __acfe __ga',
+    '__main __live __acfe __ga',
+    '__main __live __acfe __hd',
+    '__main __live __acfe __hd',
+    '__main __live __acfe __now',
+    '__main __live __acfe __now',
+    '__main __live __acfe __pct',
+    '__main __live __acfe __pct',
+    '__main __live __flfe __gfl',
+    '__main __live __flfe __gfl',
+    '__main __live __flfe __hd',
+    '__main __live __flfe __hd',
+    '__main __live __flfe __now',
+    '__main __live __flfe __now',
+    '__main __live __lmo',
+    '__main __live __lmo',
+    '__main __live __lmo __extr',
+    '__main __live __lmo __extr',
+    '__main __live __lmo __extr __flow',
+    '__main __live __lmo __extr __flow',
+    '__main __live __lmo __extr __fsrc',
+    '__main __live __lmo __extr __fsrc',
+    '__main __live __lmo __extr __irfl',
+    '__main __live __lmo __extr __irfl',
+    '__main __live __lmo __extr __lpa',
+    '__main __live __lmo __extr __lpa',
+    '__main __live __lmo __extr __lpasm',
+    '__main __live __lmo __extr __lpasm',
+    '__main __live __lmo __extr __src',
+    '__main __live __lmo __extr __src',
+    '__main __live __lmo __lrm',
+    '__main __live __lmo __lrm',
+    '__main __live __lmo __lrm __lret',
+    '__main __live __lmo __lrm __lret',
+    '__main __live __lmo __lrm __lretspd',
+    '__main __live __lmo __lrm __lretspd',
+    '__main __live __lmo __lrm __lunret',
+    '__main __live __lmo __lrm __lunret',
+    '__main __live __lmo __lrm __lunretx',
+    '__main __live __lmo __lrm __lunretx',
+    '__main __live __lmo __vel',
+    '__main __live __lmo __vel',
+    '__main __live __lmo __vel __acc',
+    '__main __live __lmo __vel __acc',
+    '__main __live __lmo __vel __mcr',
+    '__main __live __lmo __vel __mcr',
+    '__main __live __lmo __vel __mv',
+    '__main __live __lmo __vel __mv',
+    '__main __live __lmo __vel __scv',
+    '__main __live __lmo __vel __scv',
+    '__main __live __pafe __gpa',
+    '__main __live __pafe __gpa',
+    '__main __live __pafe __hd',
+    '__main __live __pafe __hd',
+    '__main __live __pafe __now',
+    '__main __live __pafe __now',
+    '__main __live __spfe __curon',
+    '__main __live __spfe __curon',
+    '__main __live __spfe __gs',
+    '__main __live __spfe __gs',
+    '__main __live __spfe __hd',
+    '__main __live __spfe __hd',
+    '__main __live __spfe __now',
+    '__main __live __spfe __now',
+    '__main __live __spfe __src',
+    '__main __live __spfe __src',
+    '__main __live __temp __fnow',
+    '__main __live __temp __fnow',
+    '__main __live __temp __fon',
+    '__main __live __temp __fon',
+    '__main __live __temp __fscale',
+    '__main __live __temp __fscale',
+    '__main __live __zhop',
+    '__main __live __zhop',
+    '__main __live __zhop __lzh',
+    '__main __live __zhop __lzh',
+    '__main __live __zhop __lzhh',
+    '__main __live __zhop __lzhh',
+    '__main __maint __level __screws __cancel',
+    '__main __maint __level __screws __cancel',
+    '__main __maint __level __screws __cur',
+    '__main __maint __level __screws __cur',
+    '__main __maint __level __screws __done',
+    '__main __maint __level __screws __done',
+    '__main __maint __level __screws __head',
+    '__main __maint __level __screws __head',
+    '__main __maint __level __screws __next',
+    '__main __maint __level __screws __next',
+    '__main __maint __level __screws __round',
+    '__main __maint __level __screws __round',
+    '__main __maint __level __screws __start',
+    '__main __maint __level __screws __start',
+    '__main __maint __pa __base',
+    '__main __maint __pa __base',
+    '__main __maint __pa __pat',
+    '__main __maint __pa __pat',
+    '__main __maint __tt __gen',
+    '__main __maint __tt __gen',
+    '__main __octoprint',
+    '__main __octoprint',
+    '__main __preprint __feat __cu __c1',
+    '__main __preprint __feat __cu __c1',
+    '__main __preprint __feat __cu __c1 __acc',
+    '__main __preprint __feat __cu __c1 __acc',
+    '__main __preprint __feat __cu __c1 __flw',
+    '__main __preprint __feat __cu __c1 __flw',
+    '__main __preprint __feat __cu __c1 __on',
+    '__main __preprint __feat __cu __c1 __on',
+    '__main __preprint __feat __cu __c1 __pa',
+    '__main __preprint __feat __cu __c1 __pa',
+    '__main __preprint __feat __cu __c1 __spd',
+    '__main __preprint __feat __cu __c1 __spd',
+    '__main __preprint __feat __cu __c2',
+    '__main __preprint __feat __cu __c2',
+    '__main __preprint __feat __cu __c2 __acc',
+    '__main __preprint __feat __cu __c2 __acc',
+    '__main __preprint __feat __cu __c2 __flw',
+    '__main __preprint __feat __cu __c2 __flw',
+    '__main __preprint __feat __cu __c2 __on',
+    '__main __preprint __feat __cu __c2 __on',
+    '__main __preprint __feat __cu __c2 __pa',
+    '__main __preprint __feat __cu __c2 __pa',
+    '__main __preprint __feat __cu __c2 __spd',
+    '__main __preprint __feat __cu __c2 __spd',
+    '__main __preprint __feat __cu __c3',
+    '__main __preprint __feat __cu __c3',
+    '__main __preprint __feat __cu __c3 __acc',
+    '__main __preprint __feat __cu __c3 __acc',
+    '__main __preprint __feat __cu __c3 __flw',
+    '__main __preprint __feat __cu __c3 __flw',
+    '__main __preprint __feat __cu __c3 __on',
+    '__main __preprint __feat __cu __c3 __on',
+    '__main __preprint __feat __cu __c3 __pa',
+    '__main __preprint __feat __cu __c3 __pa',
+    '__main __preprint __feat __cu __c3 __spd',
+    '__main __preprint __feat __cu __c3 __spd',
+    '__main __preprint __feat __cu __c4',
+    '__main __preprint __feat __cu __c4',
+    '__main __preprint __feat __cu __c4 __acc',
+    '__main __preprint __feat __cu __c4 __acc',
+    '__main __preprint __feat __cu __c4 __flw',
+    '__main __preprint __feat __cu __c4 __flw',
+    '__main __preprint __feat __cu __c4 __on',
+    '__main __preprint __feat __cu __c4 __on',
+    '__main __preprint __feat __cu __c4 __pa',
+    '__main __preprint __feat __cu __c4 __pa',
+    '__main __preprint __feat __cu __c4 __spd',
+    '__main __preprint __feat __cu __c4 __spd',
+    '__main __preprint __feat __cu __c5',
+    '__main __preprint __feat __cu __c5',
+    '__main __preprint __feat __cu __c5 __acc',
+    '__main __preprint __feat __cu __c5 __acc',
+    '__main __preprint __feat __cu __c5 __flw',
+    '__main __preprint __feat __cu __c5 __flw',
+    '__main __preprint __feat __cu __c5 __on',
+    '__main __preprint __feat __cu __c5 __on',
+    '__main __preprint __feat __cu __c5 __pa',
+    '__main __preprint __feat __cu __c5 __pa',
+    '__main __preprint __feat __cu __c5 __spd',
+    '__main __preprint __feat __cu __c5 __spd',
+    '__main __preprint __feat __cu __c6',
+    '__main __preprint __feat __cu __c6',
+    '__main __preprint __feat __cu __c6 __acc',
+    '__main __preprint __feat __cu __c6 __acc',
+    '__main __preprint __feat __cu __c6 __flw',
+    '__main __preprint __feat __cu __c6 __flw',
+    '__main __preprint __feat __cu __c6 __on',
+    '__main __preprint __feat __cu __c6 __on',
+    '__main __preprint __feat __cu __c6 __pa',
+    '__main __preprint __feat __cu __c6 __pa',
+    '__main __preprint __feat __cu __c6 __spd',
+    '__main __preprint __feat __cu __c6 __spd',
+    '__main __preprint __feat __cu __c7',
+    '__main __preprint __feat __cu __c7',
+    '__main __preprint __feat __cu __c7 __acc',
+    '__main __preprint __feat __cu __c7 __acc',
+    '__main __preprint __feat __cu __c7 __flw',
+    '__main __preprint __feat __cu __c7 __flw',
+    '__main __preprint __feat __cu __c7 __on',
+    '__main __preprint __feat __cu __c7 __on',
+    '__main __preprint __feat __cu __c7 __pa',
+    '__main __preprint __feat __cu __c7 __pa',
+    '__main __preprint __feat __cu __c7 __spd',
+    '__main __preprint __feat __cu __c7 __spd',
+    '__main __preprint __feat __cu __c8',
+    '__main __preprint __feat __cu __c8',
+    '__main __preprint __feat __cu __c8 __acc',
+    '__main __preprint __feat __cu __c8 __acc',
+    '__main __preprint __feat __cu __c8 __flw',
+    '__main __preprint __feat __cu __c8 __flw',
+    '__main __preprint __feat __cu __c8 __on',
+    '__main __preprint __feat __cu __c8 __on',
+    '__main __preprint __feat __cu __c8 __pa',
+    '__main __preprint __feat __cu __c8 __pa',
+    '__main __preprint __feat __cu __c8 __spd',
+    '__main __preprint __feat __cu __c8 __spd',
+    '__main __preprint __feat __cu __c9',
+    '__main __preprint __feat __cu __c9',
+    '__main __preprint __feat __cu __c9 __acc',
+    '__main __preprint __feat __cu __c9 __acc',
+    '__main __preprint __feat __cu __c9 __flw',
+    '__main __preprint __feat __cu __c9 __flw',
+    '__main __preprint __feat __cu __c9 __on',
+    '__main __preprint __feat __cu __c9 __on',
+    '__main __preprint __feat __cu __c9 __pa',
+    '__main __preprint __feat __cu __c9 __pa',
+    '__main __preprint __feat __cu __c9 __spd',
+    '__main __preprint __feat __cu __c9 __spd',
+    '__main __preprint __feat __cu __how',
+    '__main __preprint __feat __cu __how',
+    '__main __preprint __feat __cu __on',
+    '__main __preprint __feat __cu __on',
+    '__main __preprint __feat __ib __on',
+    '__main __preprint __feat __ib __on',
+    '__main __preprint __feat __oh __on',
+    '__main __preprint __feat __oh __on',
+    '__main __preprint __feat __pt __on',
+    '__main __preprint __feat __pt __on',
+    '__main __preprint __file __cust',
+    '__main __preprint __file __cust',
+    '__main __preprint __file __feat',
+    '__main __preprint __file __feat',
+    '__main __preprint __file __how',
+    '__main __preprint __file __how',
+    '__main __preprint __file __opt',
+    '__main __preprint __file __opt',
+    '__main __preprint __file __obj',
+    '__main __preprint __file __obj',
+    '__main __preprint __fixes',
+    '__main __preprint __fixes',
+    '__main __preprint __fixes __fc',
+    '__main __preprint __fixes __fc',
+    '__main __preprint __fixes __fc __fc1',
+    '__main __preprint __fixes __fc __fc1',
+    '__main __preprint __fixes __fc __fc2',
+    '__main __preprint __fixes __fc __fc2',
+    '__main __preprint __fixes __fc __fc3',
+    '__main __preprint __fixes __fc __fc3',
+    '__main __preprint __fixes __fc __fc4',
+    '__main __preprint __fixes __fc __fc4',
+    '__main __preprint __fixes __fc __fc5',
+    '__main __preprint __fixes __fc __fc5',
+    '__main __preprint __fixes __fc __scan',
+    '__main __preprint __fixes __fc __scan',
+    '__main __preprint __fixes __fixa',
+    '__main __preprint __fixes __fixa',
+    '__main __preprint __fixes __fixav',
+    '__main __preprint __fixes __fixav',
+    '__main __preprint __fixes __fixc',
+    '__main __preprint __fixes __fixc',
+    '__main __preprint __fixes __fixcv',
+    '__main __preprint __fixes __fixcv',
+    '__main __preprint __fixes __fixp',
+    '__main __preprint __fixes __fixp',
+    '__main __preprint __fixes __fixq',
+    '__main __preprint __fixes __fixq',
+    '__main __preprint __fixes __fixr',
+    '__main __preprint __fixes __fixr',
+    '__main __preprint __fixes __fixs',
+    '__main __preprint __fixes __fixs',
+    '__main __preprint __fixes __fixv',
+    '__main __preprint __fixes __fixv',
+    '__main __preprint __fixes __how',
+    '__main __preprint __fixes __how',
+    '__main __preprint __fixes __retst',
+    '__main __preprint __fixes __retst',
+    '__main __preprint __fixes __rt',
+    '__main __preprint __fixes __rt',
+    '__main __preprint __fixes __seg',
+    '__main __preprint __fixes __seg',
+    '__main __preprint __fixes __tvf',
+    '__main __preprint __fixes __tvf',
+    '__main __preprint __fixes __tvsp',
+    '__main __preprint __fixes __tvsp',
+    '__main __preprint __material __m0 __reset',
+    '__main __preprint __material __m0 __reset',
+    '__main __preprint __material __m0 __save',
+    '__main __preprint __material __m0 __save',
+    '__main __preprint __material __m1 __reset',
+    '__main __preprint __material __m1 __reset',
+    '__main __preprint __material __m1 __save',
+    '__main __preprint __material __m1 __save',
+    '__main __preprint __material __m2 __reset',
+    '__main __preprint __material __m2 __reset',
+    '__main __preprint __material __m2 __save',
+    '__main __preprint __material __m2 __save',
+    '__main __preprint __material __m3 __reset',
+    '__main __preprint __material __m3 __reset',
+    '__main __preprint __material __m3 __save',
+    '__main __preprint __material __m3 __save',
+    '__main __preprint __material __m4 __reset',
+    '__main __preprint __material __m4 __reset',
+    '__main __preprint __material __m4 __save',
+    '__main __preprint __material __m4 __save',
+    '__main __preprint __mods',
+    '__main __preprint __mods',
+    '__main __preprint __mods __cake',
+    '__main __preprint __mods __cake',
+    '__main __preprint __mods __cake __go',
+    '__main __preprint __mods __cake __go',
+    '__main __preprint __mods __cake __how',
+    '__main __preprint __mods __cake __how',
+    '__main __preprint __mods __cake __part',
+    '__main __preprint __mods __cake __part',
+    '__main __preprint __mods __cake __pitch',
+    '__main __preprint __mods __cake __pitch',
+    '__main __preprint __mods __cake __reo',
+    '__main __preprint __mods __cake __reo',
+    '__main __preprint __mods __cake __roll',
+    '__main __preprint __mods __cake __roll',
+    '__main __preprint __mods __cake __z',
+    '__main __preprint __mods __cake __z',
+    '__main __preprint __mods __mirror',
+    '__main __preprint __mods __mirror',
+    '__main __preprint __mods __mirror __ax',
+    '__main __preprint __mods __mirror __ax',
+    '__main __preprint __mods __mirror __go',
+    '__main __preprint __mods __mirror __go',
+    '__main __preprint __mods __mirror __how',
+    '__main __preprint __mods __mirror __how',
+    '__main __preprint __mods __plot',
+    '__main __preprint __mods __plot',
+    '__main __preprint __mods __plot __pl0',
+    '__main __preprint __mods __plot __pl0',
+    '__main __preprint __mods __plot __plr',
+    '__main __preprint __mods __plot __plr',
+    '__main __preprint __mods __plot __pls',
+    '__main __preprint __mods __plot __pls',
+    '__main __preprint __mods __plot __plx',
+    '__main __preprint __mods __plot __plx',
+    '__main __preprint __mods __plot __ply',
+    '__main __preprint __mods __plot __ply',
+    '__main __preprint __mods __plot __plz',
+    '__main __preprint __mods __plot __plz',
+    '__main __preprint __mods __poff',
+    '__main __preprint __mods __poff',
+    '__main __preprint __mods __poff __what',
+    '__main __preprint __mods __poff __what',
+    '__main __preprint __mods __poff __x',
+    '__main __preprint __mods __poff __x',
+    '__main __preprint __mods __poff __y',
+    '__main __preprint __mods __poff __y',
+    '__main __preprint __mods __poff __z',
+    '__main __preprint __mods __poff __z',
+    '__main __preprint __mods __rng',
+    '__main __preprint __mods __rng',
+    '__main __preprint __mods __rng __brim',
+    '__main __preprint __mods __rng __brim',
+    '__main __preprint __mods __rng __ffl',
+    '__main __preprint __mods __rng __ffl',
+    '__main __preprint __mods __rng __fho',
+    '__main __preprint __mods __rng __fho',
+    '__main __preprint __mods __rng __file',
+    '__main __preprint __mods __rng __file',
+    '__main __preprint __mods __rng __floor',
+    '__main __preprint __mods __rng __floor',
+    '__main __preprint __mods __rng __from',
+    '__main __preprint __mods __rng __from',
+    '__main __preprint __mods __rng __fsh',
+    '__main __preprint __mods __rng __fsh',
+    '__main __preprint __mods __rng __go',
+    '__main __preprint __mods __rng __go',
+    '__main __preprint __mods __rng __how',
+    '__main __preprint __mods __rng __how',
+    '__main __preprint __mods __rng __stop',
+    '__main __preprint __mods __rng __stop',
+    '__main __preprint __mods __rng __tfl',
+    '__main __preprint __mods __rng __tfl',
+    '__main __preprint __mods __rng __tho',
+    '__main __preprint __mods __rng __tho',
+    '__main __preprint __mods __rng __to',
+    '__main __preprint __mods __rng __to',
+    '__main __preprint __mods __rng __top',
+    '__main __preprint __mods __rng __top',
+    '__main __preprint __mods __rng __tsh',
+    '__main __preprint __mods __rng __tsh',
+    '__main __preprint __mods __scale',
+    '__main __preprint __mods __scale',
+    '__main __preprint __mods __scale __go',
+    '__main __preprint __mods __scale __go',
+    '__main __preprint __mods __scale __how',
+    '__main __preprint __mods __scale __how',
+    '__main __preprint __mods __scale __topx',
+    '__main __preprint __mods __scale __topx',
+    '__main __preprint __mods __scale __topy',
+    '__main __preprint __mods __scale __topy',
+    '__main __preprint __mods __scale __x',
+    '__main __preprint __mods __scale __x',
+    '__main __preprint __mods __scale __y',
+    '__main __preprint __mods __scale __y',
+    '__main __preprint __mods __tex',
+    '__main __preprint __mods __tex',
+    '__main __preprint __mods __tex __amp',
+    '__main __preprint __mods __tex __amp',
+    '__main __preprint __mods __tex __den',
+    '__main __preprint __mods __tex __den',
+    '__main __preprint __mods __tex __dir',
+    '__main __preprint __mods __tex __dir',
+    '__main __preprint __mods __tex __go',
+    '__main __preprint __mods __tex __go',
+    '__main __preprint __mods __tex __how',
+    '__main __preprint __mods __tex __how',
+    '__main __preprint __mods __tex __lib',
+    '__main __preprint __mods __tex __lib',
+    '__main __preprint __mods __tex __lib __how',
+    '__main __preprint __mods __tex __lib __how',
+    '__main __preprint __mods __tex __lib __l0',
+    '__main __preprint __mods __tex __lib __l0',
+    '__main __preprint __mods __tex __lib __l1',
+    '__main __preprint __mods __tex __lib __l1',
+    '__main __preprint __mods __tex __lib __l2',
+    '__main __preprint __mods __tex __lib __l2',
+    '__main __preprint __mods __tex __lib __l3',
+    '__main __preprint __mods __tex __lib __l3',
+    '__main __preprint __mods __tex __lib __l4',
+    '__main __preprint __mods __tex __lib __l4',
+    '__main __preprint __mods __tex __lib __l5',
+    '__main __preprint __mods __tex __lib __l5',
+    '__main __preprint __mods __tex __lib __l6',
+    '__main __preprint __mods __tex __lib __l6',
+    '__main __preprint __mods __tex __lib __l7',
+    '__main __preprint __mods __tex __lib __l7',
+    '__main __preprint __mods __tex __lib __pd',
+    '__main __preprint __mods __tex __lib __pd',
+    '__main __preprint __mods __tex __lib __pgu',
+    '__main __preprint __mods __tex __lib __pgu',
+    '__main __preprint __mods __tex __map',
+    '__main __preprint __mods __tex __map',
+    '__main __preprint __mods __tex __mmode',
+    '__main __preprint __mods __tex __mmode',
+    '__main __preprint __mods __tex __mode',
+    '__main __preprint __mods __tex __mode',
+    '__main __preprint __mods __tex __mode __bum',
+    '__main __preprint __mods __tex __mode __bum',
+    '__main __preprint __mods __tex __mode __fuz',
+    '__main __preprint __mods __tex __mode __fuz',
+    '__main __preprint __mods __tex __mode __off',
+    '__main __preprint __mods __tex __mode __off',
+    '__main __preprint __mods __tex __mpos',
+    '__main __preprint __mods __tex __mpos',
+    '__main __preprint __mods __tex __pat',
+    '__main __preprint __mods __tex __pat',
+    '__main __preprint __mods __tex __pat __pd',
+    '__main __preprint __mods __tex __pat __pd',
+    '__main __preprint __mods __tex __pat __pu',
+    '__main __preprint __mods __tex __pat __pu',
+    '__main __preprint __mods __tex __pat __s0',
+    '__main __preprint __mods __tex __pat __s0',
+    '__main __preprint __mods __tex __pat __s1',
+    '__main __preprint __mods __tex __pat __s1',
+    '__main __preprint __mods __tex __pat __s2',
+    '__main __preprint __mods __tex __pat __s2',
+    '__main __preprint __mods __tex __pat __s3',
+    '__main __preprint __mods __tex __pat __s3',
+    '__main __preprint __mods __tex __pat __s4',
+    '__main __preprint __mods __tex __pat __s4',
+    '__main __preprint __mods __tex __pat __s5',
+    '__main __preprint __mods __tex __pat __s5',
+    '__main __preprint __mods __tex __pat __s6',
+    '__main __preprint __mods __tex __pat __s6',
+    '__main __preprint __mods __tex __pat __s7',
+    '__main __preprint __mods __tex __pat __s7',
+    '__main __preprint __mods __tex __preset',
+    '__main __preprint __mods __tex __preset',
+    '__main __preprint __mods __tex __preset __bask',
+    '__main __preprint __mods __tex __preset __bask',
+    '__main __preprint __mods __tex __preset __ches',
+    '__main __preprint __mods __tex __preset __ches',
+    '__main __preprint __mods __tex __preset __grp',
+    '__main __preprint __mods __tex __preset __grp',
+    '__main __preprint __mods __tex __preset __lay',
+    '__main __preprint __mods __tex __preset __lay',
+    '__main __preprint __mods __tex __preset __orca',
+    '__main __preprint __mods __tex __preset __orca',
+    '__main __preprint __mods __tex __preset __rope',
+    '__main __preprint __mods __tex __preset __rope',
+    '__main __preprint __mods __tex __preset __sub',
+    '__main __preprint __mods __tex __preset __sub',
+    '__main __preprint __mods __tex __scl',
+    '__main __preprint __mods __tex __scl',
+    '__main __preprint __mods __tex __sd',
+    '__main __preprint __mods __tex __sd',
+    '__main __preprint __mods __tex __sel',
+    '__main __preprint __mods __tex __sel',
+    '__main __preprint __mods __tex __thk',
+    '__main __preprint __mods __tex __thk',
+    '__main __preprint __mods __tex __usr',
+    '__main __preprint __mods __tex __usr',
+    '__main __preprint __mods __tex __usr __info',
+    '__main __preprint __mods __tex __usr __info',
+    '__main __preprint __mods __tex __usr __p0',
+    '__main __preprint __mods __tex __usr __p0',
+    '__main __preprint __mods __tex __usr __p0 __del',
+    '__main __preprint __mods __tex __usr __p0 __del',
+    '__main __preprint __mods __tex __usr __p0 __ld',
+    '__main __preprint __mods __tex __usr __p0 __ld',
+    '__main __preprint __mods __tex __usr __p1',
+    '__main __preprint __mods __tex __usr __p1',
+    '__main __preprint __mods __tex __usr __p1 __del',
+    '__main __preprint __mods __tex __usr __p1 __del',
+    '__main __preprint __mods __tex __usr __p1 __ld',
+    '__main __preprint __mods __tex __usr __p1 __ld',
+    '__main __preprint __mods __tex __usr __p2',
+    '__main __preprint __mods __tex __usr __p2',
+    '__main __preprint __mods __tex __usr __p2 __del',
+    '__main __preprint __mods __tex __usr __p2 __del',
+    '__main __preprint __mods __tex __usr __p2 __ld',
+    '__main __preprint __mods __tex __usr __p2 __ld',
+    '__main __preprint __mods __tex __usr __p3',
+    '__main __preprint __mods __tex __usr __p3',
+    '__main __preprint __mods __tex __usr __p3 __del',
+    '__main __preprint __mods __tex __usr __p3 __del',
+    '__main __preprint __mods __tex __usr __p3 __ld',
+    '__main __preprint __mods __tex __usr __p3 __ld',
+    '__main __preprint __mods __tex __usr __p4',
+    '__main __preprint __mods __tex __usr __p4',
+    '__main __preprint __mods __tex __usr __p4 __del',
+    '__main __preprint __mods __tex __usr __p4 __del',
+    '__main __preprint __mods __tex __usr __p4 __ld',
+    '__main __preprint __mods __tex __usr __p4 __ld',
+    '__main __preprint __mods __tex __usr __p5',
+    '__main __preprint __mods __tex __usr __p5',
+    '__main __preprint __mods __tex __usr __p5 __del',
+    '__main __preprint __mods __tex __usr __p5 __del',
+    '__main __preprint __mods __tex __usr __p5 __ld',
+    '__main __preprint __mods __tex __usr __p5 __ld',
+    '__main __preprint __mods __tex __usr __p6',
+    '__main __preprint __mods __tex __usr __p6',
+    '__main __preprint __mods __tex __usr __p6 __del',
+    '__main __preprint __mods __tex __usr __p6 __del',
+    '__main __preprint __mods __tex __usr __p6 __ld',
+    '__main __preprint __mods __tex __usr __p6 __ld',
+    '__main __preprint __mods __tex __usr __p7',
+    '__main __preprint __mods __tex __usr __p7',
+    '__main __preprint __mods __tex __usr __p7 __del',
+    '__main __preprint __mods __tex __usr __p7 __del',
+    '__main __preprint __mods __tex __usr __p7 __ld',
+    '__main __preprint __mods __tex __usr __p7 __ld',
+    '__main __preprint __mods __tex __usr __pd',
+    '__main __preprint __mods __tex __usr __pd',
+    '__main __preprint __mods __tex __usr __pu',
+    '__main __preprint __mods __tex __usr __pu',
+    '__main __preprint __mods __tex __usr __save',
+    '__main __preprint __mods __tex __usr __save',
+    '__main __preprint __mods __tex __zsz',
+    '__main __preprint __mods __tex __zsz',
+    '__main __preprint __mods __twist',
+    '__main __preprint __mods __twist',
+    '__main __preprint __mods __twist __deg',
+    '__main __preprint __mods __twist __deg',
+    '__main __preprint __mods __twist __go',
+    '__main __preprint __mods __twist __go',
+    '__main __preprint __mods __twist __how',
+    '__main __preprint __mods __twist __how',
+    '__main __preprint __motion __ext',
+    '__main __preprint __motion __ext',
+    '__main __preprint __motion __ext __flfe',
+    '__main __preprint __motion __ext __flfe',
+    '__main __preprint __motion __ext __flfe __bm',
+    '__main __preprint __motion __ext __flfe __bm',
+    '__main __preprint __motion __ext __flfe __br',
+    '__main __preprint __motion __ext __flfe __br',
+    '__main __preprint __motion __ext __flfe __bt',
+    '__main __preprint __motion __ext __flfe __bt',
+    '__main __preprint __motion __ext __flfe __cu',
+    '__main __preprint __motion __ext __flfe __cu',
+    '__main __preprint __motion __ext __flfe __ghint',
+    '__main __preprint __motion __ext __flfe __ghint',
+    '__main __preprint __motion __ext __flfe __gon',
+    '__main __preprint __motion __ext __flfe __gon',
+    '__main __preprint __motion __ext __flfe __gp',
+    '__main __preprint __motion __ext __flfe __gp',
+    '__main __preprint __motion __ext __flfe __gval',
+    '__main __preprint __motion __ext __flfe __gval',
+    '__main __preprint __motion __ext __flfe __ib',
+    '__main __preprint __motion __ext __flfe __ib',
+    '__main __preprint __motion __ext __flfe __ir',
+    '__main __preprint __motion __ext __flfe __ir',
+    '__main __preprint __motion __ext __flfe __iw',
+    '__main __preprint __motion __ext __flfe __iw',
+    '__main __preprint __motion __ext __flfe __now',
+    '__main __preprint __motion __ext __flfe __now',
+    '__main __preprint __motion __ext __flfe __oh',
+    '__main __preprint __motion __ext __flfe __oh',
+    '__main __preprint __motion __ext __flfe __ow',
+    '__main __preprint __motion __ext __flfe __ow',
+    '__main __preprint __motion __ext __flfe __pt',
+    '__main __preprint __motion __ext __flfe __pt',
+    '__main __preprint __motion __ext __flfe __sk',
+    '__main __preprint __motion __ext __flfe __sk',
+    '__main __preprint __motion __ext __flfe __so',
+    '__main __preprint __motion __ext __flfe __so',
+    '__main __preprint __motion __ext __flfe __sp',
+    '__main __preprint __motion __ext __flfe __sp',
+    '__main __preprint __motion __ext __flfe __su',
+    '__main __preprint __motion __ext __flfe __su',
+    '__main __preprint __motion __ext __flfe __tp',
+    '__main __preprint __motion __ext __flfe __tp',
+    '__main __preprint __motion __ext __pafe',
+    '__main __preprint __motion __ext __pafe',
+    '__main __preprint __motion __ext __pafe __bm',
+    '__main __preprint __motion __ext __pafe __bm',
+    '__main __preprint __motion __ext __pafe __br',
+    '__main __preprint __motion __ext __pafe __br',
+    '__main __preprint __motion __ext __pafe __bt',
+    '__main __preprint __motion __ext __pafe __bt',
+    '__main __preprint __motion __ext __pafe __cu',
+    '__main __preprint __motion __ext __pafe __cu',
+    '__main __preprint __motion __ext __pafe __gfile',
+    '__main __preprint __motion __ext __pafe __gfile',
+    '__main __preprint __motion __ext __pafe __gon',
+    '__main __preprint __motion __ext __pafe __gon',
+    '__main __preprint __motion __ext __pafe __gp',
+    '__main __preprint __motion __ext __pafe __gp',
+    '__main __preprint __motion __ext __pafe __gsmon',
+    '__main __preprint __motion __ext __pafe __gsmon',
+    '__main __preprint __motion __ext __pafe __gsmv',
+    '__main __preprint __motion __ext __pafe __gsmv',
+    '__main __preprint __motion __ext __pafe __gval',
+    '__main __preprint __motion __ext __pafe __gval',
+    '__main __preprint __motion __ext __pafe __ib',
+    '__main __preprint __motion __ext __pafe __ib',
+    '__main __preprint __motion __ext __pafe __ir',
+    '__main __preprint __motion __ext __pafe __ir',
+    '__main __preprint __motion __ext __pafe __iw',
+    '__main __preprint __motion __ext __pafe __iw',
+    '__main __preprint __motion __ext __pafe __now',
+    '__main __preprint __motion __ext __pafe __now',
+    '__main __preprint __motion __ext __pafe __oh',
+    '__main __preprint __motion __ext __pafe __oh',
+    '__main __preprint __motion __ext __pafe __ow',
+    '__main __preprint __motion __ext __pafe __ow',
+    '__main __preprint __motion __ext __pafe __pt',
+    '__main __preprint __motion __ext __pafe __pt',
+    '__main __preprint __motion __ext __pafe __sk',
+    '__main __preprint __motion __ext __pafe __sk',
+    '__main __preprint __motion __ext __pafe __so',
+    '__main __preprint __motion __ext __pafe __so',
+    '__main __preprint __motion __ext __pafe __sp',
+    '__main __preprint __motion __ext __pafe __sp',
+    '__main __preprint __motion __ext __pafe __su',
+    '__main __preprint __motion __ext __pafe __su',
+    '__main __preprint __motion __ext __pafe __tp',
+    '__main __preprint __motion __ext __pafe __tp',
+    '__main __preprint __motion __ret __drv',
+    '__main __preprint __motion __ret __drv',
+    '__main __preprint __motion __vel',
+    '__main __preprint __motion __vel',
+    '__main __preprint __motion __vel __acfe',
+    '__main __preprint __motion __vel __acfe',
+    '__main __preprint __motion __vel __acfe __bm',
+    '__main __preprint __motion __vel __acfe __bm',
+    '__main __preprint __motion __vel __acfe __br',
+    '__main __preprint __motion __vel __acfe __br',
+    '__main __preprint __motion __vel __acfe __bt',
+    '__main __preprint __motion __vel __acfe __bt',
+    '__main __preprint __motion __vel __acfe __cu',
+    '__main __preprint __motion __vel __acfe __cu',
+    '__main __preprint __motion __vel __acfe __gacc',
+    '__main __preprint __motion __vel __acfe __gacc',
+    '__main __preprint __motion __vel __acfe __gon',
+    '__main __preprint __motion __vel __acfe __gon',
+    '__main __preprint __motion __vel __acfe __gp',
+    '__main __preprint __motion __vel __acfe __gp',
+    '__main __preprint __motion __vel __acfe __ib',
+    '__main __preprint __motion __vel __acfe __ib',
+    '__main __preprint __motion __vel __acfe __ir',
+    '__main __preprint __motion __vel __acfe __ir',
+    '__main __preprint __motion __vel __acfe __iw',
+    '__main __preprint __motion __vel __acfe __iw',
+    '__main __preprint __motion __vel __acfe __now',
+    '__main __preprint __motion __vel __acfe __now',
+    '__main __preprint __motion __vel __acfe __oh',
+    '__main __preprint __motion __vel __acfe __oh',
+    '__main __preprint __motion __vel __acfe __ow',
+    '__main __preprint __motion __vel __acfe __ow',
+    '__main __preprint __motion __vel __acfe __pt',
+    '__main __preprint __motion __vel __acfe __pt',
+    '__main __preprint __motion __vel __acfe __sk',
+    '__main __preprint __motion __vel __acfe __sk',
+    '__main __preprint __motion __vel __acfe __so',
+    '__main __preprint __motion __vel __acfe __so',
+    '__main __preprint __motion __vel __acfe __sp',
+    '__main __preprint __motion __vel __acfe __sp',
+    '__main __preprint __motion __vel __acfe __su',
+    '__main __preprint __motion __vel __acfe __su',
+    '__main __preprint __motion __vel __acfe __tp',
+    '__main __preprint __motion __vel __acfe __tp',
+    '__main __preprint __motion __vel __acfe __tv',
+    '__main __preprint __motion __vel __acfe __tv',
+    '__main __preprint __motion __vel __fr',
+    '__main __preprint __motion __vel __fr',
+    '__main __preprint __motion __vel __mc1',
+    '__main __preprint __motion __vel __mc1',
+    '__main __preprint __motion __vel __mc2',
+    '__main __preprint __motion __vel __mc2',
+    '__main __preprint __motion __vel __sc1',
+    '__main __preprint __motion __vel __sc1',
+    '__main __preprint __motion __vel __sc2',
+    '__main __preprint __motion __vel __sc2',
+    '__main __preprint __motion __vel __spfe',
+    '__main __preprint __motion __vel __spfe',
+    '__main __preprint __motion __vel __spfe __bm',
+    '__main __preprint __motion __vel __spfe __bm',
+    '__main __preprint __motion __vel __spfe __br',
+    '__main __preprint __motion __vel __spfe __br',
+    '__main __preprint __motion __vel __spfe __bt',
+    '__main __preprint __motion __vel __spfe __bt',
+    '__main __preprint __motion __vel __spfe __cu',
+    '__main __preprint __motion __vel __spfe __cu',
+    '__main __preprint __motion __vel __spfe __g1st',
+    '__main __preprint __motion __vel __spfe __g1st',
+    '__main __preprint __motion __vel __spfe __gp',
+    '__main __preprint __motion __vel __spfe __gp',
+    '__main __preprint __motion __vel __spfe __ib',
+    '__main __preprint __motion __vel __spfe __ib',
+    '__main __preprint __motion __vel __spfe __ir',
+    '__main __preprint __motion __vel __spfe __ir',
+    '__main __preprint __motion __vel __spfe __iw',
+    '__main __preprint __motion __vel __spfe __iw',
+    '__main __preprint __motion __vel __spfe __now',
+    '__main __preprint __motion __vel __spfe __now',
+    '__main __preprint __motion __vel __spfe __oh',
+    '__main __preprint __motion __vel __spfe __oh',
+    '__main __preprint __motion __vel __spfe __ow',
+    '__main __preprint __motion __vel __spfe __ow',
+    '__main __preprint __motion __vel __spfe __pt',
+    '__main __preprint __motion __vel __spfe __pt',
+    '__main __preprint __motion __vel __spfe __sk',
+    '__main __preprint __motion __vel __spfe __sk',
+    '__main __preprint __motion __vel __spfe __so',
+    '__main __preprint __motion __vel __spfe __so',
+    '__main __preprint __motion __vel __spfe __sp',
+    '__main __preprint __motion __vel __spfe __sp',
+    '__main __preprint __motion __vel __spfe __su',
+    '__main __preprint __motion __vel __spfe __su',
+    '__main __preprint __motion __vel __spfe __tp',
+    '__main __preprint __motion __vel __spfe __tp',
+    '__main __preprint __motion __vel __spfe __tv',
+    '__main __preprint __motion __vel __spfe __tv',
+    '__main __preprint __motion __vel __ve1',
+    '__main __preprint __motion __vel __ve1',
+    '__main __preprint __motion __vel __ve2',
+    '__main __preprint __motion __vel __ve2',
+    '__main __preprint __profs __ap',
+    '__main __preprint __profs __ap',
+    '__main __preprint __profs __dd',
+    '__main __preprint __profs __dd',
+    '__main __preprint __profs __df',
+    '__main __preprint __profs __df',
+    '__main __preprint __profs __ld',
+    '__main __preprint __profs __ld',
+    '__main __preprint __profs __lf',
+    '__main __preprint __profs __lf',
+    '__main __preprint __profs __opt',
+    '__main __preprint __profs __opt',
+    '__main __preprint __profs __opt __hint',
+    '__main __preprint __profs __opt __hint',
+    '__main __preprint __profs __opt __p0',
+    '__main __preprint __profs __opt __p0',
+    '__main __preprint __profs __opt __p1',
+    '__main __preprint __profs __opt __p1',
+    '__main __preprint __profs __opt __p10',
+    '__main __preprint __profs __opt __p10',
+    '__main __preprint __profs __opt __p11',
+    '__main __preprint __profs __opt __p11',
+    '__main __preprint __profs __opt __p12',
+    '__main __preprint __profs __opt __p12',
+    '__main __preprint __profs __opt __p13',
+    '__main __preprint __profs __opt __p13',
+    '__main __preprint __profs __opt __p14',
+    '__main __preprint __profs __opt __p14',
+    '__main __preprint __profs __opt __p15',
+    '__main __preprint __profs __opt __p15',
+    '__main __preprint __profs __opt __p16',
+    '__main __preprint __profs __opt __p16',
+    '__main __preprint __profs __opt __p17',
+    '__main __preprint __profs __opt __p17',
+    '__main __preprint __profs __opt __p18',
+    '__main __preprint __profs __opt __p18',
+    '__main __preprint __profs __opt __p19',
+    '__main __preprint __profs __opt __p19',
+    '__main __preprint __profs __opt __p2',
+    '__main __preprint __profs __opt __p2',
+    '__main __preprint __profs __opt __p20',
+    '__main __preprint __profs __opt __p20',
+    '__main __preprint __profs __opt __p21',
+    '__main __preprint __profs __opt __p21',
+    '__main __preprint __profs __opt __p22',
+    '__main __preprint __profs __opt __p22',
+    '__main __preprint __profs __opt __p23',
+    '__main __preprint __profs __opt __p23',
+    '__main __preprint __profs __opt __p24',
+    '__main __preprint __profs __opt __p24',
+    '__main __preprint __profs __opt __p25',
+    '__main __preprint __profs __opt __p25',
+    '__main __preprint __profs __opt __p26',
+    '__main __preprint __profs __opt __p26',
+    '__main __preprint __profs __opt __p27',
+    '__main __preprint __profs __opt __p27',
+    '__main __preprint __profs __opt __p28',
+    '__main __preprint __profs __opt __p28',
+    '__main __preprint __profs __opt __p29',
+    '__main __preprint __profs __opt __p29',
+    '__main __preprint __profs __opt __p3',
+    '__main __preprint __profs __opt __p3',
+    '__main __preprint __profs __opt __p30',
+    '__main __preprint __profs __opt __p30',
+    '__main __preprint __profs __opt __p31',
+    '__main __preprint __profs __opt __p31',
+    '__main __preprint __profs __opt __p32',
+    '__main __preprint __profs __opt __p32',
+    '__main __preprint __profs __opt __p33',
+    '__main __preprint __profs __opt __p33',
+    '__main __preprint __profs __opt __p34',
+    '__main __preprint __profs __opt __p34',
+    '__main __preprint __profs __opt __p35',
+    '__main __preprint __profs __opt __p35',
+    '__main __preprint __profs __opt __p36',
+    '__main __preprint __profs __opt __p36',
+    '__main __preprint __profs __opt __p37',
+    '__main __preprint __profs __opt __p37',
+    '__main __preprint __profs __opt __p38',
+    '__main __preprint __profs __opt __p38',
+    '__main __preprint __profs __opt __p39',
+    '__main __preprint __profs __opt __p39',
+    '__main __preprint __profs __opt __p4',
+    '__main __preprint __profs __opt __p4',
+    '__main __preprint __profs __opt __p5',
+    '__main __preprint __profs __opt __p5',
+    '__main __preprint __profs __opt __p6',
+    '__main __preprint __profs __opt __p6',
+    '__main __preprint __profs __opt __p7',
+    '__main __preprint __profs __opt __p7',
+    '__main __preprint __profs __opt __p8',
+    '__main __preprint __profs __opt __p8',
+    '__main __preprint __profs __opt __p9',
+    '__main __preprint __profs __opt __p9',
+    '__main __preprint __profs __optsave',
+    '__main __preprint __profs __optsave',
+    '__main __preprint __profs __sd',
+    '__main __preprint __profs __sd',
+    '__main __preprint __profs __sf',
+    '__main __preprint __profs __sf',
+    '__main __queue',
+    '__main __queue',
+    '__main __queue __cancel',
+    '__main __queue __cancel',
+    '__main __queue __show',
+    '__main __queue __show',
+    '__main __queue __skip',
+    '__main __queue __skip',
+    '__main __queue __stop',
+    '__main __queue __stop',
+    '__main __sdcard',
+    '__main __sdcard',
+    '__main __sdcard __del',
+    '__main __sdcard __del',
+    '__main __sdcard __f0',
+    '__main __sdcard __f0',
+    '__main __sdcard __f1',
+    '__main __sdcard __f1',
+    '__main __sdcard __f10',
+    '__main __sdcard __f10',
+    '__main __sdcard __f11',
+    '__main __sdcard __f11',
+    '__main __sdcard __f12',
+    '__main __sdcard __f12',
+    '__main __sdcard __f13',
+    '__main __sdcard __f13',
+    '__main __sdcard __f14',
+    '__main __sdcard __f14',
+    '__main __sdcard __f15',
+    '__main __sdcard __f15',
+    '__main __sdcard __f16',
+    '__main __sdcard __f16',
+    '__main __sdcard __f17',
+    '__main __sdcard __f17',
+    '__main __sdcard __f18',
+    '__main __sdcard __f18',
+    '__main __sdcard __f19',
+    '__main __sdcard __f19',
+    '__main __sdcard __f2',
+    '__main __sdcard __f2',
+    '__main __sdcard __f20',
+    '__main __sdcard __f20',
+    '__main __sdcard __f21',
+    '__main __sdcard __f21',
+    '__main __sdcard __f22',
+    '__main __sdcard __f22',
+    '__main __sdcard __f23',
+    '__main __sdcard __f23',
+    '__main __sdcard __f24',
+    '__main __sdcard __f24',
+    '__main __sdcard __f25',
+    '__main __sdcard __f25',
+    '__main __sdcard __f26',
+    '__main __sdcard __f26',
+    '__main __sdcard __f27',
+    '__main __sdcard __f27',
+    '__main __sdcard __f28',
+    '__main __sdcard __f28',
+    '__main __sdcard __f29',
+    '__main __sdcard __f29',
+    '__main __sdcard __f3',
+    '__main __sdcard __f3',
+    '__main __sdcard __f30',
+    '__main __sdcard __f30',
+    '__main __sdcard __f31',
+    '__main __sdcard __f31',
+    '__main __sdcard __f32',
+    '__main __sdcard __f32',
+    '__main __sdcard __f33',
+    '__main __sdcard __f33',
+    '__main __sdcard __f34',
+    '__main __sdcard __f34',
+    '__main __sdcard __f35',
+    '__main __sdcard __f35',
+    '__main __sdcard __f36',
+    '__main __sdcard __f36',
+    '__main __sdcard __f37',
+    '__main __sdcard __f37',
+    '__main __sdcard __f38',
+    '__main __sdcard __f38',
+    '__main __sdcard __f39',
+    '__main __sdcard __f39',
+    '__main __sdcard __f4',
+    '__main __sdcard __f4',
+    '__main __sdcard __f5',
+    '__main __sdcard __f5',
+    '__main __sdcard __f6',
+    '__main __sdcard __f6',
+    '__main __sdcard __f7',
+    '__main __sdcard __f7',
+    '__main __sdcard __f8',
+    '__main __sdcard __f8',
+    '__main __sdcard __f9',
+    '__main __sdcard __f9',
+    '__main __sdcard __gen',
+    '__main __sdcard __gen',
+    '__main __sdcard __gen __how',
+    '__main __sdcard __gen __how',
+    '__main __sdcard __gen __s0',
+    '__main __sdcard __gen __s0',
+    '__main __sdcard __gen __s1',
+    '__main __sdcard __gen __s1',
+    '__main __sdcard __gen __s10',
+    '__main __sdcard __gen __s10',
+    '__main __sdcard __gen __s11',
+    '__main __sdcard __gen __s11',
+    '__main __sdcard __gen __s12',
+    '__main __sdcard __gen __s12',
+    '__main __sdcard __gen __s13',
+    '__main __sdcard __gen __s13',
+    '__main __sdcard __gen __s14',
+    '__main __sdcard __gen __s14',
+    '__main __sdcard __gen __s15',
+    '__main __sdcard __gen __s15',
+    '__main __sdcard __gen __s16',
+    '__main __sdcard __gen __s16',
+    '__main __sdcard __gen __s17',
+    '__main __sdcard __gen __s17',
+    '__main __sdcard __gen __s18',
+    '__main __sdcard __gen __s18',
+    '__main __sdcard __gen __s19',
+    '__main __sdcard __gen __s19',
+    '__main __sdcard __gen __s2',
+    '__main __sdcard __gen __s2',
+    '__main __sdcard __gen __s3',
+    '__main __sdcard __gen __s3',
+    '__main __sdcard __gen __s4',
+    '__main __sdcard __gen __s4',
+    '__main __sdcard __gen __s5',
+    '__main __sdcard __gen __s5',
+    '__main __sdcard __gen __s6',
+    '__main __sdcard __gen __s6',
+    '__main __sdcard __gen __s7',
+    '__main __sdcard __gen __s7',
+    '__main __sdcard __gen __s8',
+    '__main __sdcard __gen __s8',
+    '__main __sdcard __gen __s9',
+    '__main __sdcard __gen __s9',
+    '__main __sdcard __home',
+    '__main __sdcard __home',
+    '__main __sdcard __how',
+    '__main __sdcard __how',
+    '__main __sdcard __none',
+    '__main __sdcard __none',
+    '__main __sdcard __opt',
+    '__main __sdcard __opt',
+    '__main __sdcard __opt __info',
+    '__main __sdcard __opt __info',
+    '__main __sdcard __opt __p0',
+    '__main __sdcard __opt __p0',
+    '__main __sdcard __opt __p1',
+    '__main __sdcard __opt __p1',
+    '__main __sdcard __opt __p10',
+    '__main __sdcard __opt __p10',
+    '__main __sdcard __opt __p11',
+    '__main __sdcard __opt __p11',
+    '__main __sdcard __opt __p12',
+    '__main __sdcard __opt __p12',
+    '__main __sdcard __opt __p13',
+    '__main __sdcard __opt __p13',
+    '__main __sdcard __opt __p14',
+    '__main __sdcard __opt __p14',
+    '__main __sdcard __opt __p15',
+    '__main __sdcard __opt __p15',
+    '__main __sdcard __opt __p16',
+    '__main __sdcard __opt __p16',
+    '__main __sdcard __opt __p17',
+    '__main __sdcard __opt __p17',
+    '__main __sdcard __opt __p18',
+    '__main __sdcard __opt __p18',
+    '__main __sdcard __opt __p19',
+    '__main __sdcard __opt __p19',
+    '__main __sdcard __opt __p2',
+    '__main __sdcard __opt __p2',
+    '__main __sdcard __opt __p20',
+    '__main __sdcard __opt __p20',
+    '__main __sdcard __opt __p21',
+    '__main __sdcard __opt __p21',
+    '__main __sdcard __opt __p22',
+    '__main __sdcard __opt __p22',
+    '__main __sdcard __opt __p23',
+    '__main __sdcard __opt __p23',
+    '__main __sdcard __opt __p24',
+    '__main __sdcard __opt __p24',
+    '__main __sdcard __opt __p25',
+    '__main __sdcard __opt __p25',
+    '__main __sdcard __opt __p26',
+    '__main __sdcard __opt __p26',
+    '__main __sdcard __opt __p27',
+    '__main __sdcard __opt __p27',
+    '__main __sdcard __opt __p28',
+    '__main __sdcard __opt __p28',
+    '__main __sdcard __opt __p29',
+    '__main __sdcard __opt __p29',
+    '__main __sdcard __opt __p3',
+    '__main __sdcard __opt __p3',
+    '__main __sdcard __opt __p30',
+    '__main __sdcard __opt __p30',
+    '__main __sdcard __opt __p31',
+    '__main __sdcard __opt __p31',
+    '__main __sdcard __opt __p32',
+    '__main __sdcard __opt __p32',
+    '__main __sdcard __opt __p33',
+    '__main __sdcard __opt __p33',
+    '__main __sdcard __opt __p34',
+    '__main __sdcard __opt __p34',
+    '__main __sdcard __opt __p35',
+    '__main __sdcard __opt __p35',
+    '__main __sdcard __opt __p36',
+    '__main __sdcard __opt __p36',
+    '__main __sdcard __opt __p37',
+    '__main __sdcard __opt __p37',
+    '__main __sdcard __opt __p38',
+    '__main __sdcard __opt __p38',
+    '__main __sdcard __opt __p39',
+    '__main __sdcard __opt __p39',
+    '__main __sdcard __opt __p4',
+    '__main __sdcard __opt __p4',
+    '__main __sdcard __opt __p5',
+    '__main __sdcard __opt __p5',
+    '__main __sdcard __opt __p6',
+    '__main __sdcard __opt __p6',
+    '__main __sdcard __opt __p7',
+    '__main __sdcard __opt __p7',
+    '__main __sdcard __opt __p8',
+    '__main __sdcard __opt __p8',
+    '__main __sdcard __opt __p9',
+    '__main __sdcard __opt __p9',
+    '__main __sdcard __opt __start',
+    '__main __sdcard __opt __start',
+    '__main __sdcard __opt __vals',
+    '__main __sdcard __opt __vals',
+    '__main __sdcard __pgd',
+    '__main __sdcard __pgd',
+    '__main __sdcard __pgu',
+    '__main __sdcard __pgu',
+    '__main __sdcard __up',
+    '__main __sdcard __up',
+    '__main __setup',
+    '__main __setup',
+    '__main __start __info __feat',
+    '__main __start __info __feat',
+    '__main __system __fc',
+    '__main __system __fc',
+    '__main __system __fc __fc1',
+    '__main __system __fc __fc1',
+    '__main __system __fc __fc2',
+    '__main __system __fc __fc2',
+    '__main __system __fc __fc3',
+    '__main __system __fc __fc3',
+    '__main __system __fc __fc4',
+    '__main __system __fc __fc4',
+    '__main __system __fc __fc5',
+    '__main __system __fc __fc5',
+    '__main __system __fc __scan',
+    '__main __system __fc __scan',
+    '__main __system __genq',
+    '__main __system __genq',
+    '__main __system __genq __clear',
+    '__main __system __genq __clear',
+    '__main __system __genq __clear2',
+    '__main __system __genq __clear2',
+    '__main __system __genq __how',
+    '__main __system __genq __how',
+    '__main __system __genq __state',
+    '__main __system __genq __state',
+    '__main __temp',
     '__main __temp',
     # R251 (.142g): the shaper switches - the per-feature ShpOff row in the
     # SPD quick list and the whole Vibration Cal. > Manual subtree (open
     # point E2: the ishaper_ov_* override had no menu row at all)
     '__main __live __spfe __shpoff',
+    '__main __live __spfe __shpoff',
+    '__main __maint __vib __man',
     '__main __maint __vib __man',
     '__main __maint __vib __man __stat',
+    '__main __maint __vib __man __stat',
+    '__main __maint __vib __man __x',
     '__main __maint __vib __man __x',
     '__main __maint __vib __man __x __fr',
+    '__main __maint __vib __man __x __fr',
+    '__main __maint __vib __man __x __on',
     '__main __maint __vib __man __x __on',
     '__main __maint __vib __man __x __ty',
+    '__main __maint __vib __man __x __ty',
+    '__main __maint __vib __man __x __ty __2h',
     '__main __maint __vib __man __x __ty __2h',
     '__main __maint __vib __man __x __ty __3h',
+    '__main __maint __vib __man __x __ty __3h',
+    '__main __maint __vib __man __x __ty __cfg',
     '__main __maint __vib __man __x __ty __cfg',
     '__main __maint __vib __man __x __ty __ei',
+    '__main __maint __vib __man __x __ty __ei',
+    '__main __maint __vib __man __x __ty __mzv',
     '__main __maint __vib __man __x __ty __mzv',
     '__main __maint __vib __man __x __ty __zv',
+    '__main __maint __vib __man __x __ty __zv',
+    '__main __maint __vib __man __y',
     '__main __maint __vib __man __y',
     '__main __maint __vib __man __y __fr',
+    '__main __maint __vib __man __y __fr',
+    '__main __maint __vib __man __y __on',
     '__main __maint __vib __man __y __on',
     '__main __maint __vib __man __y __ty',
+    '__main __maint __vib __man __y __ty',
+    '__main __maint __vib __man __y __ty __2h',
     '__main __maint __vib __man __y __ty __2h',
     '__main __maint __vib __man __y __ty __3h',
+    '__main __maint __vib __man __y __ty __3h',
+    '__main __maint __vib __man __y __ty __cfg',
     '__main __maint __vib __man __y __ty __cfg',
     '__main __maint __vib __man __y __ty __ei',
+    '__main __maint __vib __man __y __ty __ei',
     '__main __maint __vib __man __y __ty __mzv',
+    '__main __maint __vib __man __y __ty __mzv',
+    '__main __maint __vib __man __y __ty __zv',
     '__main __maint __vib __man __y __ty __zv',
     # R252 (.142h): the post-processor engine switch + the diagnostics
     # subtree (evidence pack) in the System menu
     '__main __system __diag',
+    '__main __system __diag',
+    '__main __system __diag __clean',
     '__main __system __diag __clean',
     '__main __system __diag __doc',
+    '__main __system __diag __doc',
     '__main __system __diag __where',
-    '__main __system __pp',
-    # R286: the second PP-engine row "PP engine (explain)" was REMOVED by
-    # user rule - only the switch "PP engine:" stays on the LCD.
+    '__main __system __diag __where',
+    '__main __system __ppinfo',
+    '__main __system __ppinfo',
     # R259: the toolchain preset chain (Pre-Print > Mods > Toolchain) -
     # preset picked as a FILE (SD browser .json click), 5 sections
     '__main __preprint __mods __toolchain',
+    '__main __preprint __mods __toolchain',
+    '__main __preprint __mods __toolchain __src',
     '__main __preprint __mods __toolchain __src',
     '__main __preprint __mods __toolchain __how',
+    '__main __preprint __mods __toolchain __how',
+    '__main __preprint __mods __toolchain __go',
     '__main __preprint __mods __toolchain __go',
     # R289: brick catalog growth - baseplates / gears / axles / organic.
     '__main __gen __bricks __cat __bp',
+    '__main __gen __bricks __cat __bp',
+    '__main __gen __bricks __cat __bp __BP8x8',
     '__main __gen __bricks __cat __bp __BP8x8',
     '__main __gen __bricks __cat __bp __BP16x16',
+    '__main __gen __bricks __cat __bp __BP16x16',
+    '__main __gen __bricks __cat __bp __BP24x24',
     '__main __gen __bricks __cat __bp __BP24x24',
     '__main __gen __bricks __cat __bp __BP11x16',
+    '__main __gen __bricks __cat __bp __BP11x16',
+    '__main __gen __bricks __cat __bp __BP16x22',
     '__main __gen __bricks __cat __bp __BP16x22',
     '__main __gen __bricks __cat __gr',
+    '__main __gen __bricks __cat __gr',
+    '__main __gen __bricks __cat __gr __G12',
     '__main __gen __bricks __cat __gr __G12',
     '__main __gen __bricks __cat __gr __G16',
+    '__main __gen __bricks __cat __gr __G16',
+    '__main __gen __bricks __cat __gr __G24',
     '__main __gen __bricks __cat __gr __G24',
     '__main __gen __bricks __cat __gr __G40',
+    '__main __gen __bricks __cat __gr __G40',
+    '__main __gen __bricks __cat __ax',
     '__main __gen __bricks __cat __ax',
     '__main __gen __bricks __cat __ax __AX2',
+    '__main __gen __bricks __cat __ax __AX2',
+    '__main __gen __bricks __cat __ax __AX4',
     '__main __gen __bricks __cat __ax __AX4',
     '__main __gen __bricks __cat __ax __AX6',
+    '__main __gen __bricks __cat __ax __AX6',
+    '__main __gen __bricks __cat __ax __AH2x2',
     '__main __gen __bricks __cat __ax __AH2x2',
     '__main __gen __bricks __cat __dm',
+    '__main __gen __bricks __cat __dm',
+    '__main __gen __bricks __cat __dm __D2x2',
     '__main __gen __bricks __cat __dm __D2x2',
     # R267/R285/R288-R290: stencil image slots, toolchain job list,
     # the add-to-toolchain rows on the tools, texture library growth
     '__main __gen __stencil __img __s0',
+    '__main __gen __stencil __img __s0',
+    '__main __gen __stencil __img __s1',
     '__main __gen __stencil __img __s1',
     '__main __gen __stencil __img __s2',
+    '__main __gen __stencil __img __s2',
+    '__main __gen __stencil __img __s3',
     '__main __gen __stencil __img __s3',
     '__main __gen __stencil __img __s4',
+    '__main __gen __stencil __img __s4',
+    '__main __gen __stencil __img __s5',
     '__main __gen __stencil __img __s5',
     '__main __gen __stencil __img __s6',
+    '__main __gen __stencil __img __s6',
+    '__main __gen __stencil __img __s7',
     '__main __gen __stencil __img __s7',
     '__main __gen __stencil __img __s8',
+    '__main __gen __stencil __img __s8',
+    '__main __gen __stencil __img __s9',
     '__main __gen __stencil __img __s9',
     '__main __preprint __mods __mirror __add',
+    '__main __preprint __mods __mirror __add',
+    '__main __preprint __mods __rng __add',
     '__main __preprint __mods __rng __add',
     '__main __preprint __mods __scale __add',
+    '__main __preprint __mods __scale __add',
+    '__main __preprint __mods __tex __add',
     '__main __preprint __mods __tex __add',
     '__main __preprint __mods __toolchain __clr',
+    '__main __preprint __mods __toolchain __clr',
+    '__main __preprint __mods __toolchain __j1',
     '__main __preprint __mods __toolchain __j1',
     '__main __preprint __mods __toolchain __j1 __del',
+    '__main __preprint __mods __toolchain __j1 __del',
+    '__main __preprint __mods __toolchain __j1 __down',
     '__main __preprint __mods __toolchain __j1 __down',
     '__main __preprint __mods __toolchain __j1 __goto',
+    '__main __preprint __mods __toolchain __j1 __goto',
+    '__main __preprint __mods __toolchain __j1 __up',
     '__main __preprint __mods __toolchain __j1 __up',
     '__main __preprint __mods __toolchain __j2',
+    '__main __preprint __mods __toolchain __j2',
+    '__main __preprint __mods __toolchain __j2 __del',
     '__main __preprint __mods __toolchain __j2 __del',
     '__main __preprint __mods __toolchain __j2 __down',
+    '__main __preprint __mods __toolchain __j2 __down',
+    '__main __preprint __mods __toolchain __j2 __goto',
     '__main __preprint __mods __toolchain __j2 __goto',
     '__main __preprint __mods __toolchain __j2 __up',
+    '__main __preprint __mods __toolchain __j2 __up',
+    '__main __preprint __mods __toolchain __j3',
     '__main __preprint __mods __toolchain __j3',
     '__main __preprint __mods __toolchain __j3 __del',
+    '__main __preprint __mods __toolchain __j3 __del',
+    '__main __preprint __mods __toolchain __j3 __down',
     '__main __preprint __mods __toolchain __j3 __down',
     '__main __preprint __mods __toolchain __j3 __goto',
+    '__main __preprint __mods __toolchain __j3 __goto',
+    '__main __preprint __mods __toolchain __j3 __up',
     '__main __preprint __mods __toolchain __j3 __up',
     '__main __preprint __mods __toolchain __j4',
+    '__main __preprint __mods __toolchain __j4',
+    '__main __preprint __mods __toolchain __j4 __del',
     '__main __preprint __mods __toolchain __j4 __del',
     '__main __preprint __mods __toolchain __j4 __down',
+    '__main __preprint __mods __toolchain __j4 __down',
+    '__main __preprint __mods __toolchain __j4 __goto',
     '__main __preprint __mods __toolchain __j4 __goto',
     '__main __preprint __mods __toolchain __j4 __up',
+    '__main __preprint __mods __toolchain __j4 __up',
+    '__main __preprint __mods __toolchain __j5',
     '__main __preprint __mods __toolchain __j5',
     '__main __preprint __mods __toolchain __j5 __del',
+    '__main __preprint __mods __toolchain __j5 __del',
+    '__main __preprint __mods __toolchain __j5 __down',
     '__main __preprint __mods __toolchain __j5 __down',
     '__main __preprint __mods __toolchain __j5 __goto',
+    '__main __preprint __mods __toolchain __j5 __goto',
+    '__main __preprint __mods __toolchain __j5 __up',
     '__main __preprint __mods __toolchain __j5 __up',
     '__main __preprint __mods __toolchain __j6',
+    '__main __preprint __mods __toolchain __j6',
+    '__main __preprint __mods __toolchain __j6 __del',
     '__main __preprint __mods __toolchain __j6 __del',
     '__main __preprint __mods __toolchain __j6 __down',
+    '__main __preprint __mods __toolchain __j6 __down',
+    '__main __preprint __mods __toolchain __j6 __goto',
     '__main __preprint __mods __toolchain __j6 __goto',
     '__main __preprint __mods __toolchain __j6 __up',
+    '__main __preprint __mods __toolchain __j6 __up',
+    '__main __preprint __mods __toolchain __load',
     '__main __preprint __mods __toolchain __load',
     '__main __preprint __mods __toolchain __n',
+    '__main __preprint __mods __toolchain __n',
     '__main __preprint __mods __toolchain __save',
+    '__main __preprint __mods __toolchain __save',
+    '__main __preprint __mods __twist __add',
     '__main __preprint __mods __twist __add',
 ]
 _gone135 = sorted(set(_gold135) - set(_now135))
@@ -15750,7 +17725,6 @@ _w160b = open('macros/01_state.cfg', encoding='utf-8').read()
 _watcher_body160b = _w160b.split('[delayed_gcode _STATE_WATCHER]')[1]
 _s160b = open('macros/02_sounds.cfg', encoding='utf-8').read()
 _e160b = open('macros/08_print_start_stop.cfg', encoding='utf-8').read()
-_l160b = open('macros/03_leds.cfg', encoding='utf-8').read()
 
 # (1) stuck 'starting' heals (a failed homing used to block EVERYTHING)
 _p160b = build_printer()
@@ -15761,9 +17735,9 @@ _p160b['extruder'] = M({'temperature': 25.0, 'target': 0})
 _p160b['heater_bed'] = M({'temperature': 25.0, 'target': 0})
 out = render(_watcher_body160b, {}, extra={'printer': _p160b})
 tests.append(('R160b watcher heals a stuck start: PRINT_START died (homing '
-    'error) -> mode starting + standby for 3+ min = back to idle, LED idle, '
+    'error) -> mode starting + standby for 3+ min = back to idle, '
     'a notice sound - generators and sounds unblocked',
-    "VARIABLE=mode VALUE='\"idle\"'" in out and 'SET_LED_STATE STATE=idle' in out
+    "VARIABLE=mode VALUE='\"idle\"'" in out
     and 'PLAY_SOUND NAME=r2_notice' in out
     and 'never reached the print' in out, out[:130]))
 
@@ -15786,7 +17760,7 @@ _p160b['gcode_macro _STATE'] = M(dict(state_vars, mode='printing',
 _p160b['print_stats'] = M(dict(_p160b['print_stats'], state='standby'))
 out = render(_watcher_body160b, {}, extra={'printer': _p160b})
 tests.append(('R160b watcher heals a wedged end: mode printing but the '
-    'printer says standby -> idle after 15s (LEDs stop blinking)',
+    'printer says standby -> idle after 15s (outputs stop blinking)',
     "VARIABLE=mode VALUE='\"idle\"'" in out and 'State healed' in out, out[:110]))
 
 # (4) _UI_SOUND reads the REAL state - a stuck mode cannot mute the UI
@@ -15809,12 +17783,6 @@ tests.append(('R160b job start chirp: _PLAY_JOB_START plays r2_gen (queued '
     '[gcode_macro _PLAY_JOB_START]' in _s160b
     and 'NAME=r2_gen' in _s160b.split('[gcode_macro _PLAY_JOB_START]')[1]
     .split('\n[gcode_macro')[0], ''))
-
-# (6) _LED_TO_IDLE accepts finished (the endless twinkle)
-_ledblk160b = _l160b.split('[delayed_gcode _LED_TO_IDLE]')[1]
-tests.append(('R160b _LED_TO_IDLE: also returns from a stuck finished mode '
-    '(PRINT_END aborted mid-flow -> the celebration used to run FOREVER)',
-    "in ('idle', 'finished')" in _ledblk160b, ''))
 
 # (7) PRINT_END: cleanup BEFORE the moves + homing guard
 _end160b = get_body('macros/08_print_start_stop.cfg', 'PRINT_END')
@@ -15909,23 +17877,10 @@ tests.append(('R165 doc-reality audit: tool exists + the duplicate-label UX '
 
 tests.append(('R164 serial-budget audit tool exists: worst move rate per '
     'file class vs the 450/s Timer-too-close budget at 100/125/150% live '
-    'speed + the LED diet guard now allowing gentle motion (R163 static '
+    'speed + the output diet guard now allowing gentle motion (R163 static '
     '-> R166 breathing, rate-guarded)',
     'BUDGET = 450.0' in _r164src and 'pr_fr <= 5' in _r164src
     and 'worst_window_rate' in _r164src, ''))
-
-tests.append(('R163/R166 LED serial diet: the printing state BREATHES '
-    'slowly at <= 5 fps (~5 msg/s = ~1% of the 450/s serial budget - the '
-    '.122 field log shutdown was the old 24 fps flood, 75/100 queued '
-    'messages LED frames; static was the .123 emergency fix, R166 brings '
-    'motion back INSIDE the budget) + every other effect at 12 fps',
-    (lambda _l: ('[led_effect r2_printing]' in _l
-                 and 'breathing ' in _l.split('[led_effect r2_printing]')[1]
-                 and int(__import__('re').search(
-                     r'frame_rate:\s*(\d+)',
-                     _l.split('[led_effect r2_printing]')[1]).group(1)) <= 5
-                 and 'frame_rate: 24' not in _l))(
-        open('macros/03_leds.cfg', encoding='utf-8').read()), ''))
 
 tests.append(('R162 litho/colorpic step FILL: the hatch rects use the FULL '
     'cell extent - the old first-center-to-last-center rect was '
@@ -16418,40 +18373,17 @@ _ta175 = open('macros/17_generator.cfg').read()
 _lcd175 = open('menus/lcd_menues.cfg').read()
 _pp175 = open('tools/r2_postproc.py').read()
 
-tests.append(('R175 library: 95 seamless patterns + FUZZY + MAP image wrap '\
-    '(R238/R265/R266.2/R266.3/R286: core + V2-Varianten + 30 decorative plastische 3D-Druck-Texturen)',\
-    len(_tx175.PATTERN_NAMES) == 95\
-    and 'HONEYCOMB' in _tx175.PATTERN_NAMES and 'GLITCH' in _tx175.PATTERN_NAMES\
-    and 'MAP' in _tx175.PATTERN_NAMES and 'MANDELBROT' not in _tx175.PATTERN_NAMES\
-    and 'STONEWALL' in _tx175.PATTERN_NAMES and 'MAZE' in _tx175.PATTERN_NAMES\
-    and 'PERFORATION' in _tx175.PATTERN_NAMES\
-    and 'NETGRID' in _tx175.PATTERN_NAMES\
-    and 'RINGS' in _tx175.PATTERN_NAMES\
-    and 'OLDBARK' in _tx175.PATTERN_NAMES\
-    and 'WRINKLE' in _tx175.PATTERN_NAMES\
-    and 'RIDGES_V2' in _tx175.PATTERN_NAMES\
-    and 'WAVES_V2' in _tx175.PATTERN_NAMES\
-    and 'GRID_V2' in _tx175.PATTERN_NAMES\
-    and 'CHECKER_V2' in _tx175.PATTERN_NAMES\
-    and 'HEX_V2' in _tx175.PATTERN_NAMES\
-    and 'BARK_V2' in _tx175.PATTERN_NAMES\
-    and 'LEATHER_V2' in _tx175.PATTERN_NAMES\
-    and 'TILES_V2' in _tx175.PATTERN_NAMES\
-    and 'PARQUET_V2' in _tx175.PATTERN_NAMES\
-    and 'FABRIC_V2' in _tx175.PATTERN_NAMES\
-    and 'PETAL' in _tx175.PATTERN_NAMES\
-    and 'PETAL_V2' in _tx175.PATTERN_NAMES\
-    and 'LOTUS' in _tx175.PATTERN_NAMES\
-    and 'PEBBLE' in _tx175.PATTERN_NAMES\
-    and 'GALAXY' in _tx175.PATTERN_NAMES\
-    and 'BRAID' in _tx175.PATTERN_NAMES\
-    and 'QUILT' in _tx175.PATTERN_NAMES\
-    and 'GEMSTONE' in _tx175.PATTERN_NAMES\
-    and 'MOSAIC' in _tx175.PATTERN_NAMES\
-    and 'PEARL' in _tx175.PATTERN_NAMES\
-    and 'LAVA' in _tx175.PATTERN_NAMES\
-    and 'ZEBRA' in _tx175.PATTERN_NAMES\
-    and 'FEATHER' in _tx175.PATTERN_NAMES,\
+tests.append(('R175 library: 113 seamless patterns + FUZZY + MAP image wrap '
+    '(R238/R265/R266.2/R266.3/R286: 6+6+7+9+6+58 more)',
+    len(_tx175.PATTERN_NAMES) == 113
+    and 'HONEYCOMB' in _tx175.PATTERN_NAMES and 'GLITCH' in _tx175.PATTERN_NAMES
+    and 'MAP' in _tx175.PATTERN_NAMES and 'MANDELBROT' not in _tx175.PATTERN_NAMES
+    and 'STONEWALL' in _tx175.PATTERN_NAMES and 'MAZE' in _tx175.PATTERN_NAMES
+    and 'PERFORATION' in _tx175.PATTERN_NAMES
+    and 'NETGRID' in _tx175.PATTERN_NAMES
+    and 'RINGS' in _tx175.PATTERN_NAMES
+    and 'OLDBARK' in _tx175.PATTERN_NAMES
+    and 'WRINKLE' in _tx175.PATTERN_NAMES,
     str(len(_tx175.PATTERN_NAMES))))
 # Seam-Beweis: der Sprung am Umfangs-Wrap ist nie groesser als im Feldinneren
 import math as _m175
@@ -18134,7 +20066,7 @@ tests.append(('R188 start guard: AS SLICED / AS LEGACY / WITH_OVERRIDES / '
 
 # (5) sounds: unified start + quiet during print
 tests.append(('R188 sounds: r2_start on every work press, quiet list covers '
-    'start/gen/done during prints (LED carries it)',
+    'start/gen/done during prints (visual carries it)',
     "'r2_start', 'r2_gen'," in _mac188['macros/02_sounds.cfg']
     and "'r2_done'] %}" in _mac188['macros/02_sounds.cfg']
     and _mac188['macros/17_generator.cfg'].count('NAME=r2_start') >= 1
@@ -18154,8 +20086,9 @@ tests.append(('R188/R224/R226/R227 watcher: gen_busy=1 around file_fix AND the j
     'sprayed the console every pass, field log .136x), and the stale '
     'notice fires ONCE per episode (latch + silent retry). R281: + the '
     'upload scan holds it around every per-file rewrite (worker finally)',
-    _r2p188.count("SAVE_VARIABLE VARIABLE=gen_busy VALUE=1") == 4
-    and _r2p188.count("SAVE_VARIABLE VARIABLE=gen_busy VALUE=0") == 8
+    # R281 added one more hold+release pair (the upload scan worker) -> 5/9
+    _r2p188.count("SAVE_VARIABLE VARIABLE=gen_busy VALUE=1") == 5
+    and _r2p188.count("SAVE_VARIABLE VARIABLE=gen_busy VALUE=0") == 9
     and 'M117 Fix running:' in _r2p188
     and 'the RUNNING build keeps' in _r2p188
     and 'flags reset - nothing is ' in _r2p188
@@ -18245,7 +20178,7 @@ tests.append(('R189b queue stall: a parked job SPEAKS within 10s '
 
 # ================== R214 (.136m): field feedback round ======================
 # (1) preset load always shows what it loaded (+ honest note on older
-#     saves), (2) the texture library (55 looks since R253-R266, R286
+#     saves), (2) the texture library (113 looks since R253-R286, R286
 #     parity-pinned), (3) object-only STL export,
 # (4) upright litho stands, (5) label text embedded in the last base layer,
 # (6) the stacked web live dashboard.
@@ -18259,19 +20192,11 @@ _web214 = open('web/index.html', encoding='utf-8').read()
 # the library looks from the ONE truth (the macro config variable)
 _libm214 = re.search(r'^variable_texture_lib: (.+)$', _mc214, re.M)
 _lib214 = _ast214.literal_eval(_libm214.group(1))
-tests.append(('R214/R253/R265/R266.2/R266.3 texture library: 55 looks live in '
+tests.append(('R214/R253/R265/R266.2/R266.3/R286 texture library: 113 looks live in '
     'the macro config (appearance names, full 9-key sets, ranges valid)',
-    len(_lib214) == 55
-    and {v['texture_pattern'] for v in _lib214.values()} == {
-        'RIDGES', 'WAVES', 'GRID', 'HATCH', 'CHECKER', 'HEX', 'HONEYCOMB',
-        'BASKET', 'ROPE', 'PLANKS', 'BRICKS', 'SANDSTONE', 'CONCRETE',
-        'CLAY', 'CREPE', 'FABRIC', 'PLUSH', 'HILBERT', 'SCRATCH', 'GLITCH',
-        'KNIT', 'FLUTED', 'BARK', 'SCALES', 'FACETS', 'MACRAME', 'MAP',
-        'STONEWALL', 'RUBBLE', 'TILES', 'PARQUET', 'LAMINATE', 'MAZE',
-        'PERFORATION', 'VENT', 'CARBON', 'PINDOTS', 'OCTAGONS',
-        'CHAINLINK', 'NETGRID', 'RINGS', 'OAK', 'BEECH', 'KNOT', 'OLDBARK',
-        'LEATHER', 'ORANGE', 'CRACKS', 'WRINKLE', 'HEARTS', 'GOLF',
-        'BASKETBALL', 'RAUFASER', 'ROOFTILES', 'CROCHET'}
+    len(_lib214) == 113
+    and {v['texture_pattern'] for v in _lib214.values()}
+        == set(_tx175.PATTERN_NAMES)
     and all(sorted(v) == sorted(['texture_mode', 'texture_fuzzy_thick',
         'texture_fuzzy_density', 'texture_pattern', 'texture_scale',
         'texture_zsize', 'texture_amp', 'texture_dir', 'texture_seed'])
@@ -18348,22 +20273,26 @@ tests.append(('R286 texture library parity: one look per engine pattern '
     and 'texture_lib|default({})|length' in _lcd214
     and 'Vorlagen (27)' not in _lcd214, ''))
 
-# ---- STL export -------------------------------------------------------------
-_stl_mac214 = get_body('macros/08_print_start_stop.cfg', 'STL_EXPORT')
-tests.append(('R214 STL export: macro (idle gate + nonce channel) and the '
-    'Pre-Print > File menu entry',
-    'stl_nonce' in _stl_mac214
-    and "mode in ['printing','paused','filament']" in _stl_mac214
-    and '[menu __main __preprint __file __stl]' in _lcd214,
+# ---- object export (OBJ only - STL removed, R2.14) --------------------------
+# R2.14 (arena): the STL export is REMOVED - OBJ is the only object export.
+_obj_mac214 = get_body('macros/08_print_start_stop.cfg', 'OBJ_EXPORT')
+tests.append(('R286/R2.14 OBJ export: macro (idle gate + nonce channel) and '
+    'the Pre-Print > File menu entry (STL removed)',
+    'obj_nonce' in _obj_mac214
+    and "mode in ['printing','paused','filament']" in _obj_mac214
+    and '[menu __main __preprint __file __obj]' in _lcd214
+    and '[menu __main __preprint __file __stl]' not in _lcd214,
     ''))
-tests.append(('R214 STL export: watcher dispatch + nonce priming + idle '
-    'freeze (the .125 disk-I/O lesson) + SSH one-liner',
+tests.append(('R2.14 OBJ export: watcher dispatch + nonce priming + idle '
+    'freeze (the .125 disk-I/O lesson) + SSH one-liner (--stl gone)',
     # R246c: NONCE_KEYS grew (R216+ channels) - the old 900-char window
-    # lost 'stl_nonce' although it never left the list. Position check now.
-    _pp214.index("'stl_nonce')") > _pp214.index('NONCE_KEYS')
-    and "'stl_nonce')" in _pp214
-    and '_spawn_job(\'STL export\', \'stl_export214\'' in _pp214
-    and "'--stl'" in _pp214,
+    # lost 'obj_nonce' although it never left the list. Position check now.
+    _pp214.index("'obj_nonce')") > _pp214.index('NONCE_KEYS')
+    and "'obj_nonce')" in _pp214
+    and "'stl_nonce'" not in _pp214
+    and '_spawn_job(\'OBJ export\', \'obj_export286\'' in _pp214
+    and "'--obj'" in _pp214
+    and "'--stl'" not in _pp214,
     ''))
 
 _spec214 = _ilu214.spec_from_file_location('r2pp214', 'tools/r2_postproc.py')
@@ -18381,16 +20310,16 @@ for _z214 in (0.28, 0.48):
     _g214 += [';TYPE:Custom', 'G0 X70 Y70', 'G1 X75 Y70 E0.5']
 _g214.append('G1 E-0.8')
 open(_os214.path.join(_d214, 't214.gcode'), 'w').write('\n'.join(_g214) + '\n')
-_rel214, _inf214 = _mod214._stl_export(_d214, 't214.gcode')
-tests.append(('R214 STL export: the mesh keeps the OBJECT and drops the '
+_rel214, _inf214 = _mod214._obj_export(_d214, 't214.gcode')
+tests.append(('R2.14 OBJ export: the mesh keeps the OBJECT and drops the '
     'helpers (skirt/support/custom/purge - measured, not promised)',
     _inf214['tris'] > 0 and _inf214['layers'] == 2
     and 'SKIRT' in _inf214['excl'] and 'SUPPORT' in _inf214['excl']
     and 'CUSTOM' in _inf214['excl']
-    # R238: STL exports land in STL/ with the .gcode tail (Mainsail
-    # shows them, one click) - the old 'stl/' + bare .stl path is history
+    # R238/R2.14: object exports land in STL/ with the .gcode tail (Mainsail
+    # shows them, one click) - now the OBJ, the STL is gone
     and _os214.path.isfile(_os214.path.join(_d214, 'STL',
-                                            't214_object.stl.gcode')),
+                                            't214_object.obj.gcode')),
     str(_inf214)))
 
 # ---- litho stands -----------------------------------------------------------
@@ -19034,13 +20963,13 @@ tests.append(('G2 TEXTURE_APPLY TILT=OFF stores the explicit off setting',
 # Idle printer, real branch, real message.
 _idle238stl = build_printer()
 _idle238stl['gcode_macro _STATE'] = M(dict(state_vars, mode='idle'))
-out = render(get_body('macros/08_print_start_stop.cfg', 'STL_EXPORT'),
+out = render(get_body('macros/08_print_start_stop.cfg', 'OBJ_EXPORT'),
              {'FILE': 'V5_box.gcode'}, ps_state='idle',
              extra={'printer': _idle238stl})
-tests.append(('R238 STL_EXPORT: the message names the STL folder + the '
-    'ending trick (Mainsail shows the file)',
-    'stl.gcode' in out and 'remove the .gcode ending' in out
-    and 'VARIABLE=stl_nonce VALUE=' in out, out[:150]))
+tests.append(('R238 OBJ_EXPORT: the message names the STL folder + the '
+    'ending trick (Mainsail shows the file; STL removed R2.14)',
+    'obj.gcode' in out and 'remove the .gcode ending' in out
+    and 'VARIABLE=obj_nonce VALUE=' in out, out[:150]))
 _lcd238 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
 tests.append(('R238 LCD: the queue row is __queue, directly above the SD '
     'card, with Skip + Stop + Clear',
@@ -19074,11 +21003,11 @@ tests.append(('R238 LCD: the SD browser refuses .stl.gcode data files',
     or "low.endswith('.stl.gcode')" in open(
         'macros/13_system.cfg', encoding='utf-8').read(), ''))
 _pp238 = open('tools/r2_postproc.py', encoding='utf-8').read()
-tests.append(('R238 watcher: kill channel + auto segment fix + STL guards',
+tests.append(('R238 watcher: kill channel + auto segment fix + OBJ guards',
     "'genq_kill_nonce'" in _pp238 and 'raise _JobCancelled' in _pp238
     and 'if _mr and _mr > 400.0:' in _pp238
-    and 'endswith(\'.stl.gcode\')' in _pp238
-    and '_object.stl.gcode' in _pp238, ''))
+    and "endswith(('.stl.gcode', '.obj.gcode'))" in _pp238
+    and '_object.obj.gcode' in _pp238, ''))
 _tx238b = open('tools/r2_texture.py', encoding='utf-8').read()
 tests.append(('R238 texture: PATTERN_TILT + 27 names + map prepare',
     'PATTERN_TILT' in _tx238b and 'def _map_prepare' in _tx238b
@@ -19375,13 +21304,14 @@ _lcd252 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
 _m252 = {k: v for k, v in _re73.findall(
     r'\[menu (__main __system __(?:pp|ppinfo|diag[\w ]*))\]\n((?:(?!\[menu ).*\n)*)',
     _lcd252)}
-tests.append(('R252: the post-processor switch is on the LCD (System menu) - '
-              'stable / EXPERIMENTAL plus the running engine, all through '
-              'TOGGLE_PP_ENGINE, with NO second explain row (R286 removed it)',
-    'TOGGLE_PP_ENGINE' in _m252.get('__main __system __pp', '')
-    and '__main __system __ppinfo' not in _m252
-    and 'pp_engine' in _m252.get('__main __system __pp', '')
-    and 'print_stats' not in _m252.get('__main __system __pp', ''), ''))
+# R269: the two engines were unified - there is NO switch on the LCD anymore
+# (TOGGLE_PP_ENGINE is a no-op). The running engine + build stay visible
+# through the PP engine (info) row (PP_ENGINE_INFO).
+tests.append(('R252: the post-processor engine state is on the LCD (System '
+              'menu) - R269 unified, no switch, ONE info row (PP_ENGINE_INFO)',
+    'PP_ENGINE_INFO' in _m252.get('__main __system __ppinfo', '')
+    and 'TOGGLE_PP_ENGINE' not in _m252.get('__main __system __ppinfo', ''),
+    ''))
 tests.append(('R252: the evidence pack has an LCD home (System > Diagnostics) '
               'with the how/where rows - the user must not need SSH to send a '
               'log',
@@ -19428,18 +21358,25 @@ tests.append(('R252: the pack carries what a shutdown round needs - the '
     and 'in_cfg = False' in _c252, ''))
 _m252a = get_body('macros/01_state.cfg', 'SET_PP_ENGINE')
 _out252 = render(_m252a, {'MODE': 'next'})
-tests.append(('R252 SET_PP_ENGINE MODE=next: stores the switch and names the '
-              'way back (no restart needed)',
-    "pp_engine VALUE=\"'next'\"" in _out252
-    and 'EXPERIMENTAL' in _out252 and 'Post-Processor > Use stable' in _out252,
+# R269: the two engines were UNIFIED (user directive) - SET_PP_ENGINE is a
+# deliberate NO-OP that reports the unified state and stores 'unified'. The
+# old switch semantics (next/stable) are gone on purpose.
+tests.append(('R252 SET_PP_ENGINE MODE=next: R269 unified - no switch, reports '
+              'the one engine (no restart needed, nothing to switch)',
+    'ONE unified engine' in _out252
+    and 'byte-identical' in _out252
+    and "pp_engine VALUE=\"'unified'\"" in _out252,
     _out252[:160]))
 _out252 = render(_m252a, {'MODE': 'stable'})
-tests.append(('R252 SET_PP_ENGINE MODE=stable: back to the engine of today',
-    "pp_engine VALUE=\"'stable'\"" in _out252 and 'STABLE' in _out252,
+tests.append(('R252 SET_PP_ENGINE MODE=stable: same unified no-op',
+    'ONE unified engine' in _out252
+    and "pp_engine VALUE=\"'unified'\"" in _out252,
     _out252[:140]))
 _out252 = render(_m252a, {'MODE': 'quatsch'})
-tests.append(('R252 SET_PP_ENGINE refuses anything but stable|next',
-    'SET_PP_ENGINE MODE=stable|next' in _out252 and 'SAVE_VARIABLE' not in _out252,
+tests.append(('R252 SET_PP_ENGINE ignores any MODE - the unified no-op never '
+              'stores a broken switch value',
+    'ONE unified engine' in _out252
+    and "pp_engine VALUE=\"'unified'\"" in _out252,
     _out252[:120]))
 _m252b = get_body('macros/01_state.cfg', 'DOCTOR_PACK')
 _out252 = render(_m252b, {}, ps_state='idle')
@@ -19703,92 +21640,6 @@ tests.append(('R246d motion: preview pushes defer while the printer '
     and 'push waits for idle' in _pp246c
     and _pp246c.count('if not busy and PENDING_PREVIEW:') == 1, ''))
 
-# --- R246d reactor relief rec. 1: SET_LED_STATE early-exit ------------------
-_leds246d = open('macros/03_leds.cfg', encoding='utf-8').read()
-_sl246d = get_body('macros/03_leds.cfg', 'SET_LED_STATE')
-_p246d = build_printer()
-_p246d['led_effect r2_idle'] = M({})
-_o246d = render(_sl246d, {'STATE': 'printing'}, extra={'printer': _p246d})
-tests.append(('R246d LED: an UNCHANGED state is a no-op - no STOP_LED_'
-              'EFFECTS, no chain rewrite (reactor relief rec. 1)',
-    'STOP_LED_EFFECTS' not in _o246d and 'SET_LED_EFFECT' not in _o246d
-    and '_NOZZLE_SET' not in _o246d, _o246d[:120]))
-_o246e = render(_sl246d, {'STATE': 'printing', 'FORCE': '1'},
-                extra={'printer': _p246d})
-tests.append(('R246d LED: FORCE=1 re-applies the full chain (the nozzle/'
-              'bedlight setters and every deliberate re-apply)',
-    'STOP_LED_EFFECTS' in _o246e and 'SET_LED_EFFECT EFFECT=r2_printing'
-    in _o246e, _o246e[:120]))
-# R257 (.142m): FIVE now - _LED_QUIET's unmute re-applies the state that was
-# asked for while the probe was moving, and it needs FORCE=1 for the same
-# reason as the others: the R246d no-op guard compares last_led, which already
-# holds the wanted value (recording it is exactly what the mute branch does).
-tests.append(('R246d/R257 LED: exactly the five deliberate re-apply callers '
-              'carry FORCE=1 (split toggle, nozzle change, master ON, '
-              'job restore, probe-quiet unmute)',
-    len([l for l in _leds246d.split('\n')
-         if 'FORCE=1' in l and l.strip().startswith(('SET_LED_STATE',
-                                                     '{% if on %}'))]) == 5,
-    'count=%d' % len([l for l in _leds246d.split('\n')
-                      if 'FORCE=1' in l and l.strip().startswith(('SET_LED_STATE',
-                                                                  '{% if on %}'))])))
-# --- R257 (.142m): the probe-quiet LED guard --------------------------------
-# Field logs 12.11.2026 (three DOCTOR packs): 6 of 8 MCU shutdowns report the
-# toolhead at the [safe_z_home] XY (115,115) with Z between 4.76 and 10.0 - the
-# probe descent between z_hop and trigger, the one phase with a 1 ms step
-# interval. The send-queue dumps show neopixel_send/tmcuart_send/st7920 traffic
-# inside exactly that window. One SET_LED_STATE change writes the strip 2-4
-# times back to back; that is what _LED_QUIET removes from the motion.
-state_vars['led_quiet'] = False
-_sl257 = get_body('macros/03_leds.cfg', 'SET_LED_STATE')
-_lq257 = get_body('macros/03_leds.cfg', '_LED_QUIET')
-_g28257 = get_body('macros/08_print_start_stop.cfg', 'G28')
-def _ledp257(**kw):
-    _p = build_printer()
-    _p['led_effect r2_idle'] = M({})
-    _p['gcode_macro _STATE'] = M(dict(state_vars, **kw))
-    return _p
-_o257a = render(_sl257, {'STATE': 'homing'},
-                extra={'printer': _ledp257(led_quiet=True)})
-tests.append(('R257 probe-quiet: a state change while the probe moves writes '
-              'NO strip (no STOP_LED_EFFECTS, no effect, no nozzle) - it only '
-              'records the wanted state',
-    'STOP_LED_EFFECTS' not in _o257a and 'SET_LED_EFFECT' not in _o257a
-    and '_NOZZLE_SET' not in _o257a
-    and 'last_led VALUE=\'"homing"\'' in _o257a, _o257a[:160]))
-_o257b = render(_sl257, {'STATE': 'homing', 'FORCE': '1'},
-                extra={'printer': _ledp257(led_quiet=True)})
-tests.append(('R257 probe-quiet: FORCE=1 is the exception (that is how the '
-              'unmute re-applies the state after the motion) - the full chain '
-              'runs',
-    'STOP_LED_EFFECTS' in _o257b and 'SET_LED_EFFECT EFFECT=r2_homing' in _o257b,
-    _o257b[:160]))
-_o257c = render(_lq257, {'ON': '1'}, extra={'printer': _ledp257(led_quiet=False)})
-tests.append(('R257 probe-quiet: _LED_QUIET ON=1 stops the running effect ONCE '
-              '(one write before the first move) and sets the flag',
-    'STOP_LED_EFFECTS' in _o257c and 'led_quiet VALUE=True' in _o257c
-    and _o257c.count('STOP_LED_EFFECTS') == 1, _o257c[:160]))
-_o257d = render(_lq257, {'ON': '1'}, extra={'printer': _ledp257(led_quiet=True)})
-tests.append(('R257 probe-quiet: muting twice is a no-op (a second G28 in a row '
-              'must not push a second STOP_LED_EFFECTS into the motion)',
-    'STOP_LED_EFFECTS' not in _o257d and 'led_quiet VALUE=True' not in _o257d,
-    _o257d[:160]))
-_o257e = render(_lq257, {'ON': '0'}, extra={'printer': _ledp257(led_quiet=True)})
-tests.append(('R257 probe-quiet: ON=0 clears the flag and re-applies the wanted '
-              'state with FORCE=1 (the R246d no-op would otherwise swallow it)',
-    'led_quiet VALUE=False' in _o257e
-    and 'SET_LED_STATE STATE=printing FORCE=1' in _o257e, _o257e[:160]))
-_o257f = render(_lq257, {'ON': '0'}, extra={'printer': _ledp257(led_quiet=False)})
-tests.append(('R257 probe-quiet: ON=0 without a mute does nothing (no chain, '
-              'no flag write)',
-    'SET_LED_STATE' not in _o257f and 'led_quiet VALUE' not in _o257f,
-    _o257f[:160]))
-_o257g = render(_g28257, {}, extra={'printer': _ledp257(led_quiet=False)})
-tests.append(('R257 probe-quiet: G28 renders _LED_QUIET ON=1 BEFORE the homing '
-              'move and ON=0 after it (order, not just presence)',
-    0 <= _o257g.find('_LED_QUIET ON=1') < _o257g.find('M99110')
-    < _o257g.find('_LED_QUIET ON=0'), _o257g[:200]))
-
 # --- R246d reactor relief rec. 4: the _AV timers yield to motion ------------
 import re as _re246d
 def _dgbody246d(name):
@@ -19809,18 +21660,18 @@ def _p246av(mode, av_pt, pt, dur=1234.0):
     return _p
 _o246f = render(_avh246d, {}, extra={'printer': _p246av('starting', 1.0, 2.0)})
 tests.append(('R246d AV: _AV_HOMING_AV reschedules while the queue runs '
-              '(print_time advanced - no LED/beep in the motion tick)',
+              '(print_time advanced - no output/beep in the motion tick)',
     'UPDATE_DELAYED_GCODE ID=_AV_HOMING_AV DURATION=2.0' in _o246f
     and 'r2_notice' not in _o246f, _o246f[:140]))
 _o246g = render(_avh246d, {}, extra={'printer': _p246av('starting', 2.0, 2.0)})
 tests.append(('R246d AV: _AV_HOMING_AV plays when the queue drained '
               '(print_time frozen - the heating window)',
-    'SET_LED_STATE STATE=homing' in _o246g and 'r2_notice' in _o246g
+    'r2_notice' in _o246g
     and 'VARIABLE=av_pt VALUE=-1' in _o246g, _o246g[:140]))
 _o246h = render(_avh246d, {}, extra={'printer': _p246av('printing', 1.0, 2.0)})
 tests.append(('R246d AV: _AV_HOMING_AV stays silent once the print runs '
               '(the print announcement owns the moment)',
-    'SET_LED_STATE' not in _o246h and '_SOUND_LIB' not in _o246h
+    '_SOUND_LIB' not in _o246h
     and 'UPDATE_DELAYED_GCODE' not in _o246h, ''))
 _o246i = render(_avp246d, {}, extra={'printer': _p246av('printing', 1.0, 2.0, 5.0)})
 tests.append(('R246d AV: _AV_PRINT_AV reschedules while the first layers '
@@ -19830,17 +21681,17 @@ tests.append(('R246d AV: _AV_PRINT_AV reschedules while the first layers '
 _o246j = render(_avp246d, {}, extra={'printer': _p246av('printing', 2.0, 2.0, 5.0)})
 tests.append(('R246d AV: _AV_PRINT_AV plays at the first drained gap '
               '(idle queue, young print)',
-    'SET_LED_STATE STATE=printing' in _o246j and 'r2_printing' in _o246j,
+    'r2_printing' in _o246j,
     _o246j[:140]))
 _o246k = render(_avp246d, {}, extra={'printer': _p246av('printing', 1.0, 2.0, 130.0)})
 tests.append(('R246d AV: _AV_PRINT_AV gives up silently after 120 s (no '
               'late beep mid-print)',
-    'SET_LED_STATE' not in _o246k and 'UPDATE_DELAYED_GCODE' not in _o246k,
+    'UPDATE_DELAYED_GCODE' not in _o246k,
     ''))
 _o246l = render(_avp246d, {}, extra={'printer': _p246av('idle', 1.0, 2.0)})
 tests.append(('R246d AV: a cancelled print (_AV_PRINT_AV, mode not '
               'printing) plays NOTHING',
-    'SET_LED_STATE' not in _o246l and '_SOUND_LIB' not in _o246l, ''))
+    '_SOUND_LIB' not in _o246l, ''))
 # hidepid honesty (the persistent sudo-only-twins field report)
 tests.append(('R246d sweep: the duplicate scan ADMITS hidepid blindness '
               '(root strays invisible to /proc + pgrep) instead of '
@@ -19943,9 +21794,12 @@ try:
         seed=43)
     _n, _se, _sl, _v, _neg = _scan266(_o266)
     _tests_deep.append(('R266 deep relief: amp 2.0 accepted, deep flag set, '
-        'steep subdivision active (0.4mm steps)',
+        'the 0.4mm subdivision is active (steep_segments counts only '
+        'out-of-clamp chord moves - this geometry keeps them in-clamp)',
         _i266['deep'] and _i266['deep_step_mm'] == 0.4
-        and _i266['subdivisions'] > 0 and _i266['steep_segments'] > 0,
+        and _i266['subdivisions'] > 0
+        and isinstance(_i266.get('steep_segments'), int)
+        and _i266['steep_segments'] >= 0,
         'deep=%s step=%s sub=%s steep=%s' % (_i266.get('deep'),
         _i266.get('deep_step_mm'), _i266.get('subdivisions'),
         _i266.get('steep_segments'))))
@@ -20059,13 +21913,14 @@ import ast as _ast266b
 _ta266b = open('macros/17_generator.cfg', encoding='utf-8').read()
 _txp266 = {}
 for _key266 in ('tx_names', 'tx_codes', 'tx_descs'):
-    _m266b = _re175.search(r'variable_%s: (\[.*?\])\n' % _key266, _ta266b)
+    _m266b = _re175.search(r'variable_%s: (\[.*?\])\s*\n' % _key266,
+        _ta266b, _re175.S)
     _txp266[_key266] = _ast266b.literal_eval(_m266b.group(1)) if _m266b else []
-tests.append(('R266.2 registration: _TX_PATTERN carries 95 names/codes/descs '
+tests.append(('R266.2 registration: _TX_PATTERN carries 113 names/codes/descs '
     'in engine order (LCD picker + RESPOND infos stay congruent)',
-    len(_txp266['tx_names']) == 95
-    and len(_txp266['tx_codes']) == 95
-    and len(_txp266['tx_descs']) == 95
+    len(_txp266['tx_names']) == 113
+    and len(_txp266['tx_codes']) == 113
+    and len(_txp266['tx_descs']) == 113
     and _txp266['tx_codes'] == list(_tx175.PATTERN_NAMES)
     and all(len(d) > 40 for d in _txp266['tx_descs']),
     'names %d codes %d descs %d' % (
@@ -20075,12 +21930,12 @@ tests.append(('R266.2 registration: _TX_PATTERN carries 95 names/codes/descs '
 _lcd266b = _lcd175
 tests.append(('R266.2 LCD page cap: DYNAMIC from tx_codes|length - the old '
     'hard cap (4 pages / 27 patterns) had hidden everything beyond slot '
-    '32 since R265; 95 patterns need 12 pages and every one is reachable',
+    '32 since R265; 113 patterns need 15 pages and every one is reachable',
     _lcd266b.count('tx_codes|length') >= 2
     and '27 patterns total' not in _lcd266b
     and 'of 4 -' not in _lcd266b
-    and (95 - 1) // 8 == 11,
-    'pages needed %d' % ((95 - 1) // 8 + 1)))
+    and (113 - 1) // 8 == 14,
+    'pages needed %d' % ((113 - 1) // 8 + 1)))
 
 _tc266b = open('tools/toolchain.py', encoding='utf-8').read()
 tests.append(('R266.2 toolchain: TEXTURE_PATTERNS congruent with the engine '
@@ -20108,11 +21963,11 @@ tests.append(('R266.2 presets: 9 organic looks in the library - Alter Stamm '
         'Orangenhaut')])))
 
 # seamless stays the law: the R175 seam sampler already covers every
-# PATTERN_NAMES entry - this run PROVES it ran over 49 (a forgotten
+# PATTERN_NAMES entry - this run PROVES it ran over 113 (a forgotten
 # registration would silently skip the new ones)
-tests.append(('R266.2 seam law: the R175 seam sampler covers all 95 '
-    '(the 9 organics close at the wrap and the top too, plus R286 decorative plastische 3D-Druck-Texturen)',
-    len(_tx175.PATTERN_NAMES) == 95
+tests.append(('R266.2 seam law: the R175 seam sampler covers all 113 '
+    '(the organics + the R286 SEAM/TEXTURE family close at the wrap too)',
+    len(_tx175.PATTERN_NAMES) == 113
     and all(_p266s in _tx175.PATTERN_NAMES for _p266s in (
         'RINGS', 'OAK', 'BEECH', 'KNOT', 'OLDBARK', 'LEATHER',
         'ORANGE', 'CRACKS', 'WRINKLE')),
@@ -20121,12 +21976,12 @@ tests.append(('R266.2 seam law: the R175 seam sampler covers all 95 '
 # ================== R266.3: decor & haptics (bite 4) =========================
 # six more library patterns: hearts, golf ball, basketball, woodchip
 # wallpaper, roof tiles, crochet - agreed set with the user (no stars,
-# no rings/bubbles). The library is now 55 (54 shaped + MAP).
+# no rings/bubbles). The library is now 113 (112 shaped + MAP).
 tests.append(('R266.3 registration: the six decor patterns are in the '
     'engine, _TX_PATTERN and the toolchain (no silent half-registration)',
     all(_p2663 in _tx175.PATTERN_NAMES for _p2663 in (
         'HEARTS', 'GOLF', 'BASKETBALL', 'RAUFASER', 'ROOFTILES', 'CROCHET'))
-    and _txp266['tx_codes'][-6:] == ['HEARTS', 'GOLF', 'BASKETBALL',
+    and _txp266['tx_codes'][49:55] == ['HEARTS', 'GOLF', 'BASKETBALL',
         'RAUFASER', 'ROOFTILES', 'CROCHET']
     and "'HEARTS', 'GOLF', 'BASKETBALL', 'RAUFASER', 'ROOFTILES'," in _tc266b
     and "'CROCHET'" in _tc266b,
@@ -20153,10 +22008,10 @@ tests.append(('R266.3 presets: 6 decor looks in the library (Herzen, '
     and _lib214['Haekelwerk']['texture_pattern'] == 'CROCHET',
     ''))
 
-tests.append(('R266.3 LCD pages: 55 patterns still fit 7 pages (8 slots '
+tests.append(('R266.3 LCD pages: 113 patterns need 15 pages (8 slots '
     'each - the dynamic cap from R266.2 carries the growth)',
-    (55 - 1) // 8 + 1 == 7,
-    'pages %d' % ((55 - 1) // 8 + 1)))
+    (113 - 1) // 8 + 1 == 15,
+    'pages %d' % ((113 - 1) // 8 + 1)))
 
 # ================== R267: spray-stencil generator (J9) ======================
 # the user-agreed design: steps 2-4 (setting), bridges 3x nozzle

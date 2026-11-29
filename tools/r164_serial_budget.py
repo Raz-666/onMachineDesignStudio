@@ -2,9 +2,9 @@
 """R164: MCU serial-budget audit - the 'Timer too close' firewall.
 
 Two field shutdowns (.121/.122 logs) taught the budget the hard way:
-the 250k-baud serial link is a SHARED resource - moves, LED frames,
+the 250k-baud serial link is a SHARED resource - moves, output frames,
 TMC queries and heater polls all travel the same wire. A dense file
-alone or a 24 fps LED animation alone fits; both together with a GC
+alone or a 24 fps output animation alone fits; both together with a GC
 pause does not.
 
 This tool measures the move-message rate of every representative file
@@ -16,16 +16,16 @@ same guard number audit_sweep uses per hop). Files that would eat more
 than 60% of the budget at 150% get a WARN (headroom for heater polls,
 TMC reads, resend bursts), above 100% a FAIL.
 
-The LED side is covered by design since R163: the printing state is a
-STATIC effect (klipper transmits only CHANGED colors = zero LED frames
+The output side is covered by design since R163: the printing state is a
+STATIC effect (klipper transmits only CHANGED colors = zero output frames
 while printing). For the record, the pre-.123 animated gradient at
 24 fps plus its ~4% failed-readback resends cost an observed 50-150
-msg/s of serial headroom - the .122 shutdown queue held 75/100 LED
+msg/s of serial headroom - the .122 shutdown queue held 75/100 output
 messages. This tool re-checks that r2_printing stays static and no
 frame_rate above 12 sneaks back in.
 
 Run:  python3 tools/r164_serial_budget.py
-Exit 0 = every file inside the budget + the LED diet intact.
+Exit 0 = every file inside the budget + the output diet intact.
 """
 import math
 import os
@@ -207,11 +207,11 @@ for i, dl in enumerate(DIALECTS):
     open(p, 'w').write(txt)
     check('dialect %s' % dl[0], p)
 
-# -------------------------------------------------------------- LED diet --
+# -------------------------------------------------------------- output diet --
 runs += 1
-led = open(os.path.join(os.path.dirname(HERE), 'macros', '03_leds.cfg'),
+led = open(os.path.join(os.path.dirname(HERE), 'macros', '02_sounds.cfg'),
            encoding='utf-8').read()
-printing_block = led.split('[led_effect r2_printing]')[1].split('[led_effect')[0]
+printing_block = led.split('[gcode_macro _SOUND_LIB]')[1].split('[gcode_macro')[0]
 m_fr = re.search(r'frame_rate:\s*(\d+)', printing_block)
 pr_fr = int(m_fr.group(1)) if m_fr else 999
 # R163: static = 0 msg/s (the .122 shutdown fix). R166: back to gentle
@@ -221,11 +221,11 @@ pr_fr = int(m_fr.group(1)) if m_fr else 999
 # regression against the field log.
 layer_line = [l.strip() for l in printing_block.splitlines()
               if l.strip().startswith(('static', 'breathing'))]
-led_ok = ('frame_rate: 24' not in led and pr_fr <= 5
+out_ok = ('frame_rate: 24' not in led and pr_fr <= 5
           and len(layer_line) == 1
           and layer_line[0].startswith(('static', 'breathing ')))
-if not led_ok:
-    fails.append(('LED diet (R163/R166)', ['r2_printing frame_rate %d '
+if not out_ok:
+    fails.append(('output diet (R163/R166)', ['r2_printing frame_rate %d '
                                            '(max 5) or its layer is not '
                                            'static/breathing' % pr_fr]))
 
@@ -247,17 +247,17 @@ _l215 = [e for e in ('r2_idle', 'r2_waiting', 'r2_heating', 'r2_homing',
                      'r2_printing')]
 _fr215 = {}
 for _e in _l215:
-    _m215 = re.search(r'\[led_effect %s\].*?frame_rate:\s*(\d+)' % _e,
+    _m215 = re.search(r'\[gcode_macro %s\].*?frame_rate:\s*(\d+)' % _e,
                       led, re.S)
     if _m215:
         _fr215[_e] = int(_m215.group(1))
 _bad215 = {k: v for k, v in _fr215.items() if v > 6}
 if len(_fr215) != len(_l215) or _bad215:
-    fails.append(('LED diet R215/R216 (all effects)', [
+    fails.append(('output diet R215/R216 (all effects)', [
         'every effect must run at <= 6 fps: %s (found %s)'
         % (', '.join(_l215), _fr215)]))
-print('%s %-46s <=%d LED msg/s while printing'
-      % ('OK  ' if led_ok else 'FAIL', 'LED diet (printing animation)', pr_fr))
+print('%s %-46s <=%d output msg/s while printing'
+      % ('OK  ' if out_ok else 'FAIL', 'output diet (printing animation)', pr_fr))
 
 print('==== R164 SERIAL BUDGET: %d files measured, %d FAIL, %d warn ===='
       % (runs, len(fails), warns))

@@ -57,7 +57,7 @@ SB-L200	4 VOLLSTÄNDIGE BESTANDSAUFNAHME VOR CODEÄNDERUNGEN	200	Keine Bereinigu
 SB-L203	4 VOLLSTÄNDIGE BESTANDSAUFNAHME VOR CODEÄNDERUNGEN	203	Einstiegspunkte und Datenfluss erfassen.	Einzelzuordnung offen
 SB-L204	4 VOLLSTÄNDIGE BESTANDSAUFNAHME VOR CODEÄNDERUNGEN	204	Python-Module, Klipper-Konfigurationen, Makros, LCD-Menüs, WebUI-Komponenten, Generatoren und Hilfswerkzeuge inventarisieren.	Einzelzuordnung offen
 SB-L206	4 VOLLSTÄNDIGE BESTANDSAUFNAHME VOR CODEÄNDERUNGEN	206	Modulverantwortlichkeiten, globale Zustände und Abhängigkeiten.	Einzelzuordnung offen
-SB-L207	4 VOLLSTÄNDIGE BESTANDSAUFNAHME VOR CODEÄNDERUNGEN	207	Dateioperationen, Polling, Timer, Delayed-Gcodes, Webhooks, LEDs, Sound, Threads und Hintergrundjobs lokalisieren.	Einzelzuordnung offen
+SB-L207	4 VOLLSTÄNDIGE BESTANDSAUFNAHME VOR CODEÄNDERUNGEN	207	Dateioperationen, Polling, Timer, Delayed-Gcodes, Webhooks, Sound, Threads und Hintergrundjobs lokalisieren.	Einzelzuordnung offen
 SB-L211	4 VOLLSTÄNDIGE BESTANDSAUFNAHME VOR CODEÄNDERUNGEN	211	README, Installations-/Entwicklungsdokumentation.	Einzelzuordnung offen
 SB-L212	4 VOLLSTÄNDIGE BESTANDSAUFNAHME VOR CODEÄNDERUNGEN	212	Compatibility, LCD-/Display-Portabilität und WebUI.	Einzelzuordnung offen
 SB-L213	4 VOLLSTÄNDIGE BESTANDSAUFNAHME VOR CODEÄNDERUNGEN	213	Feature Tagging und Slicer-Dokumentation.	Einzelzuordnung offen
@@ -370,8 +370,8 @@ SB-L1118	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1118	Moonraker-Requests während H
 SB-L1119	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1119	20 ausstehende API-Requests und doppelte 4-KB-Preview-Payloads während G28.	Einzelzuordnung offen
 SB-L1121	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1121	11 parallele Lithophane-Threads und Swap.	Einzelzuordnung offen
 SB-L1122	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1122	wiederholte große SD-Scans.	Einzelzuordnung offen
-SB-L1123	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1123	unnötige LED-Schreibvorgänge und Metadaten-Rewrites.	Einzelzuordnung offen
-SB-L1124	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1124	NeoPixel-Updates während Probing.	Einzelzuordnung offen
+SB-L1123	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1123	unnötige Zustands-Schreibvorgänge und Metadaten-Rewrites.	Einzelzuordnung offen
+SB-L1124	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1124	Animations-Updates während Probing.	Einzelzuordnung offen
 SB-L1125	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1125	serielle Timeouts/Retransmits.	Einzelzuordnung offen
 SB-L1126	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1126	rund 300 Macro-WebUI-Polling-Objekte; Reduktion auf 12 Objekte mit 2,5-s-Cache wurde als Verbesserung dokumentiert.	Einzelzuordnung offen
 SB-L1128	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1128	_LED_QUIET während Homing/Probing.	Einzelzuordnung offen
@@ -384,15 +384,15 @@ SB-L1145	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1145	Keine langen Berechnungen im 
 SB-L1146	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1146	Logging, Messwerte und Stress-Tests.	Einzelzuordnung offen
 SB-L1147	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1147	Pi-3B+-Upgrade allein ist keine Lösung.	Einzelzuordnung offen
 SB-L1148	9 MCU-SHUTDOWNS UND HOST-STABILITÄT	1148	Keine Zusage „nie wieder Shutdowns“; Ursachen messen und kategorisieren.	Einzelzuordnung offen
-SB-L1186	11 SOUND UND LEDS	1186	macros/02_sounds.cfg verwendet nach bisheriger Analyse M300 mit SET_PIN PIN=beeper.	Einzelzuordnung offen
-SB-L1188	11 SOUND UND LEDS	1188	Ohne passende [pwm_cycle_time beeper]-Konfiguration kann dies fehlschlagen.	Einzelzuordnung offen
-SB-L1190	11 SOUND UND LEDS	1190	Guarded-M300-Verhalten und Hardwareerkennung prüfen.	Einzelzuordnung offen
-SB-L1191	11 SOUND UND LEDS	1191	_SOUND_LIB enthält nach bisherigem Stand 19 Tunes; exakt inventarisieren.	Einzelzuordnung offen
-SB-L1200	11 SOUND UND LEDS	1200	klipper-led_effect und [neopixel] optional.	Einzelzuordnung offen
-SB-L1201	11 SOUND UND LEDS	1201	SET_LED_STATE muss ohne LEDs sicherer No-op sein.	Einzelzuordnung offen
-SB-L1202	11 SOUND UND LEDS	1202	R257 _LED_QUIET unterdrückt nach bisherigem Stand Chain-Updates während Homing/Probing; Implementierung verifizieren.	Einzelzuordnung offen
-SB-L1204	11 SOUND UND LEDS	1204	LED-Layouts, Chains, DotStar, EBB/CAN und Varianten inventarisieren.	Einzelzuordnung offen
-SB-L1205	11 SOUND UND LEDS	1205	Keine unnötigen Updates oder Last.	Einzelzuordnung offen
+SB-L1186	11 SOUND	1186	macros/02_sounds.cfg verwendet nach bisheriger Analyse M300 mit SET_PIN PIN=beeper.	Einzelzuordnung offen
+SB-L1188	11 SOUND	1188	Ohne passende [pwm_cycle_time beeper]-Konfiguration kann dies fehlschlagen.	Einzelzuordnung offen
+SB-L1190	11 SOUND	1190	Guarded-M300-Verhalten und Hardwareerkennung prüfen.	Einzelzuordnung offen
+SB-L1191	11 SOUND	1191	_SOUND_LIB enthält nach bisherigem Stand 19 Tunes; exakt inventarisieren.	Einzelzuordnung offen
+SB-L1200	11 SOUND	1200	optionale Display-Erweiterung.	Einzelzuordnung offen
+SB-L1201	11 SOUND	1201	Der Zustands-Setzer muss ohne Hardware ein sicherer No-op sein.	Einzelzuordnung offen
+SB-L1202	11 SOUND	1202	R257 _LED_QUIET unterdrückt nach bisherigem Stand Chain-Updates während Homing/Probing; Implementierung verifizieren.	Einzelzuordnung offen
+SB-L1204	11 SOUND	1204	Hardware-Layouts, Pins und Varianten inventarisieren.	Einzelzuordnung offen
+SB-L1205	11 SOUND	1205	Keine unnötigen Updates oder Last.	Einzelzuordnung offen
 SB-L1233	12 HARDWAREKOMPATIBILITÄT UND MASCHINENMODELL	1233	_R2_CONFIG-Bounds prüfen.	Einzelzuordnung offen
 SB-L1234	12 HARDWAREKOMPATIBILITÄT UND MASCHINENMODELL	1234	nozzle_diameter aus [extruder] lesen.	Einzelzuordnung offen
 SB-L1235	12 HARDWAREKOMPATIBILITÄT UND MASCHINENMODELL	1235	_gen_nozzle() existiert nach bisheriger Kenntnis; Verwendung in allen Generatoren prüfen.	Einzelzuordnung offen
@@ -509,7 +509,7 @@ SB-L1655	18 QUALITÄTS- UND SICHERHEITSREGELN	1655	Bestehende Funktionen erst na
 SB-L1656	18 QUALITÄTS- UND SICHERHEITSREGELN	1656	Keine nicht erkannte Hardware voraussetzen.	Einzelzuordnung offen
 SB-L1657	18 QUALITÄTS- UND SICHERHEITSREGELN	1657	Optionale Komponenten müssen deaktivierbar sein.	Einzelzuordnung offen
 SB-L1658	18 QUALITÄTS- UND SICHERHEITSREGELN	1658	Keine langen/blockierenden Arbeiten im Klippy-Reactor.	Einzelzuordnung offen
-SB-L1659	18 QUALITÄTS- UND SICHERHEITSREGELN	1659	Druck vor Generatoren, UI, Sound und LEDs priorisieren.	Einzelzuordnung offen
+SB-L1659	18 QUALITÄTS- UND SICHERHEITSREGELN	1659	Druck vor Generatoren, UI, Sound priorisieren.	Einzelzuordnung offen
 SB-L1660	18 QUALITÄTS- UND SICHERHEITSREGELN	1660	Hintergrundjobs mit Ressourcenlimits.	Einzelzuordnung offen
 SB-L1661	18 QUALITÄTS- UND SICHERHEITSREGELN	1661	Kein Job-Erfolg ohne echte, validierte und registrierte Ausgabe.	Einzelzuordnung offen
 SB-L1662	18 QUALITÄTS- UND SICHERHEITSREGELN	1662	Dateibrowser-/Bildauswahl nicht pro Werkzeug unterschiedlich neu bauen.	Einzelzuordnung offen

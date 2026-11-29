@@ -33,9 +33,9 @@ Der Feld-Fehlerfall (.142g) war: Z-Homing über die Sonde triggerte nicht → Sh
 | Schutz | Stand |
 |---|---|
 | Homing-Guard `G28` (R255/R256) | Jeder G28 meldet `mode=homing`; Watcher bleibt ruhig; 15-min-Bremse; G28→M99110 Pflicht-Namensregel im Batterie-Test |
-| LED-Stummschaltung `_LED_QUIET` (R257) | Um den G28-Aufruf und in Mesh/Schrauben/PROBE_CALIBRATE stumm; `_STATE_WATCHER` heilt Hänger |
-| AV-Delay um Homing (R236) | Sound/LED/Echo um 1,5 s verzögert, mode-guarded |
-| 380+ Shutdown-Forensik (.142l/R256) | Reaktionspfad (led_effect `_pollProgress`) minimiert |
+| Stummschaltung `_QUIET` (R257) | Um den G28-Aufruf und in Mesh/Schrauben/PROBE_CALIBRATE stumm; `_STATE_WATCHER` heilt Hänger |
+| AV-Delay um Homing (R236) | Sound/Echo um 1,5 s verzögert, mode-guarded |
+| 380+ Shutdown-Forensik (.142l/R256) | Reaktionspfad (`_pollProgress`) minimiert |
 
 **Was an DEINER Datei auffällt (nicht ändern ohne Rücksprache):**
 

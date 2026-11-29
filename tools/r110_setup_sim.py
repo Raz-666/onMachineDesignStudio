@@ -6,19 +6,19 @@ Drives setup.sh + update.sh the way a USER would (piped answers, real file
 system, no systemd / no moonraker - exactly the safe-default paths) on six
 printer profiles:
 
-  ender3-stock        cartesian bed slinger, single Z, BLTouch, no LEDs,
+  ender3-stock        cartesian bed slinger, single Z, BLTouch, no outputs,
                       no R2 includes yet (fresh install)
-  ender3-ref          the reference machine: [neopixel printer_leds] exists
+  ender3-ref          the reference machine: [output_pin ...] sections exist
                       in printer.cfg, save_config block at the end
   legacy-r2postproc   pre-.82 install: active [r2_postproc] section that
                       would halt current Klipper -> migration path
   corexy-2z           CoreXY, 2 Z steppers + [z_tilt], existing [dotstar]
-  voron-trident       CoreXY, 3 Z steppers, toolhead neopixel over CAN
-  voron-v2            4 Z steppers, NO LEDs at all (wizard must skip clean)
+  voron-trident       CoreXY, 3 Z steppers, toolhead output over CAN
+  voron-v2            4 Z steppers, no outputs at all (wizard must skip clean)
 
 Checks per scenario (setup): exit 0, verified backups, r2_hardware.cfg
-content (incl. the R110 LED color order), [include r2_hardware.cfg] exactly
-once and BEFORE the '#*#' save_config block, existing LED sections kept
+content (incl. the R110 hardware values), [include r2_hardware.cfg] exactly
+once and BEFORE the '#*#' save_config block, existing user sections kept
 byte-identical, legacy migration commented out + values carried over.
 Then the UPDATE path: release zip unpacked over the install, keep-settings,
 printer.cfg must stay byte-identical. Extra safety nets: --check mode and
@@ -52,7 +52,7 @@ ZIP_NAME = 'klipper-e3-r2d2-UPDATE-R2-%s.%03d%s.zip' \
 
 INCLUDES = ''.join(
     '[include klipper-e3-r2d2/macros/%s.cfg]\n' % m for m in
-    ['01_state', '02_sounds', '03_leds', '04_notify', '05_materials',
+    ['01_state', '02_sounds', '04_notify', '05_materials',
      '06_temp_controls', '07_start_confirm', '08_print_start_stop',
      '09_pause_filament', '10_live_tuning', '11_gantry_sync',
      '12_maintenance', '13_system', '14_kamp', '15_objects',
@@ -72,7 +72,7 @@ config_path: ~/printer_data/config
 """
 
 PRINTER = {
- 'ender3-stock': """# Ender-3 stock (Marlin -> Klipper), single Z, BLTouch, no LEDs
+ 'ender3-stock': """# Ender-3 stock (Marlin -> Klipper), single Z, BLTouch, no outputs
 [stepper_x]
 step_pin: PC2
 [stepper_y]
@@ -99,10 +99,6 @@ max_velocity: 300
 [bed_mesh]
 [extruder]
 [heater_bed]
-[neopixel printer_leds]
-pin: PA8
-chain_count: 5
-color_order: GRB
 """ + INCLUDES + SAVECFG,
  'legacy-r2postproc': """# old R2 install (.81 era) with the raw carrier section
 [printer]
@@ -134,13 +130,8 @@ pin: ^PB4
 [bed_mesh]
 [extruder]
 [heater_bed]
-[dotstar caselight]
-data_pin: PB5
-clock_pin: PB6
-chain_count: 8
-color_order: RGB
 """ + SAVECFG,
- 'voron-trident': """# Voron Trident, 3 Z steppers, toolhead neopixel over CAN
+ 'voron-trident': """# Voron Trident, 3 Z steppers, toolhead output over CAN
 [printer]
 kinematics: corexy
 max_velocity: 400
@@ -156,14 +147,10 @@ pin: ^EBB:PB8
 [bed_mesh]
 [extruder]
 [heater_bed]
-[neopixel toolhead_leds]
-pin: EBB:PD3
-chain_count: 3
-color_order: GRB
 [temperature_sensor chamber]
 sensor_type: temperature_host
 """ + SAVECFG,
- 'voron-v2': """# Voron V2, 4 Z steppers, no LEDs at all
+ 'voron-v2': """# Voron V2, 4 Z steppers, no outputs at all
 [printer]
 kinematics: corexy
 max_velocity: 350
@@ -224,7 +211,7 @@ pin: ^PC4
 [heater_bed]
 """ + SAVECFG,
  'corexz-sw': """# Voron Switchwire style: CoreXZ bedsligner, single Z,
-# klicky-style probe, NO LEDs (wizard must skip clean)
+# klicky-style probe, NO outputs (wizard must skip clean)
 [printer]
 kinematics: corexz
 max_velocity: 350
@@ -250,11 +237,6 @@ pin: ^PC13
 [bed_mesh]
 [extruder]
 [heater_bed]
-[dotstar backlight]
-data_pin: PB5
-clock_pin: PB6
-chain_count: 4
-color_order: RGB
 """ + SAVECFG,
 }
 
@@ -265,59 +247,37 @@ V = ['', '']            # one r2_confirm_value / r2_choice: value + confirm
 # hw wizard: bed minX maxX minY maxY Z (5) + probe choice (1) + probeX probeY (2)
 #            + wipeX wipeY (2) + presentX presentY (2)  = 12 prompts
 HW_WIZARD = V * 12 + ['']      # ... + 'write r2_hardware.cfg with these values?' [Y/n]
-LED_NEOPIXEL_MAIN = V * 4                # type choice, section name, data pin, chain count
-LED_DOTSTAR_MAIN = V * 4                 # section name, data_pin, clock_pin, chain
-COLOR_ORDER = V                          # menu choice + confirm (default order)
-AREAS = V * 4                            # status, bed, nozzle choice, brightness
-WRITE_Y = ['']                           # "write this LED setup?" [Y/n]
-
 # tail after the wizards: service install OFF (the sim never installs a real
 # systemd unit - the install path itself is proven, see SESSION_STATE R110),
-# object processing keep, KAMP no, LED effects no, swap no
+# object processing keep, KAMP no, effects no, swap no
 TAIL = ['n', '', '', 'n', 'n', 'n']
 
 SCEN_SETUP = {
- 'ender3-stock': (['y']                       # run the hw + LED wizard
+ 'ender3-stock': (['y']                       # run the hw wizard
                   + HW_WIZARD + ['1', '']     # hw values -> pick mode 1, remember
-                  + ['y'] + LED_NEOPIXEL_MAIN + COLOR_ORDER + AREAS + WRITE_Y
-                  + TAIL),      # KAMP offer n, LED effects n, swap n
+                  + TAIL),      # KAMP offer n, effects n, swap n
  'ender3-ref': (['y'] + HW_WIZARD + ['1', '']
-                + ['y']                       # configure the detected LEDs
-                + LED_NEOPIXEL_MAIN + COLOR_ORDER + AREAS + WRITE_Y
                 + TAIL),
  'legacy-r2postproc': (['y']                  # migrate [r2_postproc]
                        + ['1', '']            # include mode 1, remember
                        + ['']                 # "open the wizard anyway?" n
                        + TAIL),
  'corexy-2z': (['y'] + HW_WIZARD + ['1', '']
-               + ['y'] + ['2', '']            # dotstar
-               + LED_DOTSTAR_MAIN + ['4', ''] # color order: BGR (the dotstar default)
-               + AREAS + WRITE_Y + TAIL),
+               + TAIL),
  'voron-trident': (['y'] + HW_WIZARD + ['1', '']
-                   + ['y'] + V                # LED type: neopixel (default)
-                   + ['toolhead_leds', '']    # keep the EXISTING section name
-                   + ['EBB:PD3', '']          # ... and its pin
-                   + ['3', '']                # chain count
-                   + COLOR_ORDER + AREAS + WRITE_Y
                    + TAIL),
  'voron-v2': (['y'] + HW_WIZARD + ['1', '']
-              + ['']                          # "use LEDs on this printer?" -> NO
               + TAIL),
  'sv06-dualz': (['y'] + HW_WIZARD + ['1', '']
-                + ['y'] + LED_NEOPIXEL_MAIN + COLOR_ORDER + AREAS + WRITE_Y
                 + TAIL),
  'r92-config-block': (['y'] + HW_WIZARD
                       + ['1', 'n']       # include r2_hardware.cfg: mode 1, do NOT remember
                       + ['1', 'y']       # move _R2_CONFIG block: mode 1, remember
-                      + ['']             # no LEDs on this sim machine
                       + TAIL),
  'corexz-sw': (['y'] + HW_WIZARD + ['1', '']
-               + ['']                        # no LEDs
                + TAIL),
  'hybrid-corexy': (['y'] + HW_WIZARD + ['1', '']
-                   + ['y'] + ['2', '']        # dotstar
-                   + LED_DOTSTAR_MAIN + ['4', '']   # BGR (like corexy-2z)
-                   + AREAS + WRITE_Y + TAIL),
+                   + TAIL),
 }
 
 fails = []
@@ -330,9 +290,10 @@ def check(name, ok, info=''):
 def klipper_literal_errors(hw_text):
     """Every variable_* value of [gcode_macro _R2_CONFIG] through the parser
     Klipper itself uses (klippy/extras/gcode_macro.py: ast.literal_eval).
-    R282 (field boot halt): 'variable_led_type: neopixel' BARE -> Klipper
-    refuses to boot with 'not a valid literal: <ast.Name object>'. This
-    guard catches that class offline, before any printer ever sees it."""
+    R282 (field boot halt): a bare-word string value like
+    'variable_profile_tag: field' -> Klipper refuses to boot with 'not a
+    valid literal: <ast.Name object>'. This guard catches that class
+    offline, before any printer ever sees it."""
     import ast
     errs = []
     inside = False
@@ -509,28 +470,17 @@ def simulate(name):
         check('%s: bed values in profile' % name, 'variable_bed_max_x' in hw)
 
     if name in ('ender3-ref', 'voron-trident'):
-        # existing user LED section must stay byte-identical
-        for tag, sec in (('ender3-ref', '[neopixel printer_leds]'),
-                         ('voron-trident', '[neopixel toolhead_leds]')):
+        # existing user sections must stay byte-identical
+        for tag, secs in (('ender3-ref', ['[printer]', '[bltouch]']),
+                          ('voron-trident', ['[printer]', '[temperature_sensor chamber]'])):
             if name == tag:
-                i, j = before_pc.find(sec), before_pc.find('\n[', before_pc.find(sec) + 2)
-                orig = before_pc[i:j]
-                check('%s: existing LED section kept untouched' % name,
-                      orig in open(pc).read())
-                check('%s: no LED section in OUR profile' % name,
-                      '[neopixel ' not in hw and '[dotstar ' not in hw)
-    if name in ('ender3-stock', 'corexy-2z', 'sv06-dualz', 'hybrid-corexy'):
-        # wizard WROTE the chain into r2_hardware.cfg - with the R110 color order
-        check('%s: LED section in profile' % name,
-              ('[neopixel printer_leds]' in hw) or ('[dotstar printer_leds]' in hw))
-        co = 'BGR' if name in ('corexy-2z', 'hybrid-corexy') else 'GRB'
-        check('%s: color_order %s asked + written (quoted literal, R282)'
-              % (name, co),
-              'color_order: %s' % co in hw
-              and ("variable_led_color_order: '%s'" % co) in hw)
-    if name in ('voron-v2', 'corexz-sw'):
-        check('%s: LED skip = no LED keys' % name,
-              'variable_led_type' not in hw)
+                for sec in secs:
+                    i = before_pc.find(sec)
+                    if i >= 0:
+                        j = before_pc.find('\n[', i + 2)
+                        orig = before_pc[i:j] if j >= 0 else before_pc[i:]
+                        check('%s: existing %s section kept untouched' % (name, sec),
+                              orig in open(pc).read())
     if name == 'sv06-dualz':
         # 2 Z steppers WITHOUT [z_tilt]: the profile must not claim z-tilt
         check('%s: no z-tilt keys without [z_tilt]' % name,
@@ -588,8 +538,8 @@ def simulate(name):
     check('%s: update exit 0' % name, p.returncode == 0, out[-600:])
     check('%s: update saw + unpacked the zip' % name,
           'uploaded update zip found' in out and 'package files replaced' in out)
-    check('%s: update kept the LED + hardware settings' % name,
-          'Keep the current LED + hardware settings' in out)
+    check('%s: update kept the hardware settings' % name,
+          'Keep the current hardware settings' in out)
     post = tree_state(cfg_dir)
     check('%s: printer.cfg byte-identical through the update' % name,
           post.get('printer.cfg') == pre_update.get('printer.cfg'))
@@ -650,7 +600,7 @@ def flat_zip_scenario():
 
 def heal_quoting_scenario():
     """R282 (field boot halt): an r2_hardware.cfg written by the PRE-fix
-    wizard carries bare-word string values ('variable_led_type: neopixel')
+    wizard carries bare-word string values ('variable_profile_tag: field')
     and Klipper refuses to boot with 'not a valid literal: <ast.Name>'.
     The update keep path must re-render such a profile with quoted
     literals - values kept, printer.cfg untouched, healthy profiles stay
@@ -673,11 +623,11 @@ def heal_quoting_scenario():
             "[gcode_macro _R2_CONFIG]\n"
             "description: R2 hardware profile\n"
             "variable_bed_max_x: 230.0\n"
-            "variable_led_type: neopixel\n"
-            "variable_led_section: printer_leds\n"
-            "variable_led_pin: PA8\n"
-            "variable_led_color_order: GRB\n"
-            "variable_led_status_n: 4\n"
+            "variable_profile_tag: field\n"
+            "variable_extra_key: value\n"
+            "variable_extra_pin: PA8\n"
+            "variable_extra_order: GRB\n"
+            "variable_extra_count: 4\n"
             "gcode:\n"
             "    # config carrier only - never runs\n")
         open(hw_path, 'w').write(broken)
@@ -687,7 +637,7 @@ def heal_quoting_scenario():
         check('heal: guard catches every bare word (mutation anchor)',
               len(_err) == 4, _err)
         check('heal: guard accepts quoted literals', not klipper_literal_errors(
-            "[gcode_macro _R2_CONFIG]\nvariable_led_type: 'neopixel'\n"))
+            "[gcode_macro _R2_CONFIG]\nvariable_profile_tag: 'field'\n"))
         make_zip(cfg_dir)
         p = run_script(['bash', 'klipper-e3-r2d2/update.sh'], [],
                        cfg_dir, home, 'update')
@@ -700,11 +650,11 @@ def heal_quoting_scenario():
         check('heal: the rewrite was announced',
               'quoted string values' in out)
         check('heal: values survived the rewrite',
-              "variable_led_type: 'neopixel'" in healed
-              and "variable_led_section: 'printer_leds'" in healed
-              and "variable_led_pin: 'PA8'" in healed
-              and "variable_led_color_order: 'GRB'" in healed
-              and 'variable_led_status_n: 4' in healed
+              "variable_profile_tag: 'field'" in healed
+              and "variable_extra_key: 'value'" in healed
+              and "variable_extra_pin: 'PA8'" in healed
+              and "variable_extra_order: 'GRB'" in healed
+              and 'variable_extra_count: 4' in healed
               and 'variable_bed_max_x: 230.0' in healed)
         check('heal: printer.cfg untouched by the rewrite',
               open(pc).read() == pc_text)

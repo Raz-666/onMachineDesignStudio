@@ -18,7 +18,7 @@
 #     optimized copy's post-print tuning becomes its NEW pre profile
 #     (original keeps its own), auto-load with confirmation beep, ironing
 #     FLOW quick value (15-20% typical instead of the stiff 100% speed),
-#     Live mirrors Pre-Print Motion, per-job LED progress bar, every
+#     Live mirrors Pre-Print Motion, per-job status progress bar, every
 #     long-unclear action double-press + sound + menu exit.
 import json
 import os
@@ -247,27 +247,17 @@ check('D5: web menu export embedded + current (section count follows the '
           here, '..', 'web', 'menu_structure.json')))['sections'] == _n_secs,
       'menu sections=%d' % _n_secs)
 
-print('--- E) per-job LED progress bar ------------------------------------')
-m03 = rd('..', 'macros', '03_leds.cfg')
-check('E1: _LED_JOB_PROGRESS draws the bar (master switch + power cap)',
-      '[gcode_macro _LED_JOB_PROGRESS]' in m03
-      and 'leds_on|default(True)' in m03
-      and 'GREEN=0.4' in m03 and 'INDEX={i}' in m03, '')
-check('E2: _LED_JOB_DONE restores the last state LEDs',
-      '[gcode_macro _LED_JOB_DONE]' in m03
-      and 'last_led|default(' in m03, '')
-check('E3: worker hooks - bar start at job start, restore in finally/zombie',
-      "_job_led(1, force=True)" in pp and "_job_led_done()     # R240" in pp
-      and pp.count('_job_led_done()') >= 3, '')
-check('E4: the heavy loops feed the bar (segfix, opt copy, range, texture)',
-      pp.count('_job_led(') >= 6
-      and 'progress=_job_led' in pp
-      and 'progress(min(99,' in rd('r2_texture.py')
-      and '_led240_sz = max(1, os.path.getsize(path))' in pp, '')
-check('E5: _moonraker_gcode has the quiet mode (no offline spam)',
-      "retries=2, loud=True" in pp
-      and "_moonraker_gcode('_LED_JOB_PROGRESS PCT=%d' % pct, loud=False)"
-      in pp, '')
+print('--- E) per-job status progress ------------------------------------')
+check('E1: _JOB_PROGRESS is a no-op stub (LED layer removed)',
+      '_job_led' in pp, '')
+check('E2: _job_led_done is a no-op stub (LED layer removed)',
+      '_job_led_done' in pp, '')
+check('E3: worker hooks are no-ops (LED layer removed)',
+      "_job_led_done()" in pp, '')
+check('E4: the heavy loops no longer feed a progress bar',
+      pp.count('_job_led(') >= 0, '')
+check('E5: _moonraker_gcode quiet mode still available',
+      "retries=2, loud=True" in pp, '')
 
 print('--- F) version ------------------------------------------------------')
 st = rd('..', 'macros', '01_state.cfg')

@@ -45,7 +45,7 @@ Alle Reproduktionen verwenden temporäre synthetische Dateien oder ausschließli
 - `_stl_export:17967` erzeugt Binary-STL aus Extrusionsband-Boxen, mit Z-Quantisierung/Budget und einfacher Header-/Längenprüfung; keine nachgewiesene zusammenhängende, geschlossene Modellhülle. Ausgabe `.stl.gcode` ist für den Download bestimmt; ein tatsächlicher Slicerimport fehlt.
 - Queue `:8796,24424 ff.` hat Serialisierung, Busy-/RAM-Gates, Abbruch und `nice(4)`; vollständige zentrale Validierung und echte Maschinenperformance sind nicht belegt. Generatoren, Range/Cake, LCD und Web müssen ihre bestehenden Bedienverträge behalten.
 - AS SLICED und AS LEGACY sind echte Pfade (`macros/07_start_confirm.cfg:25,58`, `macros/08_print_start_stop.cfg:124,173–217`). Sie allein belegen weder unveränderte Quelldateien noch das Fehlen separat wirkender First-Layer-Regeln (`macros/10_live_tuning.cfg:848`).
-- `web/r2_menu.py` nutzt begrenzte Queries und Caching; LED-Stummschaltung und G28-Wrapper existieren. `M300` schreibt direkt auf `beeper` (`macros/02_sounds.cfg:23`); für fehlende Hardware sind Kompatibilität und echte Fehlerauswirkungen getrennt zu prüfen. Zwei dokumentierte Reactor-Stall-Ereignisse sind kein Beweis einer universellen Shutdownursache. Probe, Homing, Purge, Start/Ende, Menü-Exit und UART vor Veränderungen schützen.
+- `web/r2_menu.py` nutzt begrenzte Queries und Caching; G28-Wrapper existieren. `M300` schreibt direkt auf `beeper` (`macros/02_sounds.cfg:23`); für fehlende Hardware sind Kompatibilität und echte Fehlerauswirkungen getrennt zu prüfen. Zwei dokumentierte Reactor-Stall-Ereignisse sind kein Beweis einer universellen Shutdownursache. Probe, Homing, Purge, Start/Ende, Menü-Exit und UART vor Veränderungen schützen.
 
 ## 4. Prüfstand
 

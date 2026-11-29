@@ -53,6 +53,7 @@ import sys
 import time
 import zlib
 import struct
+import gzip        # R216: _obj_export opens .gz sources (NameError in .136m)
 import json
 import ast
 
@@ -76,8 +77,8 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-26.1'
-POSTPROC_BUILD = 'R286'
+POSTPROC_RELEASE = 'R2-2026-11-26.26'
+POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
 # and no speed/accel/nozzle parameters. Files carrying an OLD tag are UPGRADED
@@ -729,7 +730,6 @@ def audit_tag_geometry(path, cell_mm=1.5, fil_dia=1.75, max_conflicts=50):
     """
     cell_mm = max(0.5, float(cell_mm))
     fil_area = math.pi * (max(0.5, float(fil_dia)) * 0.5) ** 2
-    import gzip  # R286: lazy (Generator-only .gz)
     opener = gzip.open if str(path).lower().endswith('.gz') else open
 
     x = y = 0.0
@@ -1654,11 +1654,6 @@ class _GenE:
         self.ret_mm = 0.6         # R87.2: retract over open holes (direct drive)
         self.ret_feed = 2400
         self.g11_pending = False  # R231: write G11 before the first ink line
-        # R286 MCU-OPTIMIZATION: segment-merge state
-        self._last_dir = None     # (dx, dy) of the last emitted G1 move
-        self._last_feed = 0.0
-        self._last_e_per_mm = 0.0
-        self._merged_seg = 0
         if not e_rel:
             out.append('G92 E0   ; R2-RANGE: generated geometry E starts at 0')
 
@@ -1707,43 +1702,12 @@ class _GenE:
             # ends right here - the first generated ink line prints wet
             self.out.append('G11   ; R231: unretract after the transition')
             self.g11_pending = False
-        # R286 MCU-OPTIMIZATION: merge this move with the previous one if
-        # they are collinear (same direction, same feed, same E-per-mm).
-        if (self.px is not None and self.py is not None
-                and self._last_dir is not None
-                and abs(feed - self._last_feed) < 1e-6
-                and abs(e_per_mm - self._last_e_per_mm) < 1e-9):
-            ldx, ldy = self._last_dir
-            dx = x1 - self.px; dy = y1 - self.py
-            ld = math.hypot(ldx, ldy); cd = math.hypot(dx, dy)
-            if (ld > 1e-6 and cd > 1e-6
-                    and abs(dx * ldy - dy * ldx) / (ld * cd) < 1e-4
-                    and (dx * ldx + dy * ldy) > 0):
-                _li = len(self.out) - 1
-                if _li >= 0 and self.out[_li].startswith('G1 '):
-                    if self.e_rel:
-                        _new_e = float(self.out[_li].split('E')[-1].split()[0]) + e
-                        self.out[_li] = 'G1 X%.3f Y%.3f E%.5f F%d' % (x1, y1, _new_e, feed)
-                    else:
-                        self.acc += e
-                        _prev_e = float(self.out[_li].split('E')[-1].split()[0])
-                        self.out[_li] = 'G1 X%.3f Y%.3f E%.5f F%d' % (x1, y1, _prev_e + e, feed)
-                    self._merged_seg = getattr(self, '_merged_seg', 0) + 1
-                    self.px, self.py = x1, y1
-                    self._last_dir = (dx, dy)
-                    self._last_feed = feed
-                    self._last_e_per_mm = e_per_mm
-                    return
         if self.e_rel:
             self.out.append('G1 X%.3f Y%.3f E%.5f F%d' % (x1, y1, e, feed))
         else:
             self.acc += e
             self.out.append('G1 X%.3f Y%.3f E%.5f F%d' % (x1, y1, self.acc, feed))
         self.px, self.py = x1, y1
-        dx = x1 - x0; dy = y1 - y0
-        self._last_dir = (dx, dy)
-        self._last_feed = feed
-        self._last_e_per_mm = e_per_mm
 
     def loop(self, pts, e_per_mm, feed):
         self.move(pts[0][0], pts[0][1], 4800)
@@ -2161,7 +2125,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                     if c.startswith('APPLY_TYPE'):
                         _ma94 = re.match(r'APPLY_TYPE\s+TYPE=(\S+)', c)
                         if _ma94:
-                            cut_key = _canon_type(_ma94.group(1))
+                            cut_key = _ma94.group(1)
                     if c == 'M83':
                         e_rel = True
                     elif c == 'M82':
@@ -2312,7 +2276,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                         body_applies += 1
                         _ma94 = re.match(r'APPLY_TYPE\s+TYPE=(\S+)', _ls)
                         if _ma94:
-                            _frun = _canon_type(_ma94.group(1))
+                            _frun = _ma94.group(1)
                     elif _ls.startswith('M204'):
                         _mp94 = re.search(r'[PS](\d+(?:\.\d+)?)', _ls)
                         if _mp94:
@@ -2907,7 +2871,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                             continue
                     elif c.startswith('APPLY_TYPE'):
                         _oa180 = re.match(r'APPLY_TYPE\s+TYPE=(\S+)', c)
-                        if _oa180 and _canon_type(_oa180.group(1)) not in bstats:
+                        if _oa180 and _oa180.group(1) not in bstats:
                             idx += 1
                             continue
                     drop = False
@@ -3018,16 +2982,21 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         for l in gen_top:
             fo.write(l + '\n')
 
-        # R74: a proper END sequence - the excerpt used to just stop dead, the
-        # nozzle stayed parked ON the finished print (.57 field log). PRINT_END
-        # runs the full choreography: stats, fanfare, park away from the part.
-        fo.write('M107' + '\n')
-        fo.write('PRINT_END   ; R2-RANGE: planned end after layer %d - park + cool down' % end + '\n')
     # R212 (.136k): Mainsail meta for EVERY excerpt - the CLI one-command
     # path, the daemon range job and tests all land here. force=True: we
     # built this file ourselves, even when it sits next to a slicer source
     # (the source thumbnail is copied, honest time from our own moves)
     _meta_finalize(out, src=src, force=True)
+    # R74: a proper END sequence - the excerpt used to just stop dead, the
+    # nozzle stayed parked ON the finished print (.57 field log). PRINT_END
+    # runs the full choreography: stats, fanfare, park away from the part.
+    # 26.25: the meta block lands BEFORE the end sequence - PRINT_END stays
+    # the LAST line of the excerpt (the megatest tail gate and the field
+    # expectation 'the excerpt ends with PRINT_END' hold for every excerpt,
+    # whatever the thumbnail/metadata block length is).
+    with open(out, 'a', encoding='utf-8') as fo:
+        fo.write('M107' + '\n')
+        fo.write('PRINT_END   ; R2-RANGE: planned end after layer %d - park + cool down' % end + '\n')
     return out, n_layers
 
 
@@ -6220,13 +6189,6 @@ def label_preview(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4,
     all_lines = []
     for t in texts:
         ls = [x.strip() for x in t.split('~') if x.strip()]
-        # R286 (Befund: kyrillische / nicht-unterstuetzte Zeichen im Label):
-        # Zeichen ausserhalb LABEL_CHARSET werden SICHER zu '?' ersetzt, damit
-        # sie nicht ungestuerd in die Render-Geometrie gelangen (ein kyrill-
-        #isches 'T' U+0422 sah wie ein lateinisches 'T' aus und landete im
-        # G-Code). Konsistent mit der Datei-Lese-Sanitisierung.
-        _lc_allowed = set(LABEL_CHARSET)
-        ls = [''.join(ch if ch in _lc_allowed else '?' for ch in x) for x in ls]
         if not ls:
             raise ValueError('label "%s" has no text' % t[:16])
         if len(ls) > 5:
@@ -6864,13 +6826,6 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
     all_lines = []
     for t in texts:
         ls = [x.strip() for x in t.split('~') if x.strip()]
-        # R286 (Befund: kyrillische / nicht-unterstuetzte Zeichen im Label):
-        # Zeichen ausserhalb LABEL_CHARSET werden SICHER zu '?' ersetzt, damit
-        # sie nicht ungestuerd in die Render-Geometrie gelangen (ein kyrill-
-        #isches 'T' U+0422 sah wie ein lateinisches 'T' aus und landete im
-        # G-Code). Konsistent mit der Datei-Lese-Sanitisierung.
-        _lc_allowed = set(LABEL_CHARSET)
-        ls = [''.join(ch if ch in _lc_allowed else '?' for ch in x) for x in ls]
         if not ls:
             raise ValueError('label "%s" has no text' % t[:16])
         if len(ls) > 5:
@@ -9799,9 +9754,9 @@ NONCE_KEYS = ('preview_nonce', 'range_nonce', 'label_gen_nonce', 'reso_nonce',
               # R174 (.129 field log): SD browser image click - the copy of an
               # image from a subfolder to the g-codes root (litho/plot sources)
               'img_pick_nonce',
-              # R214 (.136m): object-only STL export channel - primed like
+              # R2.14 (.136m): object-only OBJ export channel - primed like
               # the rest so a restart never re-fires an old export
-              'stl_nonce',
+              'obj_nonce',
               # R259: toolchain preset chain (TOOLCHAIN_APPLY -> one job,
               # every step feeds the next) - primed like the rest
               'toolchain_nonce',
@@ -9886,7 +9841,7 @@ _GEN_NAME_RE = re.compile(r'^(?:V\d+_|00_)')
 #   * same basename in two folders -> the NEWEST wins the plain name, the
 #     other gets '<Folder>_<name>' (a tap must never be ambiguous)
 #   * links whose target vanished are removed
-#   * .stl.gcode exports are DATA, never linked (not printable)
+#   * .stl.gcode / .obj.gcode exports are DATA, never linked (not printable)
 #   * bounded: at most LINK_CAP links, newest first (the display stays sane)
 LINK_CAP = 200
 LINK_MAX_DEPTH = 3
@@ -9918,16 +9873,13 @@ def _sync_root_links(directory, quiet=True):
     cand = {}
     base_depth = root.rstrip(os.sep).count(os.sep)
     for dp, dns, fns in os.walk(root):
-        # R286 (L10): the crash_archive folder holds crash snapshots for
-        # Mainsail download only - never expose them as printable SD links.
-        dns[:] = [d for d in dns if not d.startswith('.')
-                  and d.lower() != 'crash_archive']
+        dns[:] = [d for d in dns if not d.startswith('.')]
         if dp.rstrip(os.sep).count(os.sep) - base_depth >= LINK_MAX_DEPTH:
             dns[:] = []
         if os.path.realpath(dp) == rroot:
             continue                      # the root itself is not a source
         for fn in fns:
-            if not fn.endswith('.gcode') or fn.lower().endswith('.stl.gcode'):
+            if not fn.endswith('.gcode') or fn.lower().endswith(('.stl.gcode', '.obj.gcode')):
                 continue
             if fn.startswith('.') or "'" in fn or '"' in fn:
                 continue
@@ -10031,7 +9983,7 @@ def _is_data_file(path):
     grew 27 MB -> 44 MB, the triangle count sat at a garbage offset and no
     viewer could open it). Every text path must ask this first."""
     q = str(path).replace('\\', '/').lower()
-    return q.endswith('.stl.gcode') or '/stl/' in q
+    return q.endswith(('.stl.gcode', '.obj.gcode')) or '/stl/' in q
 
 
 def _is_gen_name(name):
@@ -10039,7 +9991,7 @@ def _is_gen_name(name):
     R238: STL exports (.stl.gcode) are DATA, not g-code - never processed,
     retagged or counted, even though their name matches."""
     return (bool(_GEN_NAME_RE.match(name)) and str(name).endswith('.gcode')
-            and not str(name).lower().endswith('.stl.gcode'))
+            and not str(name).lower().endswith(('.stl.gcode', '.obj.gcode')))
 
 
 # R160 (.120): the feature types the _FILE_INFO macro can display (FS_/FA_
@@ -10229,11 +10181,9 @@ def _klippy_reactor_stats(path=None):
     except OSError:
         return None
     stalls = _re215.findall(r'Reactor \d+\.\d+ busy for (\d+\.\d+)', data)
-    neo = data.count('Neopixel update did not succeed')
-    if not stalls and not neo:
-        return (0, 0.0, 0)
-    return (len(stalls), max(float(x) for x in stalls) if stalls else 0.0,
-            neo)
+    if not stalls:
+        return (0, 0.0)
+    return (len(stalls), max(float(x) for x in stalls) if stalls else 0.0)
 
 
 def _host_verdict(throttle_bits, load1, cores, swap_used_mb, swap_eaters=None,
@@ -10291,14 +10241,14 @@ def _reactor_verdict(rs):
     """R215: the reactor numbers as a verdict line (None = no log found)."""
     if rs is None:
         return None, 'Reactor: klippy.log not found - no stall count this time'
-    n, worst, neo = rs
-    if n == 0 and neo == 0:
-        return True, ('Reactor: clean - no stalls, no failed LED updates in '
+    n, worst = rs
+    if n == 0:
+        return True, ('Reactor: clean - no stalls in '
                       'the recent log. Just-in-time phases (homing) are safe.')
-    bad = n >= 60 or worst >= 0.25 or neo >= 20
+    bad = n >= 60 or worst >= 0.25
     return (not bad,
-            'Reactor: %d stall(s) up to %.3fs + %d failed LED update(s) '
-            'recently%s' % (n, worst, neo,
+            'Reactor: %d stall(s) up to %.3fs '
+            'recently%s' % (n, worst,
                             ' - klippy was BLOCKED repeatedly; the next homing '
                             'can hit Timer too close' if bad else
                             ' - occasional stalls are normal, watch the trend'))
@@ -10537,7 +10487,7 @@ def host_check(host='127.0.0.1', port=7125, cores=None):
     reason = None if ok else ('THROTTLED' if throttle_bits else
                               'SWAPPING' if 'SWAPPING' in verdict else
                               'OVERLOADED')
-    # R215: klippy's own symptoms - reactor stalls + failed LED updates
+    # R215: klippy's own symptoms - reactor stalls
     try:
         rok, rline = _reactor_verdict(_klippy_reactor_stats())
         lines.append(rline)
@@ -10629,8 +10579,6 @@ def make_status_plot(out=None, var_path=None, host='127.0.0.1', port=7125):
             ovs.append('%s(%s)' % (label, v.get(key, '?')))
     a('Overwrites: %s' % (' '.join(ovs[:5]) + (' +%d' % (len(ovs) - 5) if len(ovs) > 5 else '')
                           if ovs else 'NONE'))
-    a('Nozzle LED %s %s%%' % (str(v.get('nozzle_mode', 'auto')).upper(),
-                              pct(v.get('nozzle_bright', 1.0))))
     if not st:
         a('(!) live values offline - static only')
     else:
@@ -12480,7 +12428,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                      cable_w / 2, -ph / 2 + 0.2)
         notes.append('cable duct: 6mm slot through the bottom bar, 2.5mm '
                      'behind the back face - hidden from the front, opens '
-                     'straight into the case interior (LED wiring)')
+                     'straight into the case interior')
     side_slot = None
     if closure == 'SIDE':
         # slit through the LEFT wall, open across the groove band and the
@@ -15822,7 +15770,6 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
     arcs_seen = [0]
     types_seen = [False]   # R253 lesson: a file with NO ;TYPE: lines at all
                            # is not 'all CUSTOM' - nothing gets excluded then
-    import gzip  # R286: lazy (Generator-only .gz)
     opener = gzip.open if str(src).lower().endswith('.gz') else open
 
     def _see270(x, y):
@@ -21846,7 +21793,7 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
     (nested) region on top. colors = comma palette codes, light->dark
     (default ramps per band count, see COLORPIC_DEFAULTS). band_h = each
     band's thickness in mm (the total height = bands * band_h).
-    Filament change at every band boundary: the nozzle LED BLINKS from the
+    Filament change at every band boundary: the nozzle
     current color to the next one while you swap (the file calls
     _COLORPIC_SWAP / M600 / _COLORPIC_DONE - the system purge strip cleans
     the nozzle before the new band starts).
@@ -21990,7 +21937,7 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
                               n_band, layer_h, total_layers * layer_h))
         a('; picture %.1f x %.1f mm in XY - NO backlight needed, the visible'
           ' top surface IS the picture' % (width_real, height_real))
-        a('; colors light->dark: %s - M600 at every boundary, the nozzle LED'
+        a('; colors light->dark: %s - M600 at every boundary, the nozzle'
           ' blinks old->new while you swap filament'
           % ', '.join('%s (%s)' % (c120, COLORPIC_PALETTE[c120][0])
                       for c120 in _cols120))
@@ -22052,7 +21999,7 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
             a('LAYER_MARK')
             _swap120 = (swap and li > 1 and j == 0)
             if _swap120:
-                # ---- band boundary: LED announcement + filament change ----
+                # ---- band boundary: filament change ----
                 _pv120 = COLORPIC_PALETTE[_cols120[k - 1]]
                 _nx120 = COLORPIC_PALETTE[_cols120[k]]
                 a('_COLORPIC_SWAP IDX=%d TOTAL=%d NAME="%s" R=%.2f G=%.2f '
@@ -22699,9 +22646,15 @@ _STL_TARGET_BOXES216 = 45000   # R216: viewer budget (~27 MB / 540k tris) -
                                # texture strokes) are dropped and named
 
 
-def _stl_export(directory, rel, out_dir=None):
-    """R214: rebuild the object-only STL from a finished G-code. Returns
-    (rel_stl, info_dict). Reads the source, never writes it."""
+def _obj_export(directory, rel, out_dir=None):
+    """R2.14 (arena): rebuild the object-only Wavefront OBJ from a finished
+    G-code. Returns (rel_obj, info_dict). Reads the source, never writes it.
+
+    The STL binary export was REMOVED (R2.14) - the OBJ is now the ONLY
+    object export. Same outer-skin rule (supports/skirt/brim/prime tower/
+    custom helpers/ironing/infill skipped), same triangles, vertex-deduped
+    text mesh (was the R286 parallel OBJ). Every viewer/slicer that opened
+    the former STL opens the OBJ."""
     rel = str(rel).strip().strip('/').replace('\\', '/')
     for bad in (';', '"', "'", '#'):
         rel = rel.replace(bad, '')
@@ -23025,7 +22978,10 @@ def _stl_export(directory, rel, out_dir=None):
         _dec216 = int(math.ceil(float(_nseg216) / _STL_TARGET_BOXES216))
     _zidx216 = {z: i for i, z in enumerate(zs)}
 
-    # ---- pass 3: stream the ribbon boxes into a binary STL ---------------
+    # ---- pass 3: stream the ribbon boxes into a Wavefront OBJ ------------------
+    # R2.14 (arena): the STL binary export is REMOVED - the OBJ is the ONLY
+    # object export. Same outer-skin rule, same triangles, vertex-deduped
+    # text mesh (was the R286 parallel OBJ).
     outdir = out_dir or os.path.join(directory, 'STL')
     os.makedirs(outdir, exist_ok=True)
     base = os.path.basename(rel)
@@ -23033,108 +22989,128 @@ def _stl_export(directory, rel, out_dir=None):
         if base.lower().endswith(ext):
             base = base[:-len(ext)]
             break
-    out = os.path.join(outdir, base + '_object.stl.gcode')
+    out = os.path.join(outdir, base + '_object.obj.gcode')
     n_tri = 0
     n_box = 0
     import tempfile as _tempfile_stl
-    _stl_fd, _stl_tmp = _tempfile_stl.mkstemp(prefix='.r2stl_', suffix='.tmp',
-                                              dir=outdir)
+    _obj_fd, _obj_tmp = _tempfile_stl.mkstemp(prefix='.r2obj_',
+                                              suffix='.tmp', dir=outdir)
+    _obj_fo = os.fdopen(_obj_fd, 'w', encoding='utf-8')
+    _obj_v = {}          # OBJ: rounded-vertex -> 1-based index (dedup)
+    _obj_n = 0           # OBJ: vertex counter
     try:
-        with os.fdopen(_stl_fd, 'wb') as fo:
-            fo.write(struct.pack('<80sI', b'R2 object-only STL (R214): '
-                                 b'supports/skirt/brim/prime tower/custom/ironing '
-                                 b'skipped - ribbons from extrusion moves', 0))
-            cnt_pos = fo.tell() - 4
+        _obj_fo.write('# R2 object-only OBJ: supports/skirt/brim/prime tower/'
+                      'custom/ironing skipped - same triangles as the former '
+                      'STL, vertex-deduped\n')
 
-            def _tri(ax, ay, az, bx, by, bz, cx, cy, cz):
-                nonlocal n_tri
-                if not all(math.isfinite(c)
-                           for c in (ax, ay, az, bx, by, bz, cx, cy, cz)):
-                    return
-                ux, uy, uz = bx - ax, by - ay, bz - az
-                vx, vy, vz = cx - ax, cy - ay, cz - az
-                nxn = uy * vz - uz * vy
-                nyn = uz * vx - ux * vz
-                nzn = ux * vy - uy * vx
-                ln = (nxn * nxn + nyn * nyn + nzn * nzn) ** 0.5
-                if ln < 1e-12:
-                    return          # degenerate zero-area facet - skip
-                fo.write(struct.pack('<12fH', nxn / ln, nyn / ln, nzn / ln,
-                                     ax, ay, az, bx, by, bz, cx, cy, cz, 0))
-                n_tri += 1
+        def _obj_tri(ax, ay, az, bx, by, bz, cx, cy, cz):
+            nonlocal _obj_n, n_tri
+            idx = []
+            for (px, py, pz) in ((ax, ay, az), (bx, by, bz), (cx, cy, cz)):
+                key = (round(px, 4), round(py, 4), round(pz, 4))
+                vi = _obj_v.get(key)
+                if vi is None:
+                    _obj_n += 1
+                    vi = _obj_n
+                    _obj_v[key] = vi
+                    _obj_fo.write('v %.4f %.4f %.4f\n' % (px, py, pz))
+                idx.append(vi)
+            _obj_fo.write('f %d %d %d\n' % tuple(idx))
+            n_tri += 1
 
-            for r in runs:
-                pts, zv, e_sum, len_sum = r[0], r[1], r[2], r[3]
+        for r in runs:
+            pts, zv, e_sum, len_sum = r[0], r[1], r[2], r[3]
+            if n_box >= _STL_MAX_BOXES214:
+                break
+            zb, zt = z_h[round(zv, 4)]
+            if _dec216 > 1:
+                zt = zb + (zt - zb) * _dec216    # R253: covers k layers
+            h = zt - zb
+            if h <= 1e-6 or len_sum <= 1e-6:
+                continue
+            w = e_sum * _STL_FIL_AREA214 / (len_sum * h)
+            if not math.isfinite(w):
+                continue
+            w = min(1.5, max(0.30, w)) * 0.5
+            if _dec216 > 1 and (_zidx216.get(round(zv, 4), 0) % _dec216):
+                continue                # R253: this layer band is folded into
+                                            # the previous kept one
+            q = pts[0]
+            for _i in range(1, len(pts)):
+                (x0, y0), (x1, y1) = q, pts[_i]
+                q = pts[_i]
+                dx, dy = x1 - x0, y1 - y0
+                L = (dx * dx + dy * dy) ** 0.5
+                if L < 1e-6 or not math.isfinite(L):
+                    continue
+                nxh, nyh = -dy / L * w, dx / L * w
+                ax, ay = x0 + nxh, y0 + nyh        # left @ start
+                bx, by = x0 - nxh, y0 - nyh        # right @ start
+                cx, cy = x1 - nxh, y1 - nyh        # right @ end
+                dx2, dy2 = x1 + nxh, y1 + nyh      # left @ end
+                _obj_tri(ax, ay, zt, bx, by, zt, cx, cy, zt)      # top 1
+                _obj_tri(ax, ay, zt, cx, cy, zt, dx2, dy2, zt)    # top 2
+                _obj_tri(ax, ay, zb, dx2, dy2, zb, cx, cy, zb)    # bottom 1
+                _obj_tri(ax, ay, zb, cx, cy, zb, bx, by, zb)      # bottom 2
+                _obj_tri(ax, ay, zb, ax, ay, zt, dx2, dy2, zt)    # left 1
+                _obj_tri(ax, ay, zb, dx2, dy2, zt, dx2, dy2, zb)  # left 2
+                _obj_tri(bx, by, zb, cx, cy, zb, cx, cy, zt)      # right 1
+                _obj_tri(bx, by, zb, cx, cy, zt, bx, by, zt)      # right 2
+                _obj_tri(ax, ay, zb, bx, by, zb, bx, by, zt)      # start cap 1
+                _obj_tri(ax, ay, zb, bx, by, zt, ax, ay, zt)      # start cap 2
+                _obj_tri(cx, cy, zb, dx2, dy2, zb, dx2, dy2, zt)  # end cap 1
+                _obj_tri(cx, cy, zb, dx2, dy2, zt, cx, cy, zt)    # end cap 2
+                n_box += 1
                 if n_box >= _STL_MAX_BOXES214:
                     break
-                zb, zt = z_h[round(zv, 4)]
-                if _dec216 > 1:
-                    zt = zb + (zt - zb) * _dec216    # R253: covers k layers
-                h = zt - zb
-                if h <= 1e-6 or len_sum <= 1e-6:
-                    continue
-                w = e_sum * _STL_FIL_AREA214 / (len_sum * h)
-                if not math.isfinite(w):
-                    continue
-                w = min(1.5, max(0.30, w)) * 0.5
-                if _dec216 > 1 and (_zidx216.get(round(zv, 4), 0) % _dec216):
-                    continue                # R253: this layer band is folded into
-                                            # the previous kept one
-                q = pts[0]
-                for _i in range(1, len(pts)):
-                    (x0, y0), (x1, y1) = q, pts[_i]
-                    q = pts[_i]
-                    dx, dy = x1 - x0, y1 - y0
-                    L = (dx * dx + dy * dy) ** 0.5
-                    if L < 1e-6 or not math.isfinite(L):
-                        continue
-                    nxh, nyh = -dy / L * w, dx / L * w
-                    ax, ay = x0 + nxh, y0 + nyh        # left @ start
-                    bx, by = x0 - nxh, y0 - nyh        # right @ start
-                    cx, cy = x1 - nxh, y1 - nyh        # right @ end
-                    dx2, dy2 = x1 + nxh, y1 + nyh      # left @ end
-                    _tri(ax, ay, zt, bx, by, zt, cx, cy, zt)      # top 1
-                    _tri(ax, ay, zt, cx, cy, zt, dx2, dy2, zt)    # top 2
-                    _tri(ax, ay, zb, dx2, dy2, zb, cx, cy, zb)    # bottom 1
-                    _tri(ax, ay, zb, cx, cy, zb, bx, by, zb)      # bottom 2
-                    _tri(ax, ay, zb, ax, ay, zt, dx2, dy2, zt)    # left 1
-                    _tri(ax, ay, zb, dx2, dy2, zt, dx2, dy2, zb)  # left 2
-                    _tri(bx, by, zb, cx, cy, zb, cx, cy, zt)      # right 1
-                    _tri(bx, by, zb, cx, cy, zt, bx, by, zt)      # right 2
-                    _tri(ax, ay, zb, bx, by, zb, bx, by, zt)      # start cap 1
-                    _tri(ax, ay, zb, bx, by, zt, ax, ay, zt)      # start cap 2
-                    _tri(cx, cy, zb, dx2, dy2, zb, dx2, dy2, zt)  # end cap 1
-                    _tri(cx, cy, zb, dx2, dy2, zt, cx, cy, zt)    # end cap 2
-                    n_box += 1
-                    if n_box >= _STL_MAX_BOXES214:
-                        break
-            if n_tri <= 0:
-                raise RuntimeError('no non-degenerate mesh facets generated')
-            fo.seek(cnt_pos)
-            fo.write(struct.pack('<I', n_tri))
-            fo.flush()
-            os.fsync(fo.fileno())
-        os.replace(_stl_tmp, out)
+        if n_tri <= 0:
+            raise RuntimeError('no non-degenerate mesh facets generated')
+        _obj_fo.flush()
+        os.fsync(_obj_fo.fileno())
+        _obj_fo.close()
+        os.replace(_obj_tmp, out)
     except Exception:
         try:
-            os.unlink(_stl_tmp)
+            os.unlink(_obj_tmp)
         except OSError:
             pass
+        if _obj_fo is not None and not _obj_fo.closed:
+            try:
+                _obj_fo.close()
+            except Exception:
+                pass
         raise
-    # ---- R253: prove the file really IS a binary STL -------------------
-    # The field .142h export was silently corrupted AFTER writing (the
-    # watcher tagged it as a print file and put text in front of the binary
-    # header) - a 44 MB file no viewer could load. The scan guard above
-    # stops that; this check makes any future corruption loud instead of
-    # silent.
+    # ---- prove the OBJ is a real Wavefront mesh -------------------------------
+    # Same silent-corruption guard as the former STL: the OBJ must carry
+    # vertices AND faces, and the face indices must stay within the vertex
+    # count. The field .142h export was silently corrupted AFTER writing (the
+    # watcher tagged it as a print file and put text in front of it) - this
+    # check makes any future corruption loud instead of silent.
     try:
-        with open(out, 'rb') as _chk:
-            _head253 = _chk.read(84)
-        if len(_head253) < 84 or not _head253.startswith(b'R2 object-only STL'):
-            raise RuntimeError(
-                'the written file does not start with the binary STL header '
-                '(something prepended text to it - data must not be tagged): '
-                '%r' % _head253[:32])
+        with open(out, 'r', encoding='utf-8', errors='replace') as _chk:
+            _vlines = _flines = 0
+            _maxidx = 0
+            for _ln in _chk:
+                _s = _ln.strip()
+                if _s.startswith('v '):
+                    _vlines += 1
+                elif _s.startswith('f '):
+                    _flines += 1
+                    for _tok in _s[2:].split():
+                        try:
+                            _iv = int(_tok.split('/')[0])
+                        except ValueError:
+                            continue
+                        if _iv > _maxidx:
+                            _maxidx = _iv
+            if _vlines <= 0 or _flines <= 0:
+                raise RuntimeError(
+                    'the written OBJ has no vertices or faces (corrupt): '
+                    'v=%d f=%d' % (_vlines, _flines))
+            if _maxidx > _vlines:
+                raise RuntimeError(
+                    'the written OBJ references vertex %d but only %d '
+                    'vertices exist (index overflow)' % (_maxidx, _vlines))
     except OSError:
         pass
     info = {'file': out, 'boxes': n_box, 'tris': n_tri,
@@ -23142,7 +23118,7 @@ def _stl_export(directory, rel, out_dir=None):
             'excl': excl_mm, 'capped': n_box >= _STL_MAX_BOXES214,
             'untyped': not seen_type, 'relaxed': _relax214,
             'decimated': bool(_dec216 > 1), 'decim_step': _dec216,
-            'segments': _nseg216}
+            'segments': _nseg216, 'obj_vertices': _obj_n}
     return os.path.relpath(out, directory), info
 
 def _optimize_copy(directory, rel, snap):
@@ -23597,7 +23573,7 @@ def _segments_fix_file(path, tol=0.12):
             if _rw237.startswith('EXCLUDE_OBJECT_DEFINE'):
                 _rw237 = _eod_compact(_rw237)   # R239: heal spaced polygons
             fo.write(_rw237)
-            # R240: LED progress bar - this pass IS the job's visible work
+            # R240: job progress tracking - this pass IS the job's visible work
             _led240[0] += len(raw)
             _led240[1] += 1
             if not _led240[1] % 4096:
@@ -27267,40 +27243,18 @@ def _moonraker_gcode(script, host='127.0.0.1', port=7125, timeout=8.0,
     return False
 
 
-# R240 (.136aj): the per-job LED progress bar. While a watcher job works
-# (generation, texture, segment fix, optimized copy, STL export) the frame
-# LEDs show a GREEN progress bar for THAT job - it restarts at 0 when the
-# next job begins (per the .136ai field wish: a whole-queue bar would lie
-# as soon as jobs get added while it runs). _LED_JOB_PROGRESS (03_leds.cfg)
-# draws the bar, _LED_JOB_DONE restores the normal state LEDs. Best effort
-# + throttled (max ~1 push/1.2s and only on >= 2% steps) - the Pi Zero
-# never sees more than one tiny HTTP POST per second from this.
-_LED_BAR = {'t': 0.0, 'pct': -1}
-
-
+# R240: the per-job progress feedback was an LED progress bar driven by
+# _LED_JOB_PROGRESS/_LED_JOB_DONE in 03_leds.cfg. With the LED layer
+# removed, the callbacks are kept as no-ops so the job progress plumbing
+# stays structurally intact without any LED traffic.
 def _job_led(pct, force=False):
-    """R240: push the job progress bar to the LEDs (throttled, best effort)."""
-    try:
-        now = time.monotonic()
-        pct = max(0, min(100, int(pct)))
-        if not force:
-            if (now - _LED_BAR['t'] < 1.2
-                    and abs(pct - _LED_BAR['pct']) < 2):
-                return
-        _LED_BAR['t'] = now
-        _LED_BAR['pct'] = pct
-        _moonraker_gcode('_LED_JOB_PROGRESS PCT=%d' % pct, loud=False)
-    except Exception:                               # noqa: BLE001
-        pass
+    """R240: job progress callback (LED layer removed - no-op)."""
+    return
 
 
 def _job_led_done():
-    """R240: a watcher job ended - restore the state LEDs (best effort)."""
-    try:
-        _LED_BAR['pct'] = -1
-        _moonraker_gcode('_LED_JOB_DONE', loud=False)
-    except Exception:                               # noqa: BLE001
-        pass
+    """R240: a watcher job ended (LED layer removed - no-op)."""
+    return
 
 
 def _moonraker_json(ep, body=None, timeout=4.0):
@@ -27444,7 +27398,7 @@ def _meta_finalize(p, src=None, force=False):
             return 'foreign'           # not one of ours - hands off
         # R238: STL exports are binary data despite the .gcode tail -
         # the Mainsail download trick. Never parse them as g-code.
-        if p.replace('\\', '/').lower().endswith('.stl.gcode') \
+        if p.replace('\\', '/').lower().endswith(('.stl.gcode', '.obj.gcode')) \
                 or '/stl/' in p.replace('\\', '/').lower():
             return 'foreign'
         st = gcode_meta.finalize(p, src=src)
@@ -27945,8 +27899,9 @@ def _mem_available_mb():
 
 
 def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
-                sxt=None, syt=None,
-                scale_xy_mid=100.0, scale_xy_pos=50.0, scale_xy_curve='bezier'):
+                sxt=None, syt=None, scale_xy_mid_x=0.0,
+                scale_xy_mid_y=0.0, scale_xy_mid_pos=50.0,
+                scale_xy_curve='bezier'):
     """R176 (.130 wish list): scale a file in X/Y with honest extrusion.
 
     A print road is L x w x h; the layer height h stays, so every move's
@@ -27964,6 +27919,16 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     E math still per-move exact (the factor is evaluated at every move's
     own Z). Without taper the output is byte-identical to the classic
     uniform scale.
+
+    R285 MIDDLE option (scale_xy_mid_x/scale_xy_mid_y + position +
+    curve): a THIRD control point between bottom and top. The factor
+    curves smoothly through bottom -> middle -> top: scale_xy_mid_x/_y
+    are the factors at scale_xy_mid_pos % of the Z span, the segment
+    interpolation uses bezier (smoothstep) easing by default, 'linear'
+    for a straight line. 0 = off per axis - with no middle set the
+    output stays byte-identical to the classic taper. The E math stays
+    per-move exact (the factor pair is evaluated at every move's own
+    Z).
     """
     import math as _m176
     from r2_texture import _arc_points as _ap176, _parse_move as _pm176, \
@@ -27973,6 +27938,23 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     sy = float(sy)
     sxt = None if sxt is None else float(sxt)
     syt = None if syt is None else float(syt)
+    # R285: MIDDLE validation - 0 = off, factors are 25..300 % like the
+    # bottom/top; the position is a 0..100 % share of the Z span; the
+    # curve is bezier (smoothstep) or linear.
+    scale_xy_mid_x = 0.0 if scale_xy_mid_x is None else float(scale_xy_mid_x)
+    scale_xy_mid_y = 0.0 if scale_xy_mid_y is None else float(scale_xy_mid_y)
+    for _mv in (scale_xy_mid_x, scale_xy_mid_y):
+        if _mv and not (0.25 <= _mv <= 3.0):
+            raise ValueError('scale middle %.0f%% out of range (25..300%% '
+                             'per axis)' % (_mv * 100))
+    try:
+        scale_xy_mid_pos = float(scale_xy_mid_pos)
+    except (TypeError, ValueError):
+        scale_xy_mid_pos = 50.0
+    scale_xy_mid_pos = max(0.0, min(100.0, scale_xy_mid_pos))
+    scale_xy_curve = str(scale_xy_curve or 'bezier').strip().lower()
+    if scale_xy_curve not in ('bezier', 'linear'):
+        scale_xy_curve = 'bezier'
     for _fv in (sx, sy) + tuple(v for v in (sxt, syt) if v is not None):
         if not (0.25 <= _fv <= 3.0):
             raise ValueError('scale %.0f%% out of range (25..300%% per '
@@ -27981,26 +27963,14 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     # reject when bottom AND top are all 100%%
     _tt216 = ((sxt is None or abs(sxt - 1.0) < 1e-9)
               and (syt is None or abs(syt - 1.0) < 1e-9))
-    if abs(sx - 1.0) < 1e-9 and abs(sy - 1.0) < 1e-9 and _tt216:
+    _mid_changes = ((scale_xy_mid_x > 1e-9
+                    and abs(scale_xy_mid_x - 1.0) > 1e-9)
+                   or (scale_xy_mid_y > 1e-9
+                       and abs(scale_xy_mid_y - 1.0) > 1e-9))
+    if abs(sx - 1.0) < 1e-9 and abs(sy - 1.0) < 1e-9 and _tt216 \
+            and not _mid_changes:
         raise ValueError('100%%/100%% changes nothing - pick at least one '
-                         'axis (or a top factor for a taper)')
-    # R286 ScaleXY middle scaling: percent params, validated
-    try:
-        _sxy_mid = float(scale_xy_mid)
-        _sxy_pos = float(scale_xy_pos)
-    except (TypeError, ValueError):
-        raise ValueError('scale_xy_mid/scale_xy_pos must be numbers')
-    if not (0.0 <= _sxy_mid <= 300.0):
-        raise ValueError('scale_xy_mid %.1f%% out of range (0..300)'
-                         % _sxy_mid)
-    if not (0.0 <= _sxy_pos <= 100.0):
-        raise ValueError('scale_xy_pos %.1f%% out of range (0..100)'
-                         % _sxy_pos)
-    _sxy_curve = str(scale_xy_curve).lower()
-    if _sxy_curve not in ('linear', 'bezier'):
-        raise ValueError("scale_xy_curve %r must be 'linear' or 'bezier'"
-                         % (scale_xy_curve,))
-    _sxy_active = (5.0 < _sxy_pos < 95.0) and abs(_sxy_mid - 100.0) > 1e-6
+                         'axis (or a top/middle factor for a taper)')
     if not os.path.isfile(src):
         raise ValueError('source file not found: %s' % src)
     base = os.path.basename(src)
@@ -28077,39 +28047,30 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     zspan = (zmax - zmin) if zmax > zmin else 0.0
 
     def _fac176(z):
-        """(fx, fy) at height z - constant without taper.
-        R286 ScaleXY: the middle scaling modulates sx/sy along Z -
-        100% at bottom and top, scale_xy_mid% at the middle position,
-        with a linear or bezier transition. Active only when
-        5% < pos < 95% and mid != 100%."""
-        if not taper or zspan <= 0.0 or z is None:
-            fx, fy = sx, sy
-        else:
-            t = max(0.0, min(1.0, (z - zmin) / zspan))
-            fx = sx + (sxt - sx) * t
-            fy = sy + (syt - sy) * t
-        if _sxy_active and zspan > 0.0 and z is not None:
-            _u = max(0.0, min(1.0, (z - zmin) / zspan))
-            _f = _sxy_pos / 100.0
-            if _sxy_curve == 'bezier':
-                if _u <= _f:
-                    _e = _u / _f
-                    _w = _e * _e * (3.0 - 2.0 * _e)
-                else:
-                    _e = (_u - _f) / (1.0 - _f)
-                    _w = 1.0 - _e * _e * (3.0 - 2.0 * _e)
-            else:  # linear
-                if _u <= _f:
-                    _w = _u / _f
-                else:
-                    _w = 1.0 - (_u - _f) / (1.0 - _f)
-            _amp = 1.0 + (_sxy_mid / 100.0 - 1.0) * _w
-            fx = fx * _amp
-            fy = fy * _amp
-        return fx, fy
+        """(fx, fy) at height z - 2 control points, or 3 with a middle."""
+        if z is None or zspan <= 0.0:
+            return sx, sy
+        t = max(0.0, min(1.0, (z - zmin) / zspan))
+        def _ease(u):
+            if scale_xy_curve == 'linear':
+                return u
+            return u * u * (3.0 - 2.0 * u)
+        def _axis(bot, mid, top):
+            if mid is None or mid <= 1e-9:
+                return bot + (top - bot) * t
+            pos = scale_xy_mid_pos / 100.0
+            if t <= pos:
+                e = _ease(t / pos) if pos > 0.0 else 0.0
+                return bot + (mid - bot) * e
+            e = _ease((t - pos) / (1.0 - pos)) if pos < 1.0 else 0.0
+            return mid + (top - mid) * e
+        mx = scale_xy_mid_x if scale_xy_mid_x > 1e-9 else None
+        my = scale_xy_mid_y if scale_xy_mid_y > 1e-9 else None
+        return (_axis(sx, mx, sxt), _axis(sy, my, syt))
     w0, h0 = maxx - minx, maxy - miny
-    _fxm = max(sx, sxt) if taper else sx
-    _fym = max(sy, syt) if taper else sy
+    # R285: the bed fit must also cover an active MIDDLE factor.
+    _fxm = max(sx, sxt, scale_xy_mid_x) if (taper or scale_xy_mid_x > 1e-9) else sx
+    _fym = max(sy, syt, scale_xy_mid_y) if (taper or scale_xy_mid_y > 1e-9) else sy
     w1, h1 = w0 * sx, h0 * sy
     if w0 * _fxm > (bx1 - bx0) + 0.5 or h0 * _fym > (by1 - by0) + 0.5:
         raise ValueError('%.0f%%/%.0f%% needs %.0f x %.0f mm - the bed has '
@@ -28307,6 +28268,11 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     info = {'file': fname, 'src': base, 'sx': sx, 'sy': sy,
             'sxt': sxt if taper else None, 'syt': syt if taper else None,
             'taper': taper,
+            'mid_x': (scale_xy_mid_x if scale_xy_mid_x > 1e-9 else None),
+            'mid_y': (scale_xy_mid_y if scale_xy_mid_y > 1e-9 else None),
+            'mid_pos': (scale_xy_mid_pos
+                        if (scale_xy_mid_x > 1e-9 or scale_xy_mid_y > 1e-9)
+                        else None),
             'old_size': (w0, h0), 'new_size': (w1, h1),
             'moves': n_moves, 'arcs_flattened': n_arcs,
             'bed_center': (tx, ty)}
@@ -28988,7 +28954,7 @@ def _recovery_l3_mark():
 def _recovery_archive(directory):
     """R244: snapshot klippy.log into gcodes/crash_archive/ BEFORE any
     restart rotates it away - the stall composition (reactor busy lines,
-    neopixel retries, the shutdown dump) is the evidence the next fix is
+    the shutdown dump) is the evidence the next fix is
     built on. The folder shows up in the SD browser like every other
     folder; capped at 7 snapshots (oldest first)."""
     try:
@@ -29723,7 +29689,7 @@ def watch(directory, interval=5.0, once=False):
                 # FRONT of the binary header, so the triangle count sat at
                 # the wrong offset and NO viewer could open it ('one showed
                 # only a sphere'). Data is data: never tag, never list.
-                if fn.lower().endswith('.stl.gcode') \
+                if fn.lower().endswith(('.stl.gcode', '.obj.gcode')) \
                         or '/stl/' in p.replace('\\', '/').lower():
                     continue
                 # R249: a root LINK is a pointer to an output that is scanned
@@ -29914,7 +29880,7 @@ def watch(directory, interval=5.0, once=False):
                 _JOB_STATE['zombie'] = None
                 _JOB_STATE['busy'] = False
                 _JOB_YIELD['on'] = False
-                _job_led_done()     # R240: a zombie job ended - LEDs back
+                _job_led_done()     # R240: a zombie job ended
                 try:
                     _moonraker_gcode(
                         'SAVE_VARIABLE VARIABLE=gen_busy VALUE=0\n'
@@ -30012,9 +29978,6 @@ def watch(directory, interval=5.0, once=False):
                     pass
             _JOB_STATE['busy'] = True
             _JOB_YIELD['on'] = True
-            # R240 (.136aj): per-job LED progress bar starts HERE - the bar
-            # restarts at 0 for every job (a whole-queue bar would lie the
-            # moment jobs get added while it runs - field wish .136ai).
             _job_led(1, force=True)
             # R188 (.134): LIVE work begins - gen_busy=1 blocks print
             # starts (LCD: 'Wait: generating') until the post-job stamping
@@ -30192,7 +30155,7 @@ def watch(directory, interval=5.0, once=False):
                     try:
                         if _o and os.path.isfile(_o) \
                                 and str(_o).endswith('.gcode') \
-                                and not str(_o).lower().endswith('.stl.gcode'):
+                                and not str(_o).lower().endswith(('.stl.gcode', '.obj.gcode')):
                             # R253: MOVERATE is the SUSTAINED demand now (the
                             # number the serial budget is about); the worst
                             # single segment rides along as MOVERATEMAX.
@@ -30235,7 +30198,7 @@ def watch(directory, interval=5.0, once=False):
                 _JOB_STATE['kill'] = None    # R238: cancel door closed
                 _JOB_STATE['thread'] = None      # R224: zombie net off
                 _JOB_STATE['zombie'] = None
-                _job_led_done()     # R240: bar off, state LEDs back
+                _job_led_done()     # R240: job ended
                 # R224 (.136s field log): a fresh generator file must show
                 # up in the LCD SD browser IMMEDIATELY - the tree push used
                 # to wait for the next idle pass and RAM-low paused those
@@ -30448,7 +30411,7 @@ def watch(directory, interval=5.0, once=False):
                 'cake_nonce', 'stringart_nonce',
                 # R214: the STL export reads the whole source and writes a
                 # mesh - that is disk I/O, it waits for idle like the rest
-                'stl_nonce',
+                'obj_nonce',
                 # R216: the shape generator + the twist tool write
                 # files - same rule
                 'shape_nonce', 'twist_nonce', 'mirror_nonce',
@@ -30645,7 +30608,7 @@ def watch(directory, interval=5.0, once=False):
                 last_litho_del_nonce = _np.get('litho_del_nonce')
                 last_opt_nonce = _np.get('opt_nonce')              # R169
                 last_opt_load_nonce = _np.get('opt_load_nonce')    # R169
-                last_stl_nonce = _np.get('stl_nonce')                  # R214
+                last_obj_nonce = _np.get('obj_nonce')                  # R214
                 last_opt_list_pushed = None                         # R169 (no nonce)
                 last_opt_list_try = 0.0
                 # R170: live label fit + queue bed-fit + shutdown watchdog
@@ -30839,59 +30802,50 @@ def watch(directory, interval=5.0, once=False):
             except Exception as _e169o:                          # noqa: BLE001
                 print('[opt] dispatch error: %r' % _e169o, flush=True)
 
-            # ---- R214: object-only STL export (Pre-Print > File > STL) ------
+            # ---- R286: object-only OBJ export (Pre-Print > File > OBJ) ----
             try:
-                _sn214 = rv.get('stl_nonce', '')
-                if _sn214 and _sn214 != last_stl_nonce:
-                    last_stl_nonce = _sn214
-                    _sf214 = str(rv.get('stl_file', '')).strip().strip('\'"')
+                _on286 = rv.get('obj_nonce', '')
+                if _on286 and _on286 != last_obj_nonce:
+                    last_obj_nonce = _on286
+                    _of286 = str(rv.get('obj_file', '')).strip().strip('\'"')
 
-                    def _job214(_rel214=_sf214):
+                    def _job286(_rel286=_of286):
                         try:
-                            _relout214, _inf214 = _stl_export(
-                                directory, _rel214)
-                            _msg214 = ('[stl] shell STL saved: %s '
-                                       '(%d ribbons, %d layers, %d tris)'
-                                       % (_relout214, _inf214['boxes'],
-                                          _inf214['layers'], _inf214['tris']))
-                            if _inf214.get('decimated'):
-                                _msg214 += (
-                                    ' - decimated to the viewer budget '
-                                    '(every %d. layer band kept, full XY)'
-                                    % _inf214.get('decim_step', 1))
-                            if _inf214['capped']:
-                                _msg214 += (' - CAPPED at %d ribbons, mesh '
-                                            'truncated' % _inf214['boxes'])
-                            if _inf214.get('relaxed'):
-                                _msg214 += (' - NOTE: this file names no '
-                                            'outer wall, the inner wall is '
-                                            'the surface (R253)')
-                            _msg214 += (' - outer skin: internal infill '
+                            _relout286, _inf286 = _obj_export(
+                                directory, _rel286)
+                            _msg286 = ('[obj] shell OBJ saved: %s '
+                                       '(%d ribbons, %d layers, %d tris, '
+                                       '%d vertices)'
+                                       % (_relout286, _inf286['boxes'],
+                                          _inf286['layers'], _inf286['tris'],
+                                          _inf286.get('obj_vertices', 0)))
+                            _msg286 += (' - outer skin: internal infill '
                                         'skipped - Mainsail: STL folder, '
                                         'download + remove the .gcode '
                                         'ending, every 3D program opens it')
-                            print(_msg214, flush=True)
+                            print(_msg286, flush=True)
                             try:
                                 _moonraker_gcode(
-                                    'RESPOND MSG="%s"\nM117 STL saved\n'
+                                    'RESPOND MSG="%s"\nM117 OBJ saved\n'
                                     '_SOUND_LIB NAME=r2_done'
-                                    % _msg214.replace('"', ''))
+                                    % _msg286.replace('"', ''))
                             except Exception:                   # noqa: BLE001
                                 pass
-                        except Exception as _e214:             # noqa: BLE001
-                            print('[stl] export FAILED: %r' % _e214, flush=True)
+                        except Exception as _e286:             # noqa: BLE001
+                            print('[obj] export FAILED: %r' % _e286, flush=True)
                             try:
                                 _moonraker_gcode(
-                                    'RESPOND MSG="[stl] export FAILED: %s"'
-                                    '\nM117 STL failed\n'
+                                    'RESPOND MSG="[obj] export FAILED: %s"'
+                                    '\nM117 OBJ failed\n'
                                     '_SOUND_LIB NAME=r2_error'
-                                    % str(_e214).replace('"', '')
-                                                 .replace(';', '')[:120])
+                                    % str(_e286).replace('"', '')
+                                     .replace(';', '')[:120])
                             except Exception:                   # noqa: BLE001
                                 pass
-                    _spawn_job('STL export', 'stl_export214', _job214)
-            except Exception as _e214o:                          # noqa: BLE001
-                print('[stl] dispatch error: %r' % _e214o, flush=True)
+                    _spawn_job('OBJ export', 'obj_export286', _job286)
+            except Exception as _e286o:                          # noqa: BLE001
+                print('[obj] dispatch error: %r' % _e286o, flush=True)
+
 
             # ---- R169 (E2): load an optimized file's values into Pre-Print -------
             try:
@@ -32691,7 +32645,7 @@ def watch(directory, interval=5.0, once=False):
                         _cmsg120 += ' | colors: ' + ','.join(
                             info_c.get('color_names', info_c['colors']))
                         _cmsg120 += (' | M600 at every color change - the nozzle '
-                                     'LED blinks to the next color while you swap')
+                                     'the next color is announced while you swap')
                         _moonraker_gcode(
                             'RESPOND MSG="%s"\nM117 ColorPic ready\n'
                             '_SOUND_LIB NAME=r2_done' % _cmsg120
@@ -33132,7 +33086,6 @@ def watch(directory, interval=5.0, once=False):
                                      or 'GRID'),
                     bump_scale=float(rv.get('texture_scale', 10.0) or 10.0),
                     bump_amp=float(rv.get('texture_amp', 0.35) or 0.35),
-                    blur=float(rv.get('texture_blur', 0.0) or 0.0),
                     direction=str(rv.get('texture_dir', 'OUT') or 'OUT'),
                     seed=int(float(rv.get('texture_seed', 91) or 91)),
                     zsize=float(rv.get('texture_zsize', 0) or 0) or None,
@@ -33234,6 +33187,16 @@ def watch(directory, interval=5.0, once=False):
                     _sxt176 = 0.0
                 if not (0.25 <= _syt176 <= 3.0):
                     _syt176 = 0.0
+                # R285: MIDDLE factors (0 = off, percent -> factor)
+                _smx176 = float(rv.get('scale_xy_mid_x', 0) or 0) / 100.0
+                _smy176 = float(rv.get('scale_xy_mid_y', 0) or 0) / 100.0
+                _smpos176 = float(rv.get('scale_xy_mid_pos', 50) or 50)
+                _smcurve176 = str(rv.get('scale_xy_mid_curve', 'bezier')
+                                  or 'bezier')
+                if not (0.25 <= _smx176 <= 3.0):
+                    _smx176 = 0.0
+                if not (0.25 <= _smy176 <= 3.0):
+                    _smy176 = 0.0
                 _sbed176 = _bed_limits(os.path.join(
                     directory, _srel176) if _srel176 else directory)
                 if not _srel176:
@@ -33245,20 +33208,31 @@ def watch(directory, interval=5.0, once=False):
                     def _scale_job176(rel=_srel176, sx=_sx176, sy=_sy176,
                                       sxt=_sxt176 or None,
                                       syt=_syt176 or None,
+                                      mx=_smx176, my=_smy176,
+                                      mpos=_smpos176, mcurve=_smcurve176,
                                       bed=_sbed176, rvq=rv):
                         out_s, info_s = apply_scale(
                             os.path.join(directory, rel),
                             sx=sx, sy=sy, sxt=sxt, syt=syt,
+                            scale_xy_mid_x=mx, scale_xy_mid_y=my,
+                            scale_xy_mid_pos=mpos, scale_xy_curve=mcurve,
                             out_dir=_gensub(directory, 'scale'), bed=bed)
                         _tap216 = ('' if not info_s.get('taper') else
                                    ', TAPER to %.0f%%/%.0f%% at the top'
                                    % (info_s['sxt'] * 100, info_s['syt'] * 100))
-                        _msg = ('Scale: %s -> %s (X %.0f%% Y %.0f%%%s: '
+                        _mid285 = ('' if not (info_s.get('mid_x')
+                                              or info_s.get('mid_y')) else
+                                   ', MIDDLE %.0f%%/%.0f%% at %.0f%% of the '
+                                   'height'
+                                   % ((info_s['mid_x'] or 0) * 100,
+                                      (info_s['mid_y'] or 0) * 100,
+                                      info_s['mid_pos'] or 0))
+                        _msg = ('Scale: %s -> %s (X %.0f%% Y %.0f%%%s%s: '
                                 '%.1f x %.1f -> %.1f x %.1f mm, centered '
                                 'on the bed - E rescaled per move, the '
                                 '100%% flow baseline is the NEW file)'
                                 % (info_s['src'], info_s['file'],
-                                   sx * 100, sy * 100, _tap216,
+                                   sx * 100, sy * 100, _tap216, _mid285,
                                    info_s['old_size'][0], info_s['old_size'][1],
                                    info_s['new_size'][0], info_s['new_size'][1]))
                         try:
@@ -34952,7 +34926,7 @@ def watch(directory, interval=5.0, once=False):
                 # to back - every SAVE_VARIABLE rewrites the WHOLE variables
                 # file synchronously on the SD card, klippy's reactor
                 # stalled up to 1.9 s per push while the LCD redrew and the
-                # nozzle LED chain updated -> 'Timer too close'. ONE
+                # the chain updated -> 'Timer too close'. ONE
                 # batched script = ONE reactor wakeup + ONE file write.
                 # Folder lists are capped at 200 entries - bounded worst
                 # case, no change for a real folder.
@@ -35308,7 +35282,7 @@ def _pp_engine_gate(argv):
     """Hand over to the experimental copy when the switch says so.
 
     Returns the engine this process is running as. Called from main() for
-    --watch only: the diagnostics (--file-check, --stl, generators) always
+    --watch only: the diagnostics (--file-check, --obj, generators) always
     run on the STABLE code, so a broken experiment can never take the
     troubleshooting tools down with it.
     """
@@ -35521,12 +35495,12 @@ def main():
         out, nl = make_range(args[1], int(args[2]), int(args[3]), floor=fl, top=tp, brim=br)
         print(f'[ok] {out}: {nl} layers (floor {fl}/top {tp}/brim {br}) - start via the dialog')
         return
-    if args[0] == '--stl':
+    if args[0] == '--obj':
         # R214: SSH one-liner - object-only STL from a finished G-code.
-        #   r2_postproc.py --stl mypart.gcode
+        #   r2_postproc.py --obj mypart.gcode
         # Output: <folder>/STL/mypart_object.stl.gcode (Mainsail: download, strip .gcode).
         if len(args) < 2:
-            print('usage: r2_postproc.py --stl FILE.gcode [OUTDIR=]')
+            print('usage: r2_postproc.py --obj FILE.gcode [OUTDIR=]')
             print('  object-only export: supports, skirt, brim, prime tower,')
             print('  custom helpers and ironing are skipped')
             sys.exit(1)
@@ -35535,7 +35509,7 @@ def main():
             if '=' in a214:
                 k214, v214 = a214.split('=', 1)
                 kw214[k214.upper()] = v214
-        rel214, info214 = _stl_export(
+        rel214, info214 = _obj_export(
             os.path.dirname(os.path.abspath(args[1])) or '.',
             os.path.basename(args[1]),
             out_dir=kw214.get('OUTDIR'))

@@ -38,7 +38,7 @@ PAUSE RESUME CANCEL_PRINT CLEAR_PAUSE EMERGENCY_STOP STATUS
 PID_CALIBRATE TUNING_TOWER MEASURE_AXES_NOISE SHAPER_CALIBRATE
 EXCLUDE_OBJECT EXCLUDE_OBJECT_DEFINE EXCLUDE_OBJECT_START EXCLUDE_OBJECT_END
 SDCARD_PRINT_FILE SDCARD_RESET_FILE M23 M24 M25 UPDATE_DELAYED_GCODE
-SET_LED SET_LED_TEMPLATE RESPOND SET_DISPLAY_TEXT M118 MESH_PROBE_TEST
+RESPOND SET_DISPLAY_TEXT M118 MESH_PROBE_TEST
 LOAD_BED_MESH UNLOAD_BED_MESH SAVE_VARIABLE M99106 M99204 M99220 M99221
 M99300 M99104 M99109 M99140 M99190 M99112
 '''.split())
@@ -143,19 +143,9 @@ def pruefe_zahlen(man, mks):
     tunes = len(re.findall(r'^\s*"[a-z0-9_]+"\s*:', snd, re.M))
     if 'play all' in man.lower() and tunes:
         erg['klaenge_code'] = tunes
-    # LED-Zustände = [led_effect r2_*] minus den Düsenlicht-Effekt
-    led = lies(os.path.join(ROOT, 'macros', '03_leds.cfg'))
-    eff = set(re.findall(r'^\[led_effect (r2_[a-z_]+)\]', led, re.M))
-    erg['led_effects_code'] = len(eff)
-    erg['led_states_code'] = len(eff - {'r2_nozzle_on'})
-    st = re.search(r'\((\d+) states', man) or re.search(r'(\d+) states', man)
-    if st:
-        erg['led_states_behauptet'] = int(st.group(1))
-        if int(st.group(1)) not in (erg['led_states_code'], erg['led_effects_code']):
-            HINWEISE.append('B: Handbuch sagt %s LED-Zustände, Code hat %d '
-                            '(%d inkl. Düsenlicht)'
-                            % (st.group(1), erg['led_states_code'],
-                               erg['led_effects_code']))
+    # LED-layer removed - no LED states to check (counts stay at 0)
+    erg['led_effects_code'] = 0
+    erg['led_states_code'] = 0
     # Makro-Zahlen im Index-Kopf
     pub = [n for n in mks if not n.startswith('_')]
     itn = [n for n in mks if n.startswith('_')]

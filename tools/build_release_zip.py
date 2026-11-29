@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Build a release ZIP for the klipper-e3-r2d2 package.
+
+Usage:
+    python3 tools/build_release_zip.py <version>
+
+Example:
+    python3 tools/build_release_zip.py 2026-11-26.21
+
+The script:
+  1. Bumps variable_version in macros/01_state.cfg and POSTPROC_RELEASE
+     in tools/r2_postproc.py to R2-<version>.
+  2. Runs the pre-build gates (config_validator, syntax checks).
+  3. Builds the ZIP with the klipper-e3-r2d2/ top-level prefix.
+  4. Validates the ZIP with r199_zip_check.py.
+
+ZIPs are never overwritten - each gets its own version number.
+"""
+import fnmatch
+import os
+import re
+import sys
+import zipfile
+import subprocess
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+PREFIX = 'klipper-e3-r2d2/'
+
+EXCLUDE_DIRS = {'.git', '__pycache__', 'r2_backups', 'backups',
+                'testprotokolle', '.mypy_cache', '.ruff_cache',
+                '.pytest_cache', 'node_modules', 'dist', 'build'}
+EXCLUDE_FILES = ['*.zip', '*.log']
+
+
+def bump_version(version):
+    new_ver = 'R2-%s' % version
+    errors = []
+    p = os.path.join(REPO, 'macros', '01_state.cfg')
+    s = open(p, encoding='utf-8').read()
+    m = re.search(r"variable_version:\s*'([^']+)'", s)
+    if m:
+        old = m.group(1)
+        s = s.replace("variable_version: '%s'" % old,
+                      "variable_version: '%s'" % new_ver)
+        open(p, 'w').write(s)
+        print('[bump] macros/01_state.cfg: %s -> %s' % (old, new_ver))
+    else:
+        errors.append('variable_version not found in macros/01_state.cfg')
+
+    for pp in ('tools/r2_postproc.py', 'tools/r2_postproc_next.py'):
+        p = os.path.join(REPO, pp)
+        if not os.path.isfile(p):
+            continue
+        s = open(p, encoding='utf-8').read()
+        m = re.search(r"POSTPROC_RELEASE\s*=\s*'([^']+)'", s)
+        if m:
+            old = m.group(1)
+            s = re.sub(r"POSTPROC_RELEASE\s*=\s*'[^']*'",
+                       "POSTPROC_RELEASE = '%s'" % new_ver, s)
+            open(p, 'w').write(s)
+            print('[bump] %s: %s -> %s' % (pp, old, new_ver))
+        else:
+            errors.append('POSTPROC_RELEASE not found in %s' % pp)
+
+    if errors:
+        for e in errors:
+            print('[ERROR] %s' % e)
+        return False
+    return True
+
+
+def run_gates():
+    print('\n=== Gates ===')
+    ok = True
+    r = subprocess.run([sys.executable, os.path.join(HERE, 'config_validator.py')],
+                       capture_output=True, text=True, cwd=REPO)
+    if r.returncode == 0:
+        print('[gate] config_validator: PASSED')
+    else:
+        print('[gate] config_validator: FAILED')
+        print((r.stdout or '')[-500:])
+        print((r.stderr or '')[-500:])
+        ok = False
+    for dirpath, dirs, files in os.walk(os.path.join(REPO, 'tools')):
+        dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS]
+        for fn in sorted(files):
+            if fn.endswith('.py'):
+                p = os.path.join(dirpath, fn)
+                try:
+                    compile(open(p, encoding='utf-8').read(), p, 'exec')
+                except SyntaxError as e:
+                    print('[gate] SYNTAX FAIL: %s: %s' % (p, e))
+                    ok = False
+    for fn in ('setup.sh', 'update.sh'):
+        p = os.path.join(REPO, fn)
+        r = subprocess.run(['bash', '-n', p], capture_output=True, text=True)
+        if r.returncode != 0:
+            print('[gate] bash -n %s: FAILED: %s' % (fn, r.stderr))
+            ok = False
+        else:
+            print('[gate] bash -n %s: OK' % fn)
+    return ok
+
+
+def build_zip(version):
+    zip_name = 'klipper-e3-r2d2-UPDATE-R2-%s.zip' % version
+    zip_path = os.path.join(REPO, zip_name)
+    if os.path.exists(zip_path):
+        print('[ERROR] ZIP already exists: %s' % zip_path)
+        print('        ZIPs are never overwritten - use a new version number.')
+        return None
+    print('\n=== Building ZIP ===')
+    with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for root, dirs, files in os.walk(REPO):
+            dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS]
+            for f in sorted(files):
+                full = os.path.join(root, f)
+                if os.path.abspath(full) == os.path.abspath(zip_path):
+                    continue
+                if any(fnmatch.fnmatch(f, pat) for pat in EXCLUDE_FILES):
+                    continue
+                if f.endswith('.r2bak') or f.endswith('.r2tmp'):
+                    continue
+                rel = os.path.relpath(full, REPO)
+                arcname = os.path.join(PREFIX, rel)
+                zf.write(full, arcname)
+    size_mb = os.path.getsize(zip_path) / (1024 * 1024)
+    print('[zip] %s (%.1f MB)' % (zip_name, size_mb))
+    return zip_path
+
+
+def validate_zip(zip_path):
+    print('\n=== Validating ZIP ===')
+    r = subprocess.run([sys.executable, os.path.join(HERE, 'r199_zip_check.py'),
+                        '--zip', zip_path],
+                       capture_output=True, text=True, cwd=REPO)
+    print((r.stdout or '')[-1000:])
+    if r.returncode == 0:
+        print('[validate] r199_zip_check: PASSED')
+        return True
+    print('[validate] r199_zip_check: FAILED')
+    if r.stderr:
+        print(r.stderr[-500:])
+    return False
+
+
+def main():
+    if len(sys.argv) < 2:
+        print('Usage: python3 tools/build_release_zip.py <version>')
+        print('Example: python3 tools/build_release_zip.py 2026-11-26.21')
+        sys.exit(1)
+    version = sys.argv[1]
+    if not re.match(r'^\d{4}-\d{2}-\d{2}\.\d+[a-z]*$', version):
+        print('[ERROR] Invalid version format: %s' % version)
+        sys.exit(1)
+    print('Release version: R2-%s' % version)
+    if not bump_version(version):
+        sys.exit(1)
+    if not run_gates():
+        print('\n[ERROR] Gates failed - aborting.')
+        sys.exit(1)
+    zip_path = build_zip(version)
+    if not zip_path:
+        sys.exit(1)
+    if not validate_zip(zip_path):
+        print('\n[ERROR] ZIP validation failed.')
+        sys.exit(1)
+    print('\n=== Release R2-%s built successfully ===' % version)
+    print('ZIP: %s' % zip_path)
+
+
+if __name__ == '__main__':
+    main()
