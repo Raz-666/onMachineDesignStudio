@@ -382,8 +382,12 @@ out = render(body, {'TYPE': 'IRONING'})
 tests.append(('R59 APPLY_TYPE ironing: speed 50% + flow 20% (base cmds)',
     'M99220 S50' in out and 'M99221 S20' in out, out.strip()[:200]))
 save_vars.update({'ovf_ironing_on':False,'ov_ironing_flow_on':False,'ov_flow_on':True,'ov_flow':98})
+state_vars['global_flow'] = 98.0
 out = render(body, {'TYPE': 'INFILL-SPARSE'})
-tests.append(('R59 APPLY_TYPE other feature: global restore + flow 98', 'M99220 S100' in out and 'M99221 S98' in out, out.strip()[:160]))
+tests.append(('R59 APPLY_TYPE other feature: global restore + flow 98 (R287: '
+    'the ONE global_flow regulator multiplies with the feature)',
+    'M99220 S100' in out and 'M99221 S98' in out, out.strip()[:160]))
+state_vars['global_flow'] = 0.0
 save_vars.update({'ov_flow_on':False})
 
 # 2b) APPLY_TYPE ironing - R54: compat no-op
@@ -4866,7 +4870,8 @@ tests.append(('R73 LAYER_MARK n=2: normal reset to 100% when nobody took over',
 
 _at73 = get_body('macros/10_live_tuning.cfg', 'APPLY_TYPE')
 state_vars.update({'mode': 'printing', 'layer': 2, 'live_flow': 112, 'live_accel': 0,
-                   'current_type': 'WALL-OUTER', 'g_speed_clean': 100, 'ignore_overrides': False})
+                   'current_type': 'WALL-OUTER', 'g_speed_clean': 100, 'ignore_overrides': False,
+                   'global_flow': 112.0})
 save_vars.update({'ovf_wallouter_on': True, 'ovf_wallouter_flw': 100, 'ovf_wallouter_spd': 100,
                   'ovf_wallouter_acc': 0, 'ov_flow_on': False, 'ov_flow': 100})
 out = render(_at73, {'TYPE': 'WALL-OUTER'})
@@ -8360,7 +8365,7 @@ _at921 = get_body('macros/10_live_tuning.cfg', 'APPLY_TYPE')
 
 # --- flow: global override x feature flow ---
 state_vars.update({'mode': 'printing', 'g_speed_clean': 100, 'current_type': '',
-                   'ignore_overrides': False, 'live_flow': 0})
+                   'ignore_overrides': False, 'live_flow': 0, 'global_flow': 98.0})
 save_vars.update({'ovf_wallouter_on': True, 'ovf_wallouter_spd': 100.0,
                   'ovf_wallouter_flw': 110.0, 'ovf_wallouter_acc': 0.0,
                   'ov_flow_on': True, 'ov_flow': 98.0, 'ovf_accel_pct': 100.0})
@@ -8369,6 +8374,7 @@ tests.append(('R92.1 flow: global 98% x feature 110% = 108% (was absolute 110 be
     'M99221 S108' in out and '110% x global 98%' in out, out[:200]))
 # --- flow: LIVE flow is the global, feature multiplies on top ---
 state_vars['live_flow'] = 150
+state_vars['global_flow'] = 150.0
 out = render(_at921, {'TYPE': 'WALL-OUTER'})
 tests.append(('R92.1 flow: live 150% (the global) x feature 110% = 165%',
     'M99221 S165' in out, out[:200]))
@@ -8378,7 +8384,9 @@ save_vars.update({'ovf_wallouter_on': False, 'ovf_ironing_on': True,
                   'ovf_ironing_spd': 100.0, 'ovf_ironing_flw': 100.0,
                   'ovf_ironing_acc': 0.0, 'ov_ironing_flow_on': True,
                   'ov_ironing_flow': 110.0, 'ov_flow': 90.0})
+state_vars['global_flow'] = 90.0
 out = render(_at921, {'TYPE': 'IRONING'})
+state_vars['global_flow'] = 0.0
 tests.append(('R92.1 ironing flow: legacy 110% x global 90% = 99%',
     'M99221 S99' in out, out[:200]))
 save_vars.update({'ovf_ironing_on': False, 'ov_ironing_flow_on': False,
@@ -8416,8 +8424,9 @@ tests.append(('R92.1 SET_GLOBAL_ACCEL: feature keeps 1200 x 150% = 1800',
 # --- SET_FLOW_RATE explains the model ---
 out = render(get_body('macros/10_live_tuning.cfg', 'SET_FLOW_RATE'),
              {'PERCENT': '98'})
-tests.append(('R92.1 SET_FLOW_RATE: global = the ONE regulator, features on top',
-    'ONE regulator' in out and 'M221 S98' in out, out[:160]))
+tests.append(('R92.1 SET_FLOW_RATE: global = the ONE global regulator, '
+    'features multiply on top (R287 model)',
+    'ONE global regulator' in out and 'M221 S98' in out, out[:160]))
 
 # --- LCD: percent regulator + effective displays ---
 _lcd921 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
