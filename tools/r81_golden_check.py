@@ -10,6 +10,14 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.26): stamp re-freeze over PURE-STAMP
+code change. The 26.26 release bumped POSTPROC_RELEASE/POSTPROC_BUILD to
+R2-2026-11-26.26 (stamp lines only - the 26.26 Range-Excerpt-PRINT_END tail
+move was already frozen in 26.25b). PROOF (A/B): the pr01-pr10 md5s of the
+new frozen block are IDENTICAL to the previous references byte-for-byte,
+and every mr summary (nl/size) is unchanged - the only per-case delta is
+the POSTPROC stamp lines inside the excerpts. mr01-mr13 re-frozen (stamp
+class), pr01-pr10 untouched.
 RE-FREEZE HISTORY (R2-2026-11-26.25b): excerpt tail class, mr01-mr13.
 The 26.25 Range-Error-Fix restored the R286 start clamp and moved the
 PRINT_END end sequence AFTER the R212 meta block (PRINT_END is now the
@@ -518,19 +526,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # (md5 AND summaries). A stamp bump must ALWAYS be followed by a re-freeze
 # here - the goldens are version-stamp-sensitive by design.
 REF_MD5 = {
-    'mr01': 'b527949b239c1b5227064d8af61d3622',
-    'mr02': '1390c1de033399bc75248a35a5eddedf',
-    'mr03': '386a6eb08aa8bf9809f8ff5f334b0f1d',
-    'mr04': '691f5d3b542886bb454080a82ac4dd12',
-    'mr05': '987abd4b7da94497bd7476cae87fc56c',
-    'mr06': '774e0e1b17c94853af128af33b27693e',
-    'mr07': 'aa898af7f135ee0eb0d8c616adfbf7a8',
-    'mr08': '0422e09479f8e793a318109f442ad9ff',
-    'mr09': 'fbcb4214a0cfd3c45e0757d317ba5e35',
-    'mr10': '8434c6161ffe6fee86ec05df398cd669',
-    'mr11': '70f5dfa439fade35b9d45f253682bbff',
-    'mr12': '0b2b167422d05d9234b5a98c9ced255c',
-    'mr13': 'b303085f125a133111639252bf647d39',
+    'mr01': 'fe10a424dee33545c6aa70adb81ca1a9',
+    'mr02': '639760efe4e42db84f3cbbd3e2c39dee',
+    'mr03': '2bd6c656b5c3b89f9dc660499eb93985',
+    'mr04': '428027dbd9cbcaf02c224b1769390682',
+    'mr05': '34cbf37fc0a98b494d8aa12a469648d9',
+    'mr06': 'faaa5628b06973b00ef8df3eb9b4f5d1',
+    'mr07': 'b9fb54b9a7c8ce06ee9faade71b70608',
+    'mr08': 'b6ee737bc879cb3122268ff013a54287',
+    'mr09': '8c7fe22b3ec16e0335fa09ba9bfd2db0',
+    'mr10': '2d32d07d6705361c74e9fc86a5d8b493',
+    'mr11': '76e1d81268439503822c2c1ec30f84f9',
+    'mr12': '5b18eb0aec59d0b11016358de05e06f8',
+    'mr13': '8aede639f677f2a138c522ef9c6f7ee8',
     'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
     'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
     'pr03': 'f9f7402c190f07e7aa7470d2185fddfc',
