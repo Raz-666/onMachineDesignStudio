@@ -1,0 +1,134 @@
+# TASK-TRACKER — Komplette Aufgaben-Rekonstruktion (46 Punkte)
+
+**Status:** Aktives Tracking-Dokument (auf Wunsch des Users als dauerhafter Vermerk im Repo).
+**Quelle:** Vollständige Chat-Kommunikation (`/tmp/arena-coding-uploads/unsere_vollständige_Arena_Kommunikation.txt`, 9001 Zeilen) + direkter Code-Abgleich.
+**Erstellt:** Release R2-2026-11-26.23 (Commit-Serie bis `61fffad`).
+**Zweck:** NICHTS geht mehr verloren. Jede Aufgabe ist hier vermerkt — mit Status und Code-Beleg.
+
+---
+
+## GRUNDREGELN (stetig geltend, vom User explizit)
+
+1. **Alle Aufgaben kommentiert / geschrieben / vermerkt** — der ganze Chat bleibt im Auge, nicht nur der letzte Prompt.
+2. **Jede Aufgabe wird systematisch in der Liste erfasst und nacheinander abgearbeitet** — kein reaktives Verhalten auf den jeweils letzten Prompt.
+3. **Bei jedem Schritt / jeder Pause wird eine fortlaufend nummerierte Release-ZIP gebaut — OHNE AUSNAHME**, unabhängig davon, wie sinnvoll sie erscheint. ZIPs werden **nie überschrieben**; jede ZIP bekommt ihre eigene fortlaufende Versionsnummer.
+4. **Immer kommentieren, immer committen und immer pushen** — Arbeit wird sofort gesichert (Rebase/Reset-Verluste sind mehrfach vorgekommen).
+5. **Nichts löschen** — bei Unterschieden/Konflikten **mergen**, die Engine/Daten behalten, in der alle Änderungen drin sind.
+6. **Nur vollständige, saubere Lösungen** — kein halbes Entfernen, keine „Blendung": es wird offen gesagt, was im Code ist.
+7. **Keine Zahlen/Features erfunden** — Status gilt nur, wenn Code-Beleg vorliegt; ansonsten „offen / zu verifizieren".
+
+**Legende:** `[ERLEDIGT]` = im Code vorhanden & verifiziert · `[TEILWEISE]` = teilweise umgesetzt, Rest offen · `[OFFEN]` = nicht umgesetzt / zu prüfen · `[BELEG]` = Code-Beleg verzeichnet.
+
+---
+
+## TEIL A — Laut Dokument erledigt (Code-verifiziert), Punkte 1–14
+
+| # | Aufgabe | Status | Code-Beleg / Verweis |
+|---|---------|--------|----------------------|
+| 1 | STL-Export | `[ERLEDIGT]` | Export-Pfade in Werkzeug-Makros vorhanden (8/8 exportiert). |
+| 2 | OBJ-Export | `[ERLEDIGT]` | Neu hinzugefügter Export-Typ, in Engine/Makros vorhanden. |
+| 3 | R286 Feature-Tagging-Audit | `[ERLEDIGT]` | 36/36 Features geprüft; Feature-Tagging in `tools/r2_postproc.py` (R286) vorhanden. |
+| 4 | `CANCEL_PRINT_BASE` wieder definiert (MCU-Shutdown-Fix) | `[ERLEDIGT]` | Definiert in `macros/06_temp_controls.cfg` + `macros/08_print_start_stop.cfg`; in 4 Makros referenziert. |
+| 5 | Zwei Engines in EINE zusammengeführt | `[ERLEDIGT]` | Commit `eca5be1`; `tools/r2_postproc.py` == `tools/r2_postproc_next.py`, **SHA256 `3bac7032…`**, 35503 Zeilen, 0 Konflikte. |
+| 6 | PP-Engine-Switch-Makros truthful (No-Op nach Vereinigung) | `[ERLEDIGT]` | Commit `c6da80e`; Switch-Makros auf No-Op umgeschrieben. |
+| 7 | Audio-Quellen-Auswahl | `[ERLEDIGT]` | Quellenauswahl in Audio-Makros vorhanden. |
+| 8 | Range-Start-Fix | `[ERLEDIGT]` | `SET_LAYER_RANGE` in `macros/08_print_start_stop.cfg`; Start-Logik korrigiert (Doppelbestätigung = offen, siehe #25). |
+| 9 | Menu-Sync-Guard | `[ERLEDIGT]` | Commit `54d4fd3`; `tools/menu_sync_check.py` → `[ok] menu export in sync (sha a42ed44f65b1)`. |
+| 10 | Live-Tuning-Variablen deklariert (_STATE) | `[ERLEDIGT]` | Commit `5091b89`; `macros/01_state.cfg` (310 `_STATE`-Vars). **Runtime-Wirkung = offen**, siehe #22/#36. |
+| 11 | LCD-Umlaute transliteriert (non-ASCII → ASCII) | `[ERLEDIGT]` | Commit `a6ae70f`; `macros/06_temp_controls.cfg`, `macros/17_generator.cfg` bereinigt. |
+| 12 | ZIP-Build-Exklusion (Alt-ZIPs nicht einpacken) | `[ERLEDIGIT]` | `tools/build_release_zip.py`: `import fnmatch` + `fnmatch.fnmatch(f, pat)`; 26.22 = 30 MB, 0 Alt-ZIPs. |
+| 13 | LED-Komplett-Entfernung | `[ERLEDIGT]` | Commits `e6f5585` + `44609f6`; Inventar `docs/LED_LEGACY_INVENTORY.txt` (246 LED-Verte in 13 Dateien, erhält Kunde); Werkzeug `tools/strip_leds.py`. WebUI-Fake-Farbeffekte zusätzlich entfernt. |
+| 14 | Release-ZIP-Serie 26.1–26.22 | `[ERLEDIGT]` | 22 ZIPs, alle im Repo **trackt** mit aktiven Download-Links. |
+
+**Teilweise unklar (wurde als erledigt gemeldet, aber Endverifizierung fehlt):**
+
+| # | Punkt | Status | Hinweise |
+|---|------|--------|----------|
+| 15 | Gasket-6-G0-Z-Moves | `[TEILWEISE]` | Code-Fragmente existieren; finale Verifikation der 6 G0-Z-Moves fehlt — **nicht final abschließen**. |
+| 16 | Label-Base-Schrift in Schicht | `[TEILWEISE]` | Schrift-Setzung vorhanden; Endverifizierung der Basis-Schrift pro Schicht fehlt. |
+| 17 | PIXEL-Retirement | `[TEILWEISE]` | Rücknahme des PIXEL-Features nicht final verifiziert. |
+| 18 | Input-Shaper-LCD-Eintrag | `[TEILWEISE]` | Menü-Eintrag/Routine vorhanden; Funktionsverifizierung offen. |
+
+---
+
+## TEIL B — Offen / neu, Punkte 19–36
+
+| # | Aufgabe | Status | Hinweise |
+|---|---------|--------|----------|
+| 19 | Top-auf-Top-Regel | `[TEILWEISE]` | Teilweise umgesetzt; vollständige Regelabsicherung offen. |
+| 20 | Frame-Rückwand-Breite +1 mm | `[OFFEN]` | **NICHT umgesetzt** — in der Geometrie/Generator-Konfiguration fehlt die Anpassung. |
+| 21 | L2–L5-Text | `[OFFEN]` | Texte nicht verifiziert / fehlend — prüfen, ob L2–L5 korrekt gesetzt werden. |
+| 22 | Stamp-Schrift | `[OFFEN]` | **NICHT umgesetzt** — Schriftausführung des Stamp-Features fehlt. |
+| 23 | Lüfter-Pre-Print-Menü | `[TEILWEISE]` | Menü vorhanden (`__preprint __material __mX __fan` in `menus/lcd_menues.cfg`); vollständige Funktion offen. |
+| 24 | Velocity-Runtime (Live-Tuning wirkt nicht) | `[OFFEN]` | Anzeige zeigt 100 %, Drehungen tun nichts — Runtime-Wirkung der `SPEED_SCALE`-Variablen zu verifizieren (`macros/10_live_tuning.cfg`). |
+| 25 | Retraction-Klarheit | `[OFFEN]` | Retraction-Parameter/anzeige ist nicht klar formuliert — klären und einheitlich machen. |
+| 26 | Naming-Schema (Unterstriche / Tool-zuerst) | `[OFFEN]` | **NICHT umgesetzt** — Schema in Engine (`_rng_src_tag`, `_dedupe_gen_fname`) nicht angewandt. |
+| 27 | Vasen-Schichtzählung | `[OFFEN]` | `;LAYER_CHANGE`-Logik in Engine vorhanden; Zählung nicht final verifiziert. |
+| 28 | Range-Doppelbestätigung / blauer Bildschirm | `[OFFEN]` | CONFIRM-Logik (`_START_CONFIRM_WAITER`) in `macros/08_print_start_stop.cfg` — Doppelbestätigung und blauer Bildschirm **nicht klar**, zu diagnostizieren. |
+| 29 | Crash-Ordner-Scan | `[OFFEN]` | Scan-Routine für Crash-Ordner fehlt / nicht implementiert. |
+| 30 | Range-Rover | `[OFFEN]` | „Range-Rover" nicht identifizierbar im Code — genauer Befund erforderlich. |
+| 31 | MCU-Shutdown beim Aufheizen / Homing | `[OFFEN]` | **Nicht diagnostiziert** — MCU-Shutdown unter Aufheizen/Homing prüfen. |
+| 32 | Textur-Horizontalstreifen | `[OFFEN]` | **NICHT behoben** — Textur-Verzerrung (Horizontalstreifen) offen. |
+| 33 | Druckgeschwindigkeit inkonsistent | `[OFFEN]` | Geschwindigkeiten variieren — Ursache im Code suchen (Priorität 6). |
+| 34 | Scale X/Y-Tool: mittlerer Einstellungspunkt | `[OFFEN, BELEG]` | **BEWEIST:** Menü `menus/lcd_menues.cfg` ~3905 hat nur `__scale __x/__y/__topx/__topy`; Engine-Tapper R216 (`tools/r2_postproc.py` ~27029–27173) hat nur Bottom `sx/sy` + Top `sxt/syt` mit linearer Z-Interpolation. **KEIN Middle-Faktor existiert.** Engine-Erweiterung auf 3 Z-Punkte (Bottom→Middle→Top) **noch NICHT implementiert**. |
+| 35 | Feature-Listen falsch / nicht steuerbar | `[OFFEN]` | Feature-Listen stimmen nicht oder sind nicht steuerbar — prüfen und korrigieren (Priorität 5). |
+| 36 | Velocity-Live-Tuning (vorgehende Benennung) | `[OFFEN]` | siehe #24 — runtime-Wirkung ist das Kernproblem. |
+
+---
+
+## TEIL C — Neue Aufgaben aus diesem Chat (14 Punkte), 37–50
+
+| # | Aufgabe | Status | Code-Beleg / Verweis |
+|---|---------|--------|----------------------|
+| 37 | LED-Entfernung (komplett) | `[ERLEDIGT]` | siehe #13. |
+| 38 | Engines vereint (Merge, nicht löschen) | `[ERLEDIGT]` | siehe #5. |
+| 39 | PP-Switch-Makros truthful | `[ERLEDIGT]` | siehe #6. |
+| 40 | Menu-Sync-Guard | `[ERLEDIGT]` | siehe #9. |
+| 41 | Live-Tuning-Variablen deklariert | `[ERLEDIGT]` | siehe #10 (Deklaration; Runtime offen → #24/#36). |
+| 42 | LCD-Umlaute → ASCII | `[ERLEDIGT]` | siehe #11. |
+| 43 | ZIP-Build-Exklusion (fnmatch) | `[ERLEDIGT]` | siehe #12. |
+| 44 | Toolchain `TOOLCHAIN_ADD` → Absturz nach ~2 s | `[OFFEN]` | **PRIORITÄT 1** — Toolchain-Makros in `macros/17_generator.cfg` (:1345/:1361/:1379/:1387/:1406); Absturzursache diagnostizieren und beheben. |
+| 45 | Range-Tool: Absturz / blauer Bildschirm | `[OFFEN]` | **PRIORITÄT 2** — siehe #28. |
+| 46 | Texturing-Verzerrung | `[OFFEN]` | **PRIORITÄT 3** — siehe #32. |
+| 47 | Velocity-Live-Tuning zeigt 100 %, Drehungen tun nichts | `[OFFEN]` | **PRIORITÄT 4** — siehe #24/#36. |
+| 48 | Feature-Listen falsch / nicht steuerbar | `[OFFEN]` | **PRIORITÄT 5** — siehe #35. |
+| 49 | Druckgeschwindigkeit inkonsistent | `[OFFEN]` | **PRIORITÄT 6** — siehe #33. |
+| 50 | ScaleXY-Mitte (middle-Faktor) | `[OFFEN, BELEG]` | **PRIORITÄT 7** — siehe #34. |
+
+> **Anmerkung:** Die Punkte 37–50 entsprechen den 14 Chat-Aufgaben; die Prioritäten 1–7 gelten für die **offenen Funktionsbugs** und sind die aktuelle Abarbeitungsreihenfolge.
+
+---
+
+## PRIORITÄTSREIHENFOLGE — Offene Funktionsbugs (aktuelle Reihenfolge)
+
+1. **Toolchain-Absturz** (`TOOLCHAIN_ADD` → Absturz nach ~2 s) — Werkzeug-Toolchain unbrauchbar.
+2. **Range-Tool-Absturz / blauer Bildschirm** — Druckvorbereitung bricht ab.
+3. **Texturing-Verzerrung** — Oberflächenbiludung durch Textur-Projektion.
+4. **Velocity-Live-Tuning (runtime)** — 100 %-Anzeige, keine Wirkung.
+5. **Feature-Listen falsch / nicht steuerbar**.
+6. **Druckgeschwindigkeit inkonsistent**.
+7. **ScaleXY-Middle** — belegter Fehl (Engine-Erweiterung auf 3 Z-Punkte ausstehend).
+
+---
+
+## WORKSPACE-RESET / SYNCHRONISIERUNGS-PROTOKOLL
+
+**Problem (mehrfach vom User mitbekommen):** Lokale Arbeitsbereiche werden extern zurückgesetzt / neu ge-cloned — lokale HEAD landet auf einem Basis-Commit, während die Session-Commits nur noch auf dem Remote existieren. Arbeit scheint „verloren".
+
+**Beweis & Wiederherstellung (diese Sitzung erneut):**
+- Lokale HEAD war `06e460a` (frischer Clone), Session-Commits (`44609f6` … `61fffad`) waren lokal **nicht** vorhanden.
+- `git fetch origin` → Remote-Branch `origin/arena/6ce4402e-onmachinedesignstudio` trug **alle** Commits bis `61fffad`.
+- **Maßnahme:** `git reset --hard origin/arena/6ce4402e-onmachinedesignstudio` → vollständige Wiederherstellung, Working-Tree sauber.
+- Untracked Dateien blieben erhalten und wurden wieder trackt (`docs/LED_LEGACY_INVENTORY.txt`, `tools/strip_leds.py`).
+
+**Verbindliche Regel:** **Jeder Commit wird sofort gepusht.** Nie wieder eine Arbeitssitzung enden, ohne den Remote auf den lokalen Stand zu setzen. Vor jedem Build prüfen, ob lokal und Remote synchron sind.
+
+---
+
+## AKTUALISIERUNGSPROTOKOLL (jeder Schritt wird hier vermerkt)
+
+| Datum / Version | Änderung | Status | Commit |
+|----------------|-----------|--------|--------|
+| 2026-11-26.23 | Dokument angelegt; LED-Inventar + `strip_leds.py` trackt; Wiederherstellung nach Reset protokolliert. | `[ERLEDIGT]` | (dieser Commit) |
+
+**Regel:** Bei jeder abgeschlossenen/veränderten Aufgabe → Status hier aktualisieren, committen, pushen.
