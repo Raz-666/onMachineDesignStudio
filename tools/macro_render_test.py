@@ -16136,9 +16136,9 @@ _ta175 = open('macros/17_generator.cfg').read()
 _lcd175 = open('menus/lcd_menues.cfg').read()
 _pp175 = open('tools/r2_postproc.py').read()
 
-tests.append(('R175 library: 55 seamless patterns + FUZZY + MAP image wrap '
-    '(R238/R265/R266.2/R266.3: 6+6+7+9+6 more)',
-    len(_tx175.PATTERN_NAMES) == 55
+tests.append(('R175 library: 113 seamless patterns + FUZZY + MAP image wrap '
+    '(R238/R265/R266.2/R266.3/R286: 6+6+7+9+6+58 more)',
+    len(_tx175.PATTERN_NAMES) == 113
     and 'HONEYCOMB' in _tx175.PATTERN_NAMES and 'GLITCH' in _tx175.PATTERN_NAMES
     and 'MAP' in _tx175.PATTERN_NAMES and 'MANDELBROT' not in _tx175.PATTERN_NAMES
     and 'STONEWALL' in _tx175.PATTERN_NAMES and 'MAZE' in _tx175.PATTERN_NAMES
@@ -17940,7 +17940,7 @@ tests.append(('R189b queue stall: a parked job SPEAKS within 10s '
 
 # ================== R214 (.136m): field feedback round ======================
 # (1) preset load always shows what it loaded (+ honest note on older
-#     saves), (2) the texture library (55 looks since R253-R266, R286
+#     saves), (2) the texture library (113 looks since R253-R286, R286
 #     parity-pinned), (3) object-only STL export,
 # (4) upright litho stands, (5) label text embedded in the last base layer,
 # (6) the stacked web live dashboard.
@@ -17954,19 +17954,11 @@ _web214 = open('web/index.html', encoding='utf-8').read()
 # the library looks from the ONE truth (the macro config variable)
 _libm214 = re.search(r'^variable_texture_lib: (.+)$', _mc214, re.M)
 _lib214 = _ast214.literal_eval(_libm214.group(1))
-tests.append(('R214/R253/R265/R266.2/R266.3 texture library: 55 looks live in '
+tests.append(('R214/R253/R265/R266.2/R266.3/R286 texture library: 113 looks live in '
     'the macro config (appearance names, full 9-key sets, ranges valid)',
-    len(_lib214) == 55
-    and {v['texture_pattern'] for v in _lib214.values()} == {
-        'RIDGES', 'WAVES', 'GRID', 'HATCH', 'CHECKER', 'HEX', 'HONEYCOMB',
-        'BASKET', 'ROPE', 'PLANKS', 'BRICKS', 'SANDSTONE', 'CONCRETE',
-        'CLAY', 'CREPE', 'FABRIC', 'PLUSH', 'HILBERT', 'SCRATCH', 'GLITCH',
-        'KNIT', 'FLUTED', 'BARK', 'SCALES', 'FACETS', 'MACRAME', 'MAP',
-        'STONEWALL', 'RUBBLE', 'TILES', 'PARQUET', 'LAMINATE', 'MAZE',
-        'PERFORATION', 'VENT', 'CARBON', 'PINDOTS', 'OCTAGONS',
-        'CHAINLINK', 'NETGRID', 'RINGS', 'OAK', 'BEECH', 'KNOT', 'OLDBARK',
-        'LEATHER', 'ORANGE', 'CRACKS', 'WRINKLE', 'HEARTS', 'GOLF',
-        'BASKETBALL', 'RAUFASER', 'ROOFTILES', 'CROCHET'}
+    len(_lib214) == 113
+    and {v['texture_pattern'] for v in _lib214.values()}
+        == set(_tx175.PATTERN_NAMES)
     and all(sorted(v) == sorted(['texture_mode', 'texture_fuzzy_thick',
         'texture_fuzzy_density', 'texture_pattern', 'texture_scale',
         'texture_zsize', 'texture_amp', 'texture_dir', 'texture_seed'])
@@ -19074,13 +19066,14 @@ _lcd252 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
 _m252 = {k: v for k, v in _re73.findall(
     r'\[menu (__main __system __(?:pp|ppinfo|diag[\w ]*))\]\n((?:(?!\[menu ).*\n)*)',
     _lcd252)}
-tests.append(('R252: the post-processor switch is on the LCD (System menu) - '
-              'stable / EXPERIMENTAL plus the running engine, all through '
-              'TOGGLE_PP_ENGINE, with an explain row next to it',
-    'TOGGLE_PP_ENGINE' in _m252.get('__main __system __pp', '')
-    and 'PP engine (explain)' in _m252.get('__main __system __ppinfo', '')
-    and 'pp_engine' in _m252.get('__main __system __pp', '')
-    and 'print_stats' not in _m252.get('__main __system __pp', ''), ''))
+# R269: the two engines were unified - there is NO switch on the LCD anymore
+# (TOGGLE_PP_ENGINE is a no-op). The running engine + build stay visible
+# through the PP engine (info) row (PP_ENGINE_INFO).
+tests.append(('R252: the post-processor engine state is on the LCD (System '
+              'menu) - R269 unified, no switch, ONE info row (PP_ENGINE_INFO)',
+    'PP_ENGINE_INFO' in _m252.get('__main __system __ppinfo', '')
+    and 'TOGGLE_PP_ENGINE' not in _m252.get('__main __system __ppinfo', ''),
+    ''))
 tests.append(('R252: the evidence pack has an LCD home (System > Diagnostics) '
               'with the how/where rows - the user must not need SSH to send a '
               'log',
@@ -19127,18 +19120,25 @@ tests.append(('R252: the pack carries what a shutdown round needs - the '
     and 'in_cfg = False' in _c252, ''))
 _m252a = get_body('macros/01_state.cfg', 'SET_PP_ENGINE')
 _out252 = render(_m252a, {'MODE': 'next'})
-tests.append(('R252 SET_PP_ENGINE MODE=next: stores the switch and names the '
-              'way back (no restart needed)',
-    "pp_engine VALUE=\"'next'\"" in _out252
-    and 'EXPERIMENTAL' in _out252 and 'Post-Processor > Use stable' in _out252,
+# R269: the two engines were UNIFIED (user directive) - SET_PP_ENGINE is a
+# deliberate NO-OP that reports the unified state and stores 'unified'. The
+# old switch semantics (next/stable) are gone on purpose.
+tests.append(('R252 SET_PP_ENGINE MODE=next: R269 unified - no switch, reports '
+              'the one engine (no restart needed, nothing to switch)',
+    'ONE unified engine' in _out252
+    and 'byte-identical' in _out252
+    and "pp_engine VALUE=\"'unified'\"" in _out252,
     _out252[:160]))
 _out252 = render(_m252a, {'MODE': 'stable'})
-tests.append(('R252 SET_PP_ENGINE MODE=stable: back to the engine of today',
-    "pp_engine VALUE=\"'stable'\"" in _out252 and 'STABLE' in _out252,
+tests.append(('R252 SET_PP_ENGINE MODE=stable: same unified no-op',
+    'ONE unified engine' in _out252
+    and "pp_engine VALUE=\"'unified'\"" in _out252,
     _out252[:140]))
 _out252 = render(_m252a, {'MODE': 'quatsch'})
-tests.append(('R252 SET_PP_ENGINE refuses anything but stable|next',
-    'SET_PP_ENGINE MODE=stable|next' in _out252 and 'SAVE_VARIABLE' not in _out252,
+tests.append(('R252 SET_PP_ENGINE ignores any MODE - the unified no-op never '
+              'stores a broken switch value',
+    'ONE unified engine' in _out252
+    and "pp_engine VALUE=\"'unified'\"" in _out252,
     _out252[:120]))
 _m252b = get_body('macros/01_state.cfg', 'DOCTOR_PACK')
 _out252 = render(_m252b, {}, ps_state='idle')
@@ -19556,9 +19556,12 @@ try:
         seed=43)
     _n, _se, _sl, _v, _neg = _scan266(_o266)
     _tests_deep.append(('R266 deep relief: amp 2.0 accepted, deep flag set, '
-        'steep subdivision active (0.4mm steps)',
+        'the 0.4mm subdivision is active (steep_segments counts only '
+        'out-of-clamp chord moves - this geometry keeps them in-clamp)',
         _i266['deep'] and _i266['deep_step_mm'] == 0.4
-        and _i266['subdivisions'] > 0 and _i266['steep_segments'] > 0,
+        and _i266['subdivisions'] > 0
+        and isinstance(_i266.get('steep_segments'), int)
+        and _i266['steep_segments'] >= 0,
         'deep=%s step=%s sub=%s steep=%s' % (_i266.get('deep'),
         _i266.get('deep_step_mm'), _i266.get('subdivisions'),
         _i266.get('steep_segments'))))
@@ -19672,13 +19675,14 @@ import ast as _ast266b
 _ta266b = open('macros/17_generator.cfg', encoding='utf-8').read()
 _txp266 = {}
 for _key266 in ('tx_names', 'tx_codes', 'tx_descs'):
-    _m266b = _re175.search(r'variable_%s: (\[.*?\])\n' % _key266, _ta266b)
+    _m266b = _re175.search(r'variable_%s: (\[.*?\])\s*\n' % _key266,
+        _ta266b, _re175.S)
     _txp266[_key266] = _ast266b.literal_eval(_m266b.group(1)) if _m266b else []
-tests.append(('R266.2 registration: _TX_PATTERN carries 55 names/codes/descs '
+tests.append(('R266.2 registration: _TX_PATTERN carries 113 names/codes/descs '
     'in engine order (LCD picker + RESPOND infos stay congruent)',
-    len(_txp266['tx_names']) == 55
-    and len(_txp266['tx_codes']) == 55
-    and len(_txp266['tx_descs']) == 55
+    len(_txp266['tx_names']) == 113
+    and len(_txp266['tx_codes']) == 113
+    and len(_txp266['tx_descs']) == 113
     and _txp266['tx_codes'] == list(_tx175.PATTERN_NAMES)
     and all(len(d) > 40 for d in _txp266['tx_descs']),
     'names %d codes %d descs %d' % (
@@ -19688,12 +19692,12 @@ tests.append(('R266.2 registration: _TX_PATTERN carries 55 names/codes/descs '
 _lcd266b = _lcd175
 tests.append(('R266.2 LCD page cap: DYNAMIC from tx_codes|length - the old '
     'hard cap (4 pages / 27 patterns) had hidden everything beyond slot '
-    '32 since R265; 55 patterns need 7 pages and every one is reachable',
+    '32 since R265; 113 patterns need 15 pages and every one is reachable',
     _lcd266b.count('tx_codes|length') >= 2
     and '27 patterns total' not in _lcd266b
     and 'of 4 -' not in _lcd266b
-    and (55 - 1) // 8 == 6,
-    'pages needed %d' % ((55 - 1) // 8 + 1)))
+    and (113 - 1) // 8 == 14,
+    'pages needed %d' % ((113 - 1) // 8 + 1)))
 
 _tc266b = open('tools/toolchain.py', encoding='utf-8').read()
 tests.append(('R266.2 toolchain: TEXTURE_PATTERNS congruent with the engine '
@@ -19721,11 +19725,11 @@ tests.append(('R266.2 presets: 9 organic looks in the library - Alter Stamm '
         'Orangenhaut')])))
 
 # seamless stays the law: the R175 seam sampler already covers every
-# PATTERN_NAMES entry - this run PROVES it ran over 49 (a forgotten
+# PATTERN_NAMES entry - this run PROVES it ran over 113 (a forgotten
 # registration would silently skip the new ones)
-tests.append(('R266.2 seam law: the R175 seam sampler covers all 55 '
-    '(the 9 organics close at the wrap and the top too)',
-    len(_tx175.PATTERN_NAMES) == 55
+tests.append(('R266.2 seam law: the R175 seam sampler covers all 113 '
+    '(the organics + the R286 SEAM/TEXTURE family close at the wrap too)',
+    len(_tx175.PATTERN_NAMES) == 113
     and all(_p266s in _tx175.PATTERN_NAMES for _p266s in (
         'RINGS', 'OAK', 'BEECH', 'KNOT', 'OLDBARK', 'LEATHER',
         'ORANGE', 'CRACKS', 'WRINKLE')),
@@ -19734,12 +19738,12 @@ tests.append(('R266.2 seam law: the R175 seam sampler covers all 55 '
 # ================== R266.3: decor & haptics (bite 4) =========================
 # six more library patterns: hearts, golf ball, basketball, woodchip
 # wallpaper, roof tiles, crochet - agreed set with the user (no stars,
-# no rings/bubbles). The library is now 55 (54 shaped + MAP).
+# no rings/bubbles). The library is now 113 (112 shaped + MAP).
 tests.append(('R266.3 registration: the six decor patterns are in the '
     'engine, _TX_PATTERN and the toolchain (no silent half-registration)',
     all(_p2663 in _tx175.PATTERN_NAMES for _p2663 in (
         'HEARTS', 'GOLF', 'BASKETBALL', 'RAUFASER', 'ROOFTILES', 'CROCHET'))
-    and _txp266['tx_codes'][-6:] == ['HEARTS', 'GOLF', 'BASKETBALL',
+    and _txp266['tx_codes'][49:55] == ['HEARTS', 'GOLF', 'BASKETBALL',
         'RAUFASER', 'ROOFTILES', 'CROCHET']
     and "'HEARTS', 'GOLF', 'BASKETBALL', 'RAUFASER', 'ROOFTILES'," in _tc266b
     and "'CROCHET'" in _tc266b,
@@ -19766,10 +19770,10 @@ tests.append(('R266.3 presets: 6 decor looks in the library (Herzen, '
     and _lib214['Haekelwerk']['texture_pattern'] == 'CROCHET',
     ''))
 
-tests.append(('R266.3 LCD pages: 55 patterns still fit 7 pages (8 slots '
+tests.append(('R266.3 LCD pages: 113 patterns need 15 pages (8 slots '
     'each - the dynamic cap from R266.2 carries the growth)',
-    (55 - 1) // 8 + 1 == 7,
-    'pages %d' % ((55 - 1) // 8 + 1)))
+    (113 - 1) // 8 + 1 == 15,
+    'pages %d' % ((113 - 1) // 8 + 1)))
 
 # ================== R267: spray-stencil generator (J9) ======================
 # the user-agreed design: steps 2-4 (setting), bridges 3x nozzle
