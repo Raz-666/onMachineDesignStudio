@@ -1,14 +1,14 @@
 {
  "generator": "menu_json_export.py (.136j R211)",
  "source": "lcd_menues.cfg",
- "sections": 2389,
+ "sections": 2394,
  "counts": {
-  "list": 326,
-  "command": 1454,
+  "list": 327,
+  "command": 1458,
   "vsdlist": 1,
   "input": 608
  },
- "sha256": "61cbafc86fa04c2a",
+ "sha256": "c6dbe8e06bab1ef0",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -25612,6 +25612,51 @@
         "name": ">> CLEAR NOW",
         "gcode": [
          "_GEN_QUEUE_CLEAR CONFIRM=1"
+        ],
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "__main __system __ppinfo",
+      "type": "command",
+      "name": "PP engine (info)",
+      "gcode": [
+       "PP_ENGINE_INFO"
+      ],
+      "children": []
+     },
+     {
+      "id": "__main __system __diag",
+      "type": "list",
+      "name": "Diagnostics",
+      "children": [
+       {
+        "id": "__main __system __diag __doc",
+        "type": "command",
+        "name": "Log pack (for support)",
+        "gcode": [
+         "DOCTOR_PACK"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __system __diag __where",
+        "type": "command",
+        "name": "Where is the pack?",
+        "gcode": [
+         "RESPOND MSG=\"The evidence pack lands in gcodes/crash_archive/ as R2-DOCTOR-<date>.txt.gcode (plus a .txt twin). Download it in Mainsail: Dateien -> crash_archive -> the R2-DOCTOR file -> download, then send that ONE file. It is skipped by the post-processor, so it can never be printed by accident.\"",
+         "RESPOND MSG=\"What is inside: build stamps (macros + post-processor + klipper), host (free/df/load/ps/throttled/dmesg), the three services with their journals, the watcher's own state files, variables.cfg, the printer.cfg, a compact incident digest cut out of klippy.log (every shutdown and probe failure with the 25 s around it, the worst reactor stalls WITH their stacks, the MCU statistics), the last 3 MB of the raw log and the newest MCU snapshot from crash_archive.\"",
+         "RESPOND MSG=\"No sudo, nothing is changed, only reads. It waits for idle - building it copies logs off the SD card.\""
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __system __diag __clean",
+        "type": "command",
+        "name": "Delete old packs",
+        "gcode": [
+         "RESPOND MSG=\"Old packs: every press of 'Log pack' writes a new R2-DOCTOR file. Delete them in Mainsail (Dateien > crash_archive, the trash symbol) - the display cannot delete files. The newest one is the one you want to send.\""
         ],
         "children": []
        }
