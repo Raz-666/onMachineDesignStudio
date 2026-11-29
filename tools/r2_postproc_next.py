@@ -2011,7 +2011,12 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     body through the Z/E shift straight into the output file. Output is
     byte-identical to the previous builder (R81 golden test).
     """
-    start = max(2, int(start))
+    # R286 field fix: the start layer was clamped to >= 2 (legacy), so a
+    # range that legitimately begins on layer 1 was refused with "Range:
+    # invalid" - the user had to pick layer 2 or 3 as the start every time.
+    # Layer 1 is a valid range start (it is the first printed layer): clamp
+    # to >= 1 and let the end > start check below guard the window.
+    start = max(1, int(start))
     end_raw = int(end)
 
     # ---- pass A: stream once - marks, modal state, anchors, trackers ------
@@ -27859,7 +27864,9 @@ def _mem_available_mb():
 
 
 def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
-                sxt=None, syt=None):
+                sxt=None, syt=None, scale_xy_mid_x=0.0,
+                scale_xy_mid_y=0.0, scale_xy_mid_pos=50.0,
+                scale_xy_curve='bezier'):
     """R176 (.130 wish list): scale a file in X/Y with honest extrusion.
 
     A print road is L x w x h; the layer height h stays, so every move's
@@ -27877,6 +27884,16 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     E math still per-move exact (the factor is evaluated at every move's
     own Z). Without taper the output is byte-identical to the classic
     uniform scale.
+
+    R285 MIDDLE option (scale_xy_mid_x/scale_xy_mid_y + position +
+    curve): a THIRD control point between bottom and top. The factor
+    curves smoothly through bottom -> middle -> top: scale_xy_mid_x/_y
+    are the factors at scale_xy_mid_pos % of the Z span, the segment
+    interpolation uses bezier (smoothstep) easing by default, 'linear'
+    for a straight line. 0 = off per axis - with no middle set the
+    output stays byte-identical to the classic taper. The E math stays
+    per-move exact (the factor pair is evaluated at every move's own
+    Z).
     """
     import math as _m176
     from r2_texture import _arc_points as _ap176, _parse_move as _pm176, \
@@ -27886,6 +27903,23 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     sy = float(sy)
     sxt = None if sxt is None else float(sxt)
     syt = None if syt is None else float(syt)
+    # R285: MIDDLE validation - 0 = off, factors are 25..300 % like the
+    # bottom/top; the position is a 0..100 % share of the Z span; the
+    # curve is bezier (smoothstep) or linear.
+    scale_xy_mid_x = 0.0 if scale_xy_mid_x is None else float(scale_xy_mid_x)
+    scale_xy_mid_y = 0.0 if scale_xy_mid_y is None else float(scale_xy_mid_y)
+    for _mv in (scale_xy_mid_x, scale_xy_mid_y):
+        if _mv and not (0.25 <= _mv <= 3.0):
+            raise ValueError('scale middle %.0f%% out of range (25..300%% '
+                             'per axis)' % (_mv * 100))
+    try:
+        scale_xy_mid_pos = float(scale_xy_mid_pos)
+    except (TypeError, ValueError):
+        scale_xy_mid_pos = 50.0
+    scale_xy_mid_pos = max(0.0, min(100.0, scale_xy_mid_pos))
+    scale_xy_curve = str(scale_xy_curve or 'bezier').strip().lower()
+    if scale_xy_curve not in ('bezier', 'linear'):
+        scale_xy_curve = 'bezier'
     for _fv in (sx, sy) + tuple(v for v in (sxt, syt) if v is not None):
         if not (0.25 <= _fv <= 3.0):
             raise ValueError('scale %.0f%% out of range (25..300%% per '
@@ -27894,9 +27928,14 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     # reject when bottom AND top are all 100%%
     _tt216 = ((sxt is None or abs(sxt - 1.0) < 1e-9)
               and (syt is None or abs(syt - 1.0) < 1e-9))
-    if abs(sx - 1.0) < 1e-9 and abs(sy - 1.0) < 1e-9 and _tt216:
+    _mid_changes = ((scale_xy_mid_x > 1e-9
+                    and abs(scale_xy_mid_x - 1.0) > 1e-9)
+                   or (scale_xy_mid_y > 1e-9
+                       and abs(scale_xy_mid_y - 1.0) > 1e-9))
+    if abs(sx - 1.0) < 1e-9 and abs(sy - 1.0) < 1e-9 and _tt216 \
+            and not _mid_changes:
         raise ValueError('100%%/100%% changes nothing - pick at least one '
-                         'axis (or a top factor for a taper)')
+                         'axis (or a top/middle factor for a taper)')
     if not os.path.isfile(src):
         raise ValueError('source file not found: %s' % src)
     base = os.path.basename(src)
@@ -27973,14 +28012,30 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     zspan = (zmax - zmin) if zmax > zmin else 0.0
 
     def _fac176(z):
-        """(fx, fy) at height z - constant without taper."""
-        if not taper or zspan <= 0.0 or z is None:
+        """(fx, fy) at height z - 2 control points, or 3 with a middle."""
+        if z is None or zspan <= 0.0:
             return sx, sy
         t = max(0.0, min(1.0, (z - zmin) / zspan))
-        return (sx + (sxt - sx) * t, sy + (syt - sy) * t)
+        def _ease(u):
+            if scale_xy_curve == 'linear':
+                return u
+            return u * u * (3.0 - 2.0 * u)
+        def _axis(bot, mid, top):
+            if mid is None or mid <= 1e-9:
+                return bot + (top - bot) * t
+            pos = scale_xy_mid_pos / 100.0
+            if t <= pos:
+                e = _ease(t / pos) if pos > 0.0 else 0.0
+                return bot + (mid - bot) * e
+            e = _ease((t - pos) / (1.0 - pos)) if pos < 1.0 else 0.0
+            return mid + (top - mid) * e
+        mx = scale_xy_mid_x if scale_xy_mid_x > 1e-9 else None
+        my = scale_xy_mid_y if scale_xy_mid_y > 1e-9 else None
+        return (_axis(sx, mx, sxt), _axis(sy, my, syt))
     w0, h0 = maxx - minx, maxy - miny
-    _fxm = max(sx, sxt) if taper else sx
-    _fym = max(sy, syt) if taper else sy
+    # R285: the bed fit must also cover an active MIDDLE factor.
+    _fxm = max(sx, sxt, scale_xy_mid_x) if (taper or scale_xy_mid_x > 1e-9) else sx
+    _fym = max(sy, syt, scale_xy_mid_y) if (taper or scale_xy_mid_y > 1e-9) else sy
     w1, h1 = w0 * sx, h0 * sy
     if w0 * _fxm > (bx1 - bx0) + 0.5 or h0 * _fym > (by1 - by0) + 0.5:
         raise ValueError('%.0f%%/%.0f%% needs %.0f x %.0f mm - the bed has '
@@ -28178,6 +28233,11 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     info = {'file': fname, 'src': base, 'sx': sx, 'sy': sy,
             'sxt': sxt if taper else None, 'syt': syt if taper else None,
             'taper': taper,
+            'mid_x': (scale_xy_mid_x if scale_xy_mid_x > 1e-9 else None),
+            'mid_y': (scale_xy_mid_y if scale_xy_mid_y > 1e-9 else None),
+            'mid_pos': (scale_xy_mid_pos
+                        if (scale_xy_mid_x > 1e-9 or scale_xy_mid_y > 1e-9)
+                        else None),
             'old_size': (w0, h0), 'new_size': (w1, h1),
             'moves': n_moves, 'arcs_flattened': n_arcs,
             'bed_center': (tx, ty)}
@@ -31071,36 +31131,7 @@ def watch(directory, interval=5.0, once=False):
                             # only ever reached the poll log, never the LCD.
                             try:
                                 _nl62 = 0
-                                with open(sp, errors='replace') as _fh62:
-                                    for _ln62 in _fh62:
-                                        if _ln62.startswith(';LAYER_CHANGE'):
-                                            _nl62 += 1
-                                if _nl62 > 0:
-                                    if _re62 > _nl62:
-                                        _moonraker_gcode(
-                                            'RESPOND MSG="[range] end %d clamped to %d (file has %d layers)"'
-                                            % (_re62, _nl62, _nl62)
-                                            + '\\nM117 Range: end %d -> %d'
-                                            % (_re62, _nl62))
-                                        _re62 = _nl62
-                                    if _rs62 > _re62:
-                                        _moonraker_gcode(
-                                            'RESPOND MSG="[range] start %d beyond end %d - nothing to cut"'
-                                            % (_rs62, _re62)
-                                            + '\\nM117 Range: bad window'
-                                            + '\\n_SOUND_LIB NAME=r2_error')
-                                        continue
-                            except Exception as _e62g:              # noqa: BLE001
-                                print(f'[range] layer pre-scan failed: '
-                                      f'{_e62g!r}', flush=True)
-                            # R283 range-guard: read the file's real layer
-                            # count FIRST and clamp the window before the
-                            # job starts - make_range's late ValueError
-                            # ('range 6..750 invalid, file has 100 layers')
-                            # only ever reached the poll log, never the LCD.
-                            try:
-                                _nl62 = 0
-                                with open(sp, errors='replace') as _fh62:
+                                with open(src_path, errors='replace') as _fh62:
                                     for _ln62 in _fh62:
                                         if _ln62.startswith(';LAYER_CHANGE'):
                                             _nl62 += 1
@@ -33130,6 +33161,16 @@ def watch(directory, interval=5.0, once=False):
                     _sxt176 = 0.0
                 if not (0.25 <= _syt176 <= 3.0):
                     _syt176 = 0.0
+                # R285: MIDDLE factors (0 = off, percent -> factor)
+                _smx176 = float(rv.get('scale_xy_mid_x', 0) or 0) / 100.0
+                _smy176 = float(rv.get('scale_xy_mid_y', 0) or 0) / 100.0
+                _smpos176 = float(rv.get('scale_xy_mid_pos', 50) or 50)
+                _smcurve176 = str(rv.get('scale_xy_mid_curve', 'bezier')
+                                  or 'bezier')
+                if not (0.25 <= _smx176 <= 3.0):
+                    _smx176 = 0.0
+                if not (0.25 <= _smy176 <= 3.0):
+                    _smy176 = 0.0
                 _sbed176 = _bed_limits(os.path.join(
                     directory, _srel176) if _srel176 else directory)
                 if not _srel176:
@@ -33141,20 +33182,31 @@ def watch(directory, interval=5.0, once=False):
                     def _scale_job176(rel=_srel176, sx=_sx176, sy=_sy176,
                                       sxt=_sxt176 or None,
                                       syt=_syt176 or None,
+                                      mx=_smx176, my=_smy176,
+                                      mpos=_smpos176, mcurve=_smcurve176,
                                       bed=_sbed176, rvq=rv):
                         out_s, info_s = apply_scale(
                             os.path.join(directory, rel),
                             sx=sx, sy=sy, sxt=sxt, syt=syt,
+                            scale_xy_mid_x=mx, scale_xy_mid_y=my,
+                            scale_xy_mid_pos=mpos, scale_xy_curve=mcurve,
                             out_dir=_gensub(directory, 'scale'), bed=bed)
                         _tap216 = ('' if not info_s.get('taper') else
                                    ', TAPER to %.0f%%/%.0f%% at the top'
                                    % (info_s['sxt'] * 100, info_s['syt'] * 100))
-                        _msg = ('Scale: %s -> %s (X %.0f%% Y %.0f%%%s: '
+                        _mid285 = ('' if not (info_s.get('mid_x')
+                                              or info_s.get('mid_y')) else
+                                   ', MIDDLE %.0f%%/%.0f%% at %.0f%% of the '
+                                   'height'
+                                   % ((info_s['mid_x'] or 0) * 100,
+                                      (info_s['mid_y'] or 0) * 100,
+                                      info_s['mid_pos'] or 0))
+                        _msg = ('Scale: %s -> %s (X %.0f%% Y %.0f%%%s%s: '
                                 '%.1f x %.1f -> %.1f x %.1f mm, centered '
                                 'on the bed - E rescaled per move, the '
                                 '100%% flow baseline is the NEW file)'
                                 % (info_s['src'], info_s['file'],
-                                   sx * 100, sy * 100, _tap216,
+                                   sx * 100, sy * 100, _tap216, _mid285,
                                    info_s['old_size'][0], info_s['old_size'][1],
                                    info_s['new_size'][0], info_s['new_size'][1]))
                         try:

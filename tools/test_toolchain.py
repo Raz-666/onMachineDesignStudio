@@ -441,7 +441,9 @@ class MenuRegistryTests(unittest.TestCase):
         self.assertEqual(registry['range']['params']['range_floor']['max'], 10)
         # Dynamische Menue-Grenze (total_layers): keine statische Pruefung.
         start = registry['range']['params']['range_start']
-        self.assertEqual(start['min'], 2)
+        # R286 + 26.25 Range-Error-Fix: Range-Start ab Schicht 1 (input_min: 1)
+        # - der Regression (input_min: 2 durch Commit 442e17d) widerrufen.
+        self.assertEqual(start['min'], 1)
         self.assertNotIn('max', start)
         self.assertIn('note', start)
 

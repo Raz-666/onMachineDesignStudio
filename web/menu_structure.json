@@ -8,7 +8,7 @@
   "vsdlist": 1,
   "input": 608
  },
- "sha256": "a72f17d5508fb527",
+ "sha256": "190ed54c23ad730f",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -5258,7 +5258,7 @@
           "gcode": [
            "{% set tl = printer['gcode_macro _STATE'].total_layers|default(0)|int %}",
            "{% if tl > 0 %}",
-           "RESPOND MSG=\"Range source: {printer.print_stats.filename|default('?')} - {tl} layers (From 2..{tl - 1}, To 3..{tl})\"",
+           "RESPOND MSG=\"Range source: {printer.print_stats.filename|default('?')} - {tl} layers (From 1..{tl - 1}, To 2..{tl})\"",
            "RESPOND MSG=\"R224: Floor/Top count INSIDE the window - the excerpt stays (To-From+1) layers tall, windows stack seamlessly\"",
            "{% else %}",
            "RESPOND MSG=\"Range: select a file first - then its layer count caps From/To here\"",
@@ -5283,8 +5283,8 @@
           "id": "__main __preprint __mods __rng __from",
           "type": "input",
           "name": "From: {'%3d' % menu.input}",
-          "input": "{printer['save_variables'].variables.range_start|default(2)}",
-          "input_min": "2",
+          "input": "{[printer['save_variables'].variables.range_start|default(2)|int, printer['gcode_macro _STATE'].total_layers|default(0)|int - 1] | min} if printer['gcode_macro _STATE'].total_layers|default(0)|int > 3 else printer['save_variables'].variables.range_start|default(2)}",
+          "input_min": "1",
           "input_max": "{printer['gcode_macro _STATE'].total_layers|default(0)|int - 1 if printer['gcode_macro _STATE'].total_layers|default(0)|int > 3 else 999}",
           "input_step": "1",
           "gcode": [
@@ -5296,8 +5296,8 @@
           "id": "__main __preprint __mods __rng __to",
           "type": "input",
           "name": "To: {'%3d' % menu.input}",
-          "input": "{printer['save_variables'].variables.range_end|default(10)}",
-          "input_min": "3",
+          "input": "{[printer['save_variables'].variables.range_end|default(10)|int, printer['gcode_macro _STATE'].total_layers|default(0)|int] | min} if printer['gcode_macro _STATE'].total_layers|default(0)|int > 3 else printer['save_variables'].variables.range_end|default(10)}",
+          "input_min": "2",
           "input_max": "{printer['gcode_macro _STATE'].total_layers|default(0)|int if printer['gcode_macro _STATE'].total_layers|default(0)|int > 3 else 999}",
           "input_step": "1",
           "gcode": [
