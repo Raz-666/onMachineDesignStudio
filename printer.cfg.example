@@ -418,3 +418,31 @@ enable_force_move: True
 # filament sensor (if you have one on the toolhead):
 #[filament_switch_sensor switch_sensor]
 #switch_pin: EBB:PB4
+
+# ---- R2 hardware profile (OPTIONAL - the defaults fit the Ender-3 reference) ---------
+# R108: the preferred form is the DEDICATED FILE r2_hardware.cfg in this folder
+# (setup-generate it with: bash klipper-e3-r2d2/setup.sh - the hardware wizard
+# asks every value). It is the SECOND variables file: printer-specific hardware
+# values that SURVIVE deleting variables.cfg (the normal settings file).
+# Include it once (setup does that for you, with your choice of apply mode):
+#[include r2_hardware.cfg]
+#
+# You can also keep the block right here instead (KAMP-style settings macro -
+# a raw custom section like the old [r2_postproc] of R92..R81 makes Klipper
+# REFUSE to boot: 'Section ... is not a valid config section'!). Values (mm):
+#[gcode_macro _R2_CONFIG]
+#description: R2 hardware profile (bed limits + positions) - macros AND watcher read this
+#variable_bed_min_x: 0.0         # printable bed, ONE truth for generators + parks
+#variable_bed_max_x: 220.0
+#variable_bed_min_y: -3.0
+#variable_bed_max_y: 217.0
+#variable_bed_max_z: 250.0       # build height
+#variable_probe_x: 0.0           # probe offset (informational - [probe] stays the truth)
+#variable_probe_y: 0.0
+## optional positions (defaults shown = the reference machine):
+#variable_present_x: 10.0        # PRINT_END part presentation (always axis-clamped)
+#variable_present_y: 228.0
+#variable_wipe_x: -1.0           # nozzle-wipe pad anchor; -1 = axis-minimum corner
+#variable_wipe_y: -1.0
+#gcode:
+#    # config carrier only - never runs
