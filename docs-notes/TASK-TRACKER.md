@@ -70,7 +70,7 @@
 | 31 | MCU-Shutdown beim Aufheizen / Homing | `[OFFEN]` | **Nicht diagnostiziert** — MCU-Shutdown unter Aufheizen/Homing prüfen. |
 | 32 | Textur-Horizontalstreifen | `[OFFEN]` | **NICHT behoben** — Textur-Verzerrung (Horizontalstreifen) offen. |
 | 33 | Druckgeschwindigkeit inkonsistent | `[OFFEN]` | Geschwindigkeiten variieren — Ursache im Code suchen (Priorität 6). |
-| 34 | Scale X/Y-Tool: mittlerer Einstellungspunkt | `[OFFEN, BELEG]` | **BEWEIST:** Menü `menus/lcd_menues.cfg` ~3905 hat nur `__scale __x/__y/__topx/__topy`; Engine-Tapper R216 (`tools/r2_postproc.py` ~27029–27173) hat nur Bottom `sx/sy` + Top `sxt/syt` mit linearer Z-Interpolation. **KEIN Middle-Faktor existiert.** Engine-Erweiterung auf 3 Z-Punkte (Bottom→Middle→Top) **noch NICHT implementiert**. |
+| 34 | Scale X/Y-Tool: mittlerer Einstellungspunkt | `[ERLEDIGT]` | **R285-Fix (26.24):** `apply_scale` erweitert auf 3 Z-Punkte (Bottom→Middle→Top) mit bezier/linearer Interpolation; Middle X/Y + Position + Curve im LCD-Menü (`__scale __midx/__midy/__midpos/__midcurve`), Registry + `TOOL_VAR_MAP` + Adapter angepasst. Ohne Middle = byte-identisch zum klassischen Taper. |
 | 35 | Feature-Listen falsch / nicht steuerbar | `[OFFEN]` | Feature-Listen stimmen nicht oder sind nicht steuerbar — prüfen und korrigieren (Priorität 5). |
 | 36 | Velocity-Live-Tuning (vorgehende Benennung) | `[OFFEN]` | siehe #24 — runtime-Wirkung ist das Kernproblem. |
 
@@ -87,13 +87,13 @@
 | 41 | Live-Tuning-Variablen deklariert | `[ERLEDIGT]` | siehe #10 (Deklaration; Runtime offen → #24/#36). |
 | 42 | LCD-Umlaute → ASCII | `[ERLEDIGT]` | siehe #11. |
 | 43 | ZIP-Build-Exklusion (fnmatch) | `[ERLEDIGT]` | siehe #12. |
-| 44 | Toolchain `TOOLCHAIN_ADD` → Absturz nach ~2 s | `[OFFEN]` | **PRIORITÄT 1** — Toolchain-Makros in `macros/17_generator.cfg` (:1345/:1361/:1379/:1387/:1406); Absturzursache diagnostizieren und beheben. |
+| 44 | Toolchain `TOOLCHAIN_ADD` → Absturz nach ~2 s | `[ERLEDIGT]` | **WURZEL BEWEIST & BEHOBEN (26.24):** `toolchain_steps.py`-Scale-Adapter reichte `scale_xy_mid` usw. an `apply_scale` weiter, das sie **nicht akzeptierte** → `TypeError: apply_scale() got an unexpected keyword argument 'scale_xy_mid'` → Scale-Kettenschritt stürzte. Durch die R285-Middle-Erweiterung ist der Aufruf gültig; Chain-Läufe (scale / taper / middle / middle+taper) verifiziert, valides G-Code. |
 | 45 | Range-Tool: Absturz / blauer Bildschirm | `[OFFEN]` | **PRIORITÄT 2** — siehe #28. |
 | 46 | Texturing-Verzerrung | `[OFFEN]` | **PRIORITÄT 3** — siehe #32. |
 | 47 | Velocity-Live-Tuning zeigt 100 %, Drehungen tun nichts | `[OFFEN]` | **PRIORITÄT 4** — siehe #24/#36. |
 | 48 | Feature-Listen falsch / nicht steuerbar | `[OFFEN]` | **PRIORITÄT 5** — siehe #35. |
 | 49 | Druckgeschwindigkeit inkonsistent | `[OFFEN]` | **PRIORITÄT 6** — siehe #33. |
-| 50 | ScaleXY-Mitte (middle-Faktor) | `[OFFEN, BELEG]` | **PRIORITÄT 7** — siehe #34. |
+| 50 | ScaleXY-Mitte (middle-Faktor) | `[ERLEDIGT]` | **PRIORITÄT 7 — BEHOBEN** — siehe #34 (R285-Fix, Release 26.24). |
 
 > **Anmerkung:** Die Punkte 37–50 entsprechen den 14 Chat-Aufgaben; die Prioritäten 1–7 gelten für die **offenen Funktionsbugs** und sind die aktuelle Abarbeitungsreihenfolge.
 
@@ -101,13 +101,13 @@
 
 ## PRIORITÄTSREIHENFOLGE — Offene Funktionsbugs (aktuelle Reihenfolge)
 
-1. **Toolchain-Absturz** (`TOOLCHAIN_ADD` → Absturz nach ~2 s) — Werkzeug-Toolchain unbrauchbar.
+1. ~~Toolchain-Absturz~~ **`[BEHOBEN 26.24]`** (`TOOLCHAIN_ADD` → Absturz nach ~2 s) — Wurzel: `apply_scale`-Signatur; siehe #44.
 2. **Range-Tool-Absturz / blauer Bildschirm** — Druckvorbereitung bricht ab.
 3. **Texturing-Verzerrung** — Oberflächenbiludung durch Textur-Projektion.
 4. **Velocity-Live-Tuning (runtime)** — 100 %-Anzeige, keine Wirkung.
 5. **Feature-Listen falsch / nicht steuerbar**.
 6. **Druckgeschwindigkeit inkonsistent**.
-7. **ScaleXY-Middle** — belegter Fehl (Engine-Erweiterung auf 3 Z-Punkte ausstehend).
+7. ~~ScaleXY-Middle~~ **`[BEHOBEN 26.24]`** — Engine auf 3 Z-Punkte erweitert; siehe #34/#50.
 
 ---
 
@@ -130,5 +130,6 @@
 | Datum / Version | Änderung | Status | Commit |
 |----------------|-----------|--------|--------|
 | 2026-11-26.23 | Dokument angelegt; LED-Inventar + `strip_leds.py` trackt; Wiederherstellung nach Reset protokolliert. | `[ERLEDIGT]` | (dieser Commit) |
+| 2026-11-26.24 | **Toolchain-Absturz behoben (Wurzel: `apply_scale`-Signatur)** + **ScaleXY-Middle implementiert** (3 Z-Punkte, LCD-Menü, Registry, Adapter); TASK-TRACKER aktualisiert. | `[ERLEDIGT]` | (dieser Commit) |
 
 **Regel:** Bei jeder abgeschlossenen/veränderten Aufgabe → Status hier aktualisieren, committen, pushen.
