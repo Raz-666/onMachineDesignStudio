@@ -15,13 +15,18 @@ du-Anrede, technisch präzise, ohne Fülltext.
 
 ---
 
-## Aktueller Stand (2026-11-26, Release R2-2026-11-26.24)
+## Aktueller Stand (2026-11-26, Release R2-2026-11-26.26)
 
 - **Aktiver Session-Branch:** `arena/6ce4402e-onmachinedesignstudio`.
   **HEAD = `2dd9e07` (Release 26.24)** — lokal == Remote, gepusht.
-- **Release-Stand:** **R2-2026-11-26.24**. Trackte Release-ZIPs:
-  `26.1` … `26.24` (alle im Repo, Download-Links im PR/Repo-Bereich).
-  **Nächste Release-Version: 26.25.**
+- **Release-Stand:** **R2-2026-11-26.26**. Trackte Release-ZIPs:
+  `26.1` … `26.26` (alle im Repo, Download-Links im PR/Repo-Bereich).
+  **Nächste Release-Version: 26.27.**
+- **26.25/26.26 Inhalt:** **Range-Error-Fix** (R286-Regression durch
+  `442e17d` restauriert: Engine-Start-Clamp, Watcher-Pre-Scan `sp`→`src_path`
+  + Duplikation entfernt, Makro/LCD-Clamps) + **STL-Entfernung wiederhergestellt**
+  (R2.14-Entscheidung war durch `442e17d` regressiert: Engine/Makro/Menü/CLI
+  restauriert auf OBJ-only) + **Range-Excerpt-PRINT_END als letzte Zeile**.
 - **Inhalt 26.24:** **R271 Toolchain-Absturz-Fix** (Wurzel:
   `TypeError: apply_scale() got an unexpected keyword argument 'scale_xy_mid'`
   — Adapter `tools/toolchain_steps.py:104–127` vs Engine `tools/r2_postproc.py:27861`)
