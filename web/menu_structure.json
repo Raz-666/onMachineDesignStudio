@@ -1,14 +1,14 @@
 {
  "generator": "menu_json_export.py (.136j R211)",
  "source": "lcd_menues.cfg",
- "sections": 2396,
+ "sections": 2421,
  "counts": {
-  "list": 327,
-  "command": 1459,
+  "list": 335,
+  "command": 1466,
   "vsdlist": 1,
-  "input": 609
+  "input": 619
  },
- "sha256": "d1e9cd6a62b97a1f",
+ "sha256": "48cbab96351f9ce0",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -1463,6 +1463,29 @@
         "input_step": "1",
         "gcode": [
          "SET_FAN_HOLD PERCENT={menu.input|round|int}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __live __temp __fhard",
+        "type": "input",
+        "name": "HARD: {'%3d' % menu.input}%",
+        "input": "{100 if not printer['gcode_macro _STATE'].f_fan_live_on|default(False) else printer['gcode_macro _STATE'].f_fan_live|default(100)|round|int}",
+        "input_min": "0",
+        "input_max": "100",
+        "input_step": "5",
+        "gcode": [
+         "SET_FAN_HARD PERCENT={menu.input|round|int}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __live __temp __fhardoff",
+        "type": "command",
+        "name": "HARD off (file rules)",
+        "gcode": [
+         "SET_FAN_LIVE ON=0",
+         "RESPOND MSG=\"Fan HARD off - the file rules again (hold > scale > clamp)\""
         ],
         "children": []
        }
@@ -5443,10 +5466,10 @@
          {
           "id": "__main __preprint __mods __rng __go",
           "type": "command",
-          "name": "Create (beeps)",
+          "name": "{('> PRESS AGAIN' if printer['gcode_macro _STATE'].gen_arm|default('') == 'range' else 'Create (beeps)')}",
           "gcode": [
-           "{menu.exit()}",
-           "SET_LAYER_RANGE START={printer['save_variables'].variables.range_start|default(2)|int} END={printer['save_variables'].variables.range_end|default(10)|int} FLOOR={printer['save_variables'].variables.range_floor|default(0)|int} TOP={printer['save_variables'].variables.range_top|default(0)|int} BRIM={printer['save_variables'].variables.range_brim|default(0)|int} FLOOR_SHAPE={printer['save_variables'].variables.range_floor_shape|default(0)|int} FLOOR_FILL={printer['save_variables'].variables.range_floor_fill|default(0)|int} TOP_SHAPE={printer['save_variables'].variables.range_top_shape|default(0)|int} TOP_FILL={printer['save_variables'].variables.range_top_fill|default(1)|int} FLOOR_HOLE={printer['save_variables'].variables.range_floor_hole|default(0)|float} TOP_HOLE={printer['save_variables'].variables.range_top_hole|default(0)|float}"
+           "{% if printer['gcode_macro _STATE'].gen_arm|default('') == 'range' %}{menu.exit()}{% endif %}",
+           "SET_LAYER_RANGE CONFIRM=1 START={printer['save_variables'].variables.range_start|default(2)|int} END={printer['save_variables'].variables.range_end|default(10)|int} FLOOR={printer['save_variables'].variables.range_floor|default(0)|int} TOP={printer['save_variables'].variables.range_top|default(0)|int} BRIM={printer['save_variables'].variables.range_brim|default(0)|int} FLOOR_SHAPE={printer['save_variables'].variables.range_floor_shape|default(0)|int} FLOOR_FILL={printer['save_variables'].variables.range_floor_fill|default(0)|int} TOP_SHAPE={printer['save_variables'].variables.range_top_shape|default(0)|int} TOP_FILL={printer['save_variables'].variables.range_top_fill|default(1)|int} FLOOR_HOLE={printer['save_variables'].variables.range_floor_hole|default(0)|float} TOP_HOLE={printer['save_variables'].variables.range_top_hole|default(0)|float}"
           ],
           "children": []
          },
@@ -7471,6 +7494,17 @@
         "input_step": "1",
         "gcode": [
          "SET_OVERRIDE_VALUE NAME=fan VALUE={menu.input|round|int}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __preprint __temps __fanmode",
+        "type": "command",
+        "name": "Fan Mode: {('HARD' if printer['save_variables'].variables.ov_fan_hard|default(False) else 'SCALE')}",
+        "gcode": [
+         "{% set h = not printer['save_variables'].variables.ov_fan_hard|default(False) %}",
+         "SAVE_VARIABLE VARIABLE=ov_fan_hard VALUE={h}",
+         "RESPOND MSG=\"Pre-Print Fan L2 mode: {('HARD (fixed % from layer 2, overrides every M106)' if h else 'SCALE (proportional % of file M106 from layer 2)')}\""
         ],
         "children": []
        }
@@ -20499,18 +20533,6 @@
           "children": []
          },
          {
-          "id": "__main __gen __labels __set __flp",
-          "type": "command",
-          "name": "Flip: {'ON' if printer['save_variables'].variables.label_flip|default(False) else 'off'}",
-          "enable": "{not printer['save_variables'].variables.label_stamp|default(False)}",
-          "gcode": [
-           "SAVE_VARIABLE VARIABLE=label_flip VALUE={not printer['save_variables'].variables.label_flip|default(False)}",
-           "RESPOND MSG=\"Label Flip: {'ON - printed text-face-down: buildplate finish on the letter surface, text reads CORRECT off the bed' if not printer['save_variables'].variables.label_flip|default(False) else 'off - text-face-up like always'}\"",
-           "RESPOND MSG=\"Flip + 2 colors: load the TEXT color first - one M600 to the plate color after the text face. Ironing is off in flip (the face is on the bed)\""
-          ],
-          "children": []
-         },
-         {
           "id": "__main __gen __labels __set __stb",
           "type": "input",
           "name": "StampH: {'%4.1fmm' % menu.input}",
@@ -23595,6 +23617,230 @@
       ]
      },
      {
+      "id": "__main __maint __steps",
+      "type": "list",
+      "name": "Steps Cal.",
+      "children": [
+       {
+        "id": "__main __maint __steps __axis",
+        "type": "list",
+        "name": "Axis",
+        "children": [
+         {
+          "id": "__main __maint __steps __axis __x",
+          "type": "list",
+          "name": "X",
+          "children": [
+           {
+            "id": "__main __maint __steps __axis __x __d",
+            "type": "input",
+            "name": "Commanded: {'%4.1f' % menu.input}mm",
+            "input": "200",
+            "input_min": "10",
+            "input_max": "400",
+            "input_step": "10",
+            "gcode": [
+             "SET_GCODE_VARIABLE MACRO=_STATE VARIABLE=steps_x_dist VALUE={menu.input|round(1)}",
+             "SAVE_GCODE_STATE NAME=STEPS_X_TRAVEL",
+             "G1 X{menu.input|round(1)} F1500",
+             "RESTORE_GCODE_STATE NAME=STEPS_X_TRAVEL",
+             "RESPOND MSG=\">>> X travelled. Measure the real distance (calipers) and enter Measured.\""
+            ],
+            "children": []
+           },
+           {
+            "id": "__main __maint __steps __axis __x __m",
+            "type": "input",
+            "name": "Measured: {'%4.2f' % menu.input}mm",
+            "input": "200",
+            "input_min": "1",
+            "input_max": "600",
+            "input_step": "0.1",
+            "gcode": [
+             "{% set s = printer['gcode_macro _STATE'] %}",
+             "CALIBRATE_STEPS AXIS=X DIST={s.steps_x_dist|default(200)|float} MEASURED={menu.input}",
+             "UPDATE_DELAYED_GCODE ID=_SAVE_AFTER_CAL DURATION=6"
+            ],
+            "children": []
+           }
+          ]
+         },
+         {
+          "id": "__main __maint __steps __axis __y",
+          "type": "list",
+          "name": "Y",
+          "children": [
+           {
+            "id": "__main __maint __steps __axis __y __d",
+            "type": "input",
+            "name": "Commanded: {'%4.1f' % menu.input}mm",
+            "input": "200",
+            "input_min": "10",
+            "input_max": "400",
+            "input_step": "10",
+            "gcode": [
+             "SET_GCODE_VARIABLE MACRO=_STATE VARIABLE=steps_y_dist VALUE={menu.input|round(1)}",
+             "SAVE_GCODE_STATE NAME=STEPS_Y_TRAVEL",
+             "G1 Y{menu.input|round(1)} F1500",
+             "RESTORE_GCODE_STATE NAME=STEPS_Y_TRAVEL",
+             "RESPOND MSG=\">>> Y travelled. Measure the real distance (calipers) and enter Measured.\""
+            ],
+            "children": []
+           },
+           {
+            "id": "__main __maint __steps __axis __y __m",
+            "type": "input",
+            "name": "Measured: {'%4.2f' % menu.input}mm",
+            "input": "200",
+            "input_min": "1",
+            "input_max": "600",
+            "input_step": "0.1",
+            "gcode": [
+             "{% set s = printer['gcode_macro _STATE'] %}",
+             "CALIBRATE_STEPS AXIS=Y DIST={s.steps_y_dist|default(200)|float} MEASURED={menu.input}",
+             "UPDATE_DELAYED_GCODE ID=_SAVE_AFTER_CAL DURATION=6"
+            ],
+            "children": []
+           }
+          ]
+         },
+         {
+          "id": "__main __maint __steps __axis __z",
+          "type": "list",
+          "name": "Z",
+          "children": [
+           {
+            "id": "__main __maint __steps __axis __z __d",
+            "type": "input",
+            "name": "Commanded: {'%4.1f' % menu.input}mm",
+            "input": "100",
+            "input_min": "10",
+            "input_max": "300",
+            "input_step": "10",
+            "gcode": [
+             "SET_GCODE_VARIABLE MACRO=_STATE VARIABLE=steps_z_dist VALUE={menu.input|round(1)}",
+             "SAVE_GCODE_STATE NAME=STEPS_Z_TRAVEL",
+             "G1 Z{menu.input|round(1)} F1000",
+             "RESTORE_GCODE_STATE NAME=STEPS_Z_TRAVEL",
+             "RESPOND MSG=\">>> Z travelled. Measure the real distance (calipers) and enter Measured.\""
+            ],
+            "children": []
+           },
+           {
+            "id": "__main __maint __steps __axis __z __m",
+            "type": "input",
+            "name": "Measured: {'%4.2f' % menu.input}mm",
+            "input": "100",
+            "input_min": "1",
+            "input_max": "400",
+            "input_step": "0.1",
+            "gcode": [
+             "{% set s = printer['gcode_macro _STATE'] %}",
+             "CALIBRATE_STEPS AXIS=Z DIST={s.steps_z_dist|default(100)|float} MEASURED={menu.input}",
+             "UPDATE_DELAYED_GCODE ID=_SAVE_AFTER_CAL DURATION=6"
+            ],
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "__main __maint __belt",
+      "type": "list",
+      "name": "Belt Cal.",
+      "children": [
+       {
+        "id": "__main __maint __belt __run",
+        "type": "command",
+        "name": "1) Test cross",
+        "gcode": [
+         "CALIBRATE_BELT MODE=TEST"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __belt __apply",
+        "type": "list",
+        "name": "2) Apply comp (scale)",
+        "children": [
+         {
+          "id": "__main __maint __belt __apply __dx",
+          "type": "input",
+          "name": "X dev (mm): {'%4.3f' % menu.input}",
+          "input": "0",
+          "input_min": "-20",
+          "input_max": "20",
+          "input_step": "0.1",
+          "gcode": [
+           "SET_GCODE_VARIABLE MACRO=_STATE VARIABLE=belt_dev_x VALUE={menu.input}",
+           "RESPOND MSG=\">>> X deviation recorded ({menu.input}mm). Enter Y deviation, then the reference.\""
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __maint __belt __apply __dy",
+          "type": "input",
+          "name": "Y dev (mm): {'%4.3f' % menu.input}",
+          "input": "0",
+          "input_min": "-20",
+          "input_max": "20",
+          "input_step": "0.1",
+          "gcode": [
+           "SET_GCODE_VARIABLE MACRO=_STATE VARIABLE=belt_dev_y VALUE={menu.input}",
+           "RESPOND MSG=\">>> Y deviation recorded ({menu.input}mm). Enter the reference distance, then compute.\""
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __maint __belt __apply __ref",
+          "type": "input",
+          "name": "Ref (mm): {'%4.1f' % menu.input}",
+          "input": "100",
+          "input_min": "1",
+          "input_max": "500",
+          "input_step": "1",
+          "gcode": [
+           "SET_GCODE_VARIABLE MACRO=_STATE VARIABLE=belt_ref VALUE={menu.input}",
+           "RESPOND MSG=\">>> Reference {menu.input}mm recorded. Compute the scale.\""
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __maint __belt __apply __comp",
+          "type": "command",
+          "name": "3) Compute scale",
+          "gcode": [
+           "{% set s = printer['gcode_macro _STATE'] %}",
+           "CALIBRATE_BELT MODE=COMPUTE X={s.belt_dev_x|default(0)|float} Y={s.belt_dev_y|default(0)|float} REF={s.belt_ref|default(100)|float}"
+          ],
+          "children": []
+         }
+        ]
+       },
+       {
+        "id": "__main __maint __belt __status",
+        "type": "command",
+        "name": "4) Status",
+        "gcode": [
+         "CALIBRATE_BELT MODE=STATUS"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __belt __reset",
+        "type": "command",
+        "name": "5) Reset",
+        "gcode": [
+         "CALIBRATE_BELT MODE=RESET"
+        ],
+        "children": []
+       }
+      ]
+     },
+     {
       "id": "__main __maint __vib",
       "type": "list",
       "name": "Vibration Cal.",
@@ -25071,12 +25317,31 @@
      },
      {
       "id": "__main __maint __cleannoz",
-      "type": "command",
-      "name": "> Clean Nozzle",
-      "gcode": [
-       "CLEAN_NOZZLE PASSES=2"
-      ],
-      "children": []
+      "type": "list",
+      "name": "Nozzle Clean",
+      "children": [
+       {
+        "id": "__main __maint __cleannoz __on",
+        "type": "command",
+        "name": "Start: {'ON' if printer['save_variables'].variables.nozzle_clean_on|default(True) else 'OFF'}",
+        "gcode": [
+         "{% set on = not printer['save_variables'].variables.nozzle_clean_on|default(True) %}",
+         "SAVE_VARIABLE VARIABLE=nozzle_clean_on VALUE={on}",
+         "M117 Nozzle clean at start: {'ON' if on else 'OFF'}",
+         "RESPOND MSG=\"Nozzle clean at print start: {'ON (runs after the purge)' if on else 'OFF (skipped for every print)'}\""
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __cleannoz __run",
+        "type": "command",
+        "name": "Clean now",
+        "gcode": [
+         "CLEAN_NOZZLE PASSES=2"
+        ],
+        "children": []
+       }
+      ]
      },
      {
       "id": "__main __maint __fil",
@@ -25759,6 +26024,18 @@
        "{% set cur = printer['save_variables'].variables.audio_source|default('beep')|string|lower %}",
        "{% set nxt = 'klinke' if cur == 'beep' else ('hdmi' if cur == 'klinke' else 'beep') %}",
        "SET_AUDIO_SOURCE SRC={nxt}"
+      ],
+      "children": []
+     },
+     {
+      "id": "__main __system __cleannoz",
+      "type": "command",
+      "name": "Nozzle Clean: {('ON' if printer['save_variables'].variables.nozzle_clean_on|default(True) else 'OFF')}",
+      "gcode": [
+       "{% set on = not printer['save_variables'].variables.nozzle_clean_on|default(True) %}",
+       "SAVE_VARIABLE VARIABLE=nozzle_clean_on VALUE={on}",
+       "M117 Nozzle clean at start: {'ON' if on else 'OFF'}",
+       "RESPOND MSG=\"Nozzle clean at print start: {'ON (runs after the purge)' if on else 'OFF (skipped for every print)'}\""
       ],
       "children": []
      }

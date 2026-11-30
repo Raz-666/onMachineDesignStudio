@@ -77,7 +77,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-26.28'
+POSTPROC_RELEASE = 'R2-2026-11-26.29'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -26060,6 +26060,16 @@ class _GeomScan:
             else:
                 # no usable bitmap - the R111 nesting fallback
                 feat = 'WALL-INNER' if nesting_inner else 'WALL-OUTER'
+            # R286: OVERHANG-PERIM - a wall whose outer edge leans out beyond
+            # the 45-degree cone of the layer below (distinct from horizontal
+            # BRIDGE decks in _airscan193).
+            if (feat == 'WALL-OUTER' and not first_layer
+                    and self._prev_grids):
+                _oh = self._overhang_scan(
+                    pts, self._prev_grids[-1],
+                    getattr(self, 'layer_h', 0.2) or 0.2)
+                if _oh >= 0.5:
+                    feat = 'OVERHANG-PERIM'
             if not nesting_inner:
                 outers.append((bb, pts))
                 if feat == 'WALL-OUTER' and not self._seam_layer:
@@ -26299,6 +26309,49 @@ class _GeomScan:
         if self.seq193 and self.seq193[-1] == (layer_no, feat):
             return
         self.seq193.append((layer_no, feat))
+
+    def _overhang_scan(self, pts, below, layer_h):
+        """R286: OVERHANG-PERIM - a wall whose outer edge leans out beyond
+        the 45-degree cone of the layer below.
+
+        A wall sits inside the 45-degree support cone when the layer below
+        carries ink either directly underneath (d=0) or within horizontal
+        reach layer_h perpendicular to the edge. Returns the unsupported
+        fraction (0..1) along pts.
+        """
+        if below is None or not below.ok or layer_h <= 0:
+            return 0.0
+        n = 0
+        over = 0
+        for k in range(1, len(pts)):
+            (x0, y0), (x1, y1) = pts[k - 1], pts[k]
+            dx, dy = x1 - x0, y1 - y0
+            sl = math.hypot(dx, dy)
+            if sl <= 1e-9:
+                continue
+            ux, uy = dx / sl, dy / sl
+            px, py = -uy, ux
+            steps = max(1, int(sl / 1.2))
+            for q in range(steps + 1):
+                t = q / steps
+                x, y = x0 + dx * t, y0 + dy * t
+                n += 1
+                if below._ink_at(x, y):
+                    continue
+                found = False
+                for sgn in (1.0, -1.0):
+                    for d in (0.4, layer_h * 0.6, layer_h):
+                        if below._ink_at(x + px * sgn * d,
+                                         y + py * sgn * d):
+                            found = True
+                            break
+                    if found:
+                        break
+                if not found:
+                    over += 1
+        if n == 0:
+            return 0.0
+        return over / n
 
     def _airscan193(self, items, polys, prevs, loops, layer_no):
         """R193 (.135) stage 5a: the CROSS-LAYER AIR SCAN - bridging by

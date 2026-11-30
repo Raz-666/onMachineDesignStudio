@@ -412,10 +412,11 @@ if [ -f "${DIR}/tools/r2_setup_lib.sh" ]; then
         r2_lib_init "${CFG_DIR:-${HOME}/printer_data/config}" "${DIR}" "$(date +%Y%m%d-%H%M%S)" 0 "sudo"
         R2_LIB_LOADED=1
     }
+    r2_hw_survey
     if [ -f "$(r2_hwfile)" ]; then
         echo "[i] hardware profile: $(r2_hwfile)"
         r2_hw_read
-        for _k in bed_min_x bed_max_x bed_min_y bed_max_y; do
+        for _k in bed_min_x bed_max_x bed_min_y bed_max_y led_enabled; do
             [ -n "${R2_HW[${_k}]:-}" ] && printf '      %-16s %s\n' "${_k}:" "${R2_HW[${_k}]}"
         done
         r2_ask "Keep the current hardware settings?" y

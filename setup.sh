@@ -255,6 +255,7 @@ R2PY_RAW
                 fi
             fi
         fi
+        r2_hw_survey
         if [ -f "$(r2_hwfile)" ]; then
             ok "hardware profile present: $(r2_hwfile) (survives variables.cfg resets)"
             r2_ensure_include
