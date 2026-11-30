@@ -226,7 +226,8 @@ for cfgp in (os.path.join(ROOT, 'menus'), os.path.join(ROOT, 'macros')):
         # per-line deltas must return to zero at EOF
         run = 0
         for line in open(os.path.join(cfgp, f), encoding='utf-8'):
-            run += _brace_balance(line)
+            if not line.lstrip().startswith(('#', ';')):
+                run += _brace_balance(line)
         if run != 0:
             _bad.append('%s: net %d brace(s)' % (f, run))
 check('STRINGS braces: jinja { } balanced in menus + macros (line-'

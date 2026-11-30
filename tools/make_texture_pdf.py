@@ -376,16 +376,14 @@ PAT_TXT = {
    'Wiederholung, ONCE = einmal komplett herum, seitenverhältnis-echt, '
    'Position oben/mittig/unten.',
 }
-PAT_ORDER = ['RIDGES', 'WAVES', 'GRID', 'HATCH', 'CHECKER', 'HEX',
-             'HONEYCOMB', 'BASKET', 'ROPE', 'PLANKS', 'BRICKS', 'SANDSTONE',
-             'CONCRETE', 'CLAY', 'CREPE', 'FABRIC', 'PLUSH', 'HILBERT',
-             'SCRATCH', 'GLITCH', 'KNIT', 'FLUTED', 'BARK', 'SCALES',
-             'FACETS', 'MACRAME', 'STONEWALL', 'RUBBLE', 'TILES', 'PARQUET',
-             'LAMINATE', 'MAZE', 'PERFORATION', 'VENT', 'CARBON', 'PINDOTS',
-             'OCTAGONS', 'CHAINLINK', 'NETGRID', 'RINGS', 'OAK', 'BEECH',
-             'KNOT', 'OLDBARK', 'LEATHER', 'ORANGE', 'CRACKS', 'WRINKLE',
-             'HEARTS', 'GOLF', 'BASKETBALL', 'RAUFASER', 'ROOFTILES',
-             'CROCHET', 'MAP']
+# Runtime/LCD catalogue is the source of truth, not a frozen 55-pattern list.
+def _catalogue_value(name):
+    return ast.literal_eval(re.search(r'^variable_' + name + r':\s*(\[.*?\])', _cfg, re.M | re.S).group(1))
+
+PAT_ORDER = _catalogue_value('tx_codes')
+for _code, _name, _desc in zip(PAT_ORDER, _catalogue_value('tx_names'), _catalogue_value('tx_descs')):
+    PAT_TXT.setdefault(_code, _name + ': ' + _desc)
+
 
 
 def presets_for(pattern):
@@ -556,8 +554,8 @@ def main():
 
     # --------------------------------------------------------- presets ---
     A(PageBreak())
-    flow.extend(H1('4 · Die Vorlagen-Bibliothek (40 Looks)'))
-    A(P('Texture-Menü &gt; Vorlagen: 40 fertige Looks, benannt nach dem '
+    flow.extend(H1('4 · Die Vorlagen-Bibliothek (%d Looks)' % len(LIB)))
+    A(P('Texture-Menü &gt; Vorlagen: %d fertige Looks, benannt nach dem ' % len(LIB) +
         '<b>optischen Erscheinungsbild</b> (der Name sagt, was man sieht - '
         '„Rattan", nicht „BASKET 6/6"). Vorlagen sind schreibgeschützt: '
         'Laden geht, Löschen nicht; speichert man unter einem '

@@ -379,8 +379,8 @@ if dg:
         {'mode': 'printing'})}))
     o2 = render(dg.group(1), M({'gcode_macro _STATE': M(
         {'mode': 'idle'})}))
-    check('F6: printing mode -> output + beep arrive',
-          'SET_OUTPUT_STATE STATE=printing' in o1 and 'r2_printing' in o1)
+    check('F6: printing mode -> beep arrives, no removed LED/output call',
+          'r2_printing' in o1 and 'SET_OUTPUT_STATE' not in o1)
     check('F7: cancelled meanwhile (idle) -> NOTHING plays',
           'SET_OUTPUT_STATE' not in o2 and '_SOUND_LIB' not in o2)
 check('F8: the homing burst still shows M117 instantly',

@@ -1,3 +1,53 @@
+## Synchronisierter Sicherungsstand R2-2026-11-26.32 — 2026-11-30
+
+26.31 bleibt erhalten. 26.32 führt die zwischenzeitlichen GitHub-CI-Änderungen
+sicher zusammen (ohne Reset/Force-Push); Produktlogik bleibt gleich,
+Versionsstempel und alle 28 PDFs sind neu gebaut. Weiterhin keine Endfreigabe
+und noch kein Arbeitsstand-Merge nach main. Aktueller Nachweis:
+`docs-notes/RELEASE-26.32-VERIFICATION.md`; der detaillierte 81-Punkte-Restumfang
+bleibt `docs-notes/REGISTER-81-26.31.md`.
+
+---
+
+## Maßgeblicher Sicherungsstand R2-2026-11-26.31 — 2026-11-30
+
+**Zwischenstand, keine Endfreigabe.** Kein Workspace-Verlust festgestellt;
+.30 bleibt unverändert erhalten. Neu: abgeschnittenen Setup-Schlussteil und
+Recovery-Menü restauriert (ohne LED-Schicht), Preview-0/Fan-Randfälle,
+OBJ-Datenschutz, Readiness-/Range-Metadatensignatur und Dateikollisionen
+korrigiert. Dokumentationsprüfungen sauber, Makroindex 407, Texturkatalog 113,
+alle 28 PDF-Builder lauffähig; neue Release-Regressionssuite 11/11.
+
+**Nicht alle Offlineaufträge sind fertig.** Insbesondere Dateinamenschema #20,
+die weiteren O-Zuordnungen und der abschließende Gesamt-Teststatus dürfen nicht
+pauschal als Feldarbeit oder erledigt bezeichnet werden. Noch kein main-Merge.
+
+- Aktuelle 81-Punkte-Einordnung: `docs-notes/REGISTER-81-26.31.md`.
+- Nachweise, tatsächliche Nachläufe und Restumfang:
+  `docs-notes/RELEASE-26.31-VERIFICATION.md`.
+- Frühere Tabellen/Statusmeldungen darunter sind historische Befunde, kein
+  aktueller Vollständigkeitsnachweis.
+
+---
+
+## Sicherungsstand R2-2026-11-26.30 — 2026-11-30
+
+**Aktueller, maßgeblicher Zwischenstand:** Kein Workspace-Reset festgestellt.
+Die Änderungen aus Paketen 1–4 und die Testreparaturen liegen vollständig vor;
+beide Postprozessor-Dateien sind byte-identisch. Dieser Stand wird mit einer
+eigenen ZIP, Commit und Push gesichert, ist aber **noch keine vollständig
+abgenommene Endfreigabe**. Frühere Statusangaben unten sind Historie.
+
+Grün nach erneutem Lauf: `config_validator.py`, `menu_sync_check.py`,
+`test_release_regressions.py` (5/5), `r81_golden_check.py` (23/23).
+Die Makro-Vollprüfung läuft separat. Doku-Abgleich r165/r265 hat noch echte
+veraltete Angaben (Texturkatalog, Makro-Index, Inventar); PDF-Neubau und die
+abschließende Testbatterie sind offen. Nicht als erledigt ausgeben.
+Details und Fortsetzungsplan: `docs-notes/RELEASE-26.30-VERIFICATION.md`.
+Die nächste Sicherung erhält eine neue Versionsnummer; ZIP .30 nie überschreiben.
+
+---
+
 # HANDOVER-TASKS — Komplette, kommentierte Aufgabenliste (Handover für den nächsten Agenten)
 
 **Status:** **AUTORISATIVER HANDOVER-DOKUMENT** — créé für den Wechsel auf einen neuen Agenten / neuen Zweig.
@@ -140,7 +190,7 @@
 | 3 | **J1 (STL §24)** | `[ABGEHAKAT]` | STL-Export wurde **nach Nutzer-Entscheidung entfernt** (OBJ ist zuverlässig). J1 ist damit erledigt/abgehakt. |
 | 4 | **J2 (Gießformen)** | `[ERLEDIGT]` | R270–R273 implementiert. |
 | 5 | **J6 (KI-3D-Generierung + Sprachsteuerung)** | `[OFFEN, ZURÜCKGESTELLT]` | Großes Konzept, ausdrücklich für später; braucht Nutzer-Go. |
-| 6 | **L8-RAM-Messung am Drucker** | `[FELD]` | Befehl: `ps -o rss= -p $(pgrep -f "r2_postproc.py --watch" \| head -1)` → Wert sollte nahe ~22–25 MB liegen (Basislast). |
+| 6 | **L8-RAM-Messung am Drucker** | `[FELD]` | Befehl: `ps -o rss= -p $(pgrep -f "[r]2_postproc.py --watch" \| head -1)` → Wert sollte nahe ~22–25 MB liegen (Basislast). |
 | 7 | **MCU-Stats-Flut** | `[OFFEN, OPTIONAL]` | `Stats …`-Ausgabe ist **Klipper-intern** (nicht unser Code). Optional in `printer.cfg` über `stats_command` drosseln. |
 | 8 | **macro_render 55–56 FAILs** | `[OFFEN, NICHT-ENGINE-BUG]` | Vorbestehende **Test-Harness-Artefakte** (Temp-Dir-Rennen), **keine Engine-Regression** (A/B-Baseline 26.12 == 26.13, Engine byte-identisch). LOW-Priorität, dokumentarisch. |
 | 9 | **Hardwareprofile-System** | `[OFFEN, EMPFEHLUNG]` | Vollständiges Profil-System (Machine/Hardware Profile + Auto-Detection) — Architektur-Erweiterung. Teilweise vorhanden (`r2_hardware.cfg`, `r2_hw_survey`, LED-Wizard). |

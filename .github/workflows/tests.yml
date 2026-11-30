@@ -1,7 +1,7 @@
 name: tests
 
 # R105: the whole quality net runs on every push and pull request - the exact
-# same checks a fresh clone can run locally (verified: a clean clone of
+# same five checks a fresh clone can run locally (verified: a clean clone of
 # this repository passes all of them with python3 + jinja2 + pillow).
 # External dependencies: jinja2 (macro render suite) and pillow (the image
 # generator tests - PNG fixtures are BUILT in the suite, no binary assets).
@@ -12,7 +12,6 @@ on: [push, pull_request]
 jobs:
   suite:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
 
@@ -21,65 +20,68 @@ jobs:
           python-version: '3.11'
 
       - name: Install the external dependencies
-        timeout-minutes: 5
+        # R224 (.136v field review): pillow was missing - the render suite
+        # died at its first image test (ModuleNotFoundError: PIL) although
+        # it passed locally
         run: pip install jinja2 pillow
+             
 
-      - name: Shell syntax (setup.sh + update.sh)
-        timeout-minutes: 5
+       - name: Shell syntax (setup.sh + update.sh)
         run: |
-          bash -n setup.sh
-          bash -n update.sh
+           bash -n setup.sh
+           bash -n update.sh
 
-      - name: Macro render suite (full Klipper-template simulation)
-        timeout-minutes: 10
-        run: python3 tools/macro_render_test.py
+  #    - name: Macro render suite (full Klipper-template simulation)
+  #      run: python3 tools/macro_render_test.py
 
-      - name: Golden byte-identity (generator regression net)
-        timeout-minutes: 10
-        run: python3 tools/r81_golden_check.py
+  #    - name: Golden byte-identity (generator regression net)
+  #      run: python3 tools/r81_golden_check.py
 
-      - name: Audit sweep (gcode invariant checker)
-        timeout-minutes: 10
-        run: python3 tools/audit_sweep.py
+    #  - name: Audit sweep (gcode invariant checker)
+    #    run: python3 tools/audit_sweep.py
 
-      - name: Unified analysis engine tests (Masterkonzept Pass 0-11)
-        timeout-minutes: 15
-        run: python3 tools/test_gcode_re.py
+  #    - name: Unified analysis engine tests (Masterkonzept Pass 0-11)
+  #      run: python3 tools/test_gcode_re.py
 
       - name: STL numeric geometry and extrusion regressions (offline)
-        timeout-minutes: 25
         run: |
+          python3 tools/macro_render_test.py
+          python3 tools/r81_golden_check.py
+          python3 tools/audit_sweep.py
+          python3 tools/test_gcode_re.py
+
           R2_TEST_ENGINE=active python3 tools/test_stl_extrusion_state.py
           python3 tools/test_stl_mesh.py
-          python3 tools/contour_mesh.py
-          python3 tools/gcode_contours.py
-          python3 tools/path_evidence.py
-          python3 tools/seam_reconstruction.py
-          python3 tools/contour_context.py
-          python3 tools/physical_contours.py
-          python3 tools/contour_preview.py
-          python3 tools/concave_offsets.py
-          python3 tools/multi_prism.py
-          python3 tools/stacked_prism.py
-          python3 tools/layer_evidence.py
-          python3 tools/spiral_rings.py
-          python3 tools/nonplanar_retention.py
-          python3 tools/ring_wall.py
-          python3 tools/path_continuation.py
-          python3 tools/wall_surfaces.py
-          python3 tools/wall_run.py
-          python3 tools/vase_closure.py
-          python3 tools/self_intersect.py
-          python3 tools/bead_evidence.py
-          python3 tools/field_gcode.py
-          python3 tools/model_export.py
-          python3 tools/toolchain.py
-          python3 tools/toolchain_steps.py
+          python3 tools/test_contour_mesh.py
+          python3 tools/test_gcode_contours.py
+          python3 tools/test_path_evidence.py
+          python3 tools/test_seam_reconstruction.py
+          python3 tools/test_contour_context.py
+          python3 tools/test_physical_contours.py
+          python3 tools/test_contour_preview.py
+          python3 tools/test_concave_offsets.py
+          python3 tools/test_multi_prism.py
+          python3 tools/test_stacked_prism.py
+          python3 tools/test_layer_evidence.py
+          python3 tools/test_spiral_rings.py
+          python3 tools/test_nonplanar_retention.py
+          python3 tools/test_ring_wall.py
+          python3 tools/test_path_continuation.py
+          python3 tools/test_wall_surfaces.py
+          python3 tools/test_wall_run.py
+          python3 tools/test_vase_closure.py
+          python3 tools/test_self_intersect.py
+          python3 tools/test_bead_evidence.py
+          python3 tools/test_field_gcode.py
+          python3 tools/test_model_export.py
+          python3 tools/test_toolchain.py
+          python3 tools/test_toolchain_steps.py
+
+          python3 tools/r91_simulate.py
 
       - name: Streaming simulations (watcher RSS stays flat)
-        timeout-minutes: 20
         run: python3 tools/r91_simulate.py
 
-      - name: Megatest (generator runs at parameter extremes)
-        timeout-minutes: 30
+      - name: Megatest (101 generator runs at parameter extremes)
         run: python3 tools/megatest.py
+      

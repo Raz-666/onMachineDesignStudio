@@ -419,7 +419,14 @@ def finalize(path, src=None, release=None):
                                 _tm225.gmtime(_epoch225))))
     insert_at = 1 if out and out[0].startswith('; R2-GEN') else 0
     out[insert_at:insert_at] = [ident]
-    out += block + ['; R2-META sig = ' + _sig215]
+    # Preserve terminal shutdown commands AFTER the metadata block. Their
+    # bytes already participated in _sig215, so subsequent scans are no-ops.
+    # Previously make_range appended them after finalize(), invalidating its
+    # signature and causing the next scan to rewrite/move the footer again.
+    terminal = []
+    while out and re.match(r'^(?:M107|PRINT_END)(?:\s|$)', out[-1]):
+        terminal.insert(0, out.pop())
+    out += block + ['; R2-META sig = ' + _sig215] + terminal
     txt = '\n'.join(out) + '\n'           # Prusa's filament regex needs
                                           # the trailing newline
     with open(path, 'w', encoding='utf-8') as f:

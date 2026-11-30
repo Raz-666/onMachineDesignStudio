@@ -81,6 +81,7 @@ def render(name, sv_over=None, params=None):
           'shape_layer_h': 0.2, 'shape_nonce': 5}
     sv.update(sv_over or {})
     printer = M({'save_variables': M({'variables': M(sv)}),
+                 'print_stats': M({'state': 'standby'}),
                  'gcode_macro _STATE': M({'mode': 'idle', 'gen_arm': ''})})
     env.globals['printer'] = printer
     env.globals['params'] = params or {}

@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -121,8 +122,14 @@ class MachineProfileTests(unittest.TestCase):
             self.assertTrue(prof['valid'], prof['diagnostics'])
             self.assertEqual([], prof['diagnostics'])
             self.assertTrue(prof['r2_studio_prerequisites']['ok'])
-            # Exact 30 delayed_gcode timers preserved across macros/*.cfg!
-            self.assertEqual(30, prof['macros']['delayed_gcode_count'])
+            # Count the shipped timers, not the retired LED timers. A fixture
+            # timer proves the parser is not returning a frozen constant.
+            expected = sum(len(re.findall(r'^\[delayed_gcode ', p.read_text(), re.M))
+                           for p in (ROOT / 'macros').glob('*.cfg'))
+            self.assertEqual(expected, prof['macros']['delayed_gcode_count'])
+            with (td_path / 'macros/01_state.cfg').open('a') as fh:
+                fh.write('\n[delayed_gcode _COUNT_PROBE]\ngcode: M117 probe\n')
+            self.assertEqual(expected + 1, machine.load_machine_profile(cfg)['macros']['delayed_gcode_count'])
             self.assertGreater(prof['macros']['gcode_macro_count'], 100)
             # SAVE_CONFIG override tracked with provenance
             self.assertAlmostEqual(2.345, prof['probe']['z_offset_mm'], places=4)

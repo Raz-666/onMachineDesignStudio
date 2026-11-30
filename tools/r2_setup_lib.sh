@@ -602,6 +602,25 @@ R2MIG_PY
     return 1
 }
 
+# Audio choice is independent of the geometry wizard; EOF/check mode KEEP.
+# _INIT_DEFAULTS imports a changed profile choice once; LCD changes then persist.
+r2_audio_wizard() {
+    r2_choice "Audio output (current runtime choice is kept unless changed)" 1 \
+        "Keep current" "Beeper (MCU)" "Jack / Klinke (Pi)" "HDMI (Pi)"
+    [ "${R2_CHECK}" = "1" ] && return 0
+    [ "${R2_VALUE}" = "1" ] && return 0
+    r2_hw_read
+    case "${R2_VALUE}" in
+        2) R2_HW[audio_source]=beep ;;
+        3) R2_HW[audio_source]=klinke ;;
+        4) R2_HW[audio_source]=hdmi ;;
+        *) return 1 ;;
+    esac
+    r2_hw_write
+    r2_ensure_include
+    echo "[i] audio profile saved - applied at next Klipper start (LCD: System > Audio)"
+}
+
 # R2.14: read-only general hardware survey - reports what hardware THIS printer
 # actually has (probe, LEDs/led_enabled, sound, filament runout, live retraction,
 # gantry motors, input shaper, LCD) without consuming stdin or touching files.

@@ -1,14 +1,14 @@
 {
  "generator": "menu_json_export.py (.136j R211)",
  "source": "lcd_menues.cfg",
- "sections": 2421,
+ "sections": 2425,
  "counts": {
-  "list": 335,
-  "command": 1466,
+  "list": 336,
+  "command": 1468,
   "vsdlist": 1,
-  "input": 619
+  "input": 620
  },
- "sha256": "48cbab96351f9ce0",
+ "sha256": "11f8d1795833636b",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -1409,6 +1409,7 @@
         "id": "__main __live __temp __fclamp",
         "type": "command",
         "name": "Clamp: {('ON ' ~ printer['save_variables'].variables.ov_fan_min|default(0)|round(0)|int ~ '-' ~ printer['save_variables'].variables.ov_fan_max|default(100)|round(0)|int ~ '%') if printer['save_variables'].variables.ov_fan_clamp_on|default(False) else 'off'}",
+        "enable": "{False}",
         "gcode": [
          "SET_FAN_CLAMP ON={1 if not printer['save_variables'].variables.ov_fan_clamp_on|default(False) else 0}"
         ],
@@ -1418,6 +1419,7 @@
         "id": "__main __live __temp __fmin",
         "type": "input",
         "name": "FMin: {'%3d' % menu.input}%",
+        "enable": "{False}",
         "input": "{printer['save_variables'].variables.ov_fan_min|default(10)}",
         "input_min": "0",
         "input_max": "100",
@@ -1431,6 +1433,7 @@
         "id": "__main __live __temp __fmax",
         "type": "input",
         "name": "FMax: {'%3d' % menu.input}%",
+        "enable": "{False}",
         "input": "{printer['save_variables'].variables.ov_fan_max|default(90)}",
         "input_min": "0",
         "input_max": "100",
@@ -1444,6 +1447,7 @@
         "id": "__main __live __temp __fbr",
         "type": "input",
         "name": "FBr: {'%3d' % menu.input}% 0=off",
+        "enable": "{False}",
         "input": "{printer['save_variables'].variables.ov_fan_bridge|default(0)}",
         "input_min": "0",
         "input_max": "100",
@@ -1457,6 +1461,7 @@
         "id": "__main __live __temp __fhold",
         "type": "input",
         "name": "Hold: {'%3d' % menu.input}%",
+        "enable": "{False}",
         "input": "{printer['gcode_macro _STATE'].f_fan_hold|default(0)}",
         "input_min": "0",
         "input_max": "100",
@@ -1485,7 +1490,7 @@
         "name": "HARD off (file rules)",
         "gcode": [
          "SET_FAN_LIVE ON=0",
-         "RESPOND MSG=\"Fan HARD off - the file rules again (hold > scale > clamp)\""
+         "RESPOND MSG=\"Fan HARD off - the file rules again (SCALE)\""
         ],
         "children": []
        }
@@ -3195,6 +3200,19 @@
         "type": "list",
         "name": "Velocity",
         "children": [
+         {
+          "id": "__main __live __lmo __vel __spd",
+          "type": "input",
+          "name": "Speed: {'%3d' % menu.input} %",
+          "input": "{printer['gcode_macro _STATE'].g_speed_clean|default(100)}",
+          "input_min": "10",
+          "input_max": "400",
+          "input_step": "5",
+          "gcode": [
+           "SET_GLOBAL_SPEED PERCENT={menu.input|round|int}"
+          ],
+          "children": []
+         },
          {
           "id": "__main __live __lmo __vel __mv",
           "type": "input",
@@ -5321,7 +5339,7 @@
           "id": "__main __preprint __mods __rng __from",
           "type": "input",
           "name": "From: {'%3d' % menu.input}",
-          "input": "{[printer['save_variables'].variables.range_start|default(2)|int, printer['gcode_macro _STATE'].total_layers|default(0)|int - 1] | min} if printer['gcode_macro _STATE'].total_layers|default(0)|int > 3 else printer['save_variables'].variables.range_start|default(2)}",
+          "input": "{[printer['save_variables'].variables.range_start|default(2)|int, printer['gcode_macro _STATE'].total_layers|default(0)|int - 1] | min if printer['gcode_macro _STATE'].total_layers|default(0)|int > 3 else printer['save_variables'].variables.range_start|default(2)}",
           "input_min": "1",
           "input_max": "{printer['gcode_macro _STATE'].total_layers|default(0)|int - 1 if printer['gcode_macro _STATE'].total_layers|default(0)|int > 3 else 999}",
           "input_step": "1",
@@ -5334,7 +5352,7 @@
           "id": "__main __preprint __mods __rng __to",
           "type": "input",
           "name": "To: {'%3d' % menu.input}",
-          "input": "{[printer['save_variables'].variables.range_end|default(10)|int, printer['gcode_macro _STATE'].total_layers|default(0)|int] | min} if printer['gcode_macro _STATE'].total_layers|default(0)|int > 3 else printer['save_variables'].variables.range_end|default(10)}",
+          "input": "{[printer['save_variables'].variables.range_end|default(10)|int, printer['gcode_macro _STATE'].total_layers|default(0)|int] | min if printer['gcode_macro _STATE'].total_layers|default(0)|int > 3 else printer['save_variables'].variables.range_end|default(10)}",
           "input_min": "2",
           "input_max": "{printer['gcode_macro _STATE'].total_layers|default(0)|int if printer['gcode_macro _STATE'].total_layers|default(0)|int > 3 else 999}",
           "input_step": "1",
@@ -20256,17 +20274,6 @@
              "LABEL_FIT_CALC"
             ],
             "children": []
-           },
-           {
-            "id": "__main __gen __labels __set __fnt __px",
-            "type": "command",
-            "name": "PIXEL{ '*' if printer['save_variables'].variables.label_font|default('SMOOTH') == 'PIXEL' else '' }",
-            "gcode": [
-             "SAVE_VARIABLE VARIABLE=label_font VALUE=\"\\\"PIXEL\\\"\"",
-             "RESPOND MSG=\"Font PIXEL (Press Start 2P): blocky arcade pixels, clean strokes\"",
-             "LABEL_FIT_CALC"
-            ],
-            "children": []
            }
           ]
          },
@@ -25907,6 +25914,15 @@
       "children": []
      },
      {
+      "id": "__main __system __rec",
+      "type": "command",
+      "name": "MCU Recovery: {('ON' if printer['save_variables'].variables.recovery_mode|default('on')|string|lower != 'off' else 'OFF')}",
+      "gcode": [
+       "TOGGLE_RECOVERY"
+      ],
+      "children": []
+     },
+     {
       "id": "__main __system __diag",
       "type": "list",
       "name": "Diagnostics",
@@ -26018,14 +26034,37 @@
      },
      {
       "id": "__main __system __audiosrc",
-      "type": "command",
+      "type": "list",
       "name": "Audio: {printer['save_variables'].variables.audio_source|default('beep')}",
-      "gcode": [
-       "{% set cur = printer['save_variables'].variables.audio_source|default('beep')|string|lower %}",
-       "{% set nxt = 'klinke' if cur == 'beep' else ('hdmi' if cur == 'klinke' else 'beep') %}",
-       "SET_AUDIO_SOURCE SRC={nxt}"
-      ],
-      "children": []
+      "children": [
+       {
+        "id": "__main __system __audiosrc __beep",
+        "type": "command",
+        "name": "Beeper (MCU)",
+        "gcode": [
+         "SET_AUDIO_SOURCE SOURCE=beep"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __system __audiosrc __klinke",
+        "type": "command",
+        "name": "Jack (Pi)",
+        "gcode": [
+         "SET_AUDIO_SOURCE SOURCE=klinke"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __system __audiosrc __hdmi",
+        "type": "command",
+        "name": "HDMI (Pi)",
+        "gcode": [
+         "SET_AUDIO_SOURCE SOURCE=hdmi"
+        ],
+        "children": []
+       }
+      ]
      },
      {
       "id": "__main __system __cleannoz",

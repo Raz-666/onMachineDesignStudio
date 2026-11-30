@@ -1,0 +1,96 @@
+## config-final
+Files checked: 20
+_STATE variables declared: 317
+SAVE_VARIABLE keys seen: 474
+
+No errors found.
+
+## menu-final
+[ok] menu export in sync (sha 7061a4921080)
+
+## r165-final
+==== R165 DOC CHECK: 49 macro tokens, 182 lcd paths, 261 menu parents, 10 ch.18 samples ====
+==== R165 DOC CHECK: clean - documentation matches reality ====
+
+## r265-final
+   gelistet, aber nicht im Code: —
+   im Code, nicht gelistet: 0 öffentliche (— …)
+B  Zahlen: {'index_entries_behauptet': 407, 'behauptet_public': 272, 'behauptet_intern': 107, 'led_effects_code': 0, 'led_states_code': 0, 'code_publik': 272, 'code_intern': 107, 'code_hooks': 28}
+C  Menüpfade: 154 Paare geprüft, 0 nicht auflösbar
+D  Variablen: 1 geprüft, 0 fehlen im Code
+E  Befehle: 27 Code-Blöcke, 0 unbekannte Befehle
+
+keine Abweichung gefunden
+
+## release31
+test_retired_fan_rows_have_boolean_enable_values (__main__.Release31Regressions.test_retired_fan_rows_have_boolean_enable_values) ... ok
+test_stencil_all_plates_finalized_before_ready (__main__.Release31Regressions.test_stencil_all_plates_finalized_before_ready) ... ok
+test_toolchain_metadata_precedes_ready_and_selection (__main__.Release31Regressions.test_toolchain_metadata_precedes_ready_and_selection) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 3.467s
+
+OK
+
+## release30-rerun
+test_audio_wizard_eof_and_check_mode_do_not_write (__main__.ReleaseRegressions.test_audio_wizard_eof_and_check_mode_do_not_write) ... ok
+test_range_fields_render_as_numeric_and_clamp (__main__.ReleaseRegressions.test_range_fields_render_as_numeric_and_clamp) ... ok
+test_websocket_protocol_and_http_fallback (__main__.ReleaseRegressions.test_websocket_protocol_and_http_fallback) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.867s
+
+OK
+
+## golden31
+[meta] V07_vasem83_L1-8.gcode: thumbnail + time + filament added
+[meta] V08_vasem83_L25-30.gcode: thumbnail + time + filament added
+[meta] V09_vasem82exc_L3-9.gcode: thumbnail + time + filament added
+[meta] V10_vasem82g92_L3-9.gcode: thumbnail + time + filament added
+[meta] V11_vasenonl_L4-10.gcode: thumbnail + time + filament added
+[meta] V12_vasem83_L2-3.gcode: thumbnail + time + filament added
+[meta] V13_vasem83_L2-30.gcode: thumbnail + time + filament added
+R81 golden check: 23/23 cases byte-identical to the frozen reference
+
+## systemtest-final
+PASS  guard litho flat bad colmode raises
+PASS  wiring: every nonce channel is read by the watcher
+PASS  wiring: every console macro is reachable from the LCD
+PASS  wiring: module sentinels (18 cfg) + _CHECK_INSTALL lists them
+PASS  wiring: config validator clean
+
+======================================================================
+SYSTEMTEST: 214 checks, 26 files, 0 FAIL
+
+## r142_field_coverage-rerun
+ok   R210 page: M117 notification history + console (gcode_store) + input items with value field
+ok   R211 component: speaks the REAL moonraker Server API (lookup_component, not the klipper-style lookup_object that raised AttributeError on every /live poll in the .136i field log)
+ok   R210 component: klippy-state precheck + per-object retry + pruning (settings/profiles keys, exclude_object names, fat variables)
+ok   klippylog export reads ONLY the file tail (6 MB cap) - the .142 field log: the download button read the WHOLE klippy.log into RAM, on a swap-heavy Pi a memory bomb that froze the host and took the printer down (MCU missed scheduling during homing)
+ok   crash snapshot export reads the LAST 3 MB (the shutdown evidence lives at the END of klippy.log) - the .142 field log: both downloaded snapshots were byte-IDENTICAL because the cap kept the first 3 MB of history
+ok   watcher refills the _SDM mirror after a klippy restart - the .142a field log 21:51: after the auto-recovery FIRMWARE_RESTART the LCD browser showed (0 entries in /) forever: the RAM mirror died with klippy while the daemon's push caches still said 'already pushed'
+
+R142 FIELD COVERAGE: 142 checks, 0 FAIL
+
+## r142_spell_lint-final
+R142 SPELL LINT: 1968 user-facing strings, 0 suspects (dictionary)
+
+## r216_shape_check-rerun
+PASS vase: body is ONE continuous rising extrusion (spiral)
+PASS vase: floor is solid (SURFACE-BOTTOM present), clean travels
+PASS vase spiral E is PER MOVE (R287): uniform mm-of-filament per mm of wall, no accumulator growth
+PASS vase works for the triangle too
+PASS wall thickness 1.9mm @ 0.65 line = 3 loops (overrides the count)
+PASS every output carries PRINT_START + EXCLUDE_OBJECT + _FILE_INFO TYPES
+
+RESULT: PASS - 18 checks, geometry generator fully pinned
+
+## r91_simulate-rerun
+=== 9. big file performance (Pi-class budget) ===
+PASS  big 48000 outer pts: all but the first scattered, 400 layers, 2.3 MB in 1.2s  [gen=0.1s tex=1.2s]
+PASS  streaming: peak RSS < 80 MB although the file is 2 MB  [peak=39 MB]
+=== 10. output safety net ===
+PASS  header documents the run (mode + source)  [; R175 seamless: 44 ridges around (effective 10.0mm) x 1 rep]
+PASS  every G1 keeps its F value (speeds untouched)
+
+ALL R91 SIMULATIONS PASSED

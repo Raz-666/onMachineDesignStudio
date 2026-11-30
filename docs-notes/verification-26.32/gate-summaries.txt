@@ -1,0 +1,53 @@
+## config32
+Files checked: 20
+_STATE variables declared: 317
+SAVE_VARIABLE keys seen: 474
+
+No errors found.
+
+## menu32
+[ok] menu export in sync (sha 7061a4921080)
+
+## release32
+test_retired_fan_rows_have_boolean_enable_values (__main__.Release31Regressions.test_retired_fan_rows_have_boolean_enable_values) ... ok
+test_stencil_all_plates_finalized_before_ready (__main__.Release31Regressions.test_stencil_all_plates_finalized_before_ready) ... ok
+test_toolchain_metadata_precedes_ready_and_selection (__main__.Release31Regressions.test_toolchain_metadata_precedes_ready_and_selection) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 1.704s
+
+OK
+
+## release30-on32
+test_audio_wizard_eof_and_check_mode_do_not_write (__main__.ReleaseRegressions.test_audio_wizard_eof_and_check_mode_do_not_write) ... ok
+test_range_fields_render_as_numeric_and_clamp (__main__.ReleaseRegressions.test_range_fields_render_as_numeric_and_clamp) ... ok
+test_websocket_protocol_and_http_fallback (__main__.ReleaseRegressions.test_websocket_protocol_and_http_fallback) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.270s
+
+OK
+
+## r165-32
+==== R165 DOC CHECK: 49 macro tokens, 182 lcd paths, 261 menu parents, 10 ch.18 samples ====
+==== R165 DOC CHECK: clean - documentation matches reality ====
+
+## r265-32
+   gelistet, aber nicht im Code: —
+   im Code, nicht gelistet: 0 öffentliche (— …)
+B  Zahlen: {'index_entries_behauptet': 407, 'behauptet_public': 272, 'behauptet_intern': 107, 'led_effects_code': 0, 'led_states_code': 0, 'code_publik': 272, 'code_intern': 107, 'code_hooks': 28}
+C  Menüpfade: 154 Paare geprüft, 0 nicht auflösbar
+D  Variablen: 1 geprüft, 0 fehlen im Code
+E  Befehle: 27 Code-Blöcke, 0 unbekannte Befehle
+
+keine Abweichung gefunden
+
+## golden32
+[meta] V07_vasem83_L1-8.gcode: thumbnail + time + filament added
+[meta] V08_vasem83_L25-30.gcode: thumbnail + time + filament added
+[meta] V09_vasem82exc_L3-9.gcode: thumbnail + time + filament added
+[meta] V10_vasem82g92_L3-9.gcode: thumbnail + time + filament added
+[meta] V11_vasenonl_L4-10.gcode: thumbnail + time + filament added
+[meta] V12_vasem83_L2-3.gcode: thumbnail + time + filament added
+[meta] V13_vasem83_L2-30.gcode: thumbnail + time + filament added
+R81 golden check: 23/23 cases byte-identical to the frozen reference

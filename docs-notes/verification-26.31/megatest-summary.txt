@@ -1,0 +1,8 @@
+   hc range from layer 1                                       1 file(s)   0.3s
+   hc litho source                                             1 file(s)   1.4s
+   hc litho 2-band FLAT on litho                               1 file(s)   4.3s
+   hc texture FUZZY on frame                                   1 file(s)   2.7s
+   .86 invariants: every swept file carries the v5 tag + a sane retract verdict
+
+======================================================================
+MEGATEST: 224 runs, 237 files checked, 0 FAIL

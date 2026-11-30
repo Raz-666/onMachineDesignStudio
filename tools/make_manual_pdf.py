@@ -511,7 +511,7 @@ def d_font_specimen():
     _sp = _ilu.spec_from_file_location('r2p_fonts', _p)
     _m = _ilu.module_from_spec(_sp); _sp.loader.exec_module(_m)
     d = Drawing(480, 320)
-    d.add(String(240, 311, 'The nine label fonts — same cap height, real glyph data from the generator', fontName='DVSB', fontSize=9.5, textAnchor='middle', fillColor=BLUE))
+    d.add(String(240, 311, 'The eight label fonts — same cap height, real glyph data from the generator', fontName='DVSB', fontSize=9.5, textAnchor='middle', fillColor=BLUE))
     rows = [('SMOOTH', 'proportional, handwriting-like — the all-rounder'),
             ('MONO', 'even letter widths — technical, numbers'),
             ('COND', 'Oswald: condensed + tall x-height — the small-text workhorse'),
@@ -519,8 +519,7 @@ def d_font_specimen():
             ('CAPS', 'Bebas: everything prints as capitals — key fobs'),
             ('SCRIPT', 'Dancing Script: flowing handwriting with swashes'),
             ('HAND', 'Caveat: casual marker handwriting'),
-            ('PLATE', 'D-DIN: clean technical plate lettering'),
-            ('PIXEL', 'Press Start 2P: 8-bit pixel blocks')]
+            ('PLATE', 'D-DIN: clean technical plate lettering')]
     y = 280
     for fname, desc in rows:
         lines, xe = _font_lines(_m, 'Garage 0815', fname, 96, y, 15.5)
@@ -1203,7 +1202,7 @@ E+= [Spacer(1,10*mm),Paragraph('R2-D2 Macro System',S['title']),Spacer(1,2*mm),
      Spacer(1,6*mm),CENT(d_robot()),Spacer(1,6*mm),
      Paragraph('The USER HANDBOOK: from file to print in one read — every file type (by layer / by object / vase /<br/>'
                'legacy / movement data), the start dialog, pre-print settings, live tuning, pauses, object skip ·<br/>'
-               'the generators: RANGE (partial prints), LABELS (nine fonts, auto-grow), PLOTTER (images, text) ·<br/>'
+               'the generators: RANGE (partial prints), LABELS (eight fonts, auto-grow), PLOTTER (images, text) ·<br/>'
                'the calibration ladder in the right order · maintenance &amp; care · full reference: menus,<br/>'
                '140+ macros, overrides, sounds, troubleshooting, cheat sheet · appendices: installation,<br/>'
                'power &amp; electrics, first start',
@@ -1582,7 +1581,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "Printing by layer: all bases in color 1, M600 pause, RESUME purges into the purge tower (15 mm clear, on the "
     "side the probe does not sweep), text on top. Every label is an exclude object. Between glyphs the head "
     "retracts — discrete letters, no ghost lines; the stroke never exceeds 1/5 of the cap height (anti-merge)."),
-  CENT(d_font_specimen()),CAP("The nine fonts at the same cap height — COND, NARROW and CAPS are the small-text specialists (narrow glyphs, tall x-height)"),
+  CENT(d_font_specimen()),CAP("The eight fonts at the same cap height — COND, NARROW and CAPS are the small-text specialists (narrow glyphs, tall x-height)"),
   CENT(d_label_anatomy()),CAP("Hole positions, the ~94 percent auto-fit with safe margins — and the grown fallback: text is NEVER shortened"),
   TBL(['Setting','Values','Meaning'],[
    ['W x H','default 50 x 15 mm','the plate — keychain tags up to near-bed signs (220 x 220)'],
@@ -1821,7 +1820,7 @@ chapter('5.9','Texture: fuzzy skin & shaped bumps (any g-code file)',
   P("The only generator that does not create a part - it rewrites the OUTER WALL of a file you "
     "already have. FUZZY scatters every outer-wall vertex (seeded - same file + same settings = same "
     "result): matte, grippy, the classic fuzzy skin. BUMPS follows a pattern from the LIBRARY: "
-    "55 patterns on 7 pages, 8 slots each (a * marks the active one) - Ridges, Waves, "
+    "113 patterns on 15 pages, 8 slots each (a * marks the active one) - Ridges, Waves, "
     "Grid, Hatch, Checker, Hex, Honeycomb, Basket, Rope, Planks, Bricks, Sandstone, "
     "Concrete, Clay, Crepe, Fabric, Plush, Hilbert, Scratch, Glitch, Knit, Fluted, "
     "Bark, Scales, Facets, Macrame, Stonewall, Rubble, Tiles, Parquet, Laminate, "
@@ -1992,7 +1991,7 @@ chapter('6','During the print: tuning, pauses, objects',
        'Z-Hop:   SET_Z_HOP ENABLE=1|0 HEIGHT=0.1..3 (lifts over every firmware retract)\n'
        'FeatPA:  SET_FEAT_PA FEATURE=<code> PA=0..0.3 — PA for ONE feature, global returns after\n'
        'Shaper:  SET_FEAT_SHAPER_OFF FEATURE=<code> STATE=1|0 — shaper off while that feature prints\n'
-       'FanClmp: SET_FAN_CLAMP ON= MIN= MAX= BRIDGE= — every M106 runs inside the curve\n'
+       'Fan: SCALE multiplies the file; HARD forces a fixed output; clamp/bridge boost retired\n'
        'UnretX:  SET_UNRETRACT_EXTRA EXTRA=-1..3 — seals the dot after a travel (0 = off)'),
   P("<b>Where does a value come from?</b> PARAM_SOURCES (Live Tuning > Sources) prints the provenance of every "
     "parameter: file, your pre-print override, or LIVE in Klipper now. FeatSpd/FeatOn/FeatAcc edit the feature "
@@ -2258,7 +2257,7 @@ chapter('14','LCD menu reference',
   P("The post-processor is the one part that rewrites your G-code, so it is never rebuilt while you "
     "print. <b>tools/r2_postproc.py</b> is the stable engine you have been printing with and stays the "
     "file the service starts. <b>tools/r2_postproc_next.py</b> is a byte-for-byte copy of it where new "
-    "work happens from now on. LCD: <b>System &gt; PP engine</b> - one press flips between stable and "
+    "work happens from now on. The engine is unified; compatibility switches do not select different engines. "
     "EXPERIMENTAL, the row shows what is really running, no restart and no sudo. The stable file reads "
     "the switch from the variables file and hands over; a missing or broken copy keeps the stable engine "
     "running, a failed handover is braked for 15 minutes, and the diagnostics always run on the stable "
@@ -2403,7 +2402,7 @@ chapter('19','System: Klipper &amp; Pi',
   *B('<b>The wizards.</b> bash klipper-e3-r2d2/setup.sh asks every hardware value in English — each entry validated '
      'AND confirmed a second time (mistakes correctable before takeover), summary + final confirmation before the '
      'profile is written. The hardware wizard: section name · pin (SKR mini E3: PA8, '
-     'EBB42 CAN: EBB:PD3) · chain length · COLOR ORDER (.84: the byte order of the chip - GRB = WS2812 Neopixel, '
+     'EBB42 CAN: EBB:PD3) · legacy electrical reference only; R2 LED control is removed · COLOR ORDER (.84: the byte order of the chip - GRB = WS2812 Neopixel, '
      'RGB = WS2811 12V, BGR = APA102 dotstar, RGBW = SK6812-with-white; asked with a plain-English explanation + '
      'validation, for the main chain AND the EBB nozzle chain; a wrong order swaps colors, it breaks nothing) · '
      'status/bed/nozzle areas · EBB split chain · bed brightness. '
@@ -2630,103 +2629,19 @@ chapter('24','Cheat sheet: LCD paths &amp; Mainsail commands',
   Spacer(1,12*mm),Paragraph('Built and tested for one purpose: printing happily — with R2-D2 keeping watch. Have fun!',S['end']),
   Spacer(1,4*mm),Paragraph('R2-D2 Macro System · %s' % _R2VER,S['cap']))
 
-import json as _json
-_MIDX=_json.loads(r'''[["Sounds \u2014 02_sounds.cfg", [["M300", "P=100, S=1000", "single beep \u2014 wrapper; the real beep lives on as M99300"], ["PLAY_SOUND", "NAME='r2_click'", "play a tune by name (ch. 16)"], ["TOGGLE_SOUNDS", "\u2014", "sounds on/off (persisted: sound_on)"], ["TEST_SOUNDS", "\u2014", "play all 20 tunes in sequence"]]], [["Notifications \u2014 04_notify.cfg", [["NOTIFY", "TEXT, LEVEL='info', SOUND", "notification helper: text + sound in one call"], ["SHOW_STATUS", "\u2014", "full status: mode, material, overrides, live values"]]], ["Materials \u2014 05_materials.cfg", [["SET_MATERIAL", "MATERIAL=&lt;current>, APPLY_PRESET=1", "select material; APPLY_PRESET=1 also loads its preset"], ["SAVE_MATERIAL_TEMPS", "MATERIAL=&lt;current>", "save current values as this material's preset"], ["SHOW_MATERIAL", "\u2014", "show the current material + its stored preset"]]], ["Temperatures & marks \u2014 06_temp_controls.cfg", [["M104", "S=-1, T", "hotend temp \u2014 interceptor, redirects by layer (real: M99104)"], ["M109", "S=-1, T", "like M104, but waits"], ["M140", "S=-1", "bed temp \u2014 interceptor (real: M99140)"], ["M190", "S=-1", "like M140, but waits"], ["M106", "S=255", "part fan \u2014 scaling + from-layer-2 rule"], ["M204", "P, S, T", "acceleration \u2014 interceptor (M99204): feature accel , else global overwrite ON \u2192 your accel, else file 1:1"], ["LAYER_MARK", "\u2014", "layer marker (inserted by the post-processor)"], ["M220", "S=100", "speed \u2014 interceptor (M99220): L1 cap + stores the clean global % as g_speed_clean "], ["PAUSE_NEXT_LAYER", "REASON='next layer'", "one-shot pause at the next layer boundary"], ["PAUSE_AT_LAYER", "LAYER=0", "one-shot pause at layer n (n greater than 1)"], ["SET_LIVE_HOTEND_TEMP", "T=-1", "change the hotend target live"], ["SET_LIVE_BED_TEMP", "T=-1", "change the bed target live"]]], ["Start dialog & overrides \u2014 07_start_confirm.cfg", [["PRINT_AS_SLICED", "\u2014", "start dialog: answer AS SLICED"], ["PRINT_WITH_OVERRIDES", "\u2014", "alias for AS LEGACY since then (merged mode)"], ["PRINT_AS_LEGACY", "\u2014", "start dialog: AS LEGACY"], ["CANCEL_PENDING_PRINT", "\u2014", "start dialog: cancel (nothing is hot yet)"], ["SET_OVERRIDE_VALUE", "NAME, VALUE", "set one override + switch it ON; feat_on=0 resets the values to the file original "], ["TOGGLE_OVERRIDE", "NAME=''", "flip one override switch"], ["CLEAR_OVERRIDES", "\u2014", "all switches OFF (values stay stored)"], ["TOGGLE_START_CONFIRMATION", "\u2014", "start dialog on/off (persisted: start_confirm)"]]], ["Print start & end \u2014 08_print_start_stop.cfg", [["PRINT_START", "BED, HOTEND_FIRST, HOTEND_AFTER, BED_AFTER, MATERIAL='PLA', LAYER_HEIGHT=0.2, TOTAL_LAYERS=0, OUTER_WALL_SPEED=0, SUPPORT_SPEED=0, IRONING_SPEED=0", "start choreography \u2014 called by the sliced file"], ["START_PRINT", "\u2014", "old macro name: marked = no-op / legacy = real legacy start (dialog or auto-prep,)"], ["PRINT_END", "\u2014", "end choreography: heaters/fans, stats, sound, then _PRINT_CLEANUP"], ["M23", "filename", "the stock SD list file tap (real: M9923): selects the file AND opens the start dialog — a folder link picked there prints like a browser pick"]]], ["Pause & filament \u2014 09_pause_filament.cfg", [["PAUSE", "REASON='User'", "pause + park (mode-aware)"], ["QUICK_PAUSE", "\u2014", "alias for PAUSE"], ["RESUME", "\u2014", "the full resume sequence (ch. 6)"], ["CANCEL_PRINT", "\u2014", "1st press arms (expires 60 s, also while paused), 2nd press cancels + cleanup"], ["M600", "\u2014", "filament change (park, unload, wait for load)"], ["CHANGE_FILAMENT", "\u2014", "M600 for humans \u2014 works from idle too (heats)"], ["CHANGE_FILAMENT_RESUME", "\u2014", "internal continuation after the load"], ["PURGE_MORE", "\u2014", "purge 15 mm more (after change/resume)"], ["M0", "\u2014", "slicer pause \u2014 mapped to PAUSE"], ["M1", "\u2014", "slicer pause \u2014 mapped to PAUSE"], ["_PRINT_CLEANUP", "\u2014", "resets ALL per-print state (PRINT_END/CANCEL/watcher - settings + mesh stay)"]]], ["Live tuning \u2014 10_live_tuning.cfg", [["APPLY_TYPE", "TYPE=''", "feature switch : sets current_type + applies THIS feature\u2019s overrides (speed % × clean global, absolute accel, ironing flow)"], ["SET_OUTER_WALL_SPEED + 11 more per-feature macros", "\u2014", "per-feature setters : forward to feat_spd/feat_acc + ON \u2014 % on top of the CLEAN global"], ["SET_GLOBAL_SPEED", "PERCENT=100", "global speed % (M220 style, never capped); the running feature stays on top — re-applied immediately"], ["SET_GLOBAL_ACCEL", "ACCEL=4000", "global acceleration, mm/s\u00b2; a feature with its own accel keeps it"],
-    ["SET_GLOBAL_ACCEL_PERCENT", "PERCENT=100", "scales ALL per-feature accel limits by % (10-300) in the same ratio - the global accel stays absolute"], ["SET_LIVE_VELOCITY", "VELOCITY=300", "max velocity, live"], ["SET_LIVE_MINIMUM_CRUISE_RATIO", "VALUE=0.5", "minimum cruise ratio, live"], ["SET_LIVE_SQUARE_CORNER", "VALUE=5", "square corner velocity, live"], ["SET_FLOW_RATE", "PERCENT=100", "global flow % (M221)"], ["SET_LIVE_PRESSURE_ADVANCE", "VALUE=0.045", "pressure advance, live"], ["SET_LIVE_PA_SMOOTH", "TIME=0", "PA smooth time, live"], ["SET_LIVE_RETRACTION", "LENGTH, SPEED, UNRETRACT_SPEED, EXTRA", "live retraction \u2014 one parameter, the others stay"], ["SET_RETRACTION", "RETRACT_LENGTH=0, RETRACT_SPEED=35, UNRETRACT_SPEED", "firmware retraction \u2014 interceptor, override-aware"], ["SET_PRESSURE_ADVANCE", "ADVANCE, SMOOTH_TIME", "interceptor \u2014 with the PA override ON your value wins"], ["SET_FAN_SCALE", "PERCENT=100", "fan scaling % (25-150 x the file value)"], ["SET_FAN_LIVE", "PERCENT=, ON=1", "your ABSOLUTE fan % - beats hold, scale, clamp and the layer-1 rule; ON=0 hands control back to the file chain"], ["SET_FAN_CLAMP", "ON=-1, MIN=-1, MAX=-1, BRIDGE=-1", "fan curve clamp: every M106 between MIN/MAX %, BRIDGE lifts on bridges (0=off)"], ["SET_FEAT_PA", "FEATURE, PA=-1", "pressure advance for ONE feature, 0=off - global PA returns after"], ["SET_FEAT_SHAPER_OFF", "FEATURE, STATE=-1", "input shaper OFF while one feature prints - freqs restored, safety net at end/cancel"], ["SET_UNRETRACT_EXTRA", "EXTRA=-1", "every unretract adds EXTRA mm - seals the dot after a travel"], ["SET_IRONING_FLOW", "PERCENT=100", "ironing-only flow override \u2014 separate from the global flow"], ["PARAM_SOURCES", "\u2014", "value provenance : file | your override | LIVE now, for every parameter \u2014 LCD: Live > Sources"], ["TOGGLE_FIRST_LAYER_RULES", "\u2014", "first-layer rules (L1/L2 temps + fan off) also in AS SLICED on/off "], ["SET_IRONING_TEMP", "T=0", "compat stub \u2014 use the temp overrides"], ["BABYSTEP_UP", "\u2014", "Z +0.04 mm live (SET_GCODE_OFFSET MOVE=1)"], ["BABYSTEP_DOWN", "\u2014", "Z --0.04 mm live"], ["BABYSTEP_UP_FINE", "\u2014", "Z +0.12 mm \u2014 quick rescue step"], ["BABYSTEP_DOWN_FINE", "\u2014", "Z --0.12 mm \u2014 quick rescue step"]]], ["Gantry \u2014 11_gantry_sync.cfg", [["SYNC_GANTRY", "FORCE=0, QUIET=0", "mechanical Z gantry sync (needs [force_move])"], ["TOGGLE_GANTRY_SYNC_BOOT", "\u2014", "sync at every boot on/off"], ["TOGGLE_GANTRY_SYNC_PRINT", "\u2014", "sync at every print start on/off"]]], ["Maintenance & calibration \u2014 12_maintenance.cfg", [["TUNE_PID", "HEATER='extruder', TARGET=210, FAN=-1, AUTOSAVE=1", "PID tune; FAN=% runs with the fan on (like printing)"], ["CALIBRATE_MESH", "\u2014", "full bed mesh now (at bed temperature)"], ["SET_MESH_TRAVEL", "SPEED=120", "cap the mesh travel speed, 0 = off "], ["HOST_CHECK", "\u2014", "Pi health report: throttle, temp, load, RAM/swap, top processes, swap residents + services "], ["LOAD_BED_MESH", "PROFILE=''", "load a mesh profile (menu list)"], ["DELETE_MESH", "PROFILE=''", "delete a profile (2x confirm)"], ["LEVEL_BED_SCREWS", "\u2014", "screw leveling with console report"], ["CALIBRATE_PROBE_OFFSET", "\u2014", "probe Z offset \u2014 paper method, TESTZ, SAVE_CONFIG"], ["CALIBRATE_EXTRUDER", "TEMP=210, MEASURED=0, STEP=''", "extruder steps: mark 120 mm, extrude 100, enter the rest"], ["TEST_RETRACTION", "\u2014", "retract/unretract pairs at temperature"], ["LOAD_FILAMENT", "LENGTH via load_length", "heat if cold + feed load_length mm (default 60, LCD 20-150;)"], ["UNLOAD_FILAMENT", "\u2014", "heat + reverse (unload_length, LCD 40-150)"], ["CALIBRATE_PA", "TEMP, BED, START, STEP, LINES, LEN, SLOW, FAST, ACCEL, LAYER, SPACING, WIDTH \u2014 all from menu/preset", "PA pattern print"], ["PA_RESULT", "SEG=0, VALUE=-1", "SEG=best line: PA computed + set live \u00b7 VALUE=... skips the math"], ["CALIBRATE_PA_SMOOTH", "START=0.02, STEP=0.01, LINES=19", "smooth-time pattern with YOUR PA fixed ; mesh + prime first; babystepping works"], ["PA_SMOOTH_RESULT", "SEG=n", "line n \u2192 smooth = start+(n-1)\u00b7step, set live + override ON"], ["COLD_PULL", "MATERIAL, CYCLES, HOT, PULL, RLEN, RSPD, BEEP, STEP=finish", "cold pull WIZARD : material presets, flush+mold, beep countdown, assisted pull, verify"], ["SET_COLD_PULL_MATERIAL", "MATERIAL=PLA|PETG|ABS|TPU", "cold pull preset temperatures"], ["CALIBRATE_SHAPER", "AXIS='BOTH', FREQ_START, FREQ_END, MAX_SMOOTHING, AUTOSAVE", "input shaper measurement (ADXL; ISHAPER.md)"], ["DUMP_RESONANCES", "AXIS='BOTH'", "export raw shaper data"], ["SAVE_MESH_AT_TEMP", "\u2014", "save the mesh as a bed-temp profile (e.g. r2_60C)"], ["MESH_BY_INDEX", "INDEX=-1", "load a mesh by menu index"], ["UNLOAD_MESH", "\u2014", "clear the mesh + level again next time"], ["SELF_TEST", "\u2014", "system self test \u2014 run before long prints"], ["FLOW_CAL", "MEASURE=&lt;menu>, TARGET", "wall measurement -> suggested flow %"], ["FLOW_CAL_APPLY", "\u2014", "apply the suggested flow (override ON, 50-150 % guard)"], ["TEMP_TOWER_START", "START=200, END=230, STEP=5, BAND=10", "temperature tower (marker + legacy files)"], ["TEMP_TOWER_STOP", "\u2014", "stop early (otherwise the last temperature holds)"], ["IRONING_CAL", "F1=10, F2=15, F3=20, S1=20, S2=30, S3=40, TEMP=200, BED=60, LAYER=0.2, LEN=40, WID=24, ACCEL=3000", "3-zone ironing test card"]]], ["System \u2014 13_system.cfg", [["SYS_FIRMWARE_RESTART", "CONFIRM=0", "Klipper restart (2x)"], ["SYS_HOST_RESTART", "CONFIRM=0", "host services restart (2x)"], ["SYS_SHUTDOWN", "CONFIRM=0", "heaters/fans off, then Pi shutdown (2x)"], ["HOST_RESTART_INFO", "\u2014", "explains what a host restart does"], ["EMERGENCY_STOP", "\u2014", "immediate full halt"],
-    ["FILE_CHECK", "RETAG=0, CONFIRM=0", "g-code inventory: tag version census (current/old/untouched/plotter) on console + LCD; RETAG=1 CONFIRM=1 upgrades old files (.r2bak backup, never while printing)"]]], ["KAMP \u2014 14_kamp.cfg", [["TOGGLE_KAMP_MESH", "\u2014", "KAMP adaptive mesh on/off"], ["TOGGLE_KAMP_PURGE", "\u2014", "KAMP purge on/off"], ["SET_KAMP_PURGE_TYPE", "TYPE='LINE'", "KAMP purge style: LINE or VORON"], ["TOGGLE_KAMP_SMART_PARK", "\u2014", "KAMP smart parking on/off"], ["KAMP_STATUS", "\u2014", "KAMP configuration report"]]], ["Objects \u2014 15_objects.cfg", [["SKIP_OBJECT", "NAME=''", "arm a skip for one object (2x confirm)"], ["SKIP_CURRENT_OBJECT", "\u2014", "skip the object currently printing (2x)"], ["SKIP_DISARM", "\u2014", "disarm a pending skip"], ["SHOW_OBJECTS", "\u2014", "list objects + skip state"]]]]''')
-# R63: extend the index programmatically (no JSON escaping games)
-for _g in _MIDX:
-    if _g[0].startswith('System'):
-        _g[1].insert(3, ["SYS_SAVE_CONFIG", "CONFIRM=0", "guarded SAVE_CONFIG : print guard + pending guard + dark-LCD warning (2x)"])
-        _g[1].insert(4, ["FORCE_END_PRINT", "CONFIRM=0", "emergency: ALWAYS ends the print cleanly, even from a wedged state "])
-_MIDX.append(["Labels — 16_labels.cfg ", [
-    ["GEN_LABELS", "TEXT, W, H, FONT, BASE_LAYERS, TEXT_LAYERS, LAYER_H, FIRST_H, IRONING, HOLE, HOLE_D, BRIM, GAP, COLOR2", 'console/Mainsail label job: TEXT="A|B" W=60 H=30 HOLE=LEFT - sets everything + creates the file'],
-    ["LABEL_GENERATE", "—", "create the file for the queued labels (watcher builds it)"],
-    ["LABEL_ADD", "—", "append the edited text to the queue (max 24)"],
-    ["LABEL_DEL_LAST", "—", "remove the last label from the queue"],
-    ["LABEL_CLEAR_ALL", "CONFIRM=0", "clear the whole queue (2x)"],
-    ["LABEL_SHOW_TEXT", "—", "show the edit buffer (LCD + console)"],
-    ["LABEL_DEL_CHAR", "—", "delete the character at the cursor position"],
-    ["LABEL_CLEAR_TEXT", "—", "clear the edit buffer"],
-    ["LABEL_INFO", "—", "queue + size + font + bed-fit info"]]])
-# R86.2: SET_LAYER_RANGE (08 group)
-for _g in _MIDX:
-    if _g[0].startswith('Print start & end'):
-        _g[1].append(["SET_LAYER_RANGE", "START, END, FLOOR, FLOOR_SHAPE (0/1), FLOOR_FILL (0/1), TOP, TOP_SHAPE, TOP_FILL, FLOOR_HOLE, TOP_HOLE, BRIM",
-                      "layer-range excerpt: raft + cap + centered floor/top holes (E14 15 / E27 28 mm presets, ch. 5.1)"])
-# R86: part generators in the index
-_MIDX.append(["Part generators — 17_generator.cfg", [
-    ["GEN_CABLE_TIES", "COUNT=6, LENGTH=120, WIDTH=8, LAYERS=3, VARIANT='CLASSIC', LAYER_H=0.2, BRIM=1",
-     "console/Mainsail cable-tie job: COUNT=6 LENGTH=120 VARIANT=LOOP - sets everything + creates the file (CLASSIC one-way pawl, LOOP adjustable bead loop)"],
-    ["STRINGART_APPLY", "PATTERN=0, DIAMETER=180, ANCHORS=300, LINES=1700, FILE=photo.png", "string art job: 0=SPIRAL, 1=PHOTO - the anchor ring prints first, the strands ride on top in six Z bands (ch. 5.14)"],
-    ["STRINGART_IMG", "—", "cycle the root image list (lithophane list) for the PHOTO pattern"],
-    ["SCALE_APPLY", "X=100, Y=100, FILE=", "scale the selected file 25-300% per axis - E recomputed per move, output in Scale/ (ch. 5.15)"],
-    ["CAKE_APPLY", "YAW=0, PITCH=0, ROLL=0, Z=5, PART=BOTH, REORIENT=1, FILE=", "cut into two standalone files in Cake/: upper is laid cut-face-down by default; lower keeps its original placement (ch. 5.16)"],
-    ["LITHO_CREATE", "INDEX=0",
-     "lithophane from image slot INDEX (0 = newest picture in Tools > Lithophane; big jobs run in a background thread)"],
-    ["LITHO_DEL_SLOT", "INDEX=0",
-     "delete image slot INDEX - 2-press logic: first call arms, the second deletes (plotter .gcode stays)"],
-    ["GEN_SEAL", "OD=40, ID=20, HEIGHT=1.2, PROFILE='FLAT', IRONING=0, LAYER_H=0.2",
-     "console/Mainsail gasket job: GEN_SEAL OD=30 ID=15 HEIGHT=2 PROFILE=NUT - groove + two sealing lips"],
-    ["CABLE_TIE_GENERATE", "—", "create the tie file from the stored settings (watcher builds it, beeps + selects)"],
-    ["CABLE_TIE_INFO", "—", "every tie setting in one listing + material tip"],
-    ["LITHO_INFO", "—", "lithophane settings + how many images are ready"],
-    ["SEAL_INFO", "—", "gasket settings + NUT/material tips"],
-    ["SEAL_GENERATE", "—", "create the seal file from the stored settings (bumps seal_nonce)"],
-    ["GEN_FRAME", "PRESET='', W=102, H=152, DEPTH=8, BORDER=12, CORNER=6, SHAPE='RECT', CLOSURE='BACK', HANG='TOP', STAND=0, IRONING=1, INFILL=60",
-     "console/Mainsail frame job: bed fit checked, kit fallback, guard errors beep + show on the LCD"],
-    ["FRAME_GENERATE", "—", "create the frame file from the stored settings (bumps frame_nonce)"],
-    ["FRAME_INFO", "—", "every frame setting in one listing + closure explanation"],
-    ["GEN_ANGLES", "COUNT=2, ANGLE=90, LEG_A=60, LEG_B=60, WIDTH=25, LAYERS=6, HOLES=2, HOLE_D=4, CS=1, STIFFENER=1, WALLS=2, INFILL=100, IRONING=0, FLAT=0, LAYER_H=0.2",
-     "console/Mainsail angle/flat job: CS=1 countersunk, FLAT=1 flat connector - holes auto-arrange and auto-clamp"],
-    ["ANGLE_GENERATE", "—", "create the plate file from the stored settings (watcher builds it)"],
-    ["ANGLE_INFO", "—", "every angle/flat setting + the auto-hole rules"],
-    ["TEXTURE_APPLY", "FILE='', MODE='OFF', THICK, DENSITY, PATTERN, SCALE, AMP, DIR='OUT'",
-     "fuzzy skin / shaped bumps for the SELECTED (or FILE) g-code - new Vnn_name_TX file in the background, never auto-started (ch. 5.9)"],
-    ["STENCIL_INFO", "—", "spray-stencil settings + image slot info (ch. 5.6)"],
-    ["STENCIL_CREATE", "INDEX=0, CONFIRM=0, OUT=", "2-4 tone-band spray stencils from image slot INDEX into Stencil/ (ch. 5.6)"],
-    ["TOOLCHAIN_INFO", "—", "show selected preset file + target file + chain overview (ch. 5.21)"],
-    ["TOOLCHAIN_APPLY", "PRESET='', FILE='', CONFIRM=0, OUT=", "run a .json tool chain in the background into Toolchain/ (ch. 5.21)"],
-    ["MOLD_INFO", "—", "show casting-mold settings + selected source file (ch. 5.22)"],
-    ["MOLD_CREATE", "PART='BOTH', PLANE='AUTO', SECTORS=0, HALF='AUTO', SURFACE='STANDARD', FILE='', OUT=",
-     "2/3/4-part negative casting mold around the selected G-code file into Molds/ (ch. 5.22)"],
-    ["MOLD_BLANK_INFO", "—", "show parametric blank-mold settings + relief seat summary (ch. 5.22)"],
-    ["MOLD_BLANK_CREATE", "SHAPE='MEDALLION', DIA, THICK, WIDTH, HEIGHT, CORNER, LENGTH, BARW, BARH, TAPER, POCKET_T, PART, PLANE, SURFACE, OUT=",
-     "parametric blank mold (MEDALLION/PLAQUE/BAR) + optional flush relief seat into Molds/ (ch. 5.22)"]]])
-# R131: building bricks / kits / figures + colorpic in the index
-_MIDX.append(["Building bricks & figures — 19_bricks.cfg", [
-    ["GEN_BRICKS", "CODES='B2x4:3|P2x2:2'",
-     "console/Mainsail brick job: sets the queue (code:count, | separated, max 120 parts) and creates V01_Bricks.gcode"],
-    ["BRICK_ADD", "CODE='B2x4', COUNT=2",
-     "add COUNT x CODE to the queue (same codes merge; unknown code or count outside 1-99 rejected)"],
-    ["BRICK_DEL_LAST", "—", "drop the last queue entry"],
-    ["BRICK_CLEAR", "CONFIRM=1", "empty the queue (2-press: first call arms)"],
-    ["BRICK_SHOW", "—", "list the queue"],
-    ["BRICK_INFO", "—", "settings + geometry summary"],
-    ["BRICK_CREATE", "OUT=QUEUE/PREVIEW", "build the file from the queue (bumps bricks_nonce; the watcher builds, beeps + selects)"],
-    ["GEN_BRICKKIT", "SRC='box.gcode', INDEX=0-4, DETAIL=AUTO/MICRO/SMALL/BIG, MODE=BY_LAYER/BY_OBJECT, COLORS=1-8",
-     "sliced file -> stylized kit (SRC=LAST or empty + INDEX pick the newest jobs; without params the saved menu values win)"],
-    ["GEN_FIGURES", "SCALE=25-300, COUNT=1-24",
-     "figures at % scale - 5 parts each, assembly without glue; only 100% mates with the system"]]])
-_MIDX.append(["Color picture — 18_colorpic.cfg", [
-    ["GEN_COLORPIC", "SRC='photo.png', WIDTH=25-230, BANDS=2-8, BANDH=0.4-3, COLORS='WHT,GRY,BLK', LAYER_H, IRONING=0/1, BRIM=0-8, SWAP=0/1, CONTRAST=0/1",
-     "console/Mainsail color picture: sets everything + creates (SWAP=0 prints every band without a filament change)"],
-    ["COLORPIC_CREATE", "INDEX=0-9, SRC='photo.png', OUT=",
-     "create from image slot INDEX / explicit SRC / the last picked lithophane image (bumps colorpic_nonce; the watcher builds, beeps + selects)"]]])
-# R64: resonance diagram + bridging + plotter text/status in the index
-for _g in _MIDX:
-    if _g[0].startswith('Maintenance'):
-        _g[1].insert(17, ["RESONANCE_DIAGRAM", "AXIS='BOTH', MODE='PRINT'", "CSV -> printed/plotted diagram: PSD + 5 shaper curves + the shaper table, winner boxed "])
-        _g[1].insert(18, ["SHAPER_RESULT", "AXIS, TYPE, FREQ", "shaper calculator: show the table / apply the picked shaper live + boot override "])
-        _g[1].insert(19, ["BRIDGE_TEST", "—", "build the bridging test file: long diagonal bridge + short one below on its own lower tower "])
-        _g[1].insert(20, ["PLOT_TEXT", "FILE='notes.txt'", "plotter: draw a text file from the gcodes folder, one auto-fitted page "])
-        _g[1].insert(21, ["PLOT_STATUS", "—", "plotter: SHOW_STATUS report on paper "])
-        _g[1].insert(22, ["SET_PLOT_SPEED", "PCT=100", "live while plotting: pen speed % (M220,)"])
-        _g[1].insert(23, ["SET_PLOT_PENZ", "DZ=0.05", "live: pen pressure fine tune = Z babystep "])
-        _g[1].insert(24, ["SET_PLOT_SHIFT", "X=, Y=", "live: shift the whole drawing X/Y "])
-        _g[1].insert(25, ["PLOT_TUNE_RESET", "—", "reset the plot start overrides (speed/Z/X/Y) to neutral "])
-        _g[1].insert(26, ["_PLOT_NAME_SET_CHAR", "POS, CH", "plot text file editor: set a character (internal,)"])
-        _g[1].insert(27, ["PLOT_NAME_DEL_CHAR", "—", "plot text file editor: delete a character "])
+# Use the same complete, regenerated index as MANUAL.md. Keeping a second
+# hand-escaped JSON copy here both drifted and made PDF builds fail at runtime.
+from collections import OrderedDict
+from xml.sax.saxutils import escape
+from html import unescape
+from r266_manual_index import zellen_aus_handbuch
+_man_index = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'MANUAL.md'), encoding='utf-8').read()
+_man_index = _man_index.split('## 25. Complete macro index', 1)[1].split('## 26.', 1)[0]
+_index_groups = OrderedDict()
+for _name, (_params, _purpose, _heading) in zellen_aus_handbuch(_man_index).items():
+    _index_groups.setdefault(_heading, []).append([
+        _name, escape(unescape(_params.replace('`', ''))), escape(unescape(_purpose.replace('`', '')))])
+_MIDX = list(_index_groups.items())
 _flow29=[]
 for _t,_rows in _MIDX:
     _flow29.append(H2(_t))
@@ -2907,6 +2822,23 @@ chapter('C','Appendix C: First start &amp; updates',
      'all settings live in variables.cfg — they survive every update (new keys migrate automatically)'),
   H2('Daily health check'),P('SELF_TEST (sound, sensor, probe) + SHOW_STATUS before long prints.'))
 
+
+chapter('R','Current release: offline corrections',
+  P('Version ' + _R2VER + ': source and tests reconciled; physical printer acceptance remains separate.'),
+  H2('Audio and live tuning'),
+  P('Setup/Update: Keep, Beeper, Jack or HDMI. System > Audio changes the persisted runtime source. '
+    'Jack/HDMI use host unsigned 8-bit mono WAV, 22050 Hz, with ALSA device selection. Missing devices warn; '
+    'they do not fall back to MCU PWM. Optional service environment: R2_AUDIO_KLINKE_DEVICE / R2_AUDIO_HDMI_DEVICE.'),
+  P('Live Speed (%) scales feed rates; Velcap (mm/s) is independent. FILE_INFO reports length-weighted '
+    'dominant feature feeds, not guaranteed physical speed. Fan modes: SCALE and HARD. Clamp/bridge boost '
+    'are retired; legacy settings are retained only for compatibility.'),
+  H2('Generators, textures, Range and Web'),
+  P('Eight active label fonts; retired PIXEL maps to SMOOTH. No Label Flip. Frame backplate is exactly '
+    'three layers; fit uses 0.15 mm clearance per side. Spiral-vase angle unwrap, per-object texture state, '
+    '5x5 blur and MAP tiling are repaired. Range fields are numeric and clamped. WebSocket uses JSON-RPC 2.0, '
+    'full object names and merged deltas; HTTP fallback after a missing 3-second handshake.'),
+  P('The R2 LED subsystem is removed. Hardware appendix wiring is legacy electrical reference only. '
+    'Current-release notes supersede older historical UI descriptions. See MANUAL.md for the current detailed reference.'))
 
 doc=Doc(os.path.join(os.path.dirname(__file__),'..','MANUAL.pdf'))
 doc.build(E)

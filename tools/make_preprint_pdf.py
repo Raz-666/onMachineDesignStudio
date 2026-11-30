@@ -31,6 +31,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZIEL = os.path.join(ROOT, 'PREPRINT_LIVETUNING.pdf')
 PROBE = os.path.join(ROOT, 'tools', 'samples', 'statprobe_tagged.gcode')
 TMP = tempfile.mkdtemp(prefix='r2pdf_pp_')
+from r2_pdf_samples import make_statprobe_pair
+_SOURCE, PROBE = make_statprobe_pair(TMP)
+
 
 def _one(x):
     """Kit-Rückgaben (Table) in eine Story-Liste packen."""

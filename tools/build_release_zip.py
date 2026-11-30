@@ -28,9 +28,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 PREFIX = 'klipper-e3-r2d2/'
 
-EXCLUDE_DIRS = {'.git', '__pycache__', 'r2_backups', 'backups',
+EXCLUDE_DIRS = {'.git', 'analyse', 'manual_work', '__pycache__', 'r2_backups', 'backups',
                 'testprotokolle', '.mypy_cache', '.ruff_cache',
-                '.pytest_cache', 'node_modules', 'dist', 'build'}
+                '.pytest_cache', '.audio_cache', '.venv', 'uploads_ref', 'releases',
+                'node_modules', 'dist', 'build'}
 EXCLUDE_FILES = ['*.zip', '*.log']
 
 
@@ -63,6 +64,22 @@ def bump_version(version):
             print('[bump] %s: %s -> %s' % (pp, old, new_ver))
         else:
             errors.append('POSTPROC_RELEASE not found in %s' % pp)
+
+    # The UI shows the release but exposes the engine ABI/build separately.
+    p = os.path.join(REPO, 'web', 'index.html')
+    s = open(p, encoding='utf-8').read()
+    pp = open(os.path.join(REPO, 'tools', 'r2_postproc.py'), encoding='utf-8').read()
+    build = re.search(r"POSTPROC_BUILD\s*=\s*'([^']+)'", pp).group(1)
+    s, display_count = re.subn(r'(<span id="ver">)[^<]*(</span>)',
+                              lambda m: m[1] + new_ver + m[2], s)
+    s, api_count = re.subn(r"(evalEnable:evalEnable,ver:')[^']*('})",
+                          lambda m: m[1] + build + m[2], s)
+    if display_count != 1 or api_count != 1:
+        errors.append('web version markers missing or ambiguous')
+    else:
+        with open(p, 'w', encoding='utf-8') as f:
+            f.write(s)
+        print('[bump] web/index.html: release %s, engine %s' % (new_ver, build))
 
     if errors:
         for e in errors:
@@ -113,19 +130,21 @@ def build_zip(version):
         return None
     print('\n=== Building ZIP ===')
     with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
-        for root, dirs, files in os.walk(REPO):
-            dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS]
-            for f in sorted(files):
-                full = os.path.join(root, f)
-                if os.path.abspath(full) == os.path.abspath(zip_path):
-                    continue
-                if any(fnmatch.fnmatch(f, pat) for pat in EXCLUDE_FILES):
-                    continue
-                if f.endswith('.r2bak') or f.endswith('.r2tmp'):
-                    continue
-                rel = os.path.relpath(full, REPO)
-                arcname = os.path.join(PREFIX, rel)
-                zf.write(full, arcname)
+        # Ship only tracked/staged product files. Test generators leave ignored
+        # G-code, watcher locks and caches in the workspace; never package them.
+        tracked = subprocess.check_output(
+            ['git', 'ls-files', '-z', '--cached'], cwd=REPO).decode('utf-8').split('\0')
+        for rel in sorted(set(tracked)):
+            if not rel or any(part in EXCLUDE_DIRS for part in rel.split('/')[:-1]):
+                continue
+            f = os.path.basename(rel)
+            if any(fnmatch.fnmatch(f, pat) for pat in EXCLUDE_FILES):
+                continue
+            if f.endswith(('.r2bak', '.r2tmp')):
+                continue
+            full = os.path.join(REPO, rel)
+            if os.path.isfile(full):
+                zf.write(full, PREFIX + rel)
     size_mb = os.path.getsize(zip_path) / (1024 * 1024)
     print('[zip] %s (%.1f MB)' % (zip_name, size_mb))
     return zip_path

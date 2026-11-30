@@ -214,11 +214,12 @@ ck('gen folders: created UP FRONT at watcher start (visible right after '
    'gen folders (inside the gcodes root)' in src, '')
 _lcd142 = open('menus/lcd_menues.cfg').read()
 _pos142 = _lcd142.index('[menu __main __preprint __mods __poff]')
-_m142 = re.search(r'\[menu __main __preprint (?!__mods)',
-                  _lcd142[_pos142 + 10:])   # R186: __mods has only
-# __poff + __plot as children - the next preprint sibling ends the block
+# Stop at the next menu that is NOT a descendant of __poff. Other
+# __mods siblings (texture, scale, ...) also have 0.1 inputs of their own.
+_m142 = re.search(r'^\[menu (?!__main __preprint __mods __poff(?: |\]))',
+                  _lcd142[_pos142 + 10:], re.M)
 _offblk142 = (_lcd142[_pos142:_pos142 + 10 + _m142.start()] if _m142
-              else _lcd142[_pos142:])   # R186 fix: FROM the block start
+              else _lcd142[_pos142:])
 ck('offset menu (.104 path __mods __poff): the coarse/fine duplicates '
    'are gone - ONE 0.05mm input per axis + a How-it-works row (field '
    'report: "values doubled")',

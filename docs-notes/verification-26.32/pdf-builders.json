@@ -1,0 +1,142 @@
+[
+  {
+    "builder": "make_angles_pdf.py",
+    "rc": 0,
+    "seconds": 1.12
+  },
+  {
+    "builder": "make_bricks_pdf.py",
+    "rc": 0,
+    "seconds": 8.09
+  },
+  {
+    "builder": "make_cableties_pdf.py",
+    "rc": 0,
+    "seconds": 1.22
+  },
+  {
+    "builder": "make_cakesplit_pdf.py",
+    "rc": 0,
+    "seconds": 0.32
+  },
+  {
+    "builder": "make_calibration_pdf.py",
+    "rc": 0,
+    "seconds": 0.97
+  },
+  {
+    "builder": "make_colorpic_pdf.py",
+    "rc": 0,
+    "seconds": 7.98
+  },
+  {
+    "builder": "make_creative_pdf.py",
+    "rc": 0,
+    "seconds": 0.31
+  },
+  {
+    "builder": "make_displays_pdf.py",
+    "rc": 0,
+    "seconds": 0.26
+  },
+  {
+    "builder": "make_feature_pdf.py",
+    "rc": 0,
+    "seconds": 0.26
+  },
+  {
+    "builder": "make_frames_pdf.py",
+    "rc": 0,
+    "seconds": 7.73
+  },
+  {
+    "builder": "make_gaskets_pdf.py",
+    "rc": 0,
+    "seconds": 1.02
+  },
+  {
+    "builder": "make_generators_pdf.py",
+    "rc": 0,
+    "seconds": 0.47
+  },
+  {
+    "builder": "make_geometry_pdf.py",
+    "rc": 0,
+    "seconds": 3.87
+  },
+  {
+    "builder": "make_labels_pdf.py",
+    "rc": 0,
+    "seconds": 5.18
+  },
+  {
+    "builder": "make_lithophane_pdf.py",
+    "rc": 0,
+    "seconds": 10.16
+  },
+  {
+    "builder": "make_manual_pdf.py",
+    "rc": 0,
+    "seconds": 1.37
+  },
+  {
+    "builder": "make_mirror_pdf.py",
+    "rc": 0,
+    "seconds": 0.47
+  },
+  {
+    "builder": "make_molds_pdf.py",
+    "rc": 0,
+    "seconds": 74.81
+  },
+  {
+    "builder": "make_plotter_pdf.py",
+    "rc": 0,
+    "seconds": 0.57
+  },
+  {
+    "builder": "make_postproc_pdf.py",
+    "rc": 0,
+    "seconds": 1.12
+  },
+  {
+    "builder": "make_preprint_pdf.py",
+    "rc": 0,
+    "seconds": 1.42
+  },
+  {
+    "builder": "make_range_pdf.py",
+    "rc": 0,
+    "seconds": 0.82
+  },
+  {
+    "builder": "make_scale_pdf.py",
+    "rc": 0,
+    "seconds": 0.72
+  },
+  {
+    "builder": "make_stencil_pdf.py",
+    "rc": 0,
+    "seconds": 10.35
+  },
+  {
+    "builder": "make_stringart_pdf.py",
+    "rc": 0,
+    "seconds": 12.2
+  },
+  {
+    "builder": "make_texture_pdf.py",
+    "rc": 0,
+    "seconds": 33.91
+  },
+  {
+    "builder": "make_toolchain_pdf.py",
+    "rc": 0,
+    "seconds": 0.67
+  },
+  {
+    "builder": "make_twist_pdf.py",
+    "rc": 0,
+    "seconds": 1.22
+  }
+]

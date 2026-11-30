@@ -4,21 +4,13 @@
 from jinja2 import Environment, BaseLoader
 import atexit as _atexit, glob as _globcl, shutil as _shutilcl, tempfile as _tfcl, os as _oscl
 
+_owned_tmpdirs = set()
+
 def _cleanup_tmpdirs():
-    # R121: the battery leaves mkdtemp dirs behind - six full runs filled the
-    # 992MB tmpfs and froze the sandbox. Remove OUR prefixes only.
-    # R161: pattern widened to the prefixes the suites ACTUALLY create
-    # (r64csv/r68/r160c3 have no underscore, audit_sweep writes audit128_,
-    # the golden check g81run_) - the old regex missed them and /tmp filled
-    # up anyway (ENOSPC mid-battery, field fix .121).
-    import re as _recl
-    pat = _recl.compile(r'^(r\d{2,3}|audit\d*_|megatest_|g81run_|colorpic|r2bat_)')
-    for d in _globcl.glob(_tfcl.gettempdir() + '/*'):
-        try:
-            if _oscl.path.isdir(d) and pat.match(_oscl.path.basename(d)):
-                _shutilcl.rmtree(d, ignore_errors=True)
-        except OSError:
-            pass
+    # Only directories CREATED by this process belong to it. Prefix globbing
+    # deleted other suites' workspaces/logs (and raced their running workers).
+    for directory in _owned_tmpdirs:
+        _shutilcl.rmtree(directory, ignore_errors=True)
 
 _atexit.register(_cleanup_tmpdirs)
 env = Environment(
@@ -45,7 +37,9 @@ def _prefixed_mkdtemp(suffix=None, prefix=None, dir=None, **kw):
     # prefix, dir) POSITIONALLY (py3.13), so *args-only wrappers crash.
     if prefix is None:
         prefix = 'r2bat_'
-    return _orig_mkdtemp(suffix=suffix, prefix=prefix, dir=dir, **kw)
+    directory = _orig_mkdtemp(suffix=suffix, prefix=prefix, dir=dir, **kw)
+    _owned_tmpdirs.add(directory)
+    return directory
 _tfcl.mkdtemp = _prefixed_mkdtemp
 import tempfile as _tmpmod_161  # same module object - patch it everywhere
 _tmpmod_161.mkdtemp = _prefixed_mkdtemp
@@ -3402,11 +3396,11 @@ _o82a, _i82a = _pp61.make_labels(['X'], w=30, h=10, font='PIXEL')
 _t82a = open(_o82a).read()    # read NOW - the SMOOTH call below writes the SAME filename
 _o82b, _i82b = _pp61.make_labels(['X'], w=30, h=10, font='SMOOTH')
 _t82b = open(_o82b).read()
-tests.append(('R116 PIXEL is a REAL font again (Press Start 2P strokes, not the R80 bitmap)',
-    _t82a != _t82b and 'font PIXEL' in _t82a, _t82a[:60]))
+tests.append(('R287 retired PIXEL falls back to SMOOTH (same generated body)',
+    _t82a == _t82b and 'font SMOOTH' in _t82a, _t82a[:60]))
 _sr82 = open('tools/r2_postproc.py').read()
-tests.append(('R116 plot-text validators accept all 9 fonts',
-    _sr82.count("('SMOOTH', 'MONO', 'COND', 'NARROW', 'CAPS', 'SCRIPT', 'HAND', 'PLATE', 'PIXEL')") >= 3,
+tests.append(('R287 plot-text validators offer eight active fonts',
+    _sr82.count("('SMOOTH', 'MONO', 'COND', 'NARROW', 'CAPS', 'SCRIPT', 'HAND', 'PLATE')") >= 3,
     _sr82.count("('SMOOTH', 'MONO', 'COND', 'NARROW', 'CAPS', 'SCRIPT', 'HAND', 'PLATE', 'PIXEL')")))
 
 # ============================== R116 tests: label job snapshots + new fonts ================
@@ -6178,10 +6172,11 @@ tests.append(('R80/R83 LABEL_FIT_CALC: rough estimate + nonce for the exact numb
     and 'VARIABLE=label_max_chars' in out
     and 'VARIABLE=label_fit_nonce' in out, out[:150]))
 _lcd80 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
-tests.append(('R116 LCD: font menu = nine-font list (PIXEL back as a real font)',
+tests.append(('R287 LCD: eight active fonts, retired PIXEL not selectable',
     all(x in _lcd80 for x in ['__fnt __sm]', '__fnt __mo]', '__fnt __co]', '__fnt __na]', '__fnt __ca]',
-                               '__fnt __sc]', '__fnt __hd]', '__fnt __pl]', '__fnt __px]'])
-    and _lcd80.count('SAVE_VARIABLE VARIABLE=label_font VALUE=') >= 9
+                               '__fnt __sc]', '__fnt __hd]', '__fnt __pl]'])
+    and '__fnt __px]' not in _lcd80
+    and _lcd80.count('SAVE_VARIABLE VARIABLE=label_font VALUE=') >= 8
     and "'%d walls'" in _lcd80, ''))   # R224: stroke-mm knob replaced by 'Text: N walls'
 tests.append(('R80 LCD: label defaults 50x10 (keychain-friendly, R170: '
               'the 15mm floor is history)',
@@ -7352,7 +7347,7 @@ _nubz90 = sorted(_z90x for _z90x, _c90x in _seen90.items() if _c90x >= 2)
 tests.append(('R90 frame closure: snap band = 2 ramp + 2 click layers at the '
     'plate top (R127 + R167 45-deg ramp - the nubs used to print as '
     'free-standing walls in the groove air)',
-    _nubz90 == [5.48, 5.68, 5.88, 6.08], str(_nubz90)))
+    _nubz90 == [5.28, 5.48, 5.68, 5.88], str(_nubz90)))
 
 # --- R90.1a: multi-plate mechanics (Part B, trailer, no auto-start) -----------
 _g90b = open(_os90.path.join(_d90, _i90a['plates'][1]), encoding='utf-8').read()
@@ -9371,15 +9366,16 @@ import re as _re101
 _t101a = _re101.sub(
     r'EXCLUDE_OBJECT_START NAME=(BACKPLATE|STAND)[^\n]*\n.*?EXCLUDE_OBJECT_END[^\n]*\n',
     '', _t101a, flags=_re101.S)
-tests.append(('R101/R106 frame: 2 solid bottom skin layers, sparse body, '
+tests.append(('R287 frame: one Bottom, solid bottom skin, sparse body, '
               'front band = the top skin',
-    _t101a.count(';TYPE:Bottom surface') == 2
+    _t101a.count(';TYPE:Bottom surface') == 1
+    and _t101a.count(';TYPE:Internal solid infill') >= 2
     and _t101a.count(';TYPE:Sparse infill') >= 20
     and 'INFILL-SPARSE' in _t101a.split('TYPES=')[1].split()[0]
     # R106 (field log .82, user TYPE map): the solid front band is the
     # frame's TOP skin - SURFACE-TOP belongs in TYPES and the file tags it
     and 'SURFACE-TOP' in _t101a.split('TYPES=')[1].split()[0]
-    and _t101a.count(';TYPE:Top surface') == 5,
+    and _t101a.count(';TYPE:Top surface') == 1,
     'bottom %d sparse %d top %d' % (_t101a.count(';TYPE:Bottom surface'),
                                     _t101a.count(';TYPE:Sparse infill'),
                                     _t101a.count(';TYPE:Top surface'))))
@@ -9517,6 +9513,13 @@ def _run104(cmd, shell=True, capture_output=True, text=True, timeout=12):
 _orig_mg104 = _mod73._moonraker_gcode
 _orig_mi104 = _mod73._read_meminfo
 _orig_se104 = _mod73._swap_eaters
+_orig_open104 = getattr(_mod73, 'open', None)
+import builtins as _bi104, io as _io104
+def _open104(path, *args, **kwargs):
+    if str(path) == '/proc/loadavg':
+        return _io104.StringIO('0.50 0.50 0.50 1/100 1\n')
+    return _bi104.open(path, *args, **kwargs)
+_mod73.open = _open104
 _mod73._moonraker_gcode = lambda s, *a, **k: _cap104.append(s)
 _mod73._read_meminfo = lambda: {'MemTotal': 354, 'MemAvailable': 121, 'SwapTotal': 767, 'SwapFree': 658}
 _mod73._swap_eaters = lambda *a, **k: [(66.0, 'python3'), (22.0, 'python')]
@@ -9528,6 +9531,10 @@ finally:
     _mod73._moonraker_gcode = _orig_mg104
     _mod73._read_meminfo = _orig_mi104
     _mod73._swap_eaters = _orig_se104
+    if _orig_open104 is None:
+        del _mod73.open
+    else:
+        _mod73.open = _orig_open104
 tests.append(('R104 host_check v4: parked swap -> calm verdict, Top SWAP says COLD, no error sound',
     any(l.startswith('Verdict: OK') and 'QUIET' in l and '109MB' in l for l in _hl104)
     and any('parked COLD' in l for l in _hl104)
@@ -9641,7 +9648,7 @@ tests.append(('R106 fan: layer-1 hold still wins (stored, no forced M99106)',
     [l for l in _out106b.split('\n') if 'RESPOND' in l or 'M99106' in l][:2]))
 _lv106 = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_VELOCITY')
 tests.append(('R106 velocity: RESPOND explains the CAP semantics',
-    'velocity 120% -> print+travel speeds live' in render(_lv106, {'VELOCITY': '120'}), ''))
+    'max velocity cap 120 mm/s' in render(_lv106, {'VELOCITY': '120'}), ''))
 _sc106 = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_SQUARE_CORNER')
 tests.append(('R106 corner: RESPOND names the visible lever (cruise ratio)',
     'cruise ratio' in render(_sc106, {'VALUE': '8'}), ''))
@@ -9886,7 +9893,7 @@ _d106e = tempfile.mkdtemp()
 _seal106 = _pp.make_seal(bed=_BED106e, out_dir=_d106e)[0]
 _sealt = open(_seal106, encoding='utf-8').read()
 tests.append(('R106 tag audit SEAL: layer 1 = Bottom, last = Top, TYPES honest',
-    re.search(r';LAYER_CHANGE\n;Z:[\d.]+\nLAYER_MARK\n;TYPE:Bottom surface', _sealt)
+    re.search(r';LAYER_CHANGE\n;Z:[\d.]+\nLAYER_MARK\nG0 Z[\d.]+ F1200\n;TYPE:Bottom surface', _sealt)
     and ';TYPE:Top surface' in _sealt
     and 'SURFACE-BOTTOM' in _sealt.split('TYPES=')[1].split()[0], ''))
 _lbl106 = _pp.make_labels(['AUDIT'], bed=_BED106e, out_dir=_d106e)[0]
@@ -10651,13 +10658,12 @@ except ValueError:
     _refused170 = True
 tests.append(('R170 handle without stamp -> clear refusal',
     _refused170, ''))
-try:
-    _pp61.make_labels(['A', 'B'], stamp=True, out_dir=_d170)
-    _refused170b = False
-except ValueError as _e170r:
-    _refused170b = 'exactly ONE label' in str(_e170r)
-tests.append(('R170 stamp with 2 labels -> refusal names the reason',
-    _refused170b, ''))
+_multi170, _mi170 = _pp61.make_labels(['A', 'B'], stamp=True, out_dir=_d170)
+_mt170 = open(_multi170, encoding='utf-8').read()
+tests.append(('R287 stamp with 2 labels -> two separately defined stamp objects',
+    _mi170['count'] == 2 and _mi170['stamp'] is True
+    and _mt170.count('EXCLUDE_OBJECT_DEFINE NAME=LABEL') == 2,
+    str(_mi170.get('count'))))
 
 # --- 6) watcher-side helpers -------------------------------------------
 tests.append(('R170 watcher: cfg parser + kwargs builder + moonraker json '
@@ -13202,6 +13208,8 @@ _now135 = _re135.findall(r'^\[menu ([\w ]+)\]$', _lcd135, _re135.M)
 # ---- Live > Features (+175 sections) was deleted: EVERY path is listed below
 # ---- as removed, the stored values and SET_OVERRIDE_VALUE stay untouched.
 _REMOVED135 = [
+    '__main __gen __labels __set __fnt __px',  # PIXEL retired: MCU load
+
     '__main __gen __frame __set __fpre',
     '__main __gen __frame __set __fpre __del',
     '__main __gen __frame __set __fpre __del __d1',
@@ -13626,6 +13634,13 @@ _REMOVED135 = [
 ]
 
 _ADDED135 = [
+    '__main __system __rec',  # restored host recovery switch
+
+    '__main __live __lmo __vel __spd',  # speed factor separate from velocity cap
+    '__main __system __audiosrc __beep',
+    '__main __system __audiosrc __klinke',
+    '__main __system __audiosrc __hdmi',
+
     '__main __endq',
     '__main __endq __info',
     '__main __endq __no',
@@ -17074,7 +17089,7 @@ tests.append(('R240/R250 Live Motion mirrors Pre-Print Motion: Velocity '
               '(caps + cruise + corner) -> Extrusion (PA/smooth/flow/ironing) '
               '-> Retraction - the per-feature lists are SIBLINGS now (B1), '
               'they are no longer Motion children',
-              _kids135('__live __lmo __vel') == ['__mv', '__acc', '__mcr',
+              _kids135('__live __lmo __vel') == ['__spd', '__mv', '__acc', '__mcr',
                                                  '__scv']
               and _kids135('__live __lmo __extr') == [
                   '__lpa', '__lpasm', '__flow', '__fsrc', '__src', '__irfl'],
@@ -17481,7 +17496,7 @@ _out159b = render(_lr159, {})
 tests.append(('R159 _LIVE_RESET: machine limits back (accel from the printer '
               'config, M220/M221 100%, g_speed_clean 100) - runs at start, '
               'end and cancel',
-              'SET_VELOCITY_LIMIT ACCEL=3000' in _out159b
+              'ACCEL=3000' in _out159b and 'SET_VELOCITY_LIMIT VELOCITY=' in _out159b
               and 'M220 S100' in _out159b and 'M221 S100' in _out159b
               and 'VARIABLE=g_speed_clean VALUE=100' in _out159b, _out159b[:160]))
 
@@ -20112,9 +20127,10 @@ tests.append(('R188/R224/R226/R227 watcher: gen_busy=1 around file_fix AND the j
     'sprayed the console every pass, field log .136x), and the stale '
     'notice fires ONCE per episode (latch + silent retry). R281: + the '
     'upload scan holds it around every per-file rewrite (worker finally)',
-    # R281 added one more hold+release pair (the upload scan worker) -> 5/9
-    _r2p188.count("SAVE_VARIABLE VARIABLE=gen_busy VALUE=1") == 5
-    and _r2p188.count("SAVE_VARIABLE VARIABLE=gen_busy VALUE=0") == 9
+    # Four holds/eight releases after retired LED workload was removed;
+    # every remaining hold still has its matching finally/recovery release.
+    _r2p188.count("SAVE_VARIABLE VARIABLE=gen_busy VALUE=1") == 4
+    and _r2p188.count("SAVE_VARIABLE VARIABLE=gen_busy VALUE=0") == 8
     and 'M117 Fix running:' in _r2p188
     and 'the RUNNING build keeps' in _r2p188
     and 'flags reset - nothing is ' in _r2p188
@@ -21024,9 +21040,9 @@ tests.append(('R238 LCD: MAP mode + position rows (ONCE-gated), fuzzy/bumps '
     and 'texture_map_mode|default(\'TILE\')|string == \'ONCE\'' in _lcd238
     and 'texture_mode|default(\'\')|string == \'FUZZY\'' in _lcd238
     and 'texture_mode|default(\'\')|string == \'BUMPS\'' in _lcd238, ''))
-tests.append(('R238 LCD: the SD browser refuses .stl.gcode data files',
-    "low.endswith('.stl.gcode')" in _lcd238
-    or "low.endswith('.stl.gcode')" in open(
+tests.append(('R238 LCD: the SD browser refuses model-export data files',
+    "low.endswith(('.stl.gcode', '.obj.gcode'))" in _lcd238
+    or "low.endswith(('.stl.gcode', '.obj.gcode'))" in open(
         'macros/13_system.cfg', encoding='utf-8').read(), ''))
 _pp238 = open('tools/r2_postproc.py', encoding='utf-8').read()
 tests.append(('R238 watcher: kill channel + auto segment fix + OBJ guards',

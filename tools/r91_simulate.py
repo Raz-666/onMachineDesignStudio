@@ -226,15 +226,12 @@ for _ in range(120):
     except ValueError as e99:
         overflow = str(e99)
         break
-check('folder-global numbers: all unique, up to V99, then a CLEAR guard '
-      '(no silent overwrite)',
-      overflow is not None and len(set(names)) == len(names)
-      and names[-1] == 'V99_ver_TX.gcode'
-      and 'clean up first' in overflow,
+check('folder-global numbers: 120 unique outputs, including V100 and beyond (no overwrite)',
+      overflow is None and len(names) == 120 and len(set(names)) == 120
+      and any(n.startswith('V100_') for n in names),
       'n=%d last=%s, err=%r' % (len(names), names[-1] if names else '-', overflow))
 
-# folder-global numbers: D is FULL now (V99 guard) - the rest runs in a
-# fresh folder, exactly what the field does (one folder per generator)
+# Remaining degenerate/performance cases get an independent output folder.
 D = tempfile.mkdtemp(prefix='r91sim2_')
 
 # ---------------------------------------------------------------------------
