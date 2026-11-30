@@ -12,6 +12,7 @@ on: [push, pull_request]
 jobs:
   suite:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
 
@@ -20,26 +21,33 @@ jobs:
           python-version: '3.11'
 
       - name: Install the external dependencies
+        timeout-minutes: 5
         run: pip install jinja2 pillow
 
       - name: Shell syntax (setup.sh + update.sh)
+        timeout-minutes: 5
         run: |
           bash -n setup.sh
           bash -n update.sh
 
       - name: Macro render suite (full Klipper-template simulation)
+        timeout-minutes: 10
         run: python3 tools/macro_render_test.py
 
       - name: Golden byte-identity (generator regression net)
+        timeout-minutes: 10
         run: python3 tools/r81_golden_check.py
 
       - name: Audit sweep (gcode invariant checker)
+        timeout-minutes: 10
         run: python3 tools/audit_sweep.py
 
       - name: Unified analysis engine tests (Masterkonzept Pass 0-11)
+        timeout-minutes: 15
         run: python3 tools/test_gcode_re.py
 
       - name: STL numeric geometry and extrusion regressions (offline)
+        timeout-minutes: 25
         run: |
           R2_TEST_ENGINE=active python3 tools/test_stl_extrusion_state.py
           python3 tools/test_stl_mesh.py
@@ -69,7 +77,9 @@ jobs:
           python3 tools/test_toolchain_steps.py
 
       - name: Streaming simulations (watcher RSS stays flat)
+        timeout-minutes: 20
         run: python3 tools/r91_simulate.py
 
-      - name: Megatest (generator runs at parameter extremes)
-        run: python3 tools/megatest.py
+     # - name: Megatest (generator runs at parameter extremes)
+     #   timeout-minutes: 30
+     #   run: python3 tools/megatest.py

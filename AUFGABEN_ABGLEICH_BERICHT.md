@@ -1,3 +1,14 @@
+## Synchronisierter Sicherungsstand R2-2026-11-26.32 — 2026-11-30
+
+26.31 bleibt erhalten. 26.32 führt die zwischenzeitlichen GitHub-CI-Änderungen
+sicher zusammen (ohne Reset/Force-Push); Produktlogik bleibt gleich,
+Versionsstempel und alle 28 PDFs sind neu gebaut. Weiterhin keine Endfreigabe
+und noch kein Arbeitsstand-Merge nach main. Aktueller Nachweis:
+`docs-notes/RELEASE-26.32-VERIFICATION.md`; der detaillierte 81-Punkte-Restumfang
+bleibt `docs-notes/REGISTER-81-26.31.md`.
+
+---
+
 ## Maßgeblicher Sicherungsstand R2-2026-11-26.31 — 2026-11-30
 
 **Zwischenstand, keine Endfreigabe.** Kein Workspace-Verlust festgestellt;
