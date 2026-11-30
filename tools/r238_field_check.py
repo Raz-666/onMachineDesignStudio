@@ -159,9 +159,8 @@ try:
 
     print('--- D) texture: tilt, new patterns, MAP ------------------------')
     names = r2_texture.PATTERN_NAMES
-    check('D1: 55 patterns, the R238 six + the R265 fourteen + the '
-          'R266.2 nine + the R266.3 six present',
-          len(names) == 55 and all(p in names for p in (
+    check('D1: 113 active patterns including every legacy family',
+          len(names) == 113 and all(p in names for p in (
               'KNIT', 'FLUTED', 'BARK', 'SCALES', 'FACETS', 'MACRAME'))
           and all(p in names for p in (
               'STONEWALL', 'RUBBLE', 'TILES', 'PARQUET', 'LAMINATE',
@@ -175,7 +174,9 @@ try:
           and all(p in names for p in (
               'HEARTS', 'GOLF', 'BASKETBALL', 'RAUFASER', 'ROOFTILES',
               'CROCHET'))
-          and set(r2_texture.PATTERN_TILT) == set(names),
+          # Tilt is optional; unspecified patterns deliberately default to 0.
+          and set(r2_texture.PATTERN_TILT) <= set(names)
+          and all(math.isfinite(r2_texture.PATTERN_TILT.get(p, 0.0)) for p in names),
           '%d patterns / %d tilt presets' % (
               len(names), len(r2_texture.PATTERN_TILT)))
     bad = []

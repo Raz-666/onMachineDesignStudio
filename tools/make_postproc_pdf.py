@@ -27,6 +27,9 @@ ZIEL = os.path.join(ROOT, 'POSTPROCESSING.pdf')
 SRC = os.path.join(ROOT, 'tools', 'samples', 'statprobe.gcode')
 TAG = os.path.join(ROOT, 'tools', 'samples', 'statprobe_tagged.gcode')
 TMP = tempfile.mkdtemp(prefix='r2pdf_pp4_')
+from r2_pdf_samples import make_statprobe_pair
+SRC, TAG = make_statprobe_pair(TMP)
+
 
 FIL_A = math.pi * (1.75 / 2.0) ** 2
 

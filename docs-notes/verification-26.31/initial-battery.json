@@ -1,0 +1,602 @@
+[
+  {
+    "suite": "test_bead_evidence.py",
+    "rc": 0,
+    "seconds": 14.16
+  },
+  {
+    "suite": "test_cake_layers_h2.py",
+    "rc": 0,
+    "seconds": 0.27
+  },
+  {
+    "suite": "test_calibration_and_pause_guards.py",
+    "rc": 0,
+    "seconds": 0.57
+  },
+  {
+    "suite": "test_concave_offsets.py",
+    "rc": 0,
+    "seconds": 0.06
+  },
+  {
+    "suite": "test_contour_context.py",
+    "rc": 0,
+    "seconds": 0.06
+  },
+  {
+    "suite": "test_contour_mesh.py",
+    "rc": 0,
+    "seconds": 0.21
+  },
+  {
+    "suite": "test_contour_preview.py",
+    "rc": 0,
+    "seconds": 0.06
+  },
+  {
+    "suite": "test_field_gcode.py",
+    "rc": 0,
+    "seconds": 45.49
+  },
+  {
+    "suite": "test_gcode_contours.py",
+    "rc": 0,
+    "seconds": 3.12
+  },
+  {
+    "suite": "test_gcode_re.py",
+    "rc": 0,
+    "seconds": 0.11
+  },
+  {
+    "suite": "test_image_pick_next.py",
+    "rc": 0,
+    "seconds": 0.72
+  },
+  {
+    "suite": "test_layer_evidence.py",
+    "rc": 0,
+    "seconds": 3.12
+  },
+  {
+    "suite": "test_model_export.py",
+    "rc": 0,
+    "seconds": 21.77
+  },
+  {
+    "suite": "test_multi_prism.py",
+    "rc": 0,
+    "seconds": 0.11
+  },
+  {
+    "suite": "test_nonplanar_retention.py",
+    "rc": 0,
+    "seconds": 3.62
+  },
+  {
+    "suite": "test_object_bbox_modes.py",
+    "rc": 0,
+    "seconds": 0.11
+  },
+  {
+    "suite": "test_override_flow_regressions.py",
+    "rc": 0,
+    "seconds": 0.92
+  },
+  {
+    "suite": "test_path_continuation.py",
+    "rc": 0,
+    "seconds": 1.87
+  },
+  {
+    "suite": "test_path_evidence.py",
+    "rc": 0,
+    "seconds": 0.11
+  },
+  {
+    "suite": "test_physical_contours.py",
+    "rc": 0,
+    "seconds": 0.11
+  },
+  {
+    "suite": "test_postproc_c1_c5_and_jobs.py",
+    "rc": 0,
+    "seconds": 0.97
+  },
+  {
+    "suite": "test_process_guards.py",
+    "rc": 0,
+    "seconds": 0.12
+  },
+  {
+    "suite": "test_queue_next.py",
+    "rc": 0,
+    "seconds": 3.99
+  },
+  {
+    "suite": "test_r286_label_charset_sanitize.py",
+    "rc": 0,
+    "seconds": 4.08
+  },
+  {
+    "suite": "test_r286_topbridge_logic.py",
+    "rc": 0,
+    "seconds": 0.06
+  },
+  {
+    "suite": "test_r2_analysis.py",
+    "rc": 0,
+    "seconds": 0.17
+  },
+  {
+    "suite": "test_r2_machine.py",
+    "rc": 0,
+    "seconds": 0.17
+  },
+  {
+    "suite": "test_r2_offline.py",
+    "rc": 0,
+    "seconds": 0.82
+  },
+  {
+    "suite": "test_r2_shadow.py",
+    "rc": 0,
+    "seconds": 0.16
+  },
+  {
+    "suite": "test_r2_sidecar.py",
+    "rc": 0,
+    "seconds": 0.17
+  },
+  {
+    "suite": "test_release_regressions.py",
+    "rc": 0,
+    "seconds": 0.36
+  },
+  {
+    "suite": "test_review_bundle.py",
+    "rc": 0,
+    "seconds": 9.06
+  },
+  {
+    "suite": "test_ring_wall.py",
+    "rc": 0,
+    "seconds": 0.16
+  },
+  {
+    "suite": "test_seam_reconstruction.py",
+    "rc": 0,
+    "seconds": 0.06
+  },
+  {
+    "suite": "test_self_intersect.py",
+    "rc": 0,
+    "seconds": 5.73
+  },
+  {
+    "suite": "test_shadow_analysis_audit_v2.py",
+    "rc": 0,
+    "seconds": 0.16
+  },
+  {
+    "suite": "test_spiral_rings.py",
+    "rc": 0,
+    "seconds": 0.11
+  },
+  {
+    "suite": "test_stacked_prism.py",
+    "rc": 0,
+    "seconds": 0.06
+  },
+  {
+    "suite": "test_stl_extrusion_state.py",
+    "rc": 0,
+    "seconds": 0.12
+  },
+  {
+    "suite": "test_stl_mesh.py",
+    "rc": 0,
+    "seconds": 0.12
+  },
+  {
+    "suite": "test_toolchain.py",
+    "rc": 0,
+    "seconds": 0.11
+  },
+  {
+    "suite": "test_toolchain_steps.py",
+    "rc": 0,
+    "seconds": 7.4
+  },
+  {
+    "suite": "test_vase_closure.py",
+    "rc": 0,
+    "seconds": 4.98
+  },
+  {
+    "suite": "test_wall_run.py",
+    "rc": 0,
+    "seconds": 7.34
+  },
+  {
+    "suite": "test_wall_surfaces.py",
+    "rc": 0,
+    "seconds": 2.36
+  },
+  {
+    "suite": "test_zscan_modes.py",
+    "rc": 0,
+    "seconds": 0.11
+  },
+  {
+    "suite": "r110_gcode_dialects.py",
+    "rc": 0,
+    "seconds": 0.16
+  },
+  {
+    "suite": "r110_setup_sim.py",
+    "rc": -9,
+    "seconds": 49.27
+  },
+  {
+    "suite": "r111_geom_test.py",
+    "rc": 0,
+    "seconds": 0.48
+  },
+  {
+    "suite": "r141_journeys.py",
+    "rc": 0,
+    "seconds": 122.64
+  },
+  {
+    "suite": "r142_field_coverage.py",
+    "rc": 1,
+    "seconds": 12.0
+  },
+  {
+    "suite": "r142_spell_lint.py",
+    "rc": 1,
+    "seconds": 1.42
+  },
+  {
+    "suite": "r143_user_audit.py",
+    "rc": 0,
+    "seconds": 6.28
+  },
+  {
+    "suite": "r165_doc_check.py",
+    "rc": 0,
+    "seconds": 22.74
+  },
+  {
+    "suite": "r166_template_check.py",
+    "rc": 0,
+    "seconds": 2.82
+  },
+  {
+    "suite": "r167_aircheck.py",
+    "rc": 0,
+    "seconds": 3.92
+  },
+  {
+    "suite": "r168_stampcheck.py",
+    "rc": 0,
+    "seconds": 3.32
+  },
+  {
+    "suite": "r187_matrix.py",
+    "rc": 0,
+    "seconds": 89.1
+  },
+  {
+    "suite": "r190_tag_ladder.py",
+    "rc": 0,
+    "seconds": 0.92
+  },
+  {
+    "suite": "r197_gen_sweep.py",
+    "rc": 1,
+    "seconds": 63.35
+  },
+  {
+    "suite": "r212_ultimate_sweep.py",
+    "rc": 0,
+    "seconds": 7.35
+  },
+  {
+    "suite": "r215_field_fixes.py",
+    "rc": 0,
+    "seconds": 0.11
+  },
+  {
+    "suite": "r216_bedscrews_check.py",
+    "rc": 0,
+    "seconds": 0.16
+  },
+  {
+    "suite": "r216_fixes_check.py",
+    "rc": 0,
+    "seconds": 0.06
+  },
+  {
+    "suite": "r216_shape_check.py",
+    "rc": 1,
+    "seconds": 0.27
+  },
+  {
+    "suite": "r216_stage7_check.py",
+    "rc": 1,
+    "seconds": 0.28
+  },
+  {
+    "suite": "r216_stringart_check.py",
+    "rc": 0,
+    "seconds": 1.17
+  },
+  {
+    "suite": "r216_taper_twist_check.py",
+    "rc": 0,
+    "seconds": 1.92
+  },
+  {
+    "suite": "r216_travel_check.py",
+    "rc": 0,
+    "seconds": 6.74
+  },
+  {
+    "suite": "r217_field_bug_radar.py",
+    "rc": 0,
+    "seconds": 0.37
+  },
+  {
+    "suite": "r217_gen_matrix.py",
+    "rc": 1,
+    "seconds": 86.28
+  },
+  {
+    "suite": "r218_webui_check.py",
+    "rc": 1,
+    "seconds": 0.22
+  },
+  {
+    "suite": "r225_audit_fixes.py",
+    "rc": 0,
+    "seconds": 0.42
+  },
+  {
+    "suite": "r226_field_fixes.py",
+    "rc": 0,
+    "seconds": 0.11
+  },
+  {
+    "suite": "r227_reconcile_fix.py",
+    "rc": 0,
+    "seconds": 0.06
+  },
+  {
+    "suite": "r228_pause_storm.py",
+    "rc": 0,
+    "seconds": 0.03
+  },
+  {
+    "suite": "r229_vocab_rest.py",
+    "rc": 0,
+    "seconds": 0.06
+  },
+  {
+    "suite": "r230_infill_patterns.py",
+    "rc": 0,
+    "seconds": 0.06
+  },
+  {
+    "suite": "r232_preset_audit.py",
+    "rc": 0,
+    "seconds": 1.93
+  },
+  {
+    "suite": "r234_field_check.py",
+    "rc": 1,
+    "seconds": 148.87
+  },
+  {
+    "suite": "r235_mcu_risk_check.py",
+    "rc": 0,
+    "seconds": 0.16
+  },
+  {
+    "suite": "r236_field_check.py",
+    "rc": 0,
+    "seconds": 1.42
+  },
+  {
+    "suite": "r237_field_check.py",
+    "rc": 0,
+    "seconds": 0.16
+  },
+  {
+    "suite": "r238_field_check.py",
+    "rc": 1,
+    "seconds": 18.64
+  },
+  {
+    "suite": "r239_field_check.py",
+    "rc": 0,
+    "seconds": 0.21
+  },
+  {
+    "suite": "r240_field_check.py",
+    "rc": 0,
+    "seconds": 0.16
+  },
+  {
+    "suite": "r242_field_check.py",
+    "rc": 0,
+    "seconds": 0.11
+  },
+  {
+    "suite": "r243_field_check.py",
+    "rc": 0,
+    "seconds": 0.11
+  },
+  {
+    "suite": "r244_field_check.py",
+    "rc": 1,
+    "seconds": 0.12
+  },
+  {
+    "suite": "r255_homing_guard_check.py",
+    "rc": 0,
+    "seconds": 0.11
+  },
+  {
+    "suite": "r257_crash_guard_check.py",
+    "rc": 0,
+    "seconds": 0.52
+  },
+  {
+    "suite": "r265_manual_check.py",
+    "rc": 0,
+    "seconds": 0.16
+  },
+  {
+    "suite": "r267_stencil_check.py",
+    "rc": 0,
+    "seconds": 9.1
+  },
+  {
+    "suite": "r270_mold_check.py",
+    "rc": 0,
+    "seconds": 51.28
+  },
+  {
+    "suite": "r271_mold_check.py",
+    "rc": 0,
+    "seconds": 67.38
+  },
+  {
+    "suite": "r272_mold_check.py",
+    "rc": 0,
+    "seconds": 34.69
+  },
+  {
+    "suite": "r273_mold_check.py",
+    "rc": 0,
+    "seconds": 52.47
+  },
+  {
+    "suite": "r274_compat_check.py",
+    "rc": 0,
+    "seconds": 28.84
+  },
+  {
+    "suite": "r275_docs_mold_pdf_check.py",
+    "rc": 0,
+    "seconds": 21.91
+  },
+  {
+    "suite": "r276_d4_modifier_pdfs_check.py",
+    "rc": 0,
+    "seconds": 0.67
+  },
+  {
+    "suite": "r277_d3_image_pdfs_check.py",
+    "rc": 0,
+    "seconds": 4.68
+  },
+  {
+    "suite": "r278_d3_craft_pdfs_check.py",
+    "rc": 0,
+    "seconds": 7.24
+  },
+  {
+    "suite": "r279_d3_workshop_pdfs_check.py",
+    "rc": 0,
+    "seconds": 1.83
+  },
+  {
+    "suite": "r286_audio_real_check.py",
+    "rc": 0,
+    "seconds": 0.06
+  },
+  {
+    "suite": "r286_audio_source_check.py",
+    "rc": 0,
+    "seconds": 0.03
+  },
+  {
+    "suite": "r286_generator_audit.py",
+    "rc": 0,
+    "seconds": 0.03
+  },
+  {
+    "suite": "r286_label_render_audit.py",
+    "rc": 0,
+    "seconds": 0.11
+  },
+  {
+    "suite": "r286_label_texture_geometry_check.py",
+    "rc": 0,
+    "seconds": 2.98
+  },
+  {
+    "suite": "r286_scalexy_texture_check.py",
+    "rc": 0,
+    "seconds": 14.84
+  },
+  {
+    "suite": "r286_watcher_mem_audit.py",
+    "rc": 0,
+    "seconds": 0.06
+  },
+  {
+    "suite": "r288_brick_openings_check.py",
+    "rc": 0,
+    "seconds": 0.62
+  },
+  {
+    "suite": "r289_brick_families_check.py",
+    "rc": 0,
+    "seconds": 2.62
+  },
+  {
+    "suite": "r290_vsplit_check.py",
+    "rc": 0,
+    "seconds": 38.37
+  },
+  {
+    "suite": "r81_golden_check.py",
+    "rc": 0,
+    "seconds": 0.42
+  },
+  {
+    "suite": "r91_simulate.py",
+    "rc": 1,
+    "seconds": 5.44
+  },
+  {
+    "suite": "config_validator.py",
+    "rc": 0,
+    "seconds": 2.12
+  },
+  {
+    "suite": "menu_sync_check.py",
+    "rc": 0,
+    "seconds": 0.16
+  },
+  {
+    "suite": "audit_sweep.py",
+    "rc": 0,
+    "seconds": 84.54
+  },
+  {
+    "suite": "megatest.py",
+    "rc": 124,
+    "seconds": 360.01
+  },
+  {
+    "suite": "systemtest.py",
+    "rc": 1,
+    "seconds": 25.28
+  }
+]

@@ -1,0 +1,8 @@
+PASS  R267 stencil menu: Settings (bands 2-4, edge, thickness, negative) + 10 image slots paging the litho browser
+PASS  R287/26.29 SET_LAYER_RANGE CONFIRM=1: 1st press arms with PRESS AGAIN, no nonce bump
+PASS  R287/26.29 SET_LAYER_RANGE CONFIRM=1: 2nd press creates excerpt + disarms
+PASS  R287/26.29 SET_FAN_HARD: forces fan % via SET_FAN_LIVE ON=1 and ON=0 releases
+PASS  R287/26.29 calibration + nozzle_clean_on + label_flip removal + overhang_scan + hw_survey
+
+2078/2078 passed
+[R185] workspace hygiene: 12 generated test artifact(s) swept from the repo root

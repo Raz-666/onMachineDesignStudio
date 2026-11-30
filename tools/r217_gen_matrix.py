@@ -220,13 +220,14 @@ def validate(path, bed, name, normalized=True):
         if mz and not (-0.05 <= float(mz.group(1)) <= 400.0):
             z_bad.append(mz.group(1))
         me = re.search(r' E(-?[\d.]+)', l)
-        if me and float(me.group(1)) < 0 and not l.startswith('G10'):
+        # E-only negative moves retract safely; only XY extrusion must be positive.
+        if has_xy and me and float(me.group(1)) < 0 and not l.startswith('G10'):
             e_bad.append(l[:40])
     ok &= ck('%s I9 speed image' % tag, not f_bad, str(f_bad[:2]))
     ok &= ck('%s I10 inside the bed' % tag, not out_bad,
              str(out_bad[:2]) if out_bad else '')
     ok &= ck('%s I11 Z sane' % tag, not z_bad, str(z_bad[:2]))
-    ok &= ck('%s I12 no negative E' % tag, not e_bad, str(e_bad[:2]))
+    ok &= ck('%s I12 no negative E on XY print moves' % tag, not e_bad, str(e_bad[:2]))
     return ok
 
 

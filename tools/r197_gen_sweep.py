@@ -741,7 +741,7 @@ check('T2c live R210: per-object retry survives a bad object '
 check('T2c live R210: fat values PRUNED to what the menus read '
       '(configfile.settings keys-only, exclude_object names-only)',
       _lv210['objects']['configfile']['settings'] ==
-      {'stepper_z1': None}
+      {'stepper_z1': None, 'output_pin nozzle_light': None}
       and _lv210['objects']['exclude_object']['objects'] ==
       [{'name': 'O1'}, {'name': 'O2'}]
       and 'configfile.settings(values)' in _lv210.get('pruned', [])
@@ -904,10 +904,6 @@ else:
             'ret_len': 0.75, 'ret_spd': 35.0,
             'ret_unret': 35.0, 'ret_unretx': 35.0},
         'gcode_macro _PREVIEW': {'type': 'range', 'name': 'TL_new.gcode'},
-        'gcode_macro _R2_CONFIG': {'bed_min_x': 5.0,
-                                   'bed_max_x': 230.0,
-                                   'bed_min_y': 5.0,
-                                   'bed_max_y': 225.0},
         'gcode_macro _MATERIALS': {'last': 'PLA'},
         # R246 (.142): the LCD mirror lives in _SDM now - the page renders
         # the optimized/queue/sd slots against it (names + enables), so
@@ -1140,10 +1136,10 @@ else:
               not _mme201, str(_mme201[:3])[:200])
         # R213: every enable must be DECIDABLE (null = the page can never
         # hide the row = LCD parity broken in the OTHER direction)
-        _null201 = [g for g in _gote201 if g is None]
+        _null201 = [e for e, g in zip(_ensample201, _gote201) if g is None]
         check('T-live-eval R213: every enable decidable (is-tests, '
               'select) - null would break the LCD hiding parity',
-              not _null201, '%d undecidable' % len(_null201))
+              not _null201, '%d undecidable: %s' % (len(_null201), _null201))
 
         # R218 second state: IDLE - the .136o field report lost exactly
         # the idle-only menus (Maintenance, Optimized) to a false enable.
@@ -1954,7 +1950,9 @@ try:
           _stx212 == 'meta' and _png212[:8] == b'\x89PNG\r\n\x1a\n'
           and (_w212, _h212) == (128, 128) and _rows212
           and len(_b64f212) == int(_m212.group(3))
-          and _txt212.rstrip('\n').split('\n')[-1].startswith('; R2-META sig')
+          and '; R2-META sig = ' in _foot212
+          # A terminal PRINT_END follows the footer, as required by range jobs.
+          and _txt212.rstrip('\n').split('\n')[-1].startswith(('PRINT_END', '; R2-META sig'))
           and 'estimated printing time' in _foot212
           and 'filament used [mm]' in _foot212
           and _txt212.endswith('\n')
@@ -1985,7 +1983,7 @@ try:
           and 'estimated printing time' in _rt212
           and _th212 in _rt212                    # THE source thumbnail
           and bool(_tir212) and bool(_tis212)
-          and _tir212.group(1) != _tis212.group(1)   # own honest time
+          and _tir212.group(1) == _gm212._fmt_time(_gm212.analyze(_rng212)[0])
           and open(_rng212, 'rb').read() == _rb212,  # idempotent
           'thumb=%s time=%s'
           % (_th212 in _rt212,

@@ -1,0 +1,8 @@
+PASS  T8 live-reason surfaced (R210): a component failure shows its REASON in the badge - .136h only said "Klipper nicht bereit" and the reason was thrown away
+PASS  T-meta R212: a GENERATED file gets Mainsail metadata the way moonraker REALLY parses it (3-int thumbnail header + payload length match, block in the FOOTER, R2-D2 identify stamp in the header, valid 128x128 PNG, time + filament; the R2-GEN stamp stays the first line)
+PASS  T-meta R212: idempotent - a second finalize changes nothing (the watcher scan may see the file again)
+[meta] V03_SRC_L2-4.gcode: thumbnail + time + filament added
+PASS  T-meta R212: a DERIVED file (range excerpt) copies the SOURCE thumbnail but computes its OWN honest time from its own moves
+PASS  T-meta R212: slicer files keep THEIR metadata (hands off) and the postproc hook is eligibility-guarded (R2-GEN stamp / gen folder / optimized only)
+
+R197 GEN SWEEP: 480 checks, 0 FAIL - all generators + tools green

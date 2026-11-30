@@ -1,3 +1,24 @@
+## Maßgeblicher Sicherungsstand R2-2026-11-26.31 — 2026-11-30
+
+**Zwischenstand, keine Endfreigabe.** Kein Workspace-Verlust festgestellt;
+.30 bleibt unverändert erhalten. Neu: abgeschnittenen Setup-Schlussteil und
+Recovery-Menü restauriert (ohne LED-Schicht), Preview-0/Fan-Randfälle,
+OBJ-Datenschutz, Readiness-/Range-Metadatensignatur und Dateikollisionen
+korrigiert. Dokumentationsprüfungen sauber, Makroindex 407, Texturkatalog 113,
+alle 28 PDF-Builder lauffähig; neue Release-Regressionssuite 11/11.
+
+**Nicht alle Offlineaufträge sind fertig.** Insbesondere Dateinamenschema #20,
+die weiteren O-Zuordnungen und der abschließende Gesamt-Teststatus dürfen nicht
+pauschal als Feldarbeit oder erledigt bezeichnet werden. Noch kein main-Merge.
+
+- Aktuelle 81-Punkte-Einordnung: `docs-notes/REGISTER-81-26.31.md`.
+- Nachweise, tatsächliche Nachläufe und Restumfang:
+  `docs-notes/RELEASE-26.31-VERIFICATION.md`.
+- Frühere Tabellen/Statusmeldungen darunter sind historische Befunde, kein
+  aktueller Vollständigkeitsnachweis.
+
+---
+
 ## Sicherungsstand R2-2026-11-26.30 — 2026-11-30
 
 **Aktueller, maßgeblicher Zwischenstand:** Kein Workspace-Reset festgestellt.

@@ -1,0 +1,8 @@
+  [ok] G4: --git --force proceeds (both flags seen)
+  [ok] G4: the edit is gone (reset to origin state)
+  [ok] G5: a non-clone folder gets a clear error + GITHUB.md pointer
+  [ok] G6: a rolled-back origin is refused (odometer rule)
+  [ok] G6: the installed files really were not touched
+  [ok] G6: --force pulls the older state when asked knowingly
+
+R234 FIELD CHECK: 38 pass, 0 fail

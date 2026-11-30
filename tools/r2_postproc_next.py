@@ -77,7 +77,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-26.30'
+POSTPROC_RELEASE = 'R2-2026-11-26.31'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -3058,21 +3058,13 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         for l in gen_top:
             fo.write(l + '\n')
 
-    # R212 (.136k): Mainsail meta for EVERY excerpt - the CLI one-command
-    # path, the daemon range job and tests all land here. force=True: we
-    # built this file ourselves, even when it sits next to a slicer source
-    # (the source thumbnail is copied, honest time from our own moves)
-    _meta_finalize(out, src=src, force=True)
-    # R74: a proper END sequence - the excerpt used to just stop dead, the
-    # nozzle stayed parked ON the finished print (.57 field log). PRINT_END
-    # runs the full choreography: stats, fanfare, park away from the part.
-    # 26.25: the meta block lands BEFORE the end sequence - PRINT_END stays
-    # the LAST line of the excerpt (the megatest tail gate and the field
-    # expectation 'the excerpt ends with PRINT_END' hold for every excerpt,
-    # whatever the thumbnail/metadata block length is).
+    # Finish the executable body BEFORE metadata/signature calculation.
+    # gcode_meta keeps the metadata block before this terminal sequence,
+    # so PRINT_END remains last without invalidating the signature.
     with open(out, 'a', encoding='utf-8') as fo:
         fo.write('M107' + '\n')
         fo.write('PRINT_END   ; R2-RANGE: planned end after layer %d - park + cool down' % end + '\n')
+    _meta_finalize(out, src=src, force=True)
     return out, n_layers
 
 
@@ -10147,7 +10139,7 @@ def _rng_src_tag(stem):
     ('VasekleinTX', not '00V05Vase'). The field log's 00_V06_00V_L7-355
     excerpt (tag '00V' = the 3-char rule eating a version prefix) is the
     cautionary tale."""
-    s = re.sub(r'^(?:00_)?V\d+_', '', os.path.basename(stem))
+    s = re.sub(r'^(?:00_)?V\d+[a-z]?_', '', os.path.basename(stem))
     if s.startswith('00_'):
         s = s[3:]
     s = re.sub(r'_V\d+$', '', s)          # legacy tail version
@@ -10165,7 +10157,7 @@ def _dedupe_gen_fname(out_dir, fname):
     counts the letter variants too, so the sequence moves on afterwards."""
     if not fname or not os.path.exists(os.path.join(out_dir or '.', fname)):
         return fname
-    _m = re.match(r'^(V\d+)(_.*)$', fname)
+    _m = re.match(r'^(V\d+)[a-z]?(_.*)$', fname)
     if not _m:
         return fname
     for _c in 'bcdefghijklmnopqrstuvwxyz':
@@ -10182,7 +10174,7 @@ def _dedupe_gen_fname(out_dir, fname):
         _cand = 'V%02d%s' % (_n187, _m.group(2))
         if not os.path.exists(os.path.join(out_dir or '.', _cand)):
             return _cand
-    return fname           # 1000+ collisions - unreachable in practice
+    raise FileExistsError('No free generated filename for %s' % fname)
 
 def _parse_ps(out):
     """R76: parse 'ps -eo pcpu,pmem,rss,comm --sort=-pcpu' output -> rows."""
@@ -27657,7 +27649,7 @@ def _gen_out(rv):
     asks AS SLICED / AS LEGACY as usual. 0 = PREVIEW ONLY: the file just
     appears in the file list (check it in the 3D viewer first)."""
     try:
-        v = int(float(rv.get('gen_out', 1) or 1))
+        v = int(float(rv.get('gen_out', 1)))
     except (TypeError, ValueError):
         v = 1
     return 0 if v == 0 else 1
@@ -27705,6 +27697,18 @@ def _meta_finalize(p, src=None, force=False):
     except Exception as _e212:                               # noqa: BLE001
         print('[meta] %s: %r' % (os.path.basename(p), _e212), flush=True)
         return 'error'
+
+
+def _finalize_before_ready(paths, src=None):
+    """Never announce/select a new job before all its metadata is complete.
+
+    The background scan tolerates a metadata error and retries later; a job's
+    readiness callback must instead fail, so it cannot race the viewer/print.
+    """
+    for path in paths:
+        status = _meta_finalize(path, src=src, force=True)
+        if status not in ('meta', 'same', 'own'):
+            raise RuntimeError('Metadata not ready for %s (%s)' % (path, status))
 
 
 # ---- R226 (.136x field log): CENTER-only object defines -----------------------
@@ -32406,6 +32410,7 @@ def watch(directory, interval=5.0, once=False):
                         _first, _si = make_stencil(p, **params)
                         _files267 = [os.path.join(directory, fn)
                                      for fn in _si['files']]
+                        _finalize_before_ready(_files267)
                         _rel267 = os.path.relpath(_files267[0], directory)
                         _msg267 = ('Stencil: %d plate(s) from %s - %.0fx%.0fmm,'
                                    ' %.1fmm thick, %d tone band(s), bridges %s,'
@@ -33988,6 +33993,7 @@ def watch(directory, interval=5.0, once=False):
                         # S21/S22.1: queue = select the file (derived files
                         # replace the source selection), preview = it just
                         # appears. A failing registration fails the CHAIN.
+                        _finalize_before_ready([path], src=os.path.join(directory, rel))
                         _rel259 = os.path.relpath(path, directory)
                         try:
                             _moonraker_gcode(
@@ -34014,9 +34020,6 @@ def watch(directory, interval=5.0, once=False):
                         # the worker reports this verbatim; temps stay for
                         # forensics (S22.4), nothing is overwritten
                         raise ValueError(_report259['error'])
-                    _meta_finalize(_report259['final_output'],
-                                   src=os.path.join(directory, rel),
-                                   force=True)
                     print('[toolchain] %s: OK (%d steps, %.1fs, %d temp '
                           'outputs cleaned)'
                           % (os.path.basename(_report259['final_output']),

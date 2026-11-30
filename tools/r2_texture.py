@@ -2286,7 +2286,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
     # its Name part; a legacy source (00_Name_Vnn.gcode) loses its tail
     # version AND its old 00_ prefix - the output carries exactly one Vnn_
     # head (R160 .120: the 00_ prefix is gone, 3 characters back).
-    _m158 = re.match(r'^(?:00_)?V\d+_(.+)$', stem)
+    _m158 = re.match(r'^(?:00_)?V\d+[a-z]?_(.+)$', stem)
     if _m158:
         stem = _m158.group(1)
     else:
@@ -2304,10 +2304,8 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 _hi158 = max(_hi158, int(_mm158.group(1)))
     except OSError:
         pass
-    if _hi158 >= 99:
-        raise ValueError('all V numbers 01..99 are used in this folder - '
-                         'clean up first (a texture never silently '
-                         'overwrites)')
+    # The counter is unbounded (V100, ...), as in all other generators.
+    # A directory containing 99 previous results must remain usable.
     fname = 'V%02d_%s_TX.gcode' % (_hi158 + 1, stem)
     # R160b (.120 field): never overwrite - same number + a small letter if
     # the exact name appeared meanwhile (mirrors r2_postproc._dedupe_gen_fname)
@@ -2319,6 +2317,12 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 if not os.path.exists(os.path.join(out_dir, _cand160)):
                     fname = _cand160
                     break
+            else:
+                # Exhausted letter variants: advance, never overwrite.
+                _n = _hi158 + 2
+                while os.path.exists(os.path.join(out_dir, 'V%02d%s' % (_n, _m160.group(2)))):
+                    _n += 1
+                fname = 'V%02d%s' % (_n, _m160.group(2))
     out = os.path.join(out_dir, fname)
     if os.path.abspath(out) == os.path.abspath(src):
         raise ValueError('texture output name collides with the source - '

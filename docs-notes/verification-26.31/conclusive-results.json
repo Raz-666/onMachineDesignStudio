@@ -1,0 +1,17 @@
+[
+  {
+    "suite": "macro_render_test.py",
+    "rc": 0,
+    "seconds": 357.58
+  },
+  {
+    "suite": "r197_gen_sweep.py",
+    "rc": 0,
+    "seconds": 47.64
+  },
+  {
+    "suite": "r234_field_check.py",
+    "rc": 0,
+    "seconds": 63.33
+  }
+]

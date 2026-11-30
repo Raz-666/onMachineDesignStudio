@@ -196,8 +196,9 @@ c = feats(g)
 ck('pass 2: solid with an EMPTY layer above (not even walls) = '
    'SURFACE-TOP, the booking moves too',
    c.get('SURFACE-TOP', 0) == 29 and 'INFILL-SOLID' not in c
+   # fstat books path length (mm), not number of 29 hatch strokes.
    and sum(v for d in [g.fstat.get('SURFACE-TOP', {})] for v in d.values())
-   == 29, str(dict(c)))
+   == 29 * 28.0, str(dict(c)))
 
 # case RING: L2 solid, L3 walls sit ON the region rim (the R214
 # support-gap class) -> stays INFILL-SOLID

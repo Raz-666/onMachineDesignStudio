@@ -3,7 +3,7 @@
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.30` — and only it. Every chapter documents what the system
+**Version:** this manual describes the current release, `R2-2026-11-26.31` — and only it. Every chapter documents what the system
 does today; the version changelog lives in README.md.
 
 This is the operating manual for the complete macro system: what the printer can
@@ -65,7 +65,7 @@ Appendices: [A Installation](#appendix-a-installation-detailed) ·
   `SET_AUDIO_SOURCE SOURCE=hdmi` (alias `SRC=`) persists the choice.
   Jack/HDMI use an unsigned 8-bit, mono 22050 Hz WAV on the host, not MCU PWM.
   `alsa-utils` is needed. Devices are discovered via `aplay -L`; unusual ALSA
-  names can use `R2_AUDIO_KLINKE_DEVICE` / `R2_AUDIO_HDMI_DEVICE` in the service
+  names can use R2_AUDIO_KLINKE_DEVICE / R2_AUDIO_HDMI_DEVICE (environment variables, not macros) in the service
   environment. If the selected device is missing, a warning is printed and
   the WAV remains available; playback never silently switches to a wrong port.
 - **Fonts:** Eight active label fonts. Retired PIXEL input falls back to
@@ -236,7 +236,7 @@ Live Tuning > File (G-code) panel):
 selected the nozzle preheats to **182 °C** and the bed to 60 °C — the
 nozzle value is the **filament-swap level**: hot enough to change filament
 (the extruder needs ≥180 °C) while the start dialog still asks AS SLICED /
-AS LEGACY, still below serious ooze. Editable: Pre-Print > Preheat. OFF
+AS LEGACY, still below serious ooze. Editable: Pre-Print > Preheat (OFF)
 there → **the selection stays cold** (no preheat at selection); after you
 decide, the start sequence heats the usual way — home, mesh, target temps,
 purge — the "last few degrees" shortcut only applies to the standby preheat.
@@ -499,7 +499,7 @@ The copy carries your print's tuning:
 - Values the file can display are **baked in as absolutes**: flow and speed
   percents (flow, per-feature speed, global M220 speed) are scaled into the
   file's own values, PA / accel / first-layer speed / fan limits are written
-  directly. Pre-Print > File info shows the OPTIMIZED row instead of raw
+  directly. The Pre-Print file-information panel shows the OPTIMIZED row instead of raw
   slicer values.
 - Percent values are **neutralized in the replay** — reprinting the copy can
   never apply them a second time. Absolute values stay in the replay too
@@ -690,7 +690,7 @@ progress, the fix runs **sequentially** with every other background job — and
 a print start **waits** for it ("Wait: generating" on the LCD) instead of
 racing the rewriter. The success tune plays when the file is done.
 
-**The retract verdict — one line, no guessing:** Pre-Print > File info shows
+**The retract verdict — one line, no guessing:** The Pre-Print file-information panel shows
 `Ret:` with exactly one of four verdicts for the selected file:
 
 | Ret: | Meaning | Your move |
@@ -872,12 +872,12 @@ Details: ch. 5.2.
    anymore. Select it in the file list → the watcher generates
    `V01_Plot_bild.gcode` on demand (settings: Tools > Plotter;
    auto-contrast finds the ink on any paper tint, dark boards invert
-   automatically; Maintenance > gen-out decides selected-for-start vs
+   automatically; The generator output setting decides selected-for-start vs
    preview only).
 3. Start dialog for the generated file (a plot file: AS SLICED = pure pen
    run, AS LEGACY heats only if the extruder is ON).
 4. Multi-color plots pause (M0) at every pen change — swap pens, RESUME.
-5. Live Tuning > Plotter while plotting: pen speed %, pen Z ±0.05, X/Y shifts.
+5. Live Tuning > Plotter (while plotting): pen speed %, pen Z ±0.05, X/Y shifts.
 Details: ch. 5.3.
 
 **Scenario J — re-printing a section to test the critical middle**
@@ -960,8 +960,8 @@ indistinguishable. The leading number alone tells any two files apart,
 and the number is ONE folder-wide counter: it never repeats inside a folder,
 regenerating never overwrites an older file (a deleted highest number gets
 reused), and it continues above every legacy file that still
-sits in the same folder. The counter is two digits: from the 100th version
-(V99) the generator refuses with a cleanup hint instead of overwriting. Both LCD browsers additionally hide the `.gcode`
+sits in the same folder. The counter uses at least two digits and continues as V100, V101, etc.;
+existing files are never deliberately overwritten. Both LCD browsers additionally hide the `.gcode`
 tail — 6 more characters of real name per line.
 
 **Output folders.** Every generator writes into its OWN subfolder of
@@ -1784,7 +1784,7 @@ twist, 14 mm / depth 0.5), **Basket** (interlaced weave, 10 mm / 0.35) and
 and set the full parameter set, like the library looks.
 The thickness range is 0.05–1.5 mm (Orca-sized).
 - **BUMPS** — the offset follows a **pattern from the library**:
-  **55 patterns on 7 pages — 54 shaped ones plus MAP**, every page also
+  **113 patterns on 15 pages — 112 shaped ones plus MAP**, every page also
   names the active one (a `*` marks it):
 
   | Pattern | What it looks like | Reach for it when |
@@ -1844,6 +1844,122 @@ The thickness range is 0.05–1.5 mm (Orca-sized).
   | Rooftiles | roof tiles - overlapping courses, side folds run straight through | roofs, facades, decor |
   | Crochet | knotty stitches with deep eyelets | cozy look, openwork |
   | MAP | your own image wrapped around (dark = deep) | photos, logos, lettering |
+
+| Code | LCD name | Description |
+|---|---|---|
+| RIDGES | Ridges | Pattern Ridges: vertical flutes around the object - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| WAVES | Waves | Pattern Waves: diagonal waves around and up - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| GRID | Grid | Pattern Grid: crosshatch egg-crate - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| HATCH | Hatch | Pattern Hatch: hard diagonal hatching - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| CHECKER | Checker | Pattern Checker: soft checkerboard - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| HEX | Hex | Pattern Hex: organic 3-fold honeycomb-ish - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| HONEYCOMB | Honeycomb | Pattern Honeycomb: true hex cells - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| BASKET | Basket | Pattern Basket: woven over/under - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| ROPE | Rope | Pattern Rope: twisted strands - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| PLANKS | Planks | Pattern Planks: boards with staggered joints - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| BRICKS | Bricks | Pattern Bricks: running-bond courses - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| SANDSTONE | Sandstone | Pattern Sandstone: fine grain noise - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| CONCRETE | Concrete | Pattern Concrete: coarse noise + pores - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| CLAY | Clay | Pattern Clay: soft thumb dents - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| CREPE | Crepe | Pattern Crepe: crumpled paper - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| FABRIC | Fabric | Pattern Fabric: pleats, sharp valleys - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| PLUSH | Plush | Pattern Plush: dense velvet grain - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| HILBERT | Hilbert | Pattern Hilbert: a REAL order-3 Hilbert curve - raised walls along the space-filling path, the labyrinth look (R265) |
+| SCRATCH | Scratch | Pattern Scratch: scratches around the wall - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| GLITCH | Glitch | Pattern Glitch: seeded per-band melt steps - seamless around + in Z (Size around / Z size below are GUIDELINES, the object geometry snaps them to whole repeats) |
+| KNIT | Knit | Pattern Knit: nested V-loops in staggered columns (knitted sleeve) - optional 3 deg tilt breaks the layer lines |
+| FLUTED | Fluted | Pattern Fluted: vertical half-round flutes - runs UP the object, kills Z-banding on cylinders |
+| BARK | Bark | Pattern Bark: vertical ridged cracks - turns tubes and cylinders into tree trunks |
+| SCALES | Scales | Pattern Scales: staggered domed shingles - reptile look, grippy |
+| FACETS | Facets | Pattern Facets: diamond low-poly relief crosses - modern, futuristically clean |
+| MACRAME | Macrame | Pattern Macrame: two twisted cord families crossing into a net - the knots read as knotted cords |
+| MAP | Map | Pattern Map: a picture wrapped around - background detected (Otsu) = NO displacement there, Tile = endless mirrored wrap, Once = one aspect-true wrap (position below) |
+| STONEWALL | Stonewall | Pattern Stonewall: coursed ashlar - seeded block widths per row, deep mortar beds (R265) |
+| RUBBLE | Rubble | Pattern Rubble: uncoursed fieldstones - irregular stones in a deep mortar bed (R265) |
+| TILES | Tiles | Pattern Tiles: glazed square tiles - flat tops, chamfered bevel, recessed grout (R265) |
+| PARQUET | Parquet | Pattern Parquet: chevron fishbone - diagonal planks with mitred V-joints (R265) |
+| LAMINATE | Laminate | Pattern Laminate: long narrow planks - V-bevel plus dominant grain streaks (R265) |
+| MAZE | Maze | Pattern Maze: a true labyrinth - seeded spanning-tree maze, one connected corridor system (R265) |
+| PERFORATION | Perforation | Pattern Perforation: round dimples in a staggered grid - the perforated-sheet look, no through-holes (R265) |
+| VENT | Vent | Pattern Vent: square recesses in a staggered grid - enclosure ventilation panel (R265) |
+| CARBON | Carbon | Pattern Carbon: 2/2 twill weave - diagonal glossy carbon-fibre bands (R265) |
+| PINDOTS | Pindots | Pattern Pindots: hemisphere knobs in a square matrix - grip and decor dots (R265) |
+| OCTAGONS | Octagons | Pattern Octagons: octagon cells with corner squares - tray look, seeded size jitter (R265) |
+| CHAINLINK | Chainlink | Pattern Chainlink: woven fence - two 45-degree wire families, over/under at the crossings (R265) |
+| NETGRID | Netgrid | Pattern Netgrid: netting - round threads with knots and deep open meshes (R265) |
+| RINGS | Rings | Pattern Rings: wood cross-cut - growth rings around the object, wandering widths (R266.2) |
+| OAK | Oak | Pattern Oak: coarse oak grain - wandering pore streaks over flame waves (R266.2) |
+| BEECH | Beech | Pattern Beech: the quiet wood - fine dense vertical fibre, almost poreless (R266.2) |
+| KNOT | Knot | Pattern Knot: burl grain - the fibre deflects around seeded knot eyes (R266.2) |
+| OLDBARK | Oldbark | Pattern Oldbark: ancient bark - long plates in DEEP furrows, pair with depth 2-3.5mm (R266.2) |
+| LEATHER | Leather | Pattern Leather: padded leather - diamond-quilted cushions with stitch seams (R266.2) |
+| ORANGE | Orange | Pattern Orange: orange peel - fine irregular micro dimples, pairs with a SMALL depth (R266.2) |
+| CRACKS | Cracks | Pattern Cracks: dried mud - narrow deep wandering cracks, crowned plates (R266.2) |
+| WRINKLE | Wrinkle | Pattern Wrinkle: heavy wrinkle - big folds with sharp crests (R266.2) |
+| HEARTS | Hearts | Pattern Hearts: raised hearts in a staggered grid - seamless around + in Z (Size around / Z size snap to whole hearts), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| GOLF | Golf ball | Pattern Golf ball: dense round dimples, staggered - seamless around + in Z (Size around / Z size snap to whole dimples), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| BASKETBALL | Basketball | Pattern Basketball: smooth channels over pebble grain - seamless around + in Z (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| RAUFASER | Woodchip | Pattern Woodchip: Raufaser - flat face, sparse fibre chunks - seamless around + in Z (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| ROOFTILES | Roof tiles | Pattern Roof tiles: overlapping courses with side folds - seamless around + in Z (Size around / Z size snap to whole tiles), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| CROCHET | Crochet | Pattern Crochet: knotty stitches with deep eyelets - seamless around + in Z (Size around / Z size snap to whole stitches), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| RIDGES_V2 | Ridges scharf | Pattern Blumenblaetter: decorative plastische 3D-Druck-Textur 'PETAL' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| WAVES_V2 | Wellen tief | Pattern Blumenblaetter scharf: decorative plastische 3D-Druck-Textur 'PETAL_V2' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| GRID_V2 | Diagonalgitter | Pattern Lotosblatt: decorative plastische 3D-Druck-Textur 'LOTUS' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| CHECKER_V2 | Schachbrett rund | Pattern Kieselsteine: decorative plastische 3D-Druck-Textur 'PEBBLE' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| HEX_V2 | Waben fein | Pattern Kiesel tief: decorative plastische 3D-Druck-Textur 'PEBBLE_V2' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| BARK_V2 | Rinde grob | Pattern Galaxie Wirbel: decorative plastische 3D-Druck-Textur 'GALAXY' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| LEATHER_V2 | Leder rautig | Pattern Brotekrume: decorative plastische 3D-Druck-Textur 'CRUST' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| TILES_V2 | Mosaikversatz | Pattern Zopfgeflecht: decorative plastische 3D-Druck-Textur 'BRAID' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| PARQUET_V2 | Parkett Fischgrat | Pattern Drei-Zopf: decorative plastische 3D-Druck-Textur 'BRAID_V2' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| FABRIC_V2 | Gewebe kreuz | Pattern Quilt-Muster: decorative plastische 3D-Druck-Textur 'QUILT' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| PETAL | Blumenblaetter | Pattern Edelstein-Facetten: decorative plastische 3D-Druck-Textur 'GEMSTONE' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| PETAL_V2 | Blumenblaetter scharf | Pattern Muschel-Rippen: decorative plastische 3D-Druck-Textur 'SHELL' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| LOTUS | Lotosblatt | Pattern Korallen-Nodulen: decorative plastische 3D-Druck-Textur 'CORAL' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| PEBBLE | Kieselsteine | Pattern Mosaik-Fugen: decorative plastische 3D-Druck-Textur 'MOSAIC' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| PEBBLE_V2 | Kiesel tief | Pattern Perlen-Punkte: decorative plastische 3D-Druck-Textur 'PEARL' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| GALAXY | Galaxie Wirbel | Pattern Velvet-Nap: decorative plastische 3D-Druck-Textur 'VELVET' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| CRUST | Brotekrume | Pattern Schicht-Gestein: decorative plastische 3D-Druck-Textur 'STRATA' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| BRAID | Zopfgeflecht | Pattern Basalt-Spalten: decorative plastische 3D-Druck-Textur 'BASALT' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| BRAID_V2 | Drei-Zopf | Pattern Marmor-Adern: decorative plastische 3D-Druck-Textur 'MARBL' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| QUILT | Quilt-Muster | Pattern Granit-Speck: decorative plastische 3D-Druck-Textur 'GRANIET' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| GEMSTONE | Edelstein-Facetten | Pattern Terracotta-Risse: decorative plastische 3D-Druck-Textur 'TERRA' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| SHELL | Muschel-Rippen | Pattern Walnuss-Maserung: decorative plastische 3D-Druck-Textur 'WALNUT' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| CORAL | Korallen-Nodulen | Pattern Ahorn-Holz: decorative plastische 3D-Druck-Textur 'MAPLE' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| MOSAIC | Mosaik-Fugen | Pattern Zebra-Streifen: decorative plastische 3D-Druck-Textur 'ZEBRA' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| PEARL | Perlen-Punkte | Pattern Leopard-Punkte: decorative plastische 3D-Druck-Textur 'LEOPARD' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| VELVET | Velvet-Nap | Pattern Python-Schuppen: decorative plastische 3D-Druck-Textur 'PYTHON' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| STRATA | Schicht-Gestein | Pattern Lava-Gestein: decorative plastische 3D-Druck-Textur 'LAVA' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| BASALT | Basalt-Spalten | Pattern Eis-Kristall: decorative plastische 3D-Druck-Textur 'ICE' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| MARBL | Marmor-Adern | Pattern Moos-Polster: decorative plastische 3D-Druck-Textur 'MOSS' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| GRANIET | Granit-Speck | Pattern Federrelief: decorative plastische 3D-Druck-Textur 'FEATHER' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| TERRA | Terracotta-Risse | Pattern Terracotta-Risse: decorative plastische 3D-Druck-Textur 'TERRA' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| WALNUT | Walnuss-Maserung | Pattern Walnuss-Maserung: decorative plastische 3D-Druck-Textur 'WALNUT' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| MAPLE | Ahorn-Holz | Pattern Ahorn-Holz: decorative plastische 3D-Druck-Textur 'MAPLE' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| ZEBRA | Zebra-Streifen | Pattern Zebra-Streifen: decorative plastische 3D-Druck-Textur 'ZEBRA' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| LEOPARD | Leopard-Punkte | Pattern Leopard-Punkte: decorative plastische 3D-Druck-Textur 'LEOPARD' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| PYTHON | Python-Schuppen | Pattern Python-Schuppen: decorative plastische 3D-Druck-Textur 'PYTHON' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| LAVA | Lava-Gestein | Pattern Lava-Gestein: decorative plastische 3D-Druck-Textur 'LAVA' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| ICE | Eis-Kristall | Pattern Eis-Kristall: decorative plastische 3D-Druck-Textur 'ICE' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| MOSS | Moos-Polster | Pattern Moos-Polster: decorative plastische 3D-Druck-Textur 'MOSS' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| FEATHER | Federrelief | Pattern Federrelief: decorative plastische 3D-Druck-Textur 'FEATHER' - nahtlos in allen Richtungen (Size around / Z size snap to whole repeats), Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| BIRKE | Birkenrinde | Pattern Birkenrinde: Baumrinde - feine gerade helle Rillen (R286) - nahtlos, Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| EICHEN | Eiche | Pattern Eiche: Baumrinde - tiefe breite Grobrillen (R286) - nahtlos, Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| TILIA | Lindenrinde | Pattern Lindenrinde: Baumrinde - glatte zerfallene weiche Falten (R286) - nahtlos, Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| FABRIC_L | Stoff laengs | Pattern Stoff laengs: gewebter Stoff, Fasern parallel zur Wand (R286) - nahtlos, Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| FABRIC_Q | Stoff quer | Pattern Stoff quer: gewebter Stoff, Fasern senkrecht (R286) - nahtlos, Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| CELL | Zellmuster | Pattern Zellmuster: organische Zellstruktur (R286) - nahtlos, Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| STONE | Stein | Pattern Stein: natuerlicher Stein, glatt poroes (R286) - nahtlos, Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| ASPHALT | Asphalt | Pattern Asphalt: dunkles koerniges Asphalt (R286) - nahtlos, Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| NIET_RUND | Nieten rund | Pattern Nieten rund: runde Dom-Nieten in regelmaessiger Matrix, endlos (R286) - nahtlos, Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| NIET_SPITZ | Nieten spitz | Pattern Nieten spitz: spitz-stern-Nieten in 6-Zack-Feld (R286) - nahtlos, Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| ZIPPER | Reissverschluss | Pattern Reissverschluss: Zickzack-Reihe mit Gleitband (R286) - nahtlos, Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| SUTURE | Operationsnaht | Pattern Operationsnaht: chirurgische Kreuzstich-Naht (R286) - nahtlos, Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| ZIGZAG | Zickzack-Stich | Pattern Zickzack-Stich: einfache Zickzack-Naht (R286) - nahtlos, Depth sets the relief, Seed rerolls. BUMPS mode only. |
+| SEAM_BARK | Z-Naht: Rinde | Pattern Z-Naht: Rinde: kaschiert die Z-Schichtwechsel-Naht mit einer organischen Rindenfalte - KEINE Geometrie-Auswirkung ausser an der Naht (R286). |
+| SEAM_RIDGE | Z-Naht: Rille | Pattern Z-Naht: Rille: kaschiert die Z-Naht mit einer Rille - KEINE Geometrie-Auswirkung ausser an der Naht (R286). |
+| SEAM_NIET | Z-Naht: Nieten | Pattern Z-Naht: Nieten: kaschiert die Z-Naht mit Nieten - KEINE Geometrie-Auswirkung ausser an der Naht (R286). |
+| SEAM_SUTURE | Z-Naht: Naht | Pattern Z-Naht: Naht: kaschiert die Z-Naht mit einer chirurgischen Naht - KEINE Geometrie-Auswirkung ausser an der Naht (R286). |
+| SEAM_ZIP | Z-Naht: Reissverschluss | Pattern Z-Naht: Reissverschluss: kaschiert die Z-Naht mit einem zugezogenen Reissverschluss - KEINE Geometrie-Auswirkung ausser an der Naht (R286). |
 
   **Seamless by design:** your mm
   values are guidelines — the tool lays WHOLE grooves around the perimeter
@@ -1905,7 +2021,7 @@ In both modes nothing ever starts printing by itself.
 | Fuz thick | 0.05–1.5 mm | scatter radius (fuzzy; the Orca-sized window
   is 0.15–0.5) |
 | Fuz dens | 10–100 % | share of vertices that scatter (100 = all) |
-| Pattern | library: 54 + MAP | 7 pages (see the table above); MAP = own image, wrapped seamlessly |
+| Pattern | library: 112 + MAP | 15 pages (see the table above); MAP = own image, wrapped seamlessly |
 | Around | 3–60 mm | groove size around the perimeter (guideline — snapped to whole grooves) |
 | Height | 0.4–20 mm | pattern repeat in Z (guideline — snapped to whole repeats, ends flush) |
 | Depth | 0.05–4 mm | groove/bump depth — **above 1 mm = DEEP RELIEF** (E follows the real path, see below) |
@@ -3019,7 +3135,7 @@ What follows from that:
 - **Deleting the link does NOT delete the print.** It disappears from the
   root list and comes back on the next pass of the watcher (the links are
   rebuilt every scan). To really delete, delete the file in its folder —
-  on the LCD: SD Card > the submenu (**Optimized** / **Generated**), or in
+  on the LCD: the SD Card submenu (**Optimized** / **Generated**), or in
   Mainsail under **Dateien → folder**.
 - **Deleting the file makes the link dead.** The watcher sweeps dead links
   every pass, so the stale entry cleans itself up. Nothing else breaks.
@@ -3088,7 +3204,7 @@ retraction reads the firmware values — what you see is what runs.
 | Entry | Contents |
 |---|---|
 | Z +0.04 / +0.12 / −0.04 / −0.12 | babystepping right at the top |
-| Hot / Bed / Fan / Zoff | cockpit: temperatures, fan %, Z-offset display · **Fan: NN% (LIVE)** — your absolute %, beats hold/scale/clamp AND the layer-1 rule · LIVE on/off · HARD · Scale (25–150 % × file) · How? (fan math) prints the chain |
+| Hot / Bed / Fan / Zoff | cockpit: temperatures, fan %, Z-offset display · **Fan: NN% (LIVE)** — your absolute %, beats the stored scale AND the layer-1 rule · LIVE on/off · HARD · Scale (25–150 % × file) · How? (fan math) prints the chain |
 | Spd per feat | **first entry after the babysteps** · title row **== SPEED ==** + Glob % (THE overall regulator) + "Now:" which feature is printing + FeatOn: its ON switch + **ShpOff** (input shaper off for the feature that prints right now; no ShpOff row in the other three lists) + Src info (file/overwrite/live) + all 16 feature % rows (TRV = travels) |
 | Acc per feat | title row **== ACCEL ==** + global mm/s² + Feat x: scales every feature accel by % + the effective accel + "Now:" + all 16 feature accel rows |
 | PA per feat | title row **== PRESSURE ADV ==** + Glob: the global PA + all 16 feature PA rows (input shaper PA lives per feature) |
@@ -3129,7 +3245,7 @@ The old hold setter remains a compatibility interface to fixed output.
 | Range/Stop | Stop@ layer + From/To (capped to the selected file's layer count!) + Floor/Top (each FOOTPRINT or OUTLINE, each GRID or SOLID fill) + Brim + Create excerpt (ch. C.1) |
 | Filament | Load / Load length / Unload / Unload length / Change (M600) — available BEFORE the print too |
 | File fixes (in File menu) | **Ret:** verdict line (FIX!/can/fixed/fw) · RetFix ON/OFF — auto-treats every NEW upload's clean retract pairs into G10/G11 (old Bowden-era files) · RetFix file (offered only for fix/can) + Vol->mm fix + Fix flow cap (Cap value) + Fix travel accel (TAcc value) — repair the SELECTED file directly on disk (start beep + done beep, markers survive) |
-| STL: object only (.136m) | **G-code → STL** of the selected file: every extrusion move becomes a ribbon of measured width + layer height — a mesh of the PURE OBJECT. Supports, skirt, brim, prime tower, custom helper blocks and the ironing pass are skipped (the summary names what went out). Result: `gcodes/stl/<name>_object.stl` — view it, re-slice it, share it. Idle only (the watcher reads the whole source). Console: `STL_EXPORT FILE=…` |
+| OBJ: object only | **G-code → OBJ** of the selected file: every extrusion move becomes a ribbon of measured width + layer height — a mesh of the PURE OBJECT. Supports, skirt, brim, prime tower, custom helper blocks and the ironing pass are skipped (the summary names what went out). Result: an OBJ object-shell export — view it, re-slice it, share it. Idle only (the watcher reads the whole source). Console: `OBJ_EXPORT FILE=…` |
 | Plotter | only when a plot file is selected: PEN FILE · pen speed % · Pen Z · Shift X/Y · Reset overrides — at the very END of Pre-Print |
 | Texture | acts on the SELECTED file: File (shows the target) · Mode OFF/Fuzzy/Bumps · Fuz thick · Fuz dens · Pattern (**library of 21 + MAP**, 3 pages, seamless snap) · Around · Height · Depth · Seed · Img (MAP source) · **Fixed presets** (Orca/Hide/Subtle/Grip) · **Vorlagen** (.136m: the LIBRARY, 27 looks since R253 — appearance names like Rattan/Sandstein/Seil; one press loads ALL settings and the answer names them: pattern, size, depth, direction; delete refuses, your own save under such a name numbers itself; own page counter) + **My presets** · > Apply (2×) · How it works — writes a NEW `_TX` file (ch. 5.9), never auto-starts |
 
@@ -3327,7 +3443,7 @@ Print running (legacy file) - live tuning and overwrites ACTIVE
 | HOST_CHECK | **Pi health report**: throttle/undervoltage flags (now + since boot), CPU temp, load **vs. core count**, **RAM + swap**, disk, **iowait**, **TOP CPU/RAM processes (top 5)** and **who sits IN the swap** (VmSwap per process — names the RAM eater even when the top-RAM list looks innocent) + **service states** (klipper/moonraker/avahi/crowsnest/sonar/OctoEverywhere/pigpiod, with warnings: double webcam stack, avahi still on, cloud relay) — honest verdict: THROTTLED / SWAPPING / OVERLOADED / OK. The swap verdict measures **activity** (vmstat swap-in/out): quietly parked pages after boot are **OK** (normal on a small Pi), only real swap traffic counts as SWAPPING. LCD: System > Host check. Since .136 it also flags DUPLICATE r2-postproc watcher processes (they double every state push) with the fix command. Since .136m it counts **klippy's own load symptoms** from klippy.log — "Reactor: N stall(s) up to X s + N failed LED updates": many stalls mean the host repeatedly blocked klippy's reactor and the next homing can hit 'Timer too close' even with load/throttle looking fine |
 | EMERGENCY_STOP | immediate halt |
 | FILE_CHECK | **g-code inventory**: scans every file's tag version — how many are current, old (upgradeable), untouched (never processed) or plotter files — each file listed on the console with age + size. `FILE_CHECK RETAG=1` (2×/CONFIRM=1) additionally upgrades old + untouched files to the current markers: **.r2bak backup first**, never while printing, max 20 per run. LCD: System > File check + STALE (v4: functional, pre-.86 info line — RETAG adds the new keys) |
-| SET_RECOVERY MODE=on/off | **MCU-shutdown auto-recovery** switch (default ON). LCD: System > MCU Recovery. Reads from the variables FILE — no macro can run while klippy is dead, so the switch must survive outside klippy's RAM |
+| SET_RECOVERY MODE=on/off | **MCU-shutdown auto-recovery** switch (default ON). Console only; no MCU Recovery LCD entry is shipped. Reads from the variables FILE — no macro can run while klippy is dead, so the switch must survive outside klippy's RAM |
 | SET_PP_ENGINE MODE=stable\|next | **which post-processor runs**: `stable` = `tools/r2_postproc.py` (the engine of today), `next` = `tools/r2_postproc_next.py` (a byte-for-byte COPY of it — all new work happens there). The service always starts the stable file; it reads this switch from the variables FILE and hands over. A missing/broken copy, or a handover that died in the last 15 min, keeps the stable engine running. LCD: System > PP engine (one press flips it) — no restart needed |
 | PP_ENGINE_INFO | shows switch / actually running engine / build, and how to go back |
 | DOCTOR_PACK | **evidence pack** for a support round: one file with build stamps, host health, the three services + journals, the watcher state files, variables.cfg, printer.cfg, a compact **incident digest** cut out of klippy.log (every shutdown/probe failure, the worst Reactor stalls **with their stacks**, the MCU statistics around each shutdown), the last 3 MB of the raw log and the newest MCU snapshot. Lands in `gcodes/crash_archive/R2-DOCTOR-<date>.txt.gcode` (+ `.txt` twin) — Mainsail only lists printable files, hence the `.gcode` tail; the post-processor skips every `R2-DOCTOR-*` file, so it can never be printed. Idle-gated. LCD: System > Diagnostics > Log pack. No display: `python3 tools/r2_collect.py`. R253: the macro was called R2_DOCTOR in .142h, and that name halted the boot (Klipper rejects a digit in position 2); the old spelling still forwards here, so nothing that was written against .142h breaks |
@@ -3464,14 +3580,13 @@ tick: build volume (bed min/max X/Y, Z height), probe offsets, nozzle-clean
 deliberately separate from `variables.cfg`: resetting your print settings
 (deleting the normal variables file) can never lose machine compatibility —
 and the LCD-editable hardware values persist into it. `HW_INFO`
-(console / System > Hardware info) shows it at any time.
+(console command) shows it at any time.
 
 **The wizards.** `bash klipper-e3-r2d2/setup.sh` asks every hardware value in
 English — each entry validated AND confirmed a second time (mistakes can be
 corrected before anything is taken over), a summary + final confirmation
-before the profile is written. The hardware wizard asks for the section name, pin, chain
-length, color order, status/bed-light/nozzle areas, EBB split chain, bed
-brightness. `update.sh` asks FIRST whether to **keep** the current hardware
+before the profile is written. The hardware wizard asks for build volume, probe geometry and clean/present positions.
+There is no R2 LED wizard: the LED macro layer is removed. `update.sh` asks FIRST whether to **keep** the current hardware
 settings (default) or re-run the wizards. Since .135 it also
 REFUSES an update zip without the `klipper-e3-r2d2/` top-level folder before
 unpacking anything (the .134 zip was accidentally built flat: it scattered
@@ -3687,8 +3802,8 @@ Diagnostics: SHOW_STATUS · SELF_TEST · KAMP_STATUS · HOST_CHECK (Pi health) �
   the embossing in BUMPS mode (gap stays one line width — no valley
   capping, wall contact kept, winding-aware); the first outer vertex of a
   file and zero-length restarts stay untextured (no approach direction),
-  a file without outer walls gets zero shifts — and the 100th version
-  (V99 full) refuses with a cleanup hint instead of overwriting
+  a file without outer walls is refused with an explicit reason; the
+  folder counter continues beyond V99 without overwriting older results
 - sequential detection needs the previous object ≥1.6 mm tall (protects by-layer prints)
 - legacy files (no APPLY_TYPE): feature factors apply instantly, but only the
   GLOBAL factor is re-applied at layer 2 / after resumes
@@ -3764,7 +3879,7 @@ Diagnostics: SHOW_STATUS · SELF_TEST · KAMP_STATUS · HOST_CHECK (Pi health) �
 | delete a lithophane image | Tools > Lithophane > Delete image — press the slot twice |
 | test ironing | Maintenance > Ironing Cal. |
 | purge / cold pull | console `PURGE_MORE` (15 mm) · Maintenance > Filament |
-| shutdown the Pi | System > Pi shutdown? arm, then >> PI SHUTDOWN NOW (2 presses) |
+| shutdown the Pi | System (Pi shutdown? arm, then >> PI SHUTDOWN NOW; 2 presses) |
 | cable/lamp hole in a range part | Pre-Print > Range/Stop > Fl.hole / Top hole, then Create |
 | which g-code files are outdated | System > File check — console lists every file; Retag old (2×) upgrades them |
 | printer off, Pi stays on | PRINTER_POWER_OFF (console — needs the relay, ch. 26) |
@@ -3877,7 +3992,7 @@ stay with Mainsail.
 | **MCR** | minimum cruise ratio | **SCV** | square corner velocity |
 
 ## 25. Complete macro index
-416 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **272 public + 114 internal macros exist in total** (386 `gcode_macro` + 30 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+407 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **272 public + 107 internal macros exist in total** (379 `gcode_macro` + 28 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -3898,11 +4013,12 @@ stay with Mainsail.
 | _STATE |  | Internal state store (do not call directly) |
 | _V01_STATE |  | Version sentinel of 01_state.cfg |
 
-### Sounds — 02_sounds.cfg (8)
+### Sounds — 02_sounds.cfg (9)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **M300** | P=100, S=1000 | single beep — wrapper; the real beep lives on as M99300 |
 | **PLAY_SOUND** | NAME='r2_click' | play a tune by name (ch. 16) |
+| **SET_AUDIO_SOURCE** | SOURCE=params.SRC/default('beep' | Set the audio output source: beep (MCU piezo), klinke (3.5mm jack), hdmi |
 | **TEST_SOUNDS** |  | play all 20 tunes in sequence |
 | **TOGGLE_SOUNDS** |  | sounds on/off (persisted: sound_on) |
 | _PLAY_JOB_START |  | Watcher: a queued generation starts building now |
@@ -3998,13 +4114,13 @@ stay with Mainsail.
 | **G28** |  | Home - tells the host that the machine is moving |
 | **M23** | `filename` (rawparams) | the stock SD list's file tap (real: M9923): selects the file via SDCARD_PRINT_FILE **and** opens the start dialog — a folder link picked there prints exactly like a browser pick; the stripped `_fn` also takes the plain `/name.gcode` Klipper passes |
 | **M24** |  | Start/resume SD print - fresh starts ask first |
+| **OBJ_EXPORT** | FILE=printer.print_stats.filename/default('' | Export the selected file's object geometry as OBJ (the ONLY object export since the STL removal, vertex-deduped) |
 | **PRINT_END** |  | end choreography: heaters/fans per settings, stats, sound, then full _PRINT_CLEANUP |
 | **PRINT_START** | BED, HOTEND_FIRST, HOTEND_AFTER, BED_AFTER, MATERIAL='PLA', LAYER_HEIGHT=0.2, TOTAL_LAYERS=0, OUTER_WALL_SPEED=0, SUPPORT_SPEED=0, IRONING_SPEED=0 | start choreography — called by the sliced file |
 | **RETRACT_FIX** | STATE=1 | Old-file rescue - rewrite the retracts of the NEXT upload to G10/G11 (your retraction applies) |
 | **SDCARD_PRINT_FILE** | FILENAME='' | Print button: load the file, hold it at position 0, ask first |
 | **SET_LAYER_RANGE** | START, END, FLOOR, FLOOR_SHAPE (0/1), FLOOR_FILL (0/1), TOP, TOP_SHAPE, TOP_FILL, FLOOR_HOLE, TOP_HOLE, BRIM | layer-range excerpt with raft/cap, centered floor+top holes (E14/E27 presets: ch. 5.1); refuses while a print runs |
 | **START_PRINT** |  | old macro name: marked = no-op · legacy = real legacy start (dialog or auto-prep) |
-| **STL_EXPORT** | FILE=printer.print_stats.filename | default('' |
 | _APPLY_OVERRIDES_CORE |  | Apply PA/retract/accel/flow overwrites |
 | _DIALOG_PEEK |  | Start dialog opened - force a fresh file-info peek |
 | _FILE_INFO | MATERIAL, SLICER, FW, VOLUMETRIC, OPT=0, RETRACT, RETRACT_STATUS='', RETRACT_MAX=0, LAYER_HEIGHT=0, TOTAL_LAYERS=0, LINE_WIDTH=0, LINE_WIDTH_FIRST=0, LINE_WIDTH_WALL=0, FLOW_RATIO=0, PA=0, BY_OBJECT=0, TYPES, CUSTOMGROUPS, NOZZLE=0, WALL_LOOPS=0, IRONING_FLOW=0, DERIVED=0, CONF=0, COVER=0, MAXRATE=0, TRAVEL=0, SEAM, SEAMN=0 | File parameters - injected by the R2 post-processor |
@@ -4049,7 +4165,7 @@ stay with Mainsail.
 | _RESUME_COMMON | UNRETRACT=-1.0 | shared resume path: XY at safe height first, refill the park retract, then Z down |
 | _V09_PAUSE |  | Version sentinel of 09_pause_filament.cfg |
 
-### Live tuning — 10_live_tuning.cfg (52)
+### Live tuning — 10_live_tuning.cfg (53)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **APPLY_TYPE** | TYPE='' | feature switch: sets current_type + applies the active overrides for THIS feature (speed % x clean global via M99220, absolute accel via M99204, ironing flow via M99221) — injected after every ;TYPE: by the post-processor |
@@ -4062,6 +4178,7 @@ stay with Mainsail.
 | **PARAM_SOURCES** |  | Value provenance - file vs your override vs LIVE now, for every parameter |
 | **SET_EXTRUDER_DRIVE** | TYPE=DIRECT\ | BOWDEN |
 | **SET_FAN_CLAMP** | ON=-1, MIN=-1, MAX=-1, BRIDGE=-1 | fan curve compatibility storage only; retired clamp and bridge values no longer change fan output |
+| **SET_FAN_HARD** | PERCENT=100, ON=-1 | HARD fan mode - fixed % override for EVERY M106 (SET_FAN_HARD PERCENT=80, ON=0 returns control to the file) |
 | **SET_FAN_HOLD** | PERCENT=0 | Hold the part fan at a fixed % - replaces the file's M106 values (SET_FAN_HOLD PERCENT=40, 0 = file rules again) |
 | **SET_FAN_LIVE** | PERCENT=, ON=1 | your ABSOLUTE fan % — beats hold, scale, clamp and the layer-1 rule; ON=0 hands control back to the file chain |
 | **SET_FAN_SCALE** | PERCENT=100 | fan scaling % |
@@ -4117,7 +4234,7 @@ stay with Mainsail.
 | **Z_TILT_INFO** |  | lists the probe points, horizontal move Z, retries + tolerance (console) |
 | _V11_GANTRY |  | Version sentinel of 11_gantry_sync.cfg |
 
-### Maintenance — 12_maintenance.cfg (63)
+### Maintenance — 12_maintenance.cfg (65)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **BED_SCREWS_CANCEL** |  | Bed screws - cancel |
@@ -4126,12 +4243,14 @@ stay with Mainsail.
 | **BED_SCREWS_ROUND** |  | Bed screws - new round (re-measure all screws) |
 | **BED_SCREWS_START** |  | Bed screw calibration on the LCD (Mainsail flow) - start |
 | **BRIDGE_TEST** | OUT | build the bridging test file (long + short bridge) |
+| **CALIBRATE_BELT** | MODE='TEST', X=0, Y=0, REF=100, MARGIN=10, true | Belt-drive geometry calibration - safe motion test + linear stretch scale (audit P1-02) |
 | **CALIBRATE_EXTRUDER** | TEMP=210, MEASURED=0, STEP='' | extruder steps: mark 120 mm, extrude 100, enter the rest |
 | **CALIBRATE_MESH** |  | full bed mesh now (at bed temperature) |
 | **CALIBRATE_PA** | TEMP, BED, START, STEP, LINES, LEN, SLOW, FAST, ACCEL, LAYER, SPACING, WIDTH — all from menu/preset | PA pattern print |
 | **CALIBRATE_PA_SMOOTH** | START, STEP, LINES (0.02/0.01 def., 19 lines) | smooth-time pattern with YOUR PA fixed; mesh + prime first, babystepping works during the test |
 | **CALIBRATE_PROBE_OFFSET** |  | probe Z offset — paper method, TESTZ, SAVE_CONFIG |
 | **CALIBRATE_SHAPER** | AXIS='BOTH', FREQ_START, FREQ_END, MAX_SMOOTHING, AUTOSAVE | input shaper measurement (ADXL; ISHAPER.md) |
+| **CALIBRATE_STEPS** | AXIS='', DIST=0, MEASURED=0 | Steps calibration for X/Y/Z: MEASURED travel -> new steps_per_mm |
 | **CLEAN_NOZZLE** | PASSES=2, TEMP=180 | Clean the nozzle: heat + zigzag wipe on the front-left pad (PASSES=2) |
 | **COLD_PULL** | STEP='run', HOT=240, PULL=100 | cold pull wizard (2 steps + alarm) |
 | **DELETE_MESH** | PROFILE='' | delete a profile (2x confirm) |
@@ -4242,7 +4361,7 @@ stay with Mainsail.
 | _LABEL_SET_CHAR | POS=sv.label_pos | default(1, CH=0 |
 | _V17_LABELS |  | Version sentinel of 16_labels.cfg |
 
-### Generators — 17_generator.cfg (49)
+### Generators — 17_generator.cfg (53)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **ANGLE_GENERATE** | CONFIRM=0, OUT | create the plate file from the stored settings (bumps angle_nonce) |
@@ -4281,7 +4400,11 @@ stay with Mainsail.
 | **STRINGART_IMG** |  | cycles the root image list (the lithophane list, newest first) for the PHOTO pattern |
 | **STRINGART_PICK** | INDEX=-1 | ArtisticStrings: pick the root image from the paged image list (the PHOTO pattern weaves it) |
 | **TEXTURE_APPLY** | FILE='', MODE='OFF', THICK, DENSITY, PATTERN, SCALE, AMP, DIR='OUT', OUT= | fuzzy skin / shaped bumps for the SELECTED (or FILE) g-code: `TEXTURE_APPLY MODE=FUZZY THICK=0.3 DENSITY=100` — new `Vnn_<name>_TX` file in the background — selected under QUEUE, but never auto-STARTED (ch. 5.9) |
+| **TOOLCHAIN_ADD** | TOOL='' | Append a tool with its CURRENT LCD values to the toolchain job list: TOOLCHAIN_ADD TOOL=scale |
 | **TOOLCHAIN_APPLY** | PRESET=sv.toolchain_preset, FILE=sv.preview_file, CONFIRM=0, OUT= | run a preset tool chain: every step feeds the next, ONE background job, only the last output stays — `V<nn>_<name>_<PresetName>.gcode` in Toolchain/, progress `Chain n/N` on the display, input may come from any subfolder |
+| **TOOLCHAIN_LOAD** | FILE=sv.toolchain_preset/default('' | Load a preset file into the toolchain job list: TOOLCHAIN_LOAD FILE=Toolchain/my-chain.json |
+| **TOOLCHAIN_OP** | OP='', IDX=0 | Edit the toolchain job list: TOOLCHAIN_OP OP=DEL/UP/DOWN/CLEAR/GOTO IDX=<0-based> - job 1 is protected, GOTO loads the job into its tool menu |
+| **TOOLCHAIN_SAVE** |  | Save the toolchain job list as your own preset: TOOLCHAIN_SAVE - a timestamped .json lands in the Toolchain folder (load it back by clicking it in the SD browser) |
 | **TWIST_APPLY** | DEG=90, FILE= | twist the selected file around Z (.136n): 0° at the bottom → DEG at the top, E verbatim, output in Twist/ |
 | _GENERATORS |  | Part generator limits (cable ties + angle plates, internal) |
 | _GEN_ARM | KEY='', WHAT='the generation' | Generators: arm the 2-press confirm for KEY |
@@ -4295,14 +4418,13 @@ stay with Mainsail.
 | _TX_PATTERN | SLOT=0 | Texture pattern picker for the LCD slots - page math + save + info in one place |
 | _V18_GEN |  | Version sentinel of 17_generator.cfg |
 
-### ColorPic — 18_colorpic.cfg (8)
+### ColorPic — 18_colorpic.cfg (7)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **COLORPIC_CREATE** | INDEX=0–9, SRC='photo.png', OUT= | create from image slot INDEX / explicit SRC / the last picked lithophane image (bumps colorpic_nonce; the watcher builds, beeps + selects) |
 | **COLORPIC_SET_COLOR** | BAND=1, COLOR='' | ColorPic: store the color of one band (BAND=2 COLOR=RED) |
 | **GEN_COLORPIC** | SRC='photo.png', WIDTH=25–230, BANDS=2–8, BANDH=0.4–3, COLORS='WHT,GRY,BLK', LAYER_H, IRONING=0/1, BRIM=0–8, SWAP=0/1, CONTRAST=0/1 | console/Mainsail color picture: sets everything + creates (SWAP=0 prints every band without a filament change) |
 | _COLORPIC_DONE | R=1, G=1, B=1 | ColorPic: filament changed - steady new color |
-
 | _COLORPIC_STATE |  | ColorPic blink state |
 | _COLORPIC_SWAP | IDX=0, TOTAL=0, NAME='?', R=1, G=1, B=1 | ColorPic: announce the next color |
 | _V18_COLORPIC |  | Version sentinel of 18_colorpic.cfg |
@@ -4328,7 +4450,7 @@ stay with Mainsail.
 |---|---|---|
 | _V16_MENUS |  | Version sentinel of menus/lcd_menues.cfg |
 
-### delayed_gcode hooks (30)
+### delayed_gcode hooks (28)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | _INIT_AFTER_BOOT | — | delayed_gcode hook (01_state.cfg) |
@@ -4359,7 +4481,6 @@ stay with Mainsail.
 | _SHAPER_REPORT | — | delayed_gcode hook (12_maintenance.cfg) |
 | _SAVE_AFTER_CAL | — | delayed_gcode hook (12_maintenance.cfg) |
 | _GEN_ARM_CLEAR | — | delayed_gcode hook (17_generator.cfg) |
-| _COLORPIC_BLINK | — | delayed_gcode hook (18_colorpic.cfg) |
 ## 26. Electronics & expansion — U2C + EBB42 + Relay V1.2
 
 One four-wire harness to the toolhead instead of a thick bundle, the printer
@@ -4448,7 +4569,7 @@ Delete the old copies on the SKR pins.
 Wiring: mains L into the relay's AC-in, AC-out to the PSU's L (N and PE
 direct). 5V_IN + GND of the relay to the SKR's `[output_pin power_hold]` pin
 (`value: 1`, `shutdown_value: 0`). The relay's button connector takes any
-momentary switch for manual power-on. `PRINTER_POWER_OFF` (template in
+momentary switch for manual power-on. PRINTER_POWER_OFF (optional user relay example, not a shipped macro; template in
 printer.cfg.example): refuses while printing, heaters off, then drops the
 pin. Power-on flow: press the button → boards boot → **FIRMWARE_RESTART**
 (the MCUs were completely off). Add the macro to your System menu or console

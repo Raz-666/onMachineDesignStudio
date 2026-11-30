@@ -280,6 +280,12 @@ SCEN_SETUP = {
                    + TAIL),
 }
 
+# Audio selection precedes the geometry wizard. Keep the existing choice,
+# including its confirmation, rather than consuming the old wizard's 'y'.
+for _profile, _answers in SCEN_SETUP.items():
+    _at = 3 if _profile == 'legacy-r2postproc' else 0
+    SCEN_SETUP[_profile] = _answers[:_at] + V + _answers[_at:]
+
 fails = []
 def check(name, ok, info=''):
     if not ok:
@@ -311,9 +317,27 @@ def klipper_literal_errors(hw_text):
     return errs
 
 def copy_pkg(dst):
-    """installed package = the current repo working tree (no .git)"""
-    shutil.copytree(REPO, dst, ignore=shutil.ignore_patterns(
-        '.git', '__pycache__', 'r2_backups', '*.r2bak*'))
+    """Release-equivalent tracked files, including local edits (never old ZIPs).
+
+    Copying the entire checkout also copied every historical release, causing
+    multi-GB test fixtures and OOM during update backups. Exercise precisely the
+    release payload instead, without weakening installer/update assertions.
+    """
+    from build_release_zip import EXCLUDE_DIRS, EXCLUDE_FILES
+    import fnmatch
+    paths = subprocess.check_output(
+        ['git', 'ls-files', '-z'], cwd=REPO).decode().split('\0')
+    os.makedirs(dst, exist_ok=True)
+    for rel in paths:
+        if not rel or set(rel.split('/')[:-1]) & EXCLUDE_DIRS:
+            continue
+        if any(fnmatch.fnmatch(os.path.basename(rel), pat) for pat in EXCLUDE_FILES):
+            continue
+        src = os.path.join(REPO, rel)
+        if os.path.isfile(src):
+            target = os.path.join(dst, rel)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copy2(src, target)
 
 def make_zip(cfg_dir):
     """release-style update zip WITH the klipper-e3-r2d2/ prefix"""
@@ -478,7 +502,11 @@ def simulate(name):
                     i = before_pc.find(sec)
                     if i >= 0:
                         j = before_pc.find('\n[', i + 2)
-                        orig = before_pc[i:j] if j >= 0 else before_pc[i:]
+                        # SAVE_CONFIG is its own boundary, not part of the final user section.
+                        save = before_pc.find('\n#*#', i)
+                        ends = [end for end in (j, save) if end >= 0]
+                        end = min(ends) if ends else len(before_pc)
+                        orig = before_pc[i:end].rstrip('\n')
                         check('%s: existing %s section kept untouched' % (name, sec),
                               orig in open(pc).read())
     if name == 'sv06-dualz':

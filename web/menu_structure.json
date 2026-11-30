@@ -1,14 +1,14 @@
 {
  "generator": "menu_json_export.py (.136j R211)",
  "source": "lcd_menues.cfg",
- "sections": 2424,
+ "sections": 2425,
  "counts": {
   "list": 336,
-  "command": 1467,
+  "command": 1468,
   "vsdlist": 1,
   "input": 620
  },
- "sha256": "ea3812a42a3d01c5",
+ "sha256": "11f8d1795833636b",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -1409,7 +1409,7 @@
         "id": "__main __live __temp __fclamp",
         "type": "command",
         "name": "Clamp: {('ON ' ~ printer['save_variables'].variables.ov_fan_min|default(0)|round(0)|int ~ '-' ~ printer['save_variables'].variables.ov_fan_max|default(100)|round(0)|int ~ '%') if printer['save_variables'].variables.ov_fan_clamp_on|default(False) else 'off'}",
-        "enable": "{False}  # retired compatibility row - only SCALE / HARD are offered",
+        "enable": "{False}",
         "gcode": [
          "SET_FAN_CLAMP ON={1 if not printer['save_variables'].variables.ov_fan_clamp_on|default(False) else 0}"
         ],
@@ -1419,7 +1419,7 @@
         "id": "__main __live __temp __fmin",
         "type": "input",
         "name": "FMin: {'%3d' % menu.input}%",
-        "enable": "{False}  # retired compatibility row - only SCALE / HARD are offered",
+        "enable": "{False}",
         "input": "{printer['save_variables'].variables.ov_fan_min|default(10)}",
         "input_min": "0",
         "input_max": "100",
@@ -1433,7 +1433,7 @@
         "id": "__main __live __temp __fmax",
         "type": "input",
         "name": "FMax: {'%3d' % menu.input}%",
-        "enable": "{False}  # retired compatibility row - only SCALE / HARD are offered",
+        "enable": "{False}",
         "input": "{printer['save_variables'].variables.ov_fan_max|default(90)}",
         "input_min": "0",
         "input_max": "100",
@@ -1447,7 +1447,7 @@
         "id": "__main __live __temp __fbr",
         "type": "input",
         "name": "FBr: {'%3d' % menu.input}% 0=off",
-        "enable": "{False}  # retired compatibility row - only SCALE / HARD are offered",
+        "enable": "{False}",
         "input": "{printer['save_variables'].variables.ov_fan_bridge|default(0)}",
         "input_min": "0",
         "input_max": "100",
@@ -1461,7 +1461,7 @@
         "id": "__main __live __temp __fhold",
         "type": "input",
         "name": "Hold: {'%3d' % menu.input}%",
-        "enable": "{False}  # retired compatibility row - only SCALE / HARD are offered",
+        "enable": "{False}",
         "input": "{printer['gcode_macro _STATE'].f_fan_hold|default(0)}",
         "input_min": "0",
         "input_max": "100",
@@ -1490,7 +1490,7 @@
         "name": "HARD off (file rules)",
         "gcode": [
          "SET_FAN_LIVE ON=0",
-         "RESPOND MSG=\"Fan HARD off - the file rules again (hold > scale > clamp)\""
+         "RESPOND MSG=\"Fan HARD off - the file rules again (SCALE)\""
         ],
         "children": []
        }
@@ -25910,6 +25910,15 @@
       "name": "PP engine (info)",
       "gcode": [
        "PP_ENGINE_INFO"
+      ],
+      "children": []
+     },
+     {
+      "id": "__main __system __rec",
+      "type": "command",
+      "name": "MCU Recovery: {('ON' if printer['save_variables'].variables.recovery_mode|default('on')|string|lower != 'off' else 'OFF')}",
+      "gcode": [
+       "TOGGLE_RECOVERY"
       ],
       "children": []
      },

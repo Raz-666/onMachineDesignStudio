@@ -56,6 +56,9 @@ pre post vol
 # R254: real words of the domain that the dictionary lacks (each one was
 # looked at in its sentence - none of them is a typo)
 sdm klippy sudo spd macrame re-applies
+# Reviewed .31 dictionary exceptions: audio/device names, LCD abbreviations,
+# command/preset identifiers, radians, and accepted British spelling.
+klinke hdmi velcap dist dev outers vsplit niet rund goto idx json rad neighbour
 '''.split())
 
 WORD_RE = re.compile(r"[A-Za-z][A-Za-z'-]{2,}")
@@ -101,6 +104,8 @@ def user_strings():
 def words_of(text):
     # drop jinja expressions and {placeholders} first
     text = re.sub(r'\{[^{}]*\}', ' ', text)
+    # Format placeholders are not prose (e.g. %d-part is not the word d-part).
+    text = re.sub(r'%[-+0-9.]*[sdif]', ' ', text)
     # drop bare numbers/units
     for w in WORD_RE.findall(text):
         w = w.strip("'-").lower()

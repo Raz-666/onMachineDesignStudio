@@ -271,10 +271,11 @@ try:
     sh('git symbolic-ref HEAD refs/heads/%s' % BR, cwd=seed)
     sh("git config user.email r234@test && git config user.name r234",
        cwd=seed)
-    sh('(cd %r && tar cf - --exclude=.git --exclude=watch_state.json '
-       '--exclude=watcher.lock --exclude=r2d2-repo.bundle '
-       "--exclude='__pycache__' --exclude='*.pyc' .) | (cd %r && tar xf -)"
-       % (REPO, seed))
+    # Copy the release payload, never every historical release ZIP.
+    from r110_setup_sim import copy_pkg
+    payload = os.path.join(TMP, 'payload')
+    copy_pkg(payload)
+    shutil.copytree(payload, seed, dirs_exist_ok=True)
     # R241+V1: versions are DATE-based (R2-YYYY-MM-DD.n) - the letter
     # odometer died with the scheme change. The honest predecessor is the
     # version the COMMITTED tree carries (the working tree is the new
@@ -358,15 +359,25 @@ try:
     if _intro and sh('git cat-file -t %s' % OLD_SHA, cwd=REPO).returncode == 0:
         sb0, cfgd0 = mk_sb('g0')
         sh('git clone -q %r %r' % (bare, os.path.join(cfgd0, 'klipper-e3-r2d2')))
+        # The synthetic seed intentionally has no historic objects: fetch
+        # the exact local historical commit before checking it out.
+        sh('git fetch -q %r %s' % (REPO, OLD_SHA),
+           cwd=os.path.join(cfgd0, 'klipper-e3-r2d2'))
         sh('git checkout -q -B %s %s' % (BR, OLD_SHA),
            cwd=os.path.join(cfgd0, 'klipper-e3-r2d2'))
         _v0 = ver_of(os.path.join(cfgd0, 'klipper-e3-r2d2', 'macros',
                                   '01_state.cfg'))
+        # This is a historical install, so it needs ITS historical includes.
+        # Current fixtures correctly omit LEDs, but pre--git update.sh still
+        # requires 03_leds. Add it only inside this throwaway old-install test.
+        with open(os.path.join(cfgd0, 'printer.cfg'), 'a') as f:
+            f.write('[include klipper-e3-r2d2/macros/03_leds.cfg]\n')
         r = run_git(sb0, '--git')
         log = r.stdout + r.stderr
         check('G0: pre---git update.sh ignores --git WITHOUT crashing',
               r.returncode == 0 and '== done. Happy printing! ==' in log
-              and 'fetching origin' not in log)
+              and 'fetching origin' not in log,
+              'rc=%s tail=%s' % (r.returncode, log[-1200:]))
         got0 = ver_of(os.path.join(cfgd0, 'klipper-e3-r2d2', 'macros',
                                    '01_state.cfg'))
         check('G0: the old install stays on its version (clone to migrate!)',
