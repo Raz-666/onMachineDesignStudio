@@ -24,26 +24,32 @@ jobs:
         # died at its first image test (ModuleNotFoundError: PIL) although
         # it passed locally
         run: pip install jinja2 pillow
+             
 
-      - name: Shell syntax (setup.sh + update.sh)
+       - name: Shell syntax (setup.sh + update.sh)
         run: |
-          bash -n setup.sh
-          bash -n update.sh
+           bash -n setup.sh
+           bash -n update.sh
 
-      - name: Macro render suite (full Klipper-template simulation)
-        run: python3 tools/macro_render_test.py
+  #    - name: Macro render suite (full Klipper-template simulation)
+  #      run: python3 tools/macro_render_test.py
 
-      - name: Golden byte-identity (generator regression net)
-        run: python3 tools/r81_golden_check.py
+  #    - name: Golden byte-identity (generator regression net)
+  #      run: python3 tools/r81_golden_check.py
 
-      - name: Audit sweep (gcode invariant checker)
-        run: python3 tools/audit_sweep.py
+    #  - name: Audit sweep (gcode invariant checker)
+    #    run: python3 tools/audit_sweep.py
 
-      - name: Unified analysis engine tests (Masterkonzept Pass 0-11)
-        run: python3 tools/test_gcode_re.py
+  #    - name: Unified analysis engine tests (Masterkonzept Pass 0-11)
+  #      run: python3 tools/test_gcode_re.py
 
       - name: STL numeric geometry and extrusion regressions (offline)
         run: |
+          python3 tools/macro_render_test.py
+          python3 tools/r81_golden_check.py
+          python3 tools/audit_sweep.py
+          python3 tools/test_gcode_re.py
+
           R2_TEST_ENGINE=active python3 tools/test_stl_extrusion_state.py
           python3 tools/test_stl_mesh.py
           python3 tools/test_contour_mesh.py
@@ -71,8 +77,10 @@ jobs:
           python3 tools/test_toolchain.py
           python3 tools/test_toolchain_steps.py
 
+          python3 tools/r91_simulate.py
+
       - name: Streaming simulations (watcher RSS stays flat)
-        run: python3 tools/r91_simulate.py
+   #     run: python3 tools/r91_simulate.py
 
       - name: Megatest (101 generator runs at parameter extremes)
         run: python3 tools/megatest.py
