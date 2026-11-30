@@ -10,6 +10,13 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.27): stamp re-freeze over PURE-STAMP
+code change. The 26.27 release bumped POSTPROC_RELEASE/POSTPROC_BUILD to
+R2-2026-11-26.27 (stamp lines only - no process()/make_range() path change).
+PROOF (A/B): the pr01-pr10 md5s of the new frozen block are IDENTICAL to
+the previous references byte-for-byte and every mr summary (nl/size) is
+unchanged - the only per-case delta is the POSTPROC stamp lines inside the
+mr excerpts. mr01-mr13 re-frozen (stamp class), pr01-pr10 untouched.
 RE-FREEZE HISTORY (R2-2026-11-26.26): stamp re-freeze over PURE-STAMP
 code change. The 26.26 release bumped POSTPROC_RELEASE/POSTPROC_BUILD to
 R2-2026-11-26.26 (stamp lines only - the 26.26 Range-Excerpt-PRINT_END tail
@@ -526,19 +533,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # (md5 AND summaries). A stamp bump must ALWAYS be followed by a re-freeze
 # here - the goldens are version-stamp-sensitive by design.
 REF_MD5 = {
-    'mr01': 'fe10a424dee33545c6aa70adb81ca1a9',
-    'mr02': '639760efe4e42db84f3cbbd3e2c39dee',
-    'mr03': '2bd6c656b5c3b89f9dc660499eb93985',
-    'mr04': '428027dbd9cbcaf02c224b1769390682',
-    'mr05': '34cbf37fc0a98b494d8aa12a469648d9',
-    'mr06': 'faaa5628b06973b00ef8df3eb9b4f5d1',
-    'mr07': 'b9fb54b9a7c8ce06ee9faade71b70608',
-    'mr08': 'b6ee737bc879cb3122268ff013a54287',
-    'mr09': '8c7fe22b3ec16e0335fa09ba9bfd2db0',
-    'mr10': '2d32d07d6705361c74e9fc86a5d8b493',
-    'mr11': '76e1d81268439503822c2c1ec30f84f9',
-    'mr12': '5b18eb0aec59d0b11016358de05e06f8',
-    'mr13': '8aede639f677f2a138c522ef9c6f7ee8',
+    'mr01': '40b020e4654632e3e10493ffa48ed062',
+    'mr02': '764de0479c900bbc1d1be1784f24f3b1',
+    'mr03': 'fc7866fb517052dfd79fd2d636c3d2c9',
+    'mr04': 'b546a32c28ce82672c1d63c020ce7a08',
+    'mr05': '493890ccf969025ceedb829e3752434d',
+    'mr06': '356fdcf3e9715d84acb113e9036ac8c8',
+    'mr07': '6c791b4de034d2624ea233d5cedc3f20',
+    'mr08': '3392dc8a5119ee3d8fbd44ada1361e63',
+    'mr09': '84975c1869ec25c917d87c42ef1165fc',
+    'mr10': '5c6135c5ec20f2e3d850dd83983e12e2',
+    'mr11': '41a408521771d49fa29b44924dedf6ad',
+    'mr12': 'e9f72d1ef8f00cf153b90aa9c75d8b41',
+    'mr13': '29927bbe6fa514bde511f2c5719ca539',
     'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
     'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
     'pr03': 'f9f7402c190f07e7aa7470d2185fddfc',
