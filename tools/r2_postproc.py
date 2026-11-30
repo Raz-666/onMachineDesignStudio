@@ -77,7 +77,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-26.33'
+POSTPROC_RELEASE = 'R2-2026-11-26.34'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -9784,7 +9784,7 @@ def _r2_version():
 # menu side needs the matching switch (SD_NAV_ENABLE in lcd_menues.cfg).
 SD_BROWSER_ON = False
 
-NONCE_KEYS = ('preview_nonce', 'range_nonce', 'label_gen_nonce', 'reso_nonce',
+NONCE_KEYS = ('botanicals_nonce', 'blocks_nonce', 'preview_nonce', 'range_nonce', 'label_gen_nonce', 'reso_nonce',
               'bridge_nonce', 'plot_text_nonce', 'plot_status_nonce', 'host_nonce',
               'label_fit_nonce', 'retract_fix_nonce', 'vol_fix_nonce',
               'cable_tie_nonce', 'angle_nonce', 'litho_nonce', 'seal_nonce',
@@ -18917,7 +18917,7 @@ def make_plot_cal(out_dir='.', version=1, var_path=None):
 
 
 # ---- R121: BRICKS - the stud-and-tube building block system -------------------
-# Exact geometry (cross-checked, sources: LDraw article 218 / cailliau.org
+# Legacy nominal geometry (fit overrides below use supplied Botanicals data; sources: LDraw article 218 / cailliau.org
 # measurements / orionrobots tables - documented in the MANUAL):
 #   pitch 8.0, brick 9.6, plate 3.2, stud O4.8 x 1.8 high (hollow),
 #   body = n*8 - 0.2 (0.1 clearance per side so bricks CLAMP), wall 1.5,
@@ -18928,7 +18928,7 @@ BRICK_PITCH = 8.0
 BRICK_BH = 9.6
 BRICK_PH = 3.2
 BRICK_STUD_D = 4.8
-BRICK_STUD_H = 1.8
+BRICK_STUD_H = 1.7  # supplied Botanicals nominal; snapped to print layers
 BRICK_STUD_WALL = 1.2
 BRICK_PLAY = 0.2
 BRICK_WALL = 1.5
@@ -19159,14 +19159,16 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
     # because the wall GROWS by one line, not by a wider line).
     scale = max(25, min(int(float(scale or 100)), 300))
     _s216 = scale / 100.0
-    _P216 = BRICK_PITCH * _s216
+    from r2_brick_fit import brick_fit
+    fit = brick_fit(float(nozzle), float(layer_h))
+    _P216 = fit['pitch'] * _s216
     _BH216 = BRICK_BH * _s216
     _PH216 = BRICK_PH * _s216
     _SH216 = BRICK_STUD_H * _s216
-    _SD216 = BRICK_STUD_D * _s216
-    _SW216 = BRICK_STUD_WALL * _s216
-    _PL216 = BRICK_PLAY * _s216
-    _W216 = BRICK_WALL * _s216
+    _SD216 = fit['stud_d'] * _s216
+    _SW216 = fit['stud_wall'] * _s216
+    _PL216 = fit['body_play'] * _s216
+    _W216 = fit['wall'] * _s216
     _TO216 = BRICK_TUBE_OD * _s216
     _loops216 = 2 + (1 if scale >= 200 else 0) + (1 if scale >= 300 else 0)
     layer_h = max(0.08, min(float(layer_h or 0.2), 0.32))
@@ -19393,12 +19395,13 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
             if seq_obj:
                 a('; BY_OBJECT: parts print one after another in color'
                   ' order, M600 only at the color boundaries')
-            a('; exact system geometry: pitch %.1f, brick %.1f, plate %.1f,'
-              ' stud O%.1f x %.1f (hollow), body n*%.1f-%.1f so they CLAMP,'
+            a('; Botanicals-derived fit: pitch %.1f, brick %.1f, plate %.1f,'
+              ' stud O%.3f x %.2f (hollow), body n*%.1f-%.3f (fit test required),'
               ' wall %.1f, tube O%.2f / %.3f wall'
               % (_P216, _BH216, _PH216, _SD216,
                  _SH216, _P216, _PL216, _W216,
                  _TO216, BRICK_TUBE_WALL))
+            a('; Botanical nominal stud height 1.7mm is snapped to whole layers; tube dimensions retained.')
             a('; R132 catalog: slopes (S) face -Y, shallow ones carry studs'
               ' on the back row; inverted slopes (I) chamfer the underside;'
               ' arches (A) bridge their underside opening; technic (H)'
@@ -19459,7 +19462,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
             for c in plist:
                 _xs = [c['x'], c['x'] + c['bw']]
                 _ys = [c['y'], c['y'] + c['bl']]
-                _poly = ('[[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f]]'
+                _poly = ('[[%.3f,%.3f],[%.3f,%.3f],[%.3f,%.3f],[%.3f,%.3f]]'
                          % (_xs[0], _ys[0], _xs[1], _ys[0], _xs[1], _ys[1],
                             _xs[0], _ys[1]))
                 a('EXCLUDE_OBJECT_DEFINE NAME=%s CENTER=%.1f,%.1f POLYGON=%s'
@@ -19719,7 +19722,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                             _ty121('Bottom surface')
                 elif c['kind'] == 'tech':
                     # ---- O4.9 holes along X at height 5.8 ------------------
-                    hc, hr = 5.8, 2.45
+                    hc, hr = 5.8 * _s216, fit['pin_hole_d'] / 2.0 * _s216
                     dz = hm - hc
                     h = math.sqrt(max(0.0, hr * hr - dz * dz)) \
                         if abs(dz) < hr else 0.0
@@ -19835,7 +19838,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                     teeth = c['w']
                     rt = (teeth / 2.0 + 1.0) * _s216
                     rr = (teeth / 2.0 - 1.25) * _s216
-                    rh = 2.55 * _s216
+                    rh = fit['pin_hole_d'] / 2.0 * _s216
                     tw = 1.41 * _s216
                     if li == 1:
                         _brim_round(c, cx, cy, rt)
@@ -19860,7 +19863,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                     # ---- R289 cross axle, standing, tip tapers up --------
                     # the cross keeps full size to the bed (grip), the last
                     # ~1.2mm shrink to ~55% as the entry chamfer.
-                    half = 2.3 * _s216
+                    half = fit['axle_d'] / 2.0 * _s216 - wid / 2.0
                     arm = 0.85 * _s216
                     h_rem = (c['nl'] - li) * layer_h
                     sc = 1.0
@@ -19883,7 +19886,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                     # ---- R289 axle stand: 2x2, vertical O4.9 socket ------
                     # the socket is a THROUGH hole - the top cap keeps the
                     # keep-out too (an axle drops in from above and spins).
-                    keeph = [(cx, cy, 2.55 * _s216 + wid)]
+                    keeph = [(cx, cy, fit['pin_hole_d'] / 2.0 * _s216 + wid)]
                     if li == 1:
                         _brim_rect(c)
                         _ty121('Bottom surface')
@@ -19895,7 +19898,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                            e_wall, _fw + 200)
                     _ty121('Wall-Inner')
                     _emit_loop(pen, _circle(cx, cy,
-                                            2.55 * _s216 + wid / 2.0, 20),
+                                            fit['pin_hole_d'] / 2.0 * _s216 + wid / 2.0, 20),
                                e_wall, 2000)
                     _ty121('Top surface' if li == c['nl']
                            else 'Internal solid infill')
@@ -19973,7 +19976,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                     teeth = c['w']
                     rt = (teeth / 2.0 + 1.0) * _s216
                     rr = (teeth / 2.0 - 1.25) * _s216
-                    rh = 2.55 * _s216
+                    rh = fit['pin_hole_d'] / 2.0 * _s216
                     tw = 1.41 * _s216
                     if li == 1:
                         _brim_round(c, cx, cy, rt)
@@ -19998,7 +20001,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                     # ---- R289 cross axle, standing, tip tapers up --------
                     # the cross keeps full size to the bed (grip), the last
                     # ~1.2mm shrink to ~55% as the entry chamfer.
-                    half = 2.3 * _s216
+                    half = fit['axle_d'] / 2.0 * _s216 - wid / 2.0
                     arm = 0.85 * _s216
                     h_rem = (c['nl'] - li) * layer_h
                     sc = 1.0
@@ -20021,7 +20024,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                     # ---- R289 axle stand: 2x2, vertical O4.9 socket ------
                     # the socket is a THROUGH hole - the top cap keeps the
                     # keep-out too (an axle drops in from above and spins).
-                    keeph = [(cx, cy, 2.55 * _s216 + wid)]
+                    keeph = [(cx, cy, fit['pin_hole_d'] / 2.0 * _s216 + wid)]
                     if li == 1:
                         _brim_rect(c)
                         _ty121('Bottom surface')
@@ -20033,7 +20036,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                            e_wall, _fw + 200)
                     _ty121('Wall-Inner')
                     _emit_loop(pen, _circle(cx, cy,
-                                            2.55 * _s216 + wid / 2.0, 20),
+                                            fit['pin_hole_d'] / 2.0 * _s216 + wid / 2.0, 20),
                                e_wall, 2000)
                     _ty121('Top surface' if li == c['nl']
                            else 'Internal solid infill')
@@ -20161,11 +20164,14 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                     _ty121('Outer wall')
                     pen.holes = []
                     for sx, sy in c['studs']:
-                        _emit_loop(pen, _circle(sx, sy, _SD216 / 2.0
-                                                - wid / 2.0, 20), e_wall, 2200)
-                        _emit_loop(pen, _circle(sx, sy, _SD216 / 2.0
-                                                - _SW216 + wid / 2.0,
-                                                16), e_wall, 2200)
+                        # Nozzle-derived hollow wall may be just one line.
+                        # Two unconditional rings would overlap (inner outside
+                        # outer at nozzle .6 / width .648) and over-extrude.
+                        for ring in range(max(1, int(round(_SW216 / wid)))):
+                            radius = _SD216 / 2.0 - wid / 2.0 - ring * wid
+                            if radius > wid / 2.0:
+                                _emit_loop(pen, _circle(sx, sy, radius, 20),
+                                           e_wall, 2200)
                 a('EXCLUDE_OBJECT_END NAME=%s' % c['name'])
 
             def _layer_head(li, z):
@@ -20218,7 +20224,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
             'thickness': round(total_layers * layer_h, 2),
             'mode': mode, 'colors': colors, 'brim': brim,
             'codes': [c['code'] for c in cells],
-            'notes': notes}
+            'notes': notes, 'fit_profile': dict(fit), 'fit_physically_verified': False}
     return first_out, info
 
 
@@ -20438,6 +20444,8 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
     never reach the kit; closed bodies fill, vases/hollow bodies ring.
     Returns (first_plate_path, info) - info['plates'] lists every plate.
     """
+    from r2_brick_fit import brick_fit
+    fit = brick_fit(float(nozzle), float(layer_h))
     detail = str(detail or 'AUTO').strip().upper()
     mode = str(mode or 'BY_LAYER').strip().upper().replace('-', '_')
     if detail not in ('AUTO', 'MICRO', 'SMALL', 'BIG'):
@@ -20559,8 +20567,8 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
         x, y = ux0, uy0
         row_h = 0.0
         for p in group:
-            bw = p['w'] * BRICK_PITCH - BRICK_PLAY
-            bl = p['l'] * BRICK_PITCH - BRICK_PLAY
+            bw = p['w'] * BRICK_PITCH - fit['body_play']
+            bl = p['l'] * BRICK_PITCH - fit['body_play']
             if x + bw > ux1 and x > ux0:
                 x = ux0
                 y += row_h + BRICK_GAP
@@ -20670,7 +20678,7 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
                               for k in range(p['l'] - 1)]
                 _xs = [p['x'], p['x'] + p['bw']]
                 _ys = [p['y'], p['y'] + p['bl']]
-                _poly = ('[[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f]]'
+                _poly = ('[[%.3f,%.3f],[%.3f,%.3f],[%.3f,%.3f],[%.3f,%.3f]]'
                          % (_xs[0], _ys[0], _xs[1], _ys[0], _xs[1], _ys[1],
                             _xs[0], _ys[1]))
                 a('EXCLUDE_OBJECT_DEFINE NAME=%s CENTER=%.1f,%.1f POLYGON=%s'
@@ -20815,11 +20823,11 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
                         return     # slopes carry no studs on the chamfer
                     _ty125('Outer wall')
                     for sx, sy in p['studs']:
-                        _emit_loop(pen, _circle(sx, sy, BRICK_STUD_D / 2.0
-                                                - wid / 2.0, 20), e_wall, 2200)
-                        _emit_loop(pen, _circle(sx, sy, BRICK_STUD_D / 2.0
-                                                - BRICK_STUD_WALL + wid / 2.0,
-                                                16), e_wall, 2200)
+                        for ring in range(max(1, int(round(fit['stud_wall'] / wid)))):
+                            radius = fit['stud_d'] / 2.0 - wid / 2.0 - ring * wid
+                            if radius > wid / 2.0:
+                                _emit_loop(pen, _circle(sx, sy, radius, 20),
+                                           e_wall, 2200)
                 a('EXCLUDE_OBJECT_END NAME=%s' % p['name'])
 
             if mode == 'BY_LAYER':
@@ -20869,7 +20877,7 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
             'colors': [COLORPIC_PALETTE[c][0] for c in kit_cols],
             'color_codes': kit_cols, 'shell': shell,
             'layers': total_layers, 'thickness': round(total_layers * layer_h, 2),
-            'notes': notes}
+            'notes': notes, 'fit_profile': dict(fit), 'fit_physically_verified': False}
     return os.path.join(out_dir, out_files[0]) if out_files else None, info
 
 
@@ -30009,6 +30017,7 @@ def watch(directory, interval=5.0, once=False):
     last_plottext_nonce = None
     last_plot_nonce = None        # R134: plot-on-selection
     last_plotcal_nonce = None       # R122: plot calibration test
+    last_extra_nonces = {}           # .34 planning/model exports
     last_bricks_nonce = None         # R121: building bricks
     reselect_wait = {}               # R133: fix_reselect patience counter
     last_brickkit_nonce = None       # R125: brick kit from a sliced file
@@ -30600,6 +30609,7 @@ def watch(directory, interval=5.0, once=False):
             _freeze133 = (
                 'label_gen_nonce', 'cable_tie_nonce', 'angle_nonce',
                 'litho_nonce', 'seal_nonce', 'frame_nonce', 'texture_nonce',
+                'botanicals_nonce', 'blocks_nonce',
                 'colorpic_nonce', 'bricks_nonce', 'brickkit_nonce',
                 'figures_nonce', 'reso_nonce', 'bridge_nonce',
                 'plot_text_nonce', 'plot_status_nonce', 'plot_cal_nonce',
@@ -30801,6 +30811,7 @@ def watch(directory, interval=5.0, once=False):
                 last_stencil_nonce = _np.get('stencil_nonce')    # R267
                 last_mold_nonce = _np.get('mold_nonce')      # R270
                 last_mold_blank_nonce = _np.get('mold_blank_nonce')  # R273
+                last_extra_nonces.update({k: _np.get(k) for k in ('botanicals_nonce','blocks_nonce')})
                 last_bricks_nonce = _np.get('bricks_nonce')       # R121
                 last_brickkit_nonce = _np.get('brickkit_nonce')   # R125
                 last_figures_nonce = _np.get('figures_nonce')     # R126
@@ -32880,6 +32891,34 @@ def watch(directory, interval=5.0, once=False):
                            _colorpic_job120, ram_min=110)   # R223: photo
         except Exception as e:                              # noqa: BLE001
             print(f'[colorpic] poll error: {e!r}', flush=True)
+
+        # .34 imports: planning/model files only, routed through the same idle/RAM queue.
+        for _extra_kind in ('botanicals', 'blocks'):
+            try:
+                _extra_key = _extra_kind + '_nonce'
+                _extra_nonce = rv.get(_extra_key)
+                if _extra_nonce and _extra_nonce != last_extra_nonces.get(_extra_key):
+                    last_extra_nonces[_extra_key] = _extra_nonce
+                    _extra_vars = dict(rv)
+                    _extra_bed = _bed_limits(os.path.join(
+                        os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg'))
+                    _extra_nozzle = _gen_nozzle(directory)
+                    def _extra_job(kind=_extra_kind, values=_extra_vars,
+                                   bed=_extra_bed, nozzle=_extra_nozzle):
+                        try:
+                            from r2_extra_generators import run_export
+                            paths, message = run_export(kind, values, directory, nozzle, bed)
+                            _moonraker_gcode('RESPOND MSG="%s"' % message)
+                            return paths
+                        except Exception as exc:
+                            print('[%s] export error: %r' % (kind, exc), flush=True)
+                            # Fixed message: user-controlled exception text never becomes G-code.
+                            _moonraker_gcode('RESPOND MSG="Export failed - see watcher log. No print selected."')
+                            raise
+                    _spawn_job(_extra_kind.title(), '%s:%s' % (_extra_kind, _extra_nonce),
+                               _extra_job, ram_min=110)
+            except Exception as exc:
+                print('[extra-export] poll error: %r' % exc, flush=True)
 
         # R121: building bricks request (bricks_nonce) - runs THREADED like
         # the lithophane (a full plate of bricks is a lot of gcode).

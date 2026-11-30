@@ -27,7 +27,7 @@
 #  absolute command path via [gcode_shell_command R2_AUDIO_PLAY] (setup.sh
 #  bakes it in - same pattern as R2_PERSIST).
 #
-#  Safety: PARAMS are whitelisted numbers only; no shell injection surface.
+#  Safety: numeric pairs or whitelisted named voices; argv only, no eval.
 # =====================================================================================
 set -u
 
@@ -53,6 +53,7 @@ if [ "${#TOKENS[@]}" -eq 0 ]; then
 fi
 
 # validate: every token must be a non-negative integer (no injection)
+if [ "${TOKENS[0]:-}" != "voice" ]; then
 for t in "${TOKENS[@]}"; do
     case "$t" in
         ''|*[!0-9]*)
@@ -61,6 +62,7 @@ for t in "${TOKENS[@]}"; do
             ;;
     esac
 done
+fi
 
 # Use a private temporary WAV: simultaneous calls must not overwrite playback.
 WAV_PATH="$(mktemp "${WAV_DIR}/r2_voice.XXXXXX.wav")" || exit 1

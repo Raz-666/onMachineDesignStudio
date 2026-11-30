@@ -103,3 +103,16 @@ Entscheidung. Kombinationen benennen bewusst den noch offenen Teil.
 3. Alle O-Zuordnungen oben in konkrete Test-/Code-Belege oder Implementierungen
    auflösen. Dies ist Offlinearbeit, kein Feldtest-Vorwand.
 4. Erst danach abschließenden Releasebaum seriell prüfen und PR nach main mergen.
+
+## Zusätzlicher Benutzerumfang ab 26.34 (nicht Teil der ursprünglichen 81 Zeilen)
+
+- U34-Audio: neue eigenständige Hostdialoge, Idle-Schalter/Sperren und strikte
+  Beeper-Trennung implementiert/offline geprüft; Hör-/Idle-Liveabnahme offen.
+- U34-Botanicals: Katalog/Planer/Menü und Bricks/Kit-Passungsdaten integriert;
+  **TEILWEISE/OFFEN:** echte Blatt-/Blüten-/Clip-/Gelenkgeometrie, druckbare
+  Platten, Finnenstützen und geometrisch verifizierte Montageanleitung fehlen.
+- U34-Blocks: sicherer STL-Modell-Export implementiert; bewusst kein direkter
+  Druckexport des unsicheren Anhängercodes. Exakte CAD-Rekonstruktion und
+  automatische neue Supporterzeugung sind nicht implementiert.
+- U34-Fit: Nennmaße/Formeln übernommen, Röhrenprofil unverändert; physische
+  Klemmkraft und Materialschrumpfung nicht abgenommen. Keine Fit-Garantie.

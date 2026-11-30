@@ -447,3 +447,19 @@ in `r2_hardware.cfg` and imported at the next Klipper start. Later LCD changes
 and the optional shell-command extension; missing components produce a message
 rather than an MCU beeper call. Use `aplay -L` to inspect available host outputs.
 The host synthesizes a mono 22050 Hz signed 16-bit WAV with pitch bends and soft envelopes. The beeper is optional.
+
+### Host robot voice additions (26.34)
+
+System > Audio keeps Jack/HDMI/Beeper selection. Host named events now use
+21 voices/33 variants; numeric M300 and custom tunes still work. Host selection
+never falls back to the MCU beeper. Optional rare cold-idle chatter:
+`SET_IDLE_SOUNDS ENABLE=1` (OFF by default; 30–90 cold-idle minutes), disable
+with `SET_IDLE_SOUNDS ENABLE=0`. Printing, paused, non-idle or hot heaters inhibit
+it. `SET_SOUND_THEME ENABLE=1` enables an original space fanfare at startup
+(not a movie soundtrack). Sound demo is refused during printing/paused.
+
+The supplied Botanicals and Blocks scripts are integrated with explicit safety
+limits: Botanicals is a **plan/assembly-PDF category, actual organic meshes still
+missing**. Blocks exports **STL model data requiring inspection/re-slicing and
+new supports**, never the original unsafe direct G-code. Neither output is
+selected for printing automatically. See `docs-notes/RELEASE-26.34-VERIFICATION.md`.

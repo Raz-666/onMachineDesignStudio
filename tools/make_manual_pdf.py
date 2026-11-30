@@ -2825,6 +2825,18 @@ chapter('C','Appendix C: First start &amp; updates',
 
 chapter('R','Current release: offline corrections',
   P('Version ' + _R2VER + ': source and tests reconciled; physical printer acceptance remains separate.'),
+  H2('Botanicals, Blocks and the host robot personality'),
+  P('Bricks > Botanicals (plan): 25 plant designs, posture and quantity, JSON and real PDF. '
+    'Actual leaf/clip/joint meshes missing in uploaded source: no printable geometry claimed. '
+    'Bricks shares the supplied nozzle-dependent fit formulas; clutch coupons still required.'),
+  P('Tools > Blocks (STL model): voxelizes deposited toolpaths with strict modal state. '
+    '1..8 mm per axis, 0.1-mm grid. Excludes tagged auxiliary structures, refuses unknown state/arcs. '
+    'Model only: inspect/repair, re-slice, regenerate supports. No original support G-code replayed.'),
+  P('Host audio has 21 event/mood names and 33 conversational variants, based on the approved .33 timbre. '
+    'No MCU beeper-pin commands on host paths, including missing-helper paths. '
+    'SET_IDLE_SOUNDS ENABLE=1 opts into rare cold-idle chatter, guarded and OFF by default. '
+    'First call after 30 cold-idle minutes, later intervals 30-90 minutes. '
+    'SET_SOUND_THEME ENABLE=1 selects an original space fanfare, not a movie recording.'),
   H2('Audio and live tuning'),
   P('Setup/Update: Keep, Beeper, Jack or HDMI. System > Audio changes the persisted runtime source. '
     'Jack/HDMI use host expressive signed 16-bit mono WAV, 22050 Hz, with ALSA device selection. Missing devices warn; '

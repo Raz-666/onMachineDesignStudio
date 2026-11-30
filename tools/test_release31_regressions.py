@@ -156,7 +156,7 @@ class Release31Regressions(unittest.TestCase):
         from r266_manual_index import zellen_aus_handbuch
         text = (ROOT / 'MANUAL.md').read_text().split('## 25. Complete macro index', 1)[1].split('## 26.', 1)[0]
         rows = zellen_aus_handbuch(text)
-        self.assertEqual(407, len(rows))
+        self.assertEqual(413, len(rows))  # .34 adds four public macros + idle state/hook
         self.assertNotIn('STL_EXPORT', rows)
         self.assertIn('SET_FAN_HARD', rows)
 

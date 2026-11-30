@@ -1,0 +1,42 @@
+[
+  {
+    "voice": "r2_start",
+    "start_seconds": 0.0,
+    "duration_seconds": 3.36
+  },
+  {
+    "voice": "r2_happy",
+    "start_seconds": 4.36,
+    "duration_seconds": 2.72
+  },
+  {
+    "voice": "r2_question",
+    "start_seconds": 8.08,
+    "duration_seconds": 2.75
+  },
+  {
+    "voice": "r2_pause",
+    "start_seconds": 11.83,
+    "duration_seconds": 1.42
+  },
+  {
+    "voice": "r2_resume",
+    "start_seconds": 14.25,
+    "duration_seconds": 1.05
+  },
+  {
+    "voice": "r2_sad",
+    "start_seconds": 16.3,
+    "duration_seconds": 4.49
+  },
+  {
+    "voice": "r2_done",
+    "start_seconds": 21.79,
+    "duration_seconds": 3.52
+  },
+  {
+    "voice": "r2_idle",
+    "start_seconds": 26.31,
+    "duration_seconds": 3.64
+  }
+]

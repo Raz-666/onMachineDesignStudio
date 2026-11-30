@@ -64,8 +64,15 @@ Appendices: [A Installation](#appendix-a-installation-detailed) ·
   LCD choices survive reboot. System > Audio selects a source at runtime.
   `SET_AUDIO_SOURCE SOURCE=hdmi` (alias `SRC=`) persists the choice.
   Jack/HDMI use expressive signed 16-bit, mono 22050 Hz PCM on the host, not MCU PWM.
-  Existing tunes keep their notes/rests; pitch bends, vibrato and rounded harmonics
-  replace the harsh square wave. One WAV per phrase avoids player-start gaps.
+  Named host events now use independent conversations (21 moods/event names, 33 variants),
+  not merely the MCU tune notes. The approved .33 timbre remains the basis, with
+  longer call-and-answer phrases. Custom TUNE strings retain their notes/rests.
+  Host selection never falls through to the MCU beeper, even if the host helper is missing.
+  `SET_IDLE_SOUNDS ENABLE=1` opts into rare cold-idle chatter (30–90 minutes between
+  eligible calls; OFF by default). Printing/paused, non-idle state, heater targets or
+  hot heaters reset the timer. `SET_IDLE_SOUNDS ENABLE=0` disables it.
+  `SET_SOUND_THEME ENABLE=1` enables an original optional space fanfare at host startup,
+  not a movie soundtrack. System > Audio exposes both switches. One WAV per phrase avoids player-start gaps.
   Playback is synchronous; previous quiet-during-print rules remain unchanged.
   `alsa-utils` is needed. Devices are discovered via `aplay -L`; unusual ALSA
   names can use R2_AUDIO_KLINKE_DEVICE / R2_AUDIO_HDMI_DEVICE (environment variables, not macros) in the service
@@ -3387,7 +3394,7 @@ your overwrites win when ON, otherwise the file value passes 1:1 (/.35).
 
 ## 16. Sound reference
 
-20 tunes as frequency:ms:volume triples (M300-based). PLAY_SOUND NAME=… ·
+20 MCU tunes as frequency:ms pairs (M300-based); 21 named host voices with 33 variants. PLAY_SOUND NAME=… ·
 TOGGLE_SOUNDS · TEST_SOUNDS plays them all (Maintenance > Tests).
 
 | Group | Tunes |
@@ -3414,8 +3421,10 @@ the feedback carries the state instead. Critical tunes ALWAYS play:
 pause, filament change, dialogs/questions, alarms, errors — and after the
 print everything is back to normal.
 
-Volume lives inside the tune triples (0.05-0.5 duty). Edit/add tunes in
-02_sounds.cfg — 0 Hz = a pure pause.
+The MCU beep uses fixed 0.5 duty. Tune pairs in 02_sounds.cfg are frequency:ms;
+0 Hz is a pause. Host timbre is in r2_audio_synth.py, conversations in
+r2_voice_library.py. Synthesized WAV peak is bounded; physical loudness remains
+an OS/amplifier setting. TEST_SOUNDS is refused during printing/paused.
 
 ## 18. Console messages
 
@@ -3994,8 +4003,38 @@ stay with Mainsail.
 | **Zoff** | Z offset (babystepping total) | **RetLen / RetSpd / Unret** | retract length / speed / unretract speed |
 | **MCR** | minimum cruise ratio | **SCV** | square corner velocity |
 
+
+### 26.34 additions: Botanicals and Blocks
+
+Tools > Bricks > Botanicals (plan) integrates the supplied 25-plant catalogue.
+Choose plant, posture and quantity, then export (two presses). Output under
+`Bricks/Botanicals/<unique run>/` is `plan.json` and a real `assembly.pdf`.
+**Not print-ready:** the uploaded module has part envelopes and slicer hints,
+not the leaf/clip/ball-joint geometries. No box substitutes or document files
+renamed to .gcode. Print-by-object collisions and fin supports are not certified.
+
+Bricks now uses the uploaded fit formulas: pitch 8, brick 9.6, plate 3.2 mm,
+nominal stud height 1.7 mm snapped to layers. Play is clamp(nozzle*0.18,0.06,0.14),
+stud OD=4.8-play/2, stud wall=nozzle, recommended body wall=2*nozzle. At D0.6:
+play 0.108 mm, stud OD4.746 mm. Hollow studs use only the number of lines that
+fit, never two coincident rings. Tube OD6.31/wall0.657 remains existing data
+because the upload defines no tube profile. Technic/gear/stand bores now target
+4.85 mm; cross-axle outer span targets 4.8 mm with line-width compensation
+(not the extrusion-centerline span). Bar3.18 remains catalogue data until
+actual stem/clip geometry exists. **Physical clutch coupons required.**
+
+Tools > Blocks (STL model) integrates the second script's voxel-relief idea with
+our strict modal parser. X/Y/Z independently 1..8 mm in 0.1-mm steps. Uses the
+selected G-code file; never silently picks a recent one. Outputs STL/report JSON
+under `Blocks/<unique run>/`, no printer selection. This is toolpath occupancy,
+not exact source CAD: inspect/repair the model and re-slice, regenerating supports.
+Explicit feature tags exclude support/skirt/brim/wipe/towers. Without trustworthy
+object-role tags, export stops; console ALL=1 explicitly includes everything.
+Unknown commands, ambiguous state and arcs stop export rather than inventing
+geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
+
 ## 25. Complete macro index
-407 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **272 public + 107 internal macros exist in total** (379 `gcode_macro` + 28 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+413 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **276 public + 108 internal macros exist in total** (384 `gcode_macro` + 29 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4016,18 +4055,21 @@ stay with Mainsail.
 | _STATE |  | Internal state store (do not call directly) |
 | _V01_STATE |  | Version sentinel of 01_state.cfg |
 
-### Sounds — 02_sounds.cfg (9)
+### Sounds — 02_sounds.cfg (12)
 | Macro | Parameters | Purpose |
 |---|---|---|
-| **M300** | P=100, S=1000 | single beep — wrapper; the real beep lives on as M99300 |
+| **M300** | P=100, S=1000 | single tone routed exclusively to selected host output or MCU beeper |
 | **PLAY_SOUND** | NAME='r2_click' | play a tune by name (ch. 16) |
 | **SET_AUDIO_SOURCE** | SOURCE=params.SRC/default('beep' | Set the audio output source: beep (MCU piezo), klinke (3.5mm jack), hdmi |
-| **TEST_SOUNDS** |  | play all 20 tunes in sequence |
+| **TEST_SOUNDS** |  | demo event voices, refused while printing or paused |
 | **TOGGLE_SOUNDS** |  | sounds on/off (persisted: sound_on) |
 | _PLAY_JOB_START |  | Watcher: a queued generation starts building now |
 | _SOUND_LIB | TUNE='', NAME='' | Internal sound database (do not call directly) |
 | _UI_SOUND | NAME='r2_click' | UI confirmation sound - SILENT while a print runs: queue management and generator presses beep when idle, never into a running print. Errors and alarms (NOTIFY SOUND=...) keep their sound - always. |
 | _V02_SOUNDS |  | Version sentinel of 02_sounds.cfg |
+| **SET_IDLE_SOUNDS** | ENABLE=0 | Enable rare cold-idle host chatter (opt-in) |
+| **SET_SOUND_THEME** | ENABLE=0 | Enable an original space fanfare at host startup |
+| _R2_IDLE_VOICE |  | Host cold-idle timer state |
 
 ### Notifications — 04_notify.cfg (3)
 | Macro | Parameters | Purpose |
@@ -4432,7 +4474,7 @@ stay with Mainsail.
 | _COLORPIC_SWAP | IDX=0, TOTAL=0, NAME='?', R=1, G=1, B=1 | ColorPic: announce the next color |
 | _V18_COLORPIC |  | Version sentinel of 18_colorpic.cfg |
 
-### Bricks — 19_bricks.cfg (12)
+### Bricks — 19_bricks.cfg (14)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **BRICK_ADD** | CODE='B2x4', COUNT=2 | add COUNT × CODE to the queue (same codes merge; unknown code or count outside 1–99 rejected) |
@@ -4447,15 +4489,18 @@ stay with Mainsail.
 | **GEN_QUEUE_CANCEL** |  | Drop all queued generator jobs (a running job finishes) |
 | _BRICKS |  | Bricks module state |
 | _V19_BRICKS |  | Version sentinel of 19_bricks.cfg |
+| **GEN_BOTANICALS** | PLANT=rose, POSTURE=gerade, QTY=1, CONFIRM=0 | Export Botanicals plan and assembly PDF only; organic meshes missing |
+| **GEN_BLOCKS** | SRC=selected, X=3, Y=3, Z=3, ALL=0, CONFIRM=0 | Export Blocks STL model only; inspect, re-slice and regenerate supports |
 
 ### Menu helpers (menus/lcd_menues.cfg) — ../menus/lcd_menues.cfg (1)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | _V16_MENUS |  | Version sentinel of menus/lcd_menues.cfg |
 
-### delayed_gcode hooks (28)
+### delayed_gcode hooks (29)
 | Macro | Parameters | Purpose |
 |---|---|---|
+| _R2_IDLE_VOICE_TICK |  | Cold-idle host-only scheduler, guarded and opt-in |
 | _INIT_AFTER_BOOT | — | delayed_gcode hook (01_state.cfg) |
 | _WATCHDOG | — | delayed_gcode hook (01_state.cfg) |
 | _STATE_WATCHER | — | delayed_gcode hook (01_state.cfg) |

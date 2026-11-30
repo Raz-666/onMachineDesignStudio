@@ -132,6 +132,7 @@ German version!).
 
 | Version | Highlights |
 |---|---|
+| **R2-2026-11-26.34 (R285)** | 21 host robot voices/33 variants, rare opt-in cold-idle chatter, no host-to-MCU-beeper fallback. Bricks Botanicals category (plan only: organic meshes missing), shared Bricks/Kit fit formulas, Blocks STL model export (re-slice required). See `docs-notes/RELEASE-26.34-VERIFICATION.md` and `docs-notes/AUDIO-26.34-repertoire.wav`. |
 | **R2-2026-11-26.33 (R285)** | Pi-confirmed audio hotfixes (lowercase status keys, KIAUH argv), expressive 16-bit robot voice, complete host phrases, safe HTML diagnosis. New voice listening approval pending. See `docs-notes/RELEASE-26.33-VERIFICATION.md` and `docs-notes/AUDIO-26.33-preview.wav`. |
 | **R2-2026-11-26.32 (R285)** | Synchronization checkpoint: safely merges concurrent GitHub CI changes, preserves .31 ZIP and all product fixes. Release stamps/PDFs refreshed, concrete CI script-path errors repaired while retaining the new timeouts. Evidence: `docs-notes/RELEASE-26.32-VERIFICATION.md`; detailed offline work: `docs-notes/RELEASE-26.31-VERIFICATION.md`. |
 | **R2-2026-11-26.31 (R285)** | Checkpoint, not final acceptance: restored setup/recovery regressions, safe preview/fan/model selection and metadata readiness; 113-pattern/407-macro documentation and 28 PDF builders refreshed. .30 retained. Evidence and remaining offline work: `docs-notes/RELEASE-26.31-VERIFICATION.md`, `docs-notes/REGISTER-81-26.31.md`. |

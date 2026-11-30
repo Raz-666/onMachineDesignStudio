@@ -26,6 +26,11 @@ jobs:
         run: pip install jinja2 pillow
              
 
+      - name: Host voice and imported generator contracts
+        run: |
+          python3 tools/test_audio_voice.py
+          python3 tools/test_release34_integrations.py
+
       - name: Shell syntax (setup.sh + update.sh)
         run: |
            bash -n setup.sh
