@@ -1,14 +1,14 @@
 {
  "generator": "menu_json_export.py (.136j R211)",
  "source": "lcd_menues.cfg",
- "sections": 2394,
+ "sections": 2396,
  "counts": {
   "list": 327,
-  "command": 1458,
+  "command": 1459,
   "vsdlist": 1,
-  "input": 608
+  "input": 609
  },
- "sha256": "c6dbe8e06bab1ef0",
+ "sha256": "d1e9cd6a62b97a1f",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -4785,6 +4785,21 @@
            "{% set on = printer['save_variables'].variables.texture_tilt|default('OFF')|string|upper == 'ON' %}",
            "SAVE_VARIABLE VARIABLE=texture_tilt VALUE=\"\\\\\"{ 'OFF' if on else 'ON' }\\\\\"\"",
            "RESPOND MSG=\"Texture tilt { 'OFF' if on else 'ON' }: pattern's explicit tilt is {'disabled' if on else 'enabled'}\""
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __preprint __mods __tex __blur",
+          "type": "input",
+          "name": "Blur: {'%.1f' % menu.input}",
+          "enable": "{printer['save_variables'].variables.texture_mode|default('')|string == 'BUMPS'}",
+          "input": "{printer['save_variables'].variables.texture_blur|default(0.0)|float}",
+          "input_min": "0.0",
+          "input_max": "2.0",
+          "input_step": "0.1",
+          "gcode": [
+           "SAVE_VARIABLE VARIABLE=texture_blur VALUE={menu.input|float|round(2)}",
+           "RESPOND MSG=\"Blur {menu.input|float|round(2)}mm: softens the pattern relief (Gauss radius). 0 = sharp, up to 2.0mm for a smooth/velvet look\""
           ],
           "children": []
          },
@@ -25733,6 +25748,17 @@
       "name": "Sounds: {('ON' if printer['save_variables'].variables.sound_on|default(True) else 'OFF')}",
       "gcode": [
        "TOGGLE_SOUNDS"
+      ],
+      "children": []
+     },
+     {
+      "id": "__main __system __audiosrc",
+      "type": "command",
+      "name": "Audio: {printer['save_variables'].variables.audio_source|default('beep')}",
+      "gcode": [
+       "{% set cur = printer['save_variables'].variables.audio_source|default('beep')|string|lower %}",
+       "{% set nxt = 'klinke' if cur == 'beep' else ('hdmi' if cur == 'klinke' else 'beep') %}",
+       "SET_AUDIO_SOURCE SRC={nxt}"
       ],
       "children": []
      }
