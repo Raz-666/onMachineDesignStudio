@@ -111,18 +111,19 @@ console.log('WebSocket protocol, initial status, nested deltas, timeout, errors 
             tmp = Path(tmp)
             script = tmp / 'r2_audio_play.sh'
             shutil.copy(ROOT / 'tools/r2_audio_play.sh', script)
+            shutil.copy(ROOT / 'tools/r2_audio_synth.py', tmp / 'r2_audio_synth.py')
             player = tmp / 'aplay'
-            player.write_text('#!/bin/sh\nif [ "$1" = "-L" ]; then printf "sysdefault:CARD=Headphones\\nhdmi:CARD=vc4hdmi0\\n"; else printf "%s\\n" "$@" > "$AUDIO_ARGS"; fi\n')
+            player.write_text('#!/bin/sh\nif [ "$1" = "-L" ]; then printf "sysdefault:CARD=Headphones\\nhdmi:CARD=vc4hdmi0\\n"; else printf "%s\\n" "$@" > "$AUDIO_ARGS"; for arg do last="$arg"; done; cp "$last" "$AUDIO_WAV"; fi\n')
             player.chmod(0o755)
-            env = dict(os.environ, PATH=str(tmp) + ':' + os.environ['PATH'], AUDIO_ARGS=str(tmp / 'args'))
+            env = dict(os.environ, PATH=str(tmp) + ':' + os.environ['PATH'], AUDIO_ARGS=str(tmp / 'args'), AUDIO_WAV=str(tmp / 'captured.wav'))
             for source, device in [('klinke', 'sysdefault:CARD=Headphones'), ('hdmi', 'hdmi:CARD=vc4hdmi0')]:
                 result = subprocess.run(['bash', str(script), source + ' 1000 20 0 10 500 20'], env=env, capture_output=True, text=True)
                 self.assertEqual(0, result.returncode, result.stderr)
                 self.assertIn(device, (tmp / 'args').read_text())
-                with wave.open(str(tmp / '.audio_cache/r2_tone.wav')) as audio:
-                    self.assertEqual((1, 1, 22050), (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()))
+                with wave.open(str(tmp / 'captured.wav')) as audio:
+                    self.assertEqual((1, 2, 22050), (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()))
                     frames = audio.readframes(audio.getnframes())
-                    self.assertTrue(all(x == 128 for x in frames[441:661]))
+                    self.assertTrue(all(x == 0 for x in frames[882:1322]))
                     self.assertGreater(len(set(frames[:441])), 2)
             bad = subprocess.run(['bash', str(script), 'hdmi 1000;touch 20'], env=env, capture_output=True)
             self.assertNotEqual(0, bad.returncode)

@@ -63,11 +63,14 @@ Appendices: [A Installation](#appendix-a-installation-detailed) ·
   geometry wizard. The profile selection is imported at Klipper start; later
   LCD choices survive reboot. System > Audio selects a source at runtime.
   `SET_AUDIO_SOURCE SOURCE=hdmi` (alias `SRC=`) persists the choice.
-  Jack/HDMI use an unsigned 8-bit, mono 22050 Hz WAV on the host, not MCU PWM.
+  Jack/HDMI use expressive signed 16-bit, mono 22050 Hz PCM on the host, not MCU PWM.
+  Existing tunes keep their notes/rests; pitch bends, vibrato and rounded harmonics
+  replace the harsh square wave. One WAV per phrase avoids player-start gaps.
+  Playback is synchronous; previous quiet-during-print rules remain unchanged.
   `alsa-utils` is needed. Devices are discovered via `aplay -L`; unusual ALSA
   names can use R2_AUDIO_KLINKE_DEVICE / R2_AUDIO_HDMI_DEVICE (environment variables, not macros) in the service
   environment. If the selected device is missing, a warning is printed and
-  the WAV remains available; playback never silently switches to a wrong port.
+  the helper returns failure and cleans up the temporary WAV; playback never silently switches to a wrong port.
 - **Fonts:** Eight active label fonts. Retired PIXEL input falls back to
   SMOOTH; it is not an offered font. Label Flip is removed; frame flip remains.
 - **Speeds:** Live Speed (%) scales print and travel feeds; Velcap (mm/s) is

@@ -2827,7 +2827,7 @@ chapter('R','Current release: offline corrections',
   P('Version ' + _R2VER + ': source and tests reconciled; physical printer acceptance remains separate.'),
   H2('Audio and live tuning'),
   P('Setup/Update: Keep, Beeper, Jack or HDMI. System > Audio changes the persisted runtime source. '
-    'Jack/HDMI use host unsigned 8-bit mono WAV, 22050 Hz, with ALSA device selection. Missing devices warn; '
+    'Jack/HDMI use host expressive signed 16-bit mono WAV, 22050 Hz, with ALSA device selection. Missing devices warn; '
     'they do not fall back to MCU PWM. Optional service environment: R2_AUDIO_KLINKE_DEVICE / R2_AUDIO_HDMI_DEVICE.'),
   P('Live Speed (%) scales feed rates; Velcap (mm/s) is independent. FILE_INFO reports length-weighted '
     'dominant feature feeds, not guaranteed physical speed. Fan modes: SCALE and HARD. Clamp/bridge boost '

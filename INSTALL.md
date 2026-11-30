@@ -446,4 +446,4 @@ in `r2_hardware.cfg` and imported at the next Klipper start. Later LCD changes
 (`System > Audio`) persist in save_variables. Jack/HDMI require `alsa-utils`
 and the optional shell-command extension; missing components produce a message
 rather than an MCU beeper call. Use `aplay -L` to inspect available host outputs.
-The host synthesizes a mono 22050 Hz unsigned 8-bit WAV. The beeper is optional.
+The host synthesizes a mono 22050 Hz signed 16-bit WAV with pitch bends and soft envelopes. The beeper is optional.

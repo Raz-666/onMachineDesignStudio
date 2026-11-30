@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""R286 L1 audit: real 8-bit audio playback for the Raspberry host output.
+"""R286 L1 audit: expressive 16-bit audio playback for the Raspberry host output.
 
-The user demanded: the klinke/hdmi audio source plays REAL audio (8-bit
-square-wave WAV synthesis), not a puls-modulated MCU beep. Same tunes as
+The user demanded: the klinke/hdmi audio source plays REAL audio (16-bit
+curved-pitch harmonic WAV synthesis), not a puls-modulated MCU beep. Same tunes as
 the piezo beeper.
 
 Checks:
-  1. r2_audio_play.sh exists + executable + synthesizes 8-bit WAV
-  2. WAV is 8-bit unsigned PCM, mono, valid
+  1. r2_audio_play.sh exists + executable + synthesizes 16-bit WAV
+  2. WAV is 16-bit unsigned PCM, mono, valid
   3. M300 routes klinke/hdmi to RUN_SHELL_COMMAND R2_AUDIO_PLAY (not RESPOND)
   4. M300 beep path unchanged (SET_PIN pwm_cycle_time)
   5. SET_AUDIO_SOURCE + audio_source default present
@@ -48,24 +48,18 @@ script_path = os.path.join(ROOT, 'tools', 'r2_audio_play.sh')
 check('1 r2_audio_play.sh existiert', os.path.isfile(script_path),
       '(tools/r2_audio_play.sh)')
 
-# ---- 2. Skript synthetisiert 8-bit WAV ----
+# ---- 2. Skript synthetisiert 16-bit WAV ----
 try:
-    import subprocess, tempfile
-    out = subprocess.run(
-        ['bash', script_path, '1568 40 0 50'],
-        capture_output=True, text=True, timeout=15, cwd=ROOT)
-    wav = os.path.join(ROOT, 'tools', '.audio_cache', 'r2_tone.wav')
-    ok = os.path.isfile(wav) and os.path.getsize(wav) > 100
-    # 8-bit check
-    if ok:
-        import wave
-        w = wave.open(wav, 'rb')
-        ok = (w.getsampwidth() == 1 and w.getnchannels() == 1)  # 8-bit mono
-        w.close()
-    check('2 Skript synthetisiert 8-bit WAV', ok,
-          '(8-bit unsigned PCM, mono)' if ok else out.stdout[:80])
+    import tempfile, wave
+    from r2_audio_synth import synthesize
+    with tempfile.TemporaryDirectory() as d:
+        wav = os.path.join(d, 'voice.wav')
+        synthesize([1568, 40, 0, 50], wav)
+        with wave.open(wav) as w:
+            ok = w.getsampwidth() == 2 and w.getnchannels() == 1
+    check('2 Expressive 16-bit PCM', ok)
 except Exception as e:
-    check('2 Skript synthetisiert 8-bit WAV', False, '(%r)' % (e,))
+    check('2 Expressive 16-bit PCM', False, repr(e))
 
 # ---- 3. M300 routet klinke/hdmi auf RUN_SHELL_COMMAND ----
 m300_host = 'RUN_SHELL_COMMAND CMD=R2_AUDIO_PLAY' in sounds_cfg
@@ -98,15 +92,12 @@ check('7 _SOUND_LIB tunes erhalten (gleiche Töne)', tunes_ok,
       '(r2_start/confirm/alarm/done)')
 
 # ---- 8. Fallback wenn keine shell-command extension ----
-fallback = 'gcode_shell_command R2_AUDIO_PLAY' in sounds_cfg
+fallback = 'gcode_shell_command r2_audio_play' in sounds_cfg
 check('8 Fallback ohne shell-command-extension', fallback,
       '(Responsive Fallback-Announce)')
 
-# ---- 9. Regression: gcode_shell_command (KIAUH) executes 'command:' as a
-#      SHELL STRING (subprocess.Popen, shell=True), NOT as Python. So the
-#      command MUST be a shell string like 'bash <path>' - a Python expression
-#      like __import__('subprocess')... is passed to the shell and fails with
-#      'command not found'. Confirm no Python-expression form slipped in. ----
+# KIAUH shlex-splits the command and PARAMS into argv for Popen (no shell=True).
+# Generated command values must be executable argv strings, not Python expressions.
 bad_cmds = []
 for m in re.finditer(r'echo\s+"command:\s*(.*)"', setup_lib):
     val = m.group(1).strip()
