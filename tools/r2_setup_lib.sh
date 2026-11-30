@@ -495,14 +495,14 @@ r2_hw_write() {   # regenerates r2_hardware.cfg from R2_HW (keeping unknown keys
         echo "[gcode_macro _R2_CONFIG]"
         echo "description: R2 hardware profile (bed limits + positions) - macros AND watcher read this"
         for k in bed_min_x bed_max_x bed_min_y bed_max_y bed_max_z \
-                 probe_x probe_y present_x present_y wipe_x wipe_y; do
+                 probe_x probe_y present_x present_y wipe_x wipe_y led_enabled; do
             [ -n "${R2_HW[${k}]:-}" ] && printf 'variable_%s: %s\n' "${k}" "$(r2_hw_quote "${R2_HW[${k}]}")"
         done
         # keep keys we do not know (future versions / hand edits)
         local kk
         for kk in "${!R2_HW[@]}"; do
             case "${kk}" in
-                bed_min_x|bed_max_x|bed_min_y|bed_max_y|bed_max_z|probe_x|probe_y|\
+                bed_min_x|bed_max_x|bed_min_y|bed_max_y|bed_max_z|probe_x|probe_y|present_x|present_y|wipe_x|wipe_y|led_enabled) ;;
                 *) printf 'variable_%s: %s\n' "${kk}" "$(r2_hw_quote "${R2_HW[${kk}]}")" ;;
             esac
         done
@@ -602,6 +602,94 @@ R2MIG_PY
     return 1
 }
 
+# R2.14: read-only general hardware survey - reports what hardware THIS printer
+# actually has (probe, LEDs/led_enabled, sound, filament runout, live retraction,
+# gantry motors, input shaper, LCD) without consuming stdin or touching files.
+r2_hw_survey() {
+    echo
+    echo "--- general hardware survey (what this printer has) --------------------------------"
+    if [ "${R2_CHECK}" = "1" ]; then
+        echo "[i] (check mode) would print the hardware survey"
+        return 0
+    fi
+    local pc
+    pc="$(r2_printercfg)"
+    r2_hw_read 2>/dev/null || true
+    local row
+
+    echo "  component            status on this printer"
+    printf '  %-22s %s\n' "----------------------" "----------------------"
+
+    # --- probe: a real probe section in printer.cfg?
+    if grep -qE '^\[(probe|bltouch|micro_probe|euclid|eulid|klicky)([[:space:]]|\])' "${pc}" 2>/dev/null; then
+        row="$(grep -E '^\[(probe|bltouch|micro_probe|euclid|eulid|klicky)([[:space:]]|\])' "${pc}" 2>/dev/null | head -1)"
+        printf '  %-22s %s\n' "probe" "present - ${row#\[}"
+    elif [ "${R2_HW[probe_type]:-}" != "4" ] && [ -n "${R2_HW[probe_type]:-}" ]; then
+        printf '  %-22s %s\n' "probe" "profile: ${R2_HW[probe_type]} (add the [probe] section in printer.cfg by hand)"
+    else
+        printf '  %-22s %s\n' "probe" "none - manual paper leveling"
+    fi
+
+    # --- LEDs: persistent led_enabled flag (0 by default - LED layer removed, zero MCU load)
+    if [ "${R2_HW[led_enabled]:-0}" = "0" ]; then
+        printf '  %-22s %s\n' "LEDs" "DEACTIVATED (led_enabled=0 - LED layer off / no-op)"
+    elif grep -qE '^\[(neopixel|dotstar|led)[[:space:]]' "${pc}" 2>/dev/null; then
+        printf '  %-22s %s\n' "LEDs" "hardware section in printer.cfg (R2 LED macro layer stays off)"
+    else
+        printf '  %-22s %s\n' "LEDs" "none (led_enabled=${R2_HW[led_enabled]:-0})"
+    fi
+
+    # --- sound: M300 macro present?
+    if grep -qE '^\[gcode_macro (M300|_R2_SOUND|R2_SOUND)([[:space:]]|\])' "${pc}" 2>/dev/null \
+       || grep -qE '^\[gcode_macro (M300|_R2_SOUND|R2_SOUND)([[:space:]]|\])' "${R2_PKG_DIR}/macros/02_sounds.cfg" 2>/dev/null; then
+        printf '  %-22s %s\n' "sound" "macro present (beep/8-bit WAV)"
+    else
+        printf '  %-22s %s\n' "sound" "no M300 macro found"
+    fi
+
+    # --- filament runout
+    if grep -qE '^\[filament_(switch|motion)_sensor|^[ ]*use_filament_sensor[[:space:]]*:[[:space:]]*1' "${pc}" 2>/dev/null; then
+        printf '  %-22s %s\n' "filament runout" "sensor enabled"
+    else
+        printf '  %-22s %s\n' "filament runout" "not enabled"
+    fi
+
+    # --- live retraction
+    if grep -qE '^\[(firmware_retraction|[[:space:]]*retract_[a-z_]*)([[:space:]]|\])' "${pc}" 2>/dev/null; then
+        printf '  %-22s %s\n' "live retraction" "[firmware_retraction] present"
+    else
+        printf '  %-22s %s\n' "live retraction" "not configured"
+    fi
+
+    # --- gantry / dual-motor axis
+    local gx gy gz
+    gx="$(grep -cE '^\[stepper_x[0-9]*\]' "${pc}" 2>/dev/null || true)"
+    gy="$(grep -cE '^\[stepper_y[0-9]*\]' "${pc}" 2>/dev/null || true)"
+    gz="$(grep -cE '^\[stepper_z[0-9]*\]' "${pc}" 2>/dev/null || true)"
+    if [ "${gx:-0}" -ge 2 ] || [ "${gy:-0}" -ge 2 ] || [ "${gz:-0}" -ge 2 ]; then
+        printf '  %-22s %s\n' "gantry" "dual-motor axis (X:${gx:-0} Y:${gy:-0} Z:${gz:-0})"
+    else
+        printf '  %-22s %s\n' "gantry" "single motor per axis"
+    fi
+
+    # --- shaper (input shaping)
+    if grep -qE '^\[(input_shaper|resonance_tester)(\]| )' "${pc}" 2>/dev/null \
+       || grep -qE '^[ ]*shaper_[a-z]+_freq' "${pc}" 2>/dev/null; then
+        printf '  %-22s %s\n' "shaper" "input shaping configured"
+    else
+        printf '  %-22s %s\n' "shaper" "not configured (PID/shaper recalibration is hardware-dependent)"
+    fi
+
+    # --- LCD
+    if grep -qE '^\[(display|lcd_display)(\]| )|^[ ]*lcd_[a-z]+:' "${pc}" 2>/dev/null; then
+        printf '  %-22s %s\n' "LCD" "display configured"
+    else
+        printf '  %-22s %s\n' "LCD" "no LCD section found"
+    fi
+
+    echo
+}
+
 # ---- hardware wizard --------------------------------------------------------------------
 r2_hw_wizard() {
     echo
@@ -666,6 +754,7 @@ r2_hw_wizard() {
     R2_HW[present_x]="${R2_VALUE}"
     r2_confirm_value "part presentation Y after prints" "${R2_HW[present_y]:-228.0}" -500 2000
     R2_HW[present_y]="${R2_VALUE}"
+    R2_HW[led_enabled]="${R2_HW[led_enabled]:-0}"
 
     echo
     echo "     hardware profile summary:"

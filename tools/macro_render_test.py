@@ -13881,7 +13881,6 @@ _ADDED135 = [
     '__main __gen __gfiles __s22',
     '__main __gen __gfiles __s23',
     '__main __gen __labels __job __stguard',
-    '__main __gen __labels __set __flp',
     '__main __gen __labels __set __gr',
     '__main __gen __labels __set __now',
     '__main __gen __labels __set __st',
@@ -15266,8 +15265,6 @@ _ADDED135 = [
     '__main __gen __gfiles __s23',
     '__main __gen __labels __job __stguard',
     '__main __gen __labels __job __stguard',
-    '__main __gen __labels __set __flp',
-    '__main __gen __labels __set __flp',
     '__main __gen __labels __set __gr',
     '__main __gen __labels __set __gr',
     '__main __gen __labels __set __now',
@@ -17018,6 +17015,32 @@ _ADDED135 = [
     '__main __preprint __mods __toolchain __save',
     '__main __preprint __mods __twist __add',
     '__main __preprint __mods __twist __add',
+    '__main __live __temp __fhard',
+    '__main __live __temp __fhardoff',
+    '__main __maint __belt',
+    '__main __maint __belt __apply',
+    '__main __maint __belt __apply __comp',
+    '__main __maint __belt __apply __dx',
+    '__main __maint __belt __apply __dy',
+    '__main __maint __belt __apply __ref',
+    '__main __maint __belt __reset',
+    '__main __maint __belt __run',
+    '__main __maint __belt __status',
+    '__main __maint __cleannoz __on',
+    '__main __maint __cleannoz __run',
+    '__main __maint __steps',
+    '__main __maint __steps __axis',
+    '__main __maint __steps __axis __x',
+    '__main __maint __steps __axis __x __d',
+    '__main __maint __steps __axis __x __m',
+    '__main __maint __steps __axis __y',
+    '__main __maint __steps __axis __y __d',
+    '__main __maint __steps __axis __y __m',
+    '__main __maint __steps __axis __z',
+    '__main __maint __steps __axis __z __d',
+    '__main __maint __steps __axis __z __m',
+    '__main __preprint __temps __fanmode',
+    '__main __system __cleannoz',
 ]
 _gone135 = sorted(set(_gold135) - set(_now135))
 _new135 = sorted(set(_now135) - set(_gold135))
@@ -17574,12 +17597,13 @@ tests.append(('R160 CABLE_TIE_GENERATE CONFIRM=1 armed: second press = '
 import re as _re160
 _rows160 = _re160.findall(r'gcode:\n    (?:[^\n]*menu\.exit[^\n]*\n    )?'
                    r'([A-Z_]+(?: INDEX=\d+| PRESET=\w+)? CONFIRM=1)', _lcd160)
-tests.append(('R160 LCD: 56 rows confirm by DOUBLE PRESS (macro + CONFIRM=1), '
+tests.append(('R160 LCD: 57 rows confirm by DOUBLE PRESS (macro + CONFIRM=1), '
     'console stays single-shot (R224: +Mirror +Rope/Basket/Chess presets; '
     'R240: +the 6 profile actions +queue stop; R259: +Toolchain; R267: '
     '+the 10 stencil image slots; R270: +the mold build; R273: +the '
-    'blank mold build)',
-    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG'))]) == 56
+    'blank mold build; R287/26.29: +Range Create)',
+    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG'))]) == 57
+    and 'SET_LAYER_RANGE CONFIRM=1' in _lcd160
     and 'MOLD_CREATE CONFIRM=1' in _lcd160
     and 'MOLD_BLANK_CREATE CONFIRM=1' in _lcd160
     and 'TOOLCHAIN_APPLY CONFIRM=1' in _lcd160
@@ -22051,6 +22075,42 @@ tests.append(('R267 stencil menu: Settings (bands 2-4, edge, thickness, '
     and 'stencil_negative' in _lcd175
     and _lcd175.count('STENCIL_CREATE INDEX=') == 10,
     '%d blocks' % _lcd175.count('[menu __main __gen __stencil')))
+
+# ---- R287 / 26.29 Gruppe-A gap-closure checks ------------------------------
+_slr29 = get_body('macros/08_print_start_stop.cfg', 'SET_LAYER_RANGE')
+state_vars.update({'mode': 'idle', 'total_layers': 100, 'gen_arm': ''})
+_out_arm29 = render(_slr29, {'CONFIRM': '1', 'START': '5', 'END': '20'})
+tests.append(('R287/26.29 SET_LAYER_RANGE CONFIRM=1: 1st press arms with PRESS AGAIN, no nonce bump',
+    '_GEN_ARM KEY=range' in _out_arm29 and 'PRESS AGAIN' in _out_arm29
+    and 'VARIABLE=range_nonce' not in _out_arm29, _out_arm29[:160]))
+state_vars['gen_arm'] = 'range'
+_out_go29 = render(_slr29, {'CONFIRM': '1', 'START': '5', 'END': '20'})
+state_vars['gen_arm'] = ''
+tests.append(('R287/26.29 SET_LAYER_RANGE CONFIRM=1: 2nd press creates excerpt + disarms',
+    'VARIABLE=range_start VALUE=5' in _out_go29 and 'VARIABLE=range_nonce' in _out_go29
+    and "VARIABLE=gen_arm VALUE='\"\"'" in _out_go29, _out_go29[:160]))
+
+_fh29 = get_body('macros/10_live_tuning.cfg', 'SET_FAN_HARD')
+_out_fh_on = render(_fh29, {'PERCENT': '85'})
+_out_fh_off = render(_fh29, {'ON': '0'})
+tests.append(('R287/26.29 SET_FAN_HARD: forces fan % via SET_FAN_LIVE ON=1 and ON=0 releases',
+    'SET_FAN_LIVE PERCENT=85.0 ON=1' in _out_fh_on
+    and 'SET_FAN_LIVE ON=0' in _out_fh_off
+    and '[menu __main __live __temp __fhard]' in _lcd175
+    and '[menu __main __preprint __temps __fanmode]' in _lcd175,
+    _out_fh_on[:120]))
+
+tests.append(('R287/26.29 calibration + nozzle_clean_on + label_flip removal + overhang_scan + hw_survey',
+    '[menu __main __maint __steps]' in _lcd175
+    and '[menu __main __maint __belt]' in _lcd175
+    and '[menu __main __maint __cleannoz __on]' in _lcd175
+    and '[menu __main __system __cleannoz]' in _lcd175
+    and '[menu __main __gen __labels __set __flp]' not in _lcd175
+    and '[menu __main __gen __frame __set __sur __flp]' in _lcd175
+    and '[menu __main __preprint __file __obj]' in _lcd175
+    and 'def _overhang_scan(' in _pp267
+    and 'r2_hw_survey()' in open('tools/r2_setup_lib.sh', encoding='utf-8').read(),
+    ''))
 
 # R246c harness: the PASS/FAIL loop now runs HERE, at the very end. It used
 # to sit mid-file (before the R214 round) - every test appended after it
