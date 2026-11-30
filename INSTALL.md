@@ -437,3 +437,13 @@ update your slicer start gcode accordingly (copy from ORCA.md/CURA.md).
 - After editing .cfg files: `RESTART`; after pin changes: `FIRMWARE_RESTART`.
 - Own sounds: add a tune string in 02_sounds.cfg ("freq:ms,...", 0:ms = pause)
 - Validate your edits before uploading: `python3 tools/config_validator.py`
+
+## Audio selection (release .30)
+
+Setup and Update offer a separate Keep/Beeper/Jack/HDMI choice. Keep is the
+non-destructive default, including EOF/check mode. A selected source is saved
+in `r2_hardware.cfg` and imported at the next Klipper start. Later LCD changes
+(`System > Audio`) persist in save_variables. Jack/HDMI require `alsa-utils`
+and the optional shell-command extension; missing components produce a message
+rather than an MCU beeper call. Use `aplay -L` to inspect available host outputs.
+The host synthesizes a mono 22050 Hz unsigned 8-bit WAV. The beeper is optional.

@@ -3,7 +3,7 @@
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-19.3` — and only it. Every chapter documents what the system
+**Version:** this manual describes the current release, `R2-2026-11-26.30` — and only it. Every chapter documents what the system
 does today; the version changelog lives in README.md.
 
 This is the operating manual for the complete macro system: what the printer can
@@ -56,6 +56,36 @@ Appendices: [A Installation](#appendix-a-installation-detailed) ·
 [C First start & updates](#appendix-c-first-start--updates)
 
 ---
+
+## Current-release corrections (offline verified)
+
+- **Audio:** Setup and Update offer Keep/Beeper/Jack/HDMI independently of the
+  geometry wizard. The profile selection is imported at Klipper start; later
+  LCD choices survive reboot. System > Audio selects a source at runtime.
+  `SET_AUDIO_SOURCE SOURCE=hdmi` (alias `SRC=`) persists the choice.
+  Jack/HDMI use an unsigned 8-bit, mono 22050 Hz WAV on the host, not MCU PWM.
+  `alsa-utils` is needed. Devices are discovered via `aplay -L`; unusual ALSA
+  names can use `R2_AUDIO_KLINKE_DEVICE` / `R2_AUDIO_HDMI_DEVICE` in the service
+  environment. If the selected device is missing, a warning is printed and
+  the WAV remains available; playback never silently switches to a wrong port.
+- **Fonts:** Eight active label fonts. Retired PIXEL input falls back to
+  SMOOTH; it is not an offered font. Label Flip is removed; frame flip remains.
+- **Speeds:** Live Speed (%) scales print and travel feeds; Velcap (mm/s) is
+  an independent Klipper maximum, not another percentage. FILE_INFO reports
+  the extrusion-length-weighted dominant feed per feature, not guaranteed
+  physical speed: acceleration, short paths, flow and runtime caps still apply.
+- **Features:** only features measured in the selected file are offered.
+  Explicit slicer roles and geometry-inferred roles are separate evidence.
+- **Textures:** continuous vase angle unwrap, per-object loop state, 5x5 blur
+  and MAP tiling are repaired; current-file dimensions drive projection.
+  An offline CLEAN banding result is not proof of a flawless physical print.
+- **Range:** the From/To fields render numeric values with the total-layer
+  clamp; Apply remains a two-press operation. Start layer 1 is supported.
+- **Web:** full Moonraker object names, JSON-RPC 2.0 subscription, initial
+  snapshot plus nested deltas; only a confirmed subscription suppresses HTTP.
+  A missing handshake closes after 3 seconds; HTTP then polls every 3 seconds.
+- **LEDs:** the R2 LED subsystem is removed. Wiring diagrams in the hardware
+  appendix are legacy electrical reference, not available R2 LED features.
 
 ## 1. Safety first
 
@@ -1166,7 +1196,7 @@ entirely from the LCD (or one console line).
 | Setting | Range / values | Meaning |
 |---|---|---|
 | W × H | label size, default **50×15** | the plate in mm — keychain tags up to near-bed signs (220×220) |
-| Font | **SMOOTH · MONO · COND · NARROW · CAPS · SCRIPT · HAND · PLATE · PIXEL** (nine) | see the font table below |
+| Font | **SMOOTH · MONO · COND · NARROW · CAPS · SCRIPT · HAND · PLATE** (eight) | see the font table below |
 | Lines | 1–5 | text lines per label |
 | Size | 0 = auto, or a cap height in mm | 0: the font fills the label (~94 %). An explicit cap height is a TARGET — the label GROWS so it fits |
 | Spc | letter spacing in mm | extra spacing between letters |
@@ -1199,7 +1229,6 @@ exceeds ⅕ of the cap height (anti-merge). The console shows the final
 | **SCRIPT** | Dancing Script: flowing handwriting with swashes | decorative labels, gifts, signatures |
 | **HAND** | Caveat: casual marker handwriting | quick notes, informal tags |
 | **PLATE** | D-DIN: clean technical plate lettering | name plates, machine labels |
-| **PIXEL** | Press Start 2P: 8-bit pixel blocks | retro, gaming, model codes |
 
 COND, NARROW and CAPS are the small-text fonts: narrow glyphs with a tall
 x-height keep their readability at 2.8–3 mm caps where SMOOTH starts to blur.
@@ -1654,7 +1683,7 @@ cross open holes (keyhole, stud holes, cable slot) — and those retract.
 | Part | Job |
 |---|---|
 | FRAME | the ring: solid back band → photo groove (with the closure nubs) → bridge shelf → front face with the view opening; the front's last layer is ironed |
-| BACKPLATE | 0.8 mm cover plate — 0.35 mm play per side through the photo shaft (measured fit round, field log .125), snaps under the 4 wall nubs; hidden keyhole (TOP/BOTTOM/LEFT/RIGHT) and, with Stand, two D2.7 stud holes |
+| BACKPLATE | exactly 3 cover layers — 0.15 mm play per side through the photo shaft (measured fit round, field log .125), snaps under the 4 wall nubs; hidden keyhole (TOP/BOTTOM/LEFT/RIGHT) and, with Stand, two D2.7 stud holes |
 | STAND | easel leg with two studs that plug into the backplate holes (24 mm apart) |
 | STRIP_T/B/L/R | only in the split KIT: the four frame walls as glue strips |
 | Part A / B | multi-plate: when frame + backplate do not fit side by side, the generator writes two files — `Vnn_A_Frame_….gcode` (frame) and the next number `Vnn_B_…` (backplate + stand) — the plate letter sits DIRECTLY behind the version, so the 15-character LCD shows the role (the old tail suffix was cut off); consecutive numbers tell any two files apart at a glance. Part A auto-selects, the end-of-plate hint (console + LCD + beeps) names Part B, no auto-start |
@@ -1668,7 +1697,7 @@ cross open holes (keyhole, stud holes, cable slot) — and those retract.
 | Border | 4–30 mm | frame width around the photo |
 | Corner r | 0–30 mm | corner radius (RECT only; a split kit drops it to 0 with a note) |
 | Shape | RECT / OVAL | OVAL = ellipse from W×H (two diameters); no kit split for ovals |
-| Closure | BACK / SIDE | BACK = snap-in backplate: the plate has **0.35 mm play per side** measured against the photo shaft's LIGHT size (wall lines print with their center on the contour — the shaft is one line width narrower than the photo contour, the plate half a line wider than its own). Drop it in, the 4 wall nubs click over its edge with a 0.2 mm overlap — the nubs grow out of the wall at ≤45° over two layers. SIDE = photo + plate slide together through the slot in the left wall |
+| Closure | BACK / SIDE | BACK = snap-in backplate: the plate has **0.15 mm play per side** measured against the photo shaft's LIGHT size (wall lines print with their center on the contour — the shaft is one line width narrower than the photo contour, the plate half a line wider than its own). Drop it in, the 4 wall nubs click over its edge with a 0.2 mm overlap — the nubs grow out of the wall at ≤45° over two layers. SIDE = photo + plate slide together through the slot in the left wall |
 | Hang | TOP/BOTTOM/LEFT/RIGHT/OFF | keyhole position in the backplate — **invisible from the front** |
 | Stand | ON/OFF | easel leg; auto-dropped with a note if the bed has no room |
 | Front (Surface) | Ironed / Bed texture / Lines / Waves / Honeycomb | the visible face: classic ironing pass, the flipped print (bed texture = the face, no ironing) or a structured border band |
@@ -2365,19 +2394,12 @@ Shaper: SET_FEAT_SHAPER_OFF FEATURE=<code> STATE=1|0 — input shaper OFF while 
          LCD: Live Tuning > Spd per feat > `ShpOff: …` (row below FeatOn) — it acts on the
          feature that prints RIGHT NOW, the label shows `off`, `ON @ <feat>` or
          `n/a (no shaper)`. One press = shaper off/on for that segment.
-Fan LIVE: SET_FAN_LIVE PERCENT= — YOUR absolute fan %, it beats
-         everything: hold, scale, clamp AND the layer-1 fan-off rule (you turned
-         the dial). SET_FAN_LIVE ON=0 hands control back to the file. LCD:
-         Live Tuning > Temps & Fan > `Fan: NN% (LIVE)` + the LIVE on/off row;
-         `How? (fan math)` prints the whole chain with the live numbers.
-         Chain (strongest first): LIVE > layer-1 fan-off > HOLD > SCALE > CLAMP.
-Fan curve: SET_FAN_CLAMP ON=1|0 MIN=0..100 MAX=0..100 BRIDGE=0..100 — every M106 of the
-         file runs clamped between MIN/MAX percent (a file that wants 100 % gives 90 %), BRIDGE
-         lifts the fan while a bridge section prints (0 = off). .126: clamp changes apply
-         IMMEDIATELY (they used to wait for the file's next M106 — generated files send ONE per
-         print, nothing ever visibly changed) and the BRIDGE boost fires at the feature boundary
-         itself (files send M106 at the layer start, never at the bridge), restoring the file
-         value when the bridge ends. LCD: Live Tuning > Temps & Fan > Clamp/FMin/FMax/FBrdg
+Fan:     SET_FAN_SCALE PERCENT=100 — SCALE multiplies the file fan value.
+         SET_FAN_HARD PERCENT=80 ON=1 — HARD forces a fixed output.
+         SET_FAN_HARD ON=0 returns control to SCALE/the file.
+         Pre-Print: select SCALE/HARD and Fan L2 %, active from layer 2.
+         Live changes apply immediately. Clamp and bridge boost are retired;
+         old SET_FAN_CLAMP calls only retain compatibility settings, no output.
 Drive: SET_EXTRUDER_DRIVE TYPE=DIRECT|BOWDEN — the retraction STARTING-POINT profile
          (direct 0.6mm @ 40mm/s + z-hop off / bowden 4.5mm @ 30mm/s). Only a starting point:
          length, speeds, unretract extra + z-hop stay freely editable in BOTH directions,
@@ -3066,7 +3088,7 @@ retraction reads the firmware values — what you see is what runs.
 | Entry | Contents |
 |---|---|
 | Z +0.04 / +0.12 / −0.04 / −0.12 | babystepping right at the top |
-| Hot / Bed / Fan / Zoff | cockpit: temperatures, fan %, Z-offset display · **Fan: NN% (LIVE)** — your absolute %, beats hold/scale/clamp AND the layer-1 rule · LIVE on/off · Hold · Scale (25–150 % × file) · Clamp (FMin/FMax/FBrdg) · How? (fan math) prints the chain |
+| Hot / Bed / Fan / Zoff | cockpit: temperatures, fan %, Z-offset display · **Fan: NN% (LIVE)** — your absolute %, beats hold/scale/clamp AND the layer-1 rule · LIVE on/off · HARD · Scale (25–150 % × file) · How? (fan math) prints the chain |
 | Spd per feat | **first entry after the babysteps** · title row **== SPEED ==** + Glob % (THE overall regulator) + "Now:" which feature is printing + FeatOn: its ON switch + **ShpOff** (input shaper off for the feature that prints right now; no ShpOff row in the other three lists) + Src info (file/overwrite/live) + all 16 feature % rows (TRV = travels) |
 | Acc per feat | title row **== ACCEL ==** + global mm/s² + Feat x: scales every feature accel by % + the effective accel + "Now:" + all 16 feature accel rows |
 | PA per feat | title row **== PRESSURE ADV ==** + Glob: the global PA + all 16 feature PA rows (input shaper PA lives per feature) |
@@ -3079,26 +3101,18 @@ retraction reads the firmware values — what you see is what runs.
 | Objects | skip single objects (2× confirm) |
 | Sources | PARAM_SOURCES: provenance of every parameter (ch. 14.1) |
 
-#### Live > Temps & Fan — every row as you see it (R175c)
+#### Live > Temps & Fan — SCALE and HARD
 
-The fan entry is an absolute **dial**. Priority chain, strongest first:
-
-**LIVE > layer-1 fan-off > HOLD > SCALE > CLAMP**
-
-| LCD row | What it does |
+| LCD control | Effect |
 |---|---|
-| `Fan: NN% (LIVE)` | Dial 0–100, step 5. A positive value enables LIVE automatically; 0 disables LIVE and returns control to the normal chain (it is not a persistent fan-off lock). YOUR absolute part-fan % — beats Hold, Scale, Clamp and even the layer-1 fan-off rule (you turned the dial on purpose). Sets `f_fan_live` via `SET_FAN_LIVE PERCENT=`. |
-| `LIVE: ON` / `LIVE: off` | The master switch for the LIVE stage. The dial only applies while ON (`SET_FAN_LIVE ON=`). OFF → the chain (Hold/Scale/Clamp, layer-1 rule) takes over again. |
-| `How? (fan math)` | Prints the whole chain with the live numbers (`_FAN_CHAIN_NOW`): what the file asked for, LIVE/HOLD/SCALE/CLAMP, layer-1 state, and what the fan actually runs. |
-| `Scale: NN% file` | 25–150 % — multiplies every M106 of the file (`SET_FAN_SCALE`). |
-| `Clamp: ON fmin–fmax%` / `off` | Switch for the clamp window (`SET_FAN_CLAMP ON/OFF`). |
-| `FMin: NN%` / `FMax: NN%` | The clamp window applied to every file M106 (`SET_FAN_CLAMP MIN/MAX=`). |
-| `FBr: NN% 0=off` | Separate fan floor while a bridge section prints (`SET_FAN_CLAMP BRIDGE=`). |
-| `Hold: NN%` | Absolute % replacing the file's M106 (`SET_FAN_HOLD`). 0 = the file rules again. |
+| Fan / HARD percentage | Fixed part-fan output, applied immediately. The legacy LIVE name is an alias for HARD, not a third mode. |
+| HARD off / LIVE off | Return to the file multiplied by SCALE. |
+| Scale percentage | Multiply the slicer's fan curve; file 0 stays 0. Layer-1 fan-off remains active unless you explicitly use live HARD. |
+| How? (fan math) | Show the active output source. |
 
-The layer-1 fan-off rule (fan stays OFF on layer 1, default) lives in
-`first_layer_rules` — toggle it under Pre-Print > Temperatures > L1 rules.
-For the console equivalents (`SET_FAN_LIVE`, `SET_FAN_HOLD`, …) see ch. 6.1.
+Retired Clamp/FMin/FMax/FBr/Hold rows are hidden. Saved old clamp keys are
+preserved for compatibility but do not change M106 or APPLY_TYPE output.
+The old hold setter remains a compatibility interface to fixed output.
 
 **Pre-Print**
 
@@ -3124,7 +3138,7 @@ For the console equivalents (`SET_FAN_LIVE`, `SET_FAN_HOLD`, …) see ch. 6.1.
 | Entry | Contents |
 |---|---|
 | Text | L1–L5 pickers · Show text · Pos 1–12 (cursor) · Chr (rotates A–Z a–z 0–9 space ÄÖÜäöüß and symbols) · Delete char · Clear text — the current text appears on the LCD with the cursor position; Fit gives a rough estimate, the exact preview follows ~2 s later |
-| Settings | W/H (label size, default 50×15) · Font: SMOOTH / MONO / COND / NARROW / CAPS / SCRIPT / HAND / PLATE / PIXEL — nine fonts, the * marks the active one · Lines 1–5 · Size (0 = auto) · Spc letter spacing · Stroke = letter line width (0 = auto, 0.6 = nozzle) · Base/Text layers · LH / 1st · Ironing · Hole NONE/LEFT/RIGHT/TOP/BOTTOM · Hole D · Brim · 2 colors · Gap (grid spacing) |
+| Settings | W/H (label size, default 50×15) · Font: SMOOTH / MONO / COND / NARROW / CAPS / SCRIPT / HAND / PLATE — eight fonts, the * marks the active one · Lines 1–5 · Size (0 = auto) · Spc letter spacing · Stroke = letter line width (0 = auto, 0.6 = nozzle) · Base/Text layers · LH / 1st · Ironing · Hole NONE/LEFT/RIGHT/TOP/BOTTOM · Hole D · Brim · 2 colors · Gap (grid spacing) |
 | Job | Queue n/24 · Add label · Del last · Clear all (2×) · Create (press 2×) · Fit (how many fit the bed) · How it works |
 | Settings | W/H · Lines 1–5 · Size (auto or cap mm) · Spc · Base/Text layers · LH/1st · Ironing · Hole · Stroke · **Preview fit?** (real numbers incl. growth + minimum size for a fixed font) |
 
@@ -4047,7 +4061,7 @@ stay with Mainsail.
 | **G11** |  | Optional Z-hop lower + firmware unretract |
 | **PARAM_SOURCES** |  | Value provenance - file vs your override vs LIVE now, for every parameter |
 | **SET_EXTRUDER_DRIVE** | TYPE=DIRECT\ | BOWDEN |
-| **SET_FAN_CLAMP** | ON=-1, MIN=-1, MAX=-1, BRIDGE=-1 | fan curve clamp: every M106 runs between MIN/MAX %, BRIDGE lifts the fan on bridge sections (0 = off); -1 = leave unchanged |
+| **SET_FAN_CLAMP** | ON=-1, MIN=-1, MAX=-1, BRIDGE=-1 | fan curve compatibility storage only; retired clamp and bridge values no longer change fan output |
 | **SET_FAN_HOLD** | PERCENT=0 | Hold the part fan at a fixed % - replaces the file's M106 values (SET_FAN_HOLD PERCENT=40, 0 = file rules again) |
 | **SET_FAN_LIVE** | PERCENT=, ON=1 | your ABSOLUTE fan % — beats hold, scale, clamp and the layer-1 rule; ON=0 hands control back to the file chain |
 | **SET_FAN_SCALE** | PERCENT=100 | fan scaling % |

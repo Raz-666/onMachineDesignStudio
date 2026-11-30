@@ -413,6 +413,7 @@ if [ -f "${DIR}/tools/r2_setup_lib.sh" ]; then
         R2_LIB_LOADED=1
     }
     r2_hw_survey
+    r2_audio_wizard
     if [ -f "$(r2_hwfile)" ]; then
         echo "[i] hardware profile: $(r2_hwfile)"
         r2_hw_read

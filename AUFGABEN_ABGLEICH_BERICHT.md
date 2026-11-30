@@ -1,3 +1,21 @@
+## Sicherungsstand R2-2026-11-26.30 — 2026-11-30
+
+**Aktueller, maßgeblicher Zwischenstand:** Kein Workspace-Reset festgestellt.
+Die Änderungen aus Paketen 1–4 und die Testreparaturen liegen vollständig vor;
+beide Postprozessor-Dateien sind byte-identisch. Dieser Stand wird mit einer
+eigenen ZIP, Commit und Push gesichert, ist aber **noch keine vollständig
+abgenommene Endfreigabe**. Frühere Statusangaben unten sind Historie.
+
+Grün nach erneutem Lauf: `config_validator.py`, `menu_sync_check.py`,
+`test_release_regressions.py` (5/5), `r81_golden_check.py` (23/23).
+Die Makro-Vollprüfung läuft separat. Doku-Abgleich r165/r265 hat noch echte
+veraltete Angaben (Texturkatalog, Makro-Index, Inventar); PDF-Neubau und die
+abschließende Testbatterie sind offen. Nicht als erledigt ausgeben.
+Details und Fortsetzungsplan: `docs-notes/RELEASE-26.30-VERIFICATION.md`.
+Die nächste Sicherung erhält eine neue Versionsnummer; ZIP .30 nie überschreiben.
+
+---
+
 # Projekt-Check & Aufgaben-Analyse — onMachineDesignStudio
 
 **Datum:** 2026-11-30

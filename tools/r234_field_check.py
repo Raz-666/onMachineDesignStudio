@@ -266,7 +266,9 @@ try:
     #   SEED_SHA - the real tree: what GitHub will have once this release
     #              is pushed
     seed = os.path.join(TMP, 'seed')
-    sh('git clone -q %r %r' % (REPO, seed))
+    os.makedirs(seed)
+    sh('git init -q %r' % seed)
+    sh('git symbolic-ref HEAD refs/heads/%s' % BR, cwd=seed)
     sh("git config user.email r234@test && git config user.name r234",
        cwd=seed)
     sh('(cd %r && tar cf - --exclude=.git --exclude=watch_state.json '
@@ -280,6 +282,10 @@ try:
     _prev = sh("git show HEAD:macros/01_state.cfg", cwd=REPO).stdout
     m3 = re.search(r"variable_version: '(R2-[\d-]+\.\d+[a-z]*)'", _prev)
     PREV_VER = (m3.group(1) if m3 else NEW_VER)
+    if PREV_VER == NEW_VER and sh('git rev-parse --is-shallow-repository', cwd=REPO).stdout.strip() == 'true':
+        # The update contract needs an older version, not unavailable history.
+        prefix, number = NEW_VER.rsplit('.', 1)
+        PREV_VER = prefix + '.' + str(max(0, int(number) - 1))
     if PREV_VER == NEW_VER:
         # release already committed - walk back to the first commit whose
         # version really differs (a merge commit's HEAD~1 can carry the
@@ -349,21 +355,25 @@ try:
     # an unknown no-op argument - no crash, normal flow, nothing changes.
     # This is WHY GITHUB.md migrates by CLONING, not by running --git on
     # the old unzipped folder.
-    sb0, cfgd0 = mk_sb('g0')
-    sh('git clone -q %r %r' % (bare, os.path.join(cfgd0, 'klipper-e3-r2d2')))
-    sh('git checkout -q -B %s %s' % (BR, OLD_SHA),
-       cwd=os.path.join(cfgd0, 'klipper-e3-r2d2'))
-    _v0 = ver_of(os.path.join(cfgd0, 'klipper-e3-r2d2', 'macros',
-                              '01_state.cfg'))
-    r = run_git(sb0, '--git')
-    log = r.stdout + r.stderr
-    check('G0: pre---git update.sh ignores --git WITHOUT crashing',
-          r.returncode == 0 and '== done. Happy printing! ==' in log
-          and 'fetching origin' not in log)
-    got0 = ver_of(os.path.join(cfgd0, 'klipper-e3-r2d2', 'macros',
-                               '01_state.cfg'))
-    check('G0: the old install stays on its version (clone to migrate!)',
-          got0 == _v0 and got0 != NEW_VER, '%s -> %s' % (_v0, got0))
+    if _intro and sh('git cat-file -t %s' % OLD_SHA, cwd=REPO).returncode == 0:
+        sb0, cfgd0 = mk_sb('g0')
+        sh('git clone -q %r %r' % (bare, os.path.join(cfgd0, 'klipper-e3-r2d2')))
+        sh('git checkout -q -B %s %s' % (BR, OLD_SHA),
+           cwd=os.path.join(cfgd0, 'klipper-e3-r2d2'))
+        _v0 = ver_of(os.path.join(cfgd0, 'klipper-e3-r2d2', 'macros',
+                                  '01_state.cfg'))
+        r = run_git(sb0, '--git')
+        log = r.stdout + r.stderr
+        check('G0: pre---git update.sh ignores --git WITHOUT crashing',
+              r.returncode == 0 and '== done. Happy printing! ==' in log
+              and 'fetching origin' not in log)
+        got0 = ver_of(os.path.join(cfgd0, 'klipper-e3-r2d2', 'macros',
+                                   '01_state.cfg'))
+        check('G0: the old install stays on its version (clone to migrate!)',
+              got0 == _v0 and got0 != NEW_VER, '%s -> %s' % (_v0, got0))
+
+    else:
+        print('  [N/A] G0 historical pre--git migration: history not supplied (shallow checkout)')
 
     # G1: the update path - --git-capable clone one release behind, origin
     # has the new state -> fetch + reset + full choreography

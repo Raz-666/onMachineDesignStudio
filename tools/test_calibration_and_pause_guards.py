@@ -39,7 +39,7 @@ def render_gcode(body, printer, params=None, rawparams=''):
 class G28AndProbeGuardTests(unittest.TestCase):
     def _printer(self, mode='idle', saved_mode=''):
         return {
-            'gcode_macro _STATE': {'mode': mode, 'led_quiet': False},
+            'gcode_macro _STATE': {'mode': mode},
             'gcode_macro G28': {'saved_mode': saved_mode},
             'configfile': {'settings': {
                 'stepper_z': {}, 'stepper_z1': {}, 'z_tilt': {},
@@ -83,22 +83,21 @@ class G28AndProbeGuardTests(unittest.TestCase):
         self.assertEqual(lines[-1],
                          'SET_GCODE_VARIABLE MACRO=_STATE VARIABLE=mode VALUE=\'""\'')
 
-    def test_homing_guard_off_clears_led_quiet_before_unlocking(self):
+    def test_homing_guard_unlocks_without_removed_led_layer(self):
         body = load_macro('macros/08_print_start_stop.cfg',
                           'delayed_gcode _HOMING_GUARD_OFF')
         lines = render_gcode(body, self._printer(mode='homing'))
-        self.assertIn('_LED_QUIET ON=0', lines)
-        self.assertLess(lines.index('_LED_QUIET ON=0'),
-                        lines.index('SET_GCODE_VARIABLE MACRO=_STATE VARIABLE=mode VALUE=\'"idle"\''))
+        self.assertIn('SET_GCODE_VARIABLE MACRO=_STATE VARIABLE=mode VALUE=\'"idle"\'', lines)
+        self.assertFalse(any('LED' in ln for ln in lines))
 
-    def test_z_tilt_brackets_probe_descent_with_led_quiet(self):
+    def test_z_tilt_probes_without_led_traffic(self):
         body = load_macro('macros/11_gantry_sync.cfg', 'gcode_macro Z_TILT')
         lines = render_gcode(body, self._printer(mode='starting'), {'QUIET': '1'})
-        on_i = lines.index('_LED_QUIET ON=1')
-        zt_i = next(i for i, l in enumerate(lines) if l.startswith('Z_TILT_ADJUST'))
-        off_i = lines.index('_LED_QUIET ON=0')
-        self.assertLess(on_i, zt_i)
-        self.assertLess(zt_i, off_i)
+        zt_i = next(i for i, ln in enumerate(lines) if ln.startswith('Z_TILT_ADJUST'))
+        self.assertGreaterEqual(zt_i, 0)
+        # Z_TILT does not change the mode; there is no stale mode to restore.
+        self.assertFalse(any('VARIABLE=mode' in ln for ln in lines))
+        self.assertFalse(any('LED' in ln for ln in lines))
 
 
 class CalibrationGuardTests(unittest.TestCase):

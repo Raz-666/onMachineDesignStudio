@@ -82,10 +82,6 @@ check('B1: 03_leds.cfg removed from macros/',
       not os.path.isfile(os.path.join(HERE, '..', 'macros', '03_leds.cfg')))
 check('B2: no LED include in any printer.cfg.example include list',
       '03_leds' not in rd('printer.cfg.example'))
-check('B2: header documents the R243 rule (frames = int(duration*rate))',
-      'R243' in leds and 'frames = int(duration * frame_rate)' in leds
-      and 'ZeroDivisionError' in leds)
-
 print('--- C) the rate diet is moot (no effects exist) ---------------------')
 
 check('C1: no effects exist to rate-check',

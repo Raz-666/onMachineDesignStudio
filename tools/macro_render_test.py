@@ -4,21 +4,13 @@
 from jinja2 import Environment, BaseLoader
 import atexit as _atexit, glob as _globcl, shutil as _shutilcl, tempfile as _tfcl, os as _oscl
 
+_owned_tmpdirs = set()
+
 def _cleanup_tmpdirs():
-    # R121: the battery leaves mkdtemp dirs behind - six full runs filled the
-    # 992MB tmpfs and froze the sandbox. Remove OUR prefixes only.
-    # R161: pattern widened to the prefixes the suites ACTUALLY create
-    # (r64csv/r68/r160c3 have no underscore, audit_sweep writes audit128_,
-    # the golden check g81run_) - the old regex missed them and /tmp filled
-    # up anyway (ENOSPC mid-battery, field fix .121).
-    import re as _recl
-    pat = _recl.compile(r'^(r\d{2,3}|audit\d*_|megatest_|g81run_|colorpic|r2bat_)')
-    for d in _globcl.glob(_tfcl.gettempdir() + '/*'):
-        try:
-            if _oscl.path.isdir(d) and pat.match(_oscl.path.basename(d)):
-                _shutilcl.rmtree(d, ignore_errors=True)
-        except OSError:
-            pass
+    # Only directories CREATED by this process belong to it. Prefix globbing
+    # deleted other suites' workspaces/logs (and raced their running workers).
+    for directory in _owned_tmpdirs:
+        _shutilcl.rmtree(directory, ignore_errors=True)
 
 _atexit.register(_cleanup_tmpdirs)
 env = Environment(
@@ -45,7 +37,9 @@ def _prefixed_mkdtemp(suffix=None, prefix=None, dir=None, **kw):
     # prefix, dir) POSITIONALLY (py3.13), so *args-only wrappers crash.
     if prefix is None:
         prefix = 'r2bat_'
-    return _orig_mkdtemp(suffix=suffix, prefix=prefix, dir=dir, **kw)
+    directory = _orig_mkdtemp(suffix=suffix, prefix=prefix, dir=dir, **kw)
+    _owned_tmpdirs.add(directory)
+    return directory
 _tfcl.mkdtemp = _prefixed_mkdtemp
 import tempfile as _tmpmod_161  # same module object - patch it everywhere
 _tmpmod_161.mkdtemp = _prefixed_mkdtemp
@@ -9641,7 +9635,7 @@ tests.append(('R106 fan: layer-1 hold still wins (stored, no forced M99106)',
     [l for l in _out106b.split('\n') if 'RESPOND' in l or 'M99106' in l][:2]))
 _lv106 = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_VELOCITY')
 tests.append(('R106 velocity: RESPOND explains the CAP semantics',
-    'velocity 120% -> print+travel speeds live' in render(_lv106, {'VELOCITY': '120'}), ''))
+    'max velocity cap 120 mm/s' in render(_lv106, {'VELOCITY': '120'}), ''))
 _sc106 = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_SQUARE_CORNER')
 tests.append(('R106 corner: RESPOND names the visible lever (cruise ratio)',
     'cruise ratio' in render(_sc106, {'VALUE': '8'}), ''))

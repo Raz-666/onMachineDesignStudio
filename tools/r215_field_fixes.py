@@ -146,7 +146,7 @@ check('T4 _klippy_reactor_stats counts stalls + output failures',
       rs == (2, 0.694, 2), repr(rs))
 ok, line = r2pp._reactor_verdict(rs)
 check('T4b a pressured reactor flips the HOST_CHECK verdict to not-ok',
-      ok is False and '0.694s' in line and '2 failed output' in line, line)
+      ok is False and '0.694s' in line and '2 output stall(s)' in line, line)
 ok2, line2 = r2pp._reactor_verdict((0, 0.0, 0))
 check('T4c a clean reactor reads as clean (homing is safe)',
       ok2 is True and 'no stalls' in line2)
@@ -171,16 +171,13 @@ check('T6c both send paths arm the quiet window on start-type commands',
       html.count('SDCARD_PRINT_FILE|PRINT_AS_|PRINT_START|RESUME') == 2)
 
 # ------------------------------------------------------ T7: output frame diet
-led = open(os.path.join(REPO, 'macros', '02_sounds.cfg'), encoding='utf-8').read()
-_fr = {}
-for e in ('_SOUND_LIB', '_PLAY_JOB_START', '_PLAY_DONE', '_PLAY_PAUSE',
-          '_PLAY_HEATED', '_PLAY_PID', '_PLAY_NOZZLE'):
-    m = re.search(r'\[gcode_macro %s\].*?#.*?frame_rate:\s*(\d+)' % e, led, re.S)
-    if m:
-        _fr[e] = int(m.group(1))
-check('T7 long-running + start-phase output effects at <= 6 fps '
-      '(12 fps fed the busy stacks)',
-      len(_fr) == 7 and all(v <= 6 for v in _fr.values()), str(_fr))
+import glob as _glob215
+_all_macros215 = '\n'.join(
+    open(p, encoding='utf-8').read()
+    for p in sorted(_glob215.glob(os.path.join(REPO, 'macros', '*.cfg'))))
+check('T7 reactor-blocking LED effects scrubbed (0 fps polling, 03_leds retired)',
+      not os.path.exists(os.path.join(REPO, 'macros', '03_leds.cfg'))
+      and '[led_effect' not in _all_macros215, '03_leds retired')
 
 # ------------------------------------------------------------------ outro
 print()

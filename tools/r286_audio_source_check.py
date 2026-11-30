@@ -61,7 +61,7 @@ def main():
 
     # 2) Default audio_source='beep' im Init
     has_default = re.search(
-        r"SAVE_VARIABLE VARIABLE=audio_source VALUE='beep'", state) is not None
+        r"""SAVE_VARIABLE VARIABLE=audio_source VALUE='"beep"'""", state) is not None
     checks.append(('Default audio_source=beep im Init-Pfad',
                    has_default,
                    'gefunden' if has_default else 'fehlt'))

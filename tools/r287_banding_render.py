@@ -48,14 +48,12 @@ def parse(src):
             if m:
                 nz = float(m.group(1))
                 cur_z = nz
-            m = ere.search(s)
-            if m:
-                ne = float(m.group(1))
-            ext = s.startswith('G1') and m is not None and ne != e
-            if emode and ext:
-                moves.append((cur_z, x, y, nx, ny))
-            elif (not emode) and ext and ne > e:
-                moves.append((cur_z, x, y, nx, ny))
+            me = ere.search(s)
+            if me:
+                ne = float(me.group(1))
+            if s.startswith('G1') and me is not None:
+                if (emode and ne > e) or ((not emode) and ne > 0.0):
+                    moves.append((cur_z, x, y, nx, ny))
             x, y, z, e = nx, ny, nz, ne
     return moves
 
@@ -104,7 +102,9 @@ def main(src, out):
         if 0 <= ix < W and 0 <= iy < H:
             canvas[iy][ix] = col
 
-    # side profile: radial displacement vs Z
+    # side profile: radial displacement vs Z around object centroid
+    cx = (xmin + xmax) / 2.0
+    cy = (ymin + ymax) / 2.0
     nbands = 140
     band = (zmax - zmin) / nbands
     prof = []
@@ -114,7 +114,8 @@ def main(src, out):
         rad = []
         for (z, x0, y0, x1, y1) in moves:
             if za <= z < zb or (i == nbands - 1 and z >= za):
-                rad.append(math.hypot((x0 + x1) / 2.0, (y0 + y1) / 2.0))
+                rad.append(math.hypot((x0 + x1) / 2.0 - cx,
+                                      (y0 + y1) / 2.0 - cy))
         if rad:
             prof.append((za, sum(rad) / len(rad)))
         else:

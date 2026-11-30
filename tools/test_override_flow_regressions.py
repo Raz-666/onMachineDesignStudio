@@ -46,6 +46,7 @@ def template(file, name, kind='gcode_macro'):
 
 def printer(sv, nozzle=0.4):
     return Obj({'save_variables': SimpleNamespace(variables=sv),
+                'gcode_macro _STATE': Obj({'live_velocity': 100}),
                 'configfile': SimpleNamespace(settings=Obj({'extruder': {'nozzle_diameter': nozzle}}))})
 
 
@@ -85,6 +86,7 @@ class RenderRegressionTests(unittest.TestCase):
         for devices, expected in ((Obj(), False), (Obj({'output_pin beeper': {}}), False),
                                   (Obj({'pwm_cycle_time beeper': {}}), True)):
             with self.subTest(devices=devices):
+                devices.update(printer(Obj({'audio_source': 'beep'})))
                 out = active_lines(tone.render(printer=devices, params=Obj({'S': '1000', 'P': '40'})))
                 pins = [line for line in out if line.startswith('SET_PIN ')]
                 self.assertEqual(2 if expected else 0, len(pins))
@@ -92,7 +94,7 @@ class RenderRegressionTests(unittest.TestCase):
         guard = "'pwm_cycle_time beeper' in printer"
         self.assertEqual(1, body.count(guard))
         mutant = ENV.from_string(body.replace(guard, 'True'))
-        out = active_lines(mutant.render(printer=Obj(), params=Obj()))
+        out = active_lines(mutant.render(printer=printer(Obj({'audio_source': 'beep'})), params=Obj()))
         with self.assertRaises(AssertionError):
             self.assertFalse(any(line.startswith('SET_PIN ') for line in out))
 
