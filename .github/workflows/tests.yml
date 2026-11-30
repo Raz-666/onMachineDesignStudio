@@ -26,7 +26,7 @@ jobs:
         run: pip install jinja2 pillow
              
 
-       - name: Shell syntax (setup.sh + update.sh)
+      - name: Shell syntax (setup.sh + update.sh)
         run: |
            bash -n setup.sh
            bash -n update.sh
