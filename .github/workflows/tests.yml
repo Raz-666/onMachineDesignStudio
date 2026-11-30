@@ -24,11 +24,12 @@ jobs:
         # died at its first image test (ModuleNotFoundError: PIL) although
         # it passed locally
         run: pip install jinja2 pillow
+             
 
-  #    - name: Shell syntax (setup.sh + update.sh)
-  #     run: |
-  #        bash -n setup.sh
-  #       bash -n update.sh
+       - name: Shell syntax (setup.sh + update.sh)
+        run: |
+           bash -n setup.sh
+           bash -n update.sh
 
   #    - name: Macro render suite (full Klipper-template simulation)
   #      run: python3 tools/macro_render_test.py
@@ -44,8 +45,6 @@ jobs:
 
       - name: STL numeric geometry and extrusion regressions (offline)
         run: |
-          bash -n setup.sh
-          bash -n update.sh
           python3 tools/macro_render_test.py
           python3 tools/r81_golden_check.py
           python3 tools/audit_sweep.py
