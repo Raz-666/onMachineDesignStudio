@@ -217,6 +217,7 @@ def build_printer(kamp=False, objs=None, excl=None, old_klipper=False, bare_idle
         'rc_count': 0, 'status': 'Quelle oeffnen', 'detail': 'Kein Teil gewaehlt'}),
     'gcode_macro _MATERIALS': M({'presets': mats}),
     # R216: bed-screw LCD flow display state (defaults = fresh boot)
+    'gcode_macro CALIBRATE_STEPS': M({'axis': '-', 'deviation': 0.0, 'rotation': 0.0, 'valid': 0}),
     'gcode_macro _BED_SCREWS_UI': M({'head': 'not running', 'cur': 'Start below',
                                      'running': 0, 'round': 0, 'idx': 0, 'n': 0,
                                      'lines': ''}),
@@ -17055,6 +17056,9 @@ _ADDED135 = [
     '__main __maint __belt __status',
     '__main __maint __cleannoz __on',
     '__main __maint __cleannoz __run',
+    '__main __maint __steps __how',
+    '__main __maint __steps __result',
+    '__main __maint __steps __rotation',
     '__main __maint __steps',
     '__main __maint __steps __axis',
     '__main __maint __steps __axis __x',

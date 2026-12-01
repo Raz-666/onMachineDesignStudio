@@ -1510,6 +1510,8 @@ chapter('4','Scenario library — every file type walked through',
 
 
 chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithophanes, ColorPic, Gaskets, Frames, Bricks, Kits &amp; Figures, String Art',
+  H2('26.45 Achsen-Diagnose without automatic correction'),
+  P('Maintenance > Achsen-Diagnose: reference entry never moves an axis or schedules a save. CALIBRATE_STEPS reports deviation and configured rotation_distance only. No M92, no XYZ measure-and-trim correction; inspect belt/pulley or screw hardware. FLOW SD controls and limits remain unchanged; other patterns still require migration.'),
   H2('26.44 FLOW start window reservation'),
   P('Recommended package: 26.44. The native reader yields after noting printing, before the first file line. The state watcher now reserves this pre-BEGIN window for FLOW: no legacy dialog, preheat or homing injection. All 26.43 setup requirements and remaining limits still apply. See docs-notes/FLOW-START-26.44.md.'),
   H2('26.43 executable FLOW SD pilot'),

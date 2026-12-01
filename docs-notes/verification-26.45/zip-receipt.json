@@ -1,0 +1,15 @@
+{
+  "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.45.zip",
+  "bytes": 51225475,
+  "sha256": "4bf75bd19f89c3ff2ad166276cc5959db7e74cf6cb8f96d791e6c78515e0ac4b",
+  "entries": 835,
+  "crc": "PASS",
+  "exact_staged_product_bytes": "PASS",
+  "note": "This post-build receipt and build log are intentionally outside the immutable ZIP snapshot.",
+  "post_build_evidence_normalization": {
+    "file": "docs-notes/verification-26.45/review-final-staged.txt",
+    "reason": "Strip trailing spaces from test stdout for git diff --check; no product source or outcome changes. Immutable archive keeps original stdout.",
+    "archived_sha256": "d78b8c11ad8a1cafce9866884b2cd6a33f15503944b130070da61e3239e31ab9",
+    "repository_sha256": "ebd5051f14164e82994cf61d560609a9edd39762f0d05b27f64a3af86a3a6538"
+  }
+}

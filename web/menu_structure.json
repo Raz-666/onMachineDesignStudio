@@ -1,14 +1,14 @@
 {
  "generator": "menu_json_export.py (.136j R211)",
  "source": "lcd_menues.cfg",
- "sections": 2588,
+ "sections": 2591,
  "counts": {
   "list": 353,
-  "command": 1586,
+  "command": 1589,
   "vsdlist": 1,
   "input": 648
  },
- "sha256": "81a733ce4d91d9aa",
+ "sha256": "5bab441cde773e06",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -17,6 +17,7 @@
   "extruder",
   "fan",
   "firmware_retraction",
+  "gcode_macro CALIBRATE_STEPS",
   "gcode_macro _BED_SCREWS_UI",
   "gcode_macro _CATALOG_UI",
   "gcode_macro _FLOW_PLAN_UI",
@@ -24850,12 +24851,40 @@
      {
       "id": "__main __maint __steps",
       "type": "list",
-      "name": "Steps Cal.",
+      "name": "Achsen-Diagnose",
       "children": [
+       {
+        "id": "__main __maint __steps __how",
+        "type": "command",
+        "name": "Keine Auto-Korrektur",
+        "gcode": [
+         "M117 XYZ: Hardware pruefen",
+         "RESPOND MSG=\"Nur Soll/Ist-Diagnose, KEINE Bewegung. XYZ rotation_distance aus Riemen/Pulley oder Spindel bestimmen, nicht nach Messdruck trimmen. Soll/Ist mit derselben Referenz erfassen. Kein SAVE_CONFIG.\""
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __steps __result",
+        "type": "command",
+        "name": "{('%s Abw %+.2f%%' % (printer['gcode_macro CALIBRATE_STEPS'].axis, printer['gcode_macro CALIBRATE_STEPS'].deviation) if printer['gcode_macro CALIBRATE_STEPS'].deviation < 100 else '%s Abw >=100%%' % printer['gcode_macro CALIBRATE_STEPS'].axis) if printer['gcode_macro CALIBRATE_STEPS'].valid else 'Kein Ergebnis'}",
+        "gcode": [
+         "M117 {printer['gcode_macro CALIBRATE_STEPS'].axis if printer['gcode_macro CALIBRATE_STEPS'].valid else '-'}: nur Diagnose"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __steps __rotation",
+        "type": "command",
+        "name": "{'RD: %.3f' % printer['gcode_macro CALIBRATE_STEPS'].rotation if printer['gcode_macro CALIBRATE_STEPS'].valid else 'RD: kein Wert'}",
+        "gcode": [
+         "RESPOND MSG=\"Angezeigt: konfigurierte rotation_distance, NICHT ein Korrekturvorschlag. Keine Aenderung vorgenommen.\""
+        ],
+        "children": []
+       },
        {
         "id": "__main __maint __steps __axis",
         "type": "list",
-        "name": "Axis",
+        "name": "Referenz eingeben",
         "children": [
          {
           "id": "__main __maint __steps __axis __x",
@@ -24865,32 +24894,29 @@
            {
             "id": "__main __maint __steps __axis __x __d",
             "type": "input",
-            "name": "Commanded: {'%4.1f' % menu.input}mm",
-            "input": "200",
-            "input_min": "10",
-            "input_max": "400",
-            "input_step": "10",
+            "name": "Soll: {'%4.1f' % menu.input}mm",
+            "input": "{printer['gcode_macro _STATE'].steps_x_dist|default(200)}",
+            "input_min": "1",
+            "input_max": "600",
+            "input_step": "1",
             "gcode": [
              "SET_GCODE_VARIABLE MACRO=_STATE VARIABLE=steps_x_dist VALUE={menu.input|round(1)}",
-             "SAVE_GCODE_STATE NAME=STEPS_X_TRAVEL",
-             "G1 X{menu.input|round(1)} F1500",
-             "RESTORE_GCODE_STATE NAME=STEPS_X_TRAVEL",
-             "RESPOND MSG=\">>> X travelled. Measure the real distance (calipers) and enter Measured.\""
+             "SET_GCODE_VARIABLE MACRO=CALIBRATE_STEPS VARIABLE=valid VALUE=0",
+             "M117 Soll erfasst, kein Move"
             ],
             "children": []
            },
            {
             "id": "__main __maint __steps __axis __x __m",
             "type": "input",
-            "name": "Measured: {'%4.2f' % menu.input}mm",
+            "name": "Ist: {'%4.2f' % menu.input}mm",
             "input": "200",
             "input_min": "1",
             "input_max": "600",
             "input_step": "0.1",
             "gcode": [
              "{% set s = printer['gcode_macro _STATE'] %}",
-             "CALIBRATE_STEPS AXIS=X DIST={s.steps_x_dist|default(200)|float} MEASURED={menu.input}",
-             "UPDATE_DELAYED_GCODE ID=_SAVE_AFTER_CAL DURATION=6"
+             "CALIBRATE_STEPS AXIS=X DIST={s.steps_x_dist|default(200)|float} MEASURED={menu.input}"
             ],
             "children": []
            }
@@ -24904,32 +24930,29 @@
            {
             "id": "__main __maint __steps __axis __y __d",
             "type": "input",
-            "name": "Commanded: {'%4.1f' % menu.input}mm",
-            "input": "200",
-            "input_min": "10",
-            "input_max": "400",
-            "input_step": "10",
+            "name": "Soll: {'%4.1f' % menu.input}mm",
+            "input": "{printer['gcode_macro _STATE'].steps_y_dist|default(200)}",
+            "input_min": "1",
+            "input_max": "600",
+            "input_step": "1",
             "gcode": [
              "SET_GCODE_VARIABLE MACRO=_STATE VARIABLE=steps_y_dist VALUE={menu.input|round(1)}",
-             "SAVE_GCODE_STATE NAME=STEPS_Y_TRAVEL",
-             "G1 Y{menu.input|round(1)} F1500",
-             "RESTORE_GCODE_STATE NAME=STEPS_Y_TRAVEL",
-             "RESPOND MSG=\">>> Y travelled. Measure the real distance (calipers) and enter Measured.\""
+             "SET_GCODE_VARIABLE MACRO=CALIBRATE_STEPS VARIABLE=valid VALUE=0",
+             "M117 Soll erfasst, kein Move"
             ],
             "children": []
            },
            {
             "id": "__main __maint __steps __axis __y __m",
             "type": "input",
-            "name": "Measured: {'%4.2f' % menu.input}mm",
+            "name": "Ist: {'%4.2f' % menu.input}mm",
             "input": "200",
             "input_min": "1",
             "input_max": "600",
             "input_step": "0.1",
             "gcode": [
              "{% set s = printer['gcode_macro _STATE'] %}",
-             "CALIBRATE_STEPS AXIS=Y DIST={s.steps_y_dist|default(200)|float} MEASURED={menu.input}",
-             "UPDATE_DELAYED_GCODE ID=_SAVE_AFTER_CAL DURATION=6"
+             "CALIBRATE_STEPS AXIS=Y DIST={s.steps_y_dist|default(200)|float} MEASURED={menu.input}"
             ],
             "children": []
            }
@@ -24943,32 +24966,29 @@
            {
             "id": "__main __maint __steps __axis __z __d",
             "type": "input",
-            "name": "Commanded: {'%4.1f' % menu.input}mm",
-            "input": "100",
-            "input_min": "10",
-            "input_max": "300",
-            "input_step": "10",
+            "name": "Soll: {'%4.1f' % menu.input}mm",
+            "input": "{printer['gcode_macro _STATE'].steps_z_dist|default(100)}",
+            "input_min": "1",
+            "input_max": "600",
+            "input_step": "1",
             "gcode": [
              "SET_GCODE_VARIABLE MACRO=_STATE VARIABLE=steps_z_dist VALUE={menu.input|round(1)}",
-             "SAVE_GCODE_STATE NAME=STEPS_Z_TRAVEL",
-             "G1 Z{menu.input|round(1)} F1000",
-             "RESTORE_GCODE_STATE NAME=STEPS_Z_TRAVEL",
-             "RESPOND MSG=\">>> Z travelled. Measure the real distance (calipers) and enter Measured.\""
+             "SET_GCODE_VARIABLE MACRO=CALIBRATE_STEPS VARIABLE=valid VALUE=0",
+             "M117 Soll erfasst, kein Move"
             ],
             "children": []
            },
            {
             "id": "__main __maint __steps __axis __z __m",
             "type": "input",
-            "name": "Measured: {'%4.2f' % menu.input}mm",
+            "name": "Ist: {'%4.2f' % menu.input}mm",
             "input": "100",
             "input_min": "1",
-            "input_max": "400",
+            "input_max": "600",
             "input_step": "0.1",
             "gcode": [
              "{% set s = printer['gcode_macro _STATE'] %}",
-             "CALIBRATE_STEPS AXIS=Z DIST={s.steps_z_dist|default(100)|float} MEASURED={menu.input}",
-             "UPDATE_DELAYED_GCODE ID=_SAVE_AFTER_CAL DURATION=6"
+             "CALIBRATE_STEPS AXIS=Z DIST={s.steps_z_dist|default(100)|float} MEASURED={menu.input}"
             ],
             "children": []
            }

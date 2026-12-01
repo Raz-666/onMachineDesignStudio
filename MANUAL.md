@@ -1,9 +1,16 @@
 # R2-D2 Macro System — The User Manual
 
+Axis diagnosis (26.45): Maintenance > Achsen-Diagnose replaces the unsafe
+legacy Steps Cal. path. Reference entry never moves an axis or schedules a
+save. CALIBRATE_STEPS reports deviation and configured rotation_distance only.
+No M92 and no XYZ measure-and-trim correction; determine settings from actual
+belt/pulley/screw hardware. Recommended package: 26.45. All FLOW controls and
+limits below remain unchanged. See docs-notes/ACHSEN-UND-QUELLEN-26.45.md.
+
 FLOW start fix (26.44): the state watcher reserves the native SD reader's
 pre-BEGIN yield window for FLOW files. It cannot inject a legacy start dialog,
 preheat or homing before the validated FLOW lifecycle begins. Recommended
-package: 26.44; all .43 setup instructions and remaining limits still apply.
+FLOW baseline: 26.44; all .43 setup instructions and remaining limits still apply.
 See docs-notes/FLOW-START-26.44.md.
 
 ## FLOW executable SD path (26.43)
@@ -23,7 +30,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.44`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.45`. Current-release notes supersede historical filename/UI
 examples retained in older chapters; the version changelog lives in README.md.
 
 This is the operating manual for the complete macro system: what the printer can
@@ -4365,7 +4372,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **CALIBRATE_PA_SMOOTH** | START, STEP, LINES (0.02/0.01 def., 19 lines) | smooth-time pattern with YOUR PA fixed; mesh + prime first, babystepping works during the test |
 | **CALIBRATE_PROBE_OFFSET** |  | probe Z offset — paper method, TESTZ, SAVE_CONFIG |
 | **CALIBRATE_SHAPER** | AXIS='BOTH', FREQ_START, FREQ_END, MAX_SMOOTHING, AUTOSAVE | input shaper measurement (ADXL; ISHAPER.md) |
-| **CALIBRATE_STEPS** | AXIS='', DIST=0, MEASURED=0 | Steps calibration for X/Y/Z: MEASURED travel -> new steps_per_mm |
+| **CALIBRATE_STEPS** | AXIS='', DIST=0, MEASURED=0 | XYZ travel deviation only; verify hardware, never auto-trim axes |
 | **CLEAN_NOZZLE** | PASSES=2, TEMP=180 | Clean the nozzle: heat + zigzag wipe on the front-left pad (PASSES=2) |
 | **COLD_PULL** | STEP='run', HOT=240, PULL=100 | cold pull wizard (2 steps + alarm) |
 | **DELETE_MESH** | PROFILE='' | delete a profile (2x confirm) |

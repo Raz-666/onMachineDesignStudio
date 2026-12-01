@@ -1,0 +1,488 @@
+PASS  labels default [V01_R2+1.gcode] G1 exists non-empty
+PASS  labels default [V01_R2+1.gcode] G2 R2 header + _FILE_INFO
+PASS  labels default [V01_R2+1.gcode] G3 TYPES canon
+PASS  labels default [V01_R2+1.gcode] G3 PRIME-TOWER tagged (tower used)
+PASS  labels default [V01_R2+1.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  labels default [V01_R2+1.gcode] G5 no junk leaked
+PASS  labels default [V01_R2+1.gcode] G6 every ;TYPE: resolves
+PASS  labels default [V01_R2+1.gcode] G7 APPLY markers for TYPES
+PASS  labels default [V01_R2+1.gcode] G8 SEQWARN-free
+PASS  labels nobrim [V01_R2+1.gcode] G1 exists non-empty
+PASS  labels nobrim [V01_R2+1.gcode] G2 R2 header + _FILE_INFO
+PASS  labels nobrim [V01_R2+1.gcode] G3 TYPES canon
+PASS  labels nobrim [V01_R2+1.gcode] G3 PRIME-TOWER tagged (tower used)
+PASS  labels nobrim [V01_R2+1.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  labels nobrim [V01_R2+1.gcode] G5 no junk leaked
+PASS  labels nobrim [V01_R2+1.gcode] G6 every ;TYPE: resolves
+PASS  labels nobrim [V01_R2+1.gcode] G7 APPLY markers for TYPES
+PASS  labels nobrim [V01_R2+1.gcode] G8 SEQWARN-free
+PASS  labels single-color [V01_R2+1.gcode] G1 exists non-empty
+PASS  labels single-color [V01_R2+1.gcode] G2 R2 header + _FILE_INFO
+PASS  labels single-color [V01_R2+1.gcode] G3 TYPES canon
+PASS  labels single-color [V01_R2+1.gcode] G3 no PRIME-TOWER without a tower
+PASS  labels single-color [V01_R2+1.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  labels single-color [V01_R2+1.gcode] G5 no junk leaked
+PASS  labels single-color [V01_R2+1.gcode] G6 every ;TYPE: resolves
+PASS  labels single-color [V01_R2+1.gcode] G7 APPLY markers for TYPES
+PASS  labels single-color [V01_R2+1.gcode] G8 SEQWARN-free
+PASS  labels stamp+bridge [V01_StempelL_R2+1.gcode] G1 exists non-empty
+PASS  labels stamp+bridge [V01_StempelL_R2+1.gcode] G2 R2 header + _FILE_INFO
+PASS  labels stamp+bridge [V01_StempelL_R2+1.gcode] G3 TYPES canon
+PASS  labels stamp+bridge [V01_StempelL_R2+1.gcode] G3 PRIME-TOWER tagged (tower used)
+PASS  labels stamp+bridge [V01_StempelL_R2+1.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  labels stamp+bridge [V01_StempelL_R2+1.gcode] G5 no junk leaked
+PASS  labels stamp+bridge [V01_StempelL_R2+1.gcode] G6 every ;TYPE: resolves
+PASS  labels stamp+bridge [V01_StempelL_R2+1.gcode] G7 APPLY markers for TYPES
+PASS  labels stamp+bridge [V01_StempelL_R2+1.gcode] G8 SEQWARN-free
+PASS  labels no-ironing [V01_R2+1.gcode] G1 exists non-empty
+PASS  labels no-ironing [V01_R2+1.gcode] G2 R2 header + _FILE_INFO
+PASS  labels no-ironing [V01_R2+1.gcode] G3 TYPES canon
+PASS  labels no-ironing [V01_R2+1.gcode] G3 PRIME-TOWER tagged (tower used)
+PASS  labels no-ironing [V01_R2+1.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  labels no-ironing [V01_R2+1.gcode] G5 no junk leaked
+PASS  labels no-ironing [V01_R2+1.gcode] G6 every ;TYPE: resolves
+PASS  labels no-ironing [V01_R2+1.gcode] G7 APPLY markers for TYPES
+PASS  labels no-ironing [V01_R2+1.gcode] G8 SEQWARN-free
+PASS  labels invalid-neg-base [V01_R2+1.gcode] G1 exists non-empty
+PASS  labels invalid-neg-base [V01_R2+1.gcode] G2 R2 header + _FILE_INFO
+PASS  labels invalid-neg-base [V01_R2+1.gcode] G3 TYPES canon
+PASS  labels invalid-neg-base [V01_R2+1.gcode] G3 PRIME-TOWER tagged (tower used)
+PASS  labels invalid-neg-base [V01_R2+1.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  labels invalid-neg-base [V01_R2+1.gcode] G5 no junk leaked
+PASS  labels invalid-neg-base [V01_R2+1.gcode] G6 every ;TYPE: resolves
+PASS  labels invalid-neg-base [V01_R2+1.gcode] G7 APPLY markers for TYPES
+PASS  labels invalid-neg-base [V01_R2+1.gcode] G8 SEQWARN-free
+PASS  labels ring-shape [V01_R2+1.gcode] G1 exists non-empty
+PASS  labels ring-shape [V01_R2+1.gcode] G2 R2 header + _FILE_INFO
+PASS  labels ring-shape [V01_R2+1.gcode] G3 TYPES canon
+PASS  labels ring-shape [V01_R2+1.gcode] G3 PRIME-TOWER tagged (tower used)
+PASS  labels ring-shape [V01_R2+1.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  labels ring-shape [V01_R2+1.gcode] G5 no junk leaked
+PASS  labels ring-shape [V01_R2+1.gcode] G6 every ;TYPE: resolves
+PASS  labels ring-shape [V01_R2+1.gcode] G7 APPLY markers for TYPES
+PASS  labels ring-shape [V01_R2+1.gcode] G8 SEQWARN-free
+[meta] .r2pending-yxvwmq3q.r2tmp: thumbnail + time + filament added
+PASS  range mid [Range-V01a-SWEEP--L2-4.gcode] G1 exists non-empty
+PASS  range mid [Range-V01a-SWEEP--L2-4.gcode] G2 R2 header + _FILE_INFO
+PASS  range mid [Range-V01a-SWEEP--L2-4.gcode] G3 TYPES canon
+PASS  range mid [Range-V01a-SWEEP--L2-4.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  range mid [Range-V01a-SWEEP--L2-4.gcode] G5 no junk leaked
+PASS  range mid [Range-V01a-SWEEP--L2-4.gcode] G6 every ;TYPE: resolves
+PASS  range mid [Range-V01a-SWEEP--L2-4.gcode] G7 APPLY markers for TYPES
+PASS  range mid [Range-V01a-SWEEP--L2-4.gcode] G8 SEQWARN-free
+[meta] .r2pending-b37_6ek1.r2tmp: thumbnail + time + filament added
+PASS  range floor+top [Range-V01a-SWEEP--L1-4.gcode] G1 exists non-empty
+PASS  range floor+top [Range-V01a-SWEEP--L1-4.gcode] G2 R2 header + _FILE_INFO
+PASS  range floor+top [Range-V01a-SWEEP--L1-4.gcode] G3 TYPES canon
+PASS  range floor+top [Range-V01a-SWEEP--L1-4.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  range floor+top [Range-V01a-SWEEP--L1-4.gcode] G5 no junk leaked
+PASS  range floor+top [Range-V01a-SWEEP--L1-4.gcode] G6 every ;TYPE: resolves
+PASS  range floor+top [Range-V01a-SWEEP--L1-4.gcode] G7 APPLY markers for TYPES
+PASS  range floor+top [Range-V01a-SWEEP--L1-4.gcode] G8 SEQWARN-free
+[meta] .r2pending-v3t6m5_1.r2tmp: thumbnail + time + filament added
+PASS  range brim [Range-V01a-SWEEP--L1-3.gcode] G1 exists non-empty
+PASS  range brim [Range-V01a-SWEEP--L1-3.gcode] G2 R2 header + _FILE_INFO
+PASS  range brim [Range-V01a-SWEEP--L1-3.gcode] G3 TYPES canon
+PASS  range brim [Range-V01a-SWEEP--L1-3.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  range brim [Range-V01a-SWEEP--L1-3.gcode] G5 no junk leaked
+PASS  range brim [Range-V01a-SWEEP--L1-3.gcode] G6 every ;TYPE: resolves
+PASS  range brim [Range-V01a-SWEEP--L1-3.gcode] G7 APPLY markers for TYPES
+PASS  range brim [Range-V01a-SWEEP--L1-3.gcode] G8 SEQWARN-free
+PASS  bridge default [V01_Bridge_160mm_30pct.gcode] G1 exists non-empty
+PASS  bridge default [V01_Bridge_160mm_30pct.gcode] G2 R2 header + _FILE_INFO
+PASS  bridge default [V01_Bridge_160mm_30pct.gcode] G3 TYPES canon
+PASS  bridge default [V01_Bridge_160mm_30pct.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  bridge default [V01_Bridge_160mm_30pct.gcode] G5 no junk leaked
+PASS  bridge default [V01_Bridge_160mm_30pct.gcode] G6 every ;TYPE: resolves
+PASS  bridge default [V01_Bridge_160mm_30pct.gcode] G7 APPLY markers for TYPES
+PASS  bridge default [V01_Bridge_160mm_30pct.gcode] G8 SEQWARN-free
+PASS  bridge short+low [V01_Bridge_60mm_50pct.gcode] G1 exists non-empty
+PASS  bridge short+low [V01_Bridge_60mm_50pct.gcode] G2 R2 header + _FILE_INFO
+PASS  bridge short+low [V01_Bridge_60mm_50pct.gcode] G3 TYPES canon
+PASS  bridge short+low [V01_Bridge_60mm_50pct.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  bridge short+low [V01_Bridge_60mm_50pct.gcode] G5 no junk leaked
+PASS  bridge short+low [V01_Bridge_60mm_50pct.gcode] G6 every ;TYPE: resolves
+PASS  bridge short+low [V01_Bridge_60mm_50pct.gcode] G7 APPLY markers for TYPES
+PASS  bridge short+low [V01_Bridge_60mm_50pct.gcode] G8 SEQWARN-free
+PASS  bridge long [V01_Bridge_200mm_30pct.gcode] G1 exists non-empty
+PASS  bridge long [V01_Bridge_200mm_30pct.gcode] G2 R2 header + _FILE_INFO
+PASS  bridge long [V01_Bridge_200mm_30pct.gcode] G3 TYPES canon
+PASS  bridge long [V01_Bridge_200mm_30pct.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  bridge long [V01_Bridge_200mm_30pct.gcode] G5 no junk leaked
+PASS  bridge long [V01_Bridge_200mm_30pct.gcode] G6 every ;TYPE: resolves
+PASS  bridge long [V01_Bridge_200mm_30pct.gcode] G7 APPLY markers for TYPES
+PASS  bridge long [V01_Bridge_200mm_30pct.gcode] G8 SEQWARN-free
+PASS  stringart spiral [V01_StringArt_Spiral.gcode] G1 exists non-empty
+PASS  stringart spiral [V01_StringArt_Spiral.gcode] G2 R2 header + _FILE_INFO
+PASS  stringart spiral [V01_StringArt_Spiral.gcode] G3 TYPES canon
+PASS  stringart spiral [V01_StringArt_Spiral.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  stringart spiral [V01_StringArt_Spiral.gcode] G5 no junk leaked
+PASS  stringart spiral [V01_StringArt_Spiral.gcode] G6 every ;TYPE: resolves
+PASS  stringart spiral [V01_StringArt_Spiral.gcode] G7 APPLY markers for TYPES
+PASS  stringart spiral [V01_StringArt_Spiral.gcode] G8 SEQWARN-free
+PASS  stringart star raises CLEAN ValueError (invalid input ok)
+[stringart] planning 1700 chords (greedy, 100x100 grid)...
+PASS  stringart photo [V01_StringArt_src.gcode] G1 exists non-empty
+PASS  stringart photo [V01_StringArt_src.gcode] G2 R2 header + _FILE_INFO
+PASS  stringart photo [V01_StringArt_src.gcode] G3 TYPES canon
+PASS  stringart photo [V01_StringArt_src.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  stringart photo [V01_StringArt_src.gcode] G5 no junk leaked
+PASS  stringart photo [V01_StringArt_src.gcode] G6 every ;TYPE: resolves
+PASS  stringart photo [V01_StringArt_src.gcode] G7 APPLY markers for TYPES
+PASS  stringart photo [V01_StringArt_src.gcode] G8 SEQWARN-free
+PASS  ties default [V01_Ties_120x8_CLA.gcode] G1 exists non-empty
+PASS  ties default [V01_Ties_120x8_CLA.gcode] G2 R2 header + _FILE_INFO
+PASS  ties default [V01_Ties_120x8_CLA.gcode] G3 TYPES canon
+PASS  ties default [V01_Ties_120x8_CLA.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  ties default [V01_Ties_120x8_CLA.gcode] G5 no junk leaked
+PASS  ties default [V01_Ties_120x8_CLA.gcode] G6 every ;TYPE: resolves
+PASS  ties default [V01_Ties_120x8_CLA.gcode] G7 APPLY markers for TYPES
+PASS  ties default [V01_Ties_120x8_CLA.gcode] G8 SEQWARN-free
+PASS  ties many-short raises CLEAN ValueError (invalid input ok)
+PASS  ties variant [V01_Ties_120x8_LOO.gcode] G1 exists non-empty
+PASS  ties variant [V01_Ties_120x8_LOO.gcode] G2 R2 header + _FILE_INFO
+PASS  ties variant [V01_Ties_120x8_LOO.gcode] G3 TYPES canon
+PASS  ties variant [V01_Ties_120x8_LOO.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  ties variant [V01_Ties_120x8_LOO.gcode] G5 no junk leaked
+PASS  ties variant [V01_Ties_120x8_LOO.gcode] G6 every ;TYPE: resolves
+PASS  ties variant [V01_Ties_120x8_LOO.gcode] G7 APPLY markers for TYPES
+PASS  ties variant [V01_Ties_120x8_LOO.gcode] G8 SEQWARN-free
+PASS  ties invalid-count [V01_Ties_120x8_CLA.gcode] G1 exists non-empty
+PASS  ties invalid-count [V01_Ties_120x8_CLA.gcode] G2 R2 header + _FILE_INFO
+PASS  ties invalid-count [V01_Ties_120x8_CLA.gcode] G3 TYPES canon
+PASS  ties invalid-count [V01_Ties_120x8_CLA.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  ties invalid-count [V01_Ties_120x8_CLA.gcode] G5 no junk leaked
+PASS  ties invalid-count [V01_Ties_120x8_CLA.gcode] G6 every ;TYPE: resolves
+PASS  ties invalid-count [V01_Ties_120x8_CLA.gcode] G7 APPLY markers for TYPES
+PASS  ties invalid-count [V01_Ties_120x8_CLA.gcode] G8 SEQWARN-free
+PASS  frame preset-9x13 [V01_Frame_9x13_FLATx8.gcode] G1 exists non-empty
+PASS  frame preset-9x13 [V01_Frame_9x13_FLATx8.gcode] G2 R2 header + _FILE_INFO
+PASS  frame preset-9x13 [V01_Frame_9x13_FLATx8.gcode] G3 TYPES canon
+PASS  frame preset-9x13 [V01_Frame_9x13_FLATx8.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  frame preset-9x13 [V01_Frame_9x13_FLATx8.gcode] G5 no junk leaked
+PASS  frame preset-9x13 [V01_Frame_9x13_FLATx8.gcode] G6 every ;TYPE: resolves
+PASS  frame preset-9x13 [V01_Frame_9x13_FLATx8.gcode] G7 APPLY markers for TYPES
+PASS  frame preset-9x13 [V01_Frame_9x13_FLATx8.gcode] G8 SEQWARN-free
+PASS  frame custom [V01_A_Frame_100x140_FLATx6.gcode] G1 exists non-empty
+PASS  frame custom [V01_A_Frame_100x140_FLATx6.gcode] G2 R2 header + _FILE_INFO
+PASS  frame custom [V01_A_Frame_100x140_FLATx6.gcode] G3 TYPES canon
+PASS  frame custom [V01_A_Frame_100x140_FLATx6.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  frame custom [V01_A_Frame_100x140_FLATx6.gcode] G5 no junk leaked
+PASS  frame custom [V01_A_Frame_100x140_FLATx6.gcode] G6 every ;TYPE: resolves
+PASS  frame custom [V01_A_Frame_100x140_FLATx6.gcode] G7 APPLY markers for TYPES
+PASS  frame custom [V01_A_Frame_100x140_FLATx6.gcode] G8 SEQWARN-free
+PASS  frame invalid-neg raises CLEAN ValueError (invalid input ok)
+PASS  angles default [V01_Angle_90deg_60x60.gcode] G1 exists non-empty
+PASS  angles default [V01_Angle_90deg_60x60.gcode] G2 R2 header + _FILE_INFO
+PASS  angles default [V01_Angle_90deg_60x60.gcode] G3 TYPES canon
+PASS  angles default [V01_Angle_90deg_60x60.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  angles default [V01_Angle_90deg_60x60.gcode] G5 no junk leaked
+PASS  angles default [V01_Angle_90deg_60x60.gcode] G6 every ;TYPE: resolves
+PASS  angles default [V01_Angle_90deg_60x60.gcode] G7 APPLY markers for TYPES
+PASS  angles default [V01_Angle_90deg_60x60.gcode] G8 SEQWARN-free
+PASS  angles 45deg [V01_Angle_45deg_30x50.gcode] G1 exists non-empty
+PASS  angles 45deg [V01_Angle_45deg_30x50.gcode] G2 R2 header + _FILE_INFO
+PASS  angles 45deg [V01_Angle_45deg_30x50.gcode] G3 TYPES canon
+PASS  angles 45deg [V01_Angle_45deg_30x50.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  angles 45deg [V01_Angle_45deg_30x50.gcode] G5 no junk leaked
+PASS  angles 45deg [V01_Angle_45deg_30x50.gcode] G6 every ;TYPE: resolves
+PASS  angles 45deg [V01_Angle_45deg_30x50.gcode] G7 APPLY markers for TYPES
+PASS  angles 45deg [V01_Angle_45deg_30x50.gcode] G8 SEQWARN-free
+PASS  angles many raises CLEAN ValueError (invalid input ok)
+PASS  angles invalid-angle [V01_Angle_170deg_60x60.gcode] G1 exists non-empty
+PASS  angles invalid-angle [V01_Angle_170deg_60x60.gcode] G2 R2 header + _FILE_INFO
+PASS  angles invalid-angle [V01_Angle_170deg_60x60.gcode] G3 TYPES canon
+PASS  angles invalid-angle [V01_Angle_170deg_60x60.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  angles invalid-angle [V01_Angle_170deg_60x60.gcode] G5 no junk leaked
+PASS  angles invalid-angle [V01_Angle_170deg_60x60.gcode] G6 every ;TYPE: resolves
+PASS  angles invalid-angle [V01_Angle_170deg_60x60.gcode] G7 APPLY markers for TYPES
+PASS  angles invalid-angle [V01_Angle_170deg_60x60.gcode] G8 SEQWARN-free
+PASS  litho-standing default [V01_Litho_src.gcode] G1 exists non-empty
+PASS  litho-standing default [V01_Litho_src.gcode] G2 R2 header + _FILE_INFO
+PASS  litho-standing default [V01_Litho_src.gcode] G3 TYPES canon
+PASS  litho-standing default [V01_Litho_src.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  litho-standing default [V01_Litho_src.gcode] G5 no junk leaked
+PASS  litho-standing default [V01_Litho_src.gcode] G6 every ;TYPE: resolves
+PASS  litho-standing default [V01_Litho_src.gcode] G7 APPLY markers for TYPES
+PASS  litho-standing default [V01_Litho_src.gcode] G8 SEQWARN-free
+PASS  litho-standing no-frame [V01_Litho_src.gcode] G1 exists non-empty
+PASS  litho-standing no-frame [V01_Litho_src.gcode] G2 R2 header + _FILE_INFO
+PASS  litho-standing no-frame [V01_Litho_src.gcode] G3 TYPES canon
+PASS  litho-standing no-frame [V01_Litho_src.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  litho-standing no-frame [V01_Litho_src.gcode] G5 no junk leaked
+PASS  litho-standing no-frame [V01_Litho_src.gcode] G6 every ;TYPE: resolves
+PASS  litho-standing no-frame [V01_Litho_src.gcode] G7 APPLY markers for TYPES
+PASS  litho-standing no-frame [V01_Litho_src.gcode] G8 SEQWARN-free
+PASS  litho-flat mono [V01_LithoF_src.gcode] G1 exists non-empty
+PASS  litho-flat mono [V01_LithoF_src.gcode] G2 R2 header + _FILE_INFO
+PASS  litho-flat mono [V01_LithoF_src.gcode] G3 TYPES canon
+PASS  litho-flat mono [V01_LithoF_src.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  litho-flat mono [V01_LithoF_src.gcode] G5 no junk leaked
+PASS  litho-flat mono [V01_LithoF_src.gcode] G6 every ;TYPE: resolves
+PASS  litho-flat mono [V01_LithoF_src.gcode] G7 APPLY markers for TYPES
+PASS  litho-flat mono [V01_LithoF_src.gcode] G8 SEQWARN-free
+PASS  litho-flat col-LAST [V01_LithoF_src.gcode] G1 exists non-empty
+PASS  litho-flat col-LAST [V01_LithoF_src.gcode] G2 R2 header + _FILE_INFO
+PASS  litho-flat col-LAST [V01_LithoF_src.gcode] G3 TYPES canon
+PASS  litho-flat col-LAST [V01_LithoF_src.gcode] G3 PRIME-TOWER tagged (tower used)
+PASS  litho-flat col-LAST [V01_LithoF_src.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  litho-flat col-LAST [V01_LithoF_src.gcode] G5 no junk leaked
+PASS  litho-flat col-LAST [V01_LithoF_src.gcode] G6 every ;TYPE: resolves
+PASS  litho-flat col-LAST [V01_LithoF_src.gcode] G7 APPLY markers for TYPES
+PASS  litho-flat col-LAST [V01_LithoF_src.gcode] G8 SEQWARN-free
+PASS  litho-flat col-EACH [V01_LithoF_src.gcode] G1 exists non-empty
+PASS  litho-flat col-EACH [V01_LithoF_src.gcode] G2 R2 header + _FILE_INFO
+PASS  litho-flat col-EACH [V01_LithoF_src.gcode] G3 TYPES canon
+PASS  litho-flat col-EACH [V01_LithoF_src.gcode] G3 PRIME-TOWER tagged (tower used)
+PASS  litho-flat col-EACH [V01_LithoF_src.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  litho-flat col-EACH [V01_LithoF_src.gcode] G5 no junk leaked
+PASS  litho-flat col-EACH [V01_LithoF_src.gcode] G6 every ;TYPE: resolves
+PASS  litho-flat col-EACH [V01_LithoF_src.gcode] G7 APPLY markers for TYPES
+PASS  litho-flat col-EACH [V01_LithoF_src.gcode] G8 SEQWARN-free
+PASS  litho-flat contour-relief [V01_LithoF_src.gcode] G1 exists non-empty
+PASS  litho-flat contour-relief [V01_LithoF_src.gcode] G2 R2 header + _FILE_INFO
+PASS  litho-flat contour-relief [V01_LithoF_src.gcode] G3 TYPES canon
+PASS  litho-flat contour-relief [V01_LithoF_src.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  litho-flat contour-relief [V01_LithoF_src.gcode] G5 no junk leaked
+PASS  litho-flat contour-relief [V01_LithoF_src.gcode] G6 every ;TYPE: resolves
+PASS  litho-flat contour-relief [V01_LithoF_src.gcode] G7 APPLY markers for TYPES
+PASS  litho-flat contour-relief [V01_LithoF_src.gcode] G8 SEQWARN-free
+PASS  litho-flat stamp [V01_Stempel_src.gcode] G1 exists non-empty
+PASS  litho-flat stamp [V01_Stempel_src.gcode] G2 R2 header + _FILE_INFO
+PASS  litho-flat stamp [V01_Stempel_src.gcode] G3 TYPES canon
+PASS  litho-flat stamp [V01_Stempel_src.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  litho-flat stamp [V01_Stempel_src.gcode] G5 no junk leaked
+PASS  litho-flat stamp [V01_Stempel_src.gcode] G6 every ;TYPE: resolves
+PASS  litho-flat stamp [V01_Stempel_src.gcode] G7 APPLY markers for TYPES
+PASS  litho-flat stamp [V01_Stempel_src.gcode] G8 SEQWARN-free
+PASS  colorpic bands2 [V01_ColorPic_src.gcode] G1 exists non-empty
+PASS  colorpic bands2 [V01_ColorPic_src.gcode] G2 R2 header + _FILE_INFO
+PASS  colorpic bands2 [V01_ColorPic_src.gcode] G3 TYPES canon
+PASS  colorpic bands2 [V01_ColorPic_src.gcode] G3 PRIME-TOWER tagged (tower used)
+PASS  colorpic bands2 [V01_ColorPic_src.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  colorpic bands2 [V01_ColorPic_src.gcode] G5 no junk leaked
+PASS  colorpic bands2 [V01_ColorPic_src.gcode] G6 every ;TYPE: resolves
+PASS  colorpic bands2 [V01_ColorPic_src.gcode] G7 APPLY markers for TYPES
+PASS  colorpic bands2 [V01_ColorPic_src.gcode] G8 SEQWARN-free
+PASS  colorpic bands4-noswap [V01_ColorPic_src.gcode] G1 exists non-empty
+PASS  colorpic bands4-noswap [V01_ColorPic_src.gcode] G2 R2 header + _FILE_INFO
+PASS  colorpic bands4-noswap [V01_ColorPic_src.gcode] G3 TYPES canon
+PASS  colorpic bands4-noswap [V01_ColorPic_src.gcode] G3 no PRIME-TOWER without a tower
+PASS  colorpic bands4-noswap [V01_ColorPic_src.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  colorpic bands4-noswap [V01_ColorPic_src.gcode] G5 no junk leaked
+PASS  colorpic bands4-noswap [V01_ColorPic_src.gcode] G6 every ;TYPE: resolves
+PASS  colorpic bands4-noswap [V01_ColorPic_src.gcode] G7 APPLY markers for TYPES
+PASS  colorpic bands4-noswap [V01_ColorPic_src.gcode] G8 SEQWARN-free
+PASS  colorpic no-ironing [V01_ColorPic_src.gcode] G1 exists non-empty
+PASS  colorpic no-ironing [V01_ColorPic_src.gcode] G2 R2 header + _FILE_INFO
+PASS  colorpic no-ironing [V01_ColorPic_src.gcode] G3 TYPES canon
+PASS  colorpic no-ironing [V01_ColorPic_src.gcode] G3 PRIME-TOWER tagged (tower used)
+PASS  colorpic no-ironing [V01_ColorPic_src.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  colorpic no-ironing [V01_ColorPic_src.gcode] G5 no junk leaked
+PASS  colorpic no-ironing [V01_ColorPic_src.gcode] G6 every ;TYPE: resolves
+PASS  colorpic no-ironing [V01_ColorPic_src.gcode] G7 APPLY markers for TYPES
+PASS  colorpic no-ironing [V01_ColorPic_src.gcode] G8 SEQWARN-free
+PASS  gaskets default [V01_Seal_40x20x1.2.gcode] G1 exists non-empty
+PASS  gaskets default [V01_Seal_40x20x1.2.gcode] G2 R2 header + _FILE_INFO
+PASS  gaskets default [V01_Seal_40x20x1.2.gcode] G3 TYPES canon
+PASS  gaskets default [V01_Seal_40x20x1.2.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  gaskets default [V01_Seal_40x20x1.2.gcode] G5 no junk leaked
+PASS  gaskets default [V01_Seal_40x20x1.2.gcode] G6 every ;TYPE: resolves
+PASS  gaskets default [V01_Seal_40x20x1.2.gcode] G7 APPLY markers for TYPES
+PASS  gaskets default [V01_Seal_40x20x1.2.gcode] G8 SEQWARN-free
+PASS  gaskets profile-BUMP [V01_Seal_60x30x1.2.gcode] G1 exists non-empty
+PASS  gaskets profile-BUMP [V01_Seal_60x30x1.2.gcode] G2 R2 header + _FILE_INFO
+PASS  gaskets profile-BUMP [V01_Seal_60x30x1.2.gcode] G3 TYPES canon
+PASS  gaskets profile-BUMP [V01_Seal_60x30x1.2.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  gaskets profile-BUMP [V01_Seal_60x30x1.2.gcode] G5 no junk leaked
+PASS  gaskets profile-BUMP [V01_Seal_60x30x1.2.gcode] G6 every ;TYPE: resolves
+PASS  gaskets profile-BUMP [V01_Seal_60x30x1.2.gcode] G7 APPLY markers for TYPES
+PASS  gaskets profile-BUMP [V01_Seal_60x30x1.2.gcode] G8 SEQWARN-free
+PASS  gaskets invalid-od raises CLEAN ValueError (invalid input ok)
+PASS  figures default [V01_Figures_s100_PARTS.gcode] G1 exists non-empty
+PASS  figures default [V01_Figures_s100_PARTS.gcode] G2 R2 header + _FILE_INFO
+PASS  figures default [V01_Figures_s100_PARTS.gcode] G3 TYPES canon
+PASS  figures default [V01_Figures_s100_PARTS.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  figures default [V01_Figures_s100_PARTS.gcode] G5 no junk leaked
+PASS  figures default [V01_Figures_s100_PARTS.gcode] G6 every ;TYPE: resolves
+PASS  figures default [V01_Figures_s100_PARTS.gcode] G7 APPLY markers for TYPES
+PASS  figures default [V01_Figures_s100_PARTS.gcode] G8 SEQWARN-free
+PASS  figures scaled [V01_Figures_s060_PARTS.gcode] G1 exists non-empty
+PASS  figures scaled [V01_Figures_s060_PARTS.gcode] G2 R2 header + _FILE_INFO
+PASS  figures scaled [V01_Figures_s060_PARTS.gcode] G3 TYPES canon
+PASS  figures scaled [V01_Figures_s060_PARTS.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  figures scaled [V01_Figures_s060_PARTS.gcode] G5 no junk leaked
+PASS  figures scaled [V01_Figures_s060_PARTS.gcode] G6 every ;TYPE: resolves
+PASS  figures scaled [V01_Figures_s060_PARTS.gcode] G7 APPLY markers for TYPES
+PASS  figures scaled [V01_Figures_s060_PARTS.gcode] G8 SEQWARN-free
+PASS  bricks mixed [V01_Bricks.gcode] G1 exists non-empty
+PASS  bricks mixed [V01_Bricks.gcode] G2 R2 header + _FILE_INFO
+PASS  bricks mixed [V01_Bricks.gcode] G3 TYPES canon
+PASS  bricks mixed [V01_Bricks.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  bricks mixed [V01_Bricks.gcode] G5 no junk leaked
+PASS  bricks mixed [V01_Bricks.gcode] G6 every ;TYPE: resolves
+PASS  bricks mixed [V01_Bricks.gcode] G7 APPLY markers for TYPES
+PASS  bricks mixed [V01_Bricks.gcode] G8 SEQWARN-free
+PASS  bricks single raises CLEAN ValueError (invalid input ok)
+PASS  brickkit by-layer [V01_A_BrickKit_V01_Bricks.gcode] G1 exists non-empty
+PASS  brickkit by-layer [V01_A_BrickKit_V01_Bricks.gcode] G2 R2 header + _FILE_INFO
+PASS  brickkit by-layer [V01_A_BrickKit_V01_Bricks.gcode] G3 TYPES canon
+PASS  brickkit by-layer [V01_A_BrickKit_V01_Bricks.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  brickkit by-layer [V01_A_BrickKit_V01_Bricks.gcode] G5 no junk leaked
+PASS  brickkit by-layer [V01_A_BrickKit_V01_Bricks.gcode] G6 every ;TYPE: resolves
+PASS  brickkit by-layer [V01_A_BrickKit_V01_Bricks.gcode] G7 APPLY markers for TYPES
+PASS  brickkit by-layer [V01_A_BrickKit_V01_Bricks.gcode] G8 SEQWARN-free
+PASS  brickkit by-object [V01_A_BrickKit_V01_Bricks.gcode] G1 exists non-empty
+PASS  brickkit by-object [V01_A_BrickKit_V01_Bricks.gcode] G2 R2 header + _FILE_INFO
+PASS  brickkit by-object [V01_A_BrickKit_V01_Bricks.gcode] G3 TYPES canon
+PASS  brickkit by-object [V01_A_BrickKit_V01_Bricks.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  brickkit by-object [V01_A_BrickKit_V01_Bricks.gcode] G5 no junk leaked
+PASS  brickkit by-object [V01_A_BrickKit_V01_Bricks.gcode] G6 every ;TYPE: resolves
+PASS  brickkit by-object [V01_A_BrickKit_V01_Bricks.gcode] G7 APPLY markers for TYPES
+PASS  brickkit by-object [V01_A_BrickKit_V01_Bricks.gcode] G8 SEQWARN-free
+PASS  resonance both raises CLEAN ValueError (invalid input ok)
+PASS  resonance x-only raises CLEAN ValueError (invalid input ok)
+PASS  plotcal default [V01_PlotCal.gcode] G1 plot file exists non-empty
+PASS  plotcal default [V01_PlotCal.gcode] G5 plot file clean
+PASS  texture FUZZY/OUT [Texture-V01a-TEX.gcode] G1 exists non-empty
+PASS  texture FUZZY/OUT [Texture-V01a-TEX.gcode] G2 R2 header + _FILE_INFO
+PASS  texture FUZZY/OUT [Texture-V01a-TEX.gcode] G3 TYPES canon
+PASS  texture FUZZY/OUT [Texture-V01a-TEX.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  texture FUZZY/OUT [Texture-V01a-TEX.gcode] G5 no junk leaked
+PASS  texture FUZZY/OUT [Texture-V01a-TEX.gcode] G6 every ;TYPE: resolves
+PASS  texture FUZZY/OUT [Texture-V01a-TEX.gcode] G7 APPLY markers for TYPES
+PASS  texture FUZZY/OUT [Texture-V01a-TEX.gcode] G8 SEQWARN-free
+PASS  texture BUMPS/IN [Texture-V01a-TEX.gcode] G1 exists non-empty
+PASS  texture BUMPS/IN [Texture-V01a-TEX.gcode] G2 R2 header + _FILE_INFO
+PASS  texture BUMPS/IN [Texture-V01a-TEX.gcode] G3 TYPES canon
+PASS  texture BUMPS/IN [Texture-V01a-TEX.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  texture BUMPS/IN [Texture-V01a-TEX.gcode] G5 no junk leaked
+PASS  texture BUMPS/IN [Texture-V01a-TEX.gcode] G6 every ;TYPE: resolves
+PASS  texture BUMPS/IN [Texture-V01a-TEX.gcode] G7 APPLY markers for TYPES
+PASS  texture BUMPS/IN [Texture-V01a-TEX.gcode] G8 SEQWARN-free
+PASS  texture FUZZY/IN [Texture-V01a-TEX.gcode] G1 exists non-empty
+PASS  texture FUZZY/IN [Texture-V01a-TEX.gcode] G2 R2 header + _FILE_INFO
+PASS  texture FUZZY/IN [Texture-V01a-TEX.gcode] G3 TYPES canon
+PASS  texture FUZZY/IN [Texture-V01a-TEX.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  texture FUZZY/IN [Texture-V01a-TEX.gcode] G5 no junk leaked
+PASS  texture FUZZY/IN [Texture-V01a-TEX.gcode] G6 every ;TYPE: resolves
+PASS  texture FUZZY/IN [Texture-V01a-TEX.gcode] G7 APPLY markers for TYPES
+PASS  texture FUZZY/IN [Texture-V01a-TEX.gcode] G8 SEQWARN-free
+PASS  texture invalid mode raises cleanly
+PASS  cake 0/0/0 raises cleanly (nothing to cut)
+PASS  cake 15.0/10.0/0.0#0 [V01_TEX_CUT-U.gcode] G1 exists non-empty
+PASS  cake 15.0/10.0/0.0#0 [V01_TEX_CUT-U.gcode] G2 R2 header + _FILE_INFO
+PASS  cake 15.0/10.0/0.0#0 [V01_TEX_CUT-U.gcode] G3 TYPES canon
+PASS  cake 15.0/10.0/0.0#0 [V01_TEX_CUT-U.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  cake 15.0/10.0/0.0#0 [V01_TEX_CUT-U.gcode] G5 no junk leaked
+PASS  cake 15.0/10.0/0.0#0 [V01_TEX_CUT-U.gcode] G6 every ;TYPE: resolves
+PASS  cake 15.0/10.0/0.0#0 [V01_TEX_CUT-U.gcode] G7 APPLY markers for TYPES
+PASS  cake 15.0/10.0/0.0#0 [V01_TEX_CUT-U.gcode] G8 SEQWARN-free
+PASS  cake 15.0/10.0/0.0#1 [V01_TEX_CUT-L.gcode] G1 exists non-empty
+PASS  cake 15.0/10.0/0.0#1 [V01_TEX_CUT-L.gcode] G2 R2 header + _FILE_INFO
+PASS  cake 15.0/10.0/0.0#1 [V01_TEX_CUT-L.gcode] G3 TYPES canon
+PASS  cake 15.0/10.0/0.0#1 [V01_TEX_CUT-L.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  cake 15.0/10.0/0.0#1 [V01_TEX_CUT-L.gcode] G5 no junk leaked
+PASS  cake 15.0/10.0/0.0#1 [V01_TEX_CUT-L.gcode] G6 every ;TYPE: resolves
+PASS  cake 15.0/10.0/0.0#1 [V01_TEX_CUT-L.gcode] G7 APPLY markers for TYPES
+PASS  cake 15.0/10.0/0.0#1 [V01_TEX_CUT-L.gcode] G8 SEQWARN-free
+PASS  cake 0.0/25.0/12.0#0 [V01_TEX_CUT-U.gcode] G1 exists non-empty
+PASS  cake 0.0/25.0/12.0#0 [V01_TEX_CUT-U.gcode] G2 R2 header + _FILE_INFO
+PASS  cake 0.0/25.0/12.0#0 [V01_TEX_CUT-U.gcode] G3 TYPES canon
+PASS  cake 0.0/25.0/12.0#0 [V01_TEX_CUT-U.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  cake 0.0/25.0/12.0#0 [V01_TEX_CUT-U.gcode] G5 no junk leaked
+PASS  cake 0.0/25.0/12.0#0 [V01_TEX_CUT-U.gcode] G6 every ;TYPE: resolves
+PASS  cake 0.0/25.0/12.0#0 [V01_TEX_CUT-U.gcode] G7 APPLY markers for TYPES
+PASS  cake 0.0/25.0/12.0#0 [V01_TEX_CUT-U.gcode] G8 SEQWARN-free
+PASS  cake 0.0/25.0/12.0#1 [V01_TEX_CUT-L.gcode] G1 exists non-empty
+PASS  cake 0.0/25.0/12.0#1 [V01_TEX_CUT-L.gcode] G2 R2 header + _FILE_INFO
+PASS  cake 0.0/25.0/12.0#1 [V01_TEX_CUT-L.gcode] G3 TYPES canon
+PASS  cake 0.0/25.0/12.0#1 [V01_TEX_CUT-L.gcode] G4 PRINT_START/END + EXCLUDE balanced
+PASS  cake 0.0/25.0/12.0#1 [V01_TEX_CUT-L.gcode] G5 no junk leaked
+PASS  cake 0.0/25.0/12.0#1 [V01_TEX_CUT-L.gcode] G6 every ;TYPE: resolves
+PASS  cake 0.0/25.0/12.0#1 [V01_TEX_CUT-L.gcode] G7 APPLY markers for TYPES
+PASS  cake 0.0/25.0/12.0#1 [V01_TEX_CUT-L.gcode] G8 SEQWARN-free
+PASS  T1 export: all cfg sections in one tree, no orphans
+PASS  T1 export: tree node count == sections, depth sane, known ids
+PASS  R253: every [menu] section in the cfg reaches the exported tree - a child that is declared before its parent must not disappear (the 44 'Optimized' rows did)
+PASS  T1 R220: both File info menus (Start? + Pre-Print) carry the TYPES summary row with the compact code map
+PASS  T1 R220: the CUSTOM? gate reads the LIVE _STATE.file_types (was save_variables.variables.file_types - a variable nothing ever writes: the row could never show)
+PASS  T1 R220: the Feat row compacts TYPES to LCD-width codes (mapping + truncate through the REAL exported template)
+PASS  T1 embed: placeholder replaced with valid JSON
+PASS  T2 extension: 7 endpoints registered
+PASS  T2 extension: export tool derived from the menu path
+PASS  T2 extension: tree handler serves the export
+PASS  T2 extension: status handler reports ok + sha
+PASS  T2 extension: refresh re-exports even a NON-executable tool
+PASS  T2 extension: refresh without the tool degrades gracefully
+PASS  T2 extension: pistats answers ok with cpu/ram (no klippy objects)
+PASS  T2 extension: klippylog 3h window keeps the CURRENT run (fresh + context lines, config dumps skipped, old sections out)
+PASS  T2 extension: klippylog all window keeps everything
+PASS  T2 extension: klippylog rejects unknown windows (falls back)
+PASS  T2b live: snapshot ok, small values served
+PASS  T2b live: FAT save_variables pruned (Pi Zero budget)
+PASS  T2b live: 2.5 s cache serves the same snapshot object
+PASS  T2b live R204: queries ONLY the menu-referenced objects (8 in want, none of the 300 unused macros) - the .136 version blocked klippy 0.7 s per poll querying every macro
+PASS  T2c live R210: per-object retry survives a bad object (bed_mesh named in skipped, the rest still served)
+PASS  T2c live R210: fat values PRUNED to what the menus read (configfile.settings keys-only, exclude_object names-only)
+PASS  T2e live R219: a klippy that rejects the configfile field list still gets a FULL snapshot (tier 2, all-None batch) - the .136q vanish/values/SD class
+PASS  T2e live R219 invariant: NEVER ok:True with empty objects (the page must not build an empty printer)
+PASS  T2e live R219: total query failure -> ok:False WITH the reason (badge shows it, no silent empty printer)
+PASS  T2d live R211: fake mirrors the REAL moonraker API surface and the component speaks lookup_component (the .136i field-Pi class: a fake RICHER than reality - lookup_object - greens every offline test while the Pi raises AttributeError)
+PASS  T2c live R210: klippy not ready -> ok False with the REASON surfaced (the .136h page only said "Klipper nicht bereit")
+PASS  T-live-eval R218: mkPrinter unwraps gcode_macro variables (klippy ships {variables:{...}} - the .136o vanish bug)
+PASS  T-live-eval R204: the fixture represents what /live really ships (every fixture object in live_objects + the DEFAULT set)
+PASS  T-live-eval: page evaluator == jinja LCD truth (1505 dynamic names - FULL coverage, 1450 rendered by jinja, 0 mismatch)
+PASS  T-live-eval R213: ZERO raw labels - every dynamic menu name renders (the .136k field report: kryptische Bezeichnungen in submenus)
+PASS  T-live-eval: enable conditions match the LCD truth (408 - full coverage, 0 strict mismatches)
+PASS  T-live-eval R213: every enable decidable (is-tests, select) - null would break the LCD hiding parity
+PASS  T-live-eval R218 idle-state parity: enables match the LCD truth on a mode=idle snapshot too (0 strict mismatches) - Maintenance must be VISIBLE
+PASS  T-live-eval R210: gcode RENDER parity with the LCD truth (80 templated commands sampled, 1 jinja-failed skipped, 0 mismatches) - the .136h sender would have POSTed raw templates
+PASS  T3 page: embedded JSON present, no leftover placeholder
+PASS  T3b export: live_objects present - exactly the menu references (25 objects, incl. _STATE + save_variables, no generator macros)
+PASS  T4 dialog peek: macro defined + called at all 4 dialog openings
+PASS  T5 anchors: TYPE_RE reads ;TYPE:/;FEATURE:/;STRUCTURE: (Bambu, FlashPrint, the S3D space dialect, Kiri:Moto bare words), stem whitelist, _fmove192, air scan, sequence audit, 3x tower tags
+PASS  T5 anchors: SEQWARN in _FILE_INFO + daemon log line
+PASS  T6a daemon REFUSES a held flock (exit 1 + reason, [r] hint)
+PASS  T6b daemon A starts (watching)
+PASS  T6b --once beside the daemon: skipped, exit 0, daemon ALIVE
+PASS  T6b startup scan: B takes over A (A dead, B alive)
+PASS  T6c flock released on death (next --once runs, not skipped)
+PASS  T6d matcher: broadened to ANY r2_postproc name (stray copies with suffixes count too)
+PASS  R223a decode caps: max_dim on both decoders + _img_luma, image callers capped (string art 288 - R232: the planner grid is <=220 cells, the extra decode was pure RAM; litho/colorpic 768)
+PASS  R223b JPEG planes are array-backed (8x less RAM per coefficient)
+PASS  R223c worker: per-job thread + 20min stuck watchdog + repeating wait notice + per-job ram_min (litho/colorpic 110MB, string art 64MB since R234 - measured .136ac peak ~37MB; .34 import exports also 110MB, rest 60)
+PASS  R223d queue clear channel: gen_clear_nonce in NONCE_KEYS + primed at boot + handled in the loop; a stale gen_busy is dropped at boot (a died job must not block print starts forever)
+PASS  R223e plan checkpoint: string art aborts below 30MB mid-build with the Pi-restart advice (not a firmware restart)
+PASS  R223f RAM-low watcher text says RESTART OF THE PI (a firmware restart frees nothing)
+PASS  R223g JPEG fixture decode is bit-stable across the step/array refactor (frozen md5, step=1 = the old decoder exactly)
+PASS  R223h capped decode: max_dim=24 -> 24x18 and the kept pixels are IDENTICAL to the full decode (subsample, not a resample)
+PASS  R223i System > Gen jobs menu: how-it-works + live state row + double-press clear (the queue is visible AND escapable now)
+PASS  T6d matcher R207: EXECUTION precision - processes that merely MENTION the name never match (bash wrapper, pgrep, grep, sudo)
+PASS  T6d cgroup unit: str for a live pid, graceful empty for a dead one
+PASS  T6d flat-stray warnings: silent on a clean config folder
+PASS  T6d flat-stray warnings: name the second watcher copy (flat .134 remains) with the cleanup line
+PASS  T6e discovery: ready fixture PID is visible to the real /proc scanner
+PASS  T6e sweep: names the rival PATH (from /proc) and stops it
+PASS  T7 update-only: NO-OP when nothing installed (exit 0, says so)
+PASS  T7 install: exit 0, component copied, section added, site + symlink, URL printed, PAGE at the serve root (R208)
+PASS  T7 install: IDEMPOTENT (2nd run adds no second section)
+PASS  T7 site: R208 serves from the WEB_ROOT alias (not the package dir - home-dir traverse perms can flip on any update)
+PASS  T7 site: R207 CSRF guard (case-insensitive map) + Origin strip in ALL proxy locations (/server/, /printer/ AND /machine/ - R218) + Host without port (field-proven)
+PASS  T7 status: reports component + section + URL port
+PASS  T7 update-only: refreshes an EXISTING install (component AND page restored)
+PASS  T7 uninstall: site + section + component + page root removed
+PASS  T7 update.sh syncs the web-LCD on every update (--update-only)
+PASS  T7 self-test R208: the PAGE GET is part of the verdict (the .136f field bug - 403 on open - was invisible to the API-only self-test)
+PASS  T8 page<->moonraker contract (R209+R210): the REAL page script renders the menu from the REAL component response IN THE MOONRAKER ENVELOPE, labels EVALUATED live (no raw "save_variables" text left) and LCD-conditioned entries hidden - the .136b-.136g page crashed on the envelope, the .136h page showed raw jinja and hid nothing
+PASS  T8 R210 interaction: back navigation returns to __main, the M117 notification history collects the display stream, the console renders gcode_store and the gcode input POSTs to moonraker
+PASS  T8 LCD-parity hiding (R210): idle snapshot flips the menus exactly like the display (Rate print? vanishes, Optimized appears) and idle labels still evaluate
+PASS  T8 page fallback: tree endpoint down -> the EMBEDDED export renders (menu >= 5, badge says embedded, labels STILL evaluate against live data, no crash)
+PASS  T8 live-reason surfaced (R210): a component failure shows its REASON in the badge - .136h only said "Klipper nicht bereit" and the reason was thrown away
+PASS  T-meta R212: a GENERATED file gets Mainsail metadata the way moonraker REALLY parses it (3-int thumbnail header + payload length match, block in the FOOTER, R2-D2 identify stamp in the header, valid 128x128 PNG, time + filament; the R2-GEN stamp stays the first line)
+PASS  T-meta R212: idempotent - a second finalize changes nothing (the watcher scan may see the file again)
+[meta] .r2pending-ymbhttc5.r2tmp: thumbnail + time + filament added
+PASS  T-meta R212: a DERIVED file (range excerpt) copies the SOURCE thumbnail but computes its OWN honest time from its own moves
+PASS  T-meta R212: slicer files keep THEIR metadata (hands off) and the postproc hook is eligibility-guarded (R2-GEN stamp / gen folder / optimized only)
+
+R197 GEN SWEEP: 481 checks, 0 FAIL - all generators + tools green

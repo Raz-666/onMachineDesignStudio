@@ -10,6 +10,9 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.45): read-only XYZ diagnosis/source index;
+all 23 .44 cases reproduced before stamp; engines differ only in release stamp.
+Proof: verification-26.45/golden-before-stamp.txt.
 RE-FREEZE HISTORY (R2-2026-11-26.42): queued non-printable FLOW preflight;
 all 23 .41 cases reproduced before bump (verification-26.42/golden-before-stamp.txt).
 Only release stamps change these fixtures; independent queue/bundle oracles retained.
@@ -570,19 +573,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Re-frozen from the CURRENT module (26.11); r81 now 23/23 byte-identical
 # (md5 AND summaries). A stamp bump must ALWAYS be followed by a re-freeze
 # here - the goldens are version-stamp-sensitive by design.
-REF_MD5 = {'mr01': '4eb981ddf0b67a68b3e1150e0e5fd981',
- 'mr02': '9cf0354c00ca5fb9787601a412b4361c',
- 'mr03': '22135dd04f7dee2ed80346527632e3a2',
- 'mr04': '0448436bce862c5320ceac1d7dfe5cd2',
- 'mr05': '81a797dc5c7add52a7985163f771afb3',
- 'mr06': '31c50b9d2ca0c8f65ee3d62d998ad973',
- 'mr07': '8d2bb0a9ce216677bf552ba80e820044',
- 'mr08': 'c05803ef1764dd460b780a0ee1c44724',
- 'mr09': 'af7975181c3f41ab0557adf5fcd2fd9c',
- 'mr10': 'cff3b2b038ac0a202aae3e74f21b4211',
- 'mr11': '83525d927acb97bd4a4f9a75dfdc2cf9',
- 'mr12': '7255c3618db5e06edf31a05f4d78d825',
- 'mr13': '0a2920ce92409a24da116fad93269233',
+REF_MD5 = {'mr01': 'f11ba290bfcb95438ffa8ccb91b6fdcc',
+ 'mr02': '321941e5d2bc6e0bfe85797ea2a6cec6',
+ 'mr03': 'b8efd37f89f4215eef57ff727a13fc0b',
+ 'mr04': '4385e6a3a39f024074b2a7d9e77b9b29',
+ 'mr05': 'fe720235257e5e4f3e180ab6dab99ab0',
+ 'mr06': '2365dfbd59520e71a126a0a37ec0acb9',
+ 'mr07': '25352c5f31c376f91720328beb07b452',
+ 'mr08': '6ea12e937e2e61dbad07f2de26fcf482',
+ 'mr09': '81c50a636ec676cfed236077258f6caa',
+ 'mr10': 'd50da794de24c7830083903f50f0b123',
+ 'mr11': 'c4958fb0841f9e0e42a1e8a5be697229',
+ 'mr12': '839c3ca1110a165e7c2cc599bb588e46',
+ 'mr13': 'd7db25a5f7e0159d068a1a9d80bb09e6',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

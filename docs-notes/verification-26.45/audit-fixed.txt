@@ -1,0 +1,13 @@
+test_bad_section_lookup_mutation_fails_actual_oracle (__main__.AxisTests.test_bad_section_lookup_mutation_fails_actual_oracle) ... ok
+test_busy_race_and_paused_even_if_state_is_idle (__main__.AxisTests.test_busy_race_and_paused_even_if_state_is_idle) ... ok
+test_invalid_numbers_and_axes_invalidate_old_result (__main__.AxisTests.test_invalid_numbers_and_axes_invalidate_old_result) ... ok
+test_lcd_no_unguarded_move_or_delayed_save_and_visible_result (__main__.AxisTests.test_lcd_no_unguarded_move_or_delayed_save_and_visible_result) ... ok
+test_missing_invalid_config_is_safe_no_legacy_fallback (__main__.AxisTests.test_missing_invalid_config_is_safe_no_legacy_fallback) ... ok
+test_real_klipper_sections_and_measured_ratio_not_inverse_or_write (__main__.AxisTests.test_real_klipper_sections_and_measured_ratio_not_inverse_or_write) ... ok
+test_deterministic_traceable_registry_and_comments (__main__.SourceTests.test_deterministic_traceable_registry_and_comments) ... ok
+test_nested_marker_duplicate_text_and_privacy_fixture (__main__.SourceTests.test_nested_marker_duplicate_text_and_privacy_fixture) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 12.366s
+
+OK

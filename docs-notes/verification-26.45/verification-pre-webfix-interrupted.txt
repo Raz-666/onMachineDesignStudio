@@ -1,0 +1,11 @@
+CHECK tools/test_release45_audit.py 0
+CHECK tools/test_release38_originals_and_sources.py 0
+CHECK tools/test_release43_flow_sd.py 0
+CHECK tools/test_release42_flow_queue.py 0
+CHECK tools/test_release41_flow_plan.py 0
+CHECK tools/test_release39_calibration_feedback.py 0
+CHECK tools/test_release31_regressions.py 0
+CHECK tools/config_validator.py 0
+CHECK tools/r166_template_check.py 0
+CHECK tools/r218_webui_check.py 0
+CHECK tools/r81_golden_check.py 0
