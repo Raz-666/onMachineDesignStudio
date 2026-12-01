@@ -1,14 +1,14 @@
 {
  "generator": "menu_json_export.py (.136j R211)",
  "source": "lcd_menues.cfg",
- "sections": 2571,
+ "sections": 2574,
  "counts": {
   "list": 352,
-  "command": 1572,
+  "command": 1575,
   "vsdlist": 1,
   "input": 646
  },
- "sha256": "d5b07b43eaa7784f",
+ "sha256": "221f4fc11b141fdb",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -18,6 +18,7 @@
   "firmware_retraction",
   "gcode_macro _BED_SCREWS_UI",
   "gcode_macro _CATALOG_UI",
+  "gcode_macro _FLOW_PLAN_UI",
   "gcode_macro _GEN_PRESET",
   "gcode_macro _MATERIALS",
   "gcode_macro _PREVIEW",
@@ -25899,7 +25900,7 @@
         "name": "Flow: {'%3d' % menu.input}%",
         "input": "{printer['save_variables'].variables.flow_t_flow|default(100)}",
         "input_min": "50",
-        "input_max": "400",
+        "input_max": "300",
         "input_step": "1",
         "gcode": [
          "SAVE_VARIABLE VARIABLE=flow_t_flow VALUE={menu.input|round|int}"
@@ -25909,9 +25910,38 @@
        {
         "id": "__main __maint __flow __go",
         "type": "command",
-        "name": "Print cube",
+        "name": "> Plan erstellen",
         "gcode": [
-         "FLOW_TEST"
+         "FLOW_PLAN_CREATE CONFIRM=1"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __plan_status",
+        "type": "command",
+        "name": "{printer['gcode_macro _FLOW_PLAN_UI'].status[:20]}",
+        "gcode": [
+         "RESPOND MSG=\"FLOW preflight: {printer['gcode_macro _FLOW_PLAN_UI'].status} - NOT a print job\""
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __plan_result",
+        "type": "command",
+        "name": "Plan V{printer['gcode_macro _FLOW_PLAN_UI'].version} L{printer['gcode_macro _FLOW_PLAN_UI'].layers}",
+        "enable": "{printer['gcode_macro _FLOW_PLAN_UI'].version > 0}",
+        "gcode": [
+         "{% set ui = printer['gcode_macro _FLOW_PLAN_UI'] %}",
+         "RESPOND MSG=\"Last FLOW plan V{ui.version}: {ui.layers} layers, FLOW {ui.flow}%, {ui.speed}mm/s, hotend {ui.hotend}C, bed {ui.bed}C. Bundle in FlowPlan - still BLOCKED_INTEGRATION.\""
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __plan_unlock",
+        "type": "command",
+        "name": "Plan entsperren",
+        "gcode": [
+         "FLOW_PLAN_UNLOCK"
         ],
         "children": []
        },
@@ -25920,8 +25950,8 @@
         "type": "command",
         "name": "How: flow cube",
         "gcode": [
-         "RESPOND MSG=\"Flow cube: 4-wall cube, FLOW% baked into E (independent of the flow override)\"",
-         "RESPOND MSG=\"Print, measure the wall, then 'Wall' input + Apply = calculator (ch. 17)\""
+         "RESPOND MSG=\"Plan erstellen: double press queues frozen geometry/manifest only. NO executable print file, heating or movement.\"",
+         "RESPOND MSG=\"2mm touching brim, 50% first-layer feed - Virtual-SD start/mesh/pause/Z/fan/cancel still pending. Legacy FLOW_TEST remains console-only, not a controllable SD job.\""
         ],
         "children": []
        }

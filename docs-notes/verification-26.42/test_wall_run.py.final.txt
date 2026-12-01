@@ -1,0 +1,10 @@
+test_coarse_sampling_rejects_bands_instead_of_repairing (__main__.RealRoseFullWallTests.test_coarse_sampling_rejects_bands_instead_of_repairing) ... ok
+test_full_rose_vase_wall (__main__.RealRoseFullWallTests.test_full_rose_vase_wall) ... ok
+test_bridged_join_counted (__main__.WallRunTests.test_bridged_join_counted) ... ok
+test_synthetic_run_rings_and_wall (__main__.WallRunTests.test_synthetic_run_rings_and_wall) ... ok
+test_validation_rejections (__main__.WallRunTests.test_validation_rejections) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 6.801s
+
+OK

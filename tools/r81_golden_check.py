@@ -10,6 +10,9 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.42): queued non-printable FLOW preflight;
+all 23 .41 cases reproduced before bump (verification-26.42/golden-before-stamp.txt).
+Only release stamps change these fixtures; independent queue/bundle oracles retained.
 RE-FREEZE HISTORY (R2-2026-11-26.41): offline-only FLOW planner, active engines
 unchanged except release stamp. All 23 .40 cases reproduced before bump;
 see verification-26.41/golden-before-stamp.txt. Stamp-only re-freeze.
@@ -567,19 +570,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Re-frozen from the CURRENT module (26.11); r81 now 23/23 byte-identical
 # (md5 AND summaries). A stamp bump must ALWAYS be followed by a re-freeze
 # here - the goldens are version-stamp-sensitive by design.
-REF_MD5 = {'mr01': '2294a896b3a82251ef97626718036601',
- 'mr02': '3140db876a48f0d9e8a8391da2ad362f',
- 'mr03': '4f1e21376d36794236afdeafe9797775',
- 'mr04': '56da70104a816e54ce9b954e4c2e76c2',
- 'mr05': '84b02c206a6f0c1e3d9b4f5ddec1ca25',
- 'mr06': '078f610354670870bec9374eca0b799f',
- 'mr07': '7a73a5420135758bee3e4da88a4e2738',
- 'mr08': '8bb3d6e325303c1abccaa021404fc9a7',
- 'mr09': '8da4a0e06942ab88b282821fe22eb06c',
- 'mr10': 'dc2dc500ef17d43418b21267b2e83076',
- 'mr11': '69246d6b164e47037fdb9ea737e4693e',
- 'mr12': '20b3270b2168729cfd4a4b4b9fb0b990',
- 'mr13': 'e096cc5e65b547e4958eb3f420b4bb70',
+REF_MD5 = {'mr01': 'f6cd0c56a30a72d6bbb7cb8c55de3c77',
+ 'mr02': '021dc76c6cc08a742e718402643a2058',
+ 'mr03': '83a6710888c6318e6c489b34fa0bdd14',
+ 'mr04': 'f0e442ca59419ec3b473b0d3896c9801',
+ 'mr05': '210f14d0aa5d8ed05b3b3f18c7407373',
+ 'mr06': '2a1009e281ad7c307551672599dc1489',
+ 'mr07': 'e10d2d317e54ee1483779d9afa8e6d7b',
+ 'mr08': '63c64012cb31c3db9b97797f013f7a2f',
+ 'mr09': '4bce9e33e46c678a0b721ac2baed6dfc',
+ 'mr10': '580e9b74ca324cabffaaa33c22a2b38b',
+ 'mr11': '19cfa3470a5fda985791b792d448e65a',
+ 'mr12': '87f6bf0cb52dcd90abc07b7c589b216c',
+ 'mr13': 'd965e4a393d7ddcdb2d4ad51d728be8b',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

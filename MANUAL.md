@@ -3,7 +3,7 @@
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.41`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.42`. Current-release notes supersede historical filename/UI
 examples retained in older chapters; the version changelog lives in README.md.
 
 This is the operating manual for the complete macro system: what the printer can
@@ -4083,7 +4083,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-418 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **279 public + 110 internal macros exist in total** (389 `gcode_macro` + 29 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+421 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **281 public + 111 internal macros exist in total** (392 `gcode_macro` + 29 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4110,22 +4110,22 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **M300** | P=100, S=1000 | single tone routed exclusively to selected host output or MCU beeper |
 | **PLAY_SOUND** | NAME='r2_click' | play a tune by name (ch. 16) |
 | **SET_AUDIO_SOURCE** | SOURCE=params.SRC/default('beep' | Set the audio output source: beep (MCU piezo), klinke (3.5mm jack), hdmi |
+| **SET_IDLE_SOUNDS** | ENABLE=0 | Enable rare cold-idle host chatter (opt-in) |
+| **SET_SOUND_THEME** | ENABLE=0 | Enable an original space fanfare at host startup |
 | **TEST_SOUNDS** |  | demo event voices, refused while printing or paused |
 | **TOGGLE_SOUNDS** |  | sounds on/off (persisted: sound_on) |
 | _PLAY_JOB_START |  | Watcher: a queued generation starts building now |
+| _R2_IDLE_VOICE |  | Host cold-idle timer state |
 | _SOUND_LIB | TUNE='', NAME='' | Internal sound database (do not call directly) |
 | _UI_SOUND | NAME='r2_click' | UI confirmation sound - SILENT while a print runs: queue management and generator presses beep when idle, never into a running print. Errors and alarms (NOTIFY SOUND=...) keep their sound - always. |
 | _V02_SOUNDS |  | Version sentinel of 02_sounds.cfg |
-| **SET_IDLE_SOUNDS** | ENABLE=0 | Enable rare cold-idle host chatter (opt-in) |
-| **SET_SOUND_THEME** | ENABLE=0 | Enable an original space fanfare at host startup |
-| _R2_IDLE_VOICE |  | Host cold-idle timer state |
 
 ### Notifications — 04_notify.cfg (4)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **NOTIFY** | TEXT, LEVEL='info', SOUND | notification helper: text + sound in one call |
-| **SHOW_STATUS** |  | full status: mode, material, overrides, live values |
 | **SET_CONSOLE_VERBOSE** | ENABLE=0 | Opt in to repetitive automatic file/feature diagnostics (1=ON, 0=OFF, RAM only, restart defaults OFF) |
+| **SHOW_STATUS** |  | full status: mode, material, overrides, live values |
 | _V04_NOTIFY |  | Version sentinel of 04_notify.cfg |
 
 ### Materials & profiles — 05_materials.cfg (33)
@@ -4329,19 +4329,18 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **Z_TILT_INFO** |  | lists the probe points, horizontal move Z, retries + tolerance (console) |
 | _V11_GANTRY |  | Version sentinel of 11_gantry_sync.cfg |
 
-### Maintenance — 12_maintenance.cfg (65)
+### Maintenance — 12_maintenance.cfg (69)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **BED_SCREWS_CANCEL** |  | Bed screws - cancel |
 | **BED_SCREWS_DONE** |  | Bed screws - finish / take over |
 | **BED_SCREWS_NEXT** |  | Bed screws - show the next screw |
-| **_BED_SCREWS_SHOW** | INDEX=ui.idx, MOVE=0 | Internal: separate screw/turn/direction LCD feedback; optional bounded nozzle positioning |
 | **BED_SCREWS_ROUND** |  | Bed screws - new round (re-measure all screws) |
 | **BED_SCREWS_START** |  | Bed screw calibration on the LCD (Mainsail flow) - start |
 | **BRIDGE_TEST** | OUT | build the bridging test file (long + short bridge) |
 | **CALIBRATE_BELT** | MODE='TEST', X=0, Y=0, REF=100, MARGIN=10, true | Belt-drive geometry calibration - safe motion test + linear stretch scale (audit P1-02) |
 | **CALIBRATE_EXTRUDER** | TEMP=210, MEASURED=0, STEP='' | extruder steps: mark 120 mm, extrude 100, enter the rest |
-| **CALIBRATE_MESH** |  | full bed mesh now (at bed temperature) |
+| **CALIBRATE_MESH** | TEMP=sv.mesh_temperature/default(60 | full bed mesh now (at bed temperature) |
 | **CALIBRATE_PA** | TEMP, BED, START, STEP, LINES, LEN, SLOW, FAST, ACCEL, LAYER, SPACING, WIDTH — all from menu/preset | PA pattern print |
 | **CALIBRATE_PA_SMOOTH** | START, STEP, LINES (0.02/0.01 def., 19 lines) | smooth-time pattern with YOUR PA fixed; mesh + prime first, babystepping works during the test |
 | **CALIBRATE_PROBE_OFFSET** |  | probe Z offset — paper method, TESTZ, SAVE_CONFIG |
@@ -4353,6 +4352,8 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **DUMP_RESONANCES** | AXIS='BOTH' | export raw shaper data |
 | **FLOW_CAL** | MEASURE=<menu>, TARGET | wall measurement -> suggested flow % |
 | **FLOW_CAL_APPLY** |  | apply the suggested flow (override ON, 50-150 % guard) |
+| **FLOW_PLAN_CREATE** | CONFIRM=0 | Freeze and queue FLOW preflight (NOT an executable print job) |
+| **FLOW_PLAN_UNLOCK** |  | Unlock a consumed FLOW request dropped by global queue clear |
 | **FLOW_TEST** | SIZE=sv.flow_t_size | default(30, HEIGHT=sv.flow_t_height |
 | **HOST_CHECK** |  | Pi health check |
 | **IRONING_CAL** | F1=10, F2=15, F3=20, S1=20, S2=30, S3=40, TEMP=200, BED=60, LAYER=0.2, LEN=40, WID=24, ACCEL=3000 | 3-zone ironing test card |
@@ -4389,8 +4390,10 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **TUNE_PID** | HEATER='extruder', TARGET=210, FAN=-1, AUTOSAVE=1 | PID tune; FAN=% runs with the fan on (like printing) |
 | **UNLOAD_FILAMENT** |  | heat + reverse (unload_length, LCD 40-150) |
 | **UNLOAD_MESH** |  | clear the mesh + level again next time |
+| _BED_SCREWS_SHOW | INDEX=ui.idx, MOVE=0 | Internal: separate screw/turn/direction LCD feedback; optional bounded nozzle positioning |
 | _BED_SCREWS_UI |  | holder object of the screw-leveling assistant (round, current screw, last measurement) |
 | _CAL_END |  | End a calibration like a print (heaters off, cooldown, idle) |
+| _FLOW_PLAN_UI |  | Internal FLOW preflight capability, acknowledgement and LCD status state |
 | _MESH_DEL_SLOT | INDEX=-1 | Delete mesh number n from the profile list (2-press, LCD slots) |
 | _NOZZLE_WIPE | PASSES=2, TEMP=180 | Heat + zigzag wipe on the front-left pad, ends parked HIGH |
 | _PLOT_END |  | Plot file end: heaters off, speed back to 100 |
@@ -4525,7 +4528,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _COLORPIC_SWAP | IDX=0, TOTAL=0, NAME='?', R=1, G=1, B=1 | ColorPic: announce the next color |
 | _V18_COLORPIC |  | Version sentinel of 18_colorpic.cfg |
 
-### Bricks — 19_bricks.cfg (14)
+### Bricks — 19_bricks.cfg (17)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **BRICK_ADD** | CODE='B2x4', COUNT=2 | add COUNT × CODE to the queue (same codes merge; unknown code or count outside 1–99 rejected) |
@@ -4534,17 +4537,17 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **BRICK_DEL_LAST** |  | drop the last queue entry |
 | **BRICK_INFO** |  | settings + geometry summary |
 | **BRICK_SHOW** |  | list the queue |
+| **CATALOG_ACTION** | DOMAIN=bricks, ACTION=page, KIND=parts, PAGE=0, SLOT=-1, COUNT=1, COLOR=0, QUERY, TOKEN, FORCE=0, CONFIRM=0 | Source catalogue/parts-list request via global queue; export is OBJ + BOM only |
+| **CATALOG_UNLOCK** |  | Release a request removed by global queue clear, only with idle empty queue |
+| **GEN_BLOCKS** | SRC=selected, X=3, Y=3, Z=3, ALL=0, CONFIRM=0 | Export Blocks STL model only; inspect, re-slice and regenerate supports |
+| **GEN_BOTANICALS** | PLANT=rose, POSTURE=gerade, QTY=1, CONFIRM=0 | Export original-reference audit and catalogue draft only; original replicas blocked, no substitutes |
 | **GEN_BRICKKIT** | SRC='box.gcode', INDEX=0–4, DETAIL=AUTO/MICRO/SMALL/BIG, MODE=BY_LAYER/BY_OBJECT, COLORS=1–8 | sliced file → stylized kit (source = the file selected in the file list, like Texture; Mainsail: SRC=name or INDEX=0–4 = recent jobs; no silent newest-job fallback) |
 | **GEN_BRICKS** | CODES='B2x4:3\ | P2x2:2' |
 | **GEN_FIGURES** | SCALE=25–300, COUNT=1–24 | figures at % scale — 5 parts each, assembly without glue; only 100 % mates with the system |
 | **GEN_QUEUE_CANCEL** |  | Drop all queued generator jobs (a running job finishes) |
 | _BRICKS |  | Bricks module state |
+| _CATALOG_UI |  | Internal bounded catalogue view/snapshot feedback, no network in macros |
 | _V19_BRICKS |  | Version sentinel of 19_bricks.cfg |
-| **GEN_BOTANICALS** | PLANT=rose, POSTURE=gerade, QTY=1, CONFIRM=0 | Export original-reference audit and catalogue draft only; original replicas blocked, no substitutes |
-| **GEN_BLOCKS** | SRC=selected, X=3, Y=3, Z=3, ALL=0, CONFIRM=0 | Export Blocks STL model only; inspect, re-slice and regenerate supports |
-| **CATALOG_ACTION** | DOMAIN=bricks, ACTION=page, KIND=parts, PAGE=0, SLOT=-1, COUNT=1, COLOR=0, QUERY, TOKEN, FORCE=0, CONFIRM=0 | Source catalogue/parts-list request via global queue; export is OBJ + BOM only |
-| **CATALOG_UNLOCK** | — | Release a request removed by global queue clear, only with idle empty queue |
-| **_CATALOG_UI** | — | Internal bounded catalogue view/snapshot feedback, no network in macros |
 
 ### Menu helpers (menus/lcd_menues.cfg) — ../menus/lcd_menues.cfg (1)
 | Macro | Parameters | Purpose |
@@ -4554,10 +4557,10 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 ### delayed_gcode hooks (29)
 | Macro | Parameters | Purpose |
 |---|---|---|
-| _R2_IDLE_VOICE_TICK |  | Cold-idle host-only scheduler, guarded and opt-in |
 | _INIT_AFTER_BOOT | — | delayed_gcode hook (01_state.cfg) |
 | _WATCHDOG | — | delayed_gcode hook (01_state.cfg) |
 | _STATE_WATCHER | — | delayed_gcode hook (01_state.cfg) |
+| _R2_IDLE_VOICE_TICK |  | Cold-idle host-only scheduler, guarded and opt-in |
 | _START_CONFIRM_WAITER | — | delayed_gcode hook (07_start_confirm.cfg) |
 | _HOMING_GUARD_OFF | — | delayed_gcode hook (08_print_start_stop.cfg) |
 | _LEGACY_HOME2 | — | delayed_gcode hook (08_print_start_stop.cfg) |
@@ -4967,3 +4970,14 @@ global queue. Its output is BLOCKED_INTEGRATION; previews contain only comments
 and are not print jobs. The old active calibration paths still lack the pending
 Virtual-SD pause/Z/fan/cancel integration. See `docs-notes/FLOW-PILOT-26.41.md`
 for geometry evidence, durable workspace recovery and exact remaining work.
+
+## 26.42 queued FLOW preflight: NOT a print job
+
+Maintenance > Flow Cal. > Plan erstellen now queues an immutable parameter and
+hardware snapshot after two presses. It replaces the old immediate LCD macro
+print action; FLOW_TEST itself remains unchanged for console compatibility.
+The global FIFO, idle/RAM gates and STOP/SKIP apply. Versioned atomic output
+in FlowPlan contains only manifest.json and comments-only preview.txt, no
+executable G-code. Status BLOCKED_INTEGRATION. No file selection, heating or
+movement. Actual Virtual-SD start/mesh/override isolation, pause/Z/fan/cancel
+and cleanup remain implementation work. See docs-notes/FLOW-QUEUE-26.42.md.

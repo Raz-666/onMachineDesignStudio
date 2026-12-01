@@ -1,0 +1,10 @@
+test_audio_import_does_not_undo_lcd_choice (__main__.ReleaseRegressions.test_audio_import_does_not_undo_lcd_choice) ... ok
+test_audio_wave_and_explicit_device (__main__.ReleaseRegressions.test_audio_wave_and_explicit_device) ... ok
+test_audio_wizard_eof_and_check_mode_do_not_write (__main__.ReleaseRegressions.test_audio_wizard_eof_and_check_mode_do_not_write) ... ok
+test_range_fields_render_as_numeric_and_clamp (__main__.ReleaseRegressions.test_range_fields_render_as_numeric_and_clamp) ... ok
+test_websocket_protocol_and_http_fallback (__main__.ReleaseRegressions.test_websocket_protocol_and_http_fallback) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.287s
+
+OK

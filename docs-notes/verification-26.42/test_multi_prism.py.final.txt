@@ -1,0 +1,26 @@
+Experimental prism preview (not release-approved): /tmp/tmpv5w5rqug/preview.stl
+Assumptions and audit: /tmp/tmpv5w5rqug/preview.stl.json
+test_hole_from_other_object_rejected (__main__.MixedMarkerTests.test_hole_from_other_object_rejected) ... ok
+test_cli_group_selection_and_sidecar (__main__.MultiPrismTests.test_cli_group_selection_and_sidecar) ... usage: test_multi_prism.py [-h] --output OUTPUT [--outer-index OUTER_INDEX]
+                           [--hole-index HOLE_INDEX] [--group GROUP]
+                           --width-mm WIDTH_MM --z-bottom Z_BOTTOM --z-top
+                           Z_TOP --seam-gap-mm SEAM_GAP_MM [--klipper-passive]
+                           gcode
+test_multi_prism.py: error: output or provenance sidecar already exists; refusing overwrite
+usage: test_multi_prism.py [-h] --output OUTPUT [--outer-index OUTER_INDEX]
+                           [--hole-index HOLE_INDEX] [--group GROUP]
+                           --width-mm WIDTH_MM --z-bottom Z_BOTTOM --z-top
+                           Z_TOP --seam-gap-mm SEAM_GAP_MM [--klipper-passive]
+                           gcode
+test_multi_prism.py: error: output or provenance sidecar already exists; refusing overwrite
+ok
+test_group_selection_validation (__main__.MultiPrismTests.test_group_selection_validation) ... ok
+test_overlapping_islands_rejected (__main__.MultiPrismTests.test_overlapping_islands_rejected) ... ok
+test_split_planes_rejected (__main__.MultiPrismTests.test_split_planes_rejected) ... ok
+test_two_islands_and_island_with_hole (__main__.MultiPrismTests.test_two_islands_and_island_with_hole) ... ok
+test_two_named_objects_allowed_and_recorded (__main__.MultiPrismTests.test_two_named_objects_allowed_and_recorded) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.016s
+
+OK

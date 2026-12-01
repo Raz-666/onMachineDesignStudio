@@ -1,0 +1,914 @@
+[
+  {
+    "script": "tools/test_release42_flow_queue.py",
+    "rc": 0,
+    "seconds": 3.8,
+    "tail": [
+      "test_versions_preserve_all_old_bytes_and_use_tool_first_names (__main__.QueueTests.test_versions_preserve_all_old_bytes_and_use_tool_first_names) ... ok",
+      "test_negative_mutation_cannot_bypass_actual_idle_or_ram_gate (__main__.WorkerIntegrationTests.test_negative_mutation_cannot_bypass_actual_idle_or_ram_gate) ... ok",
+      "test_real_worker_stop_cancels_publication_and_registry (__main__.WorkerIntegrationTests.test_real_worker_stop_cancels_publication_and_registry) ... ok",
+      "test_real_worker_waits_for_idle_then_validates_bundle (__main__.WorkerIntegrationTests.test_real_worker_waits_for_idle_then_validates_bundle) ... ok",
+      "test_real_worker_waits_for_ram_headroom (__main__.WorkerIntegrationTests.test_real_worker_waits_for_ram_headroom) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 29 tests in 3.665s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_release41_flow_plan.py",
+    "rc": 0,
+    "seconds": 0.77,
+    "tail": [
+      "test_preview_can_never_execute_even_if_renamed_gcode (__main__.GeometryTests.test_preview_can_never_execute_even_if_renamed_gcode) ... ok",
+      "test_receipt_hash_covers_parameters_hardware_geometry_and_sources (__main__.GeometryTests.test_receipt_hash_covers_parameters_hardware_geometry_and_sources) ... ok",
+      "test_reject_nonfinite_bool_string_and_unsafe_limits (__main__.GeometryTests.test_reject_nonfinite_bool_string_and_unsafe_limits) ... ok",
+      "test_touching_two_mm_brim_independent_bead_oracle (__main__.GeometryTests.test_touching_two_mm_brim_independent_bead_oracle) ... ok",
+      "test_wall_remains_hollow_four_segments (__main__.GeometryTests.test_wall_remains_hollow_four_segments) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 16 tests in 0.681s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_audio_voice.py",
+    "rc": 0,
+    "seconds": 0.32,
+    "tail": [
+      "......",
+      "----------------------------------------------------------------------",
+      "Ran 6 tests in 0.260s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_release34_integrations.py",
+    "rc": 0,
+    "seconds": 2.94,
+    "tail": [
+      "test_named_host_and_missing_host_never_touch_mcu_beeper (__main__.IntegrationTests.test_named_host_and_missing_host_never_touch_mcu_beeper) ... ok",
+      "test_new_channels_are_primed_frozen_and_queued (__main__.IntegrationTests.test_new_channels_are_primed_frozen_and_queued) ... ok",
+      "test_oversize_fails_instead_of_silent_part_drop (__main__.IntegrationTests.test_oversize_fails_instead_of_silent_part_drop) ... ok",
+      "test_relative_missing_axes_and_retract_do_not_create_false_voxels (__main__.IntegrationTests.test_relative_missing_axes_and_retract_do_not_create_false_voxels) ... ok",
+      "test_source_escape_refused (__main__.IntegrationTests.test_source_escape_refused) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 13 tests in 2.827s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_release35_geometry.py",
+    "rc": 0,
+    "seconds": 51.51,
+    "tail": [
+      "..........",
+      "----------------------------------------------------------------------",
+      "Ran 10 tests in 51.416s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_release36_names.py",
+    "rc": 0,
+    "seconds": 1.37,
+    "tail": [
+      "[bump] tools/r2_postproc_next.py: R2-2026-11-26.35 -> R2-2026-11-26.36",
+      "[bump] web/index.html: release R2-2026-11-26.36, engine R285",
+      "[bump] MANUAL.md: R2-2026-11-26.36",
+      "[bump] docs/TOOLS_INVENTORY.md: R2-2026-11-26.36",
+      "[meta] .r2pending-wkt43azj.r2tmp: thumbnail + time + filament added",
+      ".............",
+      "----------------------------------------------------------------------",
+      "Ran 13 tests in 1.231s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_release37_console.py",
+    "rc": 0,
+    "seconds": 0.73,
+    "tail": [
+      "..........",
+      "----------------------------------------------------------------------",
+      "Ran 10 tests in 0.650s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/r197_gen_sweep.py",
+    "rc": 0,
+    "seconds": 47.7,
+    "tail": [
+      "PASS  T8 LCD-parity hiding (R210): idle snapshot flips the menus exactly like the display (Rate print? vanishes, Optimized appears) and idle labels still evaluate",
+      "PASS  T8 page fallback: tree endpoint down -> the EMBEDDED export renders (menu >= 5, badge says embedded, labels STILL evaluate against live data, no crash)",
+      "PASS  T8 live-reason surfaced (R210): a component failure shows its REASON in the badge - .136h only said \"Klipper nicht bereit\" and the reason was thrown away",
+      "PASS  T-meta R212: a GENERATED file gets Mainsail metadata the way moonraker REALLY parses it (3-int thumbnail header + payload length match, block in the FOOTER, R2-D2 identify stamp in the header, valid 128x128 PNG, time + filament; the R2-GEN stamp stays the first line)",
+      "PASS  T-meta R212: idempotent - a second finalize changes nothing (the watcher scan may see the file again)",
+      "[meta] .r2pending-ymd_qrdl.r2tmp: thumbnail + time + filament added",
+      "PASS  T-meta R212: a DERIVED file (range excerpt) copies the SOURCE thumbnail but computes its OWN honest time from its own moves",
+      "PASS  T-meta R212: slicer files keep THEIR metadata (hands off) and the postproc hook is eligibility-guarded (R2-GEN stamp / gen folder / optimized only)",
+      "",
+      "R197 GEN SWEEP: 481 checks, 0 FAIL - all generators + tools green"
+    ]
+  },
+  {
+    "script": "tools/macro_render_test.py",
+    "rc": 0,
+    "tail": [
+      "PASS  R267 stencil macros: STENCIL_INFO + STENCIL_CREATE with the arm/confirm pattern, reusing the litho image slots",
+      "PASS  R267 stencil watcher: stencil_nonce is primed at boot (no old-job replay) and spawns a threaded job like the lithophane",
+      "PASS  R267 stencil menu: Settings (bands 2-4, edge, thickness, negative) + 10 image slots paging the litho browser",
+      "PASS  R287/26.29 SET_LAYER_RANGE CONFIRM=1: 1st press arms with PRESS AGAIN, no nonce bump",
+      "PASS  R287/26.29 SET_LAYER_RANGE CONFIRM=1: 2nd press creates excerpt + disarms",
+      "PASS  R287/26.29 SET_FAN_HARD: forces fan % via SET_FAN_LIVE ON=1 and ON=0 releases",
+      "PASS  R287/26.29 calibration + nozzle_clean_on + label_flip removal + overhang_scan + hw_survey",
+      "",
+      "2078/2078 passed",
+      "[R185] workspace hygiene: 12 generated test artifact(s) swept from the repo root"
+    ],
+    "initial_rc": 1,
+    "rerun_after": "explicit FLOW nonce/menu contracts and regenerated complete manual index"
+  },
+  {
+    "script": "tools/r81_golden_check.py",
+    "rc": 0,
+    "seconds": 0.48,
+    "tail": [
+      "[meta] .r2pending-6sisddtr.r2tmp: thumbnail + time + filament added",
+      "[meta] .r2pending-oa7t4c1k.r2tmp: thumbnail + time + filament added",
+      "[meta] .r2pending-7vsec5gf.r2tmp: thumbnail + time + filament added",
+      "[meta] .r2pending-j388bzwp.r2tmp: thumbnail + time + filament added",
+      "[meta] .r2pending-j5bl8je_.r2tmp: thumbnail + time + filament added",
+      "[meta] .r2pending-99pyyuia.r2tmp: thumbnail + time + filament added",
+      "[meta] .r2pending-7uvw3g32.r2tmp: thumbnail + time + filament added",
+      "[meta] .r2pending-65ykehcz.r2tmp: thumbnail + time + filament added",
+      "[meta] .r2pending-yiqz2kox.r2tmp: thumbnail + time + filament added",
+      "R81 golden check: 23/23 cases byte-identical to the frozen reference"
+    ]
+  },
+  {
+    "script": "tools/audit_sweep.py",
+    "rc": 0,
+    "seconds": 89.35,
+    "tail": [
+      "OK  V01_ColorPic_grad.gcode                                    layers=16   moves/s<=372  ",
+      "OK  V01_ColorPic_grad.gcode                                    layers=16   moves/s<=375  ",
+      "OK  V01_ColorPic_grad.gcode                                    layers=12   moves/s<=372  ",
+      "OK   colorpic-badcolor                                          guard as expected: color 'FOO' unknown - palette: WHT, GRY, BLK, RED, ORG, YEL,",
+      "OK   lithoF-photo-fill                                          step 0 covers  8649 cells (100% of 8649)",
+      "OK   lithoF-photo-fill                                          step 1 covers  7599 cells (106% of 7194)",
+      "OK   lithoF-photo-fill                                          step 2 covers  4948 cells (115% of 4286)",
+      "OK   lithoF-photo-fill                                          terracing 7599 -> 4948 cells",
+      "OK   colorpic-band-fill                                         band2 E=448.2mm vs base E=551.1mm",
+      "==== 82 files checked, 0 FAIL ===="
+    ]
+  },
+  {
+    "script": "tools/test_gcode_re.py",
+    "rc": 0,
+    "seconds": 0.09,
+    "tail": [
+      "PASS test_nested_loops_containment_depth",
+      "PASS test_no_evidence_stays_unknown",
+      "PASS test_sidecar_atomic_and_no_overwrite",
+      "PASS test_sidecar_suffix_enforced",
+      "PASS test_source_hash_and_readability",
+      "PASS test_square_loop_detected_and_scored",
+      "PASS test_unknown_command_invalidates_but_does_not_crash",
+      "10/10 gcode_re tests passed",
+      "gcode_re: /tmp/gcode-re-umsj4dtf/out.json exists; pass --force to overwrite (input is never overwritten)",
+      "gcode_re: output must end in .json"
+    ]
+  },
+  {
+    "script": "tools/test_stl_extrusion_state.py",
+    "rc": 0,
+    "seconds": 0.41,
+    "tail": [
+      "test_filtered_absolute_and_relative_e_widths_match (__main__.STLExtrusionTests.test_filtered_absolute_and_relative_e_widths_match) ... ok",
+      "test_g92_after_filtered_segment_resets_absolute_e (__main__.STLExtrusionTests.test_g92_after_filtered_segment_resets_absolute_e) ... ok",
+      "test_reference_backup_demonstrates_absolute_e_bug (__main__.STLExtrusionTests.test_reference_backup_demonstrates_absolute_e_bug) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 3 tests in 0.016s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_stl_mesh.py",
+    "rc": 0,
+    "seconds": 0.13,
+    "tail": [
+      "test_known_stacked_ribbon_topology_defect (__main__.MeshTests.test_known_stacked_ribbon_topology_defect) ... ok",
+      "test_obj_parser_rejects_corrupt_structure (__main__.MeshTests.test_obj_parser_rejects_corrupt_structure) ... ok",
+      "test_stl_parser_detects_reversal_duplicate_and_open_mesh (__main__.MeshTests.test_stl_parser_detects_reversal_duplicate_and_open_mesh) ... ok",
+      "test_stl_parser_robustness_keeps_binary_stl_coverage (__main__.MeshTests.test_stl_parser_robustness_keeps_binary_stl_coverage) ... ok",
+      "test_support_excluded_and_input_unchanged (__main__.MeshTests.test_support_excluded_and_input_unchanged) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 6 tests in 0.026s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_contour_mesh.py",
+    "rc": 0,
+    "seconds": 0.22,
+    "tail": [
+      "test_multiple_holes_order_and_concave_outer (__main__.ContourTests.test_multiple_holes_order_and_concave_outer) ... ok",
+      "test_rectangle_both_orientations_and_translated (__main__.ContourTests.test_rectangle_both_orientations_and_translated) ... ok",
+      "test_square_through_hole_orientations (__main__.ContourTests.test_square_through_hole_orientations) ... ok",
+      "test_stacked_height_has_no_internal_caps (__main__.ContourTests.test_stacked_height_has_no_internal_caps) ... ok",
+      "test_three_holes_parameter_sweep (__main__.ContourTests.test_three_holes_parameter_sweep) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 16 tests in 0.161s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_gcode_contours.py",
+    "rc": 0,
+    "seconds": 3.31,
+    "tail": [
+      "test_passive_mode_remains_opt_in (__main__.IntegrationTests.test_passive_mode_remains_opt_in) ... ok",
+      "test_real_rose_passive_profile_keeps_unknown_start_macro (__main__.IntegrationTests.test_real_rose_passive_profile_keeps_unknown_start_macro) ... ok",
+      "test_spiral_and_missing_modes_rejected (__main__.IntegrationTests.test_spiral_and_missing_modes_rejected) ... ok",
+      "test_travel_gap_and_seam_gap_not_snapped (__main__.IntegrationTests.test_travel_gap_and_seam_gap_not_snapped) ... ok",
+      "test_unknown_macro_does_not_bridge (__main__.IntegrationTests.test_unknown_macro_does_not_bridge) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 12 tests in 3.207s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_path_evidence.py",
+    "rc": 0,
+    "seconds": 0.06,
+    "tail": [
+      "test_exact_planar_closure_is_measurement_only (__main__.EvidenceTests.test_exact_planar_closure_is_measurement_only) ... ok",
+      "test_feature_change_breaks_and_descent_not_hidden (__main__.EvidenceTests.test_feature_change_breaks_and_descent_not_hidden) ... ok",
+      "test_feed_retained_travel_and_unknown_break (__main__.EvidenceTests.test_feed_retained_travel_and_unknown_break) ... ok",
+      "test_nonplanar_path_preserves_height_and_gap (__main__.EvidenceTests.test_nonplanar_path_preserves_height_and_gap) ... ok",
+      "test_summary_and_hint_storage_bounded (__main__.EvidenceTests.test_summary_and_hint_storage_bounded) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 5 tests in 0.005s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_seam_reconstruction.py",
+    "rc": 0,
+    "seconds": 0.06,
+    "tail": [
+      "test_missing_edge_added_without_moving_vertices (__main__.SeamTests.test_missing_edge_added_without_moving_vertices) ... ok",
+      "test_nonplanar_and_large_gap_refused (__main__.SeamTests.test_nonplanar_and_large_gap_refused) ... ok",
+      "test_optional_stream_policy_and_provenance (__main__.SeamTests.test_optional_stream_policy_and_provenance) ... ok",
+      "test_proposal_storage_bounded (__main__.SeamTests.test_proposal_storage_bounded) ... ok",
+      "test_self_crossing_closure_refused (__main__.SeamTests.test_self_crossing_closure_refused) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 6 tests in 0.006s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_contour_context.py",
+    "rc": 0,
+    "seconds": 0.07,
+    "tail": [
+      "test_invalid_or_overlapping_markers_clear_membership (__main__.ContextTests.test_invalid_or_overlapping_markers_clear_membership) ... ok",
+      "test_named_unnamed_end_and_repeated_object (__main__.ContextTests.test_named_unnamed_end_and_repeated_object) ... ok",
+      "test_object_and_feature_do_not_leak_between_paths (__main__.ContextTests.test_object_and_feature_do_not_leak_between_paths) ... ok",
+      "test_roles_conservative (__main__.ContextTests.test_roles_conservative) ... ok",
+      "test_unknown_command_invalidates_membership (__main__.ContextTests.test_unknown_command_invalidates_membership) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 5 tests in 0.001s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_physical_contours.py",
+    "rc": 0,
+    "seconds": 0.09,
+    "tail": [
+      "test_invalid_extrusion_assumptions_rejected (__main__.PhysicalTests.test_invalid_extrusion_assumptions_rejected) ... ok",
+      "test_physical_outer_and_void_mesh_volume (__main__.PhysicalTests.test_physical_outer_and_void_mesh_volume) ... ok",
+      "test_rotated_diamond (__main__.PhysicalTests.test_rotated_diamond) ... ok",
+      "test_square_outer_and_hole_both_windings (__main__.PhysicalTests.test_square_outer_and_hole_both_windings) ... ok",
+      "test_stadium_width_round_trip (__main__.PhysicalTests.test_stadium_width_round_trip) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 7 tests in 0.005s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_contour_preview.py",
+    "rc": 0,
+    "seconds": 0.07,
+    "tail": [
+      "test_helper_unknown_object_and_cross_object_rejected (__main__.PreviewTests.test_helper_unknown_object_and_cross_object_rejected) ... ok",
+      "test_invalid_height_and_width_rejected (__main__.PreviewTests.test_invalid_height_and_width_rejected) ... ok",
+      "test_selection_and_incomplete_report_rejected (__main__.PreviewTests.test_selection_and_incomplete_report_rejected) ... ok",
+      "test_source_to_preview_volume_and_provenance (__main__.PreviewTests.test_source_to_preview_volume_and_provenance) ... ok",
+      "test_swapped_hole_and_outer_rejected (__main__.PreviewTests.test_swapped_hole_and_outer_rejected) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 6 tests in 0.014s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_concave_offsets.py",
+    "rc": 0,
+    "seconds": 0.07,
+    "tail": [
+      "test_L_area_both_roles_and_windings (__main__.ConcaveTests.test_L_area_both_roles_and_windings) ... ok",
+      "test_U_shape_notch_preserved (__main__.ConcaveTests.test_U_shape_notch_preserved) ... ok",
+      "test_concave_void_mesh (__main__.ConcaveTests.test_concave_void_mesh) ... ok",
+      "test_gcode_to_concave_preview (__main__.ConcaveTests.test_gcode_to_concave_preview) ... ok",
+      "test_notch_closure_and_arm_collapse_refused (__main__.ConcaveTests.test_notch_closure_and_arm_collapse_refused) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 5 tests in 0.005s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_multi_prism.py",
+    "rc": 0,
+    "seconds": 0.08,
+    "tail": [
+      "test_group_selection_validation (__main__.MultiPrismTests.test_group_selection_validation) ... ok",
+      "test_overlapping_islands_rejected (__main__.MultiPrismTests.test_overlapping_islands_rejected) ... ok",
+      "test_split_planes_rejected (__main__.MultiPrismTests.test_split_planes_rejected) ... ok",
+      "test_two_islands_and_island_with_hole (__main__.MultiPrismTests.test_two_islands_and_island_with_hole) ... ok",
+      "test_two_named_objects_allowed_and_recorded (__main__.MultiPrismTests.test_two_named_objects_allowed_and_recorded) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 7 tests in 0.016s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_stacked_prism.py",
+    "rc": 0,
+    "seconds": 0.07,
+    "tail": [
+      "test_band_and_plane_validation (__main__.StackedTests.test_band_and_plane_validation) ... ok",
+      "test_differing_outlines_rejected (__main__.StackedTests.test_differing_outlines_rejected) ... ok",
+      "test_selection_validation (__main__.StackedTests.test_selection_validation) ... ok",
+      "test_two_identical_layers_stack_into_one_prism (__main__.StackedTests.test_two_identical_layers_stack_into_one_prism) ... ok",
+      "test_two_islands_stack_with_two_components (__main__.StackedTests.test_two_islands_stack_with_two_components) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 5 tests in 0.012s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_layer_evidence.py",
+    "rc": 0,
+    "seconds": 3.03,
+    "tail": [
+      "test_collector_wiring_and_read_only_source (__main__.LayerEvidenceTests.test_collector_wiring_and_read_only_source) ... ok",
+      "test_plane_spacing_measured_not_verified (__main__.LayerEvidenceTests.test_plane_spacing_measured_not_verified) ... ok",
+      "test_real_rose_plane_and_width_evidence (__main__.LayerEvidenceTests.test_real_rose_plane_and_width_evidence) ... ok",
+      "test_unmarked_object_and_nonplanar_paths (__main__.LayerEvidenceTests.test_unmarked_object_and_nonplanar_paths) ... ok",
+      "test_width_estimates_require_explicit_assumption (__main__.LayerEvidenceTests.test_width_estimates_require_explicit_assumption) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 5 tests in 2.975s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_spiral_rings.py",
+    "rc": 0,
+    "seconds": 0.07,
+    "tail": [
+      "test_degenerate_rings_rejected (__main__.SpiralRingTests.test_degenerate_rings_rejected) ... ok",
+      "test_descending_path (__main__.SpiralRingTests.test_descending_path) ... ok",
+      "test_helix_ring_count_bands_and_radii (__main__.SpiralRingTests.test_helix_ring_count_bands_and_radii) ... ok",
+      "test_incomplete_final_revolution_dropped (__main__.SpiralRingTests.test_incomplete_final_revolution_dropped) ... ok",
+      "test_parameter_and_path_validation (__main__.SpiralRingTests.test_parameter_and_path_validation) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 6 tests in 0.024s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_nonplanar_retention.py",
+    "rc": 0,
+    "seconds": 3.36,
+    "tail": [
+      "test_collector_wiring (__main__.RetentionTests.test_collector_wiring) ... ok",
+      "test_overflow_and_default_off (__main__.RetentionTests.test_overflow_and_default_off) ... ok",
+      "test_real_rose_longest_paths_and_ring (__main__.RetentionTests.test_real_rose_longest_paths_and_ring) ... ok",
+      "test_retention_keeps_longest_and_is_opt_in (__main__.RetentionTests.test_retention_keeps_longest_and_is_opt_in) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 4 tests in 3.300s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_ring_wall.py",
+    "rc": 0,
+    "seconds": 0.14,
+    "tail": [
+      "test_cylinder_wall_open_only_at_ends (__main__.RingWallTests.test_cylinder_wall_open_only_at_ends) ... ok",
+      "test_descending_source_rings_still_stitch (__main__.RingWallTests.test_descending_source_rings_still_stitch) ... ok",
+      "test_synthetic_vase_from_two_revolutions (__main__.RingWallTests.test_synthetic_vase_from_two_revolutions) ... ok",
+      "test_validation_rejections (__main__.RingWallTests.test_validation_rejections) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 4 tests in 0.079s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_path_continuation.py",
+    "rc": 0,
+    "seconds": 1.61,
+    "tail": [
+      "test_budget_gap_and_height_rejections (__main__.ContinuationTests.test_budget_gap_and_height_rejections) ... ok",
+      "test_real_rose_wall_window (__main__.ContinuationTests.test_real_rose_wall_window) ... ok",
+      "test_shared_point_and_bridged_join (__main__.ContinuationTests.test_shared_point_and_bridged_join) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 3 tests in 1.554s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_wall_surfaces.py",
+    "rc": 0,
+    "seconds": 1.91,
+    "tail": [
+      "test_real_rose_width_threshold (__main__.RealRoseTests.test_real_rose_width_threshold) ... ok",
+      "test_circle_is_exact_and_z_survives (__main__.VertexOffsetTests.test_circle_is_exact_and_z_survives) ... ok",
+      "test_offset_cylinder_wall_surface (__main__.VertexOffsetTests.test_offset_cylinder_wall_surface) ... ok",
+      "test_square_corner_deviation_is_bounded_and_documented (__main__.VertexOffsetTests.test_square_corner_deviation_is_bounded_and_documented) ... ok",
+      "test_unstable_and_flipping_corners_rejected (__main__.VertexOffsetTests.test_unstable_and_flipping_corners_rejected) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 5 tests in 1.831s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_wall_run.py",
+    "rc": 0,
+    "seconds": 6.86,
+    "tail": [
+      "test_coarse_sampling_rejects_bands_instead_of_repairing (__main__.RealRoseFullWallTests.test_coarse_sampling_rejects_bands_instead_of_repairing) ... ok",
+      "test_full_rose_vase_wall (__main__.RealRoseFullWallTests.test_full_rose_vase_wall) ... ok",
+      "test_bridged_join_counted (__main__.WallRunTests.test_bridged_join_counted) ... ok",
+      "test_synthetic_run_rings_and_wall (__main__.WallRunTests.test_synthetic_run_rings_and_wall) ... ok",
+      "test_validation_rejections (__main__.WallRunTests.test_validation_rejections) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 5 tests in 6.801s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_vase_closure.py",
+    "rc": 0,
+    "seconds": 4.74,
+    "tail": [
+      "test_cap_plane_validation (__main__.ClosureTests.test_cap_plane_validation) ... ok",
+      "test_cylinder_volume_oracle (__main__.ClosureTests.test_cylinder_volume_oracle) ... ok",
+      "test_full_rose_closed_surface (__main__.RealRoseClosedTests.test_full_rose_closed_surface) ... ok",
+      "test_full_rose_rim_agreement (__main__.RealRoseClosedTests.test_full_rose_rim_agreement) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 4 tests in 4.680s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_self_intersect.py",
+    "rc": 0,
+    "seconds": 5.78,
+    "tail": [
+      "test_degenerate_triangle_rejected (__main__.TrianglePairTests.test_degenerate_triangle_rejected) ... ok",
+      "test_reported_pairs_capped_but_counted (__main__.TrianglePairTests.test_reported_pairs_capped_but_counted) ... ok",
+      "test_separated_and_parallel_nested_clean (__main__.TrianglePairTests.test_separated_and_parallel_nested_clean) ... ok",
+      "test_touching_without_shared_vertex_flagged (__main__.TrianglePairTests.test_touching_without_shared_vertex_flagged) ... ok",
+      "test_vertex_adjacent_pair_skipped (__main__.TrianglePairTests.test_vertex_adjacent_pair_skipped) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 15 tests in 5.711s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_bead_evidence.py",
+    "rc": 0,
+    "seconds": 14.82,
+    "tail": [
+      "test_audit_validation (__main__.WallWidthAuditTests.test_audit_validation) ... ok",
+      "test_cylinder_audit_accepts_and_collapses (__main__.WallWidthAuditTests.test_cylinder_audit_accepts_and_collapses) ... ok",
+      "test_stadium_roundtrip_recovers_width (__main__.WidthEvidenceTests.test_stadium_roundtrip_recovers_width) ... ok",
+      "test_unsupported_cross_section_listed (__main__.WidthEvidenceTests.test_unsupported_cross_section_listed) ... ok",
+      "test_validation_rejections (__main__.WidthEvidenceTests.test_validation_rejections) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 11 tests in 14.735s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_field_gcode.py",
+    "rc": 0,
+    "seconds": 45.38,
+    "tail": [
+      "test_vwbus_ingestion_support_dominated (__main__.KiriMotoTests.test_vwbus_ingestion_support_dominated) ... ok",
+      "test_conservative_mode_documents_start_block_gap (__main__.ManV3Tests.test_conservative_mode_documents_start_block_gap) ... ok",
+      "test_feature_roles_split_helpers_from_model (__main__.ManV3Tests.test_feature_roles_split_helpers_from_model) ... ok",
+      "test_full_ingestion_no_unknowns (__main__.ManV3Tests.test_full_ingestion_no_unknowns) ... ok",
+      "test_layer_geometry (__main__.ManV3Tests.test_layer_geometry) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 8 tests in 45.310s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_model_export.py",
+    "rc": 0,
+    "seconds": 21.29,
+    "tail": [
+      "test_helpers_and_infill_never_contribute_boundary (__main__.SyntheticTests.test_helpers_and_infill_never_contribute_boundary) ... ok",
+      "test_identical_layers_merge_into_one_prism (__main__.SyntheticTests.test_identical_layers_merge_into_one_prism) ... ok",
+      "test_outline_change_stacks_disjoint_bands (__main__.SyntheticTests.test_outline_change_stacks_disjoint_bands) ... ok",
+      "test_validation_rejections (__main__.SyntheticTests.test_validation_rejections) ... ok",
+      "test_vertex_budget_counted_not_exported (__main__.SyntheticTests.test_vertex_budget_counted_not_exported) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 8 tests in 21.230s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_toolchain.py",
+    "rc": 0,
+    "seconds": 0.11,
+    "tail": [
+      "\u00a720.2-Orakel: Presets enthalten NIEMALS eine Eingabedatei. ... ok",
+      "test_unknown_param_rejected (__main__.ValidationTests.test_unknown_param_rejected) ... ok",
+      "test_unknown_tool_rejected (__main__.ValidationTests.test_unknown_tool_rejected) ... ok",
+      "test_valid_preset_passes (__main__.ValidationTests.test_valid_preset_passes) ... ok",
+      "test_wrong_schema_and_name_rejected (__main__.ValidationTests.test_wrong_schema_and_name_rejected) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 61 tests in 0.053s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_toolchain_steps.py",
+    "rc": 0,
+    "seconds": 6.93,
+    "tail": [
+      "test_r260_translit_twins_stay_in_sync (__main__.SystemWiringTests.test_r260_translit_twins_stay_in_sync)",
+      "R260: die Umschrift-Maps sind ZWILLINGE (toolchain._TRANSLIT ... ok",
+      "test_r261_step_progress_wired (__main__.SystemWiringTests.test_r261_step_progress_wired)",
+      "R261: Fortschritt je Stufe - der Job haengt on_step an run_chain ... ok",
+      "test_watcher_dispatch_and_registrations (__main__.SystemWiringTests.test_watcher_dispatch_and_registrations) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 27 tests in 6.873s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/r91_simulate.py",
+    "rc": 0,
+    "seconds": 5.78,
+    "tail": [
+      "PASS  completely empty file: clear refusal  [no outer wall found in 00_empty.gcode - the texture only wor]",
+      "PASS  E-only file (no XY): clear refusal  [no outer wall found in 00_eonly.gcode - the texture only wor]",
+      "=== 9. big file performance (Pi-class budget) ===",
+      "PASS  big 48000 outer pts: all but the first scattered, 400 layers, 2.3 MB in 1.1s  [gen=0.1s tex=1.1s]",
+      "PASS  streaming: peak RSS < 80 MB although the file is 2 MB  [peak=39 MB]",
+      "=== 10. output safety net ===",
+      "PASS  header documents the run (mode + source)  [; R175 seamless: 44 ridges around (effective 10.0mm) x 1 rep]",
+      "PASS  every G1 keeps its F value (speeds untouched)",
+      "",
+      "ALL R91 SIMULATIONS PASSED"
+    ]
+  },
+  {
+    "script": "tools/megatest.py",
+    "rc": 0,
+    "seconds": 330.27,
+    "tail": [
+      "   hc range top outline grid brim5                             1 file(s)   0.6s",
+      "   hc range holes E14+E27                                      1 file(s)   0.4s",
+      "   hc range from layer 1                                       1 file(s)   0.3s",
+      "   hc litho source                                             1 file(s)   1.4s",
+      "   hc litho 2-band FLAT on litho                               1 file(s)   4.3s",
+      "   hc texture FUZZY on frame                                   1 file(s)   2.8s",
+      "   .86 invariants: every swept file carries the v5 tag + a sane retract verdict",
+      "",
+      "======================================================================",
+      "MEGATEST: 224 runs, 237 files checked, 0 FAIL"
+    ]
+  },
+  {
+    "script": "tools/config_validator.py",
+    "rc": 0,
+    "seconds": 2.32,
+    "tail": [
+      "Files checked: 20",
+      "_STATE variables declared: 318",
+      "SAVE_VARIABLE keys seen: 501",
+      "",
+      "No errors found."
+    ]
+  },
+  {
+    "script": "tools/menu_sync_check.py",
+    "rc": 0,
+    "seconds": 0.19,
+    "tail": [
+      "[ok] menu export in sync (sha 5470abbe54ec)"
+    ]
+  },
+  {
+    "script": "tools/r165_doc_check.py",
+    "rc": 0,
+    "seconds": 24.28,
+    "tail": [
+      "==== R165 DOC CHECK: 50 macro tokens, 189 lcd paths, 279 menu parents, 10 ch.18 samples ====",
+      "==== R165 DOC CHECK: clean - documentation matches reality ===="
+    ]
+  },
+  {
+    "script": "tools/r265_manual_check.py",
+    "rc": 0,
+    "seconds": 0.1,
+    "tail": [
+      "   gelistet, aber nicht im Code: \u2014",
+      "   im Code, nicht gelistet: 2 \u00f6ffentliche (FLOW_PLAN_CREATE, FLOW_PLAN_UNLOCK \u2026)",
+      "B  Zahlen: {'index_entries_behauptet': 418, 'behauptet_public': 279, 'behauptet_intern': 110, 'led_effects_code': 0, 'led_states_code': 0, 'code_publik': 281, 'code_intern': 111, 'code_hooks': 29}",
+      "C  Men\u00fcpfade: 159 Paare gepr\u00fcft, 0 nicht aufl\u00f6sbar",
+      "D  Variablen: 1 gepr\u00fcft, 0 fehlen im Code",
+      "E  Befehle: 26 Code-Bl\u00f6cke, 0 unbekannte Befehle",
+      "",
+      "HINWEISE (2):",
+      "  - B: Handbuch sagt \u201e279 public\", Code hat 281",
+      "  - B: Handbuch sagt \u201e110 internal\", Code hat 111"
+    ]
+  },
+  {
+    "script": "tools/r288_brick_openings_check.py",
+    "rc": 0,
+    "seconds": 0.54,
+    "tail": [
+      "PASS B2x4 layer 1 carries the tube rings (open underside) - 77 circle segments on layer 1",
+      "PASS slope layer 1 carries its rear tube rings too - 53 circle segments",
+      "PASS B1x4 body stays hollow (2 wall loops, no infill hatch) - 8 extruding moves",
+      "PASS H1x4 hole band: long walls segmented (no full-length side wall) - 16 segments, longest 5.20mm",
+      "PASS H1x4 above the channel: full walls close the roof (bridge) - longest 31.24mm",
+      "PASS B2x4 top cap still closes solid (studs sit on a sealed top) - 160 cap moves",
+      "",
+      "RESULT: PASS - 6 checks, bricks are open where they must be"
+    ]
+  },
+  {
+    "script": "tools/r289_brick_families_check.py",
+    "rc": 0,
+    "seconds": 2.32,
+    "tail": [
+      "PASS G40 gear: tip diameter = teeth+2 = 42mm, teeth loops present - span 41.99mm, 884 moves",
+      "PASS G40 center keeps the O4.9 axle bore open (rim loop, no fill) - 64 core segments",
+      "PASS G12 generates (bore fits under the tooth roots) ",
+      "PASS AX6 mid-shaft: cross profile ~4.6mm across (fits the O4.9 holes) - 4.15mm",
+      "PASS AX6 tip tapers (entry chamfer < shaft) - tip 2.28 vs shaft 4.15",
+      "PASS AH2x2 socket is a THROUGH hole (cap layer keeps the keep-out) - 0 center-crossing cap segments",
+      "PASS dome hemisphere ends as a small solid disc (no dot-stub, no pillar) - cap 4.32mm",
+      "PASS dome base stacks (tube ring on layer 1) - 26 tube segments",
+      "",
+      "RESULT: PASS - 12 checks, the new families are pinned"
+    ]
+  },
+  {
+    "script": "tools/r286_scalexy_texture_check.py",
+    "rc": 0,
+    "seconds": 14.37,
+    "tail": [
+      "[PASS] 9a Spiral-Vase arc_fallback == 0 (arc_loops=200, fb=0)",
+      "[PASS] 9b z_repeats == 4 ohne n^2-Aliasing (n=4, banding=CLEAN)",
+      "[PASS] 9c _MergeWriter keine Z0.000 & E-Erhaltung (Z0.000=0, E_ratio=1.00000, merged=330)",
+      "[PASS] 7b apply_scale Signatur (mid_x/mid_y/pos/curve) (src, sx=1.0, sy=1.0, out_dir=None, bed=None, sxt=None, syt=None, scale_xy_mid_x=0.0, scale_xy_mid_y=0.0, scale_xy_mid_pos=50.0, scale_xy_curve='bezier')",
+      "[PASS] 7c Caller r2_postproc + r2_postproc_next synchron (4 Parameter in beiden Dateien)",
+      "[PASS] 7d LCD __scale Men\u00fc mid_x/mid_y/pos/mid_curve (__scale Men\u00fc + Watcher vollst\u00e4ndig)",
+      "[PASS] 8a cfg codes == Engine PATTERN_NAMES (113 cfg == 113 engine)",
+      "[PASS] 8b cfg names/codes/descs Parit\u00e4t == 113 (113/113/113)",
+      "",
+      "==== 16 passed, 0 failed ===="
+    ]
+  },
+  {
+    "script": "tools/test_release_regressions.py",
+    "rc": 0,
+    "seconds": 0.37,
+    "tail": [
+      "test_audio_import_does_not_undo_lcd_choice (__main__.ReleaseRegressions.test_audio_import_does_not_undo_lcd_choice) ... ok",
+      "test_audio_wave_and_explicit_device (__main__.ReleaseRegressions.test_audio_wave_and_explicit_device) ... ok",
+      "test_audio_wizard_eof_and_check_mode_do_not_write (__main__.ReleaseRegressions.test_audio_wizard_eof_and_check_mode_do_not_write) ... ok",
+      "test_range_fields_render_as_numeric_and_clamp (__main__.ReleaseRegressions.test_range_fields_render_as_numeric_and_clamp) ... ok",
+      "test_websocket_protocol_and_http_fallback (__main__.ReleaseRegressions.test_websocket_protocol_and_http_fallback) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 5 tests in 0.287s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_release31_regressions.py",
+    "rc": 0,
+    "tail": [
+      "test_range_metadata_is_immediately_idempotent_and_print_end_last (__main__.Release31Regressions.test_range_metadata_is_immediately_idempotent_and_print_end_last) ... [meta] .r2pending-zep865p0.r2tmp: thumbnail + time + filament added",
+      "ok",
+      "test_retired_fan_rows_have_boolean_enable_values (__main__.Release31Regressions.test_retired_fan_rows_have_boolean_enable_values) ... ok",
+      "test_stencil_all_plates_finalized_before_ready (__main__.Release31Regressions.test_stencil_all_plates_finalized_before_ready) ... ok",
+      "test_toolchain_metadata_precedes_ready_and_selection (__main__.Release31Regressions.test_toolchain_metadata_precedes_ready_and_selection) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 11 tests in 2.110s",
+      "",
+      "OK"
+    ],
+    "initial_rc": 1,
+    "rerun_after": "explicit FLOW nonce/menu contracts and regenerated complete manual index"
+  },
+  {
+    "script": "tools/test_override_flow_regressions.py",
+    "rc": 0,
+    "seconds": 0.92,
+    "tail": [
+      "test_menu_target_defaults_to_current_nozzle (__main__.RenderRegressionTests.test_menu_target_defaults_to_current_nozzle) ... ok",
+      "test_pa_calibration_respects_each_independent_retraction_flag (__main__.RenderRegressionTests.test_pa_calibration_respects_each_independent_retraction_flag) ... ok",
+      "test_print_start_declared_total_survives_live_reset_in_all_branches (__main__.RenderRegressionTests.test_print_start_declared_total_survives_live_reset_in_all_branches) ... ok",
+      "test_scalar_setters_render_separate_commands_in_order (__main__.RenderRegressionTests.test_scalar_setters_render_separate_commands_in_order) ... ok",
+      "test_web_fallback_target_and_ironing_help_match_lcd (__main__.RenderRegressionTests.test_web_fallback_target_and_ironing_help_match_lcd) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 17 tests in 0.785s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_calibration_and_pause_guards.py",
+    "rc": 0,
+    "seconds": 0.6,
+    "tail": [
+      "test_retract_tower_does_not_persist_invalid_inputs (__main__.CalibrationGuardTests.test_retract_tower_does_not_persist_invalid_inputs) ... ok",
+      "test_g28_restores_entry_mode_not_stale_saved_mode (__main__.G28AndProbeGuardTests.test_g28_restores_entry_mode_not_stale_saved_mode) ... ok",
+      "test_homing_guard_unlocks_without_removed_led_layer (__main__.G28AndProbeGuardTests.test_homing_guard_unlocks_without_removed_led_layer) ... ok",
+      "test_old_g28_saved_mode_read_mutation_is_caught (__main__.G28AndProbeGuardTests.test_old_g28_saved_mode_read_mutation_is_caught) ... ok",
+      "test_z_tilt_probes_without_led_traffic (__main__.G28AndProbeGuardTests.test_z_tilt_probes_without_led_traffic) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 9 tests in 0.513s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_r2_machine.py",
+    "rc": 0,
+    "seconds": 0.12,
+    "tail": [
+      "  \"save_config_overrides\": [],",
+      "  \"schema\": \"r2-machine-profile/1\",",
+      "  \"section_count\": 5,",
+      "  \"valid\": true",
+      "}",
+      "....",
+      "----------------------------------------------------------------------",
+      "Ran 4 tests in 0.050s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_release38_originals_and_sources.py",
+    "rc": 0,
+    "seconds": 2.68,
+    "tail": [
+      "test_primary_record_spans_match_original_and_cover_every_nonseparator_line (__main__.OriginalAndSourceTests.test_primary_record_spans_match_original_and_cover_every_nonseparator_line) ... ok",
+      "test_quantity_is_strict (__main__.OriginalAndSourceTests.test_quantity_is_strict) ... ok",
+      "test_queue_cancel_notifications_are_two_real_commands (__main__.OriginalAndSourceTests.test_queue_cancel_notifications_are_two_real_commands) ... ok",
+      "test_regular_export_never_uses_native_substitutes_or_deletes_old_models (__main__.OriginalAndSourceTests.test_regular_export_never_uses_native_substitutes_or_deletes_old_models) ... ok",
+      "test_source_index_has_complete_legacy_and_primary_units_without_done_claims (__main__.OriginalAndSourceTests.test_source_index_has_complete_legacy_and_primary_units_without_done_claims) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 10 tests in 2.501s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/test_release39_calibration_feedback.py",
+    "rc": 0,
+    "seconds": 2.25,
+    "tail": [
+      "test_pid_saved_fan_explicit_zero_and_separate_start (__main__.FeedbackTests.test_pid_saved_fan_explicit_zero_and_separate_start) ... ok",
+      "test_resonance_tree_is_not_hidden_without_shaper_or_accelerometer (__main__.FeedbackTests.test_resonance_tree_is_not_hidden_without_shaper_or_accelerometer) ... ok",
+      "test_screw_name_cannot_push_clock_or_direction_off_the_lcd (__main__.FeedbackTests.test_screw_name_cannot_push_clock_or_direction_off_the_lcd) ... ok",
+      "test_shared_mesh_temperature_is_exact_even_when_bed_was_hotter (__main__.FeedbackTests.test_shared_mesh_temperature_is_exact_even_when_bed_was_hotter) ... ok",
+      "test_shared_profile_writes_consumed_tool_keys_without_heating (__main__.FeedbackTests.test_shared_profile_writes_consumed_tool_keys_without_heating) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 15 tests in 2.068s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "tools/r216_bedscrews_check.py",
+    "rc": 0,
+    "seconds": 0.13,
+    "tail": [
+      "PASS next writes NOTHING to the SD (no SAVE_VARIABLE)",
+      "PASS next on the last screw parks at round end",
+      "PASS next without a running calibration says so",
+      "PASS done with 2 screws off REJECTS and names them",
+      "PASS round re-measures without a re-home",
+      "PASS eval round 2 counts the round and marks all ok",
+      "PASS done with everything nominal TAKES OVER + clears the state",
+      "PASS cancel clears state + display",
+      "",
+      "RESULT: PASS - 14 checks, bed-screw LCD flow fully pinned"
+    ]
+  },
+  {
+    "script": "tools/test_release40_catalogues.py",
+    "rc": 0,
+    "seconds": 0.72,
+    "tail": [
+      "test_set_confirmation_binds_exact_page_slot_count_and_clear_snapshot (__main__.CatalogTests.test_set_confirmation_binds_exact_page_slot_count_and_clear_snapshot) ... ok",
+      "test_set_inventory_duplicate_rows_and_cross_set_membership_not_lost (__main__.CatalogTests.test_set_inventory_duplicate_rows_and_cross_set_membership_not_lost) ... ok",
+      "test_stale_page_selection_uses_original_payload (__main__.CatalogTests.test_stale_page_selection_uses_original_payload) ... ok",
+      "test_supplied_scripts_preserved_imports_prompt_and_network_free (__main__.CatalogTests.test_supplied_scripts_preserved_imports_prompt_and_network_free) ... ok",
+      "test_ui_opaque_tokens_safe_gcode_and_snapshot_binding (__main__.CatalogTests.test_ui_opaque_tokens_safe_gcode_and_snapshot_binding) ... ok",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 30 tests in 0.437s",
+      "",
+      "OK"
+    ]
+  },
+  {
+    "script": "review-checks",
+    "rc": 0
+  }
+]

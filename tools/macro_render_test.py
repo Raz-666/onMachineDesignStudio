@@ -207,6 +207,8 @@ def build_printer(kamp=False, objs=None, excl=None, old_klipper=False, bare_idle
     'gcode_macro _COLORPIC_STATE': M(cpic_state_vars),   # R120
     'gcode_macro _BRICKS': M({'max_parts': 120,
     'catalog': ['B1x1','B1x2','B1x3','B1x4','B1x6','B1x8','B2x2','B2x3','B2x4','B2x6','B2x8','B4x4','B4x6','B4x8','B6x6','B6x8','B8x8','P1x2','P1x4','P1x6','P1x8','P2x2','P2x4','P2x6','P2x8','P4x4','P4x6','P4x8','P6x6','P6x8','P8x8','T1x1','T1x2','T1x3','T1x4','T1x6','T1x8','T2x2','T2x3','T2x4','T2x6','T2x8','BP8x8','BP16x16','BP24x24','BP11x16','BP16x22','G12','G16','G24','G40','AX2','AX4','AX6','AH2x2','D2x2']}),   # R121/R289
+    # .42: real empty FLOW preflight UI, not a fake print-ready state.
+    'gcode_macro _FLOW_PLAN_UI': M({'service_ready': False, 'pending': False, 'status': 'Noch kein Plan', 'arm': {}, 'request_nonce': 0, 'ack_nonce': 0, 'version': 0, 'layers': 0, 'flow': 0.0, 'speed': 0.0, 'hotend': 0.0, 'bed': 0.0}),
     # .40: shipped macro defaults exist on minimal AND reference printers.
     'gcode_macro _CATALOG_UI': M({'pending': False, 'domain': 'bricks',
         'kind': 'parts', 'token': '', 'rows': ['--']*8, 'page': 0, 'total': 0,
@@ -5466,6 +5468,7 @@ tests.append(('R75 watcher: _prime_nonces adopts the current counters (no re-fir
         'seal_nonce': None, 'litho_del_nonce': None, 'frame_nonce': None,
         'texture_nonce': None, 'file_check_nonce': None, 'colorpic_nonce': None,
         'bricks_nonce': None, 'brickkit_nonce': None,
+        'flow_plan_nonce': None, 'flow_plan_hello_nonce': None,
         'catalog_nonce': None, 'botanicals_nonce': None, 'blocks_nonce': None,
         'flowcap_fix_nonce': None, 'travelacc_fix_nonce': None,
         'segments_fix_nonce': None,
@@ -6723,14 +6726,14 @@ tests.append(('R86 modules: 17_generator.cfg sentinel + _CHECK_INSTALL lists 17'
     '_V18_GEN' in open(_gen86).read()
     and "('17_generator.cfg',       ['_V18_GEN'])" in open('macros/01_state.cfg').read()
     and 'all 17 modules' not in open('macros/01_state.cfg').read(), ''))
-tests.append(('R86-R224 watcher: NONCE_KEYS has 57 channels (.40 +source catalogues) incl. litho/seal/frame/twist '
+tests.append(('R86-R224 watcher: NONCE_KEYS has 59 channels (.42 +FLOW preflight/hello) incl. litho/seal/frame/twist '
     '+ the three fix channels (.108) + the two optimized-file channels (.128) '
     '+ the SD-browser image channel (.130) + the STL export channel (.136m) '
     '+ the shape generator channel (.136n) + the queue-clear channel (.136u) '
     '+ the mirror channel (.136v) + the toolchain channel (R259) '
     '+ the stencil channel (R267) + the doctor channel (R252 gap) '
     '+ the mold channel (R270) + the blank mold channel (R273)',
-    len(_pp.NONCE_KEYS) == 57 and 'catalog_nonce' in _pp.NONCE_KEYS and 'botanicals_nonce' in _pp.NONCE_KEYS and 'blocks_nonce' in _pp.NONCE_KEYS and 'obj_nonce' in _pp.NONCE_KEYS
+    len(_pp.NONCE_KEYS) == 59 and 'flow_plan_nonce' in _pp.NONCE_KEYS and 'flow_plan_hello_nonce' in _pp.NONCE_KEYS and 'catalog_nonce' in _pp.NONCE_KEYS and 'botanicals_nonce' in _pp.NONCE_KEYS and 'blocks_nonce' in _pp.NONCE_KEYS and 'obj_nonce' in _pp.NONCE_KEYS
     and 'mold_nonce' in _pp.NONCE_KEYS
     and 'mold_blank_nonce' in _pp.NONCE_KEYS
     and 'toolchain_nonce' in _pp.NONCE_KEYS
@@ -17079,6 +17082,8 @@ _ADDED135 += ['__main __maint __belt __how', '__main __maint __belt __how __a', 
 _ADDED135 += ['__main __gen __bricks __online', '__main __gen __bricks __online __botanicals', '__main __gen __bricks __online __color', '__main __gen __bricks __online __colors', '__main __gen __bricks __online __count', '__main __gen __bricks __online __detail1', '__main __gen __bricks __online __detail2', '__main __gen __bricks __online __help', '__main __gen __bricks __online __jobs', '__main __gen __bricks __online __jobs __clear', '__main __gen __bricks __online __jobs __export', '__main __gen __bricks __online __jobs __remove', '__main __gen __bricks __online __jobs __show', '__main __gen __bricks __online __parts', '__main __gen __bricks __online __refresh', '__main __gen __bricks __online __sets', '__main __gen __bricks __online __view', '__main __gen __bricks __online __view __next', '__main __gen __bricks __online __view __p0', '__main __gen __bricks __online __view __p1', '__main __gen __bricks __online __view __p2', '__main __gen __bricks __online __view __p3', '__main __gen __bricks __online __view __p4', '__main __gen __bricks __online __view __p5', '__main __gen __bricks __online __view __p6', '__main __gen __bricks __online __view __p7', '__main __gen __bricks __online __view __prev', '__main __gen __bricks __originals', '__main __gen __bricks __originals __help', '__main __gen __bricks __originals __open', '__main __gen __rc', '__main __gen __rc __colors', '__main __gen __rc __count', '__main __gen __rc __detail1', '__main __gen __rc __detail2', '__main __gen __rc __help', '__main __gen __rc __jobs', '__main __gen __rc __jobs __clear', '__main __gen __rc __jobs __export', '__main __gen __rc __jobs __remove', '__main __gen __rc __jobs __show', '__main __gen __rc __parts', '__main __gen __rc __refresh', '__main __gen __rc __sets', '__main __gen __rc __view', '__main __gen __rc __view __next', '__main __gen __rc __view __p0', '__main __gen __rc __view __p1', '__main __gen __rc __view __p2', '__main __gen __rc __view __p3', '__main __gen __rc __view __p4', '__main __gen __rc __view __p5', '__main __gen __rc __view __p6', '__main __gen __rc __view __p7', '__main __gen __rc __view __prev', '__main __system __catalogues', '__main __system __catalogues __boot', '__main __system __catalogues __bricks', '__main __system __catalogues __hours', '__main __system __catalogues __rc', '__main __system __catalogues __unlock']
 _ADDED135 += ['__main __gen __bricks __online __state', '__main __gen __rc __state']
 _ADDED135 += ['__main __gen __bricks __sourcekits', '__main __gen __bricks __sourcekits __open']
+# .42: explicit non-printable FLOW queue status/result/unlock rows.
+_ADDED135 += ['__main __maint __flow __plan_status', '__main __maint __flow __plan_result', '__main __maint __flow __plan_unlock']
 _ADDED135 = sorted(set(_ADDED135))
 tests.append(('R135 menu inventory: NOTHING lost - every vanished path is a '
               'documented merge/rename, every new one planned (golden = '
@@ -17629,12 +17634,13 @@ tests.append(('R160 CABLE_TIE_GENERATE CONFIRM=1 armed: second press = '
 import re as _re160
 _rows160 = _re160.findall(r'gcode:\n    (?:[^\n]*menu\.exit[^\n]*\n    )?'
                    r'([A-Z_]+(?: INDEX=\d+| PRESET=\w+)? CONFIRM=1)', _lcd160)
-tests.append(('R160 LCD: 59 rows confirm by DOUBLE PRESS (macro + CONFIRM=1), '
+tests.append(('R160 LCD: 60 rows confirm (.42 FLOW preflight) by DOUBLE PRESS (macro + CONFIRM=1), '
     'console stays single-shot (R224: +Mirror +Rope/Basket/Chess presets; '
     'R240: +the 6 profile actions +queue stop; R259: +Toolchain; R267: '
     '+the 10 stencil image slots; R270: +the mold build; R273: +the '
     'blank mold build; R287/26.29: +Range Create)',
-    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG'))]) == 59
+    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG'))]) == 60
+    and 'FLOW_PLAN_CREATE CONFIRM=1' in _lcd160
     and 'GEN_BOTANICALS CONFIRM=1' in _lcd160 and 'GEN_BLOCKS CONFIRM=1' in _lcd160
     and 'SET_LAYER_RANGE CONFIRM=1' in _lcd160
     and 'MOLD_CREATE CONFIRM=1' in _lcd160

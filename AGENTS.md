@@ -1,3 +1,15 @@
+## Aktueller Sicherungsstand 26.42: FLOW-Vorpruefung in der globalen Queue
+
+Workspace unveraendert .41 vorgefunden, sauber auf dessen Main-Merge gefast-forwarded.
+Neue FLOW_PLAN_CREATE-Anbindung beider Engines an echte FIFO/Idle/RAM/STOP samt
+atomarem, nicht druckbarem Pruefpaket. LCD: Plan erstellen + Status/Entsperren,
+Doppelklick bindet Parameter UND Hardware. Alter FLOW_TEST unveraendert per
+Konsole erhalten, nicht mehr versehentlich direkter LCD-Druckstart.
+**Noch kein Virtual-SD-Druckjob!** C39-09..13, Start/Mesh/Overrides, Z/Fan/Pause/
+Cancel/Cleanup und alle alten Register-/Analyse-/Botanicals-/RC-/Audio-Reste
+bleiben Implementierungsauftraege, nicht still auf Feldtests verschoben.
+Details: `docs-notes/FLOW-QUEUE-26.42.md` bzw. `FLOW-QUEUE-26.42.md` in docs-notes.
+
 ## Sicherungsstand 26.41: Wiederherstellung und FLOW-Geometriepilot
 
 Workspace erneut alt vorgefunden; zuerst gesichert, dann sicher auf .40/Main-Merge

@@ -1,0 +1,13 @@
+test_man_v3_window_export (__main__.FieldExportTests.test_man_v3_window_export) ... ok
+test_pumpkin_window_export (__main__.FieldExportTests.test_pumpkin_window_export) ... ok
+test_vwbus_window_export (__main__.FieldExportTests.test_vwbus_window_export) ... ok
+test_helpers_and_infill_never_contribute_boundary (__main__.SyntheticTests.test_helpers_and_infill_never_contribute_boundary) ... ok
+test_identical_layers_merge_into_one_prism (__main__.SyntheticTests.test_identical_layers_merge_into_one_prism) ... ok
+test_outline_change_stacks_disjoint_bands (__main__.SyntheticTests.test_outline_change_stacks_disjoint_bands) ... ok
+test_validation_rejections (__main__.SyntheticTests.test_validation_rejections) ... ok
+test_vertex_budget_counted_not_exported (__main__.SyntheticTests.test_vertex_budget_counted_not_exported) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 21.230s
+
+OK

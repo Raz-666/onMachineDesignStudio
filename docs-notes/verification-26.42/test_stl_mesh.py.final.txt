@@ -1,0 +1,11 @@
+test_known_ribbon_geometry_all_axis_directions (__main__.MeshTests.test_known_ribbon_geometry_all_axis_directions) ... ok
+test_known_stacked_ribbon_topology_defect (__main__.MeshTests.test_known_stacked_ribbon_topology_defect) ... ok
+test_obj_parser_rejects_corrupt_structure (__main__.MeshTests.test_obj_parser_rejects_corrupt_structure) ... ok
+test_stl_parser_detects_reversal_duplicate_and_open_mesh (__main__.MeshTests.test_stl_parser_detects_reversal_duplicate_and_open_mesh) ... ok
+test_stl_parser_robustness_keeps_binary_stl_coverage (__main__.MeshTests.test_stl_parser_robustness_keeps_binary_stl_coverage) ... ok
+test_support_excluded_and_input_unchanged (__main__.MeshTests.test_support_excluded_and_input_unchanged) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.026s
+
+OK

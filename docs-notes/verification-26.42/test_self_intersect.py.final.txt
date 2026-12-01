@@ -1,0 +1,20 @@
+test_cylinder_closure_self_check_clean (__main__.ClosedSurfaceTests.test_cylinder_closure_self_check_clean) ... ok
+test_interpenetrating_tetrahedra_flagged (__main__.ClosedSurfaceTests.test_interpenetrating_tetrahedra_flagged) ... ok
+test_single_tetrahedron_clean (__main__.ClosedSurfaceTests.test_single_tetrahedron_clean) ... ok
+test_stl_roundtrip_exact_vertices (__main__.ClosedSurfaceTests.test_stl_roundtrip_exact_vertices) ... ok
+test_twisted_star_rejected_only_by_self_check (__main__.ClosedSurfaceTests.test_twisted_star_rejected_only_by_self_check) ... ok
+test_full_rose_closed_volume_is_measured_not_assumed (__main__.RealRoseSelfIntersectionTests.test_full_rose_closed_volume_is_measured_not_assumed) ... ok
+test_cell_size_guard (__main__.TrianglePairTests.test_cell_size_guard) ... ok
+test_coplanar_overlap_flagged_disjoint_clean (__main__.TrianglePairTests.test_coplanar_overlap_flagged_disjoint_clean) ... ok
+test_crossing_through_shared_vertex_out_of_scope (__main__.TrianglePairTests.test_crossing_through_shared_vertex_out_of_scope) ... ok
+test_crossing_triangles_flagged (__main__.TrianglePairTests.test_crossing_triangles_flagged) ... ok
+test_degenerate_triangle_rejected (__main__.TrianglePairTests.test_degenerate_triangle_rejected) ... ok
+test_reported_pairs_capped_but_counted (__main__.TrianglePairTests.test_reported_pairs_capped_but_counted) ... ok
+test_separated_and_parallel_nested_clean (__main__.TrianglePairTests.test_separated_and_parallel_nested_clean) ... ok
+test_touching_without_shared_vertex_flagged (__main__.TrianglePairTests.test_touching_without_shared_vertex_flagged) ... ok
+test_vertex_adjacent_pair_skipped (__main__.TrianglePairTests.test_vertex_adjacent_pair_skipped) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 5.711s
+
+OK

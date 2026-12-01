@@ -1,0 +1,13 @@
+{
+  "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.42.zip",
+  "bytes": 50249077,
+  "sha256": "ba99d32b59859681b732b86e0cc436f12c4eacfa7701af054d51a01aaecb56c5",
+  "entries": 684,
+  "crc": "PASS",
+  "exact_staged_product_manifest": "PASS",
+  "every_entry_matches_workspace": "PASS",
+  "old_archives_unchanged": 41,
+  "package_checker": "r199: 12 PASS",
+  "scope": "Non-printable FLOW FIFO preflight only; actual Virtual-SD/control acceptance remains open",
+  "receipt_note": "Postbuild receipt intentionally outside frozen ZIP"
+}

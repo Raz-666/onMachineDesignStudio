@@ -77,7 +77,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-26.41'
+POSTPROC_RELEASE = 'R2-2026-11-26.42'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -9780,7 +9780,7 @@ def _r2_version():
 # menu side needs the matching switch (SD_NAV_ENABLE in lcd_menues.cfg).
 SD_BROWSER_ON = False
 
-NONCE_KEYS = ('catalog_nonce', 'botanicals_nonce', 'blocks_nonce', 'preview_nonce', 'range_nonce', 'label_gen_nonce', 'reso_nonce',
+NONCE_KEYS = ('flow_plan_nonce', 'flow_plan_hello_nonce', 'catalog_nonce', 'botanicals_nonce', 'blocks_nonce', 'preview_nonce', 'range_nonce', 'label_gen_nonce', 'reso_nonce',
               'bridge_nonce', 'plot_text_nonce', 'plot_status_nonce', 'host_nonce',
               'label_fit_nonce', 'retract_fix_nonce', 'vol_fix_nonce',
               'cable_tie_nonce', 'angle_nonce', 'litho_nonce', 'seal_nonce',
@@ -29981,6 +29981,7 @@ def watch(directory, interval=5.0, once=False):
     last_plottext_nonce = None
     last_plot_nonce = None        # R134: plot-on-selection
     last_plotcal_nonce = None       # R122: plot calibration test
+    flow_plan_state = {}            # .42 queued, non-printable FLOW preflight
     catalog_state = {}              # .40 shared catalogue channel
     last_extra_nonces = {}           # .34 planning/model exports
     last_bricks_nonce = None         # R121: building bricks
@@ -30574,7 +30575,7 @@ def watch(directory, interval=5.0, once=False):
             _freeze133 = (
                 'label_gen_nonce', 'cable_tie_nonce', 'angle_nonce',
                 'litho_nonce', 'seal_nonce', 'frame_nonce', 'texture_nonce',
-                'catalog_nonce', 'botanicals_nonce', 'blocks_nonce',
+                'flow_plan_nonce', 'flow_plan_hello_nonce', 'catalog_nonce', 'botanicals_nonce', 'blocks_nonce',
                 'colorpic_nonce', 'bricks_nonce', 'brickkit_nonce',
                 'figures_nonce', 'reso_nonce', 'bridge_nonce',
                 'plot_text_nonce', 'plot_status_nonce', 'plot_cal_nonce',
@@ -30776,6 +30777,8 @@ def watch(directory, interval=5.0, once=False):
                 last_stencil_nonce = _np.get('stencil_nonce')    # R267
                 last_mold_nonce = _np.get('mold_nonce')      # R270
                 last_mold_blank_nonce = _np.get('mold_blank_nonce')  # R273
+                flow_plan_state.update(started=True, nonce=_np.get('flow_plan_nonce'))
+                flow_plan_state['hello_nonce'] = _np.get('flow_plan_hello_nonce')
                 catalog_state.update(started=True, nonce=_np.get('catalog_nonce'), auto_checked=False)
                 last_extra_nonces.update({k: _np.get(k) for k in ('botanicals_nonce','blocks_nonce')})
                 last_bricks_nonce = _np.get('bricks_nonce')       # R121
@@ -32857,6 +32860,15 @@ def watch(directory, interval=5.0, once=False):
                            _colorpic_job120, ram_min=110)   # R223: photo
         except Exception as e:                              # noqa: BLE001
             print(f'[colorpic] poll error: {e!r}', flush=True)
+
+        # .42 FLOW preflight: same FIFO/idle/RAM/STOP semantics; never a print.
+        if not busy:
+            try:
+                from r2_flow_service import poll as _flow_plan_poll
+                _flow_plan_poll(flow_plan_state, rv, directory, _spawn_job,
+                                _moonraker_gcode, _job_tick)
+            except Exception:
+                print('[flow-plan] preflight request failed; no print started', flush=True)
 
         # .40 catalogue actions share the real queue, idle/RAM gates, cancel,
         # audio/status and output validation. No independent network thread.
