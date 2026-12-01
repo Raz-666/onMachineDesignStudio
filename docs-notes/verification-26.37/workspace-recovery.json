@@ -1,0 +1,21 @@
+{
+  "stash": "26abb459a2e2ce427a1e37b6c9c7399548226b46",
+  "old_head": "9cc3896d505f9e2b77036fb764d170e3bb0933c0",
+  "restored_head": "30c238a979b95c287d725ef598ab0a1d12e46feb",
+  "tracked_patch_matches_preserved_26_33": true,
+  "untracked_byte_matches": {
+    "AUFGABEN_ABGLEICH_BERICHT.md": false,
+    "docs-notes/RELEASE-26.30-VERIFICATION.md": true,
+    "klipper-e3-r2d2-UPDATE-R2-2026-11-26.29.zip": true,
+    "klipper-e3-r2d2-UPDATE-R2-2026-11-26.30.zip": true,
+    "tools/test_release_regressions.py": false
+  },
+  "untracked_at_26_30": {
+    "AUFGABEN_ABGLEICH_BERICHT.md": true,
+    "docs-notes/RELEASE-26.30-VERIFICATION.md": true,
+    "klipper-e3-r2d2-UPDATE-R2-2026-11-26.29.zip": true,
+    "klipper-e3-r2d2-UPDATE-R2-2026-11-26.30.zip": true,
+    "tools/test_release_regressions.py": true
+  },
+  "resolution": "Stash kept, tracked patch byte-identical to archived .33 recovery, untracked files exact at .30. Safe fast-forward to merged .36 after unshallow. No old patch reapplied."
+}

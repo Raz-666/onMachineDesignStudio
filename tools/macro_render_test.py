@@ -108,7 +108,9 @@ sdm_vars = {
     'litho_files': [], 'litho_dims': {}, 'litho_total': 0,
     'sd_path': '', 'sd_page': 0,
 }
-state_vars = {    'file_maxrate': 0.0, 'file_derived': False, 'file_travel': 0.0,   # R111/R121: flow-cap + travel LCD read these
+# Legacy response assertions run with diagnostics explicitly enabled.
+# test_release37_console.py covers real quiet defaults and command identity.
+state_vars = {    'console_verbose': True, 'file_maxrate': 0.0, 'file_derived': False, 'file_travel': 0.0,   # R111/R121: flow-cap + travel LCD read these
     'mode': 'printing', 'layer': 2, 'total_layers': 100, 'current_type': 'WALL-OUTER', 'file_type': 'marked',
     'file_material': 'PLA', 'file_bed': 60, 'file_bed_after': 60,
     'file_hotend_first': 210, 'file_hotend_after': 215, 'file_layer_height': 0.2,

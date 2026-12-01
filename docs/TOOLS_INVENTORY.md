@@ -3,7 +3,7 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-26.36 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-26.37 (R285). Auto-checked against reality by
 `tools/r165_doc_check.py`; the version line here is not typed by hand —
 see "The version rule" below.*
 
@@ -323,3 +323,17 @@ silently migrated; register #20 stays open. Range/Texture sources are never
 renamed. `gcode_meta.py` now closes the source-thumbnail input handle reliably. The ZIP
 builder also updates the primary manual/inventory version headers, without
 changing historical version examples.
+
+### 26.37: console source audit and quiet-path regression
+
+`tools/r2_console_audit.py` is a read-only, stdlib-only inventory (JSON on stdout)
+of active macro console sites. It distinguishes direct RESPOND/action sites from
+NOTIFY calls, which emit via the central helper; these numbers must NOT be added
+as measured executions. LCD-only M117, native Klipper echoes/Stats and host
+journals are outside its scope. Indirect/manual call frequency remains explicit.
+
+`tools/test_release37_console.py`: 10 offline tests, including 396 configurations
+for quiet/verbose command parity and a 1020-cycle file-stream regression. Legacy
+macro-render response assertions explicitly opt into verbose mode. The separate
+one-off .36 comparison receipt covers 792 renders against the frozen old macros.
+No service, printer or MCU command is executed by these tests.

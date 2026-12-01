@@ -3,7 +3,7 @@
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.36`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.37`. Current-release notes supersede historical filename/UI
 examples retained in older chapters; the version changelog lives in README.md.
 
 This is the operating manual for the complete macro system: what the printer can
@@ -3429,7 +3429,25 @@ an OS/amplifier setting. TEST_SOUNDS is refused during printing/paused.
 ## 18. Console messages
 
 `[OK]` success · `[i]` info · `[!]` warning · `!!` error. M117 mirrors the
-essence onto the LCD. Typical lines you will meet:
+essence onto the LCD. Since 26.37 repetitive automatic override/feature success
+messages are **quiet by default**. For a short diagnosis use
+`SET_CONSOLE_VERBOSE ENABLE=1`; turn them off again with
+`SET_CONSOLE_VERBOSE ENABLE=0`. This is RAM-only and resets OFF at a Klipper
+restart. Invalid values are rejected. `SHOW_STATUS` reports the setting.
+
+Only R2 success echoes are gated: M104/M109/M140/M190 redirections, M106,
+M204, M220's first-layer cap, M221's pre-print redirection, file PA/retraction
+and APPLY_TYPE feature/shaper diagnostics. Actual commands and state capture
+still execute. Even in verbose mode the existing feature-signature dedupe
+remains. Explicit live-control feedback, heating/wait notices, planned pauses,
+start decisions, warnings, errors and NOTIFY remain visible. Native Klipper
+command echoes (`pressure_advance`, input shaper, heater waits), `Stats` in
+klippy.log and watcher service logs are **not** filtered. No timing/MCU cure is
+claimed. The start-decision reminder intentionally remains every 16 seconds
+while waiting (including the micro-move warning).
+
+The first three redirect examples below require verbose mode; lifecycle/status
+examples remain visible normally:
 
 ```
 M104: 215C -> OVERWRITE -> 225C (layer 1)
@@ -4050,7 +4068,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-413 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **276 public + 108 internal macros exist in total** (384 `gcode_macro` + 29 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+414 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **277 public + 108 internal macros exist in total** (385 `gcode_macro` + 29 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4087,11 +4105,12 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **SET_SOUND_THEME** | ENABLE=0 | Enable an original space fanfare at host startup |
 | _R2_IDLE_VOICE |  | Host cold-idle timer state |
 
-### Notifications — 04_notify.cfg (3)
+### Notifications — 04_notify.cfg (4)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **NOTIFY** | TEXT, LEVEL='info', SOUND | notification helper: text + sound in one call |
 | **SHOW_STATUS** |  | full status: mode, material, overrides, live values |
+| **SET_CONSOLE_VERBOSE** | ENABLE=0 | Opt in to repetitive automatic file/feature diagnostics (1=ON, 0=OFF, RAM only, restart defaults OFF) |
 | _V04_NOTIFY |  | Version sentinel of 04_notify.cfg |
 
 ### Materials & profiles — 05_materials.cfg (33)

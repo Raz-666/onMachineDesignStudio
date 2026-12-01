@@ -32,6 +32,7 @@ jobs:
           python3 tools/test_release34_integrations.py
           python3 tools/test_release35_geometry.py
           python3 tools/test_release36_names.py
+          python3 tools/test_release37_console.py
 
       - name: Generator and host integration sweep
         run: python3 tools/r197_gen_sweep.py

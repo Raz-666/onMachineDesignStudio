@@ -10,6 +10,10 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.37): runtime macro console diagnostics made
+opt-in; process()/make_range() unchanged. Before updating stamp references,
+all 23 .36 frozen MD5s and summaries were reproduced byte-exactly with ONLY
+POSTPROC_RELEASE restored to .36. Proof: verification-26.37/golden-stamp-proof.txt.
 RE-FREEZE HISTORY (R2-2026-11-26.36): all 23 fixture contents and summaries
 byte-identical to frozen .35 with ONLY the release stamp restored. Range paths
 now follow the tool-first pilot, but executable file contents do not change.
@@ -549,19 +553,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Re-frozen from the CURRENT module (26.11); r81 now 23/23 byte-identical
 # (md5 AND summaries). A stamp bump must ALWAYS be followed by a re-freeze
 # here - the goldens are version-stamp-sensitive by design.
-REF_MD5 = {'mr01': 'e2b6ec435a649d73f0a193053b8be4ad',
- 'mr02': 'ae3fb9bca6a7d12306236256463c9248',
- 'mr03': 'd460c3b0d4d3dba638ef32d8dfccac90',
- 'mr04': 'b8b35bf61066ed8ed2b27f319ace856f',
- 'mr05': '56f7858f96dc2f35e127b94ad8635366',
- 'mr06': 'adb839bd7f2f0ad7cabb9a66d2390fff',
- 'mr07': '4718b1011e6904364f8b83d8cf659860',
- 'mr08': 'b9613065d11216d42c2677b9d1ca6cfb',
- 'mr09': 'ca2e44e1d5a81ca41b743ee15d6778f8',
- 'mr10': '8f63063c321bc2653f9c4cbf1e9e4e8a',
- 'mr11': '7f76363629ac7a9d6011893b43496eef',
- 'mr12': 'a548399972c1bbbc826a16dc1a3111eb',
- 'mr13': '25c56874bcdf601ad93d6ea45ded6883',
+REF_MD5 = {'mr01': '4546abeb7bfa7502123cb4e520032de9',
+ 'mr02': '66a8ba58dac74a466c3d29ac21b12801',
+ 'mr03': 'cd21eb1f0bbf18cf9361725a1931e008',
+ 'mr04': '628d17d227e7fb2e41af8a63020f07fc',
+ 'mr05': 'fcf9a2ad69e20087318118b5967bca92',
+ 'mr06': '2d7d74d0719697b78c15d1d48822a569',
+ 'mr07': 'e9c9d564a0fd672c5370904e4dc4583f',
+ 'mr08': 'ce90546d87c099554977c94746da818b',
+ 'mr09': '39c56a25291aa751ecd6304079902e35',
+ 'mr10': 'e8bd44da48f7d4765d9df07e7ed45c34',
+ 'mr11': 'ea996bb606e7e0a47911dbda6e995207',
+ 'mr12': '8fa4c327952d70861a4783ad57bae0d2',
+ 'mr13': '0d53b2c8247b7bfad8832a373d9b2a41',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

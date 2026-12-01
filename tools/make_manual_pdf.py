@@ -2365,10 +2365,19 @@ chapter('16','Sound reference',
 
 
 chapter('18','Console messages',
+  P('Since 26.37 automatic override/feature success chatter is quiet by default. '
+    'SET_CONSOLE_VERBOSE ENABLE=1 temporarily enables diagnostics, ENABLE=0 turns them off. '
+    'RAM only, restart defaults OFF. SHOW_STATUS reports the setting. '
+    'Invalid values are rejected. Actual heater/fan/flow/speed/PA/retraction/shaper commands still run.'),
+  P('Gated: file temperature redirects, M106, M204, M220 first-layer cap, M221 pre-print redirect, '
+    'file PA/retraction and feature/shaper diagnostics. Existing feature-signature dedupe remains in verbose mode. '
+    'Explicit live feedback, heating/wait notices, NOTIFY, warnings and errors stay visible. '
+    'Klipper native command echoes, klippy.log Stats and watcher service logs are not filtered. '
+    'Start-decision reminders remain every 16 seconds while waiting. No MCU timing cure claimed.'),
   CODE('[OK] success [i] info [!] warning !! error'),
   *B('RESPOND lines carry these prefixes in Mainsail; M117 mirrors the essence onto the LCD',
-     'temperature redirects log BOTH values: M104: 215C -&gt; OVERWRITE -&gt; 225C (layer 1)',
-     'M220 S100% capped to 65% (layer 1) — the file\'s preamble hit the L1 brake',
+     'verbose only - temperature redirects log BOTH values: M104: 215C -&gt; OVERWRITE -&gt; 225C (layer 1)',
+     'verbose only - M220 S100% capped to 65% (layer 1) — the file\'s preamble hit the L1 brake',
      'Layer 1: speed brake re-applied (65% after resume) — the resume fix at work',
      'Sequential print: next object (NAME) - back to LAYER-1 temperatures',
      'Temp tower: layer 21 -&gt; 215C — band control at work',
@@ -2635,7 +2644,8 @@ from collections import OrderedDict
 from xml.sax.saxutils import escape
 from html import unescape
 from r266_manual_index import zellen_aus_handbuch
-_man_index = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'MANUAL.md'), encoding='utf-8').read()
+with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'MANUAL.md'), encoding='utf-8') as _index_handle:
+    _man_index = _index_handle.read()
 _man_index = _man_index.split('## 25. Complete macro index', 1)[1].split('## 26.', 1)[0]
 _index_groups = OrderedDict()
 for _name, (_params, _purpose, _heading) in zellen_aus_handbuch(_man_index).items():
@@ -2647,7 +2657,8 @@ for _t,_rows in _MIDX:
     _flow29.append(H2(_t))
     _flow29.append(TBL(['Macro','Parameters (default)','What it does'],[[_n,_p,_d] for _n,_p,_d in _rows],[48*mm,56*mm,60*mm]))
 
-chapter('25','Complete macro index — all macros with parameters', *_flow29)
+chapter('25','Complete macro index — all macros with parameters',
+  P('%d entries from the current MANUAL.md macro index. Public commands and internal hooks are grouped by module.' % sum(len(rows) for _, rows in _MIDX)), *_flow29)
 
 chapter('26','Electronics &amp; expansion — U2C + EBB42 + Relay V1.2',
   P("One four-wire harness to the toolhead instead of a thick bundle, the printer switchable off while "

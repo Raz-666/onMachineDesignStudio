@@ -1,0 +1,8 @@
+{
+  "reference_commit": "eb16014663262a225e56632a85b940cc4e592775",
+  "renders_compared": 792,
+  "hot_macros": 11,
+  "all_non_console_commands_identical": true,
+  "excluded_diagnostic_cache": "SET_GCODE_VARIABLE VARIABLE=fecho_* only",
+  "mode_matrix": "quiet+verbose, ignore on/off, layer 1/2, printing/paused/idle, fan SCALE/HOLD/LIVE"
+}

@@ -1,0 +1,1 @@
+PASS: all 23 .36 frozen fixture MD5s and summaries reproduced byte-exactly by .37 engine with ONLY POSTPROC_RELEASE restored to .36. Runtime macro diagnostics do not change generated G-code.
