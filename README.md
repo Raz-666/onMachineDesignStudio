@@ -1,3 +1,14 @@
+## 26.43 – ausfuehrbarer FLOW-SD-Pilot mit LCD-Steuerung
+
+FLOW jetzt zusaetzlich als echter Virtual-SD-Stream aus der globalen Queue:
+**SD-Datei erstellen > SD Start (2x) > Hauptmenue FLOW SD Steuerung**. Frisches Mesh,
+kooperatives Heizen, Fortschritt, Pause/Weiter, Z, Fan und bestaetigter Abbruch.
+**Vor erstem Druck Fehlerhook einrichten.** Kein Autostart, keine reale
+Hardwareabnahme; Homing/Mesh bleiben nur an Befehlsgrenzen abbrechbar.
+[Einrichtung, Verhalten, harte Grenzen und Nachweise](docs-notes/FLOW-SD-26.43.md).
+Andere Muster und saemtlicher alter Backlog bleiben erhalten. Die folgenden
+26.42-Hinweise beschreiben die weiterhin separate nicht druckbare Vorpruefung.
+
 ## 26.42 – FLOW-Pruefpaket ueber globale Queue, noch kein Druckjob
 
 Maintenance > Flow Cal. > **Plan erstellen** friert Eingaben/Hardware ein und

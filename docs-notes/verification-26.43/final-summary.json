@@ -1,0 +1,20 @@
+{
+  "programs": 57,
+  "program_results": "PASS",
+  "review": "PASS",
+  "flow_sd_methods": 19,
+  "macro_checks": "2078/2078 PASS",
+  "r197": "481/481 PASS",
+  "pdf_builders": 28,
+  "pdf_text_inspection": "PASS",
+  "old_zips_unchanged": 42,
+  "audio_wavs_unchanged": 11,
+  "geometry_functions_unchanged": [
+    "freeze",
+    "bounds",
+    "plan"
+  ],
+  "engine_byte_parity": "PASS",
+  "hardware_acceptance": false,
+  "home_mesh_interrupt": "next native command boundary only"
+}

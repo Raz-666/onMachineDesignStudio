@@ -77,7 +77,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-26.42'
+POSTPROC_RELEASE = 'R2-2026-11-26.43'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -10057,6 +10057,14 @@ def _is_data_file(path):
     viewer could open it). Every text path must ask this first."""
     q = str(path).replace('\\', '/').lower()
     return q.endswith(('.stl.gcode', '.obj.gcode')) or '/stl/' in q
+
+
+def _is_flow_sd(path):
+    try:
+        with open(path, 'rb') as source:
+            return source.read(len(b'; R2 FLOW SD schema=1\n')) == b'; R2 FLOW SD schema=1\n'
+    except OSError:
+        return False
 
 
 def _is_gen_name(name):
@@ -24601,6 +24609,9 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
                'info_added': False, 'skipped': False, 'by_object': False,
                'layers': 0, 'method': None, 'types': 0, 'upgraded': False, 'upgraded_from': 'v1',
                'retract_pairs': 0}
+    if _is_flow_sd(path):
+        summary['skipped'] = True
+        return summary
     # Check the same skip predicates before an optional in-place rewrite.
     # A tagged/plotter file reported as skipped must not be modified first.
     if retract_rewrite and not dry:
@@ -27647,6 +27658,8 @@ def _meta_finalize(p, src=None, force=False):
     (own R2-META block replaced)."""
     try:
         import gcode_meta
+        if _is_flow_sd(p):
+            return 'foreign'  # sealed calibration lifecycle/manifest must not be rewritten
         head = gcode_meta._read_head(p) if not force else ''
         if not force and ('; R2-GEN' not in head
                 and '/optimized/' not in p.replace('\\', '/')
@@ -29761,6 +29774,9 @@ def watch(directory, interval=5.0, once=False):
                 seen[p] = key
                 _seen_dirty149[0] += 1     # R149: persist across restarts
                 _done98 += 1
+                if _is_flow_sd(p):
+                    stats['tagged_before'] += 1
+                    return
                 # R226 (.136x field log): Orca/Bambu define objects with
                 # CENTER only - KAMP's SMART_PARK / adaptive mesh read
                 # .polygon and ABORT the print start (jinja UndefinedError,
@@ -30340,6 +30356,8 @@ def watch(directory, interval=5.0, once=False):
                 # field Pi)
                 for _o in (outs or []):
                     try:
+                        if _is_flow_sd(_o):
+                            continue  # immutable verified calibration, no moverate/tag patch
                         if _o and os.path.isfile(_o) \
                                 and str(_o).endswith('.gcode') \
                                 and not str(_o).lower().endswith(('.stl.gcode', '.obj.gcode')):
@@ -32861,14 +32879,14 @@ def watch(directory, interval=5.0, once=False):
         except Exception as e:                              # noqa: BLE001
             print(f'[colorpic] poll error: {e!r}', flush=True)
 
-        # .42 FLOW preflight: same FIFO/idle/RAM/STOP semantics; never a print.
+        # .42/.43 FLOW: same FIFO/idle/RAM/STOP; explicit SD file or preflight, never autostart.
         if not busy:
             try:
                 from r2_flow_service import poll as _flow_plan_poll
                 _flow_plan_poll(flow_plan_state, rv, directory, _spawn_job,
                                 _moonraker_gcode, _job_tick)
             except Exception:
-                print('[flow-plan] preflight request failed; no print started', flush=True)
+                print('[flow-plan] request failed; no print started', flush=True)
 
         # .40 catalogue actions share the real queue, idle/RAM gates, cancel,
         # audio/status and output validation. No independent network thread.

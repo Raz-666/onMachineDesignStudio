@@ -1,0 +1,13 @@
+{
+  "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.43.zip",
+  "bytes": 50601768,
+  "sha256": "b7d40a6dd98d5430de293a6b6dc7207e45363931f89c0a398558b305b10c2189",
+  "entries": 771,
+  "crc": "PASS",
+  "exact_staged_product_manifest": "PASS",
+  "every_entry_matches_workspace": "PASS",
+  "old_archives_unchanged": 42,
+  "package_checker": "r199: 12 PASS",
+  "scope": "Executable FLOW SD pilot; home/mesh abort at native command boundaries, hardware acceptance and other patterns OPEN",
+  "receipt_note": "Postbuild receipt intentionally outside frozen ZIP"
+}

@@ -1510,6 +1510,14 @@ chapter('4','Scenario library — every file type walked through',
 
 
 chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithophanes, ColorPic, Gaskets, Frames, Bricks, Kits &amp; Figures, String Art',
+  H2('26.43 executable FLOW SD pilot'),
+  P('Maintenance > Flow Cal.: SD-Datei erstellen, SD Start (2x), Hauptmenue FLOW SD Steuerung. '
+    'Install _FLOW_SD_ERROR in virtual_sdcard on_error_gcode before printing, preserving own hooks. '
+    'Frozen FIFO job, fresh full mesh, cooperative heating, contacting 2mm brim, L1 50 percent. '
+    'Actual SD progress/layers and stationary pause/resume, bounded Z, absolute fan, two-press cancel. '
+    'No auto-start. Homing/mesh cancel only at native command boundaries; MCU queued motion is not '
+    'erased. Not hardware-certified. Other patterns remain open. See docs-notes/FLOW-SD-26.43.md. '
+    'The following .42/.41 sections are historical or refer only to the separate preflight action.'),
   H2('26.42 queued FLOW preflight - NOT a print job'),
   P('Maintenance > Flow Cal. > Plan erstellen replaces the old immediate LCD macro print action. '
     'Two presses freeze the same parameter/hardware snapshot into the existing global idle/RAM/STOP FIFO. '

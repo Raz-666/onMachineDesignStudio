@@ -1,24 +1,26 @@
 {
  "generator": "menu_json_export.py (.136j R211)",
  "source": "lcd_menues.cfg",
- "sections": 2574,
+ "sections": 2588,
  "counts": {
-  "list": 352,
-  "command": 1575,
+  "list": 353,
+  "command": 1586,
   "vsdlist": 1,
-  "input": 646
+  "input": 648
  },
- "sha256": "221f4fc11b141fdb",
+ "sha256": "81a733ce4d91d9aa",
  "live_objects": [
   "bed_mesh",
   "configfile",
   "display_status",
   "exclude_object",
   "extruder",
+  "fan",
   "firmware_retraction",
   "gcode_macro _BED_SCREWS_UI",
   "gcode_macro _CATALOG_UI",
   "gcode_macro _FLOW_PLAN_UI",
+  "gcode_macro _FLOW_SD",
   "gcode_macro _GEN_PRESET",
   "gcode_macro _MATERIALS",
   "gcode_macro _PREVIEW",
@@ -30,7 +32,8 @@
   "input_shaper",
   "print_stats",
   "save_variables",
-  "toolhead"
+  "toolhead",
+  "virtual_sdcard"
  ],
  "tree": {
   "id": "__main",
@@ -25802,6 +25805,19 @@
         "children": []
        },
        {
+        "id": "__main __maint __flow __accel",
+        "type": "input",
+        "name": "Accel {menu.input|int}",
+        "input": "{printer['save_variables'].variables.pa_cal_accel|default(3000)}",
+        "input_min": "100",
+        "input_max": "{printer.toolhead.max_accel}",
+        "input_step": "100",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=pa_cal_accel VALUE={menu.input|int}"
+        ],
+        "children": []
+       },
+       {
         "id": "__main __maint __flow __layer",
         "type": "input",
         "name": "Layer: {menu.input|round(2)}",
@@ -25951,7 +25967,26 @@
         "name": "How: flow cube",
         "gcode": [
          "RESPOND MSG=\"Plan erstellen: double press queues frozen geometry/manifest only. NO executable print file, heating or movement.\"",
-         "RESPOND MSG=\"2mm touching brim, 50% first-layer feed - Virtual-SD start/mesh/pause/Z/fan/cancel still pending. Legacy FLOW_TEST remains console-only, not a controllable SD job.\""
+         "RESPOND MSG=\"Realer FLOW-Pfad: SD-Datei erstellen, danach SD Start 2x und SD Drucksteuerung. Frisches Mesh, 2mm Kontaktbrim, L1 50 Prozent. Plan erstellen bleibt optional und NICHT druckbar. Legacy FLOW_TEST bleibt Konsole.\""
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __sdmake",
+        "type": "command",
+        "name": "> SD-Datei erstellen",
+        "gcode": [
+         "FLOW_PRINT_CREATE CONFIRM=1"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __sdstart",
+        "type": "command",
+        "name": "SD Start (2x)",
+        "enable": "{printer['gcode_macro _FLOW_SD'].ready and not printer['gcode_macro _FLOW_SD'].active}",
+        "gcode": [
+         "FLOW_SD_START CONFIRM=1"
         ],
         "children": []
        }
@@ -27577,6 +27612,108 @@
     "name": "Setup",
     "enable": "{False}",
     "children": []
+   },
+   {
+    "id": "__main __flowprint",
+    "type": "list",
+    "name": "FLOW SD Steuerung",
+    "enable": "{printer['gcode_macro _FLOW_SD'].active}",
+    "children": [
+     {
+      "id": "__main __flowprint __status",
+      "type": "command",
+      "name": "{printer['gcode_macro _FLOW_SD'].stage[:20]}",
+      "gcode": [
+       "RESPOND MSG=\"FLOW SD: {printer['gcode_macro _FLOW_SD'].stage}. Heizpause setzt automatisch fort. Nutzerpause nur mit Weiter. Homing/Mesh nur an Befehlsgrenzen abbrechbar, Notfall M112.\""
+      ],
+      "children": []
+     },
+     {
+      "id": "__main __flowprint __progress",
+      "type": "command",
+      "name": "L{printer['gcode_macro _STATE'].layer}/{printer['gcode_macro _FLOW_SD'].layers} {(printer.virtual_sdcard.progress|default(0)*100)|int}%",
+      "gcode": [
+       "RESPOND MSG=\"SD {printer.print_stats.state}: Layer {printer['gcode_macro _STATE'].layer}/{printer['gcode_macro _FLOW_SD'].layers}, Fortschritt {(printer.virtual_sdcard.progress|default(0)*100)|int}%\""
+      ],
+      "children": []
+     },
+     {
+      "id": "__main __flowprint __values",
+      "type": "command",
+      "name": "F{printer['gcode_macro _FLOW_SD'].flow|int}% V{printer['gcode_macro _FLOW_SD'].speed|int}",
+      "gcode": [
+       "RESPOND MSG=\"FLOW fix: {printer['gcode_macro _FLOW_SD'].flow}%, {printer['gcode_macro _FLOW_SD'].speed}mm/s, Bett {printer['gcode_macro _FLOW_SD'].bed}C, Duese {printer['gcode_macro _FLOW_SD'].hot}C. L1 50 Prozent.\""
+      ],
+      "children": []
+     },
+     {
+      "id": "__main __flowprint __zval",
+      "type": "command",
+      "name": "Z {printer.gcode_move.homing_origin[2]|default(0)|float|round(3)}mm",
+      "gcode": [
+       "RESPOND MSG=\"FLOW Babystep {printer.gcode_move.homing_origin[2]|default(0)|float|round(3)}mm, Grenze +/-0.5mm, waehrend Druckphase\""
+      ],
+      "children": []
+     },
+     {
+      "id": "__main __flowprint __zplus",
+      "type": "command",
+      "name": "Z +0.025mm",
+      "gcode": [
+       "FLOW_SD_Z DZ=0.025"
+      ],
+      "children": []
+     },
+     {
+      "id": "__main __flowprint __zminus",
+      "type": "command",
+      "name": "Z -0.025mm",
+      "gcode": [
+       "FLOW_SD_Z DZ=-0.025"
+      ],
+      "children": []
+     },
+     {
+      "id": "__main __flowprint __fan",
+      "type": "input",
+      "name": "Fan {menu.input|int}%",
+      "input": "{printer.fan.speed*100}",
+      "input_min": "0",
+      "input_max": "100",
+      "input_step": "5",
+      "gcode": [
+       "FLOW_SD_FAN PCT={menu.input|int}"
+      ],
+      "children": []
+     },
+     {
+      "id": "__main __flowprint __pause",
+      "type": "command",
+      "name": "Pause",
+      "gcode": [
+       "_FLOW_SD_PAUSE"
+      ],
+      "children": []
+     },
+     {
+      "id": "__main __flowprint __resume",
+      "type": "command",
+      "name": "Weiter",
+      "gcode": [
+       "_FLOW_SD_RESUME"
+      ],
+      "children": []
+     },
+     {
+      "id": "__main __flowprint __cancel",
+      "type": "command",
+      "name": "{'NOCHMAL Abbruch' if printer['gcode_macro _FLOW_SD'].cancel_arm else 'Abbruch (2x)'}",
+      "gcode": [
+       "_FLOW_SD_CANCEL"
+      ],
+      "children": []
+     }
+    ]
    }
   ]
  }

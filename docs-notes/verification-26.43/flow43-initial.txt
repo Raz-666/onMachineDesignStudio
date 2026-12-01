@@ -1,0 +1,72 @@
+test_actual_producer_parser_and_fifo_to_file_no_autostart_or_replay (__main__.FileTests.test_actual_producer_parser_and_fifo_to_file_no_autostart_or_replay) ... ERROR
+test_atomic_versions_concurrency_cancel_symlink_and_engine_rewrite_protection (__main__.FileTests.test_atomic_versions_concurrency_cancel_symlink_and_engine_rewrite_protection) ... ok
+test_executable_file_manifest_and_geometry_match_legacy_oracle (__main__.FileTests.test_executable_file_manifest_and_geometry_match_legacy_oracle) ... ok
+test_device_error_uses_real_upstream_on_error_and_no_resume_tail (__main__.StreamTests.test_device_error_uses_real_upstream_on_error_and_no_resume_tail) ... ok
+test_heat_cancel_and_user_pause_never_autoresume (__main__.StreamTests.test_heat_cancel_and_user_pause_never_autoresume) ... ok
+test_homing_and_mesh_cancel_at_next_command_boundary (__main__.StreamTests.test_homing_and_mesh_cancel_at_next_command_boundary) ... ok
+test_missing_error_hook_or_changed_hardware_blocks_before_heat_or_motion (__main__.StreamTests.test_missing_error_hook_or_changed_hardware_blocks_before_heat_or_motion) ... ok
+test_old_giant_macro_mutation_fails_control_boundary_oracle (__main__.StreamTests.test_old_giant_macro_mutation_fails_control_boundary_oracle) ... FAIL
+test_real_sd_pause_babystep_fan_resume_cancel_no_later_moves (__main__.StreamTests.test_real_sd_pause_babystep_fan_resume_cancel_no_later_moves) ... FAIL
+test_success_restores_state_and_real_print_stats_complete (__main__.StreamTests.test_success_restores_state_and_real_print_stats_complete) ... FAIL
+
+======================================================================
+ERROR: test_actual_producer_parser_and_fifo_to_file_no_autostart_or_replay (__main__.FileTests.test_actual_producer_parser_and_fifo_to_file_no_autostart_or_replay)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 282, in test_actual_producer_parser_and_fifo_to_file_no_autostart_or_replay
+    self.assertEqual(2,ast.literal_eval(sv['flow_plan_request'])['schema'])
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/ast.py", line 110, in literal_eval
+    return _convert(node_or_string)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/ast.py", line 109, in _convert
+    return _convert_signed_num(node)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/ast.py", line 83, in _convert_signed_num
+    return _convert_num(node)
+           ^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/ast.py", line 74, in _convert_num
+    _raise_malformed_node(node)
+  File "/usr/lib/python3.11/ast.py", line 71, in _raise_malformed_node
+    raise ValueError(msg + f': {node!r}')
+ValueError: malformed node or string: {'schema': 2, 'machine': {'x_min': 0.0, 'x_max': 230.0, 'y_min': 0.0, 'y_max': 230.0, 'z_max': 250, 'nozzle': 0.4, 'filament': 1.75, 'max_velocity': 300.0, 'max_accel': 5000.0, 'hotend_max': 285.0, 'bed_max': 120.0}, 'explicit': {'size': 20.0, 'height': 2.0}, 'saved': {}}
+
+======================================================================
+FAIL: test_old_giant_macro_mutation_fails_control_boundary_oracle (__main__.StreamTests.test_old_giant_macro_mutation_fails_control_boundary_oracle)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 360, in test_old_giant_macro_mutation_fails_control_boundary_oracle
+    before=len(r.moves);r.interrupt(lambda n,d:n=='G1','CANCEL_PRINT\nCANCEL_PRINT')
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 231, in interrupt
+    if not self.reached.wait(5):raise AssertionError('test never reached device')
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: test never reached device
+
+======================================================================
+FAIL: test_real_sd_pause_babystep_fan_resume_cancel_no_later_moves (__main__.StreamTests.test_real_sd_pause_babystep_fan_resume_cancel_no_later_moves)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 303, in test_real_sd_pause_babystep_fan_resume_cancel_no_later_moves
+    r.interrupt(lambda n,d:n=='G1' and float(d.get('E',0))>0,'PAUSE')
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 231, in interrupt
+    if not self.reached.wait(5):raise AssertionError('test never reached device')
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: test never reached device
+
+======================================================================
+FAIL: test_success_restores_state_and_real_print_stats_complete (__main__.StreamTests.test_success_restores_state_and_real_print_stats_complete)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 324, in test_success_restores_state_and_real_print_stats_complete
+    self.assertEqual('complete',r.stats.state);self.assertFalse(r.f['active']);self.assertEqual('Fertig',r.f['stage'])
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'complete' != 'error'
+- complete
++ error
+
+
+----------------------------------------------------------------------
+Ran 10 tests in 13.389s
+
+FAILED (failures=3, errors=1)

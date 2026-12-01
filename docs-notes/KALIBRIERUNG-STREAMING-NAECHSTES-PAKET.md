@@ -1,3 +1,18 @@
+## Stand 26.43: erster echter FLOW-SD-Stream, Abnahme bleibt geteilt
+
+FLOW_PRINT_CREATE baut ueber dieselbe globale FIFO eine ausfuehrbare, versiegelte
+SD-Datei mit eingefrorenen Werten. Expliziter LCD-Start (2x), frisches Mesh,
+kooperatives Heizen, normaler print_stats/Layer/SD-Fortschritt sowie echte
+Pause/Weiter/Z/Fan/Cancel-Routen und Cleanup implementiert. Die .42-Vorpruefung
+und alle alten Muster bleiben erhalten. Details: `docs-notes/FLOW-SD-26.43.md`
+(bzw. `FLOW-SD-26.43.md` innerhalb docs-notes).
+**Keine volle C39-09..13-/Hardwareabnahme:** Homing/Mesh nur an nativen
+Befehlsgrenzen abbrechbar, kein sofortiger physischer MCU-Stopp. Stationaere
+Pause ohne Parken, Haftung/Probe/MCU-Nachlauf am Zielgeraet noch zu pruefen.
+Andere Kalibriermuster weiterhin mit eigenem Altgeometrieorakel zu migrieren;
+Material-/Hardwarevererbung und Resultatgueltigkeit separat. Alle aelteren
+Analyse-/REGISTER-/Botanicals-/RC-/Audio-Auftraege bleiben offen.
+
 ## Stand 26.42
 
 FLOW-Pruefpakete sind jetzt an die globale FIFO angebunden, mit eingefrorenem

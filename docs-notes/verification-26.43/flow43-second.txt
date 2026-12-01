@@ -1,0 +1,27 @@
+test_actual_producer_parser_and_fifo_to_file_no_autostart_or_replay (__main__.FileTests.test_actual_producer_parser_and_fifo_to_file_no_autostart_or_replay) ... ok
+test_atomic_versions_concurrency_cancel_symlink_and_engine_rewrite_protection (__main__.FileTests.test_atomic_versions_concurrency_cancel_symlink_and_engine_rewrite_protection) ... ok
+test_executable_file_manifest_and_geometry_match_legacy_oracle (__main__.FileTests.test_executable_file_manifest_and_geometry_match_legacy_oracle) ... ok
+test_device_error_uses_real_upstream_on_error_and_no_resume_tail (__main__.StreamTests.test_device_error_uses_real_upstream_on_error_and_no_resume_tail) ... ok
+test_heat_cancel_and_user_pause_never_autoresume (__main__.StreamTests.test_heat_cancel_and_user_pause_never_autoresume) ... ok
+test_homing_and_mesh_cancel_at_next_command_boundary (__main__.StreamTests.test_homing_and_mesh_cancel_at_next_command_boundary) ... ok
+test_missing_error_hook_or_changed_hardware_blocks_before_heat_or_motion (__main__.StreamTests.test_missing_error_hook_or_changed_hardware_blocks_before_heat_or_motion) ... ok
+test_old_giant_macro_mutation_fails_control_boundary_oracle (__main__.StreamTests.test_old_giant_macro_mutation_fails_control_boundary_oracle) ... FAIL
+test_real_sd_pause_babystep_fan_resume_cancel_no_later_moves (__main__.StreamTests.test_real_sd_pause_babystep_fan_resume_cancel_no_later_moves) ... ok
+test_success_restores_state_and_real_print_stats_complete (__main__.StreamTests.test_success_restores_state_and_real_print_stats_complete) ... ok
+
+======================================================================
+FAIL: test_old_giant_macro_mutation_fails_control_boundary_oracle (__main__.StreamTests.test_old_giant_macro_mutation_fails_control_boundary_oracle)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 359, in test_old_giant_macro_mutation_fails_control_boundary_oracle
+    before=len(r.moves);r.interrupt(lambda n,d:n=='G1','CANCEL_PRINT\nCANCEL_PRINT')
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 230, in interrupt
+    if not self.reached.wait(5):raise AssertionError('test never reached device')
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: test never reached device
+
+----------------------------------------------------------------------
+Ran 10 tests in 9.687s
+
+FAILED (failures=1)

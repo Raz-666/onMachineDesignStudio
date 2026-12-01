@@ -1,0 +1,11 @@
+MANUAL.md <> CODE  (5017 Zeilen, 441 Makros im Code, 2588 Menüzweige)
+
+A  Makro-Index: 441 Namen gelistet · Code: 285 öffentlich, 156 intern
+   gelistet, aber nicht im Code: —
+   im Code, nicht gelistet: 0 öffentliche (— …)
+B  Zahlen: {'index_entries_behauptet': 441, 'behauptet_public': 285, 'behauptet_intern': 125, 'led_effects_code': 0, 'led_states_code': 0, 'code_publik': 285, 'code_intern': 125, 'code_hooks': 31}
+C  Menüpfade: 160 Paare geprüft, 0 nicht auflösbar
+D  Variablen: 1 geprüft, 0 fehlen im Code
+E  Befehle: 26 Code-Blöcke, 0 unbekannte Befehle
+
+keine Abweichung gefunden
