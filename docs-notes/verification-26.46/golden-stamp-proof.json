@@ -1,0 +1,121 @@
+{
+  "active_release": "R2-2026-11-26.46",
+  "restored_only": "POSTPROC_RELEASE=R2-2026-11-26.45 (in memory)",
+  "results": [
+    {
+      "case": "mr01",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "mr02",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "mr03",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "mr04",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "mr05",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "mr06",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "mr07",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "mr08",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "mr09",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "mr10",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "mr11",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "mr12",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "mr13",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "pr01",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "pr02",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "pr03",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "pr04",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "pr05",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "pr06",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "pr07",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "pr08",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "pr09",
+      "md5_matches": true,
+      "summary_matches": true
+    },
+    {
+      "case": "pr10",
+      "md5_matches": true,
+      "summary_matches": true
+    }
+  ]
+}

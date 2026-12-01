@@ -211,6 +211,8 @@ def build_printer(kamp=False, objs=None, excl=None, old_klipper=False, bare_idle
     'gcode_macro _FLOW_SD': M({'ready': False, 'file': '', 'start_arm': '', 'active': False, 'stage': 'Idle', 'user_pause': False, 'auto_wait': False, 'heat_stage': '', 'heat_ticks': 0, 'cancel_arm': False, 'saved': {}, 'hot': 0.0, 'bed': 0.0, 'layers': 0, 'flow': 0.0, 'speed': 0.0}),
     'gcode_macro _FLOW_PLAN_UI': M({'service_ready': False, 'pending': False, 'status': 'Noch kein Plan', 'arm': {}, 'request_nonce': 0, 'ack_nonce': 0, 'version': 0, 'layers': 0, 'flow': 0.0, 'speed': 0.0, 'hotend': 0.0, 'bed': 0.0}),
     # .40: shipped macro defaults exist on minimal AND reference printers.
+    'gcode_macro _FRAME_PLATE_UI': M({'pending': False, 'count':0, 'rows':['--']*8}),
+    'gcode_macro FRAME_LIST': M({'arm':''}),
     'gcode_macro _CATALOG_UI': M({'pending': False, 'domain': 'bricks',
         'kind': 'parts', 'token': '', 'rows': ['--']*8, 'page': 0, 'total': 0,
         'bricks_snapshot': '', 'rc_snapshot': '', 'bricks_count': 0,
@@ -5471,7 +5473,7 @@ tests.append(('R75 watcher: _prime_nonces adopts the current counters (no re-fir
         'texture_nonce': None, 'file_check_nonce': None, 'colorpic_nonce': None,
         'bricks_nonce': None, 'brickkit_nonce': None,
         'flow_plan_nonce': None, 'flow_plan_hello_nonce': None,
-        'catalog_nonce': None, 'botanicals_nonce': None, 'blocks_nonce': None,
+        'frame_jobs_nonce': None, 'catalog_nonce': None, 'botanicals_nonce': None, 'blocks_nonce': None,
         'flowcap_fix_nonce': None, 'travelacc_fix_nonce': None,
         'segments_fix_nonce': None,
         'figures_nonce': None, 'plot_cal_nonce': None,
@@ -5653,8 +5655,8 @@ tests.append(('R77 label: base layers storm-free (storm was 108; R216 '
 tests.append(('R77 label: base-layer E stable (R117 serpentine beads, '
                'R183/R184 brim air gaps - label brim AND the purge tower '
                'brim run further out; R231: layer 3 gains the contour ink '
-               'E 282.9/164.6/185.4)',
-    [_lay77[i][1] for i in range(3)] == [282.9, 164.6, 185.4], str(_lay77[:3])))
+               'U46 contacting brim E 287.3/164.6/185.4)',
+    [_lay77[i][1] for i in range(3)] == [287.3, 164.6, 185.4], str(_lay77[:3])))
 tests.append(('R77/R83 label: total G10 <= 340 (storm was 636; R83 adds discrete '
                'glyph-to-glyph retracts; R224 walls=3 multiplies them and R231 '
                'splits the glyph work over contour+fill layers (305) - the '
@@ -6728,14 +6730,14 @@ tests.append(('R86 modules: 17_generator.cfg sentinel + _CHECK_INSTALL lists 17'
     '_V18_GEN' in open(_gen86).read()
     and "('17_generator.cfg',       ['_V18_GEN'])" in open('macros/01_state.cfg').read()
     and 'all 17 modules' not in open('macros/01_state.cfg').read(), ''))
-tests.append(('R86-R224 watcher: NONCE_KEYS has 59 channels (.42 +FLOW preflight/hello) incl. litho/seal/frame/twist '
+tests.append(('R86-R224 watcher: NONCE_KEYS has 60 channels (.46 +Frame list) incl. litho/seal/frame/twist '
     '+ the three fix channels (.108) + the two optimized-file channels (.128) '
     '+ the SD-browser image channel (.130) + the STL export channel (.136m) '
     '+ the shape generator channel (.136n) + the queue-clear channel (.136u) '
     '+ the mirror channel (.136v) + the toolchain channel (R259) '
     '+ the stencil channel (R267) + the doctor channel (R252 gap) '
     '+ the mold channel (R270) + the blank mold channel (R273)',
-    len(_pp.NONCE_KEYS) == 59 and 'flow_plan_nonce' in _pp.NONCE_KEYS and 'flow_plan_hello_nonce' in _pp.NONCE_KEYS and 'catalog_nonce' in _pp.NONCE_KEYS and 'botanicals_nonce' in _pp.NONCE_KEYS and 'blocks_nonce' in _pp.NONCE_KEYS and 'obj_nonce' in _pp.NONCE_KEYS
+    len(_pp.NONCE_KEYS) == 60 and 'frame_jobs_nonce' in _pp.NONCE_KEYS and 'flow_plan_nonce' in _pp.NONCE_KEYS and 'flow_plan_hello_nonce' in _pp.NONCE_KEYS and 'catalog_nonce' in _pp.NONCE_KEYS and 'botanicals_nonce' in _pp.NONCE_KEYS and 'blocks_nonce' in _pp.NONCE_KEYS and 'obj_nonce' in _pp.NONCE_KEYS
     and 'mold_nonce' in _pp.NONCE_KEYS
     and 'mold_blank_nonce' in _pp.NONCE_KEYS
     and 'toolchain_nonce' in _pp.NONCE_KEYS
@@ -11629,7 +11631,9 @@ import hashlib as _hl119
 import math as _math119
 import re as _re119
 _D119 = tempfile.mkdtemp(prefix='r119_')
-_MD5_120 = '707d2d5af060a65882f7870111edf29c'   # re-frozen R231 (.136ac): the text is a FLUSH INLAY now (contours burn into the solid layer B-1, fills sit flush with the top layer B, no raised text by default) - the whole layer plan changed, base layers 1+2 stay byte-stable (R77 E pins 282.9/164.6 unchanged). Re-freeze AFTER verifying: 4 layers, M600 in L4, text after it.
+# U46: first-Z half speed/contact brim; non-brim geometry/E unchanged,
+# independent migration receipt: verification-26.46/label-output-migration.json
+_MD5_120 = '294a1ab84d1de629e63f992b1bbc1bd2'   # re-frozen R231 (.136ac): the text is a FLUSH INLAY now (contours burn into the solid layer B-1, fills sit flush with the top layer B, no raised text by default) - the whole layer plan changed, base layers 1+2 stay byte-stable (R77 E pins 282.9/164.6 unchanged). Re-freeze AFTER verifying: 4 layers, M600 in L4, text after it.
 
 def _labpts119(path, li):
     _t = open(path).read()
@@ -17092,6 +17096,20 @@ _ADDED135 += ['__main __maint __flow __plan_status', '__main __maint __flow __pl
 # .43: executable FLOW SD generation/start, shared test accel, real controls.
 _ADDED135 += ['__main __maint __flow __accel']
 _ADDED135 += ['__main __maint __flow __sdmake', '__main __maint __flow __sdstart', '__main __flowprint', '__main __flowprint __status', '__main __flowprint __progress', '__main __flowprint __values', '__main __flowprint __zval', '__main __flowprint __zplus', '__main __flowprint __zminus', '__main __flowprint __fan', '__main __flowprint __pause', '__main __flowprint __resume', '__main __flowprint __cancel']
+# U46: requested moves, not accidental menu loss. Translate only expected
+# inventories; the frozen pre-.104 reference above stays untouched.
+_moves46=(('__main __gen __mold','__main __preprint __mods __mold'),
+          ('__main __gen __blocks','__main __preprint __mods __blocks'),
+          ('__main __preprint __mods __poff','__main __preprint __poff'))
+for old,new in _moves46:
+    moved=[p for p in (_gold135+_ADDED135) if p==old or p.startswith(old+' ')]
+    _REMOVED135 += [p for p in moved if p in _gold135]
+    _ADDED135=[p for p in _ADDED135 if p not in moved]
+    _ADDED135 += [new+p[len(old):] for p in moved]
+_ADDED135 += ['__main __preprint __mods '+p for p in ('__blocks __chain','__blocks __output','__mold __chain','__mold __blank __chain','__cake __chain','__plot __chain')]
+_ADDED135 += ['__main __gen __bricks __online __jobs __plates']
+_ADDED135 += ['__main __gen __frame __jobs']+['__main __gen __frame __jobs __'+p for p in ('status','add','remove','clear','build')]+['__main __gen __frame __jobs __row'+str(i) for i in range(8)]
+_REMOVED135=sorted(set(_REMOVED135))
 _ADDED135 = sorted(set(_ADDED135))
 tests.append(('R135 menu inventory: NOTHING lost - every vanished path is a '
               'documented merge/rename, every new one planned (golden = '
@@ -17140,16 +17158,16 @@ tests.append(('R175b Pre-Print order (.130 wish list): File info FIRST -> '
               '-> Motion (Velocity/Extrusion/Retraction submenus) -> '
               'Features -> utilities -> Profiles at the very END, lone '
               'Defaults entry gone (it duplicated Profiles > Defaults)',
-              _pre135 == ['__file', '__fixes', '__mods', '__material',
+              _pre135 == ['__file', '__fixes', '__mods', '__poff', '__material',
                           '__temps', '__fil', '__motion', '__feat', '__pre',
                           '__mesh', '__confirm', '__alloff', '__profs'],
               str(_pre135)))
 tests.append(('R175b Pre-Print Tools submenu + Motion split (R259: '
               '+Toolchain after Mirror)',
-              _kids135('__preprint __mods') == ['__poff', '__tex', '__rng',
+              _kids135('__preprint __mods') == ['__tex', '__rng',
                                                 '__scale', '__twist',
                                                 '__mirror', '__toolchain',
-                                                '__cake', '__plot']
+                                                '__cake', '__plot', '__mold', '__blocks']
               and _kids135('__preprint __motion') == ['__vel', '__ext',
                                                       '__ret', '__zh1', '__zh2']
               and _kids135('__preprint __motion __vel')[-2:] == ['__spfe',
@@ -17159,7 +17177,7 @@ tests.append(('R175b Pre-Print Tools submenu + Motion split (R259: '
                                                          '__fc'],
               str(_kids135('__preprint __mods'))))
 
-_poffblk135 = _lcd135[_lcd135.index('[menu __main __preprint __mods __poff]'):
+_poffblk135 = _lcd135[_lcd135.index('[menu __main __preprint __poff]'):
                       _lcd135.index('[menu __main __preprint __mods __tex]')]
 tests.append(('R135/R151 Offset X/Y/Z: ONE fine input per axis (0.05mm '
               'steps, fast turn 0.5mm) + a How-it-works row - the coarse/fine '
@@ -20677,9 +20695,9 @@ out = render(_tcadd, {'TOOL': 'scale'})
 tests.append(('R285 TOOLCHAIN_ADD renders: tool saved + add nonce bumped',
     'VARIABLE=toolchain_add_tool VALUE=' in out
     and 'VARIABLE=toolchain_add_nonce VALUE=' in out, out[:150]))
-out = render(_tcadd, {'TOOL': 'cake'})
-tests.append(('R285 TOOLCHAIN_ADD: a chainable tool is enforced in the '
-    'macro already (cake refused)', 'bad tool' in out
+out = render(_tcadd, {'TOOL': 'unknown_tool'})
+tests.append(('R285/U46 TOOLCHAIN_ADD: a chainable tool is enforced in the '
+    'macro already (unknown refused)', 'bad tool' in out
     and 'VARIABLE=toolchain_add_nonce' not in out, ''))
 _tcop = get_body('macros/17_generator.cfg', 'TOOLCHAIN_OP')
 out = render(_tcop, {'OP': 'DEL', 'IDX': 2})

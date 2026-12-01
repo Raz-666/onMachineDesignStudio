@@ -1,0 +1,40 @@
+# Aktiver Zusatzauftrag 26.46 – Reihenfolge und Abnahme
+
+Dieser Auftrag ergänzt REGISTER-81/A38/C39/MASTER und ersetzt nichts.
+
+| ID | Auftrag | Abnahmekriterium / aktuelle Grenze |
+|---|---|---|
+| U46-01 | Bricks zuerst fertigstellen und vollständig integrieren | Originalkatalog/Teilelisten/FIFO erhalten; tatsächliche Mengen auf Platten, geometrisch passende Anordnung, Herkunft/BOM/Farben; keine generischen Ersatzteile. Originalmontagen und reale Passung/Slicing nicht aus Metadaten behaupten. |
+| U46-02 | Blocks fertigstellen, unter Pre-Print > Tools | Aktuelle Datei übernehmen, Modell und sinnvoll sicherer Druckpfad, verständliche Grenzen, FIFO/Bestätigung/kein Neustart-Replay; Quellgeometrie nicht erfinden. |
+| U46-03 | Mold ebenfalls unter Pre-Print > Tools, Offset eine Ebene höher | Tatsächliche Menüwege/Export/Web und alte Console-APIs erhalten; kein versehentliches Starten durch Parametereditieren. |
+| U46-04 | Alle Pre-Print-Tools als Toolchain-Jobs | Echter Adapter statt totem Add-Knopf, eingefrorene Einstellungen, korrekter typisierter Handoff, Mehrfachausgaben nicht still verlieren; Offset ausgenommen. |
+| U46-05 | Schablonen reparieren, zusätzliche Ein-Ebenen-Schablone | Materialflächen statt nur Umrisse; ausgesparte Motivbereiche bleiben wirklich frei, unterscheidbare Tonbereiche/Platten; echte Extrusionsabdeckung gegen Masken prüfen. Eine Schablone ist nicht bloß eine Druckschicht. |
+| U46-06 | Weitere sinnvolle Kalibrierdrucke auf echtes SD-Streaming | Vorhandenen Lifecycle/FIFO/LCD-Steuerung verwenden, eigenständiges Geometrieorakel und Fehler-/Pause-/Z-/Fan-/Cancel-Nachweise. Kein printing-Flag als Ersatz. |
+| U46-07 | Erste Schicht generell langsamer und 1–2mm Brim für Generatoren | Extrusion der ersten Schicht tatsächlich 25–30mm/s oder 40–50% des Normaltempos, auch nach Normalisierung; Kontaktbrim je Objekt, Platzprüfung inklusive Brim. Plotter-/Modellausgaben nicht mit Extrusionsbefehlen beschädigen. |
+| U46-08 | Frame-Jobliste analog Labels/Bricks | Mehrere kleine Frames inkl. zugehöriger Teile auf einer Platte, echte kollisionsfreie Belegung; Add atomar abweisen wenn voll, Zustand unverändert, alle Einstellungen pro Job einfrieren. |
+
+Status und konkrete Prüfnachweise werden bei der Umsetzung ergänzt. Alte
+Erledigt-Häkchen sind keine Abnahme dieser neuen Anforderungen. Hardware-/
+Originalquellen-Abhängigkeiten bleiben ausdrücklich von Offline-Implementierung
+getrennt. Kein Test-Go für reale Drucker-Konfiguration oder Bewegungen erteilt.
+
+## Teilstand 26.46
+
+- U46-01 **teilweise**: Originalmengen-OBJ-Plattenexport/FIFO implementiert;
+  Originalmontage, Printability/Slicing, Botanicals-Komplettsets bleiben offen.
+- U46-02 **teilweise**: Menü, STL und konservativer unterstützter Voxel-Druck;
+  freie Überhänge werden verweigert, keine allgemeine Solid-/Supportrekonstruktion.
+- U46-03 **umgesetzt/offline geprüft**: gewünschte Menüverschiebungen und Webexport.
+- U46-04 **teilweise**: zehn echte G-Code-Adapter, zusätzliche Add-Knöpfe;
+  Cut/Mold nur explizite Einzelhälfte, Plot nur terminale Pen-Datei. Allgemeine
+  Modell-/Multifile-Ketten und vollständige Mold-Settingsvererbung weiter offen.
+- U46-05 **Offline-Geometrie geprüft**: tatsächliche Füllung gleich Materialmaske,
+  freie Cutouts, vier verschiedene Tonflächen, zusätzliche Ein-Ton-Option.
+- U46-06 **offen, in dieser Version nicht migriert**. FLOW-SD bleibt erhalten.
+- U46-07 **teilweise**: Normalisierer-L1 je Objekt und mehrere Kontaktbrims;
+  globale Pflichtbrims/allumfassende Geometrie-/Kalibrierungsabnahme noch offen.
+- U46-08 **implementiert/offline geprüft** für komplette Single-Plate-Frames:
+  persistente Liste, Originalpfad-Preflight, Schichtdruck, echte Voll-Ablehnung.
+  Split-Kits bleiben bewusst auf dem separaten bisherigen Generatorpfad.
+
+Bedienung/Grenzen: `TOOLS-UND-PLATTEN-26.46.md`.

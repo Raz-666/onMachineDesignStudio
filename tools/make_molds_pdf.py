@@ -369,19 +369,19 @@ def fig_blanks_trio(med_gc, plq_gc, bar_gc, med_info, plq_info, bar_info, out_pn
 
 
 def _read_mold_lcd_rows():
-    """Liest alle echten LCD-Zeilen unter `__main __gen __mold` aus lcd_menues.cfg."""
+    """Liest alle echten LCD-Zeilen unter `__main __preprint __mods __mold` aus lcd_menues.cfg."""
     src = open(os.path.join(REPO, 'menus', 'lcd_menues.cfg'),
                encoding='utf-8').read()
     rows = []
     for blk in re.split(r'^\[menu ', src, flags=re.M)[1:]:
         p = blk.split(']')[0].split()
-        if len(p) < 4 or p[1] != '__gen' or p[2] != '__mold':
+        if len(p) < 5 or p[:4] != ['__main','__preprint','__mods','__mold']:
             continue
         m = re.search(r'^name:\s*(.+)$', blk, re.M)
         if not m:
             continue
         raw = m.group(1).strip().strip("'")
-        sub = ' / '.join(s.lstrip('_') for s in p[3:])
+        sub = ' / '.join(s.lstrip('_') for s in p[4:])
         disp = raw
         m_fmt = re.match(r"^\{['\"]([^'\"]+)['\"]\s*%\s*menu\.input\}$", raw)
         if m_fmt:
@@ -745,7 +745,7 @@ def build(out_pdf):
 
         st += H2('4.2 Echte LCD-Menüstruktur (live aus menus/lcd_menues.cfg gelesen)')
         st += P(
-            'Wurzelpfad am Drehrad und in der Web-LCD: <b>Tools &gt; Casting molds</b>. '
+            'Wurzelpfad am Drehrad und in der Web-LCD: <b>Pre-Print &gt; Tools &gt; Casting molds</b>. '
             'Alle aktiven Bau-Aktionen verwenden die 2-Tasten-Sicherung '
             '(1. Druck schärft <i>AGAIN = build</i>, 2. Druck reiht den '
             'Hintergrundauftrag in <i>gcodes/Molds/</i> ein):')

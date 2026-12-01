@@ -192,7 +192,7 @@ def _fig_complete_plate_and_profile(p_oneplate, out_png):
     dr.rounded_rectangle((20, 18, 770, 582), radius=10,
                          fill='#f8fafd', outline='#bfd0e6', width=2)
     dr.text((36, 28),
-            'A. Echte Komplettplatte: Rahmen + Rückwand (ohne Brim!) + Standfuß',
+            'A. Echte Komplettplatte: Rahmen + Rückwand mit Kontaktbrim + Standfuß',
             fill='#1c4e8c', font=f_title)
     dr.text((36, 52),
             '4x5-Preset (40×50 mm), Depth=8 mm, Closure=BACK, Stand=ON, Hang=TOP:',
@@ -231,7 +231,7 @@ def _fig_complete_plate_and_profile(p_oneplate, out_png):
                         width=2 if 'WALL' in tp else 1)
 
     dr.text((36, 552),
-            'Blau = Basis/Rückwand (R115: Rückwand ohne Brim!) · Grün = Fotonut/Bajonett · Orange = Sichtfront',
+            'Blau = Basis/Rückwand (26.46: Rückwand mit Kontaktbrim) · Grün = Fotonut/Bajonett · Orange = Sichtfront',
             fill='#334155', font=f_sm)
 
     # Rechtes Panel: Maßstäblicher Z-Profilschnitt (Überhangfrei!)
@@ -408,6 +408,10 @@ def build_pdf(out_pdf):
             titel='Frames & Display Cases — Überhangfreie Rahmengeometrie & Blindbedienung',
         )
         st = doc.story
+        st += P('26.46: Frames &gt; Platte speichert mehrere komplette Single-Plate-Frames mit Rückteilen. '
+                'Dazu/Leeren/Erzeugen zweimal bestätigen. Echte Pfade inklusive Brims werden vor jedem Add gepackt; '
+                'bei voller Platte bleibt die Liste unverändert. Gleiche Düse/Material/Lagenwerte, maximal acht Jobs. '
+                'Split-Kits weiterhin separat erzeugen. Kein Autostart. Details: TOOLS-UND-PLATTEN-26.46.md.')
 
         cover_tbl = TBL(
             ['Kenngröße', 'Wert im aktuellen Produktivcode (R90 / R101 / R106 / R120 / R127 / R187)'],
@@ -416,7 +420,7 @@ def build_pdf(out_pdf):
                 ['G-Code-Makros / Engine', 'FRAME_INFO · FRAME_GENERATE · GEN_FRAME -> make_frame()'],
                 ['7 Foto-Presets', '9x13 · 10x15 (102×152) · 13x18 · A6 · PASS (35×45) · MINI (30×40) · 4x5'],
                 ['Bautyp-Schwelle (Depth)', 'Depth < 15 mm -> Flachrahmen (FLAT) · Depth >= 15 mm -> Schaukasten (CASE)'],
-                ['Verschluss & Toleranz', 'BACK (4× Rastnasen + Klick-Rückwand ohne Brim) / SIDE · +0,8 mm Fotospiel/Seite'],
+                ['Verschluss & Toleranz', 'BACK (4× Rastnasen + Klick-Rückwand mit Kontaktbrim) / SIDE · +0,8 mm Fotospiel/Seite'],
                 ['5 Sichtfront-Modi', 'IRON (gebügelt) · FLIP (PEI-Bettstruktur) · LINES · WAVES · HEX'],
                 ['Scheibe & Kabelkanal', 'Disc NONE/GLASS/PLEXI/FOIL/LITHO (FRONT-Lippe 1,2 mm / BACK) · Cable=ON'],
                 ['Mehrplatten-Intelligenz', 'Einzelplatte wenn möglich, sonst Part A (Rahmen) + Part B (Rückwand+Stand)'],
@@ -464,7 +468,7 @@ def build_pdf(out_pdf):
             '<b>Closure = BACK (Standard):</b> Foto und 0,8-mm-Rückwand werden von hinten '
             'eingelegt; vier in der Ebene aus der Schachtwand wachsende Rastnasen klicken '
             'über der Rückwand zu. Wichtig (Feldregel R115): Der Rahmen erhält Brim für '
-            'sichere Eckenhaftung, die Rückwand wird <b>immer ohne Brim</b> gedruckt, damit '
+            'sichere Eckenhaftung, die Rückwand wird <b>mit Kontaktbrim</b> gedruckt, damit '
             'sie ohne Entgraten sofort sauber einklickt!',
             '<b>Closure = SIDE (nur RECT):</b> Öffnet einen seitlichen Einschubschlitz durch '
             'die linke Rahmenwand — ideal für wechselnde Preisschilder, Türschilder oder '

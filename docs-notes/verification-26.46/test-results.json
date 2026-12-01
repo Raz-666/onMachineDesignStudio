@@ -1,0 +1,97 @@
+[
+  {
+    "script": "test_release46_tools.py",
+    "rc": 0,
+    "seconds": 7.03
+  },
+  {
+    "script": "test_release34_integrations.py",
+    "rc": 0,
+    "seconds": 3.1
+  },
+  {
+    "script": "test_release35_geometry.py",
+    "rc": 0,
+    "seconds": 57.95
+  },
+  {
+    "script": "test_release36_names.py",
+    "rc": 0,
+    "seconds": 1.39
+  },
+  {
+    "script": "test_release40_catalogues.py",
+    "rc": 0,
+    "seconds": 0.67
+  },
+  {
+    "script": "test_release43_flow_sd.py",
+    "rc": 0,
+    "seconds": 8.85
+  },
+  {
+    "script": "test_toolchain.py",
+    "rc": 0,
+    "seconds": 0.11
+  },
+  {
+    "script": "test_toolchain_steps.py",
+    "rc": 0,
+    "seconds": 8.67
+  },
+  {
+    "script": "r267_stencil_check.py",
+    "rc": 0,
+    "seconds": 7.74
+  },
+  {
+    "script": "config_validator.py",
+    "rc": 0,
+    "seconds": 2.34
+  },
+  {
+    "script": "r166_template_check.py",
+    "rc": 0,
+    "seconds": 2.86
+  },
+  {
+    "script": "r218_webui_check.py",
+    "rc": 0,
+    "seconds": 0.23
+  },
+  {
+    "script": "r81_golden_check.py",
+    "rc": 0,
+    "seconds": 0.49
+  },
+  {
+    "script": "test_release45_audit.py",
+    "rc": 0,
+    "seconds": 13.66
+  },
+  {
+    "script": "test_release38_originals_and_sources.py",
+    "rc": 0,
+    "seconds": 16.29
+  },
+  {
+    "script": "test_release39_calibration_feedback.py",
+    "rc": 0,
+    "seconds": 2.41
+  },
+  {
+    "script": "test_release41_flow_plan.py",
+    "rc": 0,
+    "seconds": 0.86
+  },
+  {
+    "script": "test_release42_flow_queue.py",
+    "rc": 0,
+    "seconds": 4.36
+  },
+  {
+    "script": "test_release31_regressions.py",
+    "rc": 0,
+    "seconds": 2.17
+  }
+]

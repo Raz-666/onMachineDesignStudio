@@ -50,6 +50,10 @@ import shutil
 
 from math import cos, pi
 import sys
+# Watcher runs as __main__: helper generators must reuse its queue/cancel state
+# instead of importing a second 2MB engine (and disconnected _JOB_STATE).
+if __name__ == '__main__':
+    sys.modules.setdefault('r2_postproc',sys.modules[__name__])
 import time
 import zlib
 import struct
@@ -77,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-26.45'
+POSTPROC_RELEASE = 'R2-2026-11-26.46'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -5783,18 +5787,24 @@ def _rect_loop(x0, y0, x1, y1):
 
 
 def _brim_gap(wid):
-    """R184 (.131c field round): the BRIM AIR GAP rule, one place for every
-    generator. A brim is a REMOVAL part - it must grip the bed but never
-    weld to the object. The old loops started at wid*0.35 from the object
-    contour; the wall ink reaches right to (or past) that line, so frames,
-    cable ties, litho FLAT plates, label rings, purge towers, stamp handles
-    and resonance plates all printed their brims FUSED to the part (the
-    user had to fight them off even at 92% flow). Every brim's innermost
-    loop now runs wid + 0.35mm outside the reference contour: a real air
-    gap of ~0.35mm between the wall ink and the brim ink. It grips the
-    BED, not the part. The RANGE brim stays welded ON PURPOSE - it must
-    anchor small cut sections against warping (documented there)."""
-    return wid + 0.35
+    """Current adhesion contract: innermost brim touches the wall's bead.
+
+    Supersedes the historical .35mm air gap: a detached skirt is not an
+    adhesion brim. Removal/fit still needs physical validation.
+    """
+    return wid
+
+
+def _brim_min_loops(wid):
+    # _poly_offset uses normalized corner bisectors, not exact miter offsets.
+    # Reserve >=1mm even for rectangular corners (.707 projection); circle
+    # loops get the nominal line count. Acute shapes still need own oracle.
+    return int(math.ceil(1.0/(wid*math.sqrt(.5))))
+
+
+def _brim_offsets(wid):
+    """Contacting whole-line brims, >=1mm for rectangles/round contours."""
+    return tuple(wid * (i+1) for i in range(_brim_min_loops(wid)-1,-1,-1))
 
 
 def _layout_gap(brim, wid):
@@ -6678,7 +6688,7 @@ def _make_stamp_handle(fit, out_dir='.', material='PLA', nozzle=0.6,
             a('EXCLUDE_OBJECT_START NAME=GRIFF')
             if li == 1:
                 a(_apply_type_lines('BRIM'))
-                for off in (_brim_gap(wid) + wid, _brim_gap(wid)):
+                for off in _brim_offsets(wid):
                     _emit_loop(pen, _circle(cx, cy, _r_out(z_top) + off),
                                e_wall, 900)
             _tyb = ('SURFACE-BOTTOM' if li == 1 else
@@ -7879,7 +7889,7 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
         if first and brim:
             L.append(';TYPE:Brim')
             L.append('APPLY_TYPE TYPE=BRIM')
-            for off in (_brim_gap(wid) + wid, _brim_gap(wid)):
+            for off in _brim_offsets(wid):
                 b = (tower[0] - off, tower[1] - off, tower[0] + tw + off, tower[1] + tw + off)
                 _emit_loop(pen, _rect_loop(*b), e_wall, 1500)
             L.append(';TYPE:Prime tower')
@@ -8010,7 +8020,7 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
         L.append('EXCLUDE_OBJECT_START NAME=%s' % lb['name'])
         if first and brim:
             L.append(';TYPE:Brim')
-            for off in (_brim_gap(wid) + wid, _brim_gap(wid)):
+            for off in _brim_offsets(wid):
                 _emit_loop(pen, _circle(cx, cy, lb['ring_ro'] + off), e_wall, 1500)
         L.append(';TYPE:Outer wall')
         _emit_loop(pen, _circle(cx, cy, lb['ring_ro'] - wid / 2.0), e_wall,
@@ -9000,7 +9010,7 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
         L.append('EXCLUDE_OBJECT_START NAME=RESONANCE_%s' % ax.upper())
         if li == 1:
             L.append(';TYPE:Brim')
-            for off in (_brim_gap(wid) + wid, _brim_gap(wid)):
+            for off in _brim_offsets(wid):
                 b = (gx - off, gy - off, gx + RESO_PLATE_W + off, gy + RESO_PLATE_H + off)
                 _emit_loop(pen, _rect_loop(*b), e_wall, 1500)
         L.append(';TYPE:Outer wall')
@@ -9780,7 +9790,7 @@ def _r2_version():
 # menu side needs the matching switch (SD_NAV_ENABLE in lcd_menues.cfg).
 SD_BROWSER_ON = False
 
-NONCE_KEYS = ('flow_plan_nonce', 'flow_plan_hello_nonce', 'catalog_nonce', 'botanicals_nonce', 'blocks_nonce', 'preview_nonce', 'range_nonce', 'label_gen_nonce', 'reso_nonce',
+NONCE_KEYS = ('frame_jobs_nonce', 'flow_plan_nonce', 'flow_plan_hello_nonce', 'catalog_nonce', 'botanicals_nonce', 'blocks_nonce', 'preview_nonce', 'range_nonce', 'label_gen_nonce', 'reso_nonce',
               'bridge_nonce', 'plot_text_nonce', 'plot_status_nonce', 'host_nonce',
               'label_fit_nonce', 'retract_fix_nonce', 'vol_fix_nonce',
               'cable_tie_nonce', 'angle_nonce', 'litho_nonce', 'seal_nonce',
@@ -11897,7 +11907,7 @@ def make_cable_ties(count=6, length=120.0, width=8.0, layers=3, variant='CLASSIC
     # brim (first layer): loops around the head only (the strap needs none)
     def tie_brim(x0, y0):
         e_wall = first_h * wid / fil
-        for off in (_brim_gap(wid) + wid, _brim_gap(wid)):
+        for off in _brim_offsets(wid):
             b = (x0 - off, y0 - off, x0 + HL + off, y0 + HW + off)
             L.append(';TYPE:Brim')
             _emit_loop(pen, _rect_loop(*b), e_wall, 1500)
@@ -13174,7 +13184,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                         # zigzag. Long frame bands lifted without it.
                         a(';TYPE:Brim')
                         _eb97 = e_w(1)
-                        for _off97 in (_brim_gap(wid) + wid, _brim_gap(wid)):
+                        for _off97 in _brim_offsets(wid):
                             _emit_loop(pen, [(x + cx, y + cy) for (x, y)
                                              in _poly_offset(outer_c, _off97)],
                                        _eb97, 1500)
@@ -13248,7 +13258,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                         _ew120 = e_w(li)
                         if li == 1:
                             a(';TYPE:Brim')
-                            for _off120 in (_brim_gap(wid) + wid, _brim_gap(wid)):
+                            for _off120 in _brim_offsets(wid):
                                 _emit_loop(pen, _circle(_rc120[0], _rc120[1],
                                                         _rro120 + _off120),
                                            _ew120, 1500)
@@ -13267,10 +13277,11 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                 # ---- backplate ----
                 if want_rest and li <= bp_layers:
                     a('EXCLUDE_OBJECT_START NAME=BACKPLATE')
-                    # R155 (.115, user rule): the backplate prints WITHOUT a
-                    # brim - it is inserted/clicked into the frame later, a
-                    # brim would only have to be broken off again. The FRAME
-                    # (and the stand) keep theirs.
+                    # U46: backplate is an object too; contacting removable brim.
+                    if li == 1:
+                        a(';TYPE:Brim')
+                        for off in _brim_offsets(wid):
+                            _emit_loop(pen, _poly_offset([(x+bx,y+by) for x,y in plate_pts], off), e_w(li), 1500)
                     a(';TYPE:Outer wall')
                     _emit_loop(pen, [(x + bx, y + by) for (x, y) in plate_pts],
                                e_w(li), 1500 if li == 1 else 2400)
@@ -13296,7 +13307,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                            (sx - sw / 2, sy - sh / 2 + leg_h)]
                     if li == 1:
                         a(';TYPE:Brim')
-                        for _off97 in (_brim_gap(wid) + wid, _brim_gap(wid)):
+                        for _off97 in _brim_offsets(wid):
                             _emit_loop(pen, _poly_offset(tri, _off97),
                                        e_w(1), 1500)
                     a(';TYPE:Outer wall')
@@ -13436,7 +13447,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                     # R97 (field log .74): brim first - long thin strips
                     # lifted without it, then one continuous zigzag fill
                     a(';TYPE:Brim')
-                    for _off97 in (_brim_gap(wid) + wid, _brim_gap(wid)):
+                    for _off97 in _brim_offsets(wid):
                         _emit_loop(pen, _rect_loop(x0 - _off97, y0 - _off97,
                                                    x1 + _off97, y1 + _off97),
                                    ew, 1500)
@@ -13581,7 +13592,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                     a('EXCLUDE_OBJECT_START NAME=BACKPLATE')
                     if li == 1:
                         a(';TYPE:Brim')
-                        for _off97 in (_brim_gap(wid) + wid, _brim_gap(wid)):
+                        for _off97 in _brim_offsets(wid):
                             _emit_loop(pen, [(x + bpx, y + bpy) for (x, y)
                                              in _poly_offset(plate_pts, _off97)],
                                        e_w(1), 1500)
@@ -13606,7 +13617,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                            (sxk - sw / 2, syk - sh / 2 + leg_h)]
                     if li == 1:
                         a(';TYPE:Brim')
-                        for _off97 in (_brim_gap(wid) + wid, _brim_gap(wid)):
+                        for _off97 in _brim_offsets(wid):
                             _emit_loop(pen, _poly_offset(tri, _off97),
                                        e_w(1), 1500)
                     a(';TYPE:Outer wall')
@@ -14665,7 +14676,7 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
     stamp_infill = max(5.0, min(float(stamp_infill or 10.0), 30.0))
     L = max(2, min(int(levels or 4), 16))
     n_band = max(1, min(int(col_layers or 3), 30))   # R152: auto 3 - the .110 field report 'just a flat plate' was (also) the shallow 2-layer default (1.6mm total relief)
-    brim_loops = max(0, min(int(brim_loops or 0), 10))
+    brim_loops = max(_brim_min_loops(max(.4, nozzle*1.08)), min(int(brim_loops or 0), 10))
     _cm128 = str(col_mode or 'OFF').upper()
     if _cm128 not in ('OFF', 'LAST', 'EACH'):
         raise ValueError('litho FLAT col_mode must be OFF, LAST or EACH')
@@ -14995,7 +15006,7 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                             (tw - 3.0) * 0.1, 1320)
             if li == 1:
                 a(_apply_type_lines('BRIM'))
-                for off in (_brim_gap(wid) + wid, _brim_gap(wid)):
+                for off in _brim_offsets(wid):
                     _emit_loop(pen, _rect_loop(tower[0] - off, tower[1] - off,
                                                tower[0] + tw + off,
                                                tower[1] + tw + off),
@@ -15336,7 +15347,7 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     """R267 (J9): image -> SPRAY STENCILS, one flat plate per tone band.
 
     The image is contrast-stretched, quantized into `steps` tone bands
-    (2..4, the agreed range) and EVERY band becomes its own stencil file:
+    (1 = one-tone motif, 2..4 = tone set) and EVERY band becomes its own stencil file:
     the plate carries the cutout for exactly that band, plus a rectangular
     frame with 4 registration holes (same bed position in every file - the
     layers align on pins). Floating plate pieces (islands) get bridges
@@ -15347,13 +15358,14 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     thin plate, no slicer.
     Returns (first_path, info) with info['files'] = all stencil paths.
     """
+    single_stencil = int(steps or 3) == 1
     S = max(2, min(int(steps or 3), 4))
     size_mm = max(40.0, min(float(size_mm or 100.0), 220.0))
     layer_h = max(0.08, min(float(layer_h or 0.2), 0.24))
     thick = max(0.4, min(float(thick or 0.8), 2.0))
     frame_w = max(5.0, min(float(frame_w or 8.0), 14.0))
     hole_d = max(3.0, min(float(hole_d or 4.2), 6.0))
-    brim_loops = max(0, min(int(brim_loops or 0), 10))
+    brim_loops = max(_brim_min_loops(max(.4, nozzle*1.08)), min(int(brim_loops or 0), 10))
     negative = 1 if str(negative).strip().lower() in ('1', 'true', 'on', 'yes') else 0
     if bed is None:
         bed = (0.0, -3.0, 244.0, 238.0)
@@ -15539,7 +15551,8 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     files = []
     masks = []
     bridges_all = []
-    jobs = [(k, 'Schablone%d' % (k + 1)) for k in range(S)]
+    jobs = ([(1, 'SchabloneMotiv')] if single_stencil else
+            [(k, 'Schablone%d' % (k + 1)) for k in range(S)])
     if negative:
         jobs.append((-1, 'SchabloneNeg'))
 
@@ -15640,16 +15653,21 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
                                 'INFILL-SOLID': 'Internal solid infill',
                                 }[_ty267])
                 a('APPLY_TYPE TYPE=%s' % _ty267)
-                for (r_a, r_b, rr) in blocks:
-                    for (c_a, c_b) in rr:
-                        segs = _hatch(px0 - frame_w + c_a * wid + wid * 0.5,
-                                      y0 + r_a * wid + wid * 0.5,
-                                      px0 - frame_w + (c_b + 1) * wid - wid * 0.5,
-                                      y0 + (r_b + 1) * wid - wid * 0.5,
-                                      None, wid,
-                                      45.0 if li % 2 else 135.0)
-                        _emit_fill(pen, segs, e_wall,
-                                   1200 if li == 1 else 2400, wid)
+                # Fill the actual boolean material mask, not diagonal hatches
+                # of zero-height one-row rectangles. NEVER extrude connectors
+                # across cutouts (the generic serpentine helper may bridge gaps).
+                for r, row in enumerate(mask):
+                    for c_a, c_b in _runs267(row):
+                        yy = y0 + (r + .5) * wid
+                        left, right = x0 + (c_a + .5)*wid, x0 + (c_b + .5)*wid
+                        if c_a == c_b:
+                            p, q = (left, yy-wid*.25), (left, yy+wid*.25)
+                        else:
+                            p, q = (left, yy), (right, yy)
+                            if r % 2: p, q = q, p
+                        pen.travel(*p)
+                        pen.extrude(q[0], q[1], math.dist(p,q)*e_wall,
+                                    1200 if li == 1 else 2400)
                 a('EXCLUDE_OBJECT_END NAME=SCHABLONE')
             a('M107')
             a('PRINT_END')
@@ -15659,7 +15677,7 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
 
     info = {'file': files[0], 'files': list(files), 'source':
             os.path.basename(src), 'kind': 'stencil-set',
-            'width': W, 'height': H, 'layers': n_layers, 'steps': S,
+            'width': W, 'height': H, 'layers': n_layers, 'steps': 1 if single_stencil else S,
             'thickness': n_layers * layer_h, 'bridges': bridges_all,
             'hole_d': hole_d, 'frame': frame_w, 'notes': notes,
             'masks': masks, 'bands': _cnt267, 'grid': (GR, GC),
@@ -15872,7 +15890,7 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
     if funnel == 'STANDARD':
         funnel = 'CONICAL'      # one funnel shape in v1, named honestly
     master = 1 if str(master).strip().lower() in ('1', 'true', 'on', 'yes') else 0
-    brim_loops = max(0, min(int(brim_loops or 0), 10))
+    brim_loops = max(_brim_min_loops(max(.4, nozzle*1.08)), min(int(brim_loops or 0), 10))
     if bed is None:
         bed = (0.0, -3.0, 244.0, 238.0)
     if not os.path.isfile(src):
@@ -18547,7 +18565,7 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
     levels = max(0, min(int(levels or 0), 16))
     base = max(0.4, min(float(base or 0.7), 1.5))
     dyn = max(1.2, min(float(dyn or 2.3), 3.5))
-    brim_loops = max(0, min(int(brim_loops or 0), 10))
+    brim_loops = max(_brim_min_loops(max(.4, nozzle*1.08)), min(int(brim_loops or 0), 10))
     if bed is None:
         bed = (0.0, -3.0, 244.0, 238.0)
     ext = os.path.splitext(src)[1].lower().lstrip('.')
@@ -19208,7 +19226,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
     _TO216 = BRICK_TUBE_OD * _s216
     _loops216 = 2 + (1 if scale >= 200 else 0) + (1 if scale >= 300 else 0)
     layer_h = max(0.08, min(float(layer_h or 0.2), 0.32))
-    brim = max(0, min(int(brim or 0), 8))
+    brim = max(_brim_min_loops(max(.4, nozzle*1.08)), min(int(brim or 0), 8))
     colors = max(1, min(int(colors or 1), 8))
     mode = str(mode or 'BY_LAYER').strip().upper().replace('-', '_')
     if mode not in ('BY_LAYER', 'BY_OBJECT'):
@@ -20740,7 +20758,7 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
                             return
                 if li == 1:
                     _ty125('Brim')
-                    for off in (_brim_gap(wid) + wid, _brim_gap(wid)):
+                    for off in _brim_offsets(wid):
                         _emit_loop(pen, _rect_loop(p['x'] - off, p['y'] - off,
                                                    p['x'] + p['bw'] + off,
                                                    p['y'] + p['bl'] + off),
@@ -20898,7 +20916,7 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
     The layout is CENTERED on the bed (R132 user rule).
     """
     layer_h = max(0.08, min(float(layer_h or 0.2), 0.32))
-    brim = max(0, min(int(brim or 0), 8))
+    brim = max(_brim_min_loops(max(.4, nozzle*1.08)), min(int(brim or 0), 8))
     mode = str(mode or 'PARTS').strip().upper()
     colormode = str(colormode or 'BY_LAYER').strip().upper().replace('-', '_')
     colors = int(colors)
@@ -21868,7 +21886,7 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
     layer_h = max(0.08, min(float(layer_h or 0.2), 0.3))
     bands = max(2, min(int(bands or 4), 8))
     band_h = max(0.4, min(float(band_h or 0.8), 3.0))
-    brim_loops = max(0, min(int(brim_loops or 0), 10))
+    brim_loops = max(_brim_min_loops(max(.4, nozzle*1.08)), min(int(brim_loops or 0), 10))
     gamma = max(0.3, min(float(gamma or 1.0), 3.0))
     n_band = max(1, int(round(band_h / layer_h)))
     if bed is None:
@@ -22097,7 +22115,7 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
                                 (tw - 3.0) * 0.1, 1320)
                 if li == 1:
                     a(_apply_type_lines('BRIM'))
-                    for off in (_brim_gap(wid) + wid, _brim_gap(wid)):
+                    for off in _brim_offsets(wid):
                         _emit_loop(pen, _rect_loop(tower[0] - off,
                                                    tower[1] - off,
                                                    tower[0] + tw + off,
@@ -24403,9 +24421,9 @@ def _travel_fix_file(path, accel=0, speed=0.0, markers=True):
 def _gen_normalize_speeds(path, print_f=3600, travel_f=10800,
                           accel=1500, travel_accel=8000, max_rate=400.0):
     """R159 (.119): ONE uniform speed image for a generated PRINT file -
-    field rule: every feature 60 mm/s + 1500 mm/s2, travels 180 mm/s +
-    8000 mm/s2 (layer 1 gets slowed by the Pre-Print first-layer brake
-    anyway, a hard-coded slow brim/raft buys nothing). Rewrites F on every
+    field rule: regular features 60 mm/s + 1500 mm/s2, travels 180 mm/s +
+    8000 mm/s2. U46: first deposited Z per object is capped to half normal
+    speed / at most 30 mm/s in the actual file. Rewrites F on every
     XY move (E>0 -> print speed, no E -> travel), switches M204 at the
     boundaries, and rewrites the _FILE_INFO SPEED_*/ACCEL_* tokens so the
     Pre-Print display stays honest. E-only (retracts) and Z-only moves
@@ -24418,12 +24436,16 @@ def _gen_normalize_speeds(path, print_f=3600, travel_f=10800,
     firmware retraction)."""
     import re as _re159
     _mv159 = _re159.compile(r'^(G0|G1)\b')
-    _xt159 = _re159.compile(r'(?:^|\s)X-?[\d.]')
+    _xt159 = _re159.compile(r'(?:^|\s)[XY]-?[\d.]')
     _ft159 = _re159.compile(r'\bF(\d+(?:\.\d+)?)')
     _et159 = _re159.compile(r'(?:^|\s)E(-?[\d.]+)')
     _xy159 = _re159.compile(r'(?:^|\s)X(-?[\d.]+)')
     _yy159 = _re159.compile(r'(?:^|\s)Y(-?[\d.]+)')
     tmp = path + '.nsx'
+    _erel159=True;_epos159=0.0;_xyzrel159=False
+    _first_z159 = {}
+    _z159 = None
+    _object159 = ''
     _cls = None          # 'p'rint / 't'ravel currently in effect
     _fi_done = False
     _ps_done = False
@@ -24447,6 +24469,22 @@ def _gen_normalize_speeds(path, print_f=3600, travel_f=10800,
         for raw in fi:
             ln = raw[:-1] if raw.endswith('\n') else raw
             ls = ln.strip()
+            if ls.startswith('M204 ') and '; R2-GEN speed image' in ls:continue
+            code159=ls.split(';',1)[0].strip()
+            if code159=='M82':_erel159=False
+            elif code159=='M83':_erel159=True
+            elif code159=='G90':_xyzrel159=False
+            elif code159=='G91':_xyzrel159=True
+            if code159.startswith('G92 '):
+                e159=_et159.search(code159)
+                if e159:_epos159=float(e159[1])
+            if ls.startswith('EXCLUDE_OBJECT_START '):
+                _object159 = ls.split('NAME=',1)[-1].split()[0]
+            elif ls.startswith('EXCLUDE_OBJECT_END'):
+                _object159 = ''
+            if _mv159.match(ls):
+                _mz159 = _re159.search(r'(?:^|\s)Z(-?[\d.]+)',ls)
+                if _mz159: _z159 = float(_mz159.group(1))+((_z159 or 0) if _xyzrel159 else 0)
             # R166: the FIRST line carries the running core's stamp - a
             # generated file always says which build made it (stale-daemon
             # forensics, see POSTPROC_BUILD). Idempotent on re-runs.
@@ -24462,6 +24500,7 @@ def _gen_normalize_speeds(path, print_f=3600, travel_f=10800,
                                 r'\g<1>%g' % accel, ln)
                 ln = _re159.sub(r'(SPEED_TRAVEL=)[\d.]+',
                                 r'\g<1>%g' % (travel_f / 60.0), ln)
+                ln = _re159.sub(r'(SPEED_FIRST=)[\d.]+', r'\g<1>%g' % min(30,print_f/120.0), ln)
                 # R159 field rule: generated files start at 98% flow (their
                 # geometry does not inherit a slicer flow anyway)
                 ln = _re159.sub(r'(FLOW_RATIO=)[\d.]+', r'\g<1>0.98', ln)
@@ -24497,11 +24536,18 @@ def _gen_normalize_speeds(path, print_f=3600, travel_f=10800,
                 fo.write('M221 S98   ; R2-GEN flow 98% default (Pre-Print '
                          'override + live flow beat this)\n')
                 continue
-            if not _mv159.match(ls) or not _xt159.search(ls):
+            if _mv159.match(code159) and not _xt159.search(code159):
+                _me159=_et159.search(code159)
+                if _me159:_epos159=(_epos159+float(_me159[1])) if (_erel159 or _xyzrel159) else float(_me159[1])
+            if not _mv159.match(ls) or not _xt159.search(code159):
                 fo.write(ln + '\n')
                 continue
-            _me159 = _et159.search(ls)
-            _is_print = bool(_me159 and float(_me159.group(1)) > 0)
+            _me159 = _et159.search(code159)
+            _de159=0.0
+            if _me159:
+                _ev159=float(_me159[1]);_de159=_ev159 if (_erel159 or _xyzrel159) else _ev159-_epos159
+                _epos159=(_epos159+_ev159) if (_erel159 or _xyzrel159) else _ev159
+            _is_print = _de159>0
             want = 'p' if _is_print else 't'
             # R167 thrift mode (see the comment at the loop head):
             #   print switch  -> written immediately
@@ -24530,6 +24576,11 @@ def _gen_normalize_speeds(path, print_f=3600, travel_f=10800,
                         _cls = 't'
                         _tacc167 = 0.0
             _f159 = print_f if _is_print else travel_f
+            if _is_print:
+                if _object159 not in _first_z159:
+                    _first_z159[_object159] = _z159
+                if _z159 is None or _first_z159[_object159] is None or _z159 <= _first_z159[_object159]+.0001:
+                    _f159 = min(_f159, print_f*.5, 1800)
             # R159 rate cap: the 8-bit MCU serial budget (~400 sustained
             # moves/s) - a 0.05mm text stroke cannot run 60mm/s (would be
             # 1200/s = 'Timer too close'). Every move runs as fast as the
@@ -24551,7 +24602,8 @@ def _gen_normalize_speeds(path, print_f=3600, travel_f=10800,
             if _ft159.search(ls):
                 ln = _ft159.sub('F%d' % _f159, ln, count=1)
             else:
-                ln = ln + ' F%d' % _f159
+                _parts159=ln.split(';',1)
+                ln=_parts159[0].rstrip()+' F%d'%_f159+(' ;'+_parts159[1] if len(_parts159)>1 else '')
             fo.write(ln + '\n')
     os.replace(tmp, path)
     return True
@@ -29999,6 +30051,7 @@ def watch(directory, interval=5.0, once=False):
     last_plotcal_nonce = None       # R122: plot calibration test
     flow_plan_state = {}            # .42 queued, non-printable FLOW preflight
     catalog_state = {}              # .40 shared catalogue channel
+    frame_jobs_state = {}          # U46 persistent frame plate list
     last_extra_nonces = {}           # .34 planning/model exports
     last_bricks_nonce = None         # R121: building bricks
     reselect_wait = {}               # R133: fix_reselect patience counter
@@ -30593,7 +30646,7 @@ def watch(directory, interval=5.0, once=False):
             _freeze133 = (
                 'label_gen_nonce', 'cable_tie_nonce', 'angle_nonce',
                 'litho_nonce', 'seal_nonce', 'frame_nonce', 'texture_nonce',
-                'flow_plan_nonce', 'flow_plan_hello_nonce', 'catalog_nonce', 'botanicals_nonce', 'blocks_nonce',
+                'frame_jobs_nonce', 'flow_plan_nonce', 'flow_plan_hello_nonce', 'catalog_nonce', 'botanicals_nonce', 'blocks_nonce',
                 'colorpic_nonce', 'bricks_nonce', 'brickkit_nonce',
                 'figures_nonce', 'reso_nonce', 'bridge_nonce',
                 'plot_text_nonce', 'plot_status_nonce', 'plot_cal_nonce',
@@ -30798,6 +30851,7 @@ def watch(directory, interval=5.0, once=False):
                 flow_plan_state.update(started=True, nonce=_np.get('flow_plan_nonce'))
                 flow_plan_state['hello_nonce'] = _np.get('flow_plan_hello_nonce')
                 catalog_state.update(started=True, nonce=_np.get('catalog_nonce'), auto_checked=False)
+                frame_jobs_state.update(started=True, nonce=_np.get('frame_jobs_nonce'))
                 last_extra_nonces.update({k: _np.get(k) for k in ('botanicals_nonce','blocks_nonce')})
                 last_bricks_nonce = _np.get('bricks_nonce')       # R121
                 last_brickkit_nonce = _np.get('brickkit_nonce')   # R125
@@ -32894,10 +32948,20 @@ def watch(directory, interval=5.0, once=False):
             try:
                 from r2_catalog_service import poll as _catalog_poll
                 _catalog_poll(catalog_state, rv, directory, _spawn_job,
-                              _moonraker_gcode, _job_tick)
+                              _moonraker_gcode, _job_tick,
+                              bed=_bed_limits(os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')),'config','printer.cfg')))
             except Exception:
                 # Never interpolate remote exception text into G-code.
                 print('[catalog] request failed; old local data retained', flush=True)
+
+        if not busy:
+            try:
+                from r2_frame_plate import poll as _frame_plate_poll
+                _frame_plate_poll(frame_jobs_state,rv,directory,
+                    _bed_limits(os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')),'config','printer.cfg')),_gen_nozzle(directory),
+                    _spawn_job,_moonraker_gcode,_job_tick)
+            except Exception:
+                print('[frames] plate list request failed; old list retained',flush=True)
 
         # .34 imports: planning/model files only, routed through the same idle/RAM queue.
         for _extra_kind in ('botanicals', 'blocks'):
@@ -32914,7 +32978,7 @@ def watch(directory, interval=5.0, once=False):
                                    bed=_extra_bed, nozzle=_extra_nozzle):
                         try:
                             from r2_extra_generators import run_export
-                            paths, message = run_export(kind, values, directory, nozzle, bed)
+                            paths, message = run_export(kind, values, directory, nozzle, bed, tick=_job_tick)
                             _moonraker_gcode('RESPOND MSG="%s"' % message)
                             return paths
                         except Exception as exc:

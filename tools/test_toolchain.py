@@ -42,8 +42,7 @@ class RegistryTests(unittest.TestCase):
         # R270 (J2): mold joins - its UI is the generator menu (__gen),
         # the anchor registry is its contract
         self.assertEqual(sorted(report),
-                         ['mirror', 'mold', 'mold_blank', 'range', 'scale',
-                          'texture', 'twist'])
+                         ['blocks','cake','mirror','mold','mold_blank','plot','range','scale','texture','twist'])
         for tool, spec in toolchain.TOOL_REGISTRY.items():
             self.assertIsInstance(spec['title'], str)
             self.assertGreater(len(spec['params']), 0)
@@ -360,7 +359,7 @@ class PresetFileTests(unittest.TestCase):
         self.assertIsNone(preset)
         # cake ist in der Anker-Registry gar nicht verankert (nur die 5
         # kettenfaehigen Werkzeuge) -> unbekannt, Klartext mit Dateiname
-        self.assertTrue(any('boese.json' in e and 'unbekanntes Werkzeug'
+        self.assertTrue(any('boese.json' in e and 'kennt Parameter'
                             in e for e in errors), errors)
 
     def test_forbidden_input_key_rejected_in_a_file(self):
@@ -425,9 +424,8 @@ class MenuRegistryTests(unittest.TestCase):
     def test_build_registry_finds_all_mods_tools(self):
         registry = toolchain.build_registry(toolchain.load_menu_data())
         self.assertEqual(sorted(registry),
-                         ['cake', 'mirror', 'offset', 'plot', 'range',
-                          'scale', 'texture', 'twist'])
-        self.assertEqual(registry['cake']['outputs'], 2)   # H3: PART=BOTH
+                         ['blocks','cake','mirror','mold','plot','range','scale','texture','twist'])
+        self.assertEqual(registry['cake']['outputs'], 1)   # U46: one explicit half
         for name in ('range', 'scale', 'texture', 'twist', 'mirror', 'plot'):
             self.assertEqual(registry[name]['outputs'], 1)
 
@@ -478,10 +476,10 @@ class MenuRegistryTests(unittest.TestCase):
         registry = toolchain.build_registry(toolchain.load_menu_data())
         preset = {'schema': toolchain.SCHEMA, 'name': 'Mit Cake',
                   'steps': [{'tool': 'cake',
-                             'params': {'cake_pitch': 15.0}}]}
+                             'params': {'pitch': 15.0, 'part':'BOTH'}}]}
         ok, errors = toolchain.validate_preset(preset, registry=registry)
         self.assertFalse(ok)
-        self.assertTrue(any('mehrere Ausgaben' in e for e in errors), errors)
+        self.assertTrue(any('part' in e for e in errors), errors)
 
     def test_corrected_anchor_bounds_follow_the_menu(self):
         """Anker wurden an die Menue-Wahrheit angeglichen (frueher falsch:
@@ -711,7 +709,7 @@ class TestR285JobList(unittest.TestCase):
         self.assertEqual(p['direction'], 'OUT')     # Registry-Default
         self.assertNotIn('pattern', p)              # Pflicht ohne Default
         with self.assertRaises(ValueError):
-            toolchain.params_from_vars('cake', self.RV)
+            toolchain.params_from_vars('not_a_tool', self.RV)
 
     def test_params_to_vars_roundtrip(self):
         p = toolchain.params_from_vars('texture', self.RV)
@@ -798,7 +796,7 @@ class TestR285JobList(unittest.TestCase):
              {'tool': 'twist', 'params': {'deg': 45}}])
         self.assertTrue(ok, errors)
         ok, errors = toolchain.validate_chain(
-            [{'tool': 'cake', 'params': {}}])
+            [{'tool': 'cake', 'params': {'part':'BOTH'}}])
         self.assertFalse(ok)                         # 2 Ausgaben: Kettensperre
 
     def test_preset_jobs_roundtrip(self):

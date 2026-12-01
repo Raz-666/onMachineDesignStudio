@@ -10,8 +10,8 @@ from pathlib import Path
 import re
 import tempfile
 
-TOOLS = ('Range', 'Texture')
-NEW_NAME = re.compile(r'^(Range|Texture)-V([0-9]+)([a-z]+)-([A-Za-z0-9.-]+)\.gcode$')
+TOOLS = ('Range', 'Texture', 'Blocks', 'Frames')
+NEW_NAME = re.compile(r'^(Range|Texture|Blocks|Frames)-V([0-9]+)([a-z]+)-([A-Za-z0-9.-]+)\.gcode$')
 LEGACY_HEAD = re.compile(r'^(?:00_)?V([0-9]+)[a-z]?_(.+)$')
 LEGACY_TAIL = re.compile(r'^00_(.+)_V([0-9]+)[a-z]?\.gcode$')
 

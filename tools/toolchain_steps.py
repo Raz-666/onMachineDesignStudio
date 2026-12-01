@@ -41,7 +41,7 @@ _TEX = None
 # mold R270: Ketten sind einseitig - part=BOTH lehnt der Adapter ab, das
 # LCD-Menü des Generators liegt in __gen __mold, nicht in __mods).
 SYSTEM_TOOLS = ('range', 'scale', 'texture', 'twist', 'mirror', 'mold',
-                  'mold_blank')
+                  'mold_blank', 'blocks', 'cake', 'plot')
 
 
 def _engines():
@@ -147,6 +147,25 @@ def system_step_runner(tool, params, bed=None):
                 in_path, axis=str(axis).lower(),
                 out_dir=workspace, bed=limits)
             _relocate(out, out_path)
+
+        elif tool == 'blocks':
+            from r2_blocks_print import make_print
+            out, _info = make_print(in_path, workspace, **{a:float(params.get(a,3)) for a in 'xyz'}, bed=limits,tick=pp._job_tick)
+            _relocate(out,out_path)
+
+        elif tool == 'cake':
+            from r2_cake import cut_cake
+            part=str(params.get('part','UPPER')).upper()
+            if part not in ('UPPER','LOWER'):raise ValueError('Cake chain needs one explicit half, not BOTH')
+            paths,_info=cut_cake(in_path,out_dir=workspace,pitch=float(params.get('pitch',0)),
+                roll=float(params.get('roll',0)),z_offset=float(params.get('zoff',5)),
+                part=part,reorient=bool(params.get('reorient',1)),bed=limits)
+            if len(paths)!=1:raise ValueError('Unexpected Cake output set')
+            _relocate(paths[0],out_path)
+
+        elif tool == 'plot':
+            from r2_plot_chain import freeze_plot
+            freeze_plot(in_path,out_path,params,limits)
 
         elif tool == 'mold':
             # R270 (J2): the casting mold around the CURRENT file. Chains

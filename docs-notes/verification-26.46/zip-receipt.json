@@ -1,0 +1,24 @@
+{
+  "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.46.zip",
+  "bytes": 51420784,
+  "sha256": "6cb4ee68b02b62da71aadd20e4c30a6c0552bacb441f56de4daaf7731c4393f6",
+  "entries": 878,
+  "CRC": "PASS",
+  "all_product_bytes_exact": true,
+  "stdout_whitespace_only_exceptions": [
+    {
+      "file": "docs-notes/verification-26.46/macro-final.txt",
+      "zip_original_sha256": "a2e1cfa22de738326d4edfa8027cc7ee98c81e6d89e21d98161bfcc7003904fe",
+      "archived_stdout_only": true,
+      "normalized_sha256": "294937a513e313a487fdce969b6f3b2fa5c64c34a71a9bdac56efb8ed4b61b1f"
+    },
+    {
+      "file": "docs-notes/verification-26.46/review-final2.txt",
+      "zip_original_sha256": "b26b38e94e3f9c59dcb0a42c814a5f859aba9e838c3e283087c2aa8227061844",
+      "archived_stdout_only": true,
+      "normalized_sha256": "69c77d8527c29ab0026098b8453caaf288a54e2226b9231dafba40cc64471fb5"
+    }
+  ],
+  "old_ZIPs_unchanged": 45,
+  "WAVs_unchanged": 11
+}

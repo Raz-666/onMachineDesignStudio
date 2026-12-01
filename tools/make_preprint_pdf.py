@@ -126,6 +126,9 @@ TOC_STD = [
 def build(toc_seiten=None):
     kb = Doc(ZIEL, 'R2-D2 · Pre-Print & Live-Tuning',
              'Pre-Print, Live-Tuning, Profile, Ranking')
+    kb.story += P('26.46: Blocks und Mold liegen unter Pre-Print &gt; Tools. Offset X/Y/Z ist direkt unter '
+                  'Pre-Print. Weitere Add-to-chain-Adapter besitzen explizite Einzeldatei-/Pen-Grenzen; '
+                  'siehe TOOLS-UND-PLATTEN-26.46.md. Weitere SD-Kalibriermuster und globale Brim-Abnahme bleiben offen.')
     kb.add_cover(
         'R2-D2 MACRO SYSTEM · DOKUMENT 3 VON 4',
         'Pre-Print &amp; Live-Tuning',

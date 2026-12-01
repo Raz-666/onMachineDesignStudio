@@ -1,0 +1,39 @@
+Rebrickable key absent. RC public GitHub catalogues do not require a key.
+Optional: register/login at https://rebrickable.com, open Account / Settings / API, create an API key.
+The key stays in a private local JSON file; never paste it into chat or Git.
+To configure later: python3 tools/r2_catalog_cli.py setup
+test_authoritative_set_inventory_count_color_spares (__main__.CatalogTests.test_authoritative_set_inventory_count_color_spares) ... ok
+test_auto_refresh_is_off_by_default_durable_and_no_boot_model_replay (__main__.CatalogTests.test_auto_refresh_is_off_by_default_durable_and_no_boot_model_replay) ... ok
+test_baskets_merge_color_and_persist_separate_from_legacy (__main__.CatalogTests.test_baskets_merge_color_and_persist_separate_from_legacy) ... ok
+test_full_pagination_theme_descendants_and_figures (__main__.CatalogTests.test_full_pagination_theme_descendants_and_figures) ... ok
+test_global_cancel_also_interrupts_busy_yield_old_backlog_A38_06 (__main__.CatalogTests.test_global_cancel_also_interrupts_busy_yield_old_backlog_A38_06) ... ok
+test_http_real_cache_force_and_credential_host_scope (__main__.CatalogTests.test_http_real_cache_force_and_credential_host_scope) ... ok
+test_http_scope_key_no_redirect_no_sticky_error_marker (__main__.CatalogTests.test_http_scope_key_no_redirect_no_sticky_error_marker) ... ok
+test_internal_list_is_paged_on_lcd_and_color_pick_uses_source_id (__main__.CatalogTests.test_internal_list_is_paged_on_lcd_and_color_pick_uses_source_id) ... ok
+test_inventory_cap_prevents_partial_add (__main__.CatalogTests.test_inventory_cap_prevents_partial_add) ... ok
+test_ldraw_primitive_fallback_and_nonfinite_guard (__main__.CatalogTests.test_ldraw_primitive_fallback_and_nonfinite_guard) ... ok
+test_ldraw_primitives_cycles_missing_ambiguous_fail_closed (__main__.CatalogTests.test_ldraw_primitives_cycles_missing_ambiguous_fail_closed) ... ok
+test_ldraw_recursive_matrix_quad_units_and_dependency_hashes (__main__.CatalogTests.test_ldraw_recursive_matrix_quad_units_and_dependency_hashes) ... ok
+test_macro_export_two_click_fingerprint_pending_and_injection (__main__.CatalogTests.test_macro_export_two_click_fingerprint_pending_and_injection) ... ok
+test_menu_legacy_hidden_separate_rc_and_botanicals_and_all_rows (__main__.CatalogTests.test_menu_legacy_hidden_separate_rc_and_botanicals_and_all_rows) ... ok
+test_model_export_no_overwrite_no_autoprint_and_cancel_cleanup (__main__.CatalogTests.test_model_export_no_overwrite_no_autoprint_and_cancel_cleanup) ... ok
+test_paged_literal_search_no_hidden_eight_or_25_cap (__main__.CatalogTests.test_paged_literal_search_no_hidden_eight_or_25_cap) ... ok
+test_pagination_refuses_foreign_host_and_loops (__main__.CatalogTests.test_pagination_refuses_foreign_host_and_loops) ... ok
+test_poll_no_replay_fifo_request_snapshot_and_shared_queue (__main__.CatalogTests.test_poll_no_replay_fifo_request_snapshot_and_shared_queue) ... ok
+test_private_setup_unattended_never_prompts_or_writes (__main__.CatalogTests.test_private_setup_unattended_never_prompts_or_writes) ... ok
+test_rc_all_assets_actual_branch_pinned_sha_and_license (__main__.CatalogTests.test_rc_all_assets_actual_branch_pinned_sha_and_license) ... ok
+test_rc_blob_hash_and_collision_safe_identity (__main__.CatalogTests.test_rc_blob_hash_and_collision_safe_identity) ... ok
+test_rc_stl_input_obj_only_output_and_negative_cases (__main__.CatalogTests.test_rc_stl_input_obj_only_output_and_negative_cases) ... ok
+test_rc_truncated_tree_expands_instead_of_silent_cut (__main__.CatalogTests.test_rc_truncated_tree_expands_instead_of_silent_cut) ... ok
+test_refresh_error_rolls_back_entire_previous_snapshot (__main__.CatalogTests.test_refresh_error_rolls_back_entire_previous_snapshot) ... ok
+test_remote_parse_error_never_becomes_gcode_exception_text (__main__.CatalogTests.test_remote_parse_error_never_becomes_gcode_exception_text) ... ok
+test_set_confirmation_binds_exact_page_slot_count_and_clear_snapshot (__main__.CatalogTests.test_set_confirmation_binds_exact_page_slot_count_and_clear_snapshot) ... ok
+test_set_inventory_duplicate_rows_and_cross_set_membership_not_lost (__main__.CatalogTests.test_set_inventory_duplicate_rows_and_cross_set_membership_not_lost) ... ok
+test_stale_page_selection_uses_original_payload (__main__.CatalogTests.test_stale_page_selection_uses_original_payload) ... ok
+test_supplied_scripts_preserved_imports_prompt_and_network_free (__main__.CatalogTests.test_supplied_scripts_preserved_imports_prompt_and_network_free) ... ok
+test_ui_opaque_tokens_safe_gcode_and_snapshot_binding (__main__.CatalogTests.test_ui_opaque_tokens_safe_gcode_and_snapshot_binding) ... ok
+
+----------------------------------------------------------------------
+Ran 30 tests in 0.413s
+
+OK

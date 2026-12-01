@@ -55,7 +55,7 @@ class GCodeBlockConverter:
         self.skipped_aux=0
         self.unknown_features=0
 
-    def scanne_bloecke(self):
+    def scanne_bloecke(self,tick=lambda:None):
         cfg=self.cfg
         if cfg.eingabe_gcode.stat().st_size>MAX_BYTES:
             raise ValueError('Source exceeds 100 MiB')
@@ -65,6 +65,7 @@ class GCodeBlockConverter:
         sx,sy,sz=cfg.x_mm,cfg.y_mm,cfg.z_mm
         with cfg.eingabe_gcode.open('rb') as fh:
             for number,raw in enumerate(iter(lambda: fh.readline(1024*1024+1), b''),1):
+                if number%256==1:tick()
                 if len(raw)>1024*1024:
                     raise ValueError('Line exceeds 1 MiB')
                 bytes_read+=len(raw)

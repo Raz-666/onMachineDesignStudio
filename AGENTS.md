@@ -1,3 +1,14 @@
+## 26.46: Schablonenfüllung, Tools und Frame-Platten (Teilstand)
+
+Neue Pfade/Abnahme/Grenzen: `docs-notes/TOOLS-UND-PLATTEN-26.46.md` und
+`NUTZERAUFTRAEGE-26.46.md`. Originalmengen-OBJ-Platten sind kein geslicter
+Bricks-Komplettsatz. Blocks/Mold unter Pre-Print/Tools, Offset im Elternmenü;
+zusätzliche reale Einzel-Gcode-Adapter, keine erfundene Multifile-Semantik.
+Schablonen füllen tatsächliche Materialmasken, Bands=1 zusätzlich. Frame-Liste
+prüft reale Gruppenpfade inkl.Rückteile/Brims vor Add; keine pauschale Jobzahl.
+Gemeinsame Erstlagenbremse und mehrere Kontaktbrims, globale Brim-Abnahme und
+weitere SD-Kalibrierungen ausdrücklich weiter offen. Audio/alte ZIPs erhalten.
+
 ## 26.45: Achsen-Diagnose und erweiterte Quellenprüfung
 
 CALIBRATE_STEPS-Laufzeitfehler (falsche Sektionen/steps_per_mm/M92) repariert.
