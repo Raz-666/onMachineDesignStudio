@@ -77,7 +77,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-26.35'
+POSTPROC_RELEASE = 'R2-2026-11-26.36'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -2872,22 +2872,10 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     # R160b (.120 field): 10 source chars instead of 3, the source's own
     # version prefix stripped - 'V07_Vaseklein_L7-355' names the OBJECT, the
     # leading Vnn_ keeps it unique
-    _src3 = _rng_src_tag(stem)
-    _rng83 = '%s_L%s-%s' % (_src3, start, end)
+    from r2_output_names import make_name, next_version, Output
     _od146 = out_dir if out_dir else (os.path.dirname(stem) or '.')
-    # R146 (.107): the watcher routes excerpts into the Range/ subfolder;
-    # direct/legacy callers (no out_dir) still write next to the source
-    # R187 (.133 collision audit): _dedupe_gen_fname as the last line of
-    # defense - every other generator has it, a race (two creates in one
-    # breath, or a user dropping the exact name mid-build) could not
-    # overwrite anything anymore.
-    out = os.path.join(
-        _od146,
-        _dedupe_gen_fname(
-            _od146,
-            f'V{_next_gen_version(_od146):02d}_{_rng83}{ext or ".gcode"}'))
-    if os.path.abspath(out) == os.path.abspath(src):
-        raise ValueError('range output name collides with the source - refusing')
+    _range_name = make_name('Range', next_version(_od146), src,
+                            ['L%s-%s' % (start,end)])
     # body (E rebased to start at 0) + EXCLUDE_OBJECT cleanup, streamed
     lm_seen = 0
     # R224 in-window floor/top: the body SKIPS its first 'floor' and its last
@@ -2905,167 +2893,171 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     held_key = None      # APPLY_TYPE follows only when the source has none
     cut_pending = cut_key is not None   # R94: re-assert the cut feature right
     body_open = False                   # after the body's first line
-    with open(out, 'w') as fo:
-        _ledmr = [0, max(1, len(out_lines))]   # R240: [lines seen, total]
-        for l in out_lines:
-            fo.write(l + '\n')
-            _ledmr[0] += 1
-            if not _ledmr[0] % 4096:
-                _job_led(min(20, 20 * _ledmr[0] // _ledmr[1]))
-        with open(src, 'r', errors='replace') as f:
-            idx = 0
-            # R187: when the start layer's own Z travel sits right before
-            # the mark (Z-scan files), the body begins THERE - the layer's
-            # Z survives the cut instead of printing at the park height
-            _a_eff187 = pre_a if pre_a is not None else a
-            _ledmrs = [0, max(1, b)]           # R240: [lines seen, end]
-            for raw in f:
-                if idx >= b:
-                    break
-                if not _ledmrs[0] % 8192:
-                    _job_led(20 + 79 * _ledmrs[0] // _ledmrs[1])
-                _ledmrs[0] += 1
-                if idx >= _a_eff187:
-                    l = _shift_line(raw[:-1] if raw.endswith('\n') else raw)
-                    c = _stripped(l)
-                    # R215 (audit sweep): a window that runs into the source's
-                    # END block must not COPY its PRINT_END - the excerpt
-                    # writes its OWN planned end below. Two PRINT_ENDs ran
-                    # the end choreography twice and left M107 between them.
-                    if c == 'PRINT_END':
+    with Output(_od146, _range_name) as _output:
+        out = _output.path
+        with open(out, 'w') as fo:
+            _ledmr = [0, max(1, len(out_lines))]   # R240: [lines seen, total]
+            for l in out_lines:
+                fo.write(l + '\n')
+                _ledmr[0] += 1
+                if not _ledmr[0] % 4096:
+                    _job_led(min(20, 20 * _ledmr[0] // _ledmr[1]))
+            with open(src, 'r', errors='replace') as f:
+                idx = 0
+                # R187: when the start layer's own Z travel sits right before
+                # the mark (Z-scan files), the body begins THERE - the layer's
+                # Z survives the cut instead of printing at the park height
+                _a_eff187 = pre_a if pre_a is not None else a
+                _ledmrs = [0, max(1, b)]           # R240: [lines seen, end]
+                for raw in f:
+                    if idx >= b:
                         break
-                    # R180: orphan markers stay OUT. A cake half carries every
-                    # ;TYPE: of the source in BOTH halves - its ink may lie
-                    # outside this window. Advertising a feature the excerpt
-                    # never prints is the .115 bug class (menus offer walls
-                    # that do not exist). bstats = the features with real ink
-                    # IN the window, so anything else is dropped here.
-                    _oty180 = TYPE_RE.match(l)
-                    if _oty180:
-                        if _canon_type(_oty180.group(1)) not in bstats:
-                            idx += 1
-                            continue
-                    elif c.startswith('APPLY_TYPE'):
-                        _oa180 = re.match(r'APPLY_TYPE\s+TYPE=(\S+)', c)
-                        if _oa180 and _oa180.group(1) not in bstats:
-                            idx += 1
-                            continue
-                    drop = False
-                    if c.startswith('EXCLUDE_OBJECT_END'):
-                        if open_obj is None:
-                            drop = True   # END without an open object (cut artifact) - drop
-                        else:
-                            open_obj = None
-                    elif c.startswith('EXCLUDE_OBJECT_START'):
-                        m = re.search(r'NAME=(\S+)', c)
-                        open_obj = m.group(1) if m else None
-                    if not drop:
-                        if _in_skip224 and not c.startswith('EXCLUDE_OBJECT'):
-                            # R224: this body layer is REPLACED by the
-                            # in-window floor/cap - count its mark, print
-                            # nothing. Reopen at mark floor+1; the closing
-                            # skip (last 'top' layers) is armed below.
-                            if c == 'LAYER_MARK':
-                                lm_seen += 1
-                                if lm_seen > _skip_first224:
-                                    _in_skip224 = False
-                                    fo.write(l + '\n')
-                                    if lm_seen >= 2 and fan and not _fan_done224:
-                                        fo.write(f'M106 S{fan}   ; R2-RANGE: fan state carried over from the source layers (layer 2+)' + '\n')
-                                        _fan_done224 = True
-                                    if not body_open:
-                                        # R94: open the body exactly like the
-                                        # unskipped path - the cut feature is
-                                        # re-asserted right AT the first
-                                        # printed body line, not one line late
-                                        body_open = True
-                                        if cut_pending:
-                                            fo.write('; R2-RANGE: %s was active at the cut (layer %d)\n' % (cut_key, start))
-                                            fo.write('APPLY_TYPE TYPE=%s   ; R2-RANGE: active at the cut\n' % cut_key)
-                                        cut_pending = False
-                            idx += 1
-                            continue
-                        if held_type is not None:
-                            fo.write(held_type + '\n')
-                            if not c.startswith('APPLY_TYPE'):
-                                # R87.2: source without markers (old v1 tag)
-                                # - the floor's INFILL-SOLID used to stay
-                                # active for the WHOLE model
-                                fo.write('APPLY_TYPE TYPE=%s   ; R2-RANGE: marker re-derived (source had none)'
-                                         % held_key + '\n')
-                            held_type = None
-                        # carry the source fan into layer 2 (first layer = fan off)
-                        if c == 'LAYER_MARK':
-                            lm_seen += 1
-                            if _skip224 and lm_seen > _keep_last224:
-                                # R224: everything from here to the window end
-                                # is the in-window cap - stop printing the body
-                                _in_skip224 = True
-                                held_type = None
+                    if not _ledmrs[0] % 8192:
+                        _job_led(20 + 79 * _ledmrs[0] // _ledmrs[1])
+                    _ledmrs[0] += 1
+                    if idx >= _a_eff187:
+                        l = _shift_line(raw[:-1] if raw.endswith('\n') else raw)
+                        c = _stripped(l)
+                        # R215 (audit sweep): a window that runs into the source's
+                        # END block must not COPY its PRINT_END - the excerpt
+                        # writes its OWN planned end below. Two PRINT_ENDs ran
+                        # the end choreography twice and left M107 between them.
+                        if c == 'PRINT_END':
+                            break
+                        # R180: orphan markers stay OUT. A cake half carries every
+                        # ;TYPE: of the source in BOTH halves - its ink may lie
+                        # outside this window. Advertising a feature the excerpt
+                        # never prints is the .115 bug class (menus offer walls
+                        # that do not exist). bstats = the features with real ink
+                        # IN the window, so anything else is dropped here.
+                        _oty180 = TYPE_RE.match(l)
+                        if _oty180:
+                            if _canon_type(_oty180.group(1)) not in bstats:
                                 idx += 1
                                 continue
-                            fo.write(l + '\n')
-                            if lm_seen >= 2 and fan and not _fan_done224:
-                                fo.write(f'M106 S{fan}   ; R2-RANGE: fan state carried over from the source layers (layer 2+)' + '\n')
-                                _fan_done224 = True
-                        else:
-                            mty = TYPE_RE.match(l)
-                            if mty:
-                                held_type = l
-                                held_key = _canon_type(mty.group(1))
+                        elif c.startswith('APPLY_TYPE'):
+                            _oa180 = re.match(r'APPLY_TYPE\s+TYPE=(\S+)', c)
+                            if _oa180 and _oa180.group(1) not in bstats:
+                                idx += 1
+                                continue
+                        drop = False
+                        if c.startswith('EXCLUDE_OBJECT_END'):
+                            if open_obj is None:
+                                drop = True   # END without an open object (cut artifact) - drop
                             else:
-                                if _g11_231:
-                                    _me231 = re.search(r'\bE(-?[\d.]+)', c)
-                                    if _me231 and float(_me231.group(1)) > 0:
-                                        # R231: end the floor->body transition
-                                        # retract at the body's first wet move
-                                        fo.write('G11   ; R231: unretract '
-                                                 'after the floor transition\n')
-                                        _g11_231 = False
+                                open_obj = None
+                        elif c.startswith('EXCLUDE_OBJECT_START'):
+                            m = re.search(r'NAME=(\S+)', c)
+                            open_obj = m.group(1) if m else None
+                        if not drop:
+                            if _in_skip224 and not c.startswith('EXCLUDE_OBJECT'):
+                                # R224: this body layer is REPLACED by the
+                                # in-window floor/cap - count its mark, print
+                                # nothing. Reopen at mark floor+1; the closing
+                                # skip (last 'top' layers) is armed below.
+                                if c == 'LAYER_MARK':
+                                    lm_seen += 1
+                                    if lm_seen > _skip_first224:
+                                        _in_skip224 = False
+                                        fo.write(l + '\n')
+                                        if lm_seen >= 2 and fan and not _fan_done224:
+                                            fo.write(f'M106 S{fan}   ; R2-RANGE: fan state carried over from the source layers (layer 2+)' + '\n')
+                                            _fan_done224 = True
+                                        if not body_open:
+                                            # R94: open the body exactly like the
+                                            # unskipped path - the cut feature is
+                                            # re-asserted right AT the first
+                                            # printed body line, not one line late
+                                            body_open = True
+                                            if cut_pending:
+                                                fo.write('; R2-RANGE: %s was active at the cut (layer %d)\n' % (cut_key, start))
+                                                fo.write('APPLY_TYPE TYPE=%s   ; R2-RANGE: active at the cut\n' % cut_key)
+                                            cut_pending = False
+                                idx += 1
+                                continue
+                            if held_type is not None:
+                                fo.write(held_type + '\n')
+                                if not c.startswith('APPLY_TYPE'):
+                                    # R87.2: source without markers (old v1 tag)
+                                    # - the floor's INFILL-SOLID used to stay
+                                    # active for the WHOLE model
+                                    fo.write('APPLY_TYPE TYPE=%s   ; R2-RANGE: marker re-derived (source had none)'
+                                             % held_key + '\n')
+                                held_type = None
+                            # carry the source fan into layer 2 (first layer = fan off)
+                            if c == 'LAYER_MARK':
+                                lm_seen += 1
+                                if _skip224 and lm_seen > _keep_last224:
+                                    # R224: everything from here to the window end
+                                    # is the in-window cap - stop printing the body
+                                    _in_skip224 = True
+                                    held_type = None
+                                    idx += 1
+                                    continue
                                 fo.write(l + '\n')
-                        if not body_open:
-                            # R94 (field log .73): the body must OPEN with the
-                            # feature that was active at the cut - a vase-style
-                            # source states ;TYPE: once in layer 1, so a range
-                            # from layer >= 2 printed as the raft's INFILL-
-                            # SOLID all the way. Re-asserting here makes every
-                            # excerpt self-contained.
-                            body_open = True
-                            if cut_pending:
-                                fo.write('; R2-RANGE: %s was active at the cut '
-                                         '(layer %d)\n' % (cut_key, start))
-                                fo.write('APPLY_TYPE TYPE=%s   ; R2-RANGE: '
-                                         'active at the cut\n' % cut_key)
-                            cut_pending = False
-                idx += 1
-        if held_type is not None:
-            fo.write(held_type + '\n')
-            fo.write('APPLY_TYPE TYPE=%s   ; R2-RANGE: marker re-derived (source had none)'
-                     % held_key + '\n')
-        # old split('\n') semantics: a source ending in '\n' contributes a
-        # final '' element to the body when the body runs to the end of the
-        # file - keep the empty line so the output stays byte-identical
-        if end >= total and trailing_empty:
-            fo.write('\n')
-        if open_obj:
-            fo.write(f'EXCLUDE_OBJECT_END NAME={open_obj}   ; R2-RANGE: closed open object at the cut' + '\n')
-        if gen_top and _gt_cap is not None:
-            # R231: the cap travels sweep over the body's fresh top layer -
-            # same transition retract as floor->body (the G11 fires inside
-            # the cap's _GenE at its first ink line, armed at build time)
-            fo.write('G10   ; R231: retract - the cap travels over the '
-                     'fresh body top\n')
-        for l in gen_top:
-            fo.write(l + '\n')
+                                if lm_seen >= 2 and fan and not _fan_done224:
+                                    fo.write(f'M106 S{fan}   ; R2-RANGE: fan state carried over from the source layers (layer 2+)' + '\n')
+                                    _fan_done224 = True
+                            else:
+                                mty = TYPE_RE.match(l)
+                                if mty:
+                                    held_type = l
+                                    held_key = _canon_type(mty.group(1))
+                                else:
+                                    if _g11_231:
+                                        _me231 = re.search(r'\bE(-?[\d.]+)', c)
+                                        if _me231 and float(_me231.group(1)) > 0:
+                                            # R231: end the floor->body transition
+                                            # retract at the body's first wet move
+                                            fo.write('G11   ; R231: unretract '
+                                                     'after the floor transition\n')
+                                            _g11_231 = False
+                                    fo.write(l + '\n')
+                            if not body_open:
+                                # R94 (field log .73): the body must OPEN with the
+                                # feature that was active at the cut - a vase-style
+                                # source states ;TYPE: once in layer 1, so a range
+                                # from layer >= 2 printed as the raft's INFILL-
+                                # SOLID all the way. Re-asserting here makes every
+                                # excerpt self-contained.
+                                body_open = True
+                                if cut_pending:
+                                    fo.write('; R2-RANGE: %s was active at the cut '
+                                             '(layer %d)\n' % (cut_key, start))
+                                    fo.write('APPLY_TYPE TYPE=%s   ; R2-RANGE: '
+                                             'active at the cut\n' % cut_key)
+                                cut_pending = False
+                    idx += 1
+            if held_type is not None:
+                fo.write(held_type + '\n')
+                fo.write('APPLY_TYPE TYPE=%s   ; R2-RANGE: marker re-derived (source had none)'
+                         % held_key + '\n')
+            # old split('\n') semantics: a source ending in '\n' contributes a
+            # final '' element to the body when the body runs to the end of the
+            # file - keep the empty line so the output stays byte-identical
+            if end >= total and trailing_empty:
+                fo.write('\n')
+            if open_obj:
+                fo.write(f'EXCLUDE_OBJECT_END NAME={open_obj}   ; R2-RANGE: closed open object at the cut' + '\n')
+            if gen_top and _gt_cap is not None:
+                # R231: the cap travels sweep over the body's fresh top layer -
+                # same transition retract as floor->body (the G11 fires inside
+                # the cap's _GenE at its first ink line, armed at build time)
+                fo.write('G10   ; R231: retract - the cap travels over the '
+                         'fresh body top\n')
+            for l in gen_top:
+                fo.write(l + '\n')
 
-    # Finish the executable body BEFORE metadata/signature calculation.
-    # gcode_meta keeps the metadata block before this terminal sequence,
-    # so PRINT_END remains last without invalidating the signature.
-    with open(out, 'a', encoding='utf-8') as fo:
-        fo.write('M107' + '\n')
-        fo.write('PRINT_END   ; R2-RANGE: planned end after layer %d - park + cool down' % end + '\n')
-    _meta_finalize(out, src=src, force=True)
-    return out, n_layers
+        # Finish the executable body BEFORE metadata/signature calculation.
+        # gcode_meta keeps the metadata block before this terminal sequence,
+        # so PRINT_END remains last without invalidating the signature.
+        with open(out, 'a', encoding='utf-8') as fo:
+            fo.write('M107' + '\n')
+            fo.write('PRINT_END   ; R2-RANGE: planned end after layer %d - park + cool down' % end + '\n')
+        _meta_status = _meta_finalize(out, src=src, force=True)
+        if _meta_status not in ('meta','same','own'):
+            raise RuntimeError('Range metadata failed; no output published')
+        return _output.publish(), n_layers
 
 
 # ======================================================================================
@@ -9899,7 +9891,7 @@ _SD_EXT151 = ('.gcode', '.g', '.gco', '.png', '.jpg', '.jpeg',
 # version number alone leads: Vnn_Name.gcode. Legacy R133f/R158 files
 # (00_Name_Vnn.gcode / 00_Vnn_Name.gcode) keep matching so old outputs stay
 # selectable, deletable and counted by the census.
-_GEN_NAME_RE = re.compile(r'^(?:V\d+_|00_)')
+_GEN_NAME_RE = re.compile(r'^(?:V\d+[a-z]?_|00_|(?:Range|Texture)-V\d+[a-z]+-)')
 
 
 # ---------------------------------------------------------------------------
@@ -10114,6 +10106,10 @@ def _next_gen_version(out_dir):
     _hi = 0
     try:
         for _p in os.listdir(out_dir or '.'):
+            _new = re.fullmatch(r'(?:Range|Texture)-V(\d+)[a-z]+-.+\.gcode', _p)
+            if _new:
+                _hi = max(_hi, int(_new[1]))
+                continue
             _m = re.match(r'^V(\d+)[a-z]?_', _p)   # R160b: V05b_ counts as 05
             if _m:
                 _hi = max(_hi, int(_m.group(1)))
@@ -10122,7 +10118,7 @@ def _next_gen_version(out_dir):
             if _m:
                 _hi = max(_hi, int(_m.group(1)))
                 continue
-            _m2 = re.search(r'_V(\d+)\.gcode$', _p)
+            _m2 = re.search(r'_V(\d+)[a-z]?\.gcode$', _p)
             if _m2 and _p.startswith('00_'):
                 _hi = max(_hi, int(_m2.group(1)))
     except OSError:
@@ -10147,7 +10143,10 @@ def _rng_src_tag(stem):
 
 
 def _dedupe_gen_fname(out_dir, fname):
-    """R160b (.120 field): a generated file NEVER overwrites an existing one.
+    """Legacy path-selection guard; not an atomic reservation.
+
+    Range/Texture use r2_output_names.Output instead (26.36). Other writers
+    retain their legacy naming pending migration.
 
     If the planned name already exists when the job writes (a second job
     raced, or a user dropped that exact name into the folder mid-build),

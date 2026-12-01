@@ -2279,54 +2279,9 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
 
     base = os.path.basename(src)
     stem = base[:-6] if base.lower().endswith('.gcode') else base
-    # R158 (.118): version FIRST + ONE folder-global number, mirroring
-    # r2_postproc._next_gen_version (kept local on purpose - this script
-    # stays importable without the 18k-line post-processor). A new-format
-    # source (Vnn_Name.gcode, or R158's 00_Vnn_Name.gcode) contributes just
-    # its Name part; a legacy source (00_Name_Vnn.gcode) loses its tail
-    # version AND its old 00_ prefix - the output carries exactly one Vnn_
-    # head (R160 .120: the 00_ prefix is gone, 3 characters back).
-    _m158 = re.match(r'^(?:00_)?V\d+[a-z]?_(.+)$', stem)
-    if _m158:
-        stem = _m158.group(1)
-    else:
-        stem = re.sub(r'_V\d+$', '', stem)
-        stem = stem[3:] if stem.startswith('00_') else stem
-    _hi158 = 0
-    try:
-        for _p158 in os.listdir(out_dir):
-            _mm158 = re.match(r'^(?:00_)?V(\d+)[a-z]?_', _p158)
-            if _mm158:
-                _hi158 = max(_hi158, int(_mm158.group(1)))
-                continue
-            _mm158 = re.search(r'_V(\d+)\.gcode$', _p158)
-            if _mm158 and _p158.startswith('00_'):
-                _hi158 = max(_hi158, int(_mm158.group(1)))
-    except OSError:
-        pass
-    # The counter is unbounded (V100, ...), as in all other generators.
-    # A directory containing 99 previous results must remain usable.
-    fname = 'V%02d_%s_TX.gcode' % (_hi158 + 1, stem)
-    # R160b (.120 field): never overwrite - same number + a small letter if
-    # the exact name appeared meanwhile (mirrors r2_postproc._dedupe_gen_fname)
-    if os.path.exists(os.path.join(out_dir, fname)):
-        _m160 = re.match(r'^(V\d+)(_.*)$', fname)
-        if _m160:
-            for _c160 in 'bcdefghijklmnopqrstuvwxyz':
-                _cand160 = '%s%s%s' % (_m160.group(1), _c160, _m160.group(2))
-                if not os.path.exists(os.path.join(out_dir, _cand160)):
-                    fname = _cand160
-                    break
-            else:
-                # Exhausted letter variants: advance, never overwrite.
-                _n = _hi158 + 2
-                while os.path.exists(os.path.join(out_dir, 'V%02d%s' % (_n, _m160.group(2)))):
-                    _n += 1
-                fname = 'V%02d%s' % (_n, _m160.group(2))
-    out = os.path.join(out_dir, fname)
-    if os.path.abspath(out) == os.path.abspath(src):
-        raise ValueError('texture output name collides with the source - '
-                         'refusing')
+    from r2_output_names import make_name, next_version, Output
+    _version = next_version(out_dir)
+    fname = make_name('Texture', _version, src)
 
     rng = random.Random(seed)
     sign = 1.0 if direction == 'OUT' else -1.0
@@ -3257,351 +3212,355 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
             self._flush_pend()
             self._fh.flush()
 
-    with open(src, errors='replace') as fi, open(out, 'w') as _fo_raw:
-        fo = _MergeWriter(_fo_raw) if mode == 'BUMPS' else _fo_raw
-        fo.write('; %s applied to %s: mode %s%s\n' % (
-            TAG, base, mode,
-            ' thick %.2f density %.0f%%' % (float(fuzzy_thick),
-                                            float(fuzzy_density))
-            if mode == 'FUZZY' else
-            ' %s size %.1f z %.1f depth %.2f %s' % (
-                bump_pattern, float(bump_scale), float(zsize),
-                float(bump_amp), direction)))
-        fo.write('; R175 seamless: %d ridges around (effective %.1fmm) x '
-                 '%d repeats in Z (effective %.1fmm) - the seam closes, '
-                 'the texture runs endless and ends flush at the top\n'
-                 % (k, eff_size, n, eff_zsize))
-        fo.write('; center from %s at %.1f,%.1f - object height %.1fmm, '
-                 'mean circumference %.1fmm, seed %d\n'
-                 % (src_center, cx, cy, height, circum, int(seed)))
-        if _deep and e_rel:
-            fo.write('; fuzzy scatters / bumps displace ONLY outer-wall '
-                     'vertices - tags, features, Z stay untouched; R266: '
-                     'chord E follows the displaced length (totals kept)\n')
-        else:
-            fo.write('; fuzzy scatters / bumps displace ONLY outer-wall '
-                     'vertices - tags, features, E and Z stay untouched\n')
-        fo.write('; R95: G2/G3 outer-wall arcs are flattened into textured '
-                 'chords (arc-fitted files get a seamless all-around texture)\n')
-        fo.write('; R231 arc-anchored: %d wall loop(s) measured - every '
-                 'pattern cell keeps its physical size, walls that run '
-                 'inward (notches, cut-outs) carry the structure too\n'
-                 % len(loops231))
-        if mode == 'BUMPS' and wind_i:
-            fo.write('; R224: inner walls follow the embossing - they no '
-                     'longer cap the valleys (invisible behind the surface) '
-                     'and keep wall contact\n')
-        if all_is_wall:
-            fo.write('; R175 fallback: no wall markers in this file - the '
-                     'texture runs on ALL extrusion paths (lithophane mode)\n')
-        if _deep:
-            fo.write('; R266 DEEP RELIEF: depth %.2fmm - on relative-E '
-                     'sections every chord E rides its real length '
-                     '(totals kept), steep flanks are subdivided; '
-                     'absolute-E sections stay slicer-true\n'
-                     % float(bump_amp))
-        _led240 = [0, 0]                # R240: [bytes seen, lines seen]
-        _led240_sz = max(1, os.path.getsize(src))
-        for line in fi:
-            # R240: progress tracking for this texture job (best effort)
-            if progress is not None:
-                _led240[0] += len(line)
-                _led240[1] += 1
-                if not _led240[1] % 4096:
-                    progress(min(99, 100 * _led240[0] // _led240_sz))
-            # R237 (.136ah field report): legacy '_M204 ...' lines from the
-            # slicer profile die as 'Unknown command' - rewrite them to the
-            # intercepted M204 while we stream the file anyway.
-            if line.startswith('EXCLUDE_OBJECT_DEFINE') and '], [' in line:
-                # R239 (.136ai field log): heal a spaced POLYGON while we
-                # stream the file anyway - the mirror tool emitted them and
-                # every start of such a file died as 'Malformed command'
-                line = line.replace('], [', '],[')
-            # R290: per-object projection context. On EXCLUDE_OBJECT_START
-            # swap cur to that object's own geometry (center, circumference,
-            # height, loops, pattern); reset the per-object R231 loop state
-            # so each object's arc-anchored mapping starts fresh. On
-            # EXCLUDE_OBJECT_END the active context stays (travel moves
-            # between objects carry no wall geometry anyway).
-            if cur.get('multi'):
-                _me290 = _EOD_END.match(line)
-                if _me290 and _active_obj_name[0] is not None:
-                    _loop_close231()
-                    _obj_loop_idx[_active_obj_name[0]] = _st231['i']
-                    _active_obj_name[0] = None
-                _ms290 = _EOD_START.match(line)
-                if _ms290:
-                    if _active_obj_name[0] is not None:
+    with Output(out_dir, fname) as _output:
+        out = _output.path
+        with open(src, errors='replace') as fi, open(out, 'w') as _fo_raw:
+            fo = _MergeWriter(_fo_raw) if mode == 'BUMPS' else _fo_raw
+            fo.write('; %s applied to %s: mode %s%s\n' % (
+                TAG, base, mode,
+                ' thick %.2f density %.0f%%' % (float(fuzzy_thick),
+                                                float(fuzzy_density))
+                if mode == 'FUZZY' else
+                ' %s size %.1f z %.1f depth %.2f %s' % (
+                    bump_pattern, float(bump_scale), float(zsize),
+                    float(bump_amp), direction)))
+            fo.write('; R175 seamless: %d ridges around (effective %.1fmm) x '
+                     '%d repeats in Z (effective %.1fmm) - the seam closes, '
+                     'the texture runs endless and ends flush at the top\n'
+                     % (k, eff_size, n, eff_zsize))
+            fo.write('; center from %s at %.1f,%.1f - object height %.1fmm, '
+                     'mean circumference %.1fmm, seed %d\n'
+                     % (src_center, cx, cy, height, circum, int(seed)))
+            if _deep and e_rel:
+                fo.write('; fuzzy scatters / bumps displace ONLY outer-wall '
+                         'vertices - tags, features, Z stay untouched; R266: '
+                         'chord E follows the displaced length (totals kept)\n')
+            else:
+                fo.write('; fuzzy scatters / bumps displace ONLY outer-wall '
+                         'vertices - tags, features, E and Z stay untouched\n')
+            fo.write('; R95: G2/G3 outer-wall arcs are flattened into textured '
+                     'chords (arc-fitted files get a seamless all-around texture)\n')
+            fo.write('; R231 arc-anchored: %d wall loop(s) measured - every '
+                     'pattern cell keeps its physical size, walls that run '
+                     'inward (notches, cut-outs) carry the structure too\n'
+                     % len(loops231))
+            if mode == 'BUMPS' and wind_i:
+                fo.write('; R224: inner walls follow the embossing - they no '
+                         'longer cap the valleys (invisible behind the surface) '
+                         'and keep wall contact\n')
+            if all_is_wall:
+                fo.write('; R175 fallback: no wall markers in this file - the '
+                         'texture runs on ALL extrusion paths (lithophane mode)\n')
+            if _deep:
+                fo.write('; R266 DEEP RELIEF: depth %.2fmm - on relative-E '
+                         'sections every chord E rides its real length '
+                         '(totals kept), steep flanks are subdivided; '
+                         'absolute-E sections stay slicer-true\n'
+                         % float(bump_amp))
+            _led240 = [0, 0]                # R240: [bytes seen, lines seen]
+            _led240_sz = max(1, os.path.getsize(src))
+            for line in fi:
+                # R240: progress tracking for this texture job (best effort)
+                if progress is not None:
+                    _led240[0] += len(line)
+                    _led240[1] += 1
+                    if not _led240[1] % 4096:
+                        progress(min(99, 100 * _led240[0] // _led240_sz))
+                # R237 (.136ah field report): legacy '_M204 ...' lines from the
+                # slicer profile die as 'Unknown command' - rewrite them to the
+                # intercepted M204 while we stream the file anyway.
+                if line.startswith('EXCLUDE_OBJECT_DEFINE') and '], [' in line:
+                    # R239 (.136ai field log): heal a spaced POLYGON while we
+                    # stream the file anyway - the mirror tool emitted them and
+                    # every start of such a file died as 'Malformed command'
+                    line = line.replace('], [', '],[')
+                # R290: per-object projection context. On EXCLUDE_OBJECT_START
+                # swap cur to that object's own geometry (center, circumference,
+                # height, loops, pattern); reset the per-object R231 loop state
+                # so each object's arc-anchored mapping starts fresh. On
+                # EXCLUDE_OBJECT_END the active context stays (travel moves
+                # between objects carry no wall geometry anyway).
+                if cur.get('multi'):
+                    _me290 = _EOD_END.match(line)
+                    if _me290 and _active_obj_name[0] is not None:
                         _loop_close231()
                         _obj_loop_idx[_active_obj_name[0]] = _st231['i']
-                    _oname290 = _ms290.group(1)
-                    _oc = obj_ctx_map.get(_oname290)
-                    if _oc is not None:
-                        cur.update(_oc)
-                        _active_obj_name[0] = _oname290
-                        _st231['i'] = _obj_loop_idx.get(_oname290, 0)
-                        _st231['arc'] = 0.0
-                        _st231['ang'] = 0.0
-                        _st231['anchor'] = None
-                        _st231['len'] = None
-                        _st231['z'] = None
-                        _sout231.clear()
-                        px = py = None
-            _r240 = _M204SET_SCRUB.sub(
-                r'\1M204 S\2', _M204_SCRUB.sub(r'\1M204\2', line))
-            if _r240 != line:
-                line = _r240
-                stats['m204_scrub'] += 1
-            ls = line.rstrip('\n')
-            m = _TYPE.match(ls)
-            if m:
-                cur_type = m.group(1).strip().lower()
-                cur_outer = _is_outer_wall(cur_type)
-                cur_inner = _is_inner_wall(cur_type)
-                _loop_close231()      # R231: a type switch ends the loop
-                fo.write(ls + '\n')
-                continue
-            _ma152 = _APPLY152.match(ls)
-            if _ma152:
-                cur_type = _ma152.group(1).strip().lower()
-                cur_outer = _is_outer_wall(cur_type)
-                cur_inner = _is_inner_wall(cur_type)
-                _loop_close231()      # R231: a type switch ends the loop
-            if ls.startswith(';LAYER_CHANGE') or ls.strip() == 'LAYER_MARK':
-                if ls.startswith(';LAYER_CHANGE'):
-                    stats['layers'] += 1
-                _loop_close231()      # R231: one loop per layer
-            elif ls.startswith('G92'):
-                me92 = re.match(r'^G92(?:\s+E(-?[\d.]+))?', ls)
-                if me92 and me92.group(1) is not None:
-                    last_e = float(me92.group(1))
-            else:
-                _me266 = _EMODE.match(ls.split(';', 1)[0].strip())
-                if _me266:
-                    e_rel = _me266.group(1) in ('G91', 'M83')
-            g = _parse_move(ls)
-            # R287 FIX: preserve _prev_z_e BEFORE updating cur_z_e so subdivided
-            # spiral-vase edges interpolate Z smoothly from _prev_z_e -> z instead
-            # of stepping flat at z across the whole facet!
-            _prev_z_e = cur_z_e
-            if g is not None and g[3] is not None:
-                cur_z_e = g[3]           # R186: emission-pass Z tracking
-            if (g and g[0] == 'G1' and (cur_outer or all_is_wall
-                                        or (cur_inner and mode == 'BUMPS'))
-                    and g[4] is not None and g[4] > _MIN_E
-                    and g[1] is not None and g[2] is not None):
-                x, y = g[1], g[2]
-                z = g[3]
-                if (z is not None and _st231['arc'] > 0.0
-                        and abs(_st231['ang']) >= 2.0 * math.pi - 1e-3):
-                    _loop_close231()
-                if px is not None and py is not None:
-                    _da231 = (math.atan2(y - cur['cy'], x - cur['cx'])
-                              - math.atan2(py - cur['cy'], px - cur['cx'])
-                              + math.pi) % (2.0 * math.pi) - math.pi
+                        _active_obj_name[0] = None
+                    _ms290 = _EOD_START.match(line)
+                    if _ms290:
+                        if _active_obj_name[0] is not None:
+                            _loop_close231()
+                            _obj_loop_idx[_active_obj_name[0]] = _st231['i']
+                        _oname290 = _ms290.group(1)
+                        _oc = obj_ctx_map.get(_oname290)
+                        if _oc is not None:
+                            cur.update(_oc)
+                            _active_obj_name[0] = _oname290
+                            _st231['i'] = _obj_loop_idx.get(_oname290, 0)
+                            _st231['arc'] = 0.0
+                            _st231['ang'] = 0.0
+                            _st231['anchor'] = None
+                            _st231['len'] = None
+                            _st231['z'] = None
+                            _sout231.clear()
+                            px = py = None
+                _r240 = _M204SET_SCRUB.sub(
+                    r'\1M204 S\2', _M204_SCRUB.sub(r'\1M204\2', line))
+                if _r240 != line:
+                    line = _r240
+                    stats['m204_scrub'] += 1
+                ls = line.rstrip('\n')
+                m = _TYPE.match(ls)
+                if m:
+                    cur_type = m.group(1).strip().lower()
+                    cur_outer = _is_outer_wall(cur_type)
+                    cur_inner = _is_inner_wall(cur_type)
+                    _loop_close231()      # R231: a type switch ends the loop
+                    fo.write(ls + '\n')
+                    continue
+                _ma152 = _APPLY152.match(ls)
+                if _ma152:
+                    cur_type = _ma152.group(1).strip().lower()
+                    cur_outer = _is_outer_wall(cur_type)
+                    cur_inner = _is_inner_wall(cur_type)
+                    _loop_close231()      # R231: a type switch ends the loop
+                if ls.startswith(';LAYER_CHANGE') or ls.strip() == 'LAYER_MARK':
+                    if ls.startswith(';LAYER_CHANGE'):
+                        stats['layers'] += 1
+                    _loop_close231()      # R231: one loop per layer
+                elif ls.startswith('G92'):
+                    me92 = re.match(r'^G92(?:\s+E(-?[\d.]+))?', ls)
+                    if me92 and me92.group(1) is not None:
+                        last_e = float(me92.group(1))
                 else:
-                    _da231 = 0.0
-                _zz231 = z if z is not None else cur_z_e
-                _ln231 = (math.hypot(x - px, y - py)
-                          if px is not None and py is not None else 0.0)
-                _parts = (max(1, min(4096, int(math.ceil(_ln231 / 1.5))))
-                          if mode == 'BUMPS' else 1)
-                _x0, _y0 = (x, y) if px is None or py is None else (px, py)
-                _z0 = _prev_z_e if _prev_z_e is not None else (z or 0.0)
-                # R266 deep relief: refine the subdivision by field
-                # STEEPNESS too - a 3mm bark relief needs ~1mm chord
-                # resolution in the displacement, not only in the path
-                if _deep and px is not None and py is not None:
-                    _slope266 = abs(pattern(x, y, _z0)
-                                   - pattern(_x0, _y0, _z0)) * sig
-                    _parts = max(_parts, min(256,
-                                             int(math.ceil(_slope266 / 0.4))))
-                _e0 = last_e
-                _edelta = (g[4] if e_rel else g[4] - _e0)
-                _acc_e = 0.0
-                _tgt_e = 0.0 if (_deep and e_rel) else g[4]
-                _feed = _tok(ls.split(';', 1)[0], 'F')
-                for _part in range(1, _parts + 1):
-                    _f = _part / float(_parts)
-                    _qx = _x0 + (x - _x0) * _f
-                    _qy = _y0 + (y - _y0) * _f
-                    _qz = _z0 + (z - _z0) * _f if z is not None else None
-                    _zz_sub = _qz if _qz is not None else cur_z_e
-                    _seglen = _ln231 / _parts
-                    _sar231 = _s231(_qx, _qy, _zz_sub, _seglen)
-                    if cur_outer:
-                        _sout_put231(_zz_sub, _qx, _qy, _sar231)
-                    # R266: displace FIRST, then let E ride the written
-                    # chord length (relative E + deep mode only - every
-                    # other file keeps the exact legacy numbers)
-                    if _part == _parts:
-                        _outtxt = _shift_txt(ls, _qx, _qy, _qz,
-                            inner=(cur_inner and not cur_outer
-                                   and mode == 'BUMPS'), s_arc=_sar231)
+                    _me266 = _EMODE.match(ls.split(';', 1)[0].strip())
+                    if _me266:
+                        e_rel = _me266.group(1) in ('G91', 'M83')
+                g = _parse_move(ls)
+                # R287 FIX: preserve _prev_z_e BEFORE updating cur_z_e so subdivided
+                # spiral-vase edges interpolate Z smoothly from _prev_z_e -> z instead
+                # of stepping flat at z across the whole facet!
+                _prev_z_e = cur_z_e
+                if g is not None and g[3] is not None:
+                    cur_z_e = g[3]           # R186: emission-pass Z tracking
+                if (g and g[0] == 'G1' and (cur_outer or all_is_wall
+                                            or (cur_inner and mode == 'BUMPS'))
+                        and g[4] is not None and g[4] > _MIN_E
+                        and g[1] is not None and g[2] is not None):
+                    x, y = g[1], g[2]
+                    z = g[3]
+                    if (z is not None and _st231['arc'] > 0.0
+                            and abs(_st231['ang']) >= 2.0 * math.pi - 1e-3):
+                        _loop_close231()
+                    if px is not None and py is not None:
+                        _da231 = (math.atan2(y - cur['cy'], x - cur['cx'])
+                                  - math.atan2(py - cur['cy'], px - cur['cx'])
+                                  + math.pi) % (2.0 * math.pi) - math.pi
                     else:
-                        _line = 'G1 X%.3f Y%.3f' % (_qx, _qy)
-                        if _qz is not None:
-                            _line += ' Z%.3f' % _qz
-                        _line += ' E%.5f' % 0.0
-                        if _feed is not None:
-                            # R246: every inserted sub-part carries the F of the
-                            # original move, not only the first one - a reader
-                            # must not depend on modal carryover (r91 gate:
-                            # every emitted G1 keeps its F value)
-                            _line += ' F%g' % _feed
-                        _outtxt = _shift_txt(_line, _qx, _qy, _qz,
-                            inner=(cur_inner and not cur_outer
-                                   and mode == 'BUMPS'), s_arc=_sar231)
-                    _f266 = 1.0
-                    if _deep and e_rel:
-                        _lnew266 = (
-                            math.hypot(_sh_out[0] - _wr[0],
-                                       _sh_out[1] - _wr[1])
-                            if _wr[0] is not None else _seglen)
-                        _f266 = (max(0.1, min(8.0, _lnew266 / _seglen))
-                                 if _seglen > 1e-9 else 1.0)
-                        if _f266 > 1.8 or _f266 < 0.45:
-                            stats['steep'] = stats.get('steep', 0) + 1
-                        _tgt_e += _edelta * _f266 / _parts
-                        stats['e_riden'] += 1
-                    _wr[0], _wr[1] = _sh_out[0], _sh_out[1]
-                    if e_rel:
-                        if _part == _parts:
-                            _qe = max(0.0, round(_tgt_e, 5) - _acc_e)
-                        else:
-                            _qe = round(_edelta * _f266 / _parts, 5)
-                            _acc_e += _qe
-                        _outtxt = re.sub(r'(?<![A-Z])E-?[\d.]+',
-                                         'E%.5f' % _qe, _outtxt, count=1)
-                    else:
-                        _qe = g[4] if _part == _parts else _e0 + _edelta * _f
-                        if _part != _parts:
-                            _outtxt = re.sub(r'(?<![A-Z])E-?[\d.]+',
-                                             'E%.5f' % _qe, _outtxt, count=1)
-                    fo.write(_outtxt + '\n')
-                    _st231['arc'] += _seglen
-                _st231['ang'] += _da231
-                stats['subdivisions'] = stats.get('subdivisions', 0) + _parts - 1
-                px, py = x, y
-                last_e = g[4]
-                continue
-            # ---- R95: outer-wall G2/G3 arcs -> short G1 chords, textured ---
-            ga = _parse_arc(ls)
-            if ga is not None and ga[3] is not None:
-                cur_z_e = ga[3]           # R186: emission-pass Z tracking
-            if (ga and (cur_outer or all_is_wall
-                        or (cur_inner and mode == 'BUMPS')) and ga[7] is not None
-                    and ga[7] > _MIN_E and px is not None and py is not None):
-                x1, y1 = ga[1], ga[2]
-                z1 = ga[3]
-                pts = _arc_points(
-                    px, py, x1, y1, ga[4], ga[5], ga[6],
-                    cw=(ga[0] == 'G2'))
-                if pts:
-                    stats['arcs'] += 1
-                    e_arc = ga[7]
-                    _all = [(px, py)] + pts[:-1]
-                    arc_len = sum(math.hypot(b[0] - a[0], b[1] - a[1])
-                                  for a, b in zip(_all, pts))
-                    f_txt = (' F%g' % ga[8]) if ga[8] else ''
-                    _accA266 = 0.0
-                    _tgtA266 = 0.0 if (_deep and e_rel) else e_arc
-                    for (ax, ay), (qx, qy) in zip(_all, pts):
-                        cl = math.hypot(qx - ax, qy - ay)
-                        frac = (cl / arc_len) if arc_len > 1e-9 else 0.0
-                        if e_rel:
-                            ec = e_arc * frac
-                        else:
-                            ec = last_e + (e_arc - last_e) * frac
-                        ch = 'G1 X%.3f Y%.3f E%.5f%s' % (qx, qy, ec, f_txt)
-                        _zz231 = z1 if z1 is not None else cur_z_e
-                        _sar231 = _s231(qx, qy, _zz231, cl)
+                        _da231 = 0.0
+                    _zz231 = z if z is not None else cur_z_e
+                    _ln231 = (math.hypot(x - px, y - py)
+                              if px is not None and py is not None else 0.0)
+                    _parts = (max(1, min(4096, int(math.ceil(_ln231 / 1.5))))
+                              if mode == 'BUMPS' else 1)
+                    _x0, _y0 = (x, y) if px is None or py is None else (px, py)
+                    _z0 = _prev_z_e if _prev_z_e is not None else (z or 0.0)
+                    # R266 deep relief: refine the subdivision by field
+                    # STEEPNESS too - a 3mm bark relief needs ~1mm chord
+                    # resolution in the displacement, not only in the path
+                    if _deep and px is not None and py is not None:
+                        _slope266 = abs(pattern(x, y, _z0)
+                                       - pattern(_x0, _y0, _z0)) * sig
+                        _parts = max(_parts, min(256,
+                                                 int(math.ceil(_slope266 / 0.4))))
+                    _e0 = last_e
+                    _edelta = (g[4] if e_rel else g[4] - _e0)
+                    _acc_e = 0.0
+                    _tgt_e = 0.0 if (_deep and e_rel) else g[4]
+                    _feed = _tok(ls.split(';', 1)[0], 'F')
+                    for _part in range(1, _parts + 1):
+                        _f = _part / float(_parts)
+                        _qx = _x0 + (x - _x0) * _f
+                        _qy = _y0 + (y - _y0) * _f
+                        _qz = _z0 + (z - _z0) * _f if z is not None else None
+                        _zz_sub = _qz if _qz is not None else cur_z_e
+                        _seglen = _ln231 / _parts
+                        _sar231 = _s231(_qx, _qy, _zz_sub, _seglen)
                         if cur_outer:
-                            _sout_put231(_zz231, qx, qy, _sar231)
-                        _outA266 = _shift_txt(
-                            ch, qx, qy, z1,
-                            inner=(cur_inner and not cur_outer
-                                   and mode == 'BUMPS'),
-                            s_arc=_sar231)
+                            _sout_put231(_zz_sub, _qx, _qy, _sar231)
+                        # R266: displace FIRST, then let E ride the written
+                        # chord length (relative E + deep mode only - every
+                        # other file keeps the exact legacy numbers)
+                        if _part == _parts:
+                            _outtxt = _shift_txt(ls, _qx, _qy, _qz,
+                                inner=(cur_inner and not cur_outer
+                                       and mode == 'BUMPS'), s_arc=_sar231)
+                        else:
+                            _line = 'G1 X%.3f Y%.3f' % (_qx, _qy)
+                            if _qz is not None:
+                                _line += ' Z%.3f' % _qz
+                            _line += ' E%.5f' % 0.0
+                            if _feed is not None:
+                                # R246: every inserted sub-part carries the F of the
+                                # original move, not only the first one - a reader
+                                # must not depend on modal carryover (r91 gate:
+                                # every emitted G1 keeps its F value)
+                                _line += ' F%g' % _feed
+                            _outtxt = _shift_txt(_line, _qx, _qy, _qz,
+                                inner=(cur_inner and not cur_outer
+                                       and mode == 'BUMPS'), s_arc=_sar231)
+                        _f266 = 1.0
                         if _deep and e_rel:
-                            # R266: arc chord, same rule as straight moves
-                            _lA266 = (
+                            _lnew266 = (
                                 math.hypot(_sh_out[0] - _wr[0],
                                            _sh_out[1] - _wr[1])
-                                if _wr[0] is not None else cl)
-                            _fA266 = (max(0.1, min(8.0, _lA266 / cl))
-                                      if cl > 1e-9 else 1.0)
-                            if _fA266 > 1.8 or _fA266 < 0.45:
+                                if _wr[0] is not None else _seglen)
+                            _f266 = (max(0.1, min(8.0, _lnew266 / _seglen))
+                                     if _seglen > 1e-9 else 1.0)
+                            if _f266 > 1.8 or _f266 < 0.45:
                                 stats['steep'] = stats.get('steep', 0) + 1
-                            _tgtA266 += e_arc * frac * _fA266
+                            _tgt_e += _edelta * _f266 / _parts
                             stats['e_riden'] += 1
-                            ec = max(0.0, round(_tgtA266, 5) - _accA266)
-                            _accA266 += ec
-                            _outA266 = re.sub(r'(?<![A-Z])E-?[\d.]+',
-                                              'E%.5f' % ec, _outA266, count=1)
                         _wr[0], _wr[1] = _sh_out[0], _sh_out[1]
-                        fo.write(_outA266 + '\n')
-                        _st231['arc'] += cl
-                        if not e_rel:
-                            last_e = ec
-                    px, py = x1, y1
-                    if not e_rel:
-                        last_e = e_arc
+                        if e_rel:
+                            if _part == _parts:
+                                _qe = max(0.0, round(_tgt_e, 5) - _acc_e)
+                            else:
+                                _qe = round(_edelta * _f266 / _parts, 5)
+                                _acc_e += _qe
+                            _outtxt = re.sub(r'(?<![A-Z])E-?[\d.]+',
+                                             'E%.5f' % _qe, _outtxt, count=1)
+                        else:
+                            _qe = g[4] if _part == _parts else _e0 + _edelta * _f
+                            if _part != _parts:
+                                _outtxt = re.sub(r'(?<![A-Z])E-?[\d.]+',
+                                                 'E%.5f' % _qe, _outtxt, count=1)
+                        fo.write(_outtxt + '\n')
+                        _st231['arc'] += _seglen
+                    _st231['ang'] += _da231
+                    stats['subdivisions'] = stats.get('subdivisions', 0) + _parts - 1
+                    px, py = x, y
+                    last_e = g[4]
                     continue
-                # unresolvable arc geometry -> untouched passthrough (below)
-            gm = _parse_move(ls)
-            if gm and gm[1] is not None:
-                _loop_close231()   # R231: a travel ends the wall loop
-                if gm[2] is not None:      # R266: X-only keeps the last
-                    px, py = gm[1], gm[2]  # known position (no crash)
-                    # R266: a travel line WRITES a position too - the next
-                    # wall chord measures its length from HERE, not from
-                    # the last wall vertex before the travel
-                    _wr[0], _wr[1] = gm[1], gm[2]
-                if gm[4] is not None:
-                    last_e = gm[4]
-            fo.write(ls + '\n')
-        fo.flush()
+                # ---- R95: outer-wall G2/G3 arcs -> short G1 chords, textured ---
+                ga = _parse_arc(ls)
+                if ga is not None and ga[3] is not None:
+                    cur_z_e = ga[3]           # R186: emission-pass Z tracking
+                if (ga and (cur_outer or all_is_wall
+                            or (cur_inner and mode == 'BUMPS')) and ga[7] is not None
+                        and ga[7] > _MIN_E and px is not None and py is not None):
+                    x1, y1 = ga[1], ga[2]
+                    z1 = ga[3]
+                    pts = _arc_points(
+                        px, py, x1, y1, ga[4], ga[5], ga[6],
+                        cw=(ga[0] == 'G2'))
+                    if pts:
+                        stats['arcs'] += 1
+                        e_arc = ga[7]
+                        _all = [(px, py)] + pts[:-1]
+                        arc_len = sum(math.hypot(b[0] - a[0], b[1] - a[1])
+                                      for a, b in zip(_all, pts))
+                        f_txt = (' F%g' % ga[8]) if ga[8] else ''
+                        _accA266 = 0.0
+                        _tgtA266 = 0.0 if (_deep and e_rel) else e_arc
+                        for (ax, ay), (qx, qy) in zip(_all, pts):
+                            cl = math.hypot(qx - ax, qy - ay)
+                            frac = (cl / arc_len) if arc_len > 1e-9 else 0.0
+                            if e_rel:
+                                ec = e_arc * frac
+                            else:
+                                ec = last_e + (e_arc - last_e) * frac
+                            ch = 'G1 X%.3f Y%.3f E%.5f%s' % (qx, qy, ec, f_txt)
+                            _zz231 = z1 if z1 is not None else cur_z_e
+                            _sar231 = _s231(qx, qy, _zz231, cl)
+                            if cur_outer:
+                                _sout_put231(_zz231, qx, qy, _sar231)
+                            _outA266 = _shift_txt(
+                                ch, qx, qy, z1,
+                                inner=(cur_inner and not cur_outer
+                                       and mode == 'BUMPS'),
+                                s_arc=_sar231)
+                            if _deep and e_rel:
+                                # R266: arc chord, same rule as straight moves
+                                _lA266 = (
+                                    math.hypot(_sh_out[0] - _wr[0],
+                                               _sh_out[1] - _wr[1])
+                                    if _wr[0] is not None else cl)
+                                _fA266 = (max(0.1, min(8.0, _lA266 / cl))
+                                          if cl > 1e-9 else 1.0)
+                                if _fA266 > 1.8 or _fA266 < 0.45:
+                                    stats['steep'] = stats.get('steep', 0) + 1
+                                _tgtA266 += e_arc * frac * _fA266
+                                stats['e_riden'] += 1
+                                ec = max(0.0, round(_tgtA266, 5) - _accA266)
+                                _accA266 += ec
+                                _outA266 = re.sub(r'(?<![A-Z])E-?[\d.]+',
+                                                  'E%.5f' % ec, _outA266, count=1)
+                            _wr[0], _wr[1] = _sh_out[0], _sh_out[1]
+                            fo.write(_outA266 + '\n')
+                            _st231['arc'] += cl
+                            if not e_rel:
+                                last_e = ec
+                        px, py = x1, y1
+                        if not e_rel:
+                            last_e = e_arc
+                        continue
+                    # unresolvable arc geometry -> untouched passthrough (below)
+                gm = _parse_move(ls)
+                if gm and gm[1] is not None:
+                    _loop_close231()   # R231: a travel ends the wall loop
+                    if gm[2] is not None:      # R266: X-only keeps the last
+                        px, py = gm[1], gm[2]  # known position (no crash)
+                        # R266: a travel line WRITES a position too - the next
+                        # wall chord measures its length from HERE, not from
+                        # the last wall vertex before the travel
+                        _wr[0], _wr[1] = gm[1], gm[2]
+                    if gm[4] is not None:
+                        last_e = gm[4]
+                fo.write(ls + '\n')
+            fo.flush()
 
-    info = {'file': fname, 'src': base, 'mode': mode, 'version': _hi158 + 1,
-            'fuzzy_thick': float(fuzzy_thick) if mode == 'FUZZY' else 0.0,
-            'fuzzy_density': float(fuzzy_density) if mode == 'FUZZY' else 0.0,
-            'pattern': bump_pattern if mode == 'BUMPS' else '',
-            'scale': float(bump_scale), 'amp': float(bump_amp),
-            'zsize': float(zsize), 'seed': int(seed),
-            'direction': direction,
-            'ridges': k, 'z_repeats': n, 'all_paths': all_is_wall,
-            'eff_size': round(eff_size, 2), 'eff_zsize': round(eff_zsize, 2),
-            'height': round(height, 1), 'circumference': round(circum, 1),
-            'center': (round(cx, 1), round(cy, 1)),
-            'shifted': stats['shifted'], 'inner_shifted': stats['inner_shifted'],
-            'outer_moves': stats['moves'], 'clamped': stats['clamped'],
-            'layers': stats['layers'], 'arcs_flattened': stats['arcs'],
-            'arc_loops': len(loops231), 'arc_fallback': _st231['fb'],
-            'subdivisions': stats.get('subdivisions', 0),
-            'sample_step_mm': 1.5,
-            'deep': bool(_deep),
-            'deep_e_compensated': bool(_deep and stats['e_riden'] > 0),
-            'deep_e_chords': stats['e_riden'],
-            'deep_step_mm': (0.4 if _deep else 0.0),
-            'steep_segments': stats.get('steep', 0),
-            'm204_scrub': stats['m204_scrub'],
-            'tilt': round(tilt_eff, 1), 'tilt_turns': m238,
-            'blur': round(float(blur), 2),
-            'merged_segments': stats.get('merged_segments', 0),
-            'map_mode': (str(map_mode).upper()
-                         if mode == 'BUMPS' and bump_pattern == 'MAP' else ''),
-            'map_pos': (str(map_pos).upper()
-                        if mode == 'BUMPS' and bump_pattern == 'MAP' else ''),
-            # R287: Horizontalstreifen-Diagnose (FREQ_ALIASING / SAMPLE_DRIFT /
-            # EXCESS_DISPLACEMENT / CLEAN) - die Ursachen werden mitgeliefert,
-            # der User sieht sofort, ob die Parameter zu Banding neigen.
-            'banding': diagnose_banding(k, n, 0.2,
-                                        eff_zsize=eff_zsize,
-                                        fuzzy_thick=fuzzy_thick, mode=mode,
-                                        sample_step_mm=1.5),
-            'secs': round(time.time() - t0, 2)}
-    return out, info
+        info = {'file': fname, 'src': base, 'mode': mode, 'version': _version,
+                'fuzzy_thick': float(fuzzy_thick) if mode == 'FUZZY' else 0.0,
+                'fuzzy_density': float(fuzzy_density) if mode == 'FUZZY' else 0.0,
+                'pattern': bump_pattern if mode == 'BUMPS' else '',
+                'scale': float(bump_scale), 'amp': float(bump_amp),
+                'zsize': float(zsize), 'seed': int(seed),
+                'direction': direction,
+                'ridges': k, 'z_repeats': n, 'all_paths': all_is_wall,
+                'eff_size': round(eff_size, 2), 'eff_zsize': round(eff_zsize, 2),
+                'height': round(height, 1), 'circumference': round(circum, 1),
+                'center': (round(cx, 1), round(cy, 1)),
+                'shifted': stats['shifted'], 'inner_shifted': stats['inner_shifted'],
+                'outer_moves': stats['moves'], 'clamped': stats['clamped'],
+                'layers': stats['layers'], 'arcs_flattened': stats['arcs'],
+                'arc_loops': len(loops231), 'arc_fallback': _st231['fb'],
+                'subdivisions': stats.get('subdivisions', 0),
+                'sample_step_mm': 1.5,
+                'deep': bool(_deep),
+                'deep_e_compensated': bool(_deep and stats['e_riden'] > 0),
+                'deep_e_chords': stats['e_riden'],
+                'deep_step_mm': (0.4 if _deep else 0.0),
+                'steep_segments': stats.get('steep', 0),
+                'm204_scrub': stats['m204_scrub'],
+                'tilt': round(tilt_eff, 1), 'tilt_turns': m238,
+                'blur': round(float(blur), 2),
+                'merged_segments': stats.get('merged_segments', 0),
+                'map_mode': (str(map_mode).upper()
+                             if mode == 'BUMPS' and bump_pattern == 'MAP' else ''),
+                'map_pos': (str(map_pos).upper()
+                            if mode == 'BUMPS' and bump_pattern == 'MAP' else ''),
+                # R287: Horizontalstreifen-Diagnose (FREQ_ALIASING / SAMPLE_DRIFT /
+                # EXCESS_DISPLACEMENT / CLEAN) - die Ursachen werden mitgeliefert,
+                # der User sieht sofort, ob die Parameter zu Banding neigen.
+                'banding': diagnose_banding(k, n, 0.2,
+                                            eff_zsize=eff_zsize,
+                                            fuzzy_thick=fuzzy_thick, mode=mode,
+                                            sample_step_mm=1.5),
+                'secs': round(time.time() - t0, 2)}
+        out = _output.publish()
+        info['file'] = os.path.basename(out)
+        return out, info
 
 
 # ==============================================================================================

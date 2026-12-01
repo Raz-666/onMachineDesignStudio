@@ -1,0 +1,170 @@
+[
+  {
+    "file": "ANGLES.pdf",
+    "pages": 6,
+    "release_on_first_page": true,
+    "sha256": "2607bbed0b1c985f58ebb1ffe7c82cabbd353b63283dcc116d97044d1c96d511"
+  },
+  {
+    "file": "BRICKS.pdf",
+    "pages": 8,
+    "release_on_first_page": true,
+    "sha256": "4bdc88100f22fef6c14b6f7dcb0dfe902fdb631a428e53badec929a879ac3b85"
+  },
+  {
+    "file": "CABLETIES.pdf",
+    "pages": 6,
+    "release_on_first_page": true,
+    "sha256": "09bed19e9bf1df6477ccadec6b0d82a8c0c828aa4d097df5e25ed29be768241c"
+  },
+  {
+    "file": "COLORPIC.pdf",
+    "pages": 5,
+    "release_on_first_page": true,
+    "sha256": "2e74c16969d679c428c1fa415605443679ca00724724576529eb4d762d355ac4"
+  },
+  {
+    "file": "CREATIVE_POSSIBILITIES.pdf",
+    "pages": 11,
+    "release_on_first_page": true,
+    "sha256": "de00608d2d499bc2978680d5faabb20d8d2d163e4a0eebb3c3b1dddfa6cce34f"
+  },
+  {
+    "file": "CUTSPLIT.pdf",
+    "pages": 7,
+    "release_on_first_page": true,
+    "sha256": "a883a95a6336bddea217fa14ae302937ff2bed1abbe424743f820b0bb25cef41"
+  },
+  {
+    "file": "DISPLAYS_WEB_UI.pdf",
+    "pages": 12,
+    "release_on_first_page": true,
+    "sha256": "bf2196f4466f0524210cfda0b2ad7124fd2f78d525b12852064ca61d47956e38"
+  },
+  {
+    "file": "FEATURE_TAGGING.pdf",
+    "pages": 14,
+    "release_on_first_page": true,
+    "sha256": "263ba39391ac3fc7c69e096a11a2b2dbcb36bbd4c879aa43fc5ae9f50c7092e0"
+  },
+  {
+    "file": "FRAMES.pdf",
+    "pages": 5,
+    "release_on_first_page": true,
+    "sha256": "58ab59b24df1f4b08092621415d9a580fa888fafb8c82cdebabb7e185d224af9"
+  },
+  {
+    "file": "GASKETS.pdf",
+    "pages": 5,
+    "release_on_first_page": true,
+    "sha256": "65372f4d98a6b20c47697075e8872b6c068c7de4e2c6d02b6fdcc75adc9565e4"
+  },
+  {
+    "file": "GENERATORS_TOOLS.pdf",
+    "pages": 15,
+    "release_on_first_page": true,
+    "sha256": "6619be0ce5a05d0148eabe448d74cded3fc7931c103e31fd2f4baeffb95122c9"
+  },
+  {
+    "file": "GEOMETRY.pdf",
+    "pages": 5,
+    "release_on_first_page": true,
+    "sha256": "2ac3d0404a4d5529bbc59e54285b0b6dd90ca0f09e5c5d5108aa2495add38b45"
+  },
+  {
+    "file": "KALIBRIERUNG.pdf",
+    "pages": 15,
+    "release_on_first_page": true,
+    "sha256": "3540954b835d8edef89260dcd12bfde09d11fad68c747378bd5041b17c047ab7"
+  },
+  {
+    "file": "LABELS.pdf",
+    "pages": 6,
+    "release_on_first_page": true,
+    "sha256": "9532a17e96f5c5942a8d49bbc71d5bc44d33f1a09620d8e17c4ca87abd1da5b6"
+  },
+  {
+    "file": "LITHOPHANE.pdf",
+    "pages": 7,
+    "release_on_first_page": true,
+    "sha256": "a73c9be6769ad2e63652ce3f5795ad78151c5adb45f814f67c90d7820e10317d"
+  },
+  {
+    "file": "MANUAL.pdf",
+    "pages": 130,
+    "release_on_first_page": true,
+    "sha256": "87c4a008d6b46cd6f56f981c3febece12ffaf09e3bbcee28ad8d86f0a2ffc531"
+  },
+  {
+    "file": "MIRROR.pdf",
+    "pages": 5,
+    "release_on_first_page": true,
+    "sha256": "59106584e2c006b72191164919146700dfc532506b6ad1dc2dae8103b89390a2"
+  },
+  {
+    "file": "MOLDS.pdf",
+    "pages": 11,
+    "release_on_first_page": true,
+    "sha256": "2ffe82dcab669d27c33d26e601af5da02392c15a7cc7b5c39b1f1faec73c3efa"
+  },
+  {
+    "file": "PLOTTER.pdf",
+    "pages": 5,
+    "release_on_first_page": true,
+    "sha256": "b2c96ea030222767f9465bdb99a6420a188962a834e3656fee13995e81633743"
+  },
+  {
+    "file": "POSTPROCESSING.pdf",
+    "pages": 16,
+    "release_on_first_page": true,
+    "sha256": "08549af106fd6dc6651c256c1379e041ee32024fad3cbb42805653621da9808d"
+  },
+  {
+    "file": "PREPRINT_LIVETUNING.pdf",
+    "pages": 22,
+    "release_on_first_page": true,
+    "sha256": "7ed761ebe242c8624518d9e3992bf9abd0f55a8a35fdcb5a0c8fb54aae73b347"
+  },
+  {
+    "file": "RANGE.pdf",
+    "pages": 6,
+    "release_on_first_page": true,
+    "sha256": "7dd066875992c95e849634236df6d7815ab7fcabdd755c0b6b83fe1284749c68"
+  },
+  {
+    "file": "SCALE.pdf",
+    "pages": 7,
+    "release_on_first_page": true,
+    "sha256": "2449e86a209e2205ea74cc1e976eaab50bdd82c54be66f27e78e9d0a9ccd4a9f"
+  },
+  {
+    "file": "STENCIL.pdf",
+    "pages": 6,
+    "release_on_first_page": true,
+    "sha256": "e22abb9fdf71d0855e5696c77a3f8e43e1810db3bdd27f028b3e8d0e96fe87ec"
+  },
+  {
+    "file": "STRINGART.pdf",
+    "pages": 6,
+    "release_on_first_page": true,
+    "sha256": "1e9968f872d86acfb16ad725e8359171e54407588733e9ea166d95f028a52a4d"
+  },
+  {
+    "file": "TEXTURING.pdf",
+    "pages": 127,
+    "release_on_first_page": true,
+    "sha256": "80a0a06c1d4d7d4332c65a14f0fad1f76780d824b96060c286e3381391beb336"
+  },
+  {
+    "file": "TOOLCHAIN.pdf",
+    "pages": 8,
+    "release_on_first_page": true,
+    "sha256": "09a1907795db1a2adefd8fc460a52be43c0ad855d719caf5458bf47ee37bd89f"
+  },
+  {
+    "file": "TWIST.pdf",
+    "pages": 6,
+    "release_on_first_page": true,
+    "sha256": "36b7d3707682875b11ca02f920986a559b1da7b7036b11b6fd1869e12f7fd013"
+  }
+]

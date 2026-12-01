@@ -2826,9 +2826,12 @@ chapter('C','Appendix C: First start &amp; updates',
 chapter('R','Current release: offline corrections',
   P('Version ' + _R2VER + ': source and tests reconciled; physical printer acceptance remains separate.'),
   H2('Botanicals, Blocks and the host robot personality'),
-  P('Bricks > Botanicals (plan): 25 plant designs, posture and quantity, JSON and real PDF. '
-    'Actual leaf/clip/joint meshes missing in uploaded source: no printable geometry claimed. '
-    'Bricks shares the supplied nozzle-dependent fit formulas; clutch coupons still required.'),
+  P('Bricks > Botanicals (STL): 25 plants x 3 postures. Original catalogue plans remain separate. '
+    'The native folder contains real R2-adaptation meshes: foot, stem, leaves, spacer, flower and cap; '
+    'arranged STL plates and dimensioned assembly PDF/SVG. Not exact numbered catalogue replicas. '
+    'Re-slice, add supports for sideways stems, test fit/stability. Original clips/ball joints and '
+    'generated fin supports remain open. No direct G-code or automatic print selection. '
+    'Bricks shares nozzle-dependent fit formulas; physical clutch coupons are still required.'),
   P('Tools > Blocks (STL model): voxelizes deposited toolpaths with strict modal state. '
     '1..8 mm per axis, 0.1-mm grid. Excludes tagged auxiliary structures, refuses unknown state/arcs. '
     'Model only: inspect/repair, re-slice, regenerate supports. No original support G-code replayed.'),
@@ -2837,6 +2840,19 @@ chapter('R','Current release: offline corrections',
     'SET_IDLE_SOUNDS ENABLE=1 opts into rare cold-idle chatter, guarded and OFF by default. '
     'First call after 30 cold-idle minutes, later intervals 30-90 minutes. '
     'SET_SOUND_THEME ENABLE=1 selects an original space fanfare, not a movie recording.'),
+  H2('26.36: additive filename migration'),
+  P('Direct Range/Texture exports: Range-V03a-Object--L2-8--TX.gcode or '
+    'Texture-V04a-Object--L2-8.gcode. Tool first, no underscores, prior tags at the back. '
+    'Double hyphens delimit history; a source named Part-L2-5 is not misread as a prior Range. '
+    'Full names retained; a/b/c variants, then aa/ab, never overwrite existing results. '
+    'A private temporary file is completed before atomic no-clobber publication. '
+    'Filesystems without hard links fail explicitly. Old files remain selectable and counted. '
+    'Pilot only: other generators, Cake, previews and Toolchain final names remain legacy. '
+    'No existing files or user presets renamed; register task 20 is NOT fully closed.'),
+  H2('Texture library'),
+  P('113 patterns, 226 fixed presets: every original preset plus a gentler sanft variant. '
+    'Variants change scale and amplitude, not merely a random seed. See TEXTURING.pdf for '
+    'actual preset tables and rendered pattern previews.'),
   H2('Audio and live tuning'),
   P('Setup/Update: Keep, Beeper, Jack or HDMI. System > Audio changes the persisted runtime source. '
     'Jack/HDMI use host expressive signed 16-bit mono WAV, 22050 Hz, with ALSA device selection. Missing devices warn; '

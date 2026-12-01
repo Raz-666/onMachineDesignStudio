@@ -258,7 +258,8 @@ def _src_thumb_lines(src):
     derived file). Blocks whose payload lines don't use the '; ' prefix
     are returned untouched (we don't understand them - hands off)."""
     try:
-        txt = open(src, 'r', errors='replace').read()
+        with open(src, 'r', errors='replace') as source:
+            txt = source.read()
     except OSError:
         return None
     blocks = []

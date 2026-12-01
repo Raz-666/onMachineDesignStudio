@@ -3,8 +3,8 @@
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.31` — and only it. Every chapter documents what the system
-does today; the version changelog lives in README.md.
+**Version:** this manual describes the current release, `R2-2026-11-26.36`. Current-release notes supersede historical filename/UI
+examples retained in older chapters; the version changelog lives in README.md.
 
 This is the operating manual for the complete macro system: what the printer can
 do, how every kind of file is printed, plotted or turned into labels and partial
@@ -4851,3 +4851,27 @@ The original space fanfare is included and remains **OFF by default**. Enable
 with `SET_SOUND_THEME ENABLE=1` or System > Audio > Space intro; disable with
 `SET_SOUND_THEME ENABLE=0`. It precedes the host `r2_start` voice only, not MCU
 beeper tunes. Preview: `docs-notes/AUDIO-26.35-optional-intro.wav`.
+
+### 26.36 naming migration: Range and Texture pilot
+
+New direct Range/Texture exports use **Tool-Vnn[a..z,aa..]-Object--Parameters--History.gcode**:
+`Range-V03a-Grosser-Rahmen--L2-8--TX.gcode`,
+`Texture-V04a-Grosser-Rahmen--L2-8.gcode`. Tool first, no underscores; double
+hyphens delimit parameters/history so an object named `Part-L2-5` stays intact.
+German umlauts are transliterated, full object names preserved (no ten-character
+Range truncation), overlong names refused rather than silently truncated.
+
+The number advances across old and new files in the same output folder. `a` is
+the first variant; concurrent same-number/name plans get `b` ... `z`, `aa` ... .
+Existing files, directories and even dangling symlinks are never overwritten.
+A completed private `.r2tmp` file is published with an atomic no-clobber link;
+failed builds leave no selectable partial `.gcode`. Filesystems without hard-link
+support fail explicitly, not with an unsafe overwrite fallback. The source file
+is unchanged. Range metadata is finalized before publication; Texture retains
+its existing watcher metadata/Ready gate after publishing the complete body.
+
+**Partial migration, not a project-wide rename:** labels, Bricks, frames, other
+generators, previews, Cake and Toolchain final planned names keep their previous
+scheme in this release. Mixed old/new directories are supported; no existing
+user files, saved selections or presets are renamed. Registry task #20 remains
+open for those remaining consumers.

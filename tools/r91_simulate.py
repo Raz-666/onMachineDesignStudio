@@ -77,8 +77,8 @@ moved = sum(1 for u, v in zip(src, dst) if abs(u[0]-v[0]) + abs(u[1]-v[1]) > 1e-
 check('vase: all but the first vertex scattered, E-line count identical',
       moved == info['shifted'] == len(src) - 1 and len(dst) == len(src),
       '%d/%d shifted (1st stays)' % (info['shifted'], len(src)))
-check('vase: source untouched, new _TX file', os.path.exists(vase)
-      and os.path.basename(tx) == 'V01_vase_sim_TX.gcode')
+check('vase: source untouched, new tool-first Texture file', os.path.exists(vase)
+      and os.path.basename(tx) == 'Texture-V01a-vase-sim.gcode')
 
 # ---------------------------------------------------------------------------
 print('=== 2. other slicer spellings (OrcaSlicer / Bambu) ===')
@@ -203,10 +203,10 @@ print('=== 6. texture on a texture (idempotent chaining) ===')
 base, _ = make_frame(preset='9x13', depth=4, frame_w=4, out_dir=D, bed=BED)
 t1, _ = apply_texture(base, out_dir=D, mode='FUZZY', fuzzy_thick=0.2)
 t2, i6 = apply_texture(t1, out_dir=D, mode='FUZZY', fuzzy_thick=0.2)
-_v1 = int(os.path.basename(t1).split('_')[0][1:])
-_v2 = int(os.path.basename(t2).split('_')[0][1:])
+_v1 = int(re.fullmatch(r'Texture-V(\d+)[a-z]+-.+\.gcode',os.path.basename(t1))[1])
+_v2 = int(re.fullmatch(r'Texture-V(\d+)[a-z]+-.+\.gcode',os.path.basename(t2))[1])
 check('chaining: _TX of _TX works, versions keep counting',
-      os.path.basename(t2).endswith('_Frame_9x13_FLATx4_TX_TX.gcode')
+      os.path.basename(t2).endswith('-Frame-9x13-FLATx4--TX.gcode')
       and _v2 == _v1 + 1 and i6['shifted'] > 0,
       '%s -> %s' % (os.path.basename(t1), os.path.basename(t2)))
 
@@ -228,7 +228,7 @@ for _ in range(120):
         break
 check('folder-global numbers: 120 unique outputs, including V100 and beyond (no overwrite)',
       overflow is None and len(names) == 120 and len(set(names)) == 120
-      and any(n.startswith('V100_') for n in names),
+      and any(n.startswith('Texture-V100a-') for n in names),
       'n=%d last=%s, err=%r' % (len(names), names[-1] if names else '-', overflow))
 
 # Remaining degenerate/performance cases get an independent output folder.
