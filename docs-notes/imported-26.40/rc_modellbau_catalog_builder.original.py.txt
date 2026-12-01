@@ -1,0 +1,272 @@
+import hashlib
+import json
+import os
+from pathlib import Path
+import time
+import requests
+
+# ==============================================================================
+# AGENT-GESAMTANWEISUNG (BITTE VOR DER UMSETZUNG LESEN):
+# 1. KEINE persönlichen API-Keys, Tokens oder Zugangsdaten fest in den Code
+#    schreiben oder ins öffentliche Git-Repository committen! Falls beim Testen
+#    kurz ein eigener Key genutzt wurde, diesen vor dem Commit entfernen.
+# 2. Geführte Einrichtung in setup.sh und update.sh:
+#    Der Agent soll in setup.sh (und bei fehlendem Key auch in update.sh) einen
+#    interaktiven Setup-Schritt einbauen, der den Nutzer schrittweise durch die
+#    Erstellung des API-Schlüssels / Tokens führt (kurze Anleitung, wo der Key
+#    erzeugt wird, direkte Eingabeaufforderung im Terminal und lokales Speichern
+#    in einer ignorierten Config-/Env-Datei oder Umgebungsvariable – NIEMALS in
+#    getrackten Repo-Dateien).
+# 3. .gitignore pflegen:
+#    Den lokalen Cache- und Katalog-Ordner (.cache/) sowie lokale Config-/Env-
+#    Dateien unbedingt in die .gitignore aufnehmen.
+# 4. Zusammenspiel mit einem zweiten Skript:
+#    Dieses Skript baut/aktualisiert den lokalen Katalog und den Asset-Cache.
+#    Ein zweites Skript (z. B. Abfrage- oder Geometrie-/Brix-Skript) soll auf
+#    den erzeugten Katalog (CATALOG_OUT_FILE) und die gecachten Dateien in
+#    CACHE_DIR zugreifen, ohne jedes Mal alle Quellen neu abzufragen.
+# 5. Druckersystemmenü (z. B. Klipper-Menü / Systemmenü):
+#    Im Druckersystemmenü soll ein Menüpunkt bzw. eine Einstellung eingefügt
+#    werden, über die:
+#    - sämtliche Kataloge (inkl. Modellbau-Katalog & LEGO/Rebrickable-Katalog)
+#      manuell/per Hand aktualisiert werden können,
+#    - ein Zeitintervall für automatische Aktualisierungen eingestellt werden kann,
+#    - und/oder festgelegt werden kann, ob Updates automatisch nach einem
+#      Restart, Reboot oder Neustart des Druckers/Hosts ausgeführt werden.
+#    Dieses Skript soll einen force_refresh-Modus / CLI-Schalter unterstützen,
+#    damit Menü-Aktionen, Intervall-Jobs und Neustart-/Reboot-Hooks ein Update
+#    gezielt erzwingen können.
+# ==============================================================================
+
+GITHUB_TOKEN = os.getenv("GITHUB_TOKEN") or os.getenv("RC_CATALOG_API_KEY") or ""
+
+# AGENT-HINWEIS: .cache/ unbedingt in die .gitignore eintragen, damit gecachte
+# JSON-Antworten, Marker und geladene 3D-/BOM-Dateien nicht ins Repo kommen.
+CACHE_DIR = Path(".cache/rc_catalog")
+CATALOG_OUT_FILE = CACHE_DIR / "rc_parts_catalog.json"
+
+# Öffentliche Quellen mit API-/Repo-Zugriff (Drohnen, RC-Modelle, 3D-Files, BOMs).
+# Klassische Fertig-Hersteller bieten meist keine freie REST-API; wo strukturierte
+# JSON-/BOM- oder 3D-Daten verfügbar sind, werden sie hier gebündelt.
+API_SOURCES = [
+    {
+        "id": "gh_ardupilot",
+        "type": "github_repo_tree",
+        "manufacturer": "ArduPilot",
+        "model": "Multi-Vehicle (Drone / Heli / Rover)",
+        "category": "Drohne / Helikopter / RC",
+        "owner": "ArduPilot",
+        "repo": "ardupilot",
+        "branch": "master",
+    },
+    {
+        "id": "gh_memory_halo_4",
+        "type": "github_repo_tree",
+        "manufacturer": "MemoryDrones",
+        "model": "Halo 4 Long Range FPV Frame",
+        "category": "Drohne / Frame & 3D-Teile",
+        "owner": "MemoryDrones",
+        "repo": "Memory-Halo-4-Long-Range-Drone-Frame",
+        "branch": "main",
+    },
+    {
+        "id": "gh_openracer",
+        "type": "github_repo_tree",
+        "manufacturer": "OpenRacer",
+        "model": "OpenRacer Frame & Canopy",
+        "category": "Drohne / Racing Frame",
+        "owner": "OpenRacer",
+        "repo": "OpenRacer",
+        "branch": "main",
+    },
+    {
+        "id": "gh_openrc",
+        "type": "github_repo_tree",
+        "manufacturer": "OpenRC",
+        "model": "OpenRC Printable RC Vehicles",
+        "category": "RC-Fahrzeug / 3D-Teile",
+        "owner": "bryancostanich",
+        "repo": "OpenRC",
+        "branch": "master",
+    },
+    {
+        "id": "gh_pokrion_speed_drone",
+        "type": "github_repo_tree",
+        "manufacturer": "POKRION",
+        "model": "POKRION Micro Speed Quadcopter",
+        "category": "Drohne / 3D-Teile & Frame",
+        "owner": "pokrc",
+        "repo": "POKRION-Speed-Drone",
+        "branch": "main",
+    },
+    {
+        "id": "gh_rcforge",
+        "type": "github_repo_tree",
+        "manufacturer": "RCForge",
+        "model": "Open-Source RC Aircraft & Quads",
+        "category": "Flugzeug / Drohne / VTOL",
+        "owner": "adithya-s-k",
+        "repo": "RCForge",
+        "branch": "main",
+    },
+]
+
+
+def _headers() -> dict[str, str]:
+  headers = {
+      "Accept": "application/vnd.github+json",
+      "User-Agent": "Brix-RC-Catalog",
+  }
+  if GITHUB_TOKEN:
+    headers["Authorization"] = f"Bearer {GITHUB_TOKEN}"
+  return headers
+
+
+def _cache_key_path(name: str, ext: str = ".json") -> Path:
+  CACHE_DIR.mkdir(parents=True, exist_ok=True)
+  digest = hashlib.sha256(name.encode("utf-8")).hexdigest()[:16]
+  return CACHE_DIR / f"{digest}{ext}"
+
+
+def cached_api_get(
+    url: str,
+    params: dict | None = None,
+    ttl_seconds: int = 86400,
+    force_refresh: bool = False,
+) -> dict | list:
+  """Ruft eine API ab und nutzt einen lokalen Cache mit TTL, um Rate-Limits zu schonen."""
+  cache_key = f"{url}?{sorted((params or {}).items())}"
+  cache_file = _cache_key_path(cache_key, ".json")
+
+  if not force_refresh and cache_file.exists():
+    age = time.time() - cache_file.stat().st_mtime
+    if age < ttl_seconds:
+      return json.loads(cache_file.read_text(encoding="utf-8"))
+
+  # AGENT-HINWEIS: Öffentliche API-Rate-Limits beachten (ohne Token sehr eng,
+  # mit Nutzer-Token deutlich höher). Bei vielen Quellen ggf. time.sleep einbauen.
+  resp = requests.get(url, headers=_headers(), params=params, timeout=20)
+  if resp.status_code == 403 and "rate limit" in resp.text.lower():
+    raise RuntimeError(
+        "API-Rate-Limit erreicht. Bitte eigenen Token/API-Schlüssel über"
+        " setup.sh / update.sh einrichten."
+    )
+  resp.raise_for_status()
+  payload = resp.json()
+  cache_file.write_text(
+      json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+  )
+  return payload
+
+
+def download_cached_asset(
+    url: str, filename_hint: str, force_refresh: bool = False
+) -> str | None:
+  """Lädt eine 3D-Datei (.stl/.step/.3mf) oder Stückliste in den lokalen Cache."""
+  CACHE_DIR.mkdir(parents=True, exist_ok=True)
+  safe_name = Path(filename_hint).name.lower()
+  target = CACHE_DIR / "assets" / safe_name
+  missing = CACHE_DIR / "assets" / f"{safe_name}.missing"
+  target.parent.mkdir(parents=True, exist_ok=True)
+
+  if not force_refresh:
+    if target.exists():
+      return str(target)
+    if missing.exists():
+      return None
+
+  resp = requests.get(url, headers=_headers(), timeout=30)
+  if resp.status_code == 200:
+    if missing.exists():
+      missing.unlink()
+    target.write_bytes(resp.content)
+    return str(target)
+
+  missing.touch()
+  return None
+
+
+def fetch_github_model_assets(
+    source: dict, force_refresh: bool = False
+) -> list[dict]:
+  """Sucht über die GitHub-API nach 3D-Geometrien (.stl/.step/.3mf) und BOM/Teilelisten."""
+  # AGENT-HINWEIS: Repos liefern oft Dateipfade/CAD-Files/BOMs statt einheitlicher
+  # Hersteller-Artikelnummern. Der Agent kann Einträge normalisieren und bei
+  # Bedarf mit weiteren Datenquellen/Adaptern im Katalog zusammenführen.
+  tree_url = (
+      f"https://api.github.com/repos/{source['owner']}/{source['repo']}/git/trees/{source['branch']}"
+  )
+  data = cached_api_get(
+      tree_url, params={"recursive": "1"}, force_refresh=force_refresh
+  )
+  entries = []
+
+  for node in data.get("tree", []):
+    path_str = node.get("path", "")
+    lower_path = path_str.lower()
+    if lower_path.endswith(
+        (".stl", ".step", ".stp", ".3mf", "bom.csv", "bom.json", "bom.xlsx")
+    ):
+      raw_url = (
+          f"https://raw.githubusercontent.com/{source['owner']}/{source['repo']}/"
+          f"{source['branch']}/{path_str}"
+      )
+      entries.append({
+          "manufacturer": source["manufacturer"],
+          "model": source["model"],
+          "category": source["category"],
+          "part_ref": Path(path_str).stem,
+          "name": Path(path_str).name,
+          "quantity": 1,
+          "asset_url": raw_url,
+          "cached_asset_path": None,
+          "source": f"github:{source['owner']}/{source['repo']}",
+      })
+  return entries[:25]
+
+
+def build_catalog(
+    download_assets: bool = False, force_refresh: bool = False
+) -> list[dict]:
+  """Baut den lokalen Katalog aus allen konfigurierten Quellen auf."""
+  catalog: list[dict] = []
+  for src in API_SOURCES:
+    if src["type"] == "github_repo_tree":
+      items = fetch_github_model_assets(src, force_refresh=force_refresh)
+      if download_assets:
+        for item in items:
+          item["cached_asset_path"] = download_cached_asset(
+              item["asset_url"], item["name"], force_refresh=force_refresh
+          )
+      catalog.extend(items)
+
+  CATALOG_OUT_FILE.write_text(
+      json.dumps(catalog, ensure_ascii=False, indent=2), encoding="utf-8"
+  )
+  return catalog
+
+
+def query_catalog(keyword: str = "") -> list[dict]:
+  """Liest den lokal erzeugten Katalog zur Nutzung durch ein zweites Skript."""
+  if not CATALOG_OUT_FILE.exists():
+    return []
+  items = json.loads(CATALOG_OUT_FILE.read_text(encoding="utf-8"))
+  if not keyword:
+    return items
+  kw = keyword.lower()
+  return [
+      i
+      for i in items
+      if kw in i["name"].lower()
+      or kw in i["part_ref"].lower()
+      or kw in i["category"].lower()
+      or kw in i["manufacturer"].lower()
+  ]
+
+
+if __name__ == "__main__":
+  print("Starte Modellbau-Katalog-Abruf (mit lokalem Cache)...")
+  built = build_catalog(download_assets=False)
+  print(f"Einträge im Katalog: {len(built)} -> gespeichert unter {CATALOG_OUT_FILE}")
+  for row in built[:5]:
+    print(f"- [{row['category']}] {row['name']} ({row['source']})")

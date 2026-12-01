@@ -1,0 +1,92 @@
+{
+  "seconds": 23.05,
+  "asset_candidates": 288,
+  "collections": [
+    {
+      "source": {
+        "id": "gh_ardupilot",
+        "type": "github_repo_tree",
+        "manufacturer": "ArduPilot",
+        "model": "Multi-Vehicle (Drone / Heli / Rover)",
+        "category": "Drohne / Helikopter / RC",
+        "owner": "ArduPilot",
+        "repo": "ardupilot",
+        "branch": "master"
+      },
+      "commit": "f4b28e73ce08f0939a7d99f52d5106a39604dff6",
+      "warning": "Repository collection, not a verified complete kit/BOM"
+    },
+    {
+      "source": {
+        "id": "gh_memory_halo_4",
+        "type": "github_repo_tree",
+        "manufacturer": "MemoryDrones",
+        "model": "Halo 4 Long Range FPV Frame",
+        "category": "Drohne / Frame & 3D-Teile",
+        "owner": "MemoryDrones",
+        "repo": "Memory-Halo-4-Long-Range-Drone-Frame",
+        "branch": "main"
+      },
+      "commit": "81678d4dc88ae11f9770decafaf8d6ae2fed2616",
+      "warning": "Repository collection, not a verified complete kit/BOM"
+    },
+    {
+      "source": {
+        "id": "gh_openracer",
+        "type": "github_repo_tree",
+        "manufacturer": "OpenRacer",
+        "model": "OpenRacer Frame & Canopy",
+        "category": "Drohne / Racing Frame",
+        "owner": "OpenRacer",
+        "repo": "OpenRacer",
+        "branch": "main"
+      },
+      "commit": "15477b200a569dad9d4107e77fdb7cac5acfffd9",
+      "warning": "Repository collection, not a verified complete kit/BOM"
+    },
+    {
+      "source": {
+        "id": "gh_openrc",
+        "type": "github_repo_tree",
+        "manufacturer": "OpenRC",
+        "model": "OpenRC Printable RC Vehicles",
+        "category": "RC-Fahrzeug / 3D-Teile",
+        "owner": "bryancostanich",
+        "repo": "OpenRC",
+        "branch": "master"
+      },
+      "commit": "34c6885d746011a8efb81c381e51c86b9b85e08c",
+      "warning": "Repository collection, not a verified complete kit/BOM"
+    },
+    {
+      "source": {
+        "id": "gh_pokrion_speed_drone",
+        "type": "github_repo_tree",
+        "manufacturer": "POKRION",
+        "model": "POKRION Micro Speed Quadcopter",
+        "category": "Drohne / 3D-Teile & Frame",
+        "owner": "pokrc",
+        "repo": "POKRION-Speed-Drone",
+        "branch": "main"
+      },
+      "commit": "e121be3459e722221f9f70cbef8ed3fa469ea085",
+      "warning": "Repository collection, not a verified complete kit/BOM"
+    },
+    {
+      "source": {
+        "id": "gh_rcforge",
+        "type": "github_repo_tree",
+        "manufacturer": "RCForge",
+        "model": "Open-Source RC Aircraft & Quads",
+        "category": "Flugzeug / Drohne / VTOL",
+        "owner": "adithya-s-k",
+        "repo": "RCForge",
+        "branch": "main"
+      },
+      "commit": "560365528303906b1db96b312e90ffcebbe2da08",
+      "warning": "Repository collection, not a verified complete kit/BOM"
+    }
+  ],
+  "print_ready": false,
+  "note": "Live public GitHub metadata only; no printer/key or automatic asset redistribution"
+}

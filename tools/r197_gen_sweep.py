@@ -961,6 +961,13 @@ else:
         'input_shaper': {'shaper_type_x': 'mzv', 'shaper_freq_x': 38.2,
                          'shaper_type_y': 'ei', 'shaper_freq_y': 32.0},
     }
+    # .40: actual macro object now queried by /live (export live_objects).
+    # Include its shipped empty-page defaults, not a fake bypass in evaluator.
+    FIX['gcode_macro _CATALOG_UI'] = {
+        'pending': False, 'domain': 'bricks', 'kind': 'parts', 'token': '',
+        'rows': ['--']*8, 'page': 0, 'total': 0, 'bricks_snapshot': '',
+        'rc_snapshot': '', 'bricks_count': 0, 'rc_count': 0,
+        'status': 'Quelle oeffnen', 'detail': 'Kein Teil gewaehlt'}
     # R218 (.136o field log: whole menus vanished from the web page):
     # the fixture used to ship gcode_macro variables ALREADY UNWRAPPED -
     # richer than reality. klippy's status query returns every gcode_macro

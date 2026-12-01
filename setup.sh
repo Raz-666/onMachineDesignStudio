@@ -743,6 +743,15 @@ if [ "${SWAPPINESS}" != "?" ] && [ "${SWAPPINESS}" -gt 10 ] 2>/dev/null; then
     fi
 fi
 
+# .40 optional source key wizard; never prompt during unattended/check runs.
+if [ -f "${DIR}/tools/r2_catalog_cli.py" ]; then
+    if [ "${CHECK_ONLY:-0}" -eq 1 ] || [ ! -t 0 ] || [ ! -t 1 ]; then
+        python3 "${DIR}/tools/r2_catalog_cli.py" setup --check || echo "[!] catalogue setup check failed"
+    else
+        python3 "${DIR}/tools/r2_catalog_cli.py" setup || echo "[!] catalogue setup skipped/failed; old local data retained"
+    fi
+fi
+
 # =====================================================================================
 #  10) summary
 # =====================================================================================

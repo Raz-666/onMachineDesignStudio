@@ -1,0 +1,45 @@
+PASS  R250: no LCD message points into the deleted menu any more - the old "Full set: Live > Features" hint named a menu that no longer exists (148 in-menu hints re-aimed)
+PASS  R249 ironing flow: the feature submenu binds the REAL slicer flow (ov_ironing_flow, 5-100 %) and writes it with SET_OVERRIDE_VALUE NAME=ironing_flow - no 100 %-default row
+PASS  R249 ironing flow: BOTH quick rows (live + pre-print) set the same value in the slicer scale - one flow, two places to reach it
+PASS  R249/R250 ironing flow: the F flag of the (Pre-Print) activator follows the flow ON state (ov_ironing_flow_on = someone set it) - the old ovf_ironing_flw != 100 comparison no longer exists
+PASS  R249 quality fix: on a sliced file it drops the armor of the travel that crosses nothing, keeps the armored skin crossing, and gives the NAKED skin crossing a retract (dropped/kept/injected/left = 1/2/1/0)
+PASS  R249 quality fix: the kept block stays a clean armor (retract, hop, travel, hop back, unretract) - no blank line is inserted between the lines and the crossing keeps its own Z hop
+PASS  R249 quality fix: a file WITHOUT any retract invents nothing - the naked crossing is counted (left) and no E line is added, the surface is merely reported
+PASS  R246d motion: BOTH busy probes + the preview probe ride the print_time TRUTH (idle_timeout alone lingers Printing for the configured 3600 s - found in review before release)
+PASS  R246d motion: preview pushes defer while the printer moves (2 KB scripts never land in a homing window) and flush on idle
+PASS  R246d AV: _AV_HOMING_AV reschedules while the queue runs (print_time advanced - no output/beep in the motion tick)
+PASS  R246d AV: _AV_HOMING_AV plays when the queue drained (print_time frozen - the heating window)
+PASS  R246d AV: _AV_HOMING_AV stays silent once the print runs (the print announcement owns the moment)
+PASS  R246d AV: _AV_PRINT_AV reschedules while the first layers stream (print_time advancing, under the 120 s window)
+PASS  R246d AV: _AV_PRINT_AV plays at the first drained gap (idle queue, young print)
+PASS  R246d AV: _AV_PRINT_AV gives up silently after 120 s (no late beep mid-print)
+PASS  R246d AV: a cancelled print (_AV_PRINT_AV, mode not printing) plays NOTHING
+PASS  R246d sweep: the duplicate scan ADMITS hidepid blindness (root strays invisible to /proc + pgrep) instead of implying a clean scan
+PASS  R266 deep relief: amp 2.0 accepted, deep flag set, the 0.4mm subdivision is active (steep_segments counts only out-of-clamp chord moves - this geometry keeps them in-clamp)
+PASS  R266 E rides the REAL chord length: every wall chord extrudes 0.05*len within the [0.45..1.8] steepness clamp, file total matches to the rounding digit
+PASS  R266 E-mode tracker: a commented 'M83 ; use relative distances' switches the compensation ON (rose field bug - the exact == match never saw it)
+PASS  R266 absolute-E honesty: deep mode stays slicer-true (every input E value survives as a chord-group end, the file max E is unchanged) and the header SAYS so
+PASS  R266 X-only purge lines survive (vwbus field crash: the stats prepass did ay += None), passthrough byte-true
+PASS  R266 regression guard: amp <= 1.0 stays the legacy contract - NOT deep, no E touched, file E total EXACT
+PASS  R266 range: 0.05..4.0 with an honest refusal beyond (the LCD depth entry inherits the new ceiling)
+PASS  R266 range: 4.5mm refused honestly
+PASS  R266.2 registration: _TX_PATTERN carries 113 names/codes/descs in engine order (LCD picker + RESPOND infos stay congruent)
+PASS  R266.2 LCD page cap: DYNAMIC from tx_codes|length - the old hard cap (4 pages / 27 patterns) had hidden everything beyond slot 32 since R265; 113 patterns need 15 pages and every one is reachable
+PASS  R266.2 toolchain: TEXTURE_PATTERNS congruent with the engine (the R265/R265.3 twelve had never been added there - latent inconsistency, fixed with the organics)
+PASS  R266.2 presets: 9 organic looks in the library - Alter Stamm carries a DEEP depth (2.8mm, R266), Orangenhaut a deliberately fine one (0.18mm)
+PASS  R266.2 seam law: the R175 seam sampler covers all 113 (the organics + the R286 SEAM/TEXTURE family close at the wrap too)
+PASS  R266.3 registration: the six decor patterns are in the engine, _TX_PATTERN and the toolchain (no silent half-registration)
+PASS  R266.3 stagger seam law: HEARTS/GOLF/CROCHET close the wrap in EVERY snapped k/n shape (the stagger phase jumps at the t-wrap when the content reaches the row boundary - measured, not assumed)
+PASS  R266.3 presets: 6 decor looks in the library (Herzen, Golfball, Basketball, Raufaser, Dachziegel, Haekelwerk)
+PASS  R266.3 LCD pages: 113 patterns need 15 pages (8 slots each - the dynamic cap from R266.2 carries the growth)
+PASS  R267 stencil engine: make_stencil lives in the postproc core with the bridge law and the honest band reduction
+PASS  R267 stencil macros: STENCIL_INFO + STENCIL_CREATE with the arm/confirm pattern, reusing the litho image slots
+PASS  R267 stencil watcher: stencil_nonce is primed at boot (no old-job replay) and spawns a threaded job like the lithophane
+PASS  R267 stencil menu: Settings (bands 2-4, edge, thickness, negative) + 10 image slots paging the litho browser
+PASS  R287/26.29 SET_LAYER_RANGE CONFIRM=1: 1st press arms with PRESS AGAIN, no nonce bump
+PASS  R287/26.29 SET_LAYER_RANGE CONFIRM=1: 2nd press creates excerpt + disarms
+PASS  R287/26.29 SET_FAN_HARD: forces fan % via SET_FAN_LIVE ON=1 and ON=0 releases
+PASS  R287/26.29 calibration + nozzle_clean_on + label_flip removal + overhang_scan + hw_survey
+
+2078/2078 passed
+[R185] workspace hygiene: 12 generated test artifact(s) swept from the repo root

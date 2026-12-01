@@ -1,0 +1,2 @@
+current: STOP interrupts busy wait
+old_busy_wait_mutation: WRONG: STOP ignored until idle; oracle rejects

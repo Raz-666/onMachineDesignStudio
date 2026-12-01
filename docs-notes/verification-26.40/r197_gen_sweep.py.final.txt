@@ -1,0 +1,45 @@
+PASS  T5 anchors: TYPE_RE reads ;TYPE:/;FEATURE:/;STRUCTURE: (Bambu, FlashPrint, the S3D space dialect, Kiri:Moto bare words), stem whitelist, _fmove192, air scan, sequence audit, 3x tower tags
+PASS  T5 anchors: SEQWARN in _FILE_INFO + daemon log line
+PASS  T6a daemon REFUSES a held flock (exit 1 + reason, [r] hint)
+PASS  T6b daemon A starts (watching)
+PASS  T6b --once beside the daemon: skipped, exit 0, daemon ALIVE
+PASS  T6b startup scan: B takes over A (A dead, B alive)
+PASS  T6c flock released on death (next --once runs, not skipped)
+PASS  T6d matcher: broadened to ANY r2_postproc name (stray copies with suffixes count too)
+PASS  R223a decode caps: max_dim on both decoders + _img_luma, image callers capped (string art 288 - R232: the planner grid is <=220 cells, the extra decode was pure RAM; litho/colorpic 768)
+PASS  R223b JPEG planes are array-backed (8x less RAM per coefficient)
+PASS  R223c worker: per-job thread + 20min stuck watchdog + repeating wait notice + per-job ram_min (litho/colorpic 110MB, string art 64MB since R234 - measured .136ac peak ~37MB; .34 import exports also 110MB, rest 60)
+PASS  R223d queue clear channel: gen_clear_nonce in NONCE_KEYS + primed at boot + handled in the loop; a stale gen_busy is dropped at boot (a died job must not block print starts forever)
+PASS  R223e plan checkpoint: string art aborts below 30MB mid-build with the Pi-restart advice (not a firmware restart)
+PASS  R223f RAM-low watcher text says RESTART OF THE PI (a firmware restart frees nothing)
+PASS  R223g JPEG fixture decode is bit-stable across the step/array refactor (frozen md5, step=1 = the old decoder exactly)
+PASS  R223h capped decode: max_dim=24 -> 24x18 and the kept pixels are IDENTICAL to the full decode (subsample, not a resample)
+PASS  R223i System > Gen jobs menu: how-it-works + live state row + double-press clear (the queue is visible AND escapable now)
+PASS  T6d matcher R207: EXECUTION precision - processes that merely MENTION the name never match (bash wrapper, pgrep, grep, sudo)
+PASS  T6d cgroup unit: str for a live pid, graceful empty for a dead one
+PASS  T6d flat-stray warnings: silent on a clean config folder
+PASS  T6d flat-stray warnings: name the second watcher copy (flat .134 remains) with the cleanup line
+PASS  T6e discovery: ready fixture PID is visible to the real /proc scanner
+PASS  T6e sweep: names the rival PATH (from /proc) and stops it
+PASS  T7 update-only: NO-OP when nothing installed (exit 0, says so)
+PASS  T7 install: exit 0, component copied, section added, site + symlink, URL printed, PAGE at the serve root (R208)
+PASS  T7 install: IDEMPOTENT (2nd run adds no second section)
+PASS  T7 site: R208 serves from the WEB_ROOT alias (not the package dir - home-dir traverse perms can flip on any update)
+PASS  T7 site: R207 CSRF guard (case-insensitive map) + Origin strip in ALL proxy locations (/server/, /printer/ AND /machine/ - R218) + Host without port (field-proven)
+PASS  T7 status: reports component + section + URL port
+PASS  T7 update-only: refreshes an EXISTING install (component AND page restored)
+PASS  T7 uninstall: site + section + component + page root removed
+PASS  T7 update.sh syncs the web-LCD on every update (--update-only)
+PASS  T7 self-test R208: the PAGE GET is part of the verdict (the .136f field bug - 403 on open - was invisible to the API-only self-test)
+PASS  T8 page<->moonraker contract (R209+R210): the REAL page script renders the menu from the REAL component response IN THE MOONRAKER ENVELOPE, labels EVALUATED live (no raw "save_variables" text left) and LCD-conditioned entries hidden - the .136b-.136g page crashed on the envelope, the .136h page showed raw jinja and hid nothing
+PASS  T8 R210 interaction: back navigation returns to __main, the M117 notification history collects the display stream, the console renders gcode_store and the gcode input POSTs to moonraker
+PASS  T8 LCD-parity hiding (R210): idle snapshot flips the menus exactly like the display (Rate print? vanishes, Optimized appears) and idle labels still evaluate
+PASS  T8 page fallback: tree endpoint down -> the EMBEDDED export renders (menu >= 5, badge says embedded, labels STILL evaluate against live data, no crash)
+PASS  T8 live-reason surfaced (R210): a component failure shows its REASON in the badge - .136h only said "Klipper nicht bereit" and the reason was thrown away
+PASS  T-meta R212: a GENERATED file gets Mainsail metadata the way moonraker REALLY parses it (3-int thumbnail header + payload length match, block in the FOOTER, R2-D2 identify stamp in the header, valid 128x128 PNG, time + filament; the R2-GEN stamp stays the first line)
+PASS  T-meta R212: idempotent - a second finalize changes nothing (the watcher scan may see the file again)
+[meta] .r2pending-y9abaux2.r2tmp: thumbnail + time + filament added
+PASS  T-meta R212: a DERIVED file (range excerpt) copies the SOURCE thumbnail but computes its OWN honest time from its own moves
+PASS  T-meta R212: slicer files keep THEIR metadata (hands off) and the postproc hook is eligibility-guarded (R2-GEN stamp / gen folder / optimized only)
+
+R197 GEN SWEEP: 481 checks, 0 FAIL - all generators + tools green

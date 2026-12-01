@@ -499,14 +499,28 @@ def build_pdf(out_pdf):
         doc = Doc(
             out_pdf,
             kopf='R2-D2 Macro System · Generator Klemmbausteine / Bricks (D3)',
-            titel='Bricks, BrickKit & Figures — Systemgeometrie & Blindbedienung',
+            titel='Bricks-Quellkatalog, RC und historische native Generatoren',
         )
         st = doc.story
+        st += H1('26.40: aktiver Quellkatalog statt nativer Ersatzformen')
+        st += P('Bricks > Katalog laedt Teile, Farben und Sets von Rebrickable in SQLite, paginiert ohne 25-Treffergrenze. '
+                'Botanicals ist ein separater Einstieg fuer alle tatsaechlichen Quell-Sets inklusive Theme-Untergruppen. '
+                'Teilepick addiert ID/Farbe/Anzahl zur persistenten internen Teileliste. Setpick zweimal uebernimmt Originalinventar. '
+                'OBJ + BOM zweimal friert diese Liste ein und geht in die bestehende globale Idle/RAM/Cancel-Queue.')
+        st += P('LDraw liefert getrennte, rekursiv transformierte Original-Teilflaechen (0.4mm/LDU); fehlende oder mehrdeutige '
+                'Geometrie blockiert statt Ersatzmodelle zu erzeugen. Eine OBJ je eindeutiger Teil/Farbzeile, Menge im Manifest. '
+                'Kein druckfertiger G-Code, kein Auto-Select. Originalmontage, wasserdichte Druckkoerper, Supports/Layout und Passung bleiben zu pruefen.')
+        st += P('RC Modellbau: eigener Teilekorb, sechs GitHub-Quellen, unveraenderliche Commit-/Blobbelege, OBJ oder STL-Eingabe nach OBJ. '
+                'Repository-Sammlungen sind noch keine verifizierten kompletten Kits. STEP/3MF/BOM brauchen weitere Adapter. '
+                'Private optionale Keyeinrichtung per setup.sh/update.sh; System > Kataloge fuer Refresh/Intervall/Neustart, Auto standardmaessig AUS.')
+        st += P('WICHTIG: Die folgenden alten nativen Katalog-/Figurenkapitel und Produktionsbilder sind als historische '
+                'Kompatibilitaetsdokumentation erhalten. Deren alte LCD-Zweige sind ab .40 inaktiv, kein Beweis fuer Originalteile. '
+                'BrickKit aus eigener G-Code-Datei bleibt ein eigener, anderer Modellkonverter. Vollstaendige Bedienung: docs-notes/KATALOGE-26.40.md.')
 
         cover_tbl = TBL(
             ['Kenngröße', 'Wert im aktuellen Produktivcode (R121 / R125 / R126 / R132 / R216)'],
             [
-                ['Menüpfad am Display', 'Tools > Bricks  (221 Menü-Sektionen inkl. Katalog, BrickKit & Figures)'],
+                ['Aktiver Einstieg ab .40', 'Tools > Bricks > Katalog / Botanicals; Tools > RC Modellbau'],
                 ['G-Code-Makros / Engine', 'BRICK_ADD · BRICK_CREATE · GEN_BRICKS · GEN_BRICKKIT -> make_bricks()'],
                 ['Systemraster & Klemmluft', 'Pitch 8 mm; Außenmaß n*8 - clamp(Duese*0.18,0.06,0.14) mm'],
                 ['Höhen & Hohlnoppen', 'Stein 9,60 mm (= 3 Platten) · Platte/Fliese 3,20 mm · Noppe nominal Ø4,8 × 1,7 mm; OD minus Spiel/2, Höhe gerastert'],
@@ -520,8 +534,8 @@ def build_pdf(out_pdf):
 
         doc.add_cover(
             kicker='GENERATOR-FACHHEFT · KONSTRUKTIONS- & SPIELSYSTEME (D3 / D6)',
-            titel='Bricks, BrickKit & Figures',
-            untertitel='Maßhaltige Klemmbausteine in 76 Katalogformen, automatische Modell-Voxelisierung in Klemm-Bausätze sowie steckbare Systemfiguren direkt am Drucker erzeugen',
+            titel='Bricks-Quellkatalog und Modellbau',
+            untertitel='Aktuelle Quelldaten/OBJ-BOM-Integration; danach archivierte native Geometrie und erhaltene BrickKit-Konvertierung',
             absaetze=[
                 'Klemmbausteine verzeihen keinen Zehntelmillimeter Schätzgeometrie: Ist der '
                 'Außenkörper exakt 16,00 mm breit, klemmen zwei Nachbarsteine gegeneinander fest; '
@@ -680,8 +694,8 @@ def build_pdf(out_pdf):
             kind='tip',
         )]
 
-        st += H1('Botanicals & Blocks: ehrliche Integrationsgrenzen', '7')
-        st += P('Tools > Bricks > Botanicals (Original): gefordert sind dieselben Originalteile, '
+        st += H1('Historischer .38-Referenzcheck & Blocks: Grenzen', '7')
+        st += P('Historischer .38-Console-Referenzcheck (aktiver Katalog ab .40 siehe Eingangskapitel): gefordert sind dieselben Originalteile, '
                 'Verbindungen und dasselbe Montageergebnis, keine vereinfachte R2-Ersatzkonstruktion. '
                 'Der hochgeladene Katalog enthaelt selbst adaptierte Entwuerfe. Original-Check erzeugt '
                 'nur plan.json, ein Teilekonto als PDF und reference-audit.json: BLOCKED_REFERENCE. '

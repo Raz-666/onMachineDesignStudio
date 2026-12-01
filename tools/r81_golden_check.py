@@ -10,6 +10,9 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.40): source catalogue adapters and queue
+busy-yield cancel guard; all 23 frozen .39 cases byte-identical before stamp
+change. Proof: verification-26.40/golden-stamp-proof.txt. Stamp-only re-freeze.
 RE-FREEZE HISTORY (R2-2026-11-26.39): calibration LCD/mesh/PID and Bridge
 support-orientation/adhesion fixes. All 23 frozen .38 MD5s and summaries
 reproduced before changing the release stamp; Bridge is separately covered by
@@ -561,19 +564,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Re-frozen from the CURRENT module (26.11); r81 now 23/23 byte-identical
 # (md5 AND summaries). A stamp bump must ALWAYS be followed by a re-freeze
 # here - the goldens are version-stamp-sensitive by design.
-REF_MD5 = {'mr01': 'a2d0ab509d481a2a2930033f1188e8f9',
- 'mr02': '7e98037accf56983e4454a1325ac3ab0',
- 'mr03': '1e7685bea2af2c963714376b2303e55e',
- 'mr04': '59063d66ca80b2809c1aeb3c538fa036',
- 'mr05': 'c7d0fca5cca52cc3bf8623bca97ed960',
- 'mr06': '6389eef9004cc14ec6133d20576492b2',
- 'mr07': '63e96bb741bfbf015a54a853ebada03b',
- 'mr08': 'd939ba739c6558a3013a8d608e163a8d',
- 'mr09': 'c6ce92a8e1c95522c03470780b01ac32',
- 'mr10': '8716ba7b3f04da524136c0a45f435957',
- 'mr11': 'b1917635e8c5fff175e9e7f48a498006',
- 'mr12': '18e2f32eb2d0cee55a5526b7d3744d47',
- 'mr13': 'c07e44a4e6a52aca1701804e60777a39',
+REF_MD5 = {'mr01': 'cff287955c2cb4614071f0e0170b98e9',
+ 'mr02': '0156b412f87612f2b2b372d99ebf1e72',
+ 'mr03': 'ccaaf87c93253f8f3e30ba67c92eed57',
+ 'mr04': 'd58c9af0692657bb4370ceb3c08d7d0f',
+ 'mr05': 'd975b8d4689e0685b1cd8c592718105f',
+ 'mr06': 'd16196324eb73208d6e0b179dca5c275',
+ 'mr07': '27c3eb7756dd637d6ba4bf4c926c7cca',
+ 'mr08': '0c8e76d91ec66b163f6b7dea8b1eb150',
+ 'mr09': '243f5b598fb531c962e77a6a58555d88',
+ 'mr10': '32404818940a36c2ce9538c96fe7bdb9',
+ 'mr11': '700f76ba35fb092b7b74fd23dbfb6ab5',
+ 'mr12': '9175f64076e73a182214b855fafdbac5',
+ 'mr13': '8f0a95736df17a2d21dfb1422e51904d',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

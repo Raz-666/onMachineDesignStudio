@@ -1,0 +1,204 @@
+import os
+from pathlib import Path
+import time
+import requests
+
+# ==============================================================================
+# AGENT-GESAMTANWEISUNG (BITTE VOR DER UMSETZUNG LESEN):
+# 1. KEINE persönlichen API-Schlüssel im Code belassen oder ins öffentliche
+#    Repository committen! Falls beim Entwickeln kurz ein Testschlüssel genutzt
+#    wurde, diesen vor dem Commit entfernen. Jeder Nutzer muss seinen eigenen
+#    Rebrickable API-Schlüssel einrichten.
+# 2. Geführte Einrichtung in setup.sh und update.sh:
+#    Der Coding-Agent soll in setup.sh (und bei fehlendem Key auch in update.sh)
+#    einen interaktiven Installations-/Einrichtungsdialog einbauen, der den
+#    Nutzer Schritt für Schritt durch die Erstellung des Rebrickable API-Keys
+#    führt (kurze Anleitung, wo der Key angelegt wird, direkte Eingabeaufforderung
+#    und lokales Speichern in einer ignorierten Config-/Env-Datei oder
+#    Umgebungsvariable – NIEMALS in getrackten Repo-Dateien).
+# 3. .gitignore pflegen:
+#    Den lokalen Cache-Ordner (.cache/) sowie lokale Config-/Env-Dateien
+#    unbedingt in die .gitignore aufnehmen.
+# 4. Druckersystemmenü (z. B. Klipper-Menü / Systemmenü):
+#    Im Druckersystemmenü soll ein Menüpunkt bzw. eine Einstellung integriert
+#    werden, über die:
+#    - sämtliche Kataloge (inkl. LEGO/Rebrickable-Katalog & Modellbau-Katalog)
+#      manuell/per Hand aktualisiert werden können,
+#    - ein Zeitintervall für automatische Aktualisierungen eingestellt werden kann,
+#    - und/oder festgelegt werden kann, ob Updates automatisch nach einem
+#      Restart, Reboot oder Neustart des Druckers/Hosts ausgeführt werden.
+#    Dieses Skript soll einen --force / force_refresh-Modus unterstützen, damit
+#    Menü-Aktionen, Intervall-Jobs und Boot/Restart-Hooks es gezielt anstoßen
+#    können.
+# 5. Vollständige Botanicals-Abdeckung (Sets + dynamisches Rebrickable-Theme):
+#    Neben der hinterlegten Liste (BOTANICALS_SETS, inklusive der kleinen
+#    Blumen-/Einzelstiel-Sets und Polybags) soll beim Aktualisieren des Katalogs
+#    über fetch_all_botanicals_sets() zusätzlich das Rebrickable-Theme
+#    "Botanicals" dynamisch abgefragt werden, damit auch neu erscheinende
+#    Botanicals-Sets automatisch im Katalog landen.
+# ==============================================================================
+
+API_KEY = os.getenv("REBRICKABLE_API_KEY") or input(
+    "Bitte deinen Rebrickable API-Schlüssel eingeben: "
+).strip()
+
+# Umfassende Liste der regulären LEGO Botanicals- & Blumen-Sets (große Sträuße,
+# Topfpflanzen, kleine Einzelblumen-/Zweig-Sets sowie Polybags)
+BOTANICALS_SETS = {
+    # Große Sträuße, Gestecke, Bonsais & Topfpflanzen
+    "10280-1": "Blumenstrauß",
+    "10281-1": "Bonsai-Baum",
+    "10289-1": "Paradiesvogelblume",
+    "10309-1": "Sukkulenten",
+    "10311-1": "Orchidee",
+    "10313-1": "Wildblumenstrauß",
+    "10314-1": "Trockenblumengesteck",
+    "10328-1": "Rosenstrauß",
+    "10329-1": "Mini-Pflanzen",
+    "10342-1": "Schöner rosafarbener Blumenstrauß",
+    "10343-1": "Mini-Orchidee",
+    "10344-1": "Glücksbambus",
+    "10345-1": "Blumenarrangement",
+    "10347-1": "Kleiner Sommerstrauß",
+    "10348-1": "Japanischer Roter Ahorn – Bonsai-Baum",
+    "10349-1": "Fröhliche Pflanzen",
+    "10368-1": "Chrysantheme",
+    "10369-1": "Pflaumenblüte",
+    "10370-1": "Weihnachtsstern",
+    "10371-1": "Gemütliche Pflanzen",
+    "10372-1": "Hibiskus",
+    "10374-1": "Rosa Rosenstrauß",
+    "11501-1": "Tulpenstrauß",
+    "11502-1": "Sonnenblumenstrauß",
+    "11503-1": "Blumen an der Wand",
+    "11504-1": "Friedenslilie",
+    "11505-1": "Waldpilze",
+    "11506-1": "Schaukelnde Pflanzen",
+    "11509-1": "Blühender Kaktus",
+    "11510-1": "Magnolienzweige",
+    "11511-1": "Seerosen",
+    "11515-1": "Pfingstrosenstrauß",
+    "11516-1": "Kirschblütenzweige",
+    "11519-1": "Wilde Orchidee",
+    "11522-1": "Pastellfarbiger Blumenstrauß",
+    # Kleine Blumen-Sets, Einzelstiele, Rankgitter & Polybags
+    "30701-1": "Feldblumen (Polybag)",
+    "40460-1": "Rosen",
+    "40461-1": "Tulpen",
+    "40524-1": "Sonnenblumen",
+    "40646-1": "Narzissen",
+    "40647-1": "Lotusblumen",
+    "40683-1": "Blumenrankgitter",
+    "40725-1": "Kirschblüten",
+    "40747-1": "Narzissen",
+    "11508-1": "Gänseblümchen",
+    "11514-1": "Kosmeen",
+}
+
+LDRAW_BASE_URL = "https://library.ldraw.org/library/official/parts"
+# AGENT-HINWEIS: Den Cache-Ordner (.cache/) unbedingt in die .gitignore eintragen,
+# damit heruntergeladene .dat-Dateien und Marker nicht ins öffentliche Repo gelangen.
+CACHE_DIR = Path(".cache/ldraw_parts")
+
+
+def rb_get(endpoint: str, params: dict | None = None, force_refresh: bool = False) -> dict:
+  url = f"https://rebrickable.com/api/v3{endpoint}"
+  headers = {"Authorization": f"key {API_KEY}"}
+  # AGENT-HINWEIS: Rate-Limit von Rebrickable (ca. 1 Request/Sekunde) bei größeren
+  # Batch-Läufen über mehrere Sets oder viele Teile beachten (ggf. time.sleep einbauen).
+  # Bei force_refresh=True (z. B. aus dem Druckersystemmenü per Hand ausgelöst)
+  # sollen ggf. vorhandene lokale Katalog-/Cache-Stände erneuert werden.
+  _ = force_refresh
+  resp = requests.get(url, headers=headers, params=params, timeout=15)
+  resp.raise_for_status()
+  return resp.json()
+
+
+def fetch_all_botanicals_sets(force_refresh: bool = False) -> dict[str, str]:
+  """Kombiniert BOTANICALS_SETS mit allen Sets des Rebrickable-Themes 'Botanicals'."""
+  merged = dict(BOTANICALS_SETS)
+  themes = rb_get("/lego/themes/", {"page_size": 1000}, force_refresh=force_refresh).get(
+      "results", []
+  )
+  botanical_theme_ids = [
+      t["id"] for t in themes if "botanical" in str(t.get("name", "")).lower()
+  ]
+  for theme_id in botanical_theme_ids:
+    sets_data = rb_get(
+        "/lego/sets/",
+        {"theme_id": theme_id, "page_size": 1000},
+        force_refresh=force_refresh,
+    ).get("results", [])
+    for s in sets_data:
+      set_num = s.get("set_num")
+      name = s.get("name")
+      if set_num and set_num not in merged:
+        merged[set_num] = name or set_num
+  return merged
+
+
+def get_cached_ldraw_part(part_num: str, force_refresh: bool = False) -> str | None:
+  """Lädt eine LDraw-.dat-Datei aus dem lokalen Cache oder speichert sie dort ab.
+
+    AGENT-HINWEIS: Rebrickable liefert nur Stücklisten, Farben und Teilenummern,
+    aber keine 3D-Geometrie. Über die LDraw-.dat-Dateien lassen sich Teilemaße und
+    Geometrie nachbauen; bei Bedarf kann der Agent auch Unterteile/Primitives aus der
+    LDraw-Bibliothek auflösen und weiterverarbeiten.
+    """
+  CACHE_DIR.mkdir(parents=True, exist_ok=True)
+  cache_file = CACHE_DIR / f"{part_num.lower()}.dat"
+  missing_marker = CACHE_DIR / f"{part_num.lower()}.missing"
+
+  if not force_refresh:
+    if cache_file.exists():
+      return str(cache_file)
+    if missing_marker.exists():
+      return None
+
+  dat_url = f"{LDRAW_BASE_URL}/{part_num.lower()}.dat"
+  resp = requests.get(dat_url, timeout=15)
+  if resp.status_code == 200:
+    if missing_marker.exists():
+      missing_marker.unlink()
+    cache_file.write_bytes(resp.content)
+    return str(cache_file)
+
+  missing_marker.touch()
+  return None
+
+
+def inspect_set(set_num: str, force_refresh: bool = False) -> None:
+  parts = rb_get(
+      f"/lego/sets/{set_num}/parts/",
+      {"page_size": 1000},
+      force_refresh=force_refresh,
+  ).get("results", [])
+  for item in parts:
+    part = item["part"]
+    color = item["color"]
+    ldraw_path = get_cached_ldraw_part(part["part_num"], force_refresh=force_refresh)
+    print(
+        f"{item['quantity']}x {part['name']} ({part['part_num']}) - {color['name']}"
+        f" | LDraw: {ldraw_path or 'nicht gefunden'}"
+    )
+
+
+def search_catalog(query: str, force_refresh: bool = False) -> None:
+  results = rb_get(
+      "/lego/parts/",
+      {"search": query, "page_size": 10},
+      force_refresh=force_refresh,
+  ).get("results", [])
+  for part in results:
+    ldraw_path = get_cached_ldraw_part(part["part_num"], force_refresh=force_refresh)
+    print(
+        f"{part['name']} ({part['part_num']}) | LDraw:"
+        f" {ldraw_path or 'nicht gefunden'}"
+    )
+
+
+if __name__ == "__main__":
+  all_botanicals = fetch_all_botanicals_sets()
+  print(f"Botanicals-Sets gesamt ({len(all_botanicals)}):", all_botanicals)
+  inspect_set("40460-1")
+  search_catalog("frog")

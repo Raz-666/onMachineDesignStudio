@@ -1,3 +1,12 @@
+## Verbindlicher Fortschrittszusatz 26.40 (historische Aufgaben bleiben)
+
+Neue Katalogskripte sind ein zusätzlicher Auftrag und helfen der offenen
+Originalteile-Beschaffung. Kein vorhandenes Häkchen/keine offene Position wird
+dadurch automatisch umgestuft. Aktiver Umfang und verbleibende Einzelaufträge:
+`KATALOGE-26.40.md`, `GENERATOR-GRUNDREGELN.md`, A38-Register und C39-Matrix.
+A38-06-Teilpfad STOP/SKIP im Busy-Yield jetzt mit Gegenprobe repariert; übrige
+Queue-/Lifecycle-/Druckkalibrier-Verträge weiter offen.
+
 ## Aktueller Ergänzungsstand 26.38 — 2026-11-30
 
 Nutzerauftrag: auch unfertige/versteckte Aufträge unter `analyse/` nachverfolgen;

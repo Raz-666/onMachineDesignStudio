@@ -1,0 +1,31 @@
+{
+  "BRICKS.pdf": {
+    "pages": 8,
+    "required_terms": [
+      "26.40",
+      "Quellkatalog",
+      "globale",
+      "LDraw",
+      "RC Modellbau"
+    ],
+    "passed": true
+  },
+  "GENERATORS_TOOLS.pdf": {
+    "pages": 15,
+    "required_terms": [
+      "RC Modellbau",
+      "OBJ",
+      "Quellkatalog"
+    ],
+    "passed": true
+  },
+  "MANUAL.pdf": {
+    "pages": 134,
+    "required_terms": [
+      "26.40 source catalogue",
+      "inactive",
+      "global idle"
+    ],
+    "passed": true
+  }
+}
