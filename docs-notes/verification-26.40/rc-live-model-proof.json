@@ -1,0 +1,38 @@
+{
+  "source": {
+    "id": "gh_memory_halo_4-0edeb5f164680d63d524",
+    "path": "3d-prints/memory_halo_xt30_mount_2.stl",
+    "blob_sha": "3042e627d707f27f348333b93d669a883654ecca",
+    "source": {
+      "id": "gh_memory_halo_4",
+      "type": "github_repo_tree",
+      "manufacturer": "MemoryDrones",
+      "model": "Halo 4 Long Range FPV Frame",
+      "category": "Drohne / Frame & 3D-Teile",
+      "owner": "MemoryDrones",
+      "repo": "Memory-Halo-4-Long-Range-Drone-Frame",
+      "branch": "main"
+    },
+    "repository": "MemoryDrones/Memory-Halo-4-Long-Range-Drone-Frame",
+    "commit": "81678d4dc88ae11f9770decafaf8d6ae2fed2616",
+    "license": "NOASSERTION",
+    "printable_format": true,
+    "units_verified": false,
+    "assembly_verified": false
+  },
+  "model_sha256": "ce256a61ad6bc72ae8016f17cf1620fcad11215dc67c5d2284dd28cc07189f5a",
+  "vertices": 7080,
+  "faces": 2360,
+  "bounds": [
+    -7.473979,
+    -3.913208,
+    3.814697e-06,
+    7.473979,
+    3.306468,
+    3.394272
+  ],
+  "source_mesh_fetched_and_blob_hash_verified": true,
+  "no_source_assets_committed": true,
+  "no_gcode_or_print_selected": true,
+  "units_and_printability_not_verified": true
+}

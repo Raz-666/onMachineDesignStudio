@@ -1510,6 +1510,15 @@ chapter('4','Scenario library — every file type walked through',
 
 
 chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithophanes, ColorPic, Gaskets, Frames, Bricks, Kits &amp; Figures, String Art',
+  H2('26.40 source catalogue migration - read before the historical examples'),
+  P('Active Bricks > Katalog uses paged Rebrickable metadata and recursively resolved LDraw surfaces; '
+    'Botanicals is a separate all-source-sets entry. RC Modellbau is separate with its own persistent parts list. '
+    'OBJ + BOM export needs two presses and uses the global idle/RAM/cancel queue. One model per unique part/color, '
+    'count in manifest. No auto-print, no substitute geometry, no assembly or printable-support guarantee.'),
+  P('Old native catalogue/figure menu controls below are inactive from .40 and retained only as console/history '
+    'documentation. BrickKit G-code conversion remains separate from original set inventories. '
+    'Private optional key setup in setup.sh/update.sh; manual/opt-in scheduled refresh under System > Kataloge, '
+    'automation OFF by default. Complete operating guide: docs-notes/KATALOGE-26.40.md.'),
   P("One quality rule applies to every generator (field-log rule): the nozzle never travels over an "
     "open hole or slot without retracting, no matter how short the hop. Every opening is a registered "
     "keep-out: label and screw holes, the cable-tie head channel and loop slot, the gasket groove, the "
@@ -1800,7 +1809,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "post (it turns). 100% = original size AND system-true: the hands grip O4.8 studs and axes, "
     "hats sit on the head stud, the feet click onto studs (anti-studs underneath). Other scales "
     "(25-300%) are display figures. Count 1-24, one color, every part its own exclude object, "
-    "~39mm tall at 100%. LCD: Tools > Bricks > Figures (Scale, Count, CREATE). Console: "
+    "~39mm tall at 100%. Historical console-only figures (LCD branch inactive from .40). Console: "
     "GEN_FIGURES SCALE=100 COUNT=2."),
   H2('5.13 ColorPic — photos in full color, no backlight'),
   P("The color sibling of the lithophane: the photo prints FLAT as stacked color bands, lightest "
@@ -2116,10 +2125,9 @@ chapter('9','Speed, acceleration &amp; machine limits',
 
 
 chapter('10','Calibration — the ladder to good prints',
-  CENT(d_calib_ladder()),CAP("Every step builds on the ones before it — the Maintenance menu follows this ladder top to bottom"),
-  P("Calibration only works in the right order: flow measured with a wrong E-step or unshaped motion is simply "
-    "wrong. The Maintenance menu on the LCD is ordered exactly like this ladder — walk it in menu order and you "
-    "walk it correctly."),
+  CENT(d_calib_ladder()),CAP("Calibration dependencies: baseline heater stability and later material-specific retuning are separate"),
+  P("Verify mechanical prerequisites first; choose material temperature before flow and PA. "
+    "This diagram is a dependency guide, not a universal once-only order. Recheck PID stability after significant temperature/fan changes."),
   H2('26.39 calibration repair - important limits'),
   P('Several legacy direct calibration macros are NOT Virtual-SD print jobs. Reliable live cancellation, '
     'babystepping and fan control remain open for those paths. Do not equate visible menu/status with '
@@ -2244,7 +2252,7 @@ chapter('13','Maintenance &amp; care',
 
 
 chapter('14','LCD menu reference',
-  CENT(d_menu()),CAP('Seven top groups in LCD order — Start Print? (waiting), Live Tuning (printing), then Pre-Print, Quick Macros, Tools (the part generators: Cable ties · Angles+Flat · Lithophane · ColorPic · Gaskets · Frames · Labels · Bricks (catalog, kit, figures) · Plotter · String art), Maintenance, System. Klipper\'s stock menus OctoPrint / Temperature / Setup are HIDDEN — everything lives in the R2 menus; SD Card (Klipper\'s own flat list — and it holds EVERY folder, because the post-processor mirrors each printable subfolder file as a link in the gcodes root; stock Start/Resume/Pause/Cancel, plus the Optimized and Generated submenus), Control and Tune stay. The menu order inside: Pre-Print = File info, Fixes, Tools (Offset/Texture/Range/Scale X/Y/Cake cut/Plotter), Temps, Motion, Features, utilities, Profiles last; Live Tuning = Temps & Fan first, then the four quick lists (Spd / Acc / PA / Flow per feature) directly under it, Motion, Sources/File, Exclude/Pause last — the separate Live > Features submenu no longer exists, its regulators are those four lists. The R2 folder browser (nested folders, paging, delete) is parked: the root links give the full library in the stock list, and creating/deleting folders lives in Mainsail.'),
+  CENT(d_menu()),CAP('Seven top groups in LCD order — Start Print? (waiting), Live Tuning (printing), then Pre-Print, Quick Macros, Tools (the part generators: Cable ties · Angles+Flat · Lithophane · ColorPic · Gaskets · Frames · Labels · Bricks (source catalogue, sets, Botanicals), RC Modellbau · Plotter · String art), Maintenance, System. Klipper\'s stock menus OctoPrint / Temperature / Setup are HIDDEN — everything lives in the R2 menus; SD Card (Klipper\'s own flat list — and it holds EVERY folder, because the post-processor mirrors each printable subfolder file as a link in the gcodes root; stock Start/Resume/Pause/Cancel, plus the Optimized and Generated submenus), Control and Tune stay. The menu order inside: Pre-Print = File info, Fixes, Tools (Offset/Texture/Range/Scale X/Y/Cake cut/Plotter), Temps, Motion, Features, utilities, Profiles last; Live Tuning = Temps & Fan first, then the four quick lists (Spd / Acc / PA / Flow per feature) directly under it, Motion, Sources/File, Exclude/Pause last — the separate Live > Features submenu no longer exists, its regulators are those four lists. The R2 folder browser (nested folders, paging, delete) is parked: the root links give the full library in the stock list, and creating/deleting folders lives in Mainsail.'),
   P('Every line fits the 16 characters of the 12864 display — the value you edit is always visible '
     '(test-enforced). Pattern: first line = ON/OFF toggle (value stays stored), then the values.'),
   H2('Links in the gcodes root - what they are'),
@@ -2579,7 +2587,7 @@ chapter('24','Cheat sheet: LCD paths &amp; Mainsail commands',
    ['first layer slower/faster','Pre-Print &gt; 1st layer %'],['calibrate flow','Maintenance &gt; Flow Cal.'],
    ['run a temperature tower','Maintenance &gt; Temp Tower'],['test ironing','Maintenance &gt; Ironing Cal.'],
    ['print cable ties','Tools &gt; Cable ties &gt; Create (press 2x)'],
-   ['print building bricks','Tools &gt; Bricks &gt; Catalog (count parts) &gt; Create'],
+   ['print building bricks','Tools &gt; Bricks &gt; Katalog &gt; Teileliste &gt; OBJ + BOM 2x'],
    ['sliced file -> brick kit','Tools &gt; Bricks &gt; Kit from file &gt; CREATE kit'],
    ['print figures','Tools &gt; Bricks &gt; Figures &gt; Scale/Count &gt; CREATE figure'],
    ['print a color picture','Tools &gt; ColorPic &gt; Images - slot press, swap at every beep'],['cable/lamp hole in a range part','Pre-Print &gt; Range/Stop &gt; Fl.hole / Top hole'],

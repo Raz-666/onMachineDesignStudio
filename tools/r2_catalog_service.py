@@ -1,0 +1,192 @@
+"""Watcher adapter: every catalogue action uses the existing global idle/RAM queue.
+
+UI sends opaque view/snapshot tokens, never remote names/URLs/paths as G-code.
+Parts lists are durable, domain-separated, color-aware and never auto-cleared.
+"""
+import hashlib
+import json
+from pathlib import Path
+import re
+import sqlite3
+import time
+from r2_catalog import Store, HTTP, CatalogError, atomic, safe_text, export_models
+import lego_rebrickable_ldraw_catalog as lego
+import rc_modellbau_catalog_builder as rc
+
+
+def put_token(root, group, payload):
+    raw=json.dumps(payload,sort_keys=True).encode()
+    token=hashlib.sha256(raw).hexdigest()
+    path=Path(root)/group/(token+'.json')
+    if not path.is_file() or path.read_bytes()!=raw:
+        atomic(path,raw)
+    return token
+
+
+def get_token(root, group, token):
+    if not re.fullmatch(r'[0-9a-f]{64}',str(token)):
+        raise CatalogError('Catalogue view missing/stale - open it again')
+    path=Path(root)/group/(token+'.json')
+    if not path.is_file():
+        raise CatalogError('Catalogue snapshot missing - open it again')
+    raw=path.read_bytes()
+    if hashlib.sha256(raw).hexdigest()!=token:
+        raise CatalogError('Catalogue snapshot hash mismatch')
+    return json.loads(raw)
+
+
+def push_ui(store,domain,kind,page,query,push):
+    if kind=='basket':
+        all_rows=store.basket(domain)
+        page=min(max(0,int(page)),max(0,(len(all_rows)-1)//8))
+        data=dict(page=page,total=len(all_rows),rows=[dict(id=r['id'],title='%dx %s C%s' % (r['quantity'],r['id'],r['color']),data=r)
+                   for r in all_rows[page*8:page*8+8]])
+    else:
+        data=store.page(domain,kind,page,query)
+    # Bind each slot to its exact immutable payload, not a later page index.
+    view=dict(domain=domain,kind=kind,rows=data['rows'])
+    token=put_token(store.root,'views',view)
+    basket=store.snapshot(domain)
+    btoken=put_token(store.root,'snapshots',dict(domain=domain,parts=basket))
+    rows=[safe_text((r['title'] if kind=='basket' else (Path(r['title']).name+' '+r['id'][-4:] if domain=='rc' else r['id']+' '+r['title'])),40) for r in data['rows']]
+    # Only ASCII allowlisted labels cross into Klipper expressions.
+    rows += ['--']*(8-len(rows))
+    cmds=["SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=domain VALUE='\"%s\"'" % domain,
+          "SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=kind VALUE='\"%s\"'" % safe_text(kind),
+          "SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=token VALUE='\"%s\"'" % token,
+          "SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=rows VALUE='%s'" % json.dumps(rows),
+          'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=page VALUE=%d' % data['page'],
+          'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=total VALUE=%d' % data['total'],
+          "SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=%s_snapshot VALUE='\"%s\"'" % (domain,btoken),
+          'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=%s_count VALUE=%d' % (domain,sum(r['quantity'] for r in basket)),
+          'M117 Catalog %s: %d' % (domain,data['total'])]
+    push('\n'.join(cmds))
+    return data
+
+
+def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
+    owned=store is None
+    store=store or Store()
+    http=http or HTTP(store.root,tick=tick)
+    domain=str(values.get('catalog_domain','bricks'))
+    action=str(values.get('catalog_action','page')).lower()
+    kind=str(values.get('catalog_kind','parts'))
+    successful=False
+    try:
+        if domain not in ('bricks','rc') or kind not in ('parts','sets','botanicals','colors','basket'):
+            raise CatalogError('Invalid catalogue domain/view')
+        page=max(0,int(values.get('catalog_page',0)))
+        query=str(values.get('catalog_query',''))[:100]
+        result=[]
+        if action=='refresh':
+            force=bool(int(values.get('catalog_force',0)))
+            if domain=='bricks':lego.refresh(store,http,force)
+            else:rc.refresh(store,http,force)
+        elif action in ('add','set','color','detail'):
+            view=get_token(store.root,'views',values.get('catalog_token',''))
+            if view['domain']!=domain:
+                raise CatalogError('Catalogue selection belongs to another tool')
+            slot=int(values.get('catalog_slot',-1))
+            if not 0<=slot<len(view['rows']):
+                raise CatalogError('Empty catalogue slot')
+            selected=view['rows'][slot]
+            count=int(values.get('catalog_count',1))
+            if action in ('detail','color'):
+                if action=='color':
+                    if domain!='bricks' or view['kind']!='colors':
+                        raise CatalogError('Not a source color')
+                    color=int(selected['id'])
+                    push('SAVE_VARIABLE VARIABLE=catalog_color VALUE=%d' % color)
+                detail=selected['data']
+                label=safe_text(selected['title'],40)
+                push("SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=detail VALUE='\"%s\"'\nM117 %s" %
+                     (label,label[:20]))
+                successful=True
+                return []
+            if action=='set':
+                if domain=='bricks' and view['kind'] in ('sets','botanicals'):
+                    lego.add_set(store,http,selected['id'],count)
+                else:
+                    raise CatalogError('RC collections have no verified kit BOM - select actual parts')
+            else:
+                if view['kind']!='parts':
+                    raise CatalogError('Choose a part view, not a set or color')
+                if domain=='bricks':
+                    color=int(values.get('catalog_color',0))
+                    store.item('bricks','colors',str(color))
+                    payload=dict(selected['data'],part_num=selected['id'],color_id=color)
+                else:
+                    color=0;payload=selected['data']
+                    if not payload.get('printable_format'):
+                        raise CatalogError('CAD/BOM entry is reference only, not an exportable surface mesh')
+                store.add(domain,selected['id'],color,count,payload)
+        elif action=='remove':store.remove_last(domain)
+        elif action=='clear':store.clear(domain)
+        elif action=='export':
+            snap=get_token(store.root,'snapshots',values.get('catalog_snapshot',''))
+            if snap['domain']!=domain:
+                raise CatalogError('Parts-list snapshot belongs to another tool')
+            result=export_models(store,http,domain,snap['parts'],directory,tick)
+            push('RESPOND MSG="Catalogue OBJ models and BOM ready - orient, support and slice separately. No print selected."\nM117 OBJ + BOM ready')
+        elif action=='list':
+            kind='basket'
+            entries=store.basket(domain)
+            lines=['RESPOND MSG="Parts list %s: %d unique rows"' % (domain,len(entries))]
+            # Bounded page, no huge menu/G-code push on a Pi.
+            for row in entries[page*8:page*8+8]:
+                lines.append('RESPOND MSG="%dx %s color %s"' % (row['quantity'],safe_text(row['id']),safe_text(row['color'])))
+            push('\n'.join(lines))
+        elif action!='page':raise CatalogError('Unknown catalogue action')
+        push_ui(store,domain,kind,page,query,push)
+        successful=True
+        return result
+    except CatalogError:
+        push('RESPOND MSG="Catalogue action failed - check key, source, selection and watcher log. Old catalogues and parts lists retained unless explicitly changed."\nM117 Catalog error')
+        raise
+    except (ValueError, KeyError, TypeError, OSError, sqlite3.Error):
+        # Remote mesh/JSON parsing errors may embed quotes/newlines from the
+        # asset. Never let the legacy queue worker interpolate them as G-code.
+        push('RESPOND MSG="Invalid catalogue source data - old data retained"')
+        raise CatalogError('Catalogue source data invalid - no model published') from None
+    finally:
+        try:
+            label=('OBJ+BOM bereit' if action=='export' else 'Katalog/Liste bereit') if successful else 'Abbruch oder Fehler'
+            push("SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=status VALUE='\"%s\"'" % label)
+            if not values.get('catalog_automatic'):
+                push('SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending VALUE=False')
+        finally:
+            if owned:store.close()
+
+
+def poll(state,values,directory,enqueue,push,tick=lambda:None):
+    """Observe nonce once; freeze UI request immediately, execute in normal FIFO.
+
+    Initial value is consumed without replay. Repeated watcher passes cannot
+    rerun an old request. Auto refresh is opt-in, durable and daily-or-longer.
+    """
+    nonce=values.get('catalog_nonce')
+    if not state.get('started'):
+        state.update(started=True,nonce=nonce,auto_checked=False)
+    if nonce and nonce!=state.get('nonce'):
+        state['nonce']=nonce
+        frozen=dict(values)
+        enqueue('Catalog','catalog:'+str(nonce),
+                lambda:run_action(frozen,directory,push,tick),ram_min=110)
+    hours=int(values.get('catalog_auto_hours',0))
+    boot=bool(int(values.get('catalog_auto_boot',0)))
+    if not (hours or boot) or time.monotonic()-state.get('last_auto_check',0)<60:
+        return
+    state['last_auto_check']=time.monotonic()
+    store=Store()
+    try:
+        for domain in ('bricks','rc'):
+            key='auto_attempt_'+domain
+            row=store.db.execute('SELECT value FROM meta WHERE key=?',(key,)).fetchone()
+            due=hours>=24 and (not row or time.time()-float(row[0])>=hours*3600)
+            if not due and not (boot and not state.get('auto_checked')):continue
+            with store.db:store.db.execute('INSERT OR REPLACE INTO meta VALUES (?,?)',(key,str(time.time())))
+            vals=dict(catalog_automatic=True,catalog_action='refresh',catalog_domain=domain,catalog_kind='parts')
+            enqueue('Catalog','catalog:auto:'+domain,
+                    lambda v=vals:run_action(v,directory,push,tick),ram_min=110)
+        state['auto_checked']=True
+    finally:store.close()

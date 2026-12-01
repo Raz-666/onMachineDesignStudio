@@ -3,7 +3,7 @@
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.39`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.40`. Current-release notes supersede historical filename/UI
 examples retained in older chapters; the version changelog lives in README.md.
 
 This is the operating manual for the complete macro system: what the printer can
@@ -4083,7 +4083,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-415 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **277 public + 109 internal macros exist in total** (386 `gcode_macro` + 29 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+418 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **279 public + 110 internal macros exist in total** (389 `gcode_macro` + 29 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4542,6 +4542,9 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _V19_BRICKS |  | Version sentinel of 19_bricks.cfg |
 | **GEN_BOTANICALS** | PLANT=rose, POSTURE=gerade, QTY=1, CONFIRM=0 | Export original-reference audit and catalogue draft only; original replicas blocked, no substitutes |
 | **GEN_BLOCKS** | SRC=selected, X=3, Y=3, Z=3, ALL=0, CONFIRM=0 | Export Blocks STL model only; inspect, re-slice and regenerate supports |
+| **CATALOG_ACTION** | DOMAIN=bricks, ACTION=page, KIND=parts, PAGE=0, SLOT=-1, COUNT=1, COLOR=0, QUERY, TOKEN, FORCE=0, CONFIRM=0 | Source catalogue/parts-list request via global queue; export is OBJ + BOM only |
+| **CATALOG_UNLOCK** | — | Release a request removed by global queue clear, only with idle empty queue |
+| **_CATALOG_UI** | — | Internal bounded catalogue view/snapshot feedback, no network in macros |
 
 ### Menu helpers (menus/lcd_menues.cfg) — ../menus/lcd_menues.cfg (1)
 | Macro | Parameters | Purpose |
@@ -4925,3 +4928,34 @@ Measuring needs resonance_tester, applying needs input_shaper. Without a sensor
 use the documented ringing test; the app does not invent sensor data. Riemen /
 Diagnose now explains that the old air rectangle measures NO tension and stored
 ratios are not applied to motion. A real guided tension workflow remains open.
+
+
+## 26.40 source catalogues: Bricks and RC
+
+See `docs-notes/KATALOGE-26.40.md` for the complete German operator guide and
+`docs-notes/GENERATOR-GRUNDREGELN.md` for binding shared generator contracts.
+The old native catalogue/figure controls are inactive but source/data retained.
+Tools > Bricks > Katalog opens source parts/sets/colors; Botanicals has its own
+entry using all source themes/subthemes plus actually existing seed sets.
+Tools > RC Modellbau has its own persistent list. Choose view, then open its
+page; eight slots, next/previous. Part click adds quantity/color. Set inventory
+needs two clicks. Parts-list view preserves IDs, colors/counts; last-remove and
+2x-clear are separate from global work queue operations.
+
+OBJ + BOM > 2x freezes the current parts list and enters the same global
+idle/RAM/cancel queue as other generators. Vnn output folders never overwrite.
+Models are NOT print G-code: orient, support and slice separately. One OBJ per
+unique part/color, quantity in BOM; no auto selection/start. RC repository sets
+are collections, not verified kit inventories. STEP/3MF/BOM adapters and original
+assembly/support/clutch proof remain open. Full metadata is paginated into SQLite,
+not cut off after 25 candidates. Larger-than-budget geometry fails explicitly.
+
+Optional private Rebrickable key setup: `python3 tools/r2_catalog_cli.py setup`.
+setup.sh/update.sh guide interactively, unattended/check mode never prompts.
+No key in chat/Git; private JSON 0600, cache outside package. System > Kataloge:
+manual refresh (2x), force, opt-in daily-or-longer interval, opt-in restart refresh.
+Both automation options default OFF. Restart does not replay old model requests.
+No live Rebrickable/LDraw or printer acceptance asserted by offline fixtures.
+
+Older Analyse and C39 tasks are not superseded; especially controllable
+calibration prints, common mesh/adhesion and original assembly remain work.

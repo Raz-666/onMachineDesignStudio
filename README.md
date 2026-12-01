@@ -1,3 +1,13 @@
+## Kataloganbindung 26.40 — Teilintegration, keine Gesamtfertigmeldung
+
+Bricks verwendet im aktiven Menü nun paginierte Rebrickable-/LDraw-Quelldaten
+statt des alten nativen Katalogs; eigener RC-Modellbaukatalog, getrennte
+Teilelisten, doppelt bestätigter OBJ/BOM-Export über die globale Generatorqueue.
+Originalskripte und alter Katalog/Figuren-Code bleiben erhalten, aber nicht als
+Originaltreue-Beweis. [Bedienung/Einrichtung und echte Grenzen](docs-notes/KATALOGE-26.40.md),
+[gemeinsame Generatorregeln](docs-notes/GENERATOR-GRUNDREGELN.md).
+Alle alten Analyse-/Kalibrierungsaufträge bleiben offen nachverfolgbar.
+
 # Ender-3 "R2-D2" - complete Klipper macro system (ENGLISH)
 
 For your modded Ender-3 (linear rails, dual Z in parallel, SKR Mini E3 V3.0,

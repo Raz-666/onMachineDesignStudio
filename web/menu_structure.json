@@ -1,14 +1,14 @@
 {
  "generator": "menu_json_export.py (.136j R211)",
  "source": "lcd_menues.cfg",
- "sections": 2506,
+ "sections": 2571,
  "counts": {
-  "list": 343,
-  "command": 1521,
+  "list": 352,
+  "command": 1572,
   "vsdlist": 1,
-  "input": 641
+  "input": 646
  },
- "sha256": "4c4d14031a2b8305",
+ "sha256": "d5b07b43eaa7784f",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -17,6 +17,7 @@
   "extruder",
   "firmware_retraction",
   "gcode_macro _BED_SCREWS_UI",
+  "gcode_macro _CATALOG_UI",
   "gcode_macro _GEN_PRESET",
   "gcode_macro _MATERIALS",
   "gcode_macro _PREVIEW",
@@ -15233,7 +15234,7 @@
         "type": "command",
         "name": "Info",
         "gcode": [
-         "BRICK_INFO"
+         "RESPOND MSG=\"Bricks: source catalogue, sets and Botanicals. Chosen parts merge by ID/color in the internal parts list. Export 2x enters the global generator queue. OBJ + BOM only, no automatic print.\""
         ],
         "children": []
        },
@@ -15241,6 +15242,7 @@
         "id": "__main __gen __bricks __cnt",
         "type": "input",
         "name": "Count: {'%2d' % menu.input}x",
+        "enable": "{False}",
         "input": "{printer['save_variables'].variables.brick_count|default(1)}",
         "input_min": "1",
         "input_max": "20",
@@ -15255,6 +15257,7 @@
         "id": "__main __gen __bricks __scl",
         "type": "input",
         "name": "Scale: {'%3d' % menu.input}%",
+        "enable": "{False}",
         "input": "{printer['save_variables'].variables.brick_scale|default(100)}",
         "input_min": "25",
         "input_max": "300",
@@ -15269,6 +15272,7 @@
         "id": "__main __gen __bricks __sz",
         "type": "command",
         "name": "{'4x2 now: ' ~ ((31.8 * printer['save_variables'].variables.brick_scale|default(100)|int / 100)|round(2)) ~ ' x ' ~ ((15.8 * printer['save_variables'].variables.brick_scale|default(100)|int / 100)|round(2)) ~ 'mm'}",
+        "enable": "{False}",
         "gcode": [
          "RESPOND MSG=\"Bricks scale: every dimension scales (studs, tubes, heights) - the wall GROWS by extra loops instead of a wider line: 200 percent = +1 loop, 300 = +2. Base 4x2 = 31.80 x 15.80mm\""
         ],
@@ -15278,6 +15282,7 @@
         "id": "__main __gen __bricks __cat",
         "type": "list",
         "name": "Catalog",
+        "enable": "{False}",
         "children": [
          {
           "id": "__main __gen __bricks __cat __br",
@@ -16179,6 +16184,7 @@
         "id": "__main __gen __bricks __q",
         "type": "list",
         "name": "Queue",
+        "enable": "{False}",
         "children": [
          {
           "id": "__main __gen __bricks __q __show",
@@ -16213,6 +16219,7 @@
         "id": "__main __gen __bricks __set",
         "type": "list",
         "name": "Settings",
+        "enable": "{False}",
         "children": [
          {
           "id": "__main __gen __bricks __set __lh",
@@ -16298,7 +16305,7 @@
         "id": "__main __gen __bricks __create",
         "type": "command",
         "name": "{('> AGAIN = start' if printer['gcode_macro _STATE'].gen_arm|default('') == 'bricks' else '> CREATE')}",
-        "enable": "{printer['save_variables'].variables.brick_jobs|default('')|string != ''}",
+        "enable": "{False}",
         "gcode": [
          "{% if printer['gcode_macro _STATE'].gen_arm|default('') == 'bricks' %}{menu.exit()}{% endif %}",
          "BRICK_CREATE CONFIRM=1"
@@ -16309,6 +16316,7 @@
         "id": "__main __gen __bricks __how",
         "type": "command",
         "name": "How it works",
+        "enable": "{False}",
         "gcode": [
          "RESPOND MSG=\"How it works: Bricks: pick parts in Catalog (Count x code per pick, same codes merge, max 120 parts) - 76 codes in 8 families: bricks, plates, tiles, slopes, inverted slopes, arches, technic, round | Exact geometry: body n*8-0.2mm (they clamp to each other AND to originals), hollow studs, underside tubes at every inner crossing - layer 1 solid, tubes open from layer 2 | Brim 0-8 loops per part (Settings), colors 1-8: BY_LAYER = one plate per color, BY_OBJECT = one plate + M600 at the boundaries - the layout is always CENTERED on the bed | Every part is its own object - a failed brick can be excluded mid-print and reprinted later | Mainsail: GEN_BRICKS CODES=\\\"B2x4:3|P2x2:2\\\" MODE=BY_LAYER COLORS=3 BRIM=2 (sets everything + creates)\""
         ],
@@ -16702,6 +16710,7 @@
         "id": "__main __gen __bricks __fig",
         "type": "list",
         "name": "Figures",
+        "enable": "{False}",
         "children": [
          {
           "id": "__main __gen __bricks __fig __scl",
@@ -17099,6 +17108,7 @@
         "id": "__main __gen __bricks __usr",
         "type": "list",
         "name": "My presets",
+        "enable": "{False}",
         "children": [
          {
           "id": "__main __gen __bricks __usr __info",
@@ -17342,7 +17352,7 @@
         "id": "__main __gen __bricks __botanicals",
         "type": "list",
         "name": "Botanicals (Original)",
-        "enable": "{'gcode_macro GEN_BOTANICALS' in printer}",
+        "enable": "{False}",
         "children": [
          {
           "id": "__main __gen __bricks __botanicals __info",
@@ -17663,6 +17673,301 @@
           "name": "{'> PRUEFBERICHT <' if printer['gcode_macro _STATE'].gen_arm|default('') == 'botanicals' else 'Original-Check > 2x'}",
           "gcode": [
            "GEN_BOTANICALS CONFIRM=1"
+          ],
+          "children": []
+         }
+        ]
+       },
+       {
+        "id": "__main __gen __bricks __online",
+        "type": "list",
+        "name": "Katalog",
+        "children": [
+         {
+          "id": "__main __gen __bricks __online __parts",
+          "type": "command",
+          "name": "Teile oeffnen",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=bricks ACTION=page KIND=parts"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __bricks __online __sets",
+          "type": "command",
+          "name": "Sets / Sammlungen",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=bricks ACTION=page KIND=sets"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __bricks __online __colors",
+          "type": "command",
+          "name": "Farben ansehen",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=bricks ACTION=page KIND=colors"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __bricks __online __botanicals",
+          "type": "command",
+          "name": "Botanicals-Sets",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=bricks ACTION=page KIND=botanicals"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __bricks __online __refresh",
+          "type": "command",
+          "name": "Quelle laden > 2x",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=bricks ACTION=refresh CONFIRM=1"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __bricks __online __view",
+          "type": "list",
+          "name": "{'%s %d/%d' % (printer['gcode_macro _CATALOG_UI'].kind, printer['gcode_macro _CATALOG_UI'].page+1, [1,(printer['gcode_macro _CATALOG_UI'].total+7)//8]|max)}",
+          "enable": "{printer['gcode_macro _CATALOG_UI'].domain == 'bricks'}",
+          "children": [
+           {
+            "id": "__main __gen __bricks __online __view __prev",
+            "type": "command",
+            "name": "< Seite",
+            "gcode": [
+             "CATALOG_ACTION DOMAIN=bricks ACTION=page KIND={printer['gcode_macro _CATALOG_UI'].kind} PAGE={[0,printer['gcode_macro _CATALOG_UI'].page-1]|max}"
+            ],
+            "children": []
+           },
+           {
+            "id": "__main __gen __bricks __online __view __next",
+            "type": "command",
+            "name": "Seite >",
+            "gcode": [
+             "CATALOG_ACTION DOMAIN=bricks ACTION=page KIND={printer['gcode_macro _CATALOG_UI'].kind} PAGE={printer['gcode_macro _CATALOG_UI'].page+1}"
+            ],
+            "children": []
+           },
+           {
+            "id": "__main __gen __bricks __online __view __p0",
+            "type": "command",
+            "name": "{printer['gcode_macro _CATALOG_UI'].rows[0]}",
+            "enable": "{printer['gcode_macro _CATALOG_UI'].rows[0] != '--'}",
+            "gcode": [
+             "CATALOG_ACTION DOMAIN=bricks ACTION={'set' if printer['gcode_macro _CATALOG_UI'].kind in ('sets','botanicals') else ('color' if printer['gcode_macro _CATALOG_UI'].kind == 'colors' else ('detail' if printer['gcode_macro _CATALOG_UI'].kind == 'basket' else 'add'))} KIND={printer['gcode_macro _CATALOG_UI'].kind} TOKEN={printer['gcode_macro _CATALOG_UI'].token} SLOT=0 CONFIRM=1"
+            ],
+            "children": []
+           },
+           {
+            "id": "__main __gen __bricks __online __view __p1",
+            "type": "command",
+            "name": "{printer['gcode_macro _CATALOG_UI'].rows[1]}",
+            "enable": "{printer['gcode_macro _CATALOG_UI'].rows[1] != '--'}",
+            "gcode": [
+             "CATALOG_ACTION DOMAIN=bricks ACTION={'set' if printer['gcode_macro _CATALOG_UI'].kind in ('sets','botanicals') else ('color' if printer['gcode_macro _CATALOG_UI'].kind == 'colors' else ('detail' if printer['gcode_macro _CATALOG_UI'].kind == 'basket' else 'add'))} KIND={printer['gcode_macro _CATALOG_UI'].kind} TOKEN={printer['gcode_macro _CATALOG_UI'].token} SLOT=1 CONFIRM=1"
+            ],
+            "children": []
+           },
+           {
+            "id": "__main __gen __bricks __online __view __p2",
+            "type": "command",
+            "name": "{printer['gcode_macro _CATALOG_UI'].rows[2]}",
+            "enable": "{printer['gcode_macro _CATALOG_UI'].rows[2] != '--'}",
+            "gcode": [
+             "CATALOG_ACTION DOMAIN=bricks ACTION={'set' if printer['gcode_macro _CATALOG_UI'].kind in ('sets','botanicals') else ('color' if printer['gcode_macro _CATALOG_UI'].kind == 'colors' else ('detail' if printer['gcode_macro _CATALOG_UI'].kind == 'basket' else 'add'))} KIND={printer['gcode_macro _CATALOG_UI'].kind} TOKEN={printer['gcode_macro _CATALOG_UI'].token} SLOT=2 CONFIRM=1"
+            ],
+            "children": []
+           },
+           {
+            "id": "__main __gen __bricks __online __view __p3",
+            "type": "command",
+            "name": "{printer['gcode_macro _CATALOG_UI'].rows[3]}",
+            "enable": "{printer['gcode_macro _CATALOG_UI'].rows[3] != '--'}",
+            "gcode": [
+             "CATALOG_ACTION DOMAIN=bricks ACTION={'set' if printer['gcode_macro _CATALOG_UI'].kind in ('sets','botanicals') else ('color' if printer['gcode_macro _CATALOG_UI'].kind == 'colors' else ('detail' if printer['gcode_macro _CATALOG_UI'].kind == 'basket' else 'add'))} KIND={printer['gcode_macro _CATALOG_UI'].kind} TOKEN={printer['gcode_macro _CATALOG_UI'].token} SLOT=3 CONFIRM=1"
+            ],
+            "children": []
+           },
+           {
+            "id": "__main __gen __bricks __online __view __p4",
+            "type": "command",
+            "name": "{printer['gcode_macro _CATALOG_UI'].rows[4]}",
+            "enable": "{printer['gcode_macro _CATALOG_UI'].rows[4] != '--'}",
+            "gcode": [
+             "CATALOG_ACTION DOMAIN=bricks ACTION={'set' if printer['gcode_macro _CATALOG_UI'].kind in ('sets','botanicals') else ('color' if printer['gcode_macro _CATALOG_UI'].kind == 'colors' else ('detail' if printer['gcode_macro _CATALOG_UI'].kind == 'basket' else 'add'))} KIND={printer['gcode_macro _CATALOG_UI'].kind} TOKEN={printer['gcode_macro _CATALOG_UI'].token} SLOT=4 CONFIRM=1"
+            ],
+            "children": []
+           },
+           {
+            "id": "__main __gen __bricks __online __view __p5",
+            "type": "command",
+            "name": "{printer['gcode_macro _CATALOG_UI'].rows[5]}",
+            "enable": "{printer['gcode_macro _CATALOG_UI'].rows[5] != '--'}",
+            "gcode": [
+             "CATALOG_ACTION DOMAIN=bricks ACTION={'set' if printer['gcode_macro _CATALOG_UI'].kind in ('sets','botanicals') else ('color' if printer['gcode_macro _CATALOG_UI'].kind == 'colors' else ('detail' if printer['gcode_macro _CATALOG_UI'].kind == 'basket' else 'add'))} KIND={printer['gcode_macro _CATALOG_UI'].kind} TOKEN={printer['gcode_macro _CATALOG_UI'].token} SLOT=5 CONFIRM=1"
+            ],
+            "children": []
+           },
+           {
+            "id": "__main __gen __bricks __online __view __p6",
+            "type": "command",
+            "name": "{printer['gcode_macro _CATALOG_UI'].rows[6]}",
+            "enable": "{printer['gcode_macro _CATALOG_UI'].rows[6] != '--'}",
+            "gcode": [
+             "CATALOG_ACTION DOMAIN=bricks ACTION={'set' if printer['gcode_macro _CATALOG_UI'].kind in ('sets','botanicals') else ('color' if printer['gcode_macro _CATALOG_UI'].kind == 'colors' else ('detail' if printer['gcode_macro _CATALOG_UI'].kind == 'basket' else 'add'))} KIND={printer['gcode_macro _CATALOG_UI'].kind} TOKEN={printer['gcode_macro _CATALOG_UI'].token} SLOT=6 CONFIRM=1"
+            ],
+            "children": []
+           },
+           {
+            "id": "__main __gen __bricks __online __view __p7",
+            "type": "command",
+            "name": "{printer['gcode_macro _CATALOG_UI'].rows[7]}",
+            "enable": "{printer['gcode_macro _CATALOG_UI'].rows[7] != '--'}",
+            "gcode": [
+             "CATALOG_ACTION DOMAIN=bricks ACTION={'set' if printer['gcode_macro _CATALOG_UI'].kind in ('sets','botanicals') else ('color' if printer['gcode_macro _CATALOG_UI'].kind == 'colors' else ('detail' if printer['gcode_macro _CATALOG_UI'].kind == 'basket' else 'add'))} KIND={printer['gcode_macro _CATALOG_UI'].kind} TOKEN={printer['gcode_macro _CATALOG_UI'].token} SLOT=7 CONFIRM=1"
+            ],
+            "children": []
+           }
+          ]
+         },
+         {
+          "id": "__main __gen __bricks __online __count",
+          "type": "input",
+          "name": "Anzahl: {'%3d' % menu.input}",
+          "input": "{printer['save_variables'].variables.catalog_count|default(1)}",
+          "input_min": "1",
+          "input_max": "100",
+          "input_step": "1",
+          "gcode": [
+           "SAVE_VARIABLE VARIABLE=catalog_count VALUE={menu.input|int}"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __bricks __online __jobs",
+          "type": "list",
+          "name": "{'Teileliste: %d' % printer['gcode_macro _CATALOG_UI'].bricks_count}",
+          "children": [
+           {
+            "id": "__main __gen __bricks __online __jobs __show",
+            "type": "command",
+            "name": "Liste / Feedback",
+            "gcode": [
+             "CATALOG_ACTION DOMAIN=bricks ACTION=list"
+            ],
+            "children": []
+           },
+           {
+            "id": "__main __gen __bricks __online __jobs __remove",
+            "type": "command",
+            "name": "Letzten Eintrag weg",
+            "gcode": [
+             "CATALOG_ACTION DOMAIN=bricks ACTION=remove"
+            ],
+            "children": []
+           },
+           {
+            "id": "__main __gen __bricks __online __jobs __clear",
+            "type": "command",
+            "name": "Liste leeren > 2x",
+            "gcode": [
+             "CATALOG_ACTION DOMAIN=bricks ACTION=clear CONFIRM=1"
+            ],
+            "children": []
+           },
+           {
+            "id": "__main __gen __bricks __online __jobs __export",
+            "type": "command",
+            "name": "OBJ + BOM > 2x",
+            "gcode": [
+             "CATALOG_ACTION DOMAIN=bricks ACTION=export CONFIRM=1"
+            ],
+            "children": []
+           }
+          ]
+         },
+         {
+          "id": "__main __gen __bricks __online __help",
+          "type": "command",
+          "name": "Hinweise",
+          "gcode": [
+           "RESPOND MSG=\"Open a source view, then its page. A part click adds count/color to the durable internal list. A set needs two clicks and adds its inventory. RC repository collections are not verified kits. OBJ export needs source geometry and separate slicing. Old native catalogue and figures are inactive.\""
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __bricks __online __color",
+          "type": "input",
+          "name": "Farb-ID: {'%4d' % menu.input}",
+          "input": "{printer['save_variables'].variables.catalog_color|default(0)}",
+          "input_min": "0",
+          "input_max": "9999",
+          "input_step": "1",
+          "gcode": [
+           "SAVE_VARIABLE VARIABLE=catalog_color VALUE={menu.input|int}"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __bricks __online __detail1",
+          "type": "command",
+          "name": "{printer['gcode_macro _CATALOG_UI'].detail[:20]}",
+          "children": []
+         },
+         {
+          "id": "__main __gen __bricks __online __detail2",
+          "type": "command",
+          "name": "{printer['gcode_macro _CATALOG_UI'].detail[20:]}",
+          "children": []
+         },
+         {
+          "id": "__main __gen __bricks __online __state",
+          "type": "command",
+          "name": "{printer['gcode_macro _CATALOG_UI'].status}",
+          "children": []
+         }
+        ]
+       },
+       {
+        "id": "__main __gen __bricks __originals",
+        "type": "list",
+        "name": "Botanicals",
+        "children": [
+         {
+          "id": "__main __gen __bricks __originals __open",
+          "type": "command",
+          "name": "Alle Quell-Sets laden",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=bricks ACTION=page KIND=botanicals"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __bricks __originals __help",
+          "type": "command",
+          "name": "Originalumfang",
+          "gcode": [
+           "RESPOND MSG=\"All source Botanicals sets, including theme descendants and seed IDs that actually exist. Select the set in catalogue pages twice to add its real inventory. Parts geometry is separate from original assembly instructions. No adapted flower substitutes.\""
+          ],
+          "children": []
+         }
+        ]
+       },
+       {
+        "id": "__main __gen __bricks __sourcekits",
+        "type": "list",
+        "name": "Sets / Kits",
+        "children": [
+         {
+          "id": "__main __gen __bricks __sourcekits __open",
+          "type": "command",
+          "name": "Originalinventar laden",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=bricks ACTION=page KIND=sets"
           ],
           "children": []
          }
@@ -23557,6 +23862,239 @@
         "children": []
        }
       ]
+     },
+     {
+      "id": "__main __gen __rc",
+      "type": "list",
+      "name": "RC Modellbau",
+      "children": [
+       {
+        "id": "__main __gen __rc __parts",
+        "type": "command",
+        "name": "Teile oeffnen",
+        "gcode": [
+         "CATALOG_ACTION DOMAIN=rc ACTION=page KIND=parts"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __gen __rc __sets",
+        "type": "command",
+        "name": "Sets / Sammlungen",
+        "gcode": [
+         "CATALOG_ACTION DOMAIN=rc ACTION=page KIND=sets"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __gen __rc __colors",
+        "type": "command",
+        "name": "Farben ansehen",
+        "enable": "{False}",
+        "gcode": [
+         "CATALOG_ACTION DOMAIN=rc ACTION=page KIND=colors"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __gen __rc __refresh",
+        "type": "command",
+        "name": "Quelle laden > 2x",
+        "gcode": [
+         "CATALOG_ACTION DOMAIN=rc ACTION=refresh CONFIRM=1"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __gen __rc __view",
+        "type": "list",
+        "name": "{'%s %d/%d' % (printer['gcode_macro _CATALOG_UI'].kind, printer['gcode_macro _CATALOG_UI'].page+1, [1,(printer['gcode_macro _CATALOG_UI'].total+7)//8]|max)}",
+        "enable": "{printer['gcode_macro _CATALOG_UI'].domain == 'rc'}",
+        "children": [
+         {
+          "id": "__main __gen __rc __view __prev",
+          "type": "command",
+          "name": "< Seite",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=rc ACTION=page KIND={printer['gcode_macro _CATALOG_UI'].kind} PAGE={[0,printer['gcode_macro _CATALOG_UI'].page-1]|max}"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __rc __view __next",
+          "type": "command",
+          "name": "Seite >",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=rc ACTION=page KIND={printer['gcode_macro _CATALOG_UI'].kind} PAGE={printer['gcode_macro _CATALOG_UI'].page+1}"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __rc __view __p0",
+          "type": "command",
+          "name": "{printer['gcode_macro _CATALOG_UI'].rows[0]}",
+          "enable": "{printer['gcode_macro _CATALOG_UI'].rows[0] != '--'}",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=rc ACTION={'detail' if printer['gcode_macro _CATALOG_UI'].kind in ('sets','botanicals') else ('color' if printer['gcode_macro _CATALOG_UI'].kind == 'colors' else ('detail' if printer['gcode_macro _CATALOG_UI'].kind == 'basket' else 'add'))} KIND={printer['gcode_macro _CATALOG_UI'].kind} TOKEN={printer['gcode_macro _CATALOG_UI'].token} SLOT=0 CONFIRM=1"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __rc __view __p1",
+          "type": "command",
+          "name": "{printer['gcode_macro _CATALOG_UI'].rows[1]}",
+          "enable": "{printer['gcode_macro _CATALOG_UI'].rows[1] != '--'}",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=rc ACTION={'detail' if printer['gcode_macro _CATALOG_UI'].kind in ('sets','botanicals') else ('color' if printer['gcode_macro _CATALOG_UI'].kind == 'colors' else ('detail' if printer['gcode_macro _CATALOG_UI'].kind == 'basket' else 'add'))} KIND={printer['gcode_macro _CATALOG_UI'].kind} TOKEN={printer['gcode_macro _CATALOG_UI'].token} SLOT=1 CONFIRM=1"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __rc __view __p2",
+          "type": "command",
+          "name": "{printer['gcode_macro _CATALOG_UI'].rows[2]}",
+          "enable": "{printer['gcode_macro _CATALOG_UI'].rows[2] != '--'}",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=rc ACTION={'detail' if printer['gcode_macro _CATALOG_UI'].kind in ('sets','botanicals') else ('color' if printer['gcode_macro _CATALOG_UI'].kind == 'colors' else ('detail' if printer['gcode_macro _CATALOG_UI'].kind == 'basket' else 'add'))} KIND={printer['gcode_macro _CATALOG_UI'].kind} TOKEN={printer['gcode_macro _CATALOG_UI'].token} SLOT=2 CONFIRM=1"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __rc __view __p3",
+          "type": "command",
+          "name": "{printer['gcode_macro _CATALOG_UI'].rows[3]}",
+          "enable": "{printer['gcode_macro _CATALOG_UI'].rows[3] != '--'}",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=rc ACTION={'detail' if printer['gcode_macro _CATALOG_UI'].kind in ('sets','botanicals') else ('color' if printer['gcode_macro _CATALOG_UI'].kind == 'colors' else ('detail' if printer['gcode_macro _CATALOG_UI'].kind == 'basket' else 'add'))} KIND={printer['gcode_macro _CATALOG_UI'].kind} TOKEN={printer['gcode_macro _CATALOG_UI'].token} SLOT=3 CONFIRM=1"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __rc __view __p4",
+          "type": "command",
+          "name": "{printer['gcode_macro _CATALOG_UI'].rows[4]}",
+          "enable": "{printer['gcode_macro _CATALOG_UI'].rows[4] != '--'}",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=rc ACTION={'detail' if printer['gcode_macro _CATALOG_UI'].kind in ('sets','botanicals') else ('color' if printer['gcode_macro _CATALOG_UI'].kind == 'colors' else ('detail' if printer['gcode_macro _CATALOG_UI'].kind == 'basket' else 'add'))} KIND={printer['gcode_macro _CATALOG_UI'].kind} TOKEN={printer['gcode_macro _CATALOG_UI'].token} SLOT=4 CONFIRM=1"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __rc __view __p5",
+          "type": "command",
+          "name": "{printer['gcode_macro _CATALOG_UI'].rows[5]}",
+          "enable": "{printer['gcode_macro _CATALOG_UI'].rows[5] != '--'}",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=rc ACTION={'detail' if printer['gcode_macro _CATALOG_UI'].kind in ('sets','botanicals') else ('color' if printer['gcode_macro _CATALOG_UI'].kind == 'colors' else ('detail' if printer['gcode_macro _CATALOG_UI'].kind == 'basket' else 'add'))} KIND={printer['gcode_macro _CATALOG_UI'].kind} TOKEN={printer['gcode_macro _CATALOG_UI'].token} SLOT=5 CONFIRM=1"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __rc __view __p6",
+          "type": "command",
+          "name": "{printer['gcode_macro _CATALOG_UI'].rows[6]}",
+          "enable": "{printer['gcode_macro _CATALOG_UI'].rows[6] != '--'}",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=rc ACTION={'detail' if printer['gcode_macro _CATALOG_UI'].kind in ('sets','botanicals') else ('color' if printer['gcode_macro _CATALOG_UI'].kind == 'colors' else ('detail' if printer['gcode_macro _CATALOG_UI'].kind == 'basket' else 'add'))} KIND={printer['gcode_macro _CATALOG_UI'].kind} TOKEN={printer['gcode_macro _CATALOG_UI'].token} SLOT=6 CONFIRM=1"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __rc __view __p7",
+          "type": "command",
+          "name": "{printer['gcode_macro _CATALOG_UI'].rows[7]}",
+          "enable": "{printer['gcode_macro _CATALOG_UI'].rows[7] != '--'}",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=rc ACTION={'detail' if printer['gcode_macro _CATALOG_UI'].kind in ('sets','botanicals') else ('color' if printer['gcode_macro _CATALOG_UI'].kind == 'colors' else ('detail' if printer['gcode_macro _CATALOG_UI'].kind == 'basket' else 'add'))} KIND={printer['gcode_macro _CATALOG_UI'].kind} TOKEN={printer['gcode_macro _CATALOG_UI'].token} SLOT=7 CONFIRM=1"
+          ],
+          "children": []
+         }
+        ]
+       },
+       {
+        "id": "__main __gen __rc __count",
+        "type": "input",
+        "name": "Anzahl: {'%3d' % menu.input}",
+        "input": "{printer['save_variables'].variables.catalog_count|default(1)}",
+        "input_min": "1",
+        "input_max": "100",
+        "input_step": "1",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=catalog_count VALUE={menu.input|int}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __gen __rc __jobs",
+        "type": "list",
+        "name": "{'Teileliste: %d' % printer['gcode_macro _CATALOG_UI'].rc_count}",
+        "children": [
+         {
+          "id": "__main __gen __rc __jobs __show",
+          "type": "command",
+          "name": "Liste / Feedback",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=rc ACTION=list"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __rc __jobs __remove",
+          "type": "command",
+          "name": "Letzten Eintrag weg",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=rc ACTION=remove"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __rc __jobs __clear",
+          "type": "command",
+          "name": "Liste leeren > 2x",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=rc ACTION=clear CONFIRM=1"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __gen __rc __jobs __export",
+          "type": "command",
+          "name": "OBJ + BOM > 2x",
+          "gcode": [
+           "CATALOG_ACTION DOMAIN=rc ACTION=export CONFIRM=1"
+          ],
+          "children": []
+         }
+        ]
+       },
+       {
+        "id": "__main __gen __rc __help",
+        "type": "command",
+        "name": "Hinweise",
+        "gcode": [
+         "RESPOND MSG=\"Open a source view, then its page. A part click adds count/color to the durable internal list. A set needs two clicks and adds its inventory. RC repository collections are not verified kits. OBJ export needs source geometry and separate slicing. Old native catalogue and figures are inactive.\""
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __gen __rc __detail1",
+        "type": "command",
+        "name": "{printer['gcode_macro _CATALOG_UI'].detail[:20]}",
+        "children": []
+       },
+       {
+        "id": "__main __gen __rc __detail2",
+        "type": "command",
+        "name": "{printer['gcode_macro _CATALOG_UI'].detail[20:]}",
+        "children": []
+       },
+       {
+        "id": "__main __gen __rc __state",
+        "type": "command",
+        "name": "{printer['gcode_macro _CATALOG_UI'].status}",
+        "children": []
+       }
+      ]
      }
     ]
    },
@@ -26926,6 +27464,66 @@
        "RESPOND MSG=\"Nozzle clean at print start: {'ON (runs after the purge)' if on else 'OFF (skipped for every print)'}\""
       ],
       "children": []
+     },
+     {
+      "id": "__main __system __catalogues",
+      "type": "list",
+      "name": "Kataloge",
+      "children": [
+       {
+        "id": "__main __system __catalogues __bricks",
+        "type": "command",
+        "name": "Bricks neu laden 2x",
+        "gcode": [
+         "CATALOG_ACTION DOMAIN=bricks ACTION=refresh FORCE=1 CONFIRM=1"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __system __catalogues __rc",
+        "type": "command",
+        "name": "RC neu laden > 2x",
+        "gcode": [
+         "CATALOG_ACTION DOMAIN=rc ACTION=refresh FORCE=1 CONFIRM=1"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __system __catalogues __hours",
+        "type": "input",
+        "name": "Intervall h (0=aus)",
+        "input": "{printer['save_variables'].variables.catalog_auto_hours|default(0)}",
+        "input_min": "0",
+        "input_max": "720",
+        "input_step": "24",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=catalog_auto_hours VALUE={menu.input|int}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __system __catalogues __boot",
+        "type": "input",
+        "name": "Neustart: {'AN' if menu.input else 'AUS'}",
+        "input": "{printer['save_variables'].variables.catalog_auto_boot|default(0)}",
+        "input_min": "0",
+        "input_max": "1",
+        "input_step": "1",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=catalog_auto_boot VALUE={menu.input|int}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __system __catalogues __unlock",
+        "type": "command",
+        "name": "Anfrage entsperren",
+        "gcode": [
+         "CATALOG_UNLOCK"
+        ],
+        "children": []
+       }
+      ]
      }
     ]
    },

@@ -22,3 +22,11 @@ uploads_ref/
 # this repo - the rule is that every release ZIP stays in the repo (never
 # deleted) and is downloadable via a GitHub link. They are NOT gitignored.
 tools/.audio_cache/
+
+# Local catalogue data and secrets (never ship/cache in Git)
+.cache/
+.local/
+.config/r2-catalog/
+.env
+.env.*
+*catalog-secrets*.json

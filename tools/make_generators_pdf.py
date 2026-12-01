@@ -225,17 +225,16 @@ GEN = [
   'Farben heißt mehr Wechsel und damit mehr Zeit und Abfall.',
   'Erst eine kleine Größe generieren und drucken - die Farbtrennung sieht man '
   'erst im Ergebnis richtig.'),
- ('__bricks', 'Bricks (Klemmbausteine)', 'Tools &gt; Bricks',
-  'Konstruiert Klemmbausteine und Baugruppen in echten Rastermaßen: Steine '
-  '(9,6 mm), Platten (3,2 mm), Fliesen, Schrägen, Bögen, Technik-Löcher, Runde '
-  'Teile. Ausgabe nach <b>gcodes/Bricks/</b>, dazu Figuren und Kits.',
-  'Teile in den Kategorien wählen (jede Wahl legt ein Teil in den Baukasten), '
-  'Menge/Skalierung setzen, Create. Fertige Sätze liegen unter Kit.',
-  'Toleranzen sind drucker- und materialabhängig: zu stramm = nicht steckbar, '
-  'zu locker = hält nicht. Die Rastermaße sind korrekt, die Passung muss man '
-  'einmal je Material einstellen.',
-  'Ein Probedruck mit 3 Steinen und 1 Platte klärt die Passung schneller als '
-  'jede Rechnung.'),
+ ('__bricks', 'Bricks-Quellkatalog', 'Tools &gt; Bricks &gt; Katalog / Botanicals',
+  'Originale Teile-/Farb-/Setmetadaten von Rebrickable, Geometrie separat rekursiv aus LDraw. OBJ je Teil/Farbe und Mengenmanifest in Vnn_BricksCatalog.',
+  'Quelle laden, Ansicht oeffnen, Seiten durchblaettern, Teile/Setinventar zur internen Liste hinzufuegen. OBJ + BOM zweimal bestaetigen: globale Generatorqueue.',
+  'Modelle sind kein G-Code. Fehlende/mehrdeutige Geometrie blockiert, Montage/Support/Layout/Clutch nicht automatisch bewiesen. Alte native Figuren/Katalogzweige sind inaktiv.',
+  'Private Keyeinrichtung im Terminal; Auto-Refresh standardmaessig AUS. Erhaltene BrickKit-Konvertierung aus G-Code ist kein Originalset.'),
+ ('__rc', 'RC Modellbau', 'Tools &gt; RC Modellbau',
+  'GitHub-Quellenkatalog fuer Modellbau-Assets, separater Teilekorb, OBJ + BOM nach RCModels/Vnn_RCModels.',
+  'Quelle laden, Teileansicht, Seiten und Anzahl waehlen. Export zweimal bestaetigen, dieselbe globale Idle/RAM/Cancel-Queue.',
+  'Repository-Sammlungen sind keine verifizierten Kits. STEP/3MF/BOM benoetigen weitere Adapter; OBJ/STL-Eingabe wird als OBJ ausgegeben, kein Auto-Druck.',
+  'Quelllizenz/Einheiten/Orientierung und Montage vor eigenem Slicing pruefen.'),
  ('__labels', 'Labels', 'Tools &gt; Labels',
   'Textschilder bis 5 Zeilen mit einstellbarer Position, Zeichenabstand, '
   'Schriftart und Größe. Der Text kann erhaben oder flächenbündig eingelassen '

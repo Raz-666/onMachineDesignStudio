@@ -1,3 +1,21 @@
+## Nutzerumfang 26.40: neue Kataloge OHNE Backlog-Reset
+
+Neue Anhänge erweitern den Auftrag, sie ersetzen keine alten Aufgaben.
+REGISTER-81, A38-01..24 samt Analyse-Quellenindex und C39-01..13/B39-ALL bleiben
+verbindlich. Insbesondere echte steuerbare Kalibrierungs-SD-Jobs/Mesh/Brim sind
+weiter Offline-Umbauarbeit, nicht auf Feldabnahme verschoben.
+
+.40 integriert die gelieferten Rebrickable/LDraw- und RC-Quellenadapter,
+SQLite-/Seitenkatalog, getrennte persistente Teilelisten, Originalmesh-OBJ/BOM-
+Export und die bestehende globale Generatorqueue. Aktiver alter nativer
+Bricks-Katalog/Figurenzweig deaktiviert, alte Daten/Consolefunktionen erhalten.
+Quell-Setinventar ist NICHT Originalmontage oder druckfertiges Komplettkit;
+RC-Quellenkollektionen noch ohne verifizierte Kit-BOM. Keine Vollerledigung.
+
+Verbindlicher Vertrag: `docs-notes/GENERATOR-GRUNDREGELN.md`.
+Umfang, Einrichtung, Bedienung, Limits und Reste: `docs-notes/KATALOGE-26.40.md`.
+Zusätzlich A38-06-Teilbug repariert: globales STOP/SKIP auch im Busy-Yield-Warten.
+
 # AGENTS.md — Einstieg für Coding-Agenten (Codex, Claude, …)
 
 Dieses Repo ist das **R2-D2 Ender-3 Klipper-Makrosystem** des Nutzers

@@ -1,0 +1,33 @@
+/tmp/macro40-first.log
+FAIL  R67 all 5178 menu templates render with mock printer (names+enable+gcode)
+      -> ["menus/lcd_menues.cfg [menu __main __gen __bricks __online __view] name (input=0): '__main__.M object' has no attribute 'gcode_macro _CATALOG_UI'", "menus/lcd_menues.cfg [menu __main __gen __bricks __online __view] enab
+FAIL  R75 watcher: _prime_nonces adopts the current counters (no re-fire)
+      ->
+FAIL  R86-R224 watcher: NONCE_KEYS has 56 channels (.34 +Botanicals/Blocks) incl. litho/seal/frame/twist + the three fix channels (.108) + the two optimized-file channels (.128) + the SD-browser image channel (.130) + the STL export channel (.136m) + the shape generator channel (.136n) + the queue-clear channel (.136u) + the mirror channel (.136v) + the toolchain channel (R259) + the stencil channel (R267) + the doctor channel (R252 gap) + the mold channel (R270) + the blank mold channel (R273)
+      -> ('catalog_nonce', 'botanicals_nonce', 'blocks_nonce', 'preview_nonce', 'range_nonce', 'label_gen_nonce', 'reso_nonce', 'bridge_nonce', 'plot_text_nonce', 'plot_status_nonce', 'host_nonce', 'label_fit_nonce', 'retract_fix
+FAIL  R106 COMPAT SWEEP: 1842 menu exprs + 363 macro bodies render on reference AND minimal (1 Z, no mesh/shaper/objects/probe/TMC/outputs) printer
+      -> [('menu __main __gen __bricks __online __v', "printer['gcode_macro _CATALOG_UI'].domain == 'bric", 'reference'), ('menu __main __gen __bricks __online __v', "printer['gcode_macro _CATALOG_UI'].domain == 'bric", 'minimal'
+FAIL  R135 menu inventory: NOTHING lost - every vanished path is a documented merge/rename, every new one planned (golden = pre-.104, 1657 paths)
+      -> gone=['__main __gen __frame __set __fpre', '__main __gen __frame __set __fpre __del', '__main __gen __frame __set __fpre __del __d1', '__main __gen __frame __set __fpre __del __d2', '__main __gen __frame __set __fpre __d
+
+/tmp/verify40-r197_gen_sweep.log
+FAIL  T-live-eval R213: ZERO raw labels - every dynamic menu name renders (the .136k field report: kryptische Bezeichnungen in submenus)  [(None, "{'%s %d/%d' % (printer['gcode_macro _CATALOG_UI'].kind, printer['gcode_macro _CATALOG_UI'].page+1, [1,(printer['gcode_macro _CATALOG_UI'].total+7)//8]|max)}"), (None, "{'%
+PASS  T-live-eval: enable conditions match the LCD truth (404 - full coverage, 0 strict mismatches)
+FAIL  T7 update-only: refreshes an EXISTING install (component AND page restored)   bash /tmp/r203_6f5dasjz/home/printer_data/config/klipper-e3-r2d2/web/install_web.sh --uninstall
+==============================================================
+
+/tmp/macro40-final.log
+FAIL  R57 --once: processes + summary + exit 0
+      -> R2 post-processor one-shot: /tmp/r57_8p7th728
+FAIL  R57 --once idempotent: already tagged count
+      -> [lock] a live watcher (PID 116945) already watches the folder - one-shot run skipped
+FAIL  R135 menu inventory: NOTHING lost - every vanished path is a documented merge/rename, every new one planned (golden = pre-.104, 1657 paths)
+      -> gone=['__main __gen __frame __set __fpre', '__main __gen __frame __set __fpre __del', '__main __gen __frame __set __fpre __del __d1', '__main __gen __frame __set __fpre __del __d2', '__main __gen __frame __set __fpre __d
+
+/tmp/gen40-end.log
+FAIL  T6b daemon A starts (watching)
+FAIL  T6b --once beside the daemon: skipped, exit 0, daemon ALIVE   send failed: URLError(ConnectionRefusedError(111, 'Connection refused'))
+FAIL  T6b --once beside the daemon: skipped, exit 0, daemon ALIVE   send failed: URLError(ConnectionRefusedError(111, 'Connection refused'))
+[i] initial scan done: 0 gcode file(s) found, 0 processed, 0 already tagged, 0 errors
+FAIL  T6b startup scan: B takes over A (A dead, B alive)  took=False A=-15 B=None
+PASS  T6c flock released on death (next --once runs, not skipped)

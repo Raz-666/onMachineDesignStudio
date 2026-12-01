@@ -636,6 +636,15 @@ else
     echo "        sudo systemctl restart moonraker"
 fi
 
+# .40 optional source key wizard; never prompt during unattended/check runs.
+if [ -f "${DIR}/tools/r2_catalog_cli.py" ]; then
+    if [ "${CHECK_ONLY:-0}" -eq 1 ] || [ ! -t 0 ] || [ ! -t 1 ]; then
+        python3 "${DIR}/tools/r2_catalog_cli.py" setup --check || echo "[!] catalogue setup check failed"
+    else
+        python3 "${DIR}/tools/r2_catalog_cli.py" setup || echo "[!] catalogue setup skipped/failed; old local data retained"
+    fi
+fi
+
 # --- 7) hint: the environment wizard --------------------------------------------------
 if [ -f "${DIR}/setup.sh" ]; then
     echo "[i] environment wizard available (zram vs SD-swap, optional services like"

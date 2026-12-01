@@ -3,7 +3,7 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-26.39 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-26.40 (R285). Auto-checked against reality by
 `tools/r165_doc_check.py`; the version line here is not typed by hand —
 see "The version rule" below.*
 
@@ -365,3 +365,19 @@ user requirements. Direct calibration print streaming, true in-print cancel/
 babystep/fan, all-tool first layers and a real guided belt-tension workflow
 remain OFFLINE work, not merely hardware acceptance. Legacy native Botanicals
 remain blocked as replicas; user now requests ALL originals, not only 25 drafts.
+
+
+### 26.40 source catalogues / shared generator contract
+
+`r2_catalog.py`: SQLite catalogue/cache/private configuration boundary, color-aware
+persistent domain lists, immutable job snapshots and versioned OBJ/BOM publication.
+`lego_rebrickable_ldraw_catalog.py`: full parts/colors/sets pagination, Botanical
+subthemes, original inventories, recursive LDraw surfaces (not substitute CAD).
+`rc_modellbau_catalog_builder.py`: six supplied GitHub sources, actual branch,
+complete tree fallback, immutable assets/license metadata, OBJ and STL-input->OBJ.
+`r2_catalog_service.py`: bounded LCD pages, tokens, shared global queue and opt-in
+refresh scheduling. `r2_catalog_cli.py`: private optional setup and data admin.
+`test_release40_catalogues.py`: offline paging/rollback/list/mesh/queue/security
+contracts plus old A38-06 busy-yield cancellation regression.
+Not yet complete: original assemblies/physical fit, automatic slicing/layout,
+RC kit BOMs, standalone minifigure inventories and all older C39/A38 tasks.

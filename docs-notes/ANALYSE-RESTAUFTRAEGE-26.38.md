@@ -103,3 +103,15 @@ R225 verlangte eine Signatur als letzte Zeile, obwohl .31 danach bewusst nur
 `M107`/`PRINT_END` erhält. Der Test fordert nun exakt diese Folge und lehnt
 zusätzliche nachgeschaltete Bewegung als Mutation ab. Alte fehlgeschlagene
 Läufe sind erhalten, keine Fehler nachträglich verschwiegen.
+
+
+### 26.40: Fortschritt ohne Verlust alter Restaufträge
+
+Neue Kataloganhänge ergänzen, ersetzen aber keinen alten Auftrag. Verbindliche
+Umfangs-/Restmatrix: `KATALOGE-26.40.md`, gemeinsame Regeln:
+`GENERATOR-GRUNDREGELN.md`. A38-02/B39-ALL erhalten echte paginierte
+Originalinventar-/LDraw-Beschaffung, aber NICHT automatisch Originalmontage,
+alle geometrischen Varianten oder druckfertige Kits. A38-06-Teilpfad tatsächlich
+repariert: STOP/SKIP auch im Busy-Yield-Warten; gezielte alte Verhaltensmutation
+wird durch den Abbruch-Gegenbeweis zurückgewiesen. Restliche Queuefamilien und
+C39-09..12 bleiben Offline-Umsetzung, nicht durch diesen Zusatz abgehakt.
