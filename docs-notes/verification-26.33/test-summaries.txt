@@ -1,0 +1,81 @@
+## tests
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.607s
+
+OK
+
+## audit
+[PASS] 1 r2_audio_play.sh existiert (tools/r2_audio_play.sh)
+[PASS] 2 Expressive 16-bit PCM
+[PASS] 3 M300 host-path -> R2_AUDIO_PLAY (RUN_SHELL_COMMAND CMD=R2_AUDIO_PLAY)
+[PASS] 3 kein reiner RESPOND-Announce-Pfad mehr (RESPOND-only entfernt)
+[PASS] 4 M300 beep-Pfad (SET_PIN pwm_cycle_time) intact (MCU-Piezo unverändert)
+[PASS] 5 SET_AUDIO_SOURCE-Makro (beep|klinke|hdmi)
+[PASS] 6 R2_AUDIO_PLAY als gcode_shell_command registriert (r2_setup_lib.sh)
+[PASS] 7 _SOUND_LIB tunes erhalten (gleiche Töne) (r2_start/confirm/alarm/done)
+[PASS] 8 Fallback ohne shell-command-extension (Responsive Fallback-Announce)
+[PASS] 9 alle generierten command:-Werte sind Shell-Strings (kein Python-Expr) (2 command-Wert(e) geprueft)
+
+==== 10 passed, 0 failed ====
+
+## release30
+test_audio_import_does_not_undo_lcd_choice (__main__.ReleaseRegressions.test_audio_import_does_not_undo_lcd_choice) ... ok
+test_audio_wave_and_explicit_device (__main__.ReleaseRegressions.test_audio_wave_and_explicit_device) ... ok
+test_audio_wizard_eof_and_check_mode_do_not_write (__main__.ReleaseRegressions.test_audio_wizard_eof_and_check_mode_do_not_write) ... ok
+test_range_fields_render_as_numeric_and_clamp (__main__.ReleaseRegressions.test_range_fields_render_as_numeric_and_clamp) ... ok
+test_websocket_protocol_and_http_fallback (__main__.ReleaseRegressions.test_websocket_protocol_and_http_fallback) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.329s
+
+OK
+
+## release31
+test_hard_zero_is_active_and_scale_cannot_glitch_it (__main__.Release31Regressions.test_hard_zero_is_active_and_scale_cannot_glitch_it) ... ok
+test_metadata_error_blocks_ready (__main__.Release31Regressions.test_metadata_error_blocks_ready) ... ok
+test_model_exports_are_data_not_print_jobs (__main__.Release31Regressions.test_model_exports_are_data_not_print_jobs) ... ok
+test_pdf_index_has_every_macro (__main__.Release31Regressions.test_pdf_index_has_every_macro) ... ok
+test_preview_zero_is_not_default_queue (__main__.Release31Regressions.test_preview_zero_is_not_default_queue) ... ok
+test_range_metadata_is_immediately_idempotent_and_print_end_last (__main__.Release31Regressions.test_range_metadata_is_immediately_idempotent_and_print_end_last) ... /home/user/onMachineDesignStudio/tools/gcode_meta.py:261: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp6tsempdn/V01_SRC.gcode' mode='r' encoding='utf-8'>
+  txt = open(src, 'r', errors='replace').read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[meta] V02_SRC_L2-4.gcode: thumbnail + time + filament added
+ok
+test_retired_fan_rows_have_boolean_enable_values (__main__.Release31Regressions.test_retired_fan_rows_have_boolean_enable_values) ... ok
+test_stencil_all_plates_finalized_before_ready (__main__.Release31Regressions.test_stencil_all_plates_finalized_before_ready) ... ok
+test_toolchain_metadata_precedes_ready_and_selection (__main__.Release31Regressions.test_toolchain_metadata_precedes_ready_and_selection) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 2.594s
+
+OK
+
+## doc
+==== R165 DOC CHECK: 49 macro tokens, 182 lcd paths, 261 menu parents, 10 ch.18 samples ====
+==== R165 DOC CHECK: clean - documentation matches reality ====
+
+## macro
+PASS  R266.2 toolchain: TEXTURE_PATTERNS congruent with the engine (the R265/R265.3 twelve had never been added there - latent inconsistency, fixed with the organics)
+PASS  R266.2 presets: 9 organic looks in the library - Alter Stamm carries a DEEP depth (2.8mm, R266), Orangenhaut a deliberately fine one (0.18mm)
+PASS  R266.2 seam law: the R175 seam sampler covers all 113 (the organics + the R286 SEAM/TEXTURE family close at the wrap too)
+PASS  R266.3 registration: the six decor patterns are in the engine, _TX_PATTERN and the toolchain (no silent half-registration)
+PASS  R266.3 stagger seam law: HEARTS/GOLF/CROCHET close the wrap in EVERY snapped k/n shape (the stagger phase jumps at the t-wrap when the content reaches the row boundary - measured, not assumed)
+PASS  R266.3 presets: 6 decor looks in the library (Herzen, Golfball, Basketball, Raufaser, Dachziegel, Haekelwerk)
+PASS  R266.3 LCD pages: 113 patterns need 15 pages (8 slots each - the dynamic cap from R266.2 carries the growth)
+PASS  R267 stencil engine: make_stencil lives in the postproc core with the bridge law and the honest band reduction
+PASS  R267 stencil macros: STENCIL_INFO + STENCIL_CREATE with the arm/confirm pattern, reusing the litho image slots
+PASS  R267 stencil watcher: stencil_nonce is primed at boot (no old-job replay) and spawns a threaded job like the lithophane
+PASS  R267 stencil menu: Settings (bands 2-4, edge, thickness, negative) + 10 image slots paging the litho browser
+PASS  R287/26.29 SET_LAYER_RANGE CONFIRM=1: 1st press arms with PRESS AGAIN, no nonce bump
+PASS  R287/26.29 SET_LAYER_RANGE CONFIRM=1: 2nd press creates excerpt + disarms
+PASS  R287/26.29 SET_FAN_HARD: forces fan % via SET_FAN_LIVE ON=1 and ON=0 releases
+PASS  R287/26.29 calibration + nozzle_clean_on + label_flip removal + overhang_scan + hw_survey
+
+2078/2078 passed
+[R185] workspace hygiene: 12 generated test artifact(s) swept from the repo root
+
+## golden
+[meta] V12_vasem83_L2-3.gcode: thumbnail + time + filament added
+[meta] V13_vasem83_L2-30.gcode: thumbnail + time + filament added
+R81 golden check: 23/23 cases byte-identical to the frozen reference

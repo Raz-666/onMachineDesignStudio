@@ -1,3 +1,38 @@
+## Sicherungsstand R2-2026-11-26.35 — 2026-11-30
+
+Echte native Botanicals-STL-Kits/Platten für 25 Pflanzen × drei Haltungen,
+bemaßte Montage-PDF/SVG; Originalkatalog bleibt separat erhalten. Keine exakten
+Clip-/Kugelgelenknachbauten, keine erzeugten Finnenstützen, kein direkter Druck.
+Bricks/Kit-Röhrenpfade und erste Kit-Lage korrigiert; physischer Fit bleibt offen.
+Register #36: 226 Presets / 113 Muster (zwei je Muster). #75: Ein-Paket-Strategie
+entschieden. #74: aktueller begrenzter Klipper-Quellenabgleich belegt. Optionaler
+Space-Intro-Opt-in bleibt default OFF; neue Hörprobe und Regression vorhanden.
+Workspace-Rücksetzung sicher geborgen; ZIP/Commit/PR-Merge siehe
+`docs-notes/RELEASE-26.35-VERIFICATION.md`. **Kein Gesamtabschluss:** ursprüngliche
+O-Aufträge (u.a. Dateinamenschema #20 und Gesamttesthygiene #67) bleiben offen.
+
+---
+
+## Sicherungsstand R2-2026-11-26.34 — 2026-11-30
+
+Neue Benutzeraufträge: eigene Host-Roboterstimme (21 Namen/33 Varianten),
+seltenes opt-in Idle-Repertoire, strikte Host/Beeper-Trennung; Botanicals als
+Bricks-Unterkategorie und gemeinsame Bricks/Kit-Passungsdaten; Blocks-STL-Export.
+**Botanicals bleibt Plan-JSON/PDF: echte organische Meshes fehlen im Anhang.**
+Keine vollständige Offline- oder Hardware-Endfreigabe. Nachweis und offene
+Integrationsgrenzen: `docs-notes/RELEASE-26.34-VERIFICATION.md`.
+
+---
+
+## Audio-Sicherungsstand R2-2026-11-26.33 — 2026-11-30
+
+Pi-bestätigte Audiofehler jetzt im Paket behoben; neue eigene 16-Bit-Stimme
+mit Hörprobe (Hörabnahme der neuen Stimme noch offen). Keine vollständige
+Projekt-Endfreigabe. Nachweise: `docs-notes/RELEASE-26.33-VERIFICATION.md`.
+81-Punkte-Restumfang bleibt offen, ältere Statusabschnitte folgen historisch.
+
+---
+
 ## Synchronisierter Sicherungsstand R2-2026-11-26.32 — 2026-11-30
 
 26.31 bleibt erhalten. 26.32 führt die zwischenzeitlichen GitHub-CI-Änderungen

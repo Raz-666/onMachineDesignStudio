@@ -1,3 +1,23 @@
+## Sicherungsstand R2-2026-11-26.34 — 2026-11-30
+
+Neue Benutzeraufträge: eigene Host-Roboterstimme (21 Namen/33 Varianten),
+seltenes opt-in Idle-Repertoire, strikte Host/Beeper-Trennung; Botanicals als
+Bricks-Unterkategorie und gemeinsame Bricks/Kit-Passungsdaten; Blocks-STL-Export.
+**Botanicals bleibt Plan-JSON/PDF: echte organische Meshes fehlen im Anhang.**
+Keine vollständige Offline- oder Hardware-Endfreigabe. Nachweis und offene
+Integrationsgrenzen: `docs-notes/RELEASE-26.34-VERIFICATION.md`.
+
+---
+
+## Audio-Sicherungsstand R2-2026-11-26.33 — 2026-11-30
+
+Pi-bestätigte Audiofehler jetzt im Paket behoben; neue eigene 16-Bit-Stimme
+mit Hörprobe (Hörabnahme der neuen Stimme noch offen). Keine vollständige
+Projekt-Endfreigabe. Nachweise: `docs-notes/RELEASE-26.33-VERIFICATION.md`.
+81-Punkte-Restumfang bleibt offen, ältere Statusabschnitte folgen historisch.
+
+---
+
 ## Synchronisierter Sicherungsstand R2-2026-11-26.32 — 2026-11-30
 
 26.31 bleibt erhalten. 26.32 führt die zwischenzeitlichen GitHub-CI-Änderungen

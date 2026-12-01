@@ -1,0 +1,142 @@
+{
+  "count": 34,
+  "unchanged": true,
+  "archives": [
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.1.zip",
+      "git_blob": "106813a0d1c7dc5f38b9925c0e856b27fb88b645"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.10.zip",
+      "git_blob": "15a7b77b6c363c6b9c83d21abea5bcf389916df4"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.11.zip",
+      "git_blob": "91915e3e3577fa3acffdbe0c82f9843df0d03f21"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.12.zip",
+      "git_blob": "4e83391d1d8312029583dad2d6ea4639e99e0659"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.13.zip",
+      "git_blob": "2b17899aad75f79d0380b7e8c3481b70fd84d322"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.14.zip",
+      "git_blob": "043e5b42a39bc40712abff2786500e575e6b5948"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.15.zip",
+      "git_blob": "d8baeee2881be699541688e02734d604d7e63daa"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.16.zip",
+      "git_blob": "43b0668112e8d886ed6684d0b372f05f40d4f43d"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.17.zip",
+      "git_blob": "2137cee76c35d13985c6482d00983c7f54e768c4"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.18.zip",
+      "git_blob": "e2ea999d956d60468298bf1bb3dd995e5606a8da"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.19.zip",
+      "git_blob": "5fe004f4318512c43e4bd2cc0a7611632bf5654c"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.2.zip",
+      "git_blob": "adae4d52ac4cf077dd8ad611b9fe3bd43f73ce55"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.20.zip",
+      "git_blob": "37cfbb92ed2b7d1d1995d475ea2c86d057503ded"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.21.zip",
+      "git_blob": "46a297d896ed95fecc5e96c7a90a9fbacea84d36"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.22.zip",
+      "git_blob": "1fcf0057dd7f060bae23e04827fc91f15d38830f"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.23.zip",
+      "git_blob": "4d18377d3951be6c9b502cc07436dd2827b78157"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.24.zip",
+      "git_blob": "0153860a8692f8ac723ab99a425e9a7fae7ba4c6"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.25.zip",
+      "git_blob": "765781508f08dbc428f2cef3b5a1418418d27044"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.26.zip",
+      "git_blob": "d361a1a5dd265da5de5b891ea73e249812423c41"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.27.zip",
+      "git_blob": "dffc2b36307f8354d987d4153f66a351a44cf199"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.28.zip",
+      "git_blob": "43aa3d8008cb7ebfd7a96e6550151657828bff9d"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.29.zip",
+      "git_blob": "9583d986b14eebe5114e6335376df66ffad140d0"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.3.zip",
+      "git_blob": "b392efd51faaac94e9ff04c884ade0f9de7903d0"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.30.zip",
+      "git_blob": "b35c2b1f67215e7ec31651cac72a301329ccce2b"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.31.zip",
+      "git_blob": "60921ee93bb973724abe0dba223019f7a712f286"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.32.zip",
+      "git_blob": "5b43dd69c7d9092871e8eb51e9472dba3a168ed1"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.33.zip",
+      "git_blob": "637ca9aec12f393fba64cf8e0aa3fd233ceefd7c"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.34.zip",
+      "git_blob": "597a891fcc53dee6abaa6846ad6ab74789428b40"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.4.zip",
+      "git_blob": "f3dc84a6422e218282e1dc89c1c90a1b21789993"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.5.zip",
+      "git_blob": "bc50e4e6ac633f6f909fe52ca2754f71ad53eef7"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.6.zip",
+      "git_blob": "682e3c6a0d40b7c5ee0cf8470832471d4f959f72"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.7.zip",
+      "git_blob": "335fe2a2b26ab2297148818752f45c15f347cc13"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.8.zip",
+      "git_blob": "1e7645b460ede6d3e864dd6b972d01df1a046010"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.9.zip",
+      "git_blob": "6be3cc7db2b2b6ff098451b9b01df39758cc6fbd"
+    }
+  ]
+}

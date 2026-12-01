@@ -21,6 +21,7 @@ sys.path.insert(0, HERE)
 from PIL import Image as PILImage, ImageDraw  # noqa: E402
 from reportlab.lib.units import mm  # noqa: E402
 
+from r2_brick_fit import brick_fit
 import r2_postproc as pp  # noqa: E402
 from r2_pdf_kit import (  # noqa: E402
     Doc, H1, H2, P, B, NUM, FORMULA, TBL, BOX, IMG, CAP, SP, PageBreak, font,
@@ -276,24 +277,24 @@ def _fig_bricks_anatomy(prs_mix, out_png):
                 dr.line((to_px(x0, y0), to_px(x1, y1)), fill='#e06d00', width=2)
 
     dr.text((38, 570),
-            'Blau = Layer 3 (Außenwand 1,5 mm + Röhren Ø 6,31 mm) · Orange = Hohlnoppen Ø 4,80 mm',
+            'Blau = Layer 3 (Profilwand 1,2 mm + Röhren Ø 6,31 mm) · Orange = Hohlnoppen Soll Ø 4,746 mm @ D0,6',
             fill='#334155', font=f_sm)
 
     # Rechtes Panel: Maßstäbliche Klemmgeometrie (2×2-Raster von unten + Aufriss)
     dr.rounded_rectangle((810, 18, 1500, 602), radius=10,
                          fill='#f8fafd', outline='#bfd0e6', width=2)
     dr.text((828, 28),
-            'B. Warum 8,00 - 0,20 mm & Ø 6,31 mm exakt klemmen',
+            'B. Botanicals-Passungsansatz (physisch ungeprueft)',
             fill='#1c4e8c', font=f_title)
     dr.text((828, 52),
-            'Maßstäbliche 2×2-Klemmzelle (1 mm = 22 px): Röhre tangiert alle 4 Noppen!',
+            'Maßstäbliche 2×2-Klemmzelle (1 mm = 22 px): keine nachgewiesene Klemmkraft!',
             fill='#475569', font=f_sm)
 
     # Zeichne 2×2-Stein (15,8 × 15,8 mm) bei 22 px/mm
     s_mm = 22.0
     cx, cy = 1155, 252
-    bw_px = int(round(15.8 * s_mm / 2.0))
-    in_px = int(round((15.8 - 3.0) * s_mm / 2.0))  # 1.5 mm Wand
+    bw_px = int(round((16.0 - brick_fit()["body_play"]) * s_mm / 2.0))
+    in_px = int(round((16.0 - brick_fit()["body_play"] - 2*brick_fit()["wall"]) * s_mm / 2.0))  # 1.5 mm Wand
     # Gestrichelte 16,0-mm-Systemrastergrenze
     grid_px = int(round(16.0 * s_mm / 2.0))
     dr.rectangle((cx - grid_px, cy - grid_px, cx + grid_px, cy + grid_px),
@@ -309,8 +310,8 @@ def _fig_bricks_anatomy(prs_mix, out_png):
         for sy_mm in (-4.0, 4.0):
             px = int(round(cx + sx_mm * s_mm))
             py = int(round(cy + sy_mm * s_mm))
-            r_out = int(round(2.4 * s_mm))
-            r_in = int(round(1.2 * s_mm))
+            r_out = int(round((brick_fit()["stud_d"]/2) * s_mm))
+            r_in = int(round((brick_fit()["stud_d"]/2 - .648) * s_mm))
             dr.ellipse((px - r_out, py - r_out, px + r_out, py + r_out),
                        fill='#fed7aa', outline='#c2410c', width=3)
             dr.ellipse((px - r_in, py - r_in, px + r_in, py + r_in),
@@ -324,12 +325,12 @@ def _fig_bricks_anatomy(prs_mix, out_png):
     dr.ellipse((cx - rt_in, cy - rt_in, cx + rt_in, cy + rt_in),
                outline='#0f766e', width=2)
 
-    dr.text((836, 444), 'Geometrischer Klemmnachweis (exakt im Code hinterlegt):',
+    dr.text((836, 444), 'Passungsdaten (kein physischer Klemmnachweis):',
             fill='#163c6e', font=f_sub)
     bullets = [
-        '• Außenmaß = n · 8,00 - 0,20 mm  ->  0,10 mm Spalt je Seite (Steine stoßen nie!)',
+        '• Außenmaß = n · 8,00 - 0,108 mm bei Düse 0,6 mm (neues Profil)',
         '• Noppen-Diagonale: d_diag = sqrt(2) · 8,00 = 11,314 mm',
-        '• Freier Inkreis zwischen 4 Noppen: 11,314 - 4,80 = 6,514 mm',
+        '• Freier Inkreis: 11,314 - 4,746 = 6,568 mm, Passungsprobe erforderlich',
         '• Klemmröhre Ø_OD = 6,31 mm (= 1 Spur der 0,6-mm-Düse, Wand 0,657 mm)',
         '• R216-Skalierregel: 200 % -> +1 Wandlinie (3 Loops), 300 % -> +2 (4 Loops)',
     ]
@@ -507,8 +508,8 @@ def build_pdf(out_pdf):
             [
                 ['Menüpfad am Display', 'Tools > Bricks  (221 Menü-Sektionen inkl. Katalog, BrickKit & Figures)'],
                 ['G-Code-Makros / Engine', 'BRICK_ADD · BRICK_CREATE · GEN_BRICKS · GEN_BRICKKIT -> make_bricks()'],
-                ['Systemraster & Klemmluft', 'Pitch P = 8,00 mm · Außenmaß n · 8,00 - 0,20 mm (0,10 mm Spalt je Seite)'],
-                ['Höhen & Hohlnoppen', 'Stein 9,60 mm (= 3 Platten) · Platte/Fliese 3,20 mm · Noppe Ø 4,80 × 1,80 mm'],
+                ['Systemraster & Klemmluft', 'Pitch 8 mm; Außenmaß n*8 - clamp(Duese*0.18,0.06,0.14) mm'],
+                ['Höhen & Hohlnoppen', 'Stein 9,60 mm (= 3 Platten) · Platte/Fliese 3,20 mm · Noppe nominal Ø4,8 × 1,7 mm; OD minus Spiel/2, Höhe gerastert'],
                 ['Unterseiten-Klemmröhre', 'Ø_OD = 6,31 mm (Wand 0,657 mm) -> Tangentialklemmsitz zwischen 4 Noppen'],
                 ['Bauteil-Katalog', '%d Codes in 8 Familien: B, P, T, J/R/RP/RT/C, S, I, A, H (Technic Ø 4,9 mm)' % len(pp.BRICK_CATALOG)],
                 ['Farbmodi & Objekt-Schutz', 'BY_LAYER (1 Platte je Farbe, 0× M600!) · BY_OBJECT (1 Platte + M600) · EXCLUDE_OBJECT'],
@@ -527,7 +528,7 @@ def build_pdf(out_pdf):
                 'ist die Unterseitenröhre um 0,3 mm zu dünn, fällt der Stein von den Noppen ab. '
                 'Der Generator hinterlegt deshalb die klassische Noppen-und-Röhren-Passung '
                 'analytisch im Code — neutral benannt, glatte Noppen ohne Markenlogos, aber '
-                'bei Scale = 100 % mechanisch voll steckkompatibel.',
+                'bei Scale = 100 % am 8-mm-System orientiert, physisch jedoch nicht abgenommen.',
                 'Alle drei Werkzeuge dieser Familie — der 76-teilige Einzelstein-Katalog, der '
                 'Voxel-Bausatzkonverter BrickKit und der Figuren-Generator — zentrieren jede '
                 'Platte automatisch auf dem Druckbett und kapseln jedes einzelne Teil in ein '
@@ -540,15 +541,15 @@ def build_pdf(out_pdf):
         # ---- Kapitel 1 ------------------------------------------------------
         st += H1('Klemmmechanik, Systemmaße & 76er-Teilekatalog', '1')
         st += P(
-            'Damit ein gedruckter Baustein auf Anhieb klemmt (<i>Clutch Power</i>), ohne dass '
+            'Der Passungsansatz soll Klemmkraft ermöglichen, beweist diese aber nicht (<i>Clutch Power</i>), ohne dass '
             'benachbarte Steine auf einer Grundplatte klemmen oder sich nach außen wölben, '
             'müssen Außenkante, Noppenraster und Unterseitenröhre drei gekoppelte Gleichungen '
             'erfüllen:'
         )
         st += FORMULA(
-            'Außenmaß (w × l):   B_w = w · 8,00 - 0,20 mm,    B_l = l · 8,00 - 0,20 mm<br/>'
-            'Systemhöhen:        H_brick = 9,60 mm = 3 · H_plate (3,20 mm),   H_stud = 1,80 mm<br/>'
-            'Noppen-Inkreis:     D_in = sqrt(2) · 8,00 - D_stud = 11,314 - 4,80 = 6,514 mm<br/>'
+            'Außenmaß (w × l):   B_w = w * 8 - Spiel, B_l = l * 8 - Spiel; Spiel=clamp(Duese*0.18,0.06,0.14)<br/>'
+            'Systemhöhen:        H_brick = 9,60 mm = 3 · H_plate (3,20 mm),   H_stud = 1,70 mm nominal (auf ganze Layer gerastert)<br/>'
+            'Noppen-Inkreis:     D_in = sqrt(2)*8 - D_stud; D_stud=4.8-Spiel/2<br/>'
             'Röhren-Passung:     D_tube,OD = 6,31 mm  (Wand 0,657 mm = 1 Spur @ 0,6-mm-Düse)',
             'Bei Scale != 100 % (25..300 %) skaliert make_bricks() sämtliche Geometriegrößen '
             'proportional mit s = Scale/100, erhöht aber statt der düsenfesten Spurbreite '
@@ -580,8 +581,8 @@ def build_pdf(out_pdf):
         st += [IMG(fig1, width_mm=162)]
         st += CAP(
             'Abbildung 1 — Links: Echte aus V01_Bricks.gcode geparste Werkzeugbahnen (Layer 3 '
-            'mit Ø 6,31-mm-Klemmröhren in Blau, Noppen-Layer Ø 4,80 mm in Orange). Rechts: '
-            'Maßstäblicher Klemmnachweis der 2×2-Zelle.'
+            'mit Ø 6,31-mm-Klemmröhren in Blau, Noppen-Layer aus aktuellem Profil in Orange). Rechts: '
+            'Maßstäbliches Passungsschema, kein Klemmnachweis der 2×2-Zelle.'
         )
 
         # ---- Kapitel 2 ------------------------------------------------------
@@ -671,14 +672,35 @@ def build_pdf(out_pdf):
             [
                 '• Warteschlange am Drehrad füllen: Count wählen (z. B. 4) -> im Catalog B2x4 anklicken -> '
                 'Display meldet sofort „+4 B2x4“ (gleiche Codes werden automatisch addiert, max. 120 Teile/Platte).',
-                '• Elefantenfuß vermeiden: Layer 1 druckt geschlossen für sicheren Halt, die Ø 6,31-mm-Röhren '
-                'öffnen sich erst ab Layer 2! Brim = 2 hält schmale 1×N-Steine zuverlässig plan.',
-                '• Kompatibilität: Nur Scale = 100 % passt auf handelsübliche 8-mm-Noppensteine; '
+                '• Elefantenfuß vermeiden: Die Unterseite bleibt offen, die Ø 6,31-mm-Röhren '
+                'öffnen sich bereits ab Layer 1! Brim = 2 hält schmale 1×N-Steine zuverlässig plan.',
+                '• Kompatibilität: Scale = 100 % ist für das 8-mm-System vorgesehen, Fit-Test bleibt nötig; '
                 'Scale = 200 % baut kompatible 16-mm-Großbausteine für Kinderhände (mit 3 Außenwänden).',
             ],
             kind='tip',
         )]
 
+        st += H1('Botanicals & Blocks: ehrliche Integrationsgrenzen', '7')
+        st += P('Tools > Bricks > Botanicals (STL): 25 Pflanzen mit drei Haltungen und Menge 1..12. '
+                'Katalogplan/BOM bleiben erhalten. Im Unterordner native liegen eigene R2-Adaptionen: '
+                'Fuss, gebogener Staengel, zwei Blaetter, Distanzring, Bluete und Kappe als STL. '
+                'Keine exakten Nachbauten der Katalogteilenummern, keine Clip-/Kugelgelenke. '
+                'Angeordnete Platten-STLs mit 6 mm Rand und 8 mm Teilabstand, BY_LAYER only. '
+                'Montage-PDF und bemaßte SVG: 18-mm-Oberzapfen = 3.2 mm Blaetter + Distanzring '
+                '+ Bluete + 3 mm Kappeneingriff. Unterzapfen 4 mm in 4-mm-Fusssockel. '
+                'Vor Druck neu slicen: seitlich gelegte Staengel mit Baumstuetzen vom Bett '
+                'und 3-mm-Brim, sonstige Teile aufrecht. Keine erzeugten Finnenstuetzen, '
+                'keine automatische Druckauswahl. Passung und Standfestigkeit physisch ungeprueft.')
+        st += P('Tools > Blocks (STL model): GEN_BLOCKS erzeugt ein Voxelmodell aus belegten '
+                'Extrusionspfaden (1..8 mm je Achse, 0.1-mm-Raster). Kein exaktes Volumenmodell. '
+                'Support/Skirt/Brim werden nur anhand expliziter Feature-Tags ausgeschlossen. '
+                'Ohne Tags explizit ALL=1 erforderlich. Unbekannte Befehle/Arcs werden abgewiesen. '
+                'STL im Slicer pruefen/reparieren, neu slicen und Supports neu erzeugen. '
+                'Keine alten Supportbahnen nach dem Modell anhaengen, kein automatischer Druckstart.')
+        st += P('Bei D0.6: Koerperspiel 0.108 mm, Stud-OD 4.746 mm, Wandvorgabe 1.2 mm, '
+                'Hohlnoppenwand 0.6 mm (eine düsengebundene Linie). Pin-Bohrungen 4.85 mm, Achsen-Aussenmass 4.8 mm (Spurbreite kompensiert). Tube 6.31/0.657 bleibt '
+                'Bestandsmass. Roehren jetzt nur mit nicht ueberlappenden Linienringen, '
+                'Materialschrumpfung und Elefantenfuss erfordern reale Passungsproben.')
         doc.render()
     return out_pdf
 

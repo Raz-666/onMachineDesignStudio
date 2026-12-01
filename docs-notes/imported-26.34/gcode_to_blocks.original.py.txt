@@ -1,0 +1,218 @@
+from dataclasses import dataclass, field
+import math
+from pathlib import Path
+import re
+
+
+@dataclass
+class BlockSettings:
+    eingabe_gcode: Path
+    x_mm: float = 3.0
+    y_mm: float = 3.0
+    z_mm: float = 3.0
+    min_seite_mm: float = 1.0
+    max_seite_mm: float = 8.0
+    schrittweite_mm: float = 0.1
+    schichthoehe_mm: float = 0.2
+    gcodes_ordner: Path | None = None
+    extrusion_faktor: float = 1.0
+    nur_objekt_bloecke: bool = True
+    innen_leicht_fuellen: bool = True
+    hilfsstruktur_tags: tuple[str, ...] = ("SUPPORT", "SKIRT", "BRIM", "WIPE", "TOWER")
+    # Hinweis für den Agenten: Falls Feature-Tags/Typen im G-Code oder Parser fehlen,
+    # muss der Agent die Hilfsstruktur-Erkennung liefern/prüfen und entscheiden, ob
+    # Supports an die Block-Hülle angepasst werden oder alles komplett verblockt werden soll.
+    agenten_hinweise: list[str] = field(default_factory=lambda: [
+        "Agent: Bitte Feature-Erkennung/Support-Daten aus dem Parser übergeben, um Supports/Hilfsstrukturen vom Objekt zu trennen.",
+        "Agent: Prüfen, ob Supports an die verblockte Außenhülle angepasst werden müssen oder ob aus Einfachheit alles komplett in Blöcke umgewandelt werden soll.",
+    ])
+
+    def __post_init__(self) -> None:
+        self.eingabe_gcode = Path(self.eingabe_gcode)
+        self.x_mm = self.normalisiere_seitenlaenge(self.x_mm)
+        self.y_mm = self.normalisiere_seitenlaenge(self.y_mm)
+        self.z_mm = self.normalisiere_seitenlaenge(self.z_mm)
+        if self.gcodes_ordner is None:
+            self.gcodes_ordner = self.eingabe_gcode.parent
+
+    def normalisiere_seitenlaenge(self, wert_mm: float) -> float:
+        """Begrenzt auf [min_seite_mm, max_seite_mm] (Standard 1.0–8.0 mm) und rastet auf 0.1-mm-Schritte ein."""
+        schritt = self.schrittweite_mm if self.schrittweite_mm > 0 else 0.1
+        begrenzt = max(self.min_seite_mm, min(self.max_seite_mm, float(wert_mm)))
+        gerastert = round(begrenzt / schritt) * schritt
+        gerastert = max(self.min_seite_mm, min(self.max_seite_mm, gerastert))
+        return round(gerastert, 2)
+
+    def setze_blockgroesse(
+        self,
+        x_mm: float | None = None,
+        y_mm: float | None = None,
+        z_mm: float | None = None,
+    ) -> None:
+        """Aktualisiert eine oder alle Seitenlängen sauber im 0,1-mm-Raster."""
+        if x_mm is not None:
+            self.x_mm = self.normalisiere_seitenlaenge(x_mm)
+        if y_mm is not None:
+            self.y_mm = self.normalisiere_seitenlaenge(y_mm)
+        if z_mm is not None:
+            self.z_mm = self.normalisiere_seitenlaenge(z_mm)
+
+    def get_settings_menue_daten(self) -> dict[str, object]:
+        """Liefert alle Parameter für das Settings-Menü (inkl. 0,1-mm-Schritte von 1,0 bis 8,0 mm)."""
+        return {
+            "x_mm": self.x_mm,
+            "y_mm": self.y_mm,
+            "z_mm": self.z_mm,
+            "min_seite_mm": self.min_seite_mm,
+            "max_seite_mm": self.max_seite_mm,
+            "schrittweite_mm": self.schrittweite_mm,
+            "ausgabe_ordner": str(Path(self.gcodes_ordner) / "Blocks"),
+        }
+
+    def ausgabe_pfad(self) -> Path:
+        ziel_dir = Path(self.gcodes_ordner) / "Blocks"
+        ziel_dir.mkdir(parents=True, exist_ok=True)
+        tag = f"{self.x_mm:g}x{self.y_mm:g}x{self.z_mm:g}mm".replace(".", "_")
+        return ziel_dir / f"{self.eingabe_gcode.stem}_blocks_{tag}.gcode"
+
+
+class GCodeBlockConverter:
+    _RE_COORD = re.compile(r"\b([XYZE])(-?\d+(?:\.\d+)?)", re.IGNORECASE)
+
+    def __init__(self, settings: BlockSettings, feature_zuordnung: dict[int, str] | None = None):
+        self.cfg = settings
+        # Optional vom Agenten/Parser gelieferte Zeile->Feature-Zuordnung (z. B. {zeilen_nr: "SUPPORT" | "WALL-OUTER"})
+        self.feature_zuordnung = feature_zuordnung or {}
+        self.objekt_bloecke: set[tuple[int, int, int]] = set()
+        self.hilfs_segmente: list[tuple[float, float, float, float, float, float, float]] = []
+
+    def _ist_hilfsstruktur(self, zeilen_nr: int, kommentar: str, aktuelles_feature: str) -> bool:
+        zugeordnet = self.feature_zuordnung.get(zeilen_nr, "")
+        tag_quelle = f"{zugeordnet} {aktuelles_feature} {kommentar}".upper()
+        return any(tag in tag_quelle for tag in self.cfg.hilfsstruktur_tags)
+
+    def scanne_bloecke(self) -> set[tuple[int, int, int]]:
+        self.objekt_bloecke.clear()
+        self.hilfs_segmente.clear()
+        x = y = z = e_prev = 0.0
+        rel_xyz = rel_e = False
+        aktuelles_feature = ""
+        sx, sy, sz = self.cfg.x_mm, self.cfg.y_mm, self.cfg.z_mm
+        schritt_mm = max(0.5, min(sx, sy, sz) * 0.5)
+
+        for zeilen_nr, raw in enumerate(self.cfg.eingabe_gcode.read_text(encoding="utf-8", errors="ignore").splitlines(), start=1):
+            kommentar = raw.split(";", 1)[1].strip() if ";" in raw else ""
+            if "TYPE:" in kommentar.upper() or "FEATURE:" in kommentar.upper():
+                aktuelles_feature = kommentar.upper()
+
+            cmd = raw.split(";", 1)[0].strip().upper()
+            if not cmd:
+                continue
+            if cmd.startswith("G90"):
+                rel_xyz = False
+                continue
+            if cmd.startswith("G91"):
+                rel_xyz = True
+                continue
+            if cmd.startswith("M82"):
+                rel_e = False
+                continue
+            if cmd.startswith("M83"):
+                rel_e = True
+                continue
+            if cmd.startswith("G92"):
+                vals = {k: float(v) for k, v in self._RE_COORD.findall(cmd)}
+                x, y, z = vals.get("X", x), vals.get("Y", y), vals.get("Z", z)
+                if "E" in vals:
+                    e_prev = 0.0 if rel_e else vals["E"]
+                continue
+
+            if cmd.startswith(("G0 ", "G1 ")):
+                vals = {k: float(v) for k, v in self._RE_COORD.findall(cmd)}
+                nx = (x + vals["X"]) if rel_xyz else vals.get("X", x)
+                ny = (y + vals["Y"]) if rel_xyz else vals.get("Y", y)
+                nz = (z + vals["Z"]) if rel_xyz else vals.get("Z", z)
+
+                extrudiert = False
+                de = 0.0
+                if "E" in vals:
+                    de = vals["E"] if rel_e else (vals["E"] - e_prev)
+                    extrudiert = de > 1e-6
+                    e_prev = e_prev if rel_e else vals["E"]
+
+                if extrudiert:
+                    if self.cfg.nur_objekt_bloecke and self._ist_hilfsstruktur(zeilen_nr, kommentar, aktuelles_feature):
+                        self.hilfs_segmente.append((x, y, z, nx, ny, nz, de))
+                    else:
+                        dist = math.dist((x, y, z), (nx, ny, nz))
+                        schritte = max(1, int(math.ceil(dist / schritt_mm)))
+                        for i in range(schritte + 1):
+                            t = i / schritte
+                            px = x + (nx - x) * t
+                            py = y + (ny - y) * t
+                            pz = z + (nz - z) * t
+                            self.objekt_bloecke.add((math.floor(px / sx), math.floor(py / sy), math.floor(pz / sz)))
+
+                x, y, z = nx, ny, nz
+
+        return self.objekt_bloecke
+
+    def _aussen_huelle(self) -> set[tuple[int, int, int]]:
+        """Gibt nur äußere Relief-Blöcke zurück, damit innen keine dichten Vollblöcke entstehen."""
+        nachbarn = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
+        return {
+            (bx, by, bz)
+            for bx, by, bz in self.objekt_bloecke
+            if any((bx + dx, by + dy, bz + dz) not in self.objekt_bloecke for dx, dy, dz in nachbarn)
+        }
+
+    def erzeuge_block_gcode(self) -> Path:
+        if not self.objekt_bloecke and not self.hilfs_segmente:
+            self.scanne_bloecke()
+
+        huelle = self._aussen_huelle()
+        sx, sy, sz = self.cfg.x_mm, self.cfg.y_mm, self.cfg.z_mm
+        lh = self.cfg.schichthoehe_mm
+        schichten_z = max(1, round(sz / lh))
+        e_rate = 0.045 * self.cfg.extrusion_faktor
+        ziel = self.cfg.ausgabe_pfad()
+
+        out = [
+            f"; Block-Relief GCode ({sx:g}x{sy:g}x{sz:g} mm) aus {self.cfg.eingabe_gcode.name}",
+            f"; Raster-Settings: {self.cfg.min_seite_mm:g}..{self.cfg.max_seite_mm:g} mm in {self.cfg.schrittweite_mm:g} mm Schritten",
+            *[f"; {hinweis}" for hinweis in self.cfg.agenten_hinweise],
+            "G90",
+            "M83",
+        ]
+
+        for bz in sorted({z for _, _, z in huelle}):
+            xy_liste = sorted({(bx, by) for bx, by, z in huelle if z == bz})
+            for sub in range(schichten_z):
+                z_pos = round((bz * sz) + ((sub + 0.5) * lh), 3)
+                if z_pos <= 0:
+                    continue
+                out.append(f"G1 Z{z_pos:.3f} F1200")
+                for bx, by in xy_liste:
+                    x0, y0 = bx * sx, by * sy
+                    x1, y1 = x0 + sx, y0 + sy
+                    ex = round(sx * lh * e_rate * 10.0, 4)
+                    ey = round(sy * lh * e_rate * 10.0, 4)
+                    out.extend([
+                        f"G0 X{x0:.3f} Y{y0:.3f} F3600",
+                        f"G1 X{x1:.3f} Y{y0:.3f} E{ex:.4f} F1500",
+                        f"G1 X{x1:.3f} Y{y1:.3f} E{ey:.4f}",
+                        f"G1 X{x0:.3f} Y{y1:.3f} E{ex:.4f}",
+                        f"G1 X{x0:.3f} Y{y0:.3f} E{ey:.4f}",
+                    ])
+                    if self.cfg.innen_leicht_fuellen and sx >= 1.5 and sy >= 1.5:
+                        e_diag = round(math.hypot(sx - 0.4, sy - 0.4) * lh * e_rate * 6.0, 4)
+                        out.append(f"G0 X{x0 + 0.2:.3f} Y{y0 + 0.2:.3f} F3000")
+                        out.append(f"G1 X{x1 - 0.2:.3f} Y{y1 - 0.2:.3f} E{e_diag:.4f} F1500")
+
+        # Hilfsstrukturen (z. B. Supports) bleiben außerhalb der Block-Außenhülle erhalten
+        for x1, y1, z1, x2, y2, z2, de in self.hilfs_segmente:
+            out.append(f"G0 X{x1:.3f} Y{y1:.3f} Z{z1:.3f} F3600")
+            out.append(f"G1 X{x2:.3f} Y{y2:.3f} Z{z2:.3f} E{de * self.cfg.extrusion_faktor:.4f} F1500")
+
+        ziel.write_text("\n".join(out) + "\n", encoding="utf-8")
+        return ziel

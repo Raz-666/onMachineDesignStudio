@@ -5459,6 +5459,7 @@ tests.append(('R75 watcher: _prime_nonces adopts the current counters (no re-fir
         'seal_nonce': None, 'litho_del_nonce': None, 'frame_nonce': None,
         'texture_nonce': None, 'file_check_nonce': None, 'colorpic_nonce': None,
         'bricks_nonce': None, 'brickkit_nonce': None,
+        'botanicals_nonce': None, 'blocks_nonce': None,
         'flowcap_fix_nonce': None, 'travelacc_fix_nonce': None,
         'segments_fix_nonce': None,
         'figures_nonce': None, 'plot_cal_nonce': None,
@@ -6715,14 +6716,14 @@ tests.append(('R86 modules: 17_generator.cfg sentinel + _CHECK_INSTALL lists 17'
     '_V18_GEN' in open(_gen86).read()
     and "('17_generator.cfg',       ['_V18_GEN'])" in open('macros/01_state.cfg').read()
     and 'all 17 modules' not in open('macros/01_state.cfg').read(), ''))
-tests.append(('R86-R224 watcher: NONCE_KEYS has 49 channels incl. litho/seal/frame/twist '
+tests.append(('R86-R224 watcher: NONCE_KEYS has 56 channels (.34 +Botanicals/Blocks) incl. litho/seal/frame/twist '
     '+ the three fix channels (.108) + the two optimized-file channels (.128) '
     '+ the SD-browser image channel (.130) + the STL export channel (.136m) '
     '+ the shape generator channel (.136n) + the queue-clear channel (.136u) '
     '+ the mirror channel (.136v) + the toolchain channel (R259) '
     '+ the stencil channel (R267) + the doctor channel (R252 gap) '
     '+ the mold channel (R270) + the blank mold channel (R273)',
-    len(_pp.NONCE_KEYS) == 54 and 'obj_nonce' in _pp.NONCE_KEYS
+    len(_pp.NONCE_KEYS) == 56 and 'botanicals_nonce' in _pp.NONCE_KEYS and 'blocks_nonce' in _pp.NONCE_KEYS and 'obj_nonce' in _pp.NONCE_KEYS
     and 'mold_nonce' in _pp.NONCE_KEYS
     and 'mold_blank_nonce' in _pp.NONCE_KEYS
     and 'toolchain_nonce' in _pp.NONCE_KEYS
@@ -12175,11 +12176,11 @@ for _pm in _re122.finditer(
                    round((max(_ys) + min(_ys)) / 2.0, 1)))
 # R132 (wwww): centered on the bed as a general rule - bed (0,-3,220,217)
 # has its center at (110, 107)
-tests.append(('R121b make_bricks: bodies exact (2x4=15.8x31.8, 2x2 plate 15.8x15.8)'
+tests.append(('R121b make_bricks: Botanicals D0.6 body play .108 (2x4=15.892x31.892, P2x2=15.892 square)'
               ' + centered (R132)',
     _i122['kind'] == 'bricks' and _i122['count'] == 2 and len(_sp122) == 2
-    and (15.8, 31.8) in [(a, b) for a, b, _, _ in _sp122]
-    and (15.8, 15.8) in [(a, b) for a, b, _, _ in _sp122]
+    and (15.89, 31.89) in [(a, b) for a, b, _, _ in _sp122]
+    and (15.89, 15.89) in [(a, b) for a, b, _, _ in _sp122]
     and all(abs(c - 110) <= 15 and abs(d - 107) <= 15 for _, _, c, d in _sp122),
     'spans %s' % ([(a, b, c, d) for a, b, c, d in _sp122],)))
 tests.append(('R121b make_bricks: EXCLUDE balance + TAG + PRINT_START/END + APPLY',
@@ -17062,6 +17063,8 @@ _new135 = sorted(set(_now135) - set(_gold135))
 # R250: the expected lists are SETS - a path documented twice (a removed entry
 # that was also re-added later) must not break the comparison.
 _REMOVED135 = sorted(set(_REMOVED135))
+# .34: explicit planned additions, no legacy path removed.
+_ADDED135 += ['__main __gen __blocks', '__main __gen __blocks __create', '__main __gen __blocks __info', '__main __gen __blocks __x', '__main __gen __blocks __y', '__main __gen __blocks __z', '__main __gen __bricks __botanicals', '__main __gen __bricks __botanicals __create', '__main __gen __bricks __botanicals __info', '__main __gen __bricks __botanicals __plant', '__main __gen __bricks __botanicals __plant __beerenzweig', '__main __gen __bricks __botanicals __plant __dahlie', '__main __gen __bricks __botanicals __plant __efeu', '__main __gen __bricks __botanicals __plant __eukalyptus', '__main __gen __bricks __botanicals __plant __farn', '__main __gen __bricks __botanicals __plant __federgras', '__main __gen __bricks __botanicals __plant __gaensebluemchen', '__main __gen __bricks __botanicals __plant __glockenblume', '__main __gen __bricks __botanicals __plant __haferhalm', '__main __gen __bricks __botanicals __plant __iris', '__main __gen __bricks __botanicals __plant __kamille', '__main __gen __bricks __botanicals __plant __kornblume', '__main __gen __bricks __botanicals __plant __lavendel', '__main __gen __bricks __botanicals __plant __margerite', '__main __gen __bricks __botanicals __plant __mohnblume', '__main __gen __bricks __botanicals __plant __narzisse', '__main __gen __bricks __botanicals __plant __orchidee', '__main __gen __bricks __botanicals __plant __pfingstrose', '__main __gen __bricks __botanicals __plant __rose', '__main __gen __bricks __botanicals __plant __schilfgras', '__main __gen __bricks __botanicals __plant __segge', '__main __gen __bricks __botanicals __plant __sonnenblume', '__main __gen __bricks __botanicals __plant __tulpe', '__main __gen __bricks __botanicals __plant __veilchen', '__main __gen __bricks __botanicals __plant __ziergras', '__main __gen __bricks __botanicals __posture', '__main __gen __bricks __botanicals __posture __geneigt', '__main __gen __bricks __botanicals __posture __gerade', '__main __gen __bricks __botanicals __posture __haengend', '__main __gen __bricks __botanicals __quantity', '__main __system __audiosrc __demo', '__main __system __audiosrc __idle', '__main __system __audiosrc __theme']
 _ADDED135 = sorted(set(_ADDED135))
 tests.append(('R135 menu inventory: NOTHING lost - every vanished path is a '
               'documented merge/rename, every new one planned (golden = '
@@ -17612,12 +17615,13 @@ tests.append(('R160 CABLE_TIE_GENERATE CONFIRM=1 armed: second press = '
 import re as _re160
 _rows160 = _re160.findall(r'gcode:\n    (?:[^\n]*menu\.exit[^\n]*\n    )?'
                    r'([A-Z_]+(?: INDEX=\d+| PRESET=\w+)? CONFIRM=1)', _lcd160)
-tests.append(('R160 LCD: 57 rows confirm by DOUBLE PRESS (macro + CONFIRM=1), '
+tests.append(('R160 LCD: 59 rows confirm by DOUBLE PRESS (macro + CONFIRM=1), '
     'console stays single-shot (R224: +Mirror +Rope/Basket/Chess presets; '
     'R240: +the 6 profile actions +queue stop; R259: +Toolchain; R267: '
     '+the 10 stencil image slots; R270: +the mold build; R273: +the '
     'blank mold build; R287/26.29: +Range Create)',
-    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG'))]) == 57
+    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG'))]) == 59
+    and 'GEN_BOTANICALS CONFIRM=1' in _lcd160 and 'GEN_BLOCKS CONFIRM=1' in _lcd160
     and 'SET_LAYER_RANGE CONFIRM=1' in _lcd160
     and 'MOLD_CREATE CONFIRM=1' in _lcd160
     and 'MOLD_BLANK_CREATE CONFIRM=1' in _lcd160
@@ -20109,7 +20113,7 @@ tests.append(('R188 start guard: AS SLICED / AS LEGACY / WITH_OVERRIDES / '
 tests.append(('R188 sounds: r2_start on every work press, quiet list covers '
     'start/gen/done during prints (visual carries it)',
     "'r2_start', 'r2_gen'," in _mac188['macros/02_sounds.cfg']
-    and "'r2_done'] %}" in _mac188['macros/02_sounds.cfg']
+    and "'r2_done', 'r2_idle'] %}" in _mac188['macros/02_sounds.cfg']
     and _mac188['macros/17_generator.cfg'].count('NAME=r2_start') >= 1
     and 'NAME=r2_start' in _mac188['macros/08_print_start_stop.cfg'],
     ''))
@@ -20234,9 +20238,9 @@ _web214 = open('web/index.html', encoding='utf-8').read()
 # the library looks from the ONE truth (the macro config variable)
 _libm214 = re.search(r'^variable_texture_lib: (.+)$', _mc214, re.M)
 _lib214 = _ast214.literal_eval(_libm214.group(1))
-tests.append(('R214/R253/R265/R266.2/R266.3/R286 texture library: 113 looks live in '
+tests.append(('R214/R253/R265/R266.2/R266.3/R286 texture library: 226 looks / 113 patterns live in '
     'the macro config (appearance names, full 9-key sets, ranges valid)',
-    len(_lib214) == 113
+    len(_lib214) == 226
     and {v['texture_pattern'] for v in _lib214.values()}
         == set(_tx175.PATTERN_NAMES)
     and all(sorted(v) == sorted(['texture_mode', 'texture_fuzzy_thick',

@@ -1,0 +1,13 @@
+{
+  "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.35.zip",
+  "bytes": 38428315,
+  "sha256": "e09df325008661aef90372cbd94c4c4054428bd51fffa3cab35025f3b7cc065f",
+  "entries": 423,
+  "all_entries_match_worktree": true,
+  "tracked_product_manifest_complete": true,
+  "nested_zips": 0,
+  "manual_pdfs": 28,
+  "additional_assembly_pdfs": 1,
+  "r199_checks": 12,
+  "old_numbered_zips_preserved": 34
+}

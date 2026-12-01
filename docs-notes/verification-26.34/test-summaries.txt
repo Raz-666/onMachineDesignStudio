@@ -1,0 +1,168 @@
+## integration
+test_oversize_fails_instead_of_silent_part_drop (__main__.IntegrationTests.test_oversize_fails_instead_of_silent_part_drop) ... ok
+test_relative_missing_axes_and_retract_do_not_create_false_voxels (__main__.IntegrationTests.test_relative_missing_axes_and_retract_do_not_create_false_voxels) ... ok
+test_source_escape_refused (__main__.IntegrationTests.test_source_escape_refused) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 2.885s
+
+OK
+
+## audio
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.218s
+
+OK
+
+## release30
+test_audio_wizard_eof_and_check_mode_do_not_write (__main__.ReleaseRegressions.test_audio_wizard_eof_and_check_mode_do_not_write) ... ok
+test_range_fields_render_as_numeric_and_clamp (__main__.ReleaseRegressions.test_range_fields_render_as_numeric_and_clamp) ... ok
+test_websocket_protocol_and_http_fallback (__main__.ReleaseRegressions.test_websocket_protocol_and_http_fallback) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.279s
+
+OK
+
+## release31
+test_retired_fan_rows_have_boolean_enable_values (__main__.Release31Regressions.test_retired_fan_rows_have_boolean_enable_values) ... ok
+test_stencil_all_plates_finalized_before_ready (__main__.Release31Regressions.test_stencil_all_plates_finalized_before_ready) ... ok
+test_toolchain_metadata_precedes_ready_and_selection (__main__.Release31Regressions.test_toolchain_metadata_precedes_ready_and_selection) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 1.766s
+
+OK
+
+## audio_audit
+[PASS] 4 M300 beep-Pfad (SET_PIN pwm_cycle_time) intact (MCU-Piezo unverändert)
+[PASS] 5 SET_AUDIO_SOURCE-Makro (beep|klinke|hdmi)
+[PASS] 6 R2_AUDIO_PLAY als gcode_shell_command registriert (r2_setup_lib.sh)
+[PASS] 7 _SOUND_LIB tunes erhalten (gleiche Töne) (r2_start/confirm/alarm/done)
+[PASS] 8 Fallback ohne shell-command-extension (Responsive Fallback-Announce)
+[PASS] 9 alle generierten command:-Werte sind Shell-Strings (kein Python-Expr) (2 command-Wert(e) geprueft)
+
+==== 10 passed, 0 failed ====
+
+## audio_source
+  [OK  ] M300-Guard: host-Pfad bei klinke/hdmi, SET_PIN nur im beep-Zweig
+         host-Branch=True, SET_PIN nach host=True
+  [OK  ] LCD-Audio-Auswahl-Dialog im Systemmenue (3 Quellen)
+         Dialog=True, 3-Quellen=True
+  [OK  ] audio_source in save_variables-Init-Liste
+         gefunden
+============================================================
+Ergebnis: ALLE CHECKS PASSED
+
+## brick_openings
+PASS B2x4 layer 1 carries the tube rings (open underside) - 137 circle segments on layer 1
+PASS slope layer 1 carries its rear tube rings too - 181 circle segments
+PASS B1x4 body stays hollow (2 wall loops, no infill hatch) - 8 extruding moves
+PASS H1x4 hole band: long walls segmented (no full-length side wall) - 16 segments, longest 5.20mm
+PASS H1x4 above the channel: full walls close the roof (bridge) - longest 31.24mm
+PASS B2x4 top cap still closes solid (studs sit on a sealed top) - 160 cap moves
+
+RESULT: PASS - 6 checks, bricks are open where they must be
+
+## brick_families
+PASS G12 generates (bore fits under the tooth roots)
+PASS AX6 mid-shaft: cross profile ~4.6mm across (fits the O4.9 holes) - 4.15mm
+PASS AX6 tip tapers (entry chamfer < shaft) - tip 2.28 vs shaft 4.15
+PASS AH2x2 socket is a THROUGH hole (cap layer keeps the keep-out) - 0 center-crossing cap segments
+PASS dome hemisphere ends as a small solid disc (no dot-stub, no pillar) - cap 4.32mm
+PASS dome base stacks (tube ring on layer 1) - 46 tube segments
+
+RESULT: PASS - 12 checks, the new families are pinned
+
+## golden
+[meta] V07_vasem83_L1-8.gcode: thumbnail + time + filament added
+[meta] V08_vasem83_L25-30.gcode: thumbnail + time + filament added
+[meta] V09_vasem82exc_L3-9.gcode: thumbnail + time + filament added
+[meta] V10_vasem82g92_L3-9.gcode: thumbnail + time + filament added
+[meta] V11_vasenonl_L4-10.gcode: thumbnail + time + filament added
+[meta] V12_vasem83_L2-3.gcode: thumbnail + time + filament added
+[meta] V13_vasem83_L2-30.gcode: thumbnail + time + filament added
+R81 golden check: 23/23 cases byte-identical to the frozen reference
+
+## config
+Files checked: 20
+_STATE variables declared: 317
+SAVE_VARIABLE keys seen: 486
+
+No errors found.
+
+## menu
+[ok] menu export in sync (sha 9b77a6f5ac91)
+
+## doc
+==== R165 DOC CHECK: 49 macro tokens, 185 lcd paths, 265 menu parents, 10 ch.18 samples ====
+==== R165 DOC CHECK: clean - documentation matches reality ====
+
+## manual_strict
+   gelistet, aber nicht im Code: —
+   im Code, nicht gelistet: 0 öffentliche (— …)
+B  Zahlen: {'index_entries_behauptet': 413, 'behauptet_public': 276, 'behauptet_intern': 108, 'led_effects_code': 0, 'led_states_code': 0, 'code_publik': 276, 'code_intern': 108, 'code_hooks': 29}
+C  Menüpfade: 156 Paare geprüft, 0 nicht auflösbar
+D  Variablen: 1 geprüft, 0 fehlen im Code
+E  Befehle: 27 Code-Blöcke, 0 unbekannte Befehle
+
+keine Abweichung gefunden
+
+## macro_initial
+FAIL  R75 watcher: _prime_nonces adopts the current counters (no re-fire)
+FAIL  R86-R224 watcher: NONCE_KEYS has 49 channels incl. litho/seal/frame/twist + the three fix channels (.108) + the two optimized-file channels (.128) + the SD-browser image channel (.130) + the STL export channel (.136m) + the shape generator channel (.136n) + the queue-clear channel (.136u) + the mirror channel (.136v) + the toolchain channel (R259) + the stencil channel (R267) + the doctor channel (R252 gap) + the mold channel (R270) + the blank mold channel (R273)
+FAIL  R121b make_bricks: bodies exact (2x4=15.8x31.8, 2x2 plate 15.8x15.8) + centered (R132)
+FAIL  R135 menu inventory: NOTHING lost - every vanished path is a documented merge/rename, every new one planned (golden = pre-.104, 1657 paths)
+FAIL  R160 LCD: 57 rows confirm by DOUBLE PRESS (macro + CONFIRM=1), console stays single-shot (R224: +Mirror +Rope/Basket/Chess presets; R240: +the 6 profile actions +queue stop; R259: +Toolchain; R267: +the 10 stencil image slots; R270: +the mold build; R273: +the blank mold build; R287/26.29: +Range Create)
+PASS  R267 stencil menu: Settings (bands 2-4, edge, thickness, negative) + 10 image slots paging the litho browser
+PASS  R287/26.29 SET_LAYER_RANGE CONFIRM=1: 1st press arms with PRESS AGAIN, no nonce bump
+PASS  R287/26.29 SET_LAYER_RANGE CONFIRM=1: 2nd press creates excerpt + disarms
+PASS  R287/26.29 SET_FAN_HARD: forces fan % via SET_FAN_LIVE ON=1 and ON=0 releases
+PASS  R287/26.29 calibration + nozzle_clean_on + label_flip removal + overhang_scan + hw_survey
+
+2073/2078 passed
+[R185] workspace hygiene: 12 generated test artifact(s) swept from the repo root
+
+## macro_second
+FAIL  R121b make_bricks: Botanicals D0.6 body play .108 (2x4=15.892x31.892, P2x2=15.892 square) + centered (R132)
+FAIL  R188 sounds: r2_start on every work press, quiet list covers start/gen/done during prints (visual carries it)
+PASS  R267 stencil menu: Settings (bands 2-4, edge, thickness, negative) + 10 image slots paging the litho browser
+PASS  R287/26.29 SET_LAYER_RANGE CONFIRM=1: 1st press arms with PRESS AGAIN, no nonce bump
+PASS  R287/26.29 SET_LAYER_RANGE CONFIRM=1: 2nd press creates excerpt + disarms
+PASS  R287/26.29 SET_FAN_HARD: forces fan % via SET_FAN_LIVE ON=1 and ON=0 releases
+PASS  R287/26.29 calibration + nozzle_clean_on + label_flip removal + overhang_scan + hw_survey
+
+2076/2078 passed
+[R185] workspace hygiene: 12 generated test artifact(s) swept from the repo root
+
+## macro_conclusive
+PASS  R267 stencil menu: Settings (bands 2-4, edge, thickness, negative) + 10 image slots paging the litho browser
+PASS  R287/26.29 SET_LAYER_RANGE CONFIRM=1: 1st press arms with PRESS AGAIN, no nonce bump
+PASS  R287/26.29 SET_LAYER_RANGE CONFIRM=1: 2nd press creates excerpt + disarms
+PASS  R287/26.29 SET_FAN_HARD: forces fan % via SET_FAN_LIVE ON=1 and ON=0 releases
+PASS  R287/26.29 calibration + nozzle_clean_on + label_flip removal + overhang_scan + hw_survey
+
+2078/2078 passed
+[R185] workspace hygiene: 12 generated test artifact(s) swept from the repo root
+
+## r197_initial
+FAIL  R223c worker: per-job thread + 20min stuck watchdog + repeating wait notice + per-job ram_min (litho/colorpic 110MB, string art 64MB since R234 - measured .136ac peak ~37MB, rest 60)
+PASS  T-meta R212: a GENERATED file gets Mainsail metadata the way moonraker REALLY parses it (3-int thumbnail header + payload length match, block in the FOOTER, R2-D2 identify stamp in the header, valid 128x128 PNG, time + filament; the R2-GEN stamp stays the first line)
+PASS  T-meta R212: idempotent - a second finalize changes nothing (the watcher scan may see the file again)
+[meta] V03_SRC_L2-4.gcode: thumbnail + time + filament added
+PASS  T-meta R212: a DERIVED file (range excerpt) copies the SOURCE thumbnail but computes its OWN honest time from its own moves
+PASS  T-meta R212: slicer files keep THEIR metadata (hands off) and the postproc hook is eligibility-guarded (R2-GEN stamp / gen folder / optimized only)
+
+R197 GEN SWEEP: 480 checks, 1 FAIL
+  - R223c worker: per-job thread + 20min stuck watchdog + repeating wait notice + per-job ram_min (litho/colorpic 110MB, string art 64MB since R234 - measured .136ac peak ~37MB, rest 60)
+
+## r197_conclusive
+PASS  T8 live-reason surfaced (R210): a component failure shows its REASON in the badge - .136h only said "Klipper nicht bereit" and the reason was thrown away
+PASS  T-meta R212: a GENERATED file gets Mainsail metadata the way moonraker REALLY parses it (3-int thumbnail header + payload length match, block in the FOOTER, R2-D2 identify stamp in the header, valid 128x128 PNG, time + filament; the R2-GEN stamp stays the first line)
+PASS  T-meta R212: idempotent - a second finalize changes nothing (the watcher scan may see the file again)
+[meta] V03_SRC_L2-4.gcode: thumbnail + time + filament added
+PASS  T-meta R212: a DERIVED file (range excerpt) copies the SOURCE thumbnail but computes its OWN honest time from its own moves
+PASS  T-meta R212: slicer files keep THEIR metadata (hands off) and the postproc hook is eligibility-guarded (R2-GEN stamp / gen folder / optimized only)
+
+R197 GEN SWEEP: 480 checks, 0 FAIL - all generators + tools green

@@ -510,7 +510,8 @@ r2_hw_write() {   # regenerates r2_hardware.cfg from R2_HW (keeping unknown keys
         echo "    # config carrier only - never runs"
         echo ""
         # the LCD persister - ONLY when the shell-command extension exists
-        if [ -f "${R2_KLIPPER_DIR:-${HOME}/klipper}/klippy/extras/gcode_shell_command.py" ]; then
+        if python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); compile(p.read_bytes(), str(p), "exec")' \
+            "${R2_KLIPPER_DIR:-${HOME}/klipper}/klippy/extras/gcode_shell_command.py" 2>/dev/null; then
             echo "# LCD edits persist through this helper:"
             echo "[gcode_shell_command R2_PERSIST]"
             echo "command: bash ${R2_PKG_DIR}/tools/r2_persist.sh"
@@ -522,7 +523,7 @@ r2_hw_write() {   # regenerates r2_hardware.cfg from R2_HW (keeping unknown keys
             echo "timeout: 10."
             echo "verbose: False"
         else
-            echo "# (LCD persistence needs the gcode_shell_command extension - not installed;"
+            echo "# (LCD persistence needs the gcode_shell_command extension - missing or invalid;"
             echo "#  LCD edits then apply to the running session only. KIAUH installs it.)"
         fi
     } > "${tmp}"

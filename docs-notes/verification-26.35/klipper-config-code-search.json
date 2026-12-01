@@ -1,0 +1,39 @@
+{
+  "scope": [
+    "macros/01_state.cfg",
+    "macros/02_sounds.cfg",
+    "macros/04_notify.cfg",
+    "macros/05_materials.cfg",
+    "macros/06_temp_controls.cfg",
+    "macros/07_start_confirm.cfg",
+    "macros/08_print_start_stop.cfg",
+    "macros/09_pause_filament.cfg",
+    "macros/10_live_tuning.cfg",
+    "macros/11_gantry_sync.cfg",
+    "macros/12_maintenance.cfg",
+    "macros/13_system.cfg",
+    "macros/14_kamp.cfg",
+    "macros/15_objects.cfg",
+    "macros/16_labels.cfg",
+    "macros/17_generator.cfg",
+    "macros/18_colorpic.cfg",
+    "macros/19_bricks.cfg",
+    "menus/lcd_menues.cfg",
+    "printer.cfg.example",
+    "setup.sh",
+    "update.sh",
+    "tools/r2_postproc.py"
+  ],
+  "patterns": {
+    "last_z_result": [],
+    "\\.position\\.e": [],
+    "gcode_position\\.e": [],
+    "\\.position\\[3\\]": [],
+    "axis_m(in|ax)\\[3\\]": [],
+    "homing_origin\\[3\\]": [],
+    "STOP_ON_ENDSTOP": [],
+    "probe_eddy_current": [],
+    "METHOD=tap": [],
+    "canboot": []
+  }
+}

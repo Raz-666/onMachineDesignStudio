@@ -10,6 +10,10 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.35): stamp-only for these 23 fixtures.
+All 23 current outputs and summaries match the frozen .34 baseline byte-for-byte
+when ONLY POSTPROC_RELEASE is restored to .34. Bricks/kit geometry changes are
+outside these fixtures; test_release35_geometry independently pins them.
 RE-FREEZE HISTORY (R2-2026-11-26.30): intentional feature-length weighting,
 range feature metadata cleanup and release stamps. Not a stamp-only freeze:
 pr03/pr08 contain corrected measured feature speeds; geometry/sequence tests
@@ -542,19 +546,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Re-frozen from the CURRENT module (26.11); r81 now 23/23 byte-identical
 # (md5 AND summaries). A stamp bump must ALWAYS be followed by a re-freeze
 # here - the goldens are version-stamp-sensitive by design.
-REF_MD5 = {'mr01': 'a6868d1c347f9feaf2eeaf140ff0587b',
- 'mr02': 'c026868c481f939cba1ad91b7f8f749d',
- 'mr03': 'c68068b42e400780d70a7b8906187b92',
- 'mr04': '5d5888b0b3a8c1fe31d181435f1f38b2',
- 'mr05': '61608f1711be095352da429c8f93c4d3',
- 'mr06': 'ae74ad0c47d99ed2cc4bf0f02dbdf65a',
- 'mr07': '574bd684d5fb7107dfd585e13218653b',
- 'mr08': '2d0f9f8a2ec583c37ddbec207d2bba22',
- 'mr09': 'a091510cf8d37aaff932e87c16af3568',
- 'mr10': '000b6fcd8d0376b1e8f4baec058efe26',
- 'mr11': '7870657881614b9b0179b0d65d7a0296',
- 'mr12': '7658738a02f6ea2535bb7e11f6543487',
- 'mr13': '7f07656e819ea60ea07fb4b48fe0d6a0',
+REF_MD5 = {'mr01': 'af6c7e9acb3b3334117895c87a355d52',
+ 'mr02': '1b871f49c748427bb46678f8041a310e',
+ 'mr03': 'c17e8c8a32a1b46c3c1feadd157b7492',
+ 'mr04': 'dac575deec4ff57747cc68f6680acffe',
+ 'mr05': '01ac649110cb176310a2210852f87c72',
+ 'mr06': '3b4d98d2d97449d9e5810b2fdf8d47f3',
+ 'mr07': 'd0619700f31cfe758ecbd10fbc6697d7',
+ 'mr08': '219c7bf22b0079567f3bbe1407a1fa7e',
+ 'mr09': '8dd7678cdb93b0056105ec6c1a7ab2f0',
+ 'mr10': '2e2501ccbd40b1a105d1b4ab15323dda',
+ 'mr11': '040f2fde53a10f38d54434924d34c3c0',
+ 'mr12': 'c5bc6b66be8a83901d0f773faa5513e3',
+ 'mr13': '3556f5f51b43afa11e3f07ca5fce22d6',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',
