@@ -465,3 +465,13 @@ require re-slicing, support generation and fit/stability tests; catalogue clips
 and ball joints remain missing. Blocks exports **STL model data requiring inspection/re-slicing and
 new supports**, never the original unsafe direct G-code. Neither output is
 selected for printing automatically. See `docs-notes/RELEASE-26.35-VERIFICATION.md` and `docs/DEPLOYMENT-STRATEGY.md`.
+
+### 26.36 filename pilot (no rename migration)
+
+Direct Range/Texture outputs now use tool-first names without underscores.
+Existing generated files remain recognized/counted and are never renamed.
+Install the **complete tools directory**, including `r2_output_names.py`; mixing
+old/new runtime modules is unsupported. Output storage must support hard links
+for these two writers' atomic no-overwrite publication; unsupported filesystems
+fail explicitly. Other generators and Toolchain final names retain their legacy
+scheme. See `docs-notes/RELEASE-26.36-VERIFICATION.md`.

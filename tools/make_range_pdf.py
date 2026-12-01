@@ -527,6 +527,12 @@ def build_pdf(out_pdf):
         ))
 
         # ---- Kapitel 6 ------------------------------------------------------
+        st += P('Dateinamen ab 26.36: Range-V03a-Objekt--L2-8--TX.gcode. '
+                'Werkzeug zuerst, keine Unterstriche, alte Tags hinten. Vollstaendige '
+                'Objektnamen statt 10-Zeichen-Kuerzung. Altdateien bleiben unveraendert. '
+                'Gleichzeitige Ausgaben erhalten a/b/c bis aa/ab. Temporaerdateien werden '
+                'erst nach fertigem Inhalt und Metadaten ohne Ueberschreiben veroeffentlicht. '
+                'Pilot nur fuer Range/Texture, andere Generatornamen bleiben vorerst alt.')
         st += H1('Durchgerechnete Live-Referenzläufe (24-Schicht-C-Profil)', '6')
         st += P(
             'Fünf echte Läufe von <b>make_range()</b> auf der vorverarbeiteten PETG-'

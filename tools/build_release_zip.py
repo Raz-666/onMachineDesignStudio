@@ -23,6 +23,7 @@ import re
 import sys
 import zipfile
 import subprocess
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -39,13 +40,13 @@ def bump_version(version):
     new_ver = 'R2-%s' % version
     errors = []
     p = os.path.join(REPO, 'macros', '01_state.cfg')
-    s = open(p, encoding='utf-8').read()
+    s = Path(p).read_text(encoding='utf-8')
     m = re.search(r"variable_version:\s*'([^']+)'", s)
     if m:
         old = m.group(1)
         s = s.replace("variable_version: '%s'" % old,
                       "variable_version: '%s'" % new_ver)
-        open(p, 'w').write(s)
+        Path(p).write_text(s, encoding='utf-8')
         print('[bump] macros/01_state.cfg: %s -> %s' % (old, new_ver))
     else:
         errors.append('variable_version not found in macros/01_state.cfg')
@@ -54,21 +55,21 @@ def bump_version(version):
         p = os.path.join(REPO, pp)
         if not os.path.isfile(p):
             continue
-        s = open(p, encoding='utf-8').read()
+        s = Path(p).read_text(encoding='utf-8')
         m = re.search(r"POSTPROC_RELEASE\s*=\s*'([^']+)'", s)
         if m:
             old = m.group(1)
             s = re.sub(r"POSTPROC_RELEASE\s*=\s*'[^']*'",
                        "POSTPROC_RELEASE = '%s'" % new_ver, s)
-            open(p, 'w').write(s)
+            Path(p).write_text(s, encoding='utf-8')
             print('[bump] %s: %s -> %s' % (pp, old, new_ver))
         else:
             errors.append('POSTPROC_RELEASE not found in %s' % pp)
 
     # The UI shows the release but exposes the engine ABI/build separately.
     p = os.path.join(REPO, 'web', 'index.html')
-    s = open(p, encoding='utf-8').read()
-    pp = open(os.path.join(REPO, 'tools', 'r2_postproc.py'), encoding='utf-8').read()
+    s = Path(p).read_text(encoding='utf-8')
+    pp = Path(REPO, 'tools', 'r2_postproc.py').read_text(encoding='utf-8')
     build = re.search(r"POSTPROC_BUILD\s*=\s*'([^']+)'", pp).group(1)
     s, display_count = re.subn(r'(<span id="ver">)[^<]*(</span>)',
                               lambda m: m[1] + new_ver + m[2], s)
@@ -80,6 +81,27 @@ def bump_version(version):
         with open(p, 'w', encoding='utf-8') as f:
             f.write(s)
         print('[bump] web/index.html: release %s, engine %s' % (new_ver, build))
+
+    # 26.36: human-readable primary version headers must not stay on .31
+    # while macro/web/PDF stamps advance. Only the primary header is changed;
+    # historical release references and examples remain untouched.
+    for rel, pattern in (
+        ('MANUAL.md', r'(\*\*Version:\*\*[^\n]*?`)R2-[0-9-]+\.[0-9]+[a-z]*'),
+        ('docs/TOOLS_INVENTORY.md', r'(\*Stand: )R2-[0-9-]+\.[0-9]+[a-z]*'),
+    ):
+        p = os.path.join(REPO, rel)
+        if not os.path.isfile(p):
+            errors.append('primary document missing: ' + rel)
+            continue
+        with open(p, encoding='utf-8') as f:
+            text = f.read()
+        text, count = re.subn(pattern, lambda m: m[1] + new_ver, text, count=1)
+        if count != 1:
+            errors.append('primary version header missing: ' + rel)
+        else:
+            with open(p, 'w', encoding='utf-8') as f:
+                f.write(text)
+            print('[bump] %s: %s' % (rel, new_ver))
 
     if errors:
         for e in errors:

@@ -1,3 +1,15 @@
+## Sicherungsstand R2-2026-11-26.36 — 2026-11-30
+
+Register #20: aktive additive Naming-Pilotmigration für direkte Range/Texture-
+Ausgaben (Tool zuerst, keine Unterstriche, Historie hinten, a/b/c/aa). Fertige
+Dateien atomar ohne Überschreiben veröffentlicht; Altbestände nicht umbenannt.
+**Weiter offen:** übrige Generatoren, Cake, Previews und Toolchain-Endnamen.
+MANUAL-PDF-Native-Botanicals-Aussage und Versionskopf korrigiert; echte
+Original-Clip-/Gelenkteile und Finnenstützen weiterhin offen. Nachweise/ZIP/PR:
+`docs-notes/RELEASE-26.36-VERIFICATION.md`. Kein Gesamtabschluss des Registers.
+
+---
+
 ## Sicherungsstand R2-2026-11-26.35 — 2026-11-30
 
 Echte native Botanicals-STL-Kits/Platten für 25 Pflanzen × drei Haltungen,

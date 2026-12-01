@@ -32,7 +32,7 @@ Entscheidung. Kombinationen benennen bewusst den noch offenen Teil.
 | 17 | Einheitliche Generatoren | V/O/F: Audit Sweep, Generator-Matrix, neue Readiness-Gates; abschließende Registerparität und Druckproben bleiben. |
 | 18 | Druck-Gate Generatoren | V/F: vorhandene Gates, Formtestfixture um echten `print_stats.state` ergänzt; Live-Hardware nicht simuliert behaupten. |
 | 19 | Gießformen | V/F: r270/r271 plus Toolchain-Tests; Passungen und reale Teilung Feldtest. |
-| 20 | Dateinamen ohne Unterstrich/Tool zuerst/a–b–c | **O**: Grundschema weiterhin nicht vollständig umgesetzt. Teilfixes .31: Buchstabensuffixe korrekt als Quellversion entfernen, vorhandene Suffixe kollisionssicher behandeln, niemals nach erschöpften Varianten überschreiben, Texturzähler über V99 fortsetzen. Keine Erledigt-Markierung für das gesamte Schema. |
+| 20 | Dateinamen ohne Unterstrich/Tool zuerst/a–b–c | **V/O ab 26.36:** direkte Range-/Texture-Writer auf Tool-Vnn[a..z,aa..]-Objekt--Parameter--Historie umgestellt; alte Namen weiter erkannt/gezählt, keine Umbenennung. Atomare kollisionssichere Veröffentlichung und 32 parallele Pläne getestet. **Offen:** übrige Generatoren, Cake, PIC/Previews und Toolchain-Endnamen. Keine Gesamt-Erledigt-Markierung. |
 | 21 | PIC-Dateien | V/O: vorhandene Render-/Watcherpfade; Lebenszyklusfälle im finalen Register noch explizit zuordnen. |
 | 22 | Range ab Schicht 1 | V/F: Goldenfälle, Release-/Rangeprüfungen; realen Start abnehmen. |
 | 23 | Range-Endclamp | V: Range-/Goldenprüfungen ohne altes `sp`-NameError. |
@@ -138,3 +138,16 @@ Entscheidung. Kombinationen benennen bewusst den noch offenen Teil.
   und Remote-Fast-forward gerettet; Patch identisch zur vorhandenen .33-Sicherung.
   Main-Historie nach Nachladen des flachen Klons ohne Konflikte integriert;
   PR-/Merge-Ergebnis im Releasebericht, nicht als komplette Projektabnahme.
+
+## Fortschritt 26.36
+
+- #20 erstmals aktive Pilotmigration für Range und Texture, nicht nur Namensplanung.
+  Volle Quellnamen, Werkzeug zuerst, keine Unterstriche, explizite History-
+  Trennzeichen, nummernübergreifende Alt-/Neuzählung und a/b/c/aa-Kollisionen.
+  Originale unverändert; fertige Datei per atomarem Hardlink statt Check+Overwrite.
+  Nicht unterstützte Dateisysteme verweigern sicher. Übrige Writer bleiben O.
+- #73: falsche „keine Meshes“-Aussage in der aktuellen MANUAL-PDF-Sektion
+  korrigiert; native Botanicals-Modelle klar von fehlenden Originalteilen getrennt.
+  Neue Naming-Pilotgrenzen und 226 Presets im PDF; MANUAL.md-Versionskopf aktualisiert.
+- #67: Source-Thumbnail-Dateihandle in gcode_meta geschlossen; neue Parallel-/
+  Fehler-/Migrationssuite in CI. Kein pauschaler Abschluss aller historischen Tests.

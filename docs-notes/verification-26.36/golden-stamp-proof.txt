@@ -1,0 +1,1 @@
+PASS final source: all 23 fixture contents and summaries byte-identical to frozen .35 after restoring ONLY the release stamp. Output paths intentionally differ; G-code contents do not.

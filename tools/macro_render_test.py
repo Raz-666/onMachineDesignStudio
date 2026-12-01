@@ -3071,7 +3071,7 @@ _t61 = open(_out61).read()
 # R224: floor/top now count INSIDE the window (default). This window is
 # 3 layers with floor=2/top=1 - the clamp keeps one body layer (top->0).
 tests.append(('R62 make_range: PRINT_START head + Z0.2 on the bed (no mid-air!)',
-    _os61.path.basename(_out61) == 'V01_teil_L3-5.gcode' and _nl61 == 3 and _t61.count('LAYER_MARK') == 3
+    _os61.path.basename(_out61) == 'Range-V01a-teil--L3-5.gcode' and _nl61 == 3 and _t61.count('LAYER_MARK') == 3
     and _t61.startswith('; R2-GEN core')          # R186 stamp first
     and '; R2-RANGE excerpt' in _t61
     and 'PRINT_START MATERIAL=PLA' in _t61 and 'HOTEND_FIRST=215' in _t61 and 'BED=60' in _t61
@@ -5087,7 +5087,7 @@ tests.append(('R74 range: _FILE_INFO at the TOP (live file info correct from lay
     _t74.index('_FILE_INFO') < _t74.index('PRINT_START')
     and _t74.count('_FILE_INFO ') == 1, ''))
 tests.append(('R74 range: END beyond the file clamps to the last layer',
-    (_mod73.make_range(_v74, 3, 99)[1]) == 4 and '_L3-6' in _mod73.make_range(_v74, 3, 99)[0], ''))
+    (_mod73.make_range(_v74, 3, 99)[1]) == 4 and '--L3-6' in _mod73.make_range(_v74, 3, 99)[0], ''))
 tests.append(('R74 range: top-only (floor=0, brim=0) builds (old NameError; '
               'R224: the cap layer counts INSIDE - 3-layer window stays 3)',
     _mod73.make_range(_v74, 2, 4, floor=0, top=1, brim=0)[1] == 3, ''))
@@ -6264,9 +6264,9 @@ _or83b, _ = _mod73.make_range(_src83, 2, 4)
 _or83c, _ = _mod73.make_range(_src83, 2, 4, version=7)   # ignored: auto only
 tests.append(('R83 make_range (R133f): 00_+V name, NEVER overwrites - every '
               'run bumps, version param retired, source never touched',
-    _os74.path.basename(_or83a) == 'V01_teil_L2-4.gcode'
-    and _os74.path.basename(_or83b) == 'V02_teil_L2-4.gcode'
-    and _os74.path.basename(_or83c) == 'V03_teil_L2-4.gcode'
+    _os74.path.basename(_or83a) == 'Range-V01a-teil--L2-4.gcode'
+    and _os74.path.basename(_or83b) == 'Range-V02a-teil--L2-4.gcode'
+    and _os74.path.basename(_or83c) == 'Range-V03a-teil--L2-4.gcode'
     and open(_src83).read() == _before83,
     _os74.path.basename(_or83c)))
 
@@ -7839,7 +7839,7 @@ _moved91 = sum(1 for _u, _v in zip(_o91, _a91)
                if abs(_u[0] - _v[0]) + abs(_u[1] - _v[1]) > 1e-6)
 tests.append(('R91 fuzzy: ALL outer vertices scattered, original untouched',
     _ti91a['shifted'] == len(_o91) and _moved91 == len(_o91)
-    and _os91.path.basename(_t91a) == 'V02_Frame_9x13_FLATx8_TX.gcode'
+    and _os91.path.basename(_t91a) == 'Texture-V02a-Frame-9x13-FLATx8.gcode'
     and _os91.path.exists(_p91) and _ti91a['layers'] > 30,
     'shifted=%d/%d' % (_ti91a['shifted'], len(_o91))))
 
@@ -7910,7 +7910,7 @@ _d91v = _tf91.mkdtemp(prefix='r91v_')
 _at91(_p91, out_dir=_d91v, mode='FUZZY')
 _t91g, _ti91g = _at91(_p91, out_dir=_d91v, mode='FUZZY')
 tests.append(('R91: existing _TX file -> next free version (never overwritten)',
-    _os91.path.basename(_t91g) == 'V02_Frame_9x13_FLATx8_TX.gcode'
+    _os91.path.basename(_t91g) == 'Texture-V02a-Frame-9x13-FLATx8.gcode'
     and _ti91g['version'] == 2, str(_ti91g)))
 def _guard91(fn):
     try:
@@ -17328,7 +17328,7 @@ tests.append(('R155/R247 SD Card browser: REAL folder navigation - the '
 _r2p158 = open('tools/r2_postproc.py', encoding='utf-8').read()
 _tx158 = open('tools/r2_texture.py', encoding='utf-8').read()
 _lcd158 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
-tests.append(('R158/R160 naming source: version FIRST at every generator '
+tests.append(('R158/R160/26.36 naming: legacy generators + tool-first pilot '
               '(Vnn_Name since .120 - the 00_ prefix is GONE, 18+ sites), '
               '_next_gen_version folder-global WITHOUT a prefix argument, no '
               '_WATCH_ROOT left, the texture tool mirrors the scheme (legacy '
@@ -17341,9 +17341,9 @@ tests.append(('R158/R160 naming source: version FIRST at every generator '
               and '_next_gen_version(out_dir, ' not in _r2p158
               and '_WATCH_ROOT' not in _r2p158
               and "def _is_gen_name(name):" in _r2p158
-              and "'V%02d_%s_TX.gcode'" in _tx158
-              and "stem[3:] if stem.startswith('00_')" in _tx158
-              and r"r'^(?:00_)?V(\d+)[a-z]?_'" in _tx158, ''))
+              and "make_name('Texture'" in _tx158
+              and 'from r2_output_names import' in _tx158
+              and 'return _output.publish(), n_layers' in _r2p158, '26.36: Range/Texture use the new tool-first pilot; remaining legacy sites retained'))
 
 # functional: legacy files in the SAME folder keep the numbering honest
 try:
@@ -17970,7 +17970,9 @@ tests.append(('R160b naming E2E: V01 taken -> V01b -> V01c, and the next '
 try:
     _td160c3 = _tf160b.mkdtemp(prefix='r160c3')
     _s160c3 = _os160b.path.join(_td160c3, 'V05_Vase_klein.gcode')
-    _L160c3 = ['; custom', 'M82', 'G28', 'G90', 'G1 F3600']
+    # Relative E makes every layer actually extrude; M82 + constant E1
+    # formerly left layers 2+ empty, now correctly rejected by the Ready gate.
+    _L160c3 = ['; custom', 'M83', 'G28', 'G90', 'G1 F3600']
     for _i160c3 in range(1, 5):
         _L160c3.append('LAYER_MARK')
         _L160c3.append('G1 Z%.2f F600' % (_i160c3 * 0.2))
@@ -17980,7 +17982,7 @@ try:
     _o160c3, _ = _pp160b.make_range(_s160c3, 2, 3)
     _n160c3 = _os160b.path.basename(_o160c3)
     # the source V05_ itself counts in the folder sequence -> excerpt = V06
-    _ok160c3 = (_n160c3 == 'V06_Vaseklein_L2-3.gcode')
+    _ok160c3 = (_n160c3 == 'Range-V06a-Vase-klein--L2-3.gcode')
     open(_os160b.path.join(_td160c3, '00_Garage_V05.gcode'), 'w').write(
         open(_s160c3).read().replace(
             _os160b.path.basename(_s160c3), '00_Garage_V05'))
@@ -17988,13 +17990,13 @@ try:
     _o160c4, _ = _pp160b.make_range(
         _os160b.path.join(_td160c3, '00_Garage_V05.gcode'), 2, 3)
     _ok160c3 = _ok160c3 and \
-        _os160b.path.basename(_o160c4) == 'V07_Garage_L2-3.gcode'
+        _os160b.path.basename(_o160c4) == 'Range-V07a-Garage--L2-3.gcode'
 except Exception as _e160c3:                                        # noqa: BLE001
     _ok160c3 = False
     _n160c3 = repr(_e160c3)
-tests.append(('R160b range tag: 10 chars of the SOURCE OBJECT (version '
-    'prefixes stripped) - source V05_Vase_klein -> V06_Vaseklein_L2-3 (the '
-    'source counts in the sequence), legacy 00_Garage_V05 -> V07_Garage_L2-3 '
+tests.append(('R160b/26.36 range: FULL source object, tool-first (version '
+    'prefixes stripped) - source V05_Vase_klein -> Range-V06a-Vase-klein--L2-3 (the '
+    'source counts in the sequence), legacy 00_Garage_V05 -> Range-V07a-Garage--L2-3 '
     '(was a useless 00V)',
     _ok160c3, str(_n160c3)[:80]))
 
@@ -18030,9 +18032,13 @@ tests.append(('R160c boot guard: no [delayed_gcode] section carries an '
 
 # (12) r2_texture mirrors the guard
 _tx160b = open('tools/r2_texture.py', encoding='utf-8').read()
-tests.append(('R160b texture tool: own letter guard + letter-aware scan',
-    "r'^(?:00_)?V(\\d+)[a-z]?_'" in _tx160b
-    and 'bcdefghijklmnopqrstuvwxyz' in _tx160b, ''))
+import r2_output_names as _names160b
+tests.append(('R160b/26.36 texture tool: shared letter-aware legacy reader and atomic publisher',
+    'with Output(out_dir, fname)' in _tx160b
+    and 'next_version(out_dir)' in _tx160b
+    and _names160b.make_name('Texture',6,'00_V05b_Vase_klein_TX.gcode')
+        == 'Texture-V06a-Vase-klein--TX.gcode'
+    and _names160b.letters(27) == 'aa', 'shared implementation + functional legacy/variant checks'))
 
 
 

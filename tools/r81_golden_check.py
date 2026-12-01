@@ -10,6 +10,9 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.36): all 23 fixture contents and summaries
+byte-identical to frozen .35 with ONLY the release stamp restored. Range paths
+now follow the tool-first pilot, but executable file contents do not change.
 RE-FREEZE HISTORY (R2-2026-11-26.35): stamp-only for these 23 fixtures.
 All 23 current outputs and summaries match the frozen .34 baseline byte-for-byte
 when ONLY POSTPROC_RELEASE is restored to .34. Bricks/kit geometry changes are
@@ -546,19 +549,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Re-frozen from the CURRENT module (26.11); r81 now 23/23 byte-identical
 # (md5 AND summaries). A stamp bump must ALWAYS be followed by a re-freeze
 # here - the goldens are version-stamp-sensitive by design.
-REF_MD5 = {'mr01': 'af6c7e9acb3b3334117895c87a355d52',
- 'mr02': '1b871f49c748427bb46678f8041a310e',
- 'mr03': 'c17e8c8a32a1b46c3c1feadd157b7492',
- 'mr04': 'dac575deec4ff57747cc68f6680acffe',
- 'mr05': '01ac649110cb176310a2210852f87c72',
- 'mr06': '3b4d98d2d97449d9e5810b2fdf8d47f3',
- 'mr07': 'd0619700f31cfe758ecbd10fbc6697d7',
- 'mr08': '219c7bf22b0079567f3bbe1407a1fa7e',
- 'mr09': '8dd7678cdb93b0056105ec6c1a7ab2f0',
- 'mr10': '2e2501ccbd40b1a105d1b4ab15323dda',
- 'mr11': '040f2fde53a10f38d54434924d34c3c0',
- 'mr12': 'c5bc6b66be8a83901d0f773faa5513e3',
- 'mr13': '3556f5f51b43afa11e3f07ca5fce22d6',
+REF_MD5 = {'mr01': 'e2b6ec435a649d73f0a193053b8be4ad',
+ 'mr02': 'ae3fb9bca6a7d12306236256463c9248',
+ 'mr03': 'd460c3b0d4d3dba638ef32d8dfccac90',
+ 'mr04': 'b8b35bf61066ed8ed2b27f319ace856f',
+ 'mr05': '56f7858f96dc2f35e127b94ad8635366',
+ 'mr06': 'adb839bd7f2f0ad7cabb9a66d2390fff',
+ 'mr07': '4718b1011e6904364f8b83d8cf659860',
+ 'mr08': 'b9613065d11216d42c2677b9d1ca6cfb',
+ 'mr09': 'ca2e44e1d5a81ca41b743ee15d6778f8',
+ 'mr10': '8f63063c321bc2653f9c4cbf1e9e4e8a',
+ 'mr11': '7f76363629ac7a9d6011893b43496eef',
+ 'mr12': 'a548399972c1bbbc826a16dc1a3111eb',
+ 'mr13': '25c56874bcdf601ad93d6ea45ded6883',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',
