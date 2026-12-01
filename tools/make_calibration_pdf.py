@@ -123,6 +123,8 @@ def main(toc_seiten=None):
     kb.add_toc(toc_seiten or TOC_STD)
 
     # ---------------------------------------------------------------- Kapitel 1
+    kb.story += H1('26.45: Achsen-Diagnose ohne Auto-Korrektur')
+    kb.story += P('Maintenance > Achsen-Diagnose: Soll und Ist erfassen ohne Bewegung oder automatisches Speichern. CALIBRATE_STEPS zeigt Abweichung und konfigurierte rotation_distance, keinen Korrekturvorschlag. Kein M92; XYZ nicht per Messdruck trimmen. Riemen/Pulley oder Spindel-Hardware pruefen. FLOW-SD bleibt unveraendert, weitere Muster weiterhin offen.')
     kb.story += H1('26.44: FLOW-Startfenster reserviert')
     kb.story += P('Empfohlenes Paket 26.44: Der SD-Reader meldet printing bereits vor der ersten Dateizeile. Der Zustandswaechter reserviert jetzt auch dieses pre-BEGIN-Fenster fuer FLOW, ohne Legacy-Dialog/Heizen/Homing einzuschieben. Alle folgenden 26.43-Einrichtungspflichten und Grenzen gelten weiter. Details: docs-notes/FLOW-START-26.44.md.')
     kb.story += H1('26.43: ausfuehrbarer FLOW SD-Pilot')

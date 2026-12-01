@@ -1,0 +1,61 @@
+[
+  {
+    "script": "tools/test_release45_audit.py",
+    "rc": 0,
+    "seconds": 12.86
+  },
+  {
+    "script": "tools/test_release38_originals_and_sources.py",
+    "rc": 0,
+    "seconds": 14.59
+  },
+  {
+    "script": "tools/test_release43_flow_sd.py",
+    "rc": 0,
+    "seconds": 8.12
+  },
+  {
+    "script": "tools/test_release42_flow_queue.py",
+    "rc": 0,
+    "seconds": 4.34
+  },
+  {
+    "script": "tools/test_release41_flow_plan.py",
+    "rc": 0,
+    "seconds": 0.77
+  },
+  {
+    "script": "tools/test_release39_calibration_feedback.py",
+    "rc": 0,
+    "seconds": 2.27
+  },
+  {
+    "script": "tools/test_release31_regressions.py",
+    "rc": 0,
+    "seconds": 1.99
+  },
+  {
+    "script": "tools/config_validator.py",
+    "rc": 0,
+    "seconds": 2.37
+  },
+  {
+    "script": "tools/r166_template_check.py",
+    "rc": 0,
+    "seconds": 2.99
+  },
+  {
+    "script": "tools/r218_webui_check.py",
+    "rc": 0,
+    "seconds": 0.2
+  },
+  {
+    "script": "tools/r81_golden_check.py",
+    "rc": 0,
+    "seconds": 0.41
+  },
+  {
+    "script": "review-checks",
+    "rc": 0
+  }
+]

@@ -1,3 +1,16 @@
+## 26.45: Achsen-Diagnose und erweiterte Quellenprüfung
+
+CALIBRATE_STEPS-Laufzeitfehler (falsche Sektionen/steps_per_mm/M92) repariert.
+XYZ ist jetzt bewusst read-only: Abweichung und vorhandene rotation_distance,
+keine Messdruck-Autokorrektur. LCD-Referenzeditor bewegt nichts mehr und plant
+kein SAVE_CONFIG; Ergebnis/Hardwarehinweis auf dem Display. Quellensuche
+rekursiv auf neuere Register/Codekommentare/Stubs erweitert, keine Kandidaten
+pauschal erledigt. Neu geprüfte Befunde S45-01..05 samt Akzeptanz/Resten:
+`docs-notes/ACHSEN-UND-QUELLEN-26.45.md` bzw. `ACHSEN-UND-QUELLEN-26.45.md`.
+Alle REGISTER-/A38-/C39-/Analyse-Aufträge bleiben aktiv; weitere SD-Muster,
+Settings/Resultatgültigkeit und Originalmontagen sind weiter Implementierung,
+nicht nur Feldabnahme. 26.44 und ältere ZIPs unverändert erhalten.
+
 ## 26.44: FLOW-Startfenster gegen Legacy-Eingriff reserviert
 
 Zusaetzlicher Schutz vor dem ersten _FLOW_SD_BEGIN: der native SD-Reader setzt

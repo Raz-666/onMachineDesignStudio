@@ -961,6 +961,8 @@ else:
         'input_shaper': {'shaper_type_x': 'mzv', 'shaper_freq_x': 38.2,
                          'shaper_type_y': 'ei', 'shaper_freq_y': 32.0},
     }
+    # .45: the additional live object has exactly four scalar status fields.
+    FIX['gcode_macro CALIBRATE_STEPS'] = {'axis': '-', 'deviation': 0.0, 'rotation': 0.0, 'valid': 0}
     # .42: preflight UI defaults are exported/queryable like other macro objects.
     FIX['gcode_macro _FLOW_SD'] = {'ready': False, 'file': '', 'start_arm': '', 'active': False, 'stage': 'Idle', 'user_pause': False, 'auto_wait': False, 'heat_stage': '', 'heat_ticks': 0, 'cancel_arm': False, 'saved': {}, 'hot': 0.0, 'bed': 0.0, 'layers': 0, 'flow': 0.0, 'speed': 0.0}
     FIX['gcode_macro _FLOW_PLAN_UI'] = {'service_ready': False, 'pending': False, 'status': 'Noch kein Plan', 'arm': {}, 'request_nonce': 0, 'ack_nonce': 0, 'version': 0, 'layers': 0, 'flow': 0.0, 'speed': 0.0, 'hotend': 0.0, 'bed': 0.0}
@@ -1254,7 +1256,9 @@ check('T3b export: live_objects present - exactly the menu references '
       % len(_lo204),
       'gcode_macro _STATE' in _lo204 and 'save_variables' in _lo204
       and 'print_stats' in _lo204 and 'gcode_macro GEN_LABELS' not in _lo204
-      and len(_lo204) < 25)
+      and len(_lo204) <= 25  # .45: one additional four-scalar diagnostic object
+      and set(_lo204) == set(mje.extract_live_objects(mje.parse_menu_cfg(
+          os.path.join(REPO, 'menus', 'lcd_menues.cfg')))))
 
 # T4: _DIALOG_PEEK wired at every dialog site
 _c08 = open(os.path.join(REPO, 'macros', '08_print_start_stop.cfg')).read()

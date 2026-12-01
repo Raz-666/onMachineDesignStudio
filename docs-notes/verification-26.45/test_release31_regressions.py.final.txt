@@ -1,0 +1,17 @@
+[meta] .r2pending-skiibryi.r2tmp: thumbnail + time + filament added
+test_collision_suffix_sources_and_never_overwrite (__main__.Release31Regressions.test_collision_suffix_sources_and_never_overwrite) ... ok
+test_file_fan_tracks_curves_and_hard_off_respects_first_layer (__main__.Release31Regressions.test_file_fan_tracks_curves_and_hard_off_respects_first_layer) ... ok
+test_hard_zero_is_active_and_scale_cannot_glitch_it (__main__.Release31Regressions.test_hard_zero_is_active_and_scale_cannot_glitch_it) ... ok
+test_metadata_error_blocks_ready (__main__.Release31Regressions.test_metadata_error_blocks_ready) ... ok
+test_model_exports_are_data_not_print_jobs (__main__.Release31Regressions.test_model_exports_are_data_not_print_jobs) ... ok
+test_pdf_index_has_every_macro (__main__.Release31Regressions.test_pdf_index_has_every_macro) ... ok
+test_preview_zero_is_not_default_queue (__main__.Release31Regressions.test_preview_zero_is_not_default_queue) ... ok
+test_range_metadata_is_immediately_idempotent_and_print_end_last (__main__.Release31Regressions.test_range_metadata_is_immediately_idempotent_and_print_end_last) ... ok
+test_retired_fan_rows_have_boolean_enable_values (__main__.Release31Regressions.test_retired_fan_rows_have_boolean_enable_values) ... ok
+test_stencil_all_plates_finalized_before_ready (__main__.Release31Regressions.test_stencil_all_plates_finalized_before_ready) ... ok
+test_toolchain_metadata_precedes_ready_and_selection (__main__.Release31Regressions.test_toolchain_metadata_precedes_ready_and_selection) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 1.857s
+
+OK

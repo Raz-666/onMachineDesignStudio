@@ -1,0 +1,6 @@
+[meta] .r2pending-z5zg57m2.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-udfx9ljm.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-aw93pb_9.r2tmp: thumbnail + time + filament added
+[bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+[bed] [!] [r2_postproc] in printer.cfg HALTS KLIPPER (unknown config section) - remove it / let setup.sh migrate it to [gcode_macro _R2_CONFIG] (values still read here as a courtesy)
+[bed] [!] [r2_postproc] in printer.cfg HALTS KLIPPER (unknown config section) - remove it / let setup.sh migrate it to [gcode_macro _R2_CONFIG] (values still read here as a courtesy)

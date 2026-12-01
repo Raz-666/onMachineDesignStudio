@@ -73,7 +73,7 @@ Entscheidung. Kombinationen benennen bewusst den noch offenen Teil.
 | 58 | Düsenreinigungsschalter | V/O/F: bestehende Menü-/Paketkorrektur noch final im Register belegen; realen Ablauf nicht verändern. |
 | 59 | Input-Shaper-LCD | V/F: Wartungsmenü und Kalibrierprüfungen; ADXL/Resonanzmessung braucht Hardware. |
 | 60 | Steps/Belt-Menü | V/O/F: Kalibrierkorrekturen vorhanden; finale Menüzuordnung noch dokumentieren, Motor-/Riemenmessung Feld. |
-| 61 | CALIBRATE_STEPS-Jinja | V: Kalibrier-/Jinja-Syntaxprüfungen. |
+| 61 | CALIBRATE_STEPS-Jinja | **26.45 V/O/F:** Syntax war kein Funktionsbeweis. Falsche Sektionen/steps_per_mm/M92 jetzt entfernt, read-only XYZ-Diagnose anhand echter stepper-Sektionen; keine XYZ-Messdruckkorrektur. LCD ohne Bewegung/Auto-Save. Laufzeit-/Negativtests und Restarbeit S45-01/02 in ACHSEN-UND-QUELLEN-26.45.md. |
 | 62 | _INIT_DEFAULTS-Syntax | V: Konfigurations-/Templategates. |
 | 63 | Shell-Command-Erweiterung auf Pi | V/F: Diagnose-/Parserregressionen offline; installierte fremde Datei auf Pi nur dort prüfen. |
 | 64 | STATE-Variablen | V: 317 deklariert, Validator ohne Fehler; `range_armed` vorhanden. |
