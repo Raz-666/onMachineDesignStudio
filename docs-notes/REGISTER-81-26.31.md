@@ -47,7 +47,7 @@ Entscheidung. Kombinationen benennen bewusst den noch offenen Teil.
 | 32 | Velocity/Speed live | V/F: Prozentfaktor getrennt von mm/s-Grenze, Reset-Test prüft vollständige SET_VELOCITY_LIMIT-Form. Tatsächliche Bewegung Feld. |
 | 33 | Retraction-Hierarchie | V/O/F: vorhandene Retraction-/Overridepfade; Anzeigeparität und Registerzuordnung abschließen. |
 | 34 | Datei-Speed gegen reale Geschwindigkeit | V/F: längengewichtete Messwerte aus Paketkorrektur; physikalisch erreichbare Geschwindigkeit und Beschleunigungsgrenzen Feld. |
-| 35 | Konsolenflut | O/F: konkrete R2-Meldungsquellen noch nach Häufigkeit bilanzieren; Klipper-eigene Stats getrennt behandeln. |
+| 35 | Konsolenflut | **V/O/F ab 26.37:** automatische Hot-Path-Erfolgsechos opt-in, unveränderte Nicht-Konsolenbefehle in 792 Alt-/Neu-Renders. 1116 Makro-Quellstellen (699 RESPOND, 416 NOTIFY-Aufrufe, 1 action_respond_info) nach Quelle/Aufrufklasse bilanziert. 3060→0 wiederholte R2-Echos im Offline-Stromtest. Status/Warnungen/Fehler/Live-Rückmeldung bleiben sichtbar. **Offen:** dynamische Aufrufraten indirekter/weiterer Makros sowie reale Logs/MCU-Last. Klipper-Stats und Servicejournal nicht unterdrückt. |
 | 36 | Texturbibliothek/Presets | **V ab 26.35:** 113 Muster / 226 Presets, jedes bisherige unverändert plus sanfte Variante mit anderer Skala/Amplitude. Tatsächliche CFG-Abdeckung in `verification-26.35/preset-coverage.json` und `test_release35_geometry.py`, keine bloße V2-Namenszählung. |
 | 37 | Vorschauen im PDF | V: Textur-PDF aus allen 113 Konfigurationscodes statt alter 55er-Liste; dynamischer Presetumfang. |
 | 38 | Z-Naht-Menü | V/O: vorhandenes Paket nachgezogen; finale Menü-zu-Registerzuordnung noch sichern. |
@@ -151,3 +151,15 @@ Entscheidung. Kombinationen benennen bewusst den noch offenen Teil.
   Neue Naming-Pilotgrenzen und 226 Presets im PDF; MANUAL.md-Versionskopf aktualisiert.
 - #67: Source-Thumbnail-Dateihandle in gcode_meta geschlossen; neue Parallel-/
   Fehler-/Migrationssuite in CI. Kein pauschaler Abschluss aller historischen Tests.
+
+## Fortschritt 26.37
+
+- #35: Diagnose-Success-Echos in den Datei-/Feature-Hotpaths schaltbar und
+  standardmäßig OFF, bestehende Feature-Signatur-Deduplizierung im Verbose-Modus
+  erhalten. Neuer Laufzeitschalter strikt 0/1, SHOW_STATUS nennt aktuellen Wert.
+- #67: eigene Klipper-Dialekt-Render-Suite mit 396 Konfigurationsfällen für
+  Quiet/Verbose-Parität, 792 Vergleichen zum eingefrorenen .36-Stand,
+  Fehler-/Warnungs-/Heater-off-/Shaper-Restore-/Mutationsfällen. Ältere
+  Makro-Erwartungen prüfen Erfolgsechos jetzt ausdrücklich im Verbose-Modus.
+- Wiederholte Workspace-Rücksetzung sicher abgefangen. Kein Reset/Force-Push,
+  keine historische Korrektur blind erneut angewendet, keine alten ZIPs gelöscht.

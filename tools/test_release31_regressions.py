@@ -156,7 +156,12 @@ class Release31Regressions(unittest.TestCase):
         from r266_manual_index import zellen_aus_handbuch
         text = (ROOT / 'MANUAL.md').read_text().split('## 25. Complete macro index', 1)[1].split('## 26.', 1)[0]
         rows = zellen_aus_handbuch(text)
-        self.assertEqual(413, len(rows))  # .34 adds four public macros + idle state/hook
+        # Compare the complete live set, not a release-specific magic count.
+        # .37 adds SET_CONSOLE_VERBOSE; equal counts alone could hide a missing
+        # macro paired with a stale extra entry.
+        from r265_manual_check import makros
+        self.assertEqual(set(makros()), set(rows))
+        self.assertIn('SET_CONSOLE_VERBOSE', rows)
         self.assertNotIn('STL_EXPORT', rows)
         self.assertIn('SET_FAN_HARD', rows)
 

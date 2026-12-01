@@ -1,0 +1,13 @@
+{
+  "macros/01_state.cfg": "db371dd7ae80a035e49f77568abc6e2a7fa33ea9e6b48419349e5f684b67cef7",
+  "macros/04_notify.cfg": "0ab17f066f0a0724acb94301133dd3491e0044bd866b30a44dd9cebc5a6e1832",
+  "macros/06_temp_controls.cfg": "76bddf7870164335bd192b3a56640d385816ca4516967c1a7e7a0f454da7e7ea",
+  "macros/10_live_tuning.cfg": "76363b9a5a8e3b661bded7568b5d67307cd555e45ee036a094926b3e0661b34f",
+  "tools/test_release37_console.py": "8cf25661a9800a7dc803e50e2d275b66d98dec6acaf7826c7a028b6fee78d06e",
+  "tools/r2_console_audit.py": "70934a251b7e27d80bdcf5b3db7726e41a69278c73523b6134289a6820f223e4",
+  "tools/r2_postproc.py": "0a49ab2b2560e20c48fffed3ea40882e3016591cf059ff2278a7f7910d9cc610",
+  "tools/r2_postproc_next.py": "0a49ab2b2560e20c48fffed3ea40882e3016591cf059ff2278a7f7910d9cc610",
+  "tools/macro_render_test.py": "a5c18b08c77016669e1442764ad426fa4d68fc93be084fd046daa510fe3da1c7",
+  "tools/test_release31_regressions.py": "a3c4da476d3e9eacb9dcfa77ce9b508b1ccf85aa7abbe2c3a7ba8e06e333b2da",
+  "tools/make_manual_pdf.py": "9e2d32e379a2281c4356ce233ea136a6e774c1b2ee97984aa7f34146db8f9e50"
+}

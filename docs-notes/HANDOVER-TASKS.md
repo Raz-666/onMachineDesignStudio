@@ -1,3 +1,20 @@
+## Sicherungsstand R2-2026-11-26.37 — 2026-11-30
+
+Register #35: wiederholte automatische Override-/Feature-Erfolgsmeldungen
+standardmäßig still. `SET_CONSOLE_VERBOSE ENABLE=1` aktiviert sie gezielt,
+`ENABLE=0` beendet die Diagnose; nur RAM, nach Klipper-Neustart wieder OFF.
+Status, NOTIFY, Warnungen/Fehler, Heiz-/Wartehinweise und explizite Live-Regler
+bleiben sichtbar. Native Klipper-Echos/Stats und Watcher-Servicejournal werden
+nicht gefiltert. 792 Alt-/Neu-Renders mit gleichen Nicht-Konsolenbefehlen;
+1020 Lüfter-/PA-/Retraction-Zyklen: 3060 -> 0 R2-Erfolgsechos bei gleicher
+Befehlsfolge. Quellstellenbilanz und Grenzen dokumentiert, kein MCU-Heilversprechen.
+Erneut zurückgesetzten Workspace per Stash geborgen; identischen Altpatch und
+frühere Dateien belegt, nach Historiennachladen sicher auf gemergte .36 gebracht.
+Nachweis: `docs-notes/RELEASE-26.37-VERIFICATION.md`. Register weiter offen,
+insbesondere Naming-Restmigration und Botanicals-Originalgelenke/Finnenstützen.
+
+---
+
 ## Sicherungsstand R2-2026-11-26.36 — 2026-11-30
 
 Register #20: aktive additive Naming-Pilotmigration für direkte Range/Texture-
