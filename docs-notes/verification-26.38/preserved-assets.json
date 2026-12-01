@@ -1,0 +1,142 @@
+{
+  "tools/r2_audio_synth.py": {
+    "sha256": "e673d9d33da088bcd0934524a911495d19c2edcfaa5bdcd668c5d11c1f3df695",
+    "unchanged_from_26_37": true
+  },
+  "tools/r2_audio_play.sh": {
+    "sha256": "44be29035513ab8b6d0cd4d8b200e7dc12cf03d6536c1c2cdcf286bf7c51a529",
+    "unchanged_from_26_37": true
+  },
+  "tools/r2_voice_library.py": {
+    "sha256": "1eb155cddd175b6e5b1b551c622947796422cd977e4fabacb7a47848a273ba21",
+    "unchanged_from_26_37": true
+  },
+  "macros/02_sounds.cfg": {
+    "sha256": "9dcd768d545e3f0f980dabec7e4e20a9d793c8ad6b87c45487793dff80aab640",
+    "unchanged_from_26_37": true
+  },
+  "tools/r2_botanical_mesh.py": {
+    "sha256": "c572785892ca33cdea0fb6d831c6d1ec41c8316ace0e4743581f0fa2f1655c72",
+    "unchanged_from_26_37": true
+  },
+  "tools/botanicals_modul.py": {
+    "sha256": "8ceae361c4ec315943d51ccb70f07d57d45443d5ab06b24d671650b2223ec1d3",
+    "unchanged_from_26_37": true
+  },
+  "tools/r2_brick_fit.py": {
+    "sha256": "d8b967364b78f8ea26e8d727874dd689885e7c96ea8bdfe2f8131e7a4a18dcac",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/AUDIO-26.33-preview.wav": {
+    "sha256": "223fa019cee50d705274615f56abad2e3caf506743bc4124f511cebfb48e13fa",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/AUDIO-26.34-repertoire.wav": {
+    "sha256": "022c2c27bab80dca095414fdcdbea2cc76a11c5381a5c05d3985c84ea4133645",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/AUDIO-26.35-optional-intro.wav": {
+    "sha256": "61f41ef60780d1f524f6490b455aba0d2838e1bc0bebdcfae3e10700bcea2bc8",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/audio-26.34/chapters.json": {
+    "sha256": "96cd0c1f602c27f1d1a4360ab50721554965cf141e58b75b9e1200785616122c",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/audio-26.34/r2_done.wav": {
+    "sha256": "ea82effbd68625c5e0c1d2880bb982c98c6aa5a82cffc55317688f0705ee8748",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/audio-26.34/r2_happy.wav": {
+    "sha256": "983f8196a89d35445b5794dd511a48dfcef92a490555e8cfe08c25116ae3e4a7",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/audio-26.34/r2_idle.wav": {
+    "sha256": "e17f87051c20faf0c217440f71543c3eee5469aa8574e589b390026fbac2695c",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/audio-26.34/r2_pause.wav": {
+    "sha256": "825b2af5b666e2b51edc97b13796956cb3f48d817159df9d03f0f4dd524f0228",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/audio-26.34/r2_question.wav": {
+    "sha256": "227d817ed6b687f7ba9f21b6f85d47666f0d4425003bdfba7db12384df1af37a",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/audio-26.34/r2_resume.wav": {
+    "sha256": "aa3a27af71a07e23ff4abf56c54a561c8ec13d05367a06d71e9e425575946ab5",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/audio-26.34/r2_sad.wav": {
+    "sha256": "ba385ebab4edbd67356c771fd7030eefe277c070e511663297900c3de7a25264",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/audio-26.34/r2_start.wav": {
+    "sha256": "257d109fcb2b11ad31a0535d69738d7082230a391ef0b54dcf771e5fcd50045d",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/examples-26.35/rose-gerade/README.md": {
+    "sha256": "6331f232b56b4b3c47cb54f960627ae5656e321bd5b6229de1fe94dfe07db9f2",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/examples-26.35/rose-gerade/assembly.pdf": {
+    "sha256": "795a412f8a9bc869ad4c5b0f9cb97b27fcdb22df5124926237a7a88139bc995b",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/examples-26.35/rose-gerade/assembly.svg": {
+    "sha256": "7f28cb85963f3b419d4c765dec550fcc9f63992e63b6fca1b7d991128a88d61a",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/examples-26.35/rose-gerade/assembly.txt": {
+    "sha256": "050d747b46548ea444bf6dc25fb13c4b09a0b7e39bb88e1f25731caa9279ffb4",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/examples-26.35/rose-gerade/cap.stl": {
+    "sha256": "3a6d1c50bae70a61e5eda7507cb46fd6a6e3d4b98e5a3f3ec07eb006f05b69bc",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/examples-26.35/rose-gerade/foot.stl": {
+    "sha256": "0c64d4e2c31c377175b9811052276939b928d6c9e0fee604b1b4541a2578046f",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/examples-26.35/rose-gerade/head.stl": {
+    "sha256": "2b947cadc40b83299550709a30c0a75f7f3efd7f4c0de3d81a14a652dc086e1b",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/examples-26.35/rose-gerade/kit.json": {
+    "sha256": "c4e67322ad895dec400f526c6b4af275c3f0a01be383ba0725d2a25600ce020e",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/examples-26.35/rose-gerade/leaf.stl": {
+    "sha256": "e8bc98c2ef95b17e39930c42c4552537a34927b1340a5adb071392f58bc3b308",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/examples-26.35/rose-gerade/plate-01.stl": {
+    "sha256": "38f5e83ff1e4112bdf2b0caf55653bfbe1eaecce423d33fae4bddf7bbc888a6b",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/examples-26.35/rose-gerade/spacer.stl": {
+    "sha256": "a59059d406973497e6e13a9b9d3ead7dec059cecfa7aff22d21cb134511a96fb",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/examples-26.35/rose-gerade/stem.stl": {
+    "sha256": "eb233fc9f8cfa5b52a4c4bbae959ba8fd48b643e5bf26f60c0b6b1710e19f167",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/imported-26.34/README.md": {
+    "sha256": "fe8302d4cb801819a7a155903bf55b94d7e54d708a4a493b833f04225bf1710e",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/imported-26.34/botanicals_modul.original.py.txt": {
+    "sha256": "626130529f92eddaafc170675f9ca6575258731b590ff84a452f49156b9aab71",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/imported-26.34/gcode_to_blocks.original.py.txt": {
+    "sha256": "12eaf5e388d7e8d69c42e51636cf543391502a3501582930d4857aa6f1e03c81",
+    "unchanged_from_26_37": true
+  },
+  "docs-notes/imported-26.34/sha256.json": {
+    "sha256": "56c5c9ace2b319ae10030266d61d13514a7fa7b03f7985d298ee1360f5c0008f",
+    "unchanged_from_26_37": true
+  }
+}

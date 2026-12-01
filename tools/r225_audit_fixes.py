@@ -245,9 +245,20 @@ check('A5 footer: layer_height / first_layer_height / total layers count '
       re.search(r'^; layer_height = \S+', footer, re.M)
       and re.search(r'^; first_layer_height = \S+', footer, re.M)
       and re.search(r'^; total layers count = \d+$', footer, re.M))
-check('A5 position: the meta block sits at the END of the file',
-      raw.rstrip('\n').split('\n')[-1].startswith('; R2-META sig')
-      and raw.index('; thumbnail begin') > raw.index('G1'), '')
+def generated_footer_position(text):
+    # .31 deliberately keeps M107/PRINT_END after metadata, so the final
+    # executable command stays PRINT_END. Do not allow arbitrary late motion.
+    tail = text.rstrip('\n').split('\n')
+    return (len(tail) >= 3 and tail[-3].startswith('; R2-META sig')
+            and tail[-2:] == ['M107', 'PRINT_END']
+            and text.index('; thumbnail begin') > text.index('G1'))
+
+
+check('A5 position: metadata footer immediately before final M107/PRINT_END',
+      generated_footer_position(raw), '')
+check('A5 position counter-test: motion inserted after the signature is rejected',
+      not generated_footer_position(raw.replace('M107\nPRINT_END\n',
+                                               'G1 X1\nM107\nPRINT_END\n')), '')
 b1 = open(mp, 'rb').read()
 check('A5 idempotent: a second finalize writes nothing (R215 watcher '
       'scan)', gm.finalize(mp) == 'same' and open(mp, 'rb').read() == b1)

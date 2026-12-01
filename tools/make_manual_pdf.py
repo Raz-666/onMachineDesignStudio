@@ -2837,12 +2837,15 @@ chapter('C','Appendix C: First start &amp; updates',
 chapter('R','Current release: offline corrections',
   P('Version ' + _R2VER + ': source and tests reconciled; physical printer acceptance remains separate.'),
   H2('Botanicals, Blocks and the host robot personality'),
-  P('Bricks > Botanicals (STL): 25 plants x 3 postures. Original catalogue plans remain separate. '
-    'The native folder contains real R2-adaptation meshes: foot, stem, leaves, spacer, flower and cap; '
-    'arranged STL plates and dimensioned assembly PDF/SVG. Not exact numbered catalogue replicas. '
-    'Re-slice, add supports for sideways stems, test fit/stability. Original clips/ball joints and '
-    'generated fin supports remain open. No direct G-code or automatic print selection. '
-    'Bricks shares nozzle-dependent fit formulas; physical clutch coupons are still required.'),
+  P('Bricks > Botanicals (Original): original fidelity is required - the same parts, joints and assembled '
+    'result, not a lightweight R2 substitute. The uploaded 25-plant catalogue is an adapted draft, not '
+    'a verified official set. Original-Check exports plan.json, a draft part-accounting PDF and '
+    'reference-audit.json with BLOCKED_REFERENCE status. No substitute STL or print job is generated.'),
+  P('Needed: exact original set/model and revision, authoritative inventory/colors, per-part geometry '
+    '(including undersides, clips and ball/socket joints), assembly positions/connections, and '
+    'orientation/fin-support/brim strategy. 75 catalogue variants and 15 part IDs are audited, none '
+    'accepted as an original replica. Historical native R2 alternatives and existing examples are '
+    'preserved but no longer automatically exported. Physical fit and support removal remain unverified.'),
   P('Tools > Blocks (STL model): voxelizes deposited toolpaths with strict modal state. '
     '1..8 mm per axis, 0.1-mm grid. Excludes tagged auxiliary structures, refuses unknown state/arcs. '
     'Model only: inspect/repair, re-slice, regenerate supports. No original support G-code replayed.'),

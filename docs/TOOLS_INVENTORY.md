@@ -3,7 +3,7 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-26.37 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-26.38 (R285). Auto-checked against reality by
 `tools/r165_doc_check.py`; the version line here is not typed by hand —
 see "The version rule" below.*
 
@@ -300,8 +300,8 @@ the live print path.
 | `r2_voice_library.py` | 21 Host-Stimmungen, 33 Varianten, Original-Fanfare optional |
 | `r2_audio_synth.py` / `r2_audio_play.sh` | genehmigte Klangfarbe, benannte Dialoge oder numerische Custom-Tunes, reine Host-Wiedergabe |
 | `botanicals_modul.py` | aktiver 25-Pflanzen-Katalog/Planer, keine organischen Meshes |
-| `r2_botanicals.py` | Bricks-Unterkategorie, Katalogplan plus native STL-Kits/Platten, keine Druckauswahl |
-| `r2_botanical_mesh.py` | echte geschlossene native R2-Blatt-/Blüten-/Stängelmodelle, Platten und bemaßte Montage |
+| `r2_botanicals.py` | Bricks-Unterkategorie, Originaltreue erforderlich: Referenz-/Katalogberichte, keine automatischen Ersatz-STLs |
+| `r2_botanical_mesh.py` | historischer nativer R2-Eigenentwurf, erhalten aber nicht als Originalnachbau akzeptiert oder regulär exportiert |
 | `test_release35_geometry.py` | 75 Varianten: orientierte geschlossene Meshes, Plattenabstände, Röhren/Kits, 226 Presets und optionales Intro |
 | `r2_brick_fit.py` | gemeinsame düsenabhängige Passungsformeln für Bricks/Kit |
 | `gcode_to_blocks.py` | strict-modal Toolpath-Voxelisierung, STL-Modell statt direktem G-Code |
@@ -337,3 +337,19 @@ for quiet/verbose command parity and a 1020-cycle file-stream regression. Legacy
 macro-render response assertions explicitly opt into verbose mode. The separate
 one-off .36 comparison receipt covers 792 renders against the frozen old macros.
 No service, printer or MCU command is executed by these tests.
+
+### 26.38: original fidelity and full analysis source tracking
+
+`r2_botanical_reference.py`: reference audit for all 75 catalogue variants,
+15 design IDs, part/color/quantity/role accounting and five missing-reference
+contracts. No original-set/part equivalence or print readiness claimed.
+Regular `GEN_BOTANICALS` exports JSON/PDF/reference audits only; historic native
+adaptations are preserved but no longer silently substituted.
+
+`r2_task_source_index.py`: read-only inventory of all 158 analysis files and
+1259 overlapping source records (not tasks), including all 101 current master
+checkboxes, 521 older inherited crosswalk rows, 93 concept headings, 32 legacy
+IDs and 512 authoritative briefing paragraphs. No historical E flag promoted.
+See `ANALYSE-RESTAUFTRAEGE-26.38.md` for the 24 actionable follow-up groups.
+`test_release38_originals_and_sources.py` tests these contracts plus actual
+queue/range/doctor multi-command notifications and a counter-mutation.

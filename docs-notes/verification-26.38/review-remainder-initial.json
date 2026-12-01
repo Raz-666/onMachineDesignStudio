@@ -1,0 +1,170 @@
+[
+  {
+    "script": "r110_gcode_dialects.py",
+    "rc": 0,
+    "tail": [
+      "[seqaudit] elegoo.gcode: S4 top surface on layer 1",
+      "--- kiri---------------- ",
+      "--- astroprint---------- ",
+      "--- slicebeam----------- ",
+      "[seqaudit] slicebeam.gcode: S4 top surface on layer 1",
+      "--- superslicer--------- ",
+      "--- ideamaker----------- ",
+      "--- simplify3d---------- ",
+      "--- reprap-old---------- ",
+      "--- s3d-ztravel--------- ",
+      "--- marlin-volumetric--- ",
+      "",
+      "tagged-feature hit rate on the corpus: 46/46 (100%)",
+      "R110 DIALECT CORPUS: all 13 families passed"
+    ]
+  },
+  {
+    "script": "r190_tag_ladder.py",
+    "rc": 0,
+    "tail": [
+      "PASS  L5 labels: SEQWARN-free (ironing after mid-layer tops is LEGAL - the corrected rule; layer-1 solid is BOTTOM, brim in the window)",
+      "PASS  L5 labels: every ironing layer has a top surface before it in the same layer (S2, corrected: ANY top, not only the last)  [iron layers [4] top layers [4]]",
+      "PASS  Bambu ;FEATURE: read like ;TYPE: (.135 TYPE_RE extension) - tagged, not derived, canon applied  [_FILE_INFO TOTAL_LAYERS=3 BY_OBJECT=0 FS_INFILL_SPARSE=45 TYPES=WALL-OUTER,INFILL-SPARSE F]",
+      "PASS  Bambu ;FEATURE: an unknown vocabulary still falls to CUSTOM (honesty preserved through the new regex)",
+      "[straytag] stray_tag.gcode: one global tag (WALL-OUTER), 2 features re-derived from geometry",
+      "PASS  R225 stray tag: one global ;TYPE: over a multi-feature file is re-derived from geometry (levels compared, STRAYTAG names the tag that lied)  [_FILE_INFO TOTAL_LAYERS=3 BY_OBJECT=0 FS_WALL_OUTER=30 FS_INFILL_SPARSE=45 TYPES=WALL-OUTE]",
+      "PASS  R225 stray tag: geometry AGREES with the single tag (pure walls) - the tag stays untouched, no DERIVED keys  [_FILE_INFO TOTAL_LAYERS=3 BY_OBJECT=0 FS_WALL_OUTER=30 TYPES=WALL-OUTER FTRAVEL=100 MAXRAT]",
+      "PASS  L3 air scan (.135): dense hatch over a void = BRIDGE (anchored deck, outside any loop)  [_FILE_INFO TOTAL_LAYERS=6 BY_OBJECT=0 FS_WALL_OUTER=30 FS_BRIDGE=45 FS_SURFACE_TOP=45 TYPE]",
+      "PASS  L3 air scan: dense over SPARSE below stays SURFACE-TOP (material below counts - no false bridge)  [_FILE_INFO TOTAL_LAYERS=5 BY_OBJECT=0 FS_WALL_OUTER=30 FS_INFILL_SPARSE=45 FS_SURFACE_TOP=]",
+      "[seqaudit] seq_violation.gcode: S1 ironing on layer 1; S2 ironing without a top before it; S3 brim beyond the brim window",
+      "PASS  L5 sequence audit (.135): impossible stream flags SEQWARN (ironing on layer 1, without a top; brim beyond the window)  [_FILE_INFO TOTAL_LAYERS=4 BY_OBJECT=0 SEQWARN=3 FS_IRONING=45 FS_WALL_OUTER=30 FS_SURFACE_]",
+      "PASS  L5 sequence audit: the NAMED rules match the fixture (S1+S2 from layer-1 ironing, S3 from the late brim)  [['S1 ironing on layer 1', 'S2 ironing without a top before it', 'S3 brim beyond the brim window']]",
+      "",
+      "R190 TAG LADDER: 36 checks, 0 FAIL - all levels green"
+    ]
+  },
+  {
+    "script": "r225_audit_fixes.py",
+    "rc": 1,
+    "tail": [
+      "  ok   A5 self-heal: an old-layout block rewrites ONCE to fmt=2 (the old signature alone must not keep the broken 2-int format alive)",
+      "  ok   A5 hands off: slicer files keep THEIR metadata",
+      "--- A6: slicer-families.md vocabulary through TYPE_RE + canon",
+      "  ok   A6 vocabulary: 31 spellings from the family document resolve (S3D space dialect, FlashPrint structure, Kiri:Moto bare words, KISSlicer faces/crown, ideaMaker towers, Orca CamelCase + aggregate roles) and 5 prose lines stay inert",
+      "--- A7: one global APPLY_TYPE/;TYPE: - levels compared",
+      "  ok   A7 reference: the same geometry untagged derives the feature set",
+      "[straytag] a7_stray.gcode: one global tag (WALL-OUTER), 4 features re-derived from geometry",
+      "  ok   A7 stray tag: ONE global ;TYPE: over a multi-feature file is re-derived from geometry (level 1 counts ONE distinct tag, level 2 finds four features - the derived view wins, STRAYTAG names the tag, the feature set EQUALS the untagged reference)",
+      "  ok   A7 stray tag: idempotent (the re-derived file skips on the second pass)",
+      "  ok   A7 mirror: geometry AGREES with the single tag (pure walls) - the tag stays, only the cross-check is noted",
+      "  ok   A7 multi-tag: real feature switches stay TAGGED (no cross-check interference)",
+      "",
+      "R225 AUDIT FIXES: 24 checks, 1 FAIL",
+      "  - A5 position: the meta block sits at the END of the file"
+    ]
+  },
+  {
+    "script": "r229_vocab_rest.py",
+    "rc": 0,
+    "tail": [
+      "  ok   F2-F4 ;TYPE:octet                      -> INFILL-SPARSE",
+      "  ok   F2-F4 ; feature Tetrahedral            -> INFILL-SPARSE",
+      "  ok   F2-F4 ;TYPE:stars                      -> INFILL-SPARSE",
+      "  ok   F2-F4 ; feature Lateral Honeycomb      -> INFILL-SPARSE",
+      "  ok   F2-F4 ;TYPE:lattice                    -> INFILL-SPARSE",
+      "  ok   F2-F4 ; feature Spiral Inset           -> INFILL-SPARSE",
+      "  ok   F2-F4 ;TYPE:tri-hexagon                -> INFILL-SPARSE",
+      "  ok   F2 map safety net: _canon_type(seam/destring/travel) = TRAVEL (no feature, replay-safe)",
+      "  ok   F2 the correction is pinned: wipe wall left the skirt class (was SKIRT since R225)",
+      "--- F5: end to end - a seam never fragments the wall",
+      "  ok   F5 the processed file knows ONE feature: WALL (no TRAVEL, no CUSTOM from the seam/destring markers)",
+      "  ok   F5 the seam/destring comments survive as plain comments (no boundary inserted around them)",
+      "",
+      "R229 VOCAB REST: 46 checks, 0 FAIL - the rest list is closed"
+    ]
+  },
+  {
+    "script": "r230_infill_patterns.py",
+    "rc": 0,
+    "tail": [
+      "--- F3: support cubic is infill; real support stays support",
+      "  ok   F3 support cubic = SPARSE infill (exact key beats the substring)",
+      "  ok   F3 support spellings unchanged (regression)",
+      "--- F4: end to end - pattern names tag clean feature blocks",
+      "  ok   F4 gyroid block -> APPLY_TYPE TYPE=INFILL-SPARSE (tunable, not CUSTOM)",
+      "  ok   F4 monotonic block -> APPLY_TYPE TYPE=INFILL-SOLID",
+      "  ok   F4 wall block survives around the patterns (regression)",
+      "--- F5: prose around patterns stays inert",
+      "  ok   F5 prose inert: ; infill pattern = gyroid",
+      "  ok   F5 prose inert: ; grid is nice today",
+      "  ok   F5 prose inert: ; total infill lines: 42",
+      "  ok   F5 prose inert: ;LAYER:3",
+      "",
+      "R230 INFILL PATTERNS: 46 checks, 0 FAIL - the pattern list is complete"
+    ]
+  },
+  {
+    "script": "r165_doc_check.py",
+    "rc": 0,
+    "tail": [
+      "==== R165 DOC CHECK: 50 macro tokens, 186 lcd paths, 265 menu parents, 10 ch.18 samples ====",
+      "==== R165 DOC CHECK: clean - documentation matches reality ===="
+    ]
+  },
+  {
+    "script": "r166_template_check.py",
+    "rc": 0,
+    "tail": [
+      "OK   klipper-parse + jinja compile                        20 cfg files, 2900 sections, 414 templates"
+    ]
+  },
+  {
+    "script": "r218_webui_check.py",
+    "rc": 0,
+    "tail": [
+      "PASS ascii: no unicode escapes in the page code (icons are ASCII now)",
+      "PASS english: no German words left in the page code",
+      "PASS english: every LCD menu name is ASCII (they render on the web too)",
+      "PASS live R219: the component queries in TIERS without a default (moonraker swallows failed queries as the default - the silent {} built an empty printer: ? values, vanished menus, empty SD)",
+      "PASS live R219: the page NEVER builds a printer from an empty snapshot (badge carries the reason instead)",
+      "PASS live R219: gcode_macro variables stay flat (klipper truth - get_status returns self.variables directly), the unwrap only catches the wrapped case",
+      "PASS live R220: both File info TYPES rows are in the page export (Start? + Pre-Print) with the compact code map and the empty case",
+      "PASS live R220: the CUSTOM? gate reads the LIVE _STATE.file_types in the page export (dead save_variables copy fixed - the row never showed)",
+      "PASS embedded: the offline fallback JSON is the CURRENT export (2468 sections, sha 1165d4d31ab716a8 == disk)",
+      "PASS export: web/menu_structure.json matches current lcd_menues.cfg (2468 sections, sha 1165d4d31ab716a8)",
+      "PASS version: the page ver badge matches 01_state (R2-2026-11-26.38)",
+      "PASS version: the page state ver is the current round (R285)",
+      "",
+      "RESULT: PASS - 26 checks - the web-UI field round fully pinned"
+    ]
+  },
+  {
+    "script": "r255_homing_guard_check.py",
+    "rc": 0,
+    "tail": [
+      "ok    motion gate: a 0 s gap (probe dwell) stays BUSY via the 2 s hold   hold = 2.0 s",
+      "ok    motion gate: the hold is bounded (the watcher cannot silence itself)   2.0 s",
+      "ok    selection preview: gated by motion, deferred (not dropped) to idle   ",
+      "ok    selection preview: the old blind push is gone (no unguarded moonraker call before the gate)   ",
+      "ok    preview payload: a long EXCLUDE_OBJECT polygon is left to the file (ceiling 1200 chars)   ",
+      "ok    start interceptor: the SD write (SAVE_VARIABLE start_decision) stands AFTER the homing block, not in it   position 2295 vs G28 at 2144",
+      "ok    busy gate: 'homing' counts as busy (was: mode 'idle' during G28)   ",
+      "ok    strict push gate (SD mirror / gen_files): 'homing' counts as busy   ",
+      "ok    preview probe: mode homing/starting is motion, mode waiting is not   ",
+      "ok    functional: mode homing + still head -> the preview probe says MOVING (push deferred)   moving=True",
+      "ok    functional: mode waiting + still head -> NOT moving (the dialog gets its file info)   moving=False",
+      "ok    functional: manual preheat/G28 outside the dialog (mode idle, print_time advancing) -> MOVING   moving=True",
+      "",
+      "R255 HOMING GUARD: 19 checks, 0 FAIL - our host work stays out of the probe window"
+    ]
+  },
+  {
+    "script": "r257_crash_guard_check.py",
+    "rc": 0,
+    "tail": [
+      "PASS caught mutation: flag",
+      "PASS caught mutation: macro",
+      "PASS caught mutation: command",
+      "PASS caught mutation: effect",
+      "PASS caught mutation: neopixel",
+      "PASS caught mutation: include",
+      "R257: 8 checks, 0 FAIL, 6/6 mutations caught (LED removal)"
+    ]
+  }
+]

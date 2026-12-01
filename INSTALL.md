@@ -459,12 +459,15 @@ it. `SET_SOUND_THEME ENABLE=1` enables an original space fanfare at startup
 (not a movie soundtrack). Sound demo is refused during printing/paused.
 
 The supplied Botanicals and Blocks scripts are integrated with explicit safety
-limits: Botanicals preserves catalogue plans and also exports **native R2 STL
-adaptations, arranged STL plates and dimensioned assembly instructions**. They
-require re-slicing, support generation and fit/stability tests; catalogue clips
-and ball joints remain missing. Blocks exports **STL model data requiring inspection/re-slicing and
-new supports**, never the original unsafe direct G-code. Neither output is
-selected for printing automatically. See `docs-notes/RELEASE-26.35-VERIFICATION.md` and `docs/DEPLOYMENT-STRATEGY.md`.
+limits: **Botanicals requires original fidelity** (same parts and assembled
+result). Until exact original set/model references, authoritative inventory,
+part geometries, assembly and print/support strategy are supplied, the regular
+command exports only catalogue/reference audits with BLOCKED_REFERENCE status.
+No native substitute STL and no print job is generated or selected. Historical
+native R2 alternatives and old files remain preserved, not accepted as replicas.
+Blocks exports **STL model data requiring inspection/re-slicing and new supports**,
+never the original unsafe direct G-code. See
+`docs-notes/RELEASE-26.38-VERIFICATION.md` and `docs/DEPLOYMENT-STRATEGY.md`.
 
 ### 26.36 filename pilot (no rename migration)
 

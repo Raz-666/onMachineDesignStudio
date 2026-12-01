@@ -31,6 +31,7 @@ BASELINE = ROOT / 'analyse/golden_baseline.json'
 ZSCAN_EXPECTED = ROOT / 'analyse/golden_zscan_expected.json'
 SEQ_EXPECTED = ROOT / 'analyse/golden_seq_expected.json'
 R258_EXPECTED = ROOT / 'analyse/golden_r258_expected.json'
+FEATURE_FEEDS_EXPECTED = ROOT / 'analyse/golden_feature_feeds_expected.json'
 FIELDS = ('tagged', 'skipped', 'marks_added', 'info_added', 'layers', 'method',
           'types', 'by_object', 'upgraded', 'retract_pairs')
 SYNTHETIC = {
@@ -170,6 +171,11 @@ def expected_with_r258_change(reference, delta):
     return expected_with_documented_change(reference, delta, 'm82_zhop', 'R258 first-layer')
 
 
+def expected_with_feature_feeds_change(reference, delta):
+    """Document existing .30 dominant-feed metadata; no global rebaseline."""
+    return expected_with_documented_change(reference, delta, 'stringart', 'dominant feature feeds')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
@@ -194,6 +200,9 @@ def main():
         expected, json.loads(SEQ_EXPECTED.read_text(encoding='utf-8')))
     expected, r258_errors = expected_with_r258_change(
         expected, json.loads(R258_EXPECTED.read_text(encoding='utf-8')))
+    expected, feed_errors = expected_with_feature_feeds_change(
+        expected, json.loads(FEATURE_FEEDS_EXPECTED.read_text(encoding='utf-8')))
+    errors.extend(feed_errors)
     errors.extend(seq_errors)
     errors.extend(r258_errors)
     errors.extend(compare(expected, actual, check_engine=False))
@@ -208,7 +217,7 @@ def main():
     if errors:
         for error in errors: print('FAIL', error, file=sys.stderr)
         return 1
-    print('PASS:', len(CASES), 'cases: 3 unchanged, 3 documented changes (m82_zhop Z-scan + R258 first layer, rose C2/C3 SEQWARN); source archives unchanged')
+    print('PASS:', len(CASES), 'cases: 3 unchanged, 3 changed cases (m82_zhop Z-scan/R258, rose C2/C3 SEQWARN, stringart dominant-feed metadata); source archives unchanged')
     return 0
 
 

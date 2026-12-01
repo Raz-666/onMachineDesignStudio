@@ -163,3 +163,18 @@ Entscheidung. Kombinationen benennen bewusst den noch offenen Teil.
   Makro-Erwartungen prüfen Erfolgsechos jetzt ausdrücklich im Verbose-Modus.
 - Wiederholte Workspace-Rücksetzung sicher abgefangen. Kein Reset/Force-Push,
   keine historische Korrektur blind erneut angewendet, keine alten ZIPs gelöscht.
+
+## Vorrangige Fortschreibung 26.38
+
+- U34-Botanicals präzisiert: **dieselben Originalteile/-verbindungen und dasselbe
+  Ergebnis**, keine Light-/Eigenbauversion als Ersatz. .35-native Modelle zählen
+  nicht als Erfüllung. Quellenlage: Katalog enthält selbst adaptierte Entwürfe,
+  keine Original-Set-Identität, Teilmeshes oder belegte Montagebezüge. Regulärer
+  Export nun Referenzberichte statt Ersatz-STLs; 75 Varianten/15 Designnummern
+  mit vollständigem Teilekonto erfasst. Original-CAD-/Supportarbeit bleibt Q/O/F.
+- Ergänzungsaufträge A38-01 bis A38-24 aus `analyse/` dauerhaft in
+  `ANALYSE-RESTAUFTRAEGE-26.38.md`, alle Quellenzeilen separat indiziert. Das ist
+  kein Gesamtabschluss der 81er-Liste. Historische Fehler-/D-/F-Aussagen nicht
+  ungeprüft reaktivieren; vollständige Einzelzuordnungen bleiben Offline-Arbeit.
+- Konkret alte Queue-Risikoquelle nachgeprüft: key-Unpack ist bereits repariert;
+  echte Restfehler in vier Meldungs-Befehlsgrenzen (Cancel/Range/Doctor) behoben.

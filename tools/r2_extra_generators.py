@@ -12,7 +12,7 @@ def run_export(kind, variables, directory, nozzle, bed):
                               int(variables.get('botanical_quantity',1)),nozzle,
                               float(variables.get('bricks_layer_h',.16)),bed)
         return [str(path),str(path.with_name('assembly.pdf')),
-                str(path.parent/'native'/'kit.json'),str(path.parent/'native'/'assembly.pdf')], 'Botanicals: catalogue plan plus native R2 STL kit/plates - re-slice required, no print selected'
+                str(path.with_name('reference-audit.json'))], 'Botanicals ORIGINAL REPLICA BLOCKED: reference audit only - original set/model, parts and assembly needed, no substitute STL or print selected'
     if kind=='blocks':
         src=(root/str(variables.get('blocks_src',''))).resolve()
         if not src.is_relative_to(root) or not src.is_file() or src.suffix.lower()!='.gcode':

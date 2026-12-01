@@ -33,6 +33,15 @@ jobs:
           python3 tools/test_release35_geometry.py
           python3 tools/test_release36_names.py
           python3 tools/test_release37_console.py
+          python3 tools/test_release38_originals_and_sources.py
+
+      - name: Legacy audit and golden contracts
+        run: |
+          python3 tools/v1_range_cause_check.py
+          python3 tools/r225_audit_fixes.py
+          python3 analyse/test_golden_baseline.py
+          python3 analyse/golden_baseline.py verify --engine stable
+          python3 analyse/golden_baseline.py verify --engine next
 
       - name: Generator and host integration sweep
         run: python3 tools/r197_gen_sweep.py

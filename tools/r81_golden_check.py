@@ -10,6 +10,10 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.38): literal notification separators fixed;
+Botanicals now reference-only, no native substitutes. All 23 frozen .37 MD5s
+and summaries reproduced byte-exactly with ONLY the release stamp restored
+before this stamp re-freeze. Proof: verification-26.38/golden-stamp-proof.txt.
 RE-FREEZE HISTORY (R2-2026-11-26.37): runtime macro console diagnostics made
 opt-in; process()/make_range() unchanged. Before updating stamp references,
 all 23 .36 frozen MD5s and summaries were reproduced byte-exactly with ONLY
@@ -553,19 +557,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Re-frozen from the CURRENT module (26.11); r81 now 23/23 byte-identical
 # (md5 AND summaries). A stamp bump must ALWAYS be followed by a re-freeze
 # here - the goldens are version-stamp-sensitive by design.
-REF_MD5 = {'mr01': '4546abeb7bfa7502123cb4e520032de9',
- 'mr02': '66a8ba58dac74a466c3d29ac21b12801',
- 'mr03': 'cd21eb1f0bbf18cf9361725a1931e008',
- 'mr04': '628d17d227e7fb2e41af8a63020f07fc',
- 'mr05': 'fcf9a2ad69e20087318118b5967bca92',
- 'mr06': '2d7d74d0719697b78c15d1d48822a569',
- 'mr07': 'e9c9d564a0fd672c5370904e4dc4583f',
- 'mr08': 'ce90546d87c099554977c94746da818b',
- 'mr09': '39c56a25291aa751ecd6304079902e35',
- 'mr10': 'e8bd44da48f7d4765d9df07e7ed45c34',
- 'mr11': 'ea996bb606e7e0a47911dbda6e995207',
- 'mr12': '8fa4c327952d70861a4783ad57bae0d2',
- 'mr13': '0d53b2c8247b7bfad8832a373d9b2a41',
+REF_MD5 = {'mr01': 'c2c34fefa6247a4a6d7845b9d5625218',
+ 'mr02': '8f19c731960f1f8ce081836e6353f907',
+ 'mr03': 'c19ce2b11222ad481fb1d93a83f0c68c',
+ 'mr04': 'b61c20195db1c3ac0388469849ca8de4',
+ 'mr05': 'c96edaa5ed2a9ddf1e4772173b4d4856',
+ 'mr06': '43d084c4f8f0b2edea69553099eeb3e7',
+ 'mr07': '99cc8dd8c0b13cc4ceec9ddc32420616',
+ 'mr08': '9716652686310340294ed2b3deb39ac3',
+ 'mr09': '87db9f9d7d172858455c7c8aaab73707',
+ 'mr10': 'ea65959f1523c99b1785b8b074317e77',
+ 'mr11': '93cadc4a13111a0f78b396b9926ddaeb',
+ 'mr12': 'a31107d595af72480fee563ec3ac4f1d',
+ 'mr13': 'c9fb91a3c2f42e9db3a2599c7b85a650',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

@@ -1,0 +1,208 @@
+Command: PYTHON=.venv/bin/python bash tools/run_review_checks.sh
+Exit: 1
+ical certification"], "object_footprints": [{"bounds_xy_mm": [90.0, 30.0, 110.0, 70.0], "extruding_length_mm": 62.832, "object_id": "obj-37a680133bd09342f934", "object_name": "part", "positive_e_mm": 2.5, "unit_ids": [0], "z_max_mm": 0.2, "z_min_mm": 0.2}], "objects": [{"defines": 1, "ends": 1, "evidence_lines": [2, 7, 12], "id": "obj-37a680133bd09342f934", "name": "part", "starts": 1}], "pattern_metadata": {}, "schema": "r2-evidence/1", "sequence_and_tag_audit": {"empty_tag_blocks": 0, "geometry_conflicts": [], "geometry_conflicts_by_code": {}, "note": "non-destructive consistency checks between explicit tags and observed trajectories", "sequence_violations": [], "tagged_blocks": 0}, "support_3d": {"cell_mm": 1.5, "note": "1-cell dilated vertical grid continuity across positive-extrusion shadow moves", "supported_ratio": null, "supported_upper_cells": 0, "upper_layer_cells": 0}, "topology_2d": {"ccw_closed_loops": 0, "cw_closed_loops": 0, "nested_closed_loops": 0, "note": "bounding-box loop nesting and open-stroke parallelism over known shadow segments", "outer_closed_loops": 0, "parallel_open_hatch_blocks": 0}, "units_and_layers": {"continuous_z_extrude_moves": 0, "nonplanar_extrude_moves": 0, "physical_extrusion_layers": 1, "planar_extrude_moves": 1, "sequential_by_object": false, "unit_count": 1, "units": [{"extruding_length_mm": 62.832, "layer_count": 1, "object_ids": ["obj-37a680133bd09342f934"], "unit_id": 0, "z_max_mm": 0.2, "z_min_mm": 0.2}], "vase_mode_likely": false, "z_hop_count": 0}, "warning_count": 0, "warnings": []}, "feature_comment_counts": {}, "layer_comment_count": 0, "layer_mark_count": 0, "limits": ["comments are evidence, not verified feature classifications", "unknown commands invalidate tracked modal and coordinate state", "coordinates are logical, not machine positions", "opt-in trace capabilities are listed in trace_options; no print safety certified"], "moves_meta": {"cap": null, "records": 0, "requested": false, "truncated": false}, "moves_with_known_xyz_end": 3, "object_command_counts": {"EXCLUDE_OBJECT_DEFINE": 1, "EXCLUDE_OBJECT_END": 1, "EXCLUDE_OBJECT_START": 1}, "record_counts": {"arc": 1, "comment": 1, "firmware_retract": 1, "klipper_passive": 3, "mode": 4, "move": 2}, "trace_options": {"assume_klipper_defaults": true, "assumed_passive": [], "dialect": "klipper", "enable_arcs": true, "firmware_retract": true, "klipper_passive": true, "verified_r2_passive": true}, "unknown_examples": [], "unknown_reasons": {}}, "audit_summary": {"evidence_warning_count": 0, "machine_violation_count": 5, "sequence_violation_count": 0, "status": "findings_present", "tag_geometry_conflict_count": 0, "unknown_command_count": 0}, "machine_check": {"advisories": [{"code": "SPEED_EXCEEDS_MAX_VELOCITY", "detail": "travel_speed_max_mm_s=150.0 mm/s exceeds [printer] max_velocity=100.0 mm/s (Klipper clamps at runtime)", "field": "travel_speed_max_mm_s"}], "note": "logical G-code vs static config check; start macros, G92 offsets and hardware state not proven", "ok": false, "profile_valid": true, "schema": "r2-machine-check/1", "violations": [{"code": "OUT_OF_BOUNDS_X", "detail": "part extrusion X [90.000, 110.000] exceeds machine [0.000, 100.000] mm", "object": "part"}, {"code": "MISSING_GCODE_ARCS", "detail": "G-code contains 1 G2/G3 arc move(s) but [gcode_arcs] is not configured", "object": null}, {"code": "MISSING_FIRMWARE_RETRACTION", "detail": "G-code uses G10/G11 (1 call(s)) but [firmware_retraction] is not configured", "object": null}, {"code": "MISSING_EXCLUDE_OBJECT", "detail": "G-code uses EXCLUDE_OBJECT_* commands but [exclude_object] is not configured", "object": null}, {"code": "FILAMENT_DIAMETER_MISMATCH", "detail": "G-code filament_diameter (2.85 mm) differs from [extruder] filament_diameter (1.75 mm)", "object": null}]}, "mode": "audit", "safety": "experimental offline result; no printer safety certification", "schema": "r2-offline/1", "source": {"bytes": 207, "sha256": "8576aed91dad47abd0500519284bad009f541a7aa7275772670bd007023e91bc"}, "tag_geometry_audit": {"by_code": {}, "conflicts": [], "empty_tag_blocks": 0, "layers": 0, "tagged_blocks": 0, "units": 0}}
+...
+----------------------------------------------------------------------
+Ran 4 tests in 0.047s
+
+OK
+{
+  "axes": {
+    "x": {
+      "homing_speed_mm_s": null,
+      "position_endstop_mm": null,
+      "position_max_mm": 100.0,
+      "position_min_explicit": true,
+      "position_min_mm": 0.0
+    },
+    "y": {
+      "homing_speed_mm_s": null,
+      "position_endstop_mm": null,
+      "position_max_mm": 100.0,
+      "position_min_explicit": true,
+      "position_min_mm": 0.0
+    },
+    "z": {
+      "dual_z": false,
+      "homing_speed_mm_s": null,
+      "position_endstop_mm": null,
+      "position_max_mm": 50.0,
+      "position_min_explicit": true,
+      "position_min_mm": 0.0
+    }
+  },
+  "bed_mesh": null,
+  "build_volume_mm": {
+    "x": [
+      0.0,
+      100.0
+    ],
+    "y": [
+      0.0,
+      100.0
+    ],
+    "z": [
+      0.0,
+      50.0
+    ]
+  },
+  "capabilities": {
+    "arc_resolution_mm": null,
+    "display": false,
+    "exclude_object": false,
+    "firmware_retraction": false,
+    "gcode_arcs": false,
+    "input_shaper": false,
+    "pause_resume": false,
+    "quad_gantry_level": false,
+    "respond": false,
+    "retract_length_mm": null,
+    "retract_speed_mm_s": null,
+    "save_variables": false,
+    "screws_tilt_adjust": false,
+    "virtual_sdcard": false,
+    "z_tilt": false
+  },
+  "diagnostics": [],
+  "extruder": {
+    "filament_diameter_mm": 1.75,
+    "max_extrude_cross_section_mm2": null,
+    "max_extrude_only_distance_mm": null,
+    "max_temp_c": null,
+    "min_extrude_temp_c": null,
+    "min_temp_c": null,
+    "nozzle_diameter_mm": 0.4,
+    "pressure_advance": null
+  },
+  "files": [
+    {
+      "bytes": 259,
+      "path": "printer.cfg",
+      "sha256": "8bb90d76a7bc299f6eb1b3ee1725ce376c4f40441a4fcdae6f59f26b1c98b26f"
+    }
+  ],
+  "heater_bed": null,
+  "kinematics": {
+    "kinematics": "cartesian",
+    "max_accel_mm_s2": 2000.0,
+    "max_velocity_mm_s": 100.0,
+    "max_z_accel_mm_s2": null,
+    "max_z_velocity_mm_s": null,
+    "square_corner_velocity_mm_s": null
+  },
+  "macros": {
+    "delayed_gcode_count": 0,
+    "delayed_gcodes": [],
+    "gcode_macro_count": 0,
+    "gcode_macros": []
+  },
+  "note": "read-only static config profile; live runtime overrides and hardware state not queried",
+  "probe": null,
+  "r2_studio_prerequisites": {
+    "missing": [
+      "save_variables",
+      "virtual_sdcard",
+      "pause_resume",
+      "respond",
+      "exclude_object",
+      "firmware_retraction"
+    ],
+    "ok": false
+  },
+  "save_config_overrides": [],
+  "schema": "r2-machine-profile/1",
+  "section_count": 5,
+  "valid": true
+}
+==== test_cake_layers_h2.py
+test_counter_mutations_catch_sloped_z_and_missing_layer_marks (__main__.CakeLayerPreservationTests.test_counter_mutations_catch_sloped_z_and_missing_layer_marks)
+Prove the H2 tests fail if sloped Z or per-half layer rebuild breaks. ... ok
+test_horizontal_cut_rebuilds_exact_layers_headers_and_types (__main__.CakeLayerPreservationTests.test_horizontal_cut_rebuilds_exact_layers_headers_and_types) ... [meta] .r2pending-wdtxyyw9.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-vxvz14rj.r2tmp: thumbnail + time + filament added
+ok
+test_m82_retracts_and_g91_g92_helical_arcs_conserve_extrusion (__main__.CakeLayerPreservationTests.test_m82_retracts_and_g91_g92_helical_arcs_conserve_extrusion) ... ok
+test_sequential_objects_and_legacy_broken_cut_guard (__main__.CakeLayerPreservationTests.test_sequential_objects_and_legacy_broken_cut_guard) ... ok
+test_sloped_segment_splits_using_z_prev_not_z_end (__main__.CakeLayerPreservationTests.test_sloped_segment_splits_using_z_prev_not_z_end) ... ok
+test_spiral_vase_tilted_cut_supports_make_range_and_exact_z_split (__main__.CakeLayerPreservationTests.test_spiral_vase_tilted_cut_supports_make_range_and_exact_z_split) ... [meta] .r2pending-mhqb7_gt.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-frvy8i_x.r2tmp: thumbnail + time + filament added
+ok
+test_tilted_reorient_has_monotonic_layers_and_ranges_cleanly (__main__.CakeLayerPreservationTests.test_tilted_reorient_has_monotonic_layers_and_ranges_cleanly) ... [meta] .r2pending-rnlb2xzx.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-bx364jb0.r2tmp: thumbnail + time + filament added
+ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.213s
+
+OK
+==== test_calibration_and_pause_guards.py
+test_calibration_pdf_source_matches_macro_contracts (__main__.CalibrationGuardTests.test_calibration_pdf_source_matches_macro_contracts) ... ok
+test_extruder_cal_blocks_printing_cold_and_invalid_measured (__main__.CalibrationGuardTests.test_extruder_cal_blocks_printing_cold_and_invalid_measured) ... ok
+test_extruder_cal_mutation_allows_negative_distance (__main__.CalibrationGuardTests.test_extruder_cal_mutation_allows_negative_distance) ... ok
+test_layer_pause_clears_both_flags_when_coincident (__main__.CalibrationGuardTests.test_layer_pause_clears_both_flags_when_coincident) ... ok
+test_retract_tower_does_not_persist_invalid_inputs (__main__.CalibrationGuardTests.test_retract_tower_does_not_persist_invalid_inputs) ... ok
+test_g28_restores_entry_mode_not_stale_saved_mode (__main__.G28AndProbeGuardTests.test_g28_restores_entry_mode_not_stale_saved_mode) ... ok
+test_homing_guard_unlocks_without_removed_led_layer (__main__.G28AndProbeGuardTests.test_homing_guard_unlocks_without_removed_led_layer) ... ok
+test_old_g28_saved_mode_read_mutation_is_caught (__main__.G28AndProbeGuardTests.test_old_g28_saved_mode_read_mutation_is_caught) ... ok
+test_z_tilt_probes_without_led_traffic (__main__.G28AndProbeGuardTests.test_z_tilt_probes_without_led_traffic) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.523s
+
+OK
+==== test_override_flow_regressions.py
+test_all_scalar_branches_set_value_and_flag_through_real_parser (__main__.ParserDispatchTests.test_all_scalar_branches_set_value_and_flag_through_real_parser) ... ok
+test_flow_result_to_override_dispatch (__main__.ParserDispatchTests.test_flow_result_to_override_dispatch) ... ok
+test_ironing_snapshot_and_result_for_all_six_cards (__main__.ParserDispatchTests.test_ironing_snapshot_and_result_for_all_six_cards) ... ok
+test_old_semicolon_mutation_is_caught_by_parser (__main__.ParserDispatchTests.test_old_semicolon_mutation_is_caught_by_parser) ... ok
+test_changed_cfg_sections_parse_and_compile_like_klipper (__main__.RenderRegressionTests.test_changed_cfg_sections_parse_and_compile_like_klipper) ... ok
+test_feature_and_alias_setters_remain_distinct (__main__.RenderRegressionTests.test_feature_and_alias_setters_remain_distinct) ... ok
+test_first_layer_pause_rejected_explicitly_not_silently_armed (__main__.RenderRegressionTests.test_first_layer_pause_rejected_explicitly_not_silently_armed) ... ok
+test_flow_old_target_mutation_is_caught (__main__.RenderRegressionTests.test_flow_old_target_mutation_is_caught) ... ok
+test_flow_target_explicit_then_saved_then_nozzle (__main__.RenderRegressionTests.test_flow_target_explicit_then_saved_then_nozzle) ... ok
+test_invalid_measure_does_not_save_result (__main__.RenderRegressionTests.test_invalid_measure_does_not_save_result) ... ok
+test_invalid_name_and_missing_value_do_not_save (__main__.RenderRegressionTests.test_invalid_name_and_missing_value_do_not_save) ... ok
+test_m300_optional_beeper_and_mutation (__main__.RenderRegressionTests.test_m300_optional_beeper_and_mutation) ... ok
+test_menu_target_defaults_to_current_nozzle (__main__.RenderRegressionTests.test_menu_target_defaults_to_current_nozzle) ... ok
+test_pa_calibration_respects_each_independent_retraction_flag (__main__.RenderRegressionTests.test_pa_calibration_respects_each_independent_retraction_flag) ... ok
+test_print_start_declared_total_survives_live_reset_in_all_branches (__main__.RenderRegressionTests.test_print_start_declared_total_survives_live_reset_in_all_branches) ... ok
+test_scalar_setters_render_separate_commands_in_order (__main__.RenderRegressionTests.test_scalar_setters_render_separate_commands_in_order) ... ok
+test_web_fallback_target_and_ironing_help_match_lcd (__main__.RenderRegressionTests.test_web_fallback_target_and_ironing_help_match_lcd) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 0.713s
+
+OK
+==== test_review_bundle.py
+test_ignored_upload_and_archive_are_not_in_source_list (__main__.BundleTests.test_ignored_upload_and_archive_are_not_in_source_list) ... ok
+test_reproducible_archive_and_manifest_mutation (__main__.BundleTests.test_reproducible_archive_and_manifest_mutation) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 10.594s
+
+OK
+==== golden unit
+test_candidate_comparison_ignores_only_engine_identity (__main__.BaselineTests.test_candidate_comparison_ignores_only_engine_identity) ... ok
+test_copy_of_reference_matches (__main__.BaselineTests.test_copy_of_reference_matches) ... ok
+test_documented_r258_delta_rejects_other_mutations (__main__.BaselineTests.test_documented_r258_delta_rejects_other_mutations) ... ok
+test_documented_seq_delta_rejects_other_mutations (__main__.BaselineTests.test_documented_seq_delta_rejects_other_mutations) ... ok
+test_documented_zscan_delta_rejects_other_mutations (__main__.BaselineTests.test_documented_zscan_delta_rejects_other_mutations) ... ok
+test_end_to_end_mutated_golden_fails (__main__.BaselineTests.test_end_to_end_mutated_golden_fails) ... ok
+test_input_output_summary_and_engine_mutations_are_detected (__main__.BaselineTests.test_input_output_summary_and_engine_mutations_are_detected) ... ok
+test_missing_or_extra_fields_and_cases_are_detected (__main__.BaselineTests.test_missing_or_extra_fields_and_cases_are_detected) ... ok
+test_reference_backup_mutation_is_rejected (__main__.BaselineTests.test_reference_backup_mutation_is_rejected) ... ok
+test_worker_uses_current_synthetic_case_and_no_original_write (__main__.BaselineTests.test_worker_uses_current_synthetic_case_and_no_original_write) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 9.060s
+
+OK
+==== golden active
+FAIL stringart.output_sha256: expected '313d3ccac29cad47fc46bdaa065b09ab72d134019dc39254fa2c1a61ea3fa0d0', got '895135dc99f79a288273d5c750aeeb816c1edd1de5d5950977ba47e9bb0150a9'
+candidate: tools/r2_postproc.py sha256: 5aac805db16d213861edb5be6314ad95ea68845787914e5e97dc14c2361a179d
+environment: Linux-6.1.158+-x86_64-with-glibc2.36 Python 3.11.2 pid isolation: one process per case
+m83_comments {"cpu_system_seconds": 0.0, "cpu_user_seconds": 0.008131, "io_delta": {"rchar": 556, "read_bytes": 0, "wchar": 387, "write_bytes": 4096}, "maxrss_raw": 23224, "maxrss_units": "KiB", "wall_seconds": 0.008888}
+m82_zhop {"cpu_system_seconds": 0.0, "cpu_user_seconds": 0.005542, "io_delta": {"rchar": 556, "read_bytes": 0, "wchar": 241, "write_bytes": 4096}, "maxrss_raw": 23300, "maxrss_units": "KiB", "wall_seconds": 0.006214}
+tagged {"cpu_system_seconds": 3.8e-05, "cpu_user_seconds": 0.000457, "io_delta": {"rchar": 179, "read_bytes": 0, "wchar": 0, "write_bytes": 0}, "maxrss_raw": 23296, "maxrss_units": "KiB", "wall_seconds": 0.000412}
+bigrose {"cpu_system_seconds": 0.032014, "cpu_user_seconds": 4.171409, "io_delta": {"rchar": 24929096, "read_bytes": 0, "wchar": 12368028, "write_bytes": 12369920}, "maxrss_raw": 23924, "maxrss_units": "KiB", "wall_seconds": 4.223143}
+rose {"cpu_system_seconds": 0.016066, "cpu_user_seconds": 2.356085, "io_delta": {"rchar": 10500691, "read_bytes": 0, "wchar": 5156472, "write_bytes": 5156864}, "maxrss_raw": 23836, "maxrss_units": "KiB", "wall_seconds": 2.381343}
+stringart {"cpu_system_seconds": 0.004034, "cpu_user_seconds": 1.992789, "io_delta": {"rchar": 8857748, "read_bytes": 0, "wchar": 4332328, "write_bytes": 4333568}, "maxrss_raw": 24252, "maxrss_units": "KiB", "wall_seconds": 2.00481}

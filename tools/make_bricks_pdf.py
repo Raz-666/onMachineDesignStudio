@@ -681,16 +681,17 @@ def build_pdf(out_pdf):
         )]
 
         st += H1('Botanicals & Blocks: ehrliche Integrationsgrenzen', '7')
-        st += P('Tools > Bricks > Botanicals (STL): 25 Pflanzen mit drei Haltungen und Menge 1..12. '
-                'Katalogplan/BOM bleiben erhalten. Im Unterordner native liegen eigene R2-Adaptionen: '
-                'Fuss, gebogener Staengel, zwei Blaetter, Distanzring, Bluete und Kappe als STL. '
-                'Keine exakten Nachbauten der Katalogteilenummern, keine Clip-/Kugelgelenke. '
-                'Angeordnete Platten-STLs mit 6 mm Rand und 8 mm Teilabstand, BY_LAYER only. '
-                'Montage-PDF und bemaßte SVG: 18-mm-Oberzapfen = 3.2 mm Blaetter + Distanzring '
-                '+ Bluete + 3 mm Kappeneingriff. Unterzapfen 4 mm in 4-mm-Fusssockel. '
-                'Vor Druck neu slicen: seitlich gelegte Staengel mit Baumstuetzen vom Bett '
-                'und 3-mm-Brim, sonstige Teile aufrecht. Keine erzeugten Finnenstuetzen, '
-                'keine automatische Druckauswahl. Passung und Standfestigkeit physisch ungeprueft.')
+        st += P('Tools > Bricks > Botanicals (Original): gefordert sind dieselben Originalteile, '
+                'Verbindungen und dasselbe Montageergebnis, keine vereinfachte R2-Ersatzkonstruktion. '
+                'Der hochgeladene Katalog enthaelt selbst adaptierte Entwuerfe. Original-Check erzeugt '
+                'nur plan.json, ein Teilekonto als PDF und reference-audit.json: BLOCKED_REFERENCE. '
+                'Keine Ersatz-STL, kein Druckjob und keine automatische Druckauswahl.')
+        st += P('Es fehlen die genaue Original-Set-/Modellkennung samt Revision, verbindliche '
+                'Stueckliste/Farben, Teilgeometrien inklusive Unterseiten/Clips/Kugel und Socket, '
+                'Montagepositionen sowie Teileausrichtung/Finnenstuetzen/Brim. 75 Varianten und '
+                '15 Katalog-Designnummern sind erfasst, keine als originalgetreu freigegeben. '
+                'Historische native R2-Alternativen/Beispiele bleiben erhalten, werden aber nicht '
+                'mehr automatisch erzeugt. Reale Passung, Gelenkhalt und Supportentfernung offen.')
         st += P('Tools > Blocks (STL model): GEN_BLOCKS erzeugt ein Voxelmodell aus belegten '
                 'Extrusionspfaden (1..8 mm je Achse, 0.1-mm-Raster). Kein exaktes Volumenmodell. '
                 'Support/Skirt/Brim werden nur anhand expliziter Feature-Tags ausgeschlossen. '

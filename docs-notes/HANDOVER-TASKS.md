@@ -1,3 +1,23 @@
+## Aktueller Ergänzungsstand 26.38 — 2026-11-30
+
+Nutzerauftrag: auch unfertige/versteckte Aufträge unter `analyse/` nachverfolgen;
+Botanicals **originalgetreu mit denselben Teilen und Montageergebnis**, keine
+vereinfachte Ersatzversion. Der reguläre Export erzeugt deshalb nur explizite
+BLOCKED_REFERENCE-Prüfberichte, solange Originalidentität/Teile/Montage fehlen.
+Alte native Modelle und Daten bleiben erhalten, erfüllen diesen Auftrag nicht.
+
+Aktive Aufgabenführung gemeinsam lesen:
+`docs-notes/REGISTER-81-26.31.md` (ursprüngliche 81 Positionen),
+`docs-notes/ANALYSE-RESTAUFTRAEGE-26.38.md` (24 Zusatz-/Restpakete),
+`docs-notes/MASTER-TODO.md` (historische Detailforderungen/Entscheidungen).
+Der neue Quellenindex erhält 1259 überlappende Belegdatensätze; das sind weder
+1259 neue Aufgaben noch eine Einzelabnahme. Kein altes E/Checkbox-Häkchen
+wird automatisch zum aktuellen Vollständigkeitsbeweis. Hardware-/D-Sperren
+bleiben wirksam. ZIP/Commit/Push/Merge bleiben Pflicht bei jedem Sicherungsstand.
+Nachweis: `docs-notes/RELEASE-26.38-VERIFICATION.md`.
+
+---
+
 ## Sicherungsstand R2-2026-11-26.37 — 2026-11-30
 
 Register #35: wiederholte automatische Override-/Feature-Erfolgsmeldungen

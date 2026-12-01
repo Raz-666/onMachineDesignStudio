@@ -3,7 +3,7 @@
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.37`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.38`. Current-release notes supersede historical filename/UI
 examples retained in older chapters; the version changelog lives in README.md.
 
 This is the operating manual for the complete macro system: what the printer can
@@ -4022,29 +4022,31 @@ stay with Mainsail.
 | **MCR** | minimum cruise ratio | **SCV** | square corner velocity |
 
 
-### 26.35: Botanicals STL kits and Blocks
+### 26.38: Botanicals original fidelity and Blocks
 
-Tools > Bricks > Botanicals (STL) integrates the supplied 25-plant catalogue.
-Choose plant, posture and quantity, then export (two presses). Output under
-`Bricks/Botanicals/<unique run>/` preserves `plan.json` and the original catalogue
-`assembly.pdf`. Its missing-geometry entries still describe the **original
-numbered catalogue parts**, not the additional native models.
+Tools > Bricks > Botanicals (Original) now follows the user's requirement:
+**the same original parts, joints and assembled result, not a lightweight R2
+substitute.** The uploaded 25-plant catalogue itself contains adapted drafts;
+part IDs/envelopes alone do not define an original set or original part topology.
 
-**New: `native/` contains real R2-adaptation STL geometry**, not replicas of
-those numbered parts: foot, curved stem, two leaves, spacer, flower head and cap.
-All 25 plant presets have three postures. Includes `kit.json`, dimensioned
-`assembly.svg`, `assembly.pdf` and arranged `plate-NN.stl` meshes. The upper
-18-mm peg stack is leaves (3.2 mm) + spacer + head + cap engagement (3 mm).
-The lower 4-mm peg inserts into the foot's 4-mm socket. Slide bores and press
-sockets use different clearances from the shared nozzle profile.
+Choose plant, posture and quantity, then **Original-Check** (two presses).
+Output under `Bricks/Botanicals/<unique run>/` is `plan.json`, `assembly.pdf`
+(draft part accounting only) and `reference-audit.json`. Status is explicitly
+**BLOCKED_REFERENCE**, no print selection. No STL/print job and no native
+substitute are generated. The report preserves part IDs, colors, quantities
+and posture parts, including both ball and socket, without silently dropping parts.
 
-**Re-slice before printing; no automatic print selection.** Plates use the live
-bed origin/size, 6-mm margins and 8-mm gaps; by-layer slicing only, not by-object.
-Stems lie on their sides: generate tree supports from the bed and a 3-mm brim
-in your slicer, then inspect the layer preview. Other parts remain upright.
-Supports are not embedded in the STL. Physical fit/stability, actual fin supports
-and the original catalogue's articulated ball joints/clips remain unfinished.
-No box substitutes or document files renamed to .gcode.
+Required references: exact original set/model and revision, authoritative
+inventory/colors, per-part geometry (undersides/clips/ball sockets), assembly
+positions/connections and part-specific orientation/fin-support/brim strategy.
+Until these exist, original geometry and assembly are not claimed verified.
+Physical clutch, joint hold and support removal remain separate acceptance tests.
+
+The .35 native adaptation module and already saved models/examples are retained
+as historical alternatives, **not accepted as replicas and no longer exported
+by the regular Botanicals command**. They do not complete the original request.
+See `docs-notes/ANALYSE-RESTAUFTRAEGE-26.38.md` (A38-02/03) and the per-variant
+reference audit. No data or older alternatives deleted.
 
 Bricks now uses the uploaded fit formulas: pitch 8, brick 9.6, plate 3.2 mm,
 nominal stud height 1.7 mm snapped to layers. Play is clamp(nozzle*0.18,0.06,0.14),
@@ -4055,7 +4057,7 @@ centerlines; duplicated slope rings and sealed kit first-layer bores are fixed.
 Tube OD6.31/wall0.657 remains existing data
 because the upload defines no tube profile. Technic/gear/stand bores now target
 4.85 mm; cross-axle outer span targets 4.8 mm with line-width compensation
-(not the extrusion-centerline span). Bar3.18 now drives native stem pegs; clip geometry remains open. **Physical clutch coupons required.**
+(not the extrusion-centerline span). Bar3.18 remains the catalogue nominal reference; original clip geometry remains open. **Physical clutch coupons required.**
 
 Tools > Blocks (STL model) integrates the second script's voxel-relief idea with
 our strict modal parser. X/Y/Z independently 1..8 mm in 0.1-mm steps. Uses the
@@ -4524,7 +4526,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **GEN_QUEUE_CANCEL** |  | Drop all queued generator jobs (a running job finishes) |
 | _BRICKS |  | Bricks module state |
 | _V19_BRICKS |  | Version sentinel of 19_bricks.cfg |
-| **GEN_BOTANICALS** | PLANT=rose, POSTURE=gerade, QTY=1, CONFIRM=0 | Export catalogue plan plus native R2 STL parts/plates and assembly; re-slice required |
+| **GEN_BOTANICALS** | PLANT=rose, POSTURE=gerade, QTY=1, CONFIRM=0 | Export original-reference audit and catalogue draft only; original replicas blocked, no substitutes |
 | **GEN_BLOCKS** | SRC=selected, X=3, Y=3, Z=3, ALL=0, CONFIRM=0 | Export Blocks STL model only; inspect, re-slice and regenerate supports |
 
 ### Menu helpers (menus/lcd_menues.cfg) — ../menus/lcd_menues.cfg (1)

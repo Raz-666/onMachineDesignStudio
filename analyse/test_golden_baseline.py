@@ -133,6 +133,24 @@ class BaselineTests(unittest.TestCase):
                 self.assertEqual(1, g.main())
             self.assertIn('reference engine identity', err.getvalue())
 
+    def test_documented_feature_feed_metadata_delta_is_narrow(self):
+        delta = json.loads(g.FEATURE_FEEDS_EXPECTED.read_text())
+        expected, errors = g.expected_with_feature_feeds_change(self.expected, delta)
+        self.assertFalse(errors)
+        self.assertEqual(self.expected['cases']['stringart']['summary'], expected['cases']['stringart']['summary'])
+        self.assertEqual(self.expected['cases']['stringart']['output_bytes'], expected['cases']['stringart']['output_bytes'])
+        for case in g.CASES:
+            if case != 'stringart':
+                self.assertEqual(self.expected['cases'][case], expected['cases'][case])
+        changed = copy.deepcopy(expected)
+        changed['cases']['stringart']['output_sha256'] = '0' * 64
+        self.assertTrue(g.compare(expected, changed, check_engine=False))
+        bad = copy.deepcopy(self.expected)
+        bad['cases']['stringart']['output_sha256'] = '0' * 64
+        self.assertTrue(g.expected_with_feature_feeds_change(bad, delta)[1])
+        delta['case'] = 'rose'
+        self.assertTrue(g.expected_with_feature_feeds_change(self.expected, delta)[1])
+
     def test_end_to_end_mutated_golden_fails(self):
         altered = copy.deepcopy(self.expected)
         altered['cases']['m82_zhop']['output_sha256'] = '0' * 64
