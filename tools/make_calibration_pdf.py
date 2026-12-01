@@ -123,6 +123,16 @@ def main(toc_seiten=None):
     kb.add_toc(toc_seiten or TOC_STD)
 
     # ---------------------------------------------------------------- Kapitel 1
+    kb.story += H1('26.42: FLOW-Plan in der Queue, KEIN Druckjob')
+    kb.story += P('Maintenance > Flow Cal. > Plan erstellen ersetzt den direkten LCD-Makrostart. '
+                  'Zwei Betatigungen bestaetigen denselben eingefrorenen Parameter-/Hardware-Snapshot. '
+                  'Globale FIFO, Idle-/RAM-Warten und STOP/SKIP gelten jetzt auch fuer das FLOW-Pruefpaket. '
+                  'Status/Version/Layer und Plan entsperren sind auf dem LCD erreichbar.')
+    kb.story += P('Ausgabe unter FlowPlan: versionierte .plan.zip mit manifest.json und ausschliesslich '
+                  'kommentierter preview.txt. BLOCKED_INTEGRATION - keine ausfuehrbare Druckdatei, '
+                  'keine Dateiauswahl, keine Heizung/Bewegung. FLOW_TEST bleibt unveraendert per Konsole. '
+                  'Echter SD-Start mit Mesh/Override-Isolation und Pause/Z/Fan/Cancel/Cleanup bleibt offen. '
+                  'Die folgenden .41-Hinweise sind historisch. Details: docs-notes/FLOW-QUEUE-26.42.md.')
     kb.story += H1('26.41: FLOW-Geometriepilot, noch kein Druckjob')
     kb.story += P('Die neue Offline-Bibliothek bewahrt die hohle Vierseiten-Messkontur und '
                   'prueft einen anliegenden 2mm-Brim, halbierte Erstschichtgeschwindigkeit, '

@@ -1,0 +1,13 @@
+test_fixture_hashes_guard (__main__.FieldFixtureTests.test_fixture_hashes_guard) ... ok
+test_read_only (__main__.FieldFixtureTests.test_read_only) ... ok
+test_pumpkin_ingestion_and_features (__main__.KiriMotoTests.test_pumpkin_ingestion_and_features) ... ok
+test_vwbus_ingestion_support_dominated (__main__.KiriMotoTests.test_vwbus_ingestion_support_dominated) ... ok
+test_conservative_mode_documents_start_block_gap (__main__.ManV3Tests.test_conservative_mode_documents_start_block_gap) ... ok
+test_feature_roles_split_helpers_from_model (__main__.ManV3Tests.test_feature_roles_split_helpers_from_model) ... ok
+test_full_ingestion_no_unknowns (__main__.ManV3Tests.test_full_ingestion_no_unknowns) ... ok
+test_layer_geometry (__main__.ManV3Tests.test_layer_geometry) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 45.310s
+
+OK

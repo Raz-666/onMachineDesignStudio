@@ -1,0 +1,10 @@
+test_band_and_plane_validation (__main__.StackedTests.test_band_and_plane_validation) ... ok
+test_differing_outlines_rejected (__main__.StackedTests.test_differing_outlines_rejected) ... ok
+test_selection_validation (__main__.StackedTests.test_selection_validation) ... ok
+test_two_identical_layers_stack_into_one_prism (__main__.StackedTests.test_two_identical_layers_stack_into_one_prism) ... ok
+test_two_islands_stack_with_two_components (__main__.StackedTests.test_two_islands_stack_with_two_components) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.012s
+
+OK

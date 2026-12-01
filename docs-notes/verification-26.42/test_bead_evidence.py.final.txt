@@ -1,0 +1,16 @@
+test_argument_validation (__main__.CollectChainedRunTests.test_argument_validation) ... ok
+test_rose_run_matches_reference_chain (__main__.CollectChainedRunTests.test_rose_run_matches_reference_chain) ... ok
+test_evidence_width_not_representable_by_offsets (__main__.RealRoseWidthEvidenceTests.test_evidence_width_not_representable_by_offsets) ... ok
+test_no_uniform_width_zero_rejections (__main__.RealRoseWidthEvidenceTests.test_no_uniform_width_zero_rejections) ... ok
+test_old_window_assumption_corrected (__main__.RealRoseWidthEvidenceTests.test_old_window_assumption_corrected) ... ok
+test_wall_is_uniform_six_tenths_bead (__main__.RealRoseWidthEvidenceTests.test_wall_is_uniform_six_tenths_bead) ... ok
+test_audit_validation (__main__.WallWidthAuditTests.test_audit_validation) ... ok
+test_cylinder_audit_accepts_and_collapses (__main__.WallWidthAuditTests.test_cylinder_audit_accepts_and_collapses) ... ok
+test_stadium_roundtrip_recovers_width (__main__.WidthEvidenceTests.test_stadium_roundtrip_recovers_width) ... ok
+test_unsupported_cross_section_listed (__main__.WidthEvidenceTests.test_unsupported_cross_section_listed) ... ok
+test_validation_rejections (__main__.WidthEvidenceTests.test_validation_rejections) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 14.735s
+
+OK

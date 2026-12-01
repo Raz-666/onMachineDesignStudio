@@ -34,6 +34,7 @@ jobs:
           python3 tools/test_release36_names.py
           python3 tools/test_release37_console.py
           python3 tools/test_release38_originals_and_sources.py
+          python3 tools/test_release42_flow_queue.py
           python3 tools/test_release41_flow_plan.py
           python3 tools/test_review_bundle.py
           python3 tools/test_release40_catalogues.py

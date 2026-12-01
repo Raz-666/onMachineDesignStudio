@@ -1,6 +1,7 @@
 """FLOW calibration geometry pilot, not an executable print job (26.41).
 
-Pure, bounded planner. No printer/network/filesystem access and no auto-start.
+Pure, bounded planner; .42 queue adapter publishes preflight bundles only.
+No printer/network/filesystem access here and no auto-start.
 The active FLOW_TEST entry is intentionally unchanged until queue/start/cleanup
 and real Virtual-SD control contracts are integrated. serialize_preview emits
 comments only: a .gcode rename cannot accidentally run an incomplete job.
@@ -212,7 +213,7 @@ def manifest(spec):
                    parameters=parameters, actual_height=spec.actual_height,
                    layers=spec.layers, brim_mm=2, first_layer_speed_factor=0.5,
                    envelope=list(spec.envelope), geometry=segments,
-                   limitations=['Not connected to global idle/RAM queue',
+                   limitations=['Queue preflight alone does not establish a controllable print job',
                                 'No executable SD file or safe start/end contract',
                                 'No material inheritance/result validity policy',
                                 'No integrated pause/Z/fan/cancel proof',

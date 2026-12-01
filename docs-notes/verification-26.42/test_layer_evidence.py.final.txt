@@ -1,0 +1,10 @@
+test_collector_wiring_and_read_only_source (__main__.LayerEvidenceTests.test_collector_wiring_and_read_only_source) ... ok
+test_plane_spacing_measured_not_verified (__main__.LayerEvidenceTests.test_plane_spacing_measured_not_verified) ... ok
+test_real_rose_plane_and_width_evidence (__main__.LayerEvidenceTests.test_real_rose_plane_and_width_evidence) ... ok
+test_unmarked_object_and_nonplanar_paths (__main__.LayerEvidenceTests.test_unmarked_object_and_nonplanar_paths) ... ok
+test_width_estimates_require_explicit_assumption (__main__.LayerEvidenceTests.test_width_estimates_require_explicit_assumption) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 2.975s
+
+OK

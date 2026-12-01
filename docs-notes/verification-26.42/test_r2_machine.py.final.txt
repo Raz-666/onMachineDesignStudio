@@ -1,0 +1,114 @@
+{"analysis": {"assumed_passive_commands": [], "evidence": {"groups": [{"bounds_xy_mm": [90.0, 30.0, 110.0, 70.0], "closed_xy_area_sum_mm2": 0.0, "closed_xy_paths": 0, "declared_role": "UNKNOWN", "extruding_xy_length_mm": 62.83185307179586, "extruding_xy_segments": 1, "known_xy_segments": 2, "layer_boundary_id": null, "moves": 3, "object_id": "obj-37a680133bd09342f934", "paths": 1, "positive_e_mm": 2.5, "role_alternatives": [], "role_basis": "no tag", "role_source": null}], "kinematics": {"arc_extruding_length_mm": 62.8319, "arc_extruding_moves": 1, "arc_travel_moves": 0, "deretract_moves": 0, "extruding_length_mm": 62.8319, "filament_diameter_mm": 2.85, "filament_diameter_source": "header_comment", "firmware_deretracts": 0, "firmware_retracts": 1, "linear_extruding_moves": 0, "linear_travel_moves": 1, "motors_off_events": 0, "negative_e_mm": 0.0, "positive_e_mm": 2.5, "print_speed_max_mm_s": 30.0, "print_speed_min_mm_s": 30.0, "retract_moves": 0, "travel_length_mm": 10.0, "travel_speed_max_mm_s": 150.0, "volumetric_flow_max_mm3_s": 7.6148, "z_only_moves": 0}, "layer_evidence": {"boundary_count": 0, "boundary_sources": {}, "marker_count": 0, "note": "event boundaries, not proven physical layers; see units_and_layers for positive-extrusion layer evidence"}, "limitations": ["object IDs represent explicit names in this file, not proven geometry", "roles are unverified comments or R2 markers, not ground truth", "pattern metadata is independent of role and is not geometric pattern recognition", "geometry is logical G-code space; unknown commands invalidate shadow state", "closed-path area, grid support and flow rates are estimates, not physical certification"], "object_footprints": [{"bounds_xy_mm": [90.0, 30.0, 110.0, 70.0], "extruding_length_mm": 62.832, "object_id": "obj-37a680133bd09342f934", "object_name": "part", "positive_e_mm": 2.5, "unit_ids": [0], "z_max_mm": 0.2, "z_min_mm": 0.2}], "objects": [{"defines": 1, "ends": 1, "evidence_lines": [2, 7, 12], "id": "obj-37a680133bd09342f934", "name": "part", "starts": 1}], "pattern_metadata": {}, "schema": "r2-evidence/1", "sequence_and_tag_audit": {"empty_tag_blocks": 0, "geometry_conflicts": [], "geometry_conflicts_by_code": {}, "note": "non-destructive consistency checks between explicit tags and observed trajectories", "sequence_violations": [], "tagged_blocks": 0}, "support_3d": {"cell_mm": 1.5, "note": "1-cell dilated vertical grid continuity across positive-extrusion shadow moves", "supported_ratio": null, "supported_upper_cells": 0, "upper_layer_cells": 0}, "topology_2d": {"ccw_closed_loops": 0, "cw_closed_loops": 0, "nested_closed_loops": 0, "note": "bounding-box loop nesting and open-stroke parallelism over known shadow segments", "outer_closed_loops": 0, "parallel_open_hatch_blocks": 0}, "units_and_layers": {"continuous_z_extrude_moves": 0, "nonplanar_extrude_moves": 0, "physical_extrusion_layers": 1, "planar_extrude_moves": 1, "sequential_by_object": false, "unit_count": 1, "units": [{"extruding_length_mm": 62.832, "layer_count": 1, "object_ids": ["obj-37a680133bd09342f934"], "unit_id": 0, "z_max_mm": 0.2, "z_min_mm": 0.2}], "vase_mode_likely": false, "z_hop_count": 0}, "warning_count": 0, "warnings": []}, "feature_comment_counts": {}, "layer_comment_count": 0, "layer_mark_count": 0, "limits": ["comments are evidence, not verified feature classifications", "unknown commands invalidate tracked modal and coordinate state", "coordinates are logical, not machine positions", "opt-in trace capabilities are listed in trace_options; no print safety certified"], "moves_meta": {"cap": null, "records": 0, "requested": false, "truncated": false}, "moves_with_known_xyz_end": 3, "object_command_counts": {"EXCLUDE_OBJECT_DEFINE": 1, "EXCLUDE_OBJECT_END": 1, "EXCLUDE_OBJECT_START": 1}, "record_counts": {"arc": 1, "comment": 1, "firmware_retract": 1, "klipper_passive": 3, "mode": 4, "move": 2}, "trace_options": {"assume_klipper_defaults": true, "assumed_passive": [], "dialect": "klipper", "enable_arcs": true, "firmware_retract": true, "klipper_passive": true, "verified_r2_passive": true}, "unknown_examples": [], "unknown_reasons": {}}, "audit_summary": {"evidence_warning_count": 0, "machine_violation_count": 5, "sequence_violation_count": 0, "status": "findings_present", "tag_geometry_conflict_count": 0, "unknown_command_count": 0}, "machine_check": {"advisories": [{"code": "SPEED_EXCEEDS_MAX_VELOCITY", "detail": "travel_speed_max_mm_s=150.0 mm/s exceeds [printer] max_velocity=100.0 mm/s (Klipper clamps at runtime)", "field": "travel_speed_max_mm_s"}], "note": "logical G-code vs static config check; start macros, G92 offsets and hardware state not proven", "ok": false, "profile_valid": true, "schema": "r2-machine-check/1", "violations": [{"code": "OUT_OF_BOUNDS_X", "detail": "part extrusion X [90.000, 110.000] exceeds machine [0.000, 100.000] mm", "object": "part"}, {"code": "MISSING_GCODE_ARCS", "detail": "G-code contains 1 G2/G3 arc move(s) but [gcode_arcs] is not configured", "object": null}, {"code": "MISSING_FIRMWARE_RETRACTION", "detail": "G-code uses G10/G11 (1 call(s)) but [firmware_retraction] is not configured", "object": null}, {"code": "MISSING_EXCLUDE_OBJECT", "detail": "G-code uses EXCLUDE_OBJECT_* commands but [exclude_object] is not configured", "object": null}, {"code": "FILAMENT_DIAMETER_MISMATCH", "detail": "G-code filament_diameter (2.85 mm) differs from [extruder] filament_diameter (1.75 mm)", "object": null}]}, "mode": "audit", "safety": "experimental offline result; no printer safety certification", "schema": "r2-offline/1", "source": {"bytes": 207, "sha256": "8576aed91dad47abd0500519284bad009f541a7aa7275772670bd007023e91bc"}, "tag_geometry_audit": {"by_code": {}, "conflicts": [], "empty_tag_blocks": 0, "layers": 0, "tagged_blocks": 0, "units": 0}}
+{
+  "axes": {
+    "x": {
+      "homing_speed_mm_s": null,
+      "position_endstop_mm": null,
+      "position_max_mm": 100.0,
+      "position_min_explicit": true,
+      "position_min_mm": 0.0
+    },
+    "y": {
+      "homing_speed_mm_s": null,
+      "position_endstop_mm": null,
+      "position_max_mm": 100.0,
+      "position_min_explicit": true,
+      "position_min_mm": 0.0
+    },
+    "z": {
+      "dual_z": false,
+      "homing_speed_mm_s": null,
+      "position_endstop_mm": null,
+      "position_max_mm": 50.0,
+      "position_min_explicit": true,
+      "position_min_mm": 0.0
+    }
+  },
+  "bed_mesh": null,
+  "build_volume_mm": {
+    "x": [
+      0.0,
+      100.0
+    ],
+    "y": [
+      0.0,
+      100.0
+    ],
+    "z": [
+      0.0,
+      50.0
+    ]
+  },
+  "capabilities": {
+    "arc_resolution_mm": null,
+    "display": false,
+    "exclude_object": false,
+    "firmware_retraction": false,
+    "gcode_arcs": false,
+    "input_shaper": false,
+    "pause_resume": false,
+    "quad_gantry_level": false,
+    "respond": false,
+    "retract_length_mm": null,
+    "retract_speed_mm_s": null,
+    "save_variables": false,
+    "screws_tilt_adjust": false,
+    "virtual_sdcard": false,
+    "z_tilt": false
+  },
+  "diagnostics": [],
+  "extruder": {
+    "filament_diameter_mm": 1.75,
+    "max_extrude_cross_section_mm2": null,
+    "max_extrude_only_distance_mm": null,
+    "max_temp_c": null,
+    "min_extrude_temp_c": null,
+    "min_temp_c": null,
+    "nozzle_diameter_mm": 0.4,
+    "pressure_advance": null
+  },
+  "files": [
+    {
+      "bytes": 259,
+      "path": "printer.cfg",
+      "sha256": "8bb90d76a7bc299f6eb1b3ee1725ce376c4f40441a4fcdae6f59f26b1c98b26f"
+    }
+  ],
+  "heater_bed": null,
+  "kinematics": {
+    "kinematics": "cartesian",
+    "max_accel_mm_s2": 2000.0,
+    "max_velocity_mm_s": 100.0,
+    "max_z_accel_mm_s2": null,
+    "max_z_velocity_mm_s": null,
+    "square_corner_velocity_mm_s": null
+  },
+  "macros": {
+    "delayed_gcode_count": 0,
+    "delayed_gcodes": [],
+    "gcode_macro_count": 0,
+    "gcode_macros": []
+  },
+  "note": "read-only static config profile; live runtime overrides and hardware state not queried",
+  "probe": null,
+  "r2_studio_prerequisites": {
+    "missing": [
+      "save_variables",
+      "virtual_sdcard",
+      "pause_resume",
+      "respond",
+      "exclude_object",
+      "firmware_retraction"
+    ],
+    "ok": false
+  },
+  "save_config_overrides": [],
+  "schema": "r2-machine-profile/1",
+  "section_count": 5,
+  "valid": true
+}
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.050s
+
+OK

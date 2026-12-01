@@ -1,0 +1,9 @@
+{
+  "reset_detected": false,
+  "head_before": "a1661345c88f7b130f2f810ffa648d90cc5d8753",
+  "remote_session_head": "a1661345c88f7b130f2f810ffa648d90cc5d8753",
+  "dirty_before": [],
+  "main_merge_fast_forward": "0b8205d8fce33938f291384db4543d52ee0f6056",
+  "recovery_archive_retained": "docs-notes/recovery-26.41/workspace-before-sync.tar.gz",
+  "recovery_sha256": "96c30802f2ea8d8532f4684de2fb68a0d078e37a3fda92eb711136666850787d"
+}

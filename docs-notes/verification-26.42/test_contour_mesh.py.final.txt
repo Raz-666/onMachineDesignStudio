@@ -1,0 +1,21 @@
+test_concave_L_caps_preserve_notch (__main__.ContourTests.test_concave_L_caps_preserve_notch) ... ok
+test_concave_hole (__main__.ContourTests.test_concave_hole) ... ok
+test_explicit_closure_equivalent (__main__.ContourTests.test_explicit_closure_equivalent) ... ok
+test_float32_collapse_rejected (__main__.ContourTests.test_float32_collapse_rejected) ... ok
+test_invalid_boundaries_fail_instead_of_repair (__main__.ContourTests.test_invalid_boundaries_fail_instead_of_repair) ... ok
+test_invalid_hole_relationships (__main__.ContourTests.test_invalid_hole_relationships) ... ok
+test_loft_concave_cross_section (__main__.ContourTests.test_loft_concave_cross_section) ... ok
+test_loft_invalid_sections_and_float32_collapse (__main__.ContourTests.test_loft_invalid_sections_and_float32_collapse) ... ok
+test_loft_straight_matches_prism_volume_and_bounds (__main__.ContourTests.test_loft_straight_matches_prism_volume_and_bounds) ... ok
+test_loft_taper_and_expansion (__main__.ContourTests.test_loft_taper_and_expansion) ... ok
+test_loft_variable_heights_lean_and_hole (__main__.ContourTests.test_loft_variable_heights_lean_and_hole) ... ok
+test_multiple_holes_order_and_concave_outer (__main__.ContourTests.test_multiple_holes_order_and_concave_outer) ... ok
+test_rectangle_both_orientations_and_translated (__main__.ContourTests.test_rectangle_both_orientations_and_translated) ... ok
+test_square_through_hole_orientations (__main__.ContourTests.test_square_through_hole_orientations) ... ok
+test_stacked_height_has_no_internal_caps (__main__.ContourTests.test_stacked_height_has_no_internal_caps) ... ok
+test_three_holes_parameter_sweep (__main__.ContourTests.test_three_holes_parameter_sweep) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 0.161s
+
+OK

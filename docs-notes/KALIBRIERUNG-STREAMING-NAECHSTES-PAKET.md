@@ -1,3 +1,12 @@
+## Stand 26.42
+
+FLOW-Pruefpakete sind jetzt an die globale FIFO angebunden, mit eingefrorenem
+Snapshot/atomarer Freigabe/Doppelklick/STOP. **Nur nicht druckbare Vorpruefung**;
+kein Planpunkt ist damit werkzeuguebergreifend erledigt. Aktueller Vertrag:
+`FLOW-QUEUE-26.42.md`. Naechste Prioritaet: ausfuehrbarer SD-Startvertrag samt
+Mesh/Overrides und echtes Stream-Steuerungsorakel, keine weitere reine
+Planbibliotheksrunde. Restliche Muster unveraendert offen.
+
 # Nächstes verbindliches Paket: echte Kalibrierungs-Druckjobs
 
 **26.41: Geometriegrundlage fuer FLOW implementiert, aktive Druckintegration weiterhin offen.**

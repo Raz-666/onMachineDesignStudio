@@ -1,3 +1,12 @@
+## 26.42 – FLOW-Pruefpaket ueber globale Queue, noch kein Druckjob
+
+Maintenance > Flow Cal. > **Plan erstellen** friert Eingaben/Hardware ein und
+nutzt nach Doppelklick dieselbe Idle-/RAM-/STOP-Queue wie die Generatoren.
+Atomare, versionierte ZIP mit Manifest + reinen Kommentarkoordinaten, kein
+G-Code-Druck. **Der alte direkte LCD-Druckstart wurde bewusst ersetzt**;
+FLOW_TEST bleibt unveraendert per Konsole erhalten. Echte SD-Drucksteuerung
+bleibt offen. [Bedienung, Grenzen und Nachweise](docs-notes/FLOW-QUEUE-26.42.md).
+
 ## 26.41 – Wiederherstellung gesichert, FLOW-Pilot noch nicht druckbar
 
 Vor dem Synchronisieren gefundene alte Workspace-Dateien dauerhaft gesichert;

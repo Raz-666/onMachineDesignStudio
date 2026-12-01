@@ -1,0 +1,10 @@
+test_invalid_or_overlapping_markers_clear_membership (__main__.ContextTests.test_invalid_or_overlapping_markers_clear_membership) ... ok
+test_named_unnamed_end_and_repeated_object (__main__.ContextTests.test_named_unnamed_end_and_repeated_object) ... ok
+test_object_and_feature_do_not_leak_between_paths (__main__.ContextTests.test_object_and_feature_do_not_leak_between_paths) ... ok
+test_roles_conservative (__main__.ContextTests.test_roles_conservative) ... ok
+test_unknown_command_invalidates_membership (__main__.ContextTests.test_unknown_command_invalidates_membership) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.001s
+
+OK

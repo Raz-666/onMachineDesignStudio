@@ -1510,6 +1510,13 @@ chapter('4','Scenario library — every file type walked through',
 
 
 chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithophanes, ColorPic, Gaskets, Frames, Bricks, Kits &amp; Figures, String Art',
+  H2('26.42 queued FLOW preflight - NOT a print job'),
+  P('Maintenance > Flow Cal. > Plan erstellen replaces the old immediate LCD macro print action. '
+    'Two presses freeze the same parameter/hardware snapshot into the existing global idle/RAM/STOP FIFO. '
+    'Output in FlowPlan is an atomic versioned .plan.zip: manifest.json and comments-only preview.txt. '
+    'BLOCKED_INTEGRATION - no executable print file, selection, heating or motion. FLOW_TEST remains '
+    'unchanged for console compatibility. The actual SD start/mesh/override and pause/Z/fan/cancel '
+    'cleanup contracts remain open. The .41 notes below are historical; see docs-notes/FLOW-QUEUE-26.42.md.'),
   H2('26.41 FLOW geometry foundation - offline only'),
   P('The new FLOW planner freezes tool/hardware parameters and preserves the hollow four-side measurement '
     'contour while adding a touching 2mm brim and half-speed first layer in the offline geometry plan. '

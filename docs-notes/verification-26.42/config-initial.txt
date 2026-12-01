@@ -1,0 +1,9 @@
+Files checked: 20
+_STATE variables declared: 318
+SAVE_VARIABLE keys seen: 500
+
+=== 4 ERRORS ===
+ - macros/12_maintenance.cfg:2712: ';' inside a double-quoted string - Klipper cuts every line at the first ';' (Malformed command, .87 field log): RESPOND MSG="FLOW preflight: only while idle; no print was started"
+ - macros/12_maintenance.cfg:2716: ';' inside a double-quoted string - Klipper cuts every line at the first ';' (Malformed command, .87 field log): RESPOND MSG="Invalid FLOW preflight parameter - numeric values only; n
+ - menus/lcd_menues.cfg:17552: ';' inside a double-quoted string - Klipper cuts every line at the first ';' (Malformed command, .87 field log): RESPOND MSG="Last FLOW plan V{ui.version}: {ui.layers} layers, FLOW {u
+ - menus/lcd_menues.cfg:17568: ';' inside a double-quoted string - Klipper cuts every line at the first ';' (Malformed command, .87 field log): RESPOND MSG="2mm touching brim, 50% first-layer feed; Virtual-SD start

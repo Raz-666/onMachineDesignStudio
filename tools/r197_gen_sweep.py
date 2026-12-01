@@ -961,6 +961,8 @@ else:
         'input_shaper': {'shaper_type_x': 'mzv', 'shaper_freq_x': 38.2,
                          'shaper_type_y': 'ei', 'shaper_freq_y': 32.0},
     }
+    # .42: preflight UI defaults are exported/queryable like other macro objects.
+    FIX['gcode_macro _FLOW_PLAN_UI'] = {'service_ready': False, 'pending': False, 'status': 'Noch kein Plan', 'arm': {}, 'request_nonce': 0, 'ack_nonce': 0, 'version': 0, 'layers': 0, 'flow': 0.0, 'speed': 0.0, 'hotend': 0.0, 'bed': 0.0}
     # .40: actual macro object now queried by /live (export live_objects).
     # Include its shipped empty-page defaults, not a fake bypass in evaluator.
     FIX['gcode_macro _CATALOG_UI'] = {
