@@ -1,14 +1,14 @@
 {
  "generator": "menu_json_export.py (.136j R211)",
  "source": "lcd_menues.cfg",
- "sections": 2468,
+ "sections": 2506,
  "counts": {
-  "list": 340,
-  "command": 1503,
+  "list": 343,
+  "command": 1521,
   "vsdlist": 1,
-  "input": 624
+  "input": 641
  },
- "sha256": "1165d4d31ab716a8",
+ "sha256": "4c4d14031a2b8305",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -11468,6 +11468,42 @@
         "gcode": [
          "SAVE_VARIABLE VARIABLE=mesh_travel VALUE={menu.input|round|int}",
          "RESPOND MSG=\"Mesh travel cap: {'uncapped (bed_mesh speed rules)' if menu.input|round|int == 0 else '%dmm/s while meshing - gentle on the host' % menu.input|round|int}\""
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __preprint __mesh __temp",
+        "type": "input",
+        "name": "Meshtemp: {'%3d' % menu.input}C",
+        "input": "{printer['save_variables'].variables.mesh_temperature|default(60)}",
+        "input_min": "0",
+        "input_max": "110",
+        "input_step": "5",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=mesh_temperature VALUE={menu.input|round|int}",
+         "SAVE_VARIABLE VARIABLE=mesh_temperature_on VALUE=True"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __preprint __mesh __travel",
+        "type": "input",
+        "name": "Travel: {'%3d' % menu.input}mm/s",
+        "input": "{printer['save_variables'].variables.mesh_travel|default(120)}",
+        "input_min": "0",
+        "input_max": "250",
+        "input_step": "10",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=mesh_travel VALUE={menu.input|round|int}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __preprint __mesh __tempauto",
+        "type": "command",
+        "name": "Temp: {'manuell' if printer['save_variables'].variables.mesh_temperature_on|default(False) else 'Material/Override'}",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=mesh_temperature_on VALUE={not printer['save_variables'].variables.mesh_temperature_on|default(False)}"
         ],
         "children": []
        },
@@ -23579,6 +23615,159 @@
     "enable": "{printer['gcode_macro _STATE'].mode in ['idle','finished']}",
     "children": [
      {
+      "id": "__main __maint __plan",
+      "type": "list",
+      "name": "Ablauf / Hinweise",
+      "children": [
+       {
+        "id": "__main __maint __plan __hardware",
+        "type": "command",
+        "name": "1 Mechanik/Sensoren",
+        "gcode": [
+         "RESPOND MSG=\"Check mechanics, belts, probe, heater sensors and homing before printing. No automatic belt-tension correction is available.\"",
+         "M117 1 Mechanik/Sensoren"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __plan __pid",
+        "type": "command",
+        "name": "2 PID: Basis/Material",
+        "gcode": [
+         "RESPOND MSG=\"Baseline PID gives stable heating before material tests. Use a representative target and fan. After choosing another material temperature/fan, verify stability and repeat PID if needed. PID does not select your print temperature.\"",
+         "M117 2 PID: Basis/Material"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __plan __level",
+        "type": "command",
+        "name": "3 Schrauben > Z > Mesh",
+        "gcode": [
+         "RESPOND MSG=\"Level screws, then verify probe Z offset and mesh at the selected bed temperature. First-layer height remains adjustable with babystepping during real SD prints.\"",
+         "M117 3 Schrauben > Z > Mesh"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __plan __material",
+        "type": "command",
+        "name": "4 Temperatur > Flow",
+        "gcode": [
+         "RESPOND MSG=\"Select material print temperature first. Then flow, PA at intended speeds/acceleration, smooth time and retraction. Recheck flow after changes - bridge/cooling and ironing follow.\"",
+         "M117 4 Temperatur > Flow"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __plan __limit",
+        "type": "command",
+        "name": "Drucksteuerung: offen",
+        "gcode": [
+         "RESPOND MSG=\"Known limitation: legacy direct calibration macros are not real virtual-SD print jobs. Reliable in-print cancel/babystep/fan and streamed file conversion are still pending. Do not treat UI labels alone as a fix.\"",
+         "M117 Drucksteuerung: offen"
+        ],
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "__main __maint __profile",
+      "type": "list",
+      "name": "Kalibrierparameter",
+      "children": [
+       {
+        "id": "__main __maint __profile __hotend",
+        "type": "input",
+        "name": "Hotend C: {menu.input|round|int}",
+        "input": "{printer['save_variables'].variables.cal_hotend|default(210)}",
+        "input_min": "170",
+        "input_max": "280",
+        "input_step": "5",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=cal_hotend VALUE={menu.input|round|int}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __profile __bed",
+        "type": "input",
+        "name": "Bett C: {menu.input|round|int}",
+        "input": "{printer['save_variables'].variables.cal_bed|default(60)}",
+        "input_min": "0",
+        "input_max": "110",
+        "input_step": "5",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=cal_bed VALUE={menu.input|round|int}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __profile __fan",
+        "type": "input",
+        "name": "Luefter %: {menu.input|round|int}",
+        "input": "{printer['save_variables'].variables.cal_fan|default(60)}",
+        "input_min": "0",
+        "input_max": "100",
+        "input_step": "5",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=cal_fan VALUE={menu.input|round|int}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __profile __speed",
+        "type": "input",
+        "name": "Speed mm/s: {menu.input|round|int}",
+        "input": "{printer['save_variables'].variables.cal_speed|default(60)}",
+        "input_min": "5",
+        "input_max": "200",
+        "input_step": "5",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=cal_speed VALUE={menu.input|round|int}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __profile __accel",
+        "type": "input",
+        "name": "Acc mm/s2: {menu.input|round|int}",
+        "input": "{printer['save_variables'].variables.cal_accel|default(1500)}",
+        "input_min": "100",
+        "input_max": "10000",
+        "input_step": "100",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=cal_accel VALUE={menu.input|round|int}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __profile __apply",
+        "type": "command",
+        "name": "An Tools uebernehmen",
+        "gcode": [
+         "{% set sv = printer['save_variables'].variables %}",
+         "{% for key in ['pa_cal_hotend','flow_t_hotend','rt_hotend','extruder_cal_temp','pid_hotend_target'] %}",
+         "SAVE_VARIABLE VARIABLE={key|lower} VALUE={sv.cal_hotend|default(210)|int}",
+         "{% endfor %}",
+         "{% for key in ['pa_cal_bed','flow_t_bed','rt_bed','ttg_bed','pid_bed_target','mesh_temperature'] %}",
+         "SAVE_VARIABLE VARIABLE={key|lower} VALUE={sv.cal_bed|default(60)|int}",
+         "{% endfor %}",
+         "SAVE_VARIABLE VARIABLE=mesh_temperature_on VALUE=True",
+         "{% for key in ['pa_cal_fast','flow_t_speed','rt_speed','ttg_speed'] %}",
+         "SAVE_VARIABLE VARIABLE={key|lower} VALUE={sv.cal_speed|default(60)|int}",
+         "{% endfor %}",
+         "SAVE_VARIABLE VARIABLE=pa_cal_accel VALUE={sv.cal_accel|default(1500)|int}",
+         "SAVE_VARIABLE VARIABLE=pid_fan_percent VALUE={sv.cal_fan|default(60)|int}",
+         "SAVE_VARIABLE VARIABLE=ttg_fan VALUE={sv.cal_fan|default(60)|int}",
+         "M117 Toolparameter gesetzt",
+         "RESPOND MSG=\"Calibration parameters copied to PID/mesh/extruder/PA/flow/retract/temp tower. Individual tool values remain editable. Temperature tower sweep and calibration result values are NOT replaced. Live controls for direct macro prints remain unfinished.\""
+        ],
+        "children": []
+       }
+      ]
+     },
+     {
       "id": "__main __maint __pid",
       "type": "list",
       "name": "PID Tuning (manual)",
@@ -23591,13 +23780,13 @@
          {
           "id": "__main __maint __pid __hot __t",
           "type": "input",
-          "name": "Temp: {'%3d' % menu.input}C GO",
-          "input": "{printer['save_variables'].variables.ov_hotend_after|default(210)}",
+          "name": "Temp: {'%3d' % menu.input}C",
+          "input": "{printer['save_variables'].variables.pid_hotend_target|default(210)}",
           "input_min": "170",
           "input_max": "280",
           "input_step": "5",
           "gcode": [
-           "_RUN_PID_TUNE HEATER=extruder TARGET={menu.input|round|int} FAN={printer['save_variables'].variables.pid_fan_percent|default(100)|round|int} AUTOSAVE=1"
+           "SAVE_VARIABLE VARIABLE=pid_hotend_target VALUE={menu.input|round|int}"
           ],
           "children": []
          },
@@ -23613,6 +23802,15 @@
            "SAVE_VARIABLE VARIABLE=pid_fan_percent VALUE={menu.input|round|int}"
           ],
           "children": []
+         },
+         {
+          "id": "__main __maint __pid __hot __start",
+          "type": "command",
+          "name": "PID starten (heiss)",
+          "gcode": [
+           "TUNE_PID HEATER=extruder TARGET={printer['save_variables'].variables.pid_hotend_target|default(210)} FAN={printer['save_variables'].variables.pid_fan_percent|default(100)} AUTOSAVE=1"
+          ],
+          "children": []
          }
         ]
        },
@@ -23624,13 +23822,22 @@
          {
           "id": "__main __maint __pid __bed __t",
           "type": "input",
-          "name": "Temp: {'%3d' % menu.input}C GO",
-          "input": "{printer['save_variables'].variables.ov_bed|default(60)}",
+          "name": "Temp: {'%3d' % menu.input}C",
+          "input": "{printer['save_variables'].variables.pid_bed_target|default(60)}",
           "input_min": "40",
           "input_max": "110",
           "input_step": "5",
           "gcode": [
-           "_RUN_PID_TUNE HEATER=heater_bed TARGET={menu.input|round|int} AUTOSAVE=1"
+           "SAVE_VARIABLE VARIABLE=pid_bed_target VALUE={menu.input|round|int}"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __maint __pid __bed __start",
+          "type": "command",
+          "name": "PID starten (heiss)",
+          "gcode": [
+           "TUNE_PID HEATER=heater_bed TARGET={printer['save_variables'].variables.pid_bed_target|default(60)} AUTOSAVE=1"
           ],
           "children": []
          }
@@ -23657,7 +23864,38 @@
          {
           "id": "__main __maint __level __screws __cur",
           "type": "command",
-          "name": "{ printer['gcode_macro _BED_SCREWS_UI'].cur|default('Start below') }",
+          "name": "{printer['gcode_macro _BED_SCREWS_UI'].idx|default(0)}/{printer['gcode_macro _BED_SCREWS_UI'].n|default(0)} {printer['gcode_macro _BED_SCREWS_UI'].screw_name|default('Start below')}",
+          "gcode": [
+           "_BED_SCREWS_SHOW MOVE=1"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __maint __level __screws __turn",
+          "type": "command",
+          "name": "{printer['gcode_macro _BED_SCREWS_UI'].turn|default('-')}",
+          "children": []
+         },
+         {
+          "id": "__main __maint __level __screws __dir",
+          "type": "command",
+          "name": "{printer['gcode_macro _BED_SCREWS_UI'].direction|default('-')}",
+          "children": []
+         },
+         {
+          "id": "__main __maint __level __screws __pos",
+          "type": "command",
+          "name": "{printer['gcode_macro _BED_SCREWS_UI'].position|default('not positioned')}",
+          "children": []
+         },
+         {
+          "id": "__main __maint __level __screws __clock",
+          "type": "command",
+          "name": "Uhr: Umdrehung:min",
+          "gcode": [
+           "M117 01:20 = 1U + 20min",
+           "RESPOND MSG=\"01:20 means one FULL turn plus 20 clock minutes, not hours. CW right, CCW left, viewed from the screw head. Reference: do not turn.\""
+          ],
           "children": []
          },
          {
@@ -23791,6 +24029,42 @@
         "name": "Profile: {printer.bed_mesh.profile_name|default('none') if 'bed_mesh' in printer else 'n/a'}",
         "gcode": [
          "LOAD_BED_MESH"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __mesh __temp",
+        "type": "input",
+        "name": "Meshtemp: {'%3d' % menu.input}C",
+        "input": "{printer['save_variables'].variables.mesh_temperature|default(60)}",
+        "input_min": "0",
+        "input_max": "110",
+        "input_step": "5",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=mesh_temperature VALUE={menu.input|round|int}",
+         "SAVE_VARIABLE VARIABLE=mesh_temperature_on VALUE=True"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __mesh __travel",
+        "type": "input",
+        "name": "Travel: {'%3d' % menu.input}mm/s",
+        "input": "{printer['save_variables'].variables.mesh_travel|default(120)}",
+        "input_min": "0",
+        "input_max": "250",
+        "input_step": "10",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=mesh_travel VALUE={menu.input|round|int}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __mesh __tempauto",
+        "type": "command",
+        "name": "Temp: {'manuell' if printer['save_variables'].variables.mesh_temperature_on|default(False) else 'Material/Override'}",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=mesh_temperature_on VALUE={not printer['save_variables'].variables.mesh_temperature_on|default(False)}"
         ],
         "children": []
        },
@@ -23985,6 +24259,19 @@
       "name": "Extruder Cal.",
       "children": [
        {
+        "id": "__main __maint __extruder __temp",
+        "type": "input",
+        "name": "Hotend: {menu.input|round(2)}",
+        "input": "{printer['save_variables'].variables.extruder_cal_temp|default(210)}",
+        "input_min": "170",
+        "input_max": "280",
+        "input_step": "5",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=extruder_cal_temp VALUE={menu.input|round(2)}"
+        ],
+        "children": []
+       },
+       {
         "id": "__main __maint __extruder __s1",
         "type": "command",
         "name": "1) Heat + mark 120mm",
@@ -24152,12 +24439,49 @@
      {
       "id": "__main __maint __belt",
       "type": "list",
-      "name": "Belt Cal.",
+      "name": "Riemen / Diagnose",
       "children": [
+       {
+        "id": "__main __maint __belt __how",
+        "type": "list",
+        "name": "Anleitung / Grenzen",
+        "children": [
+         {
+          "id": "__main __maint __belt __how __a",
+          "type": "command",
+          "name": "Kein Spannungstest",
+          "gcode": [
+           "M117 Spannung: Handpruefung",
+           "RESPOND MSG=\"The air-motion rectangle only checks motion/slip. It measures NO belt tension and calibrates nothing automatically. Inspect belt path and use your printer/belt maker tension specification.\""
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __maint __belt __how __b",
+          "type": "command",
+          "name": "Messwert: Messgeraet",
+          "gcode": [
+           "M117 Messen statt raten",
+           "RESPOND MSG=\"X/Y deviation needs a real measured reference length: a 100mm reference measuring 100.4mm means +0.4mm. Printed dimensions mix shrinkage, flow and mechanics, so they are not proof of belt tension. Stored ratios are diagnostics only, NOT applied to motion.\""
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __maint __belt __how __c",
+          "type": "command",
+          "name": "Frequenz braucht Daten",
+          "gcode": [
+           "M117 Frequenz braucht Vorgabe",
+           "RESPOND MSG=\"A pluck frequency only implies tension with known free span and belt linear mass, plus a manufacturer target. No invented single-number result or best-line tension measurement from an air move. A real guided tension workflow remains pending.\""
+          ],
+          "children": []
+         }
+        ]
+       },
        {
         "id": "__main __maint __belt __run",
         "type": "command",
-        "name": "1) Test cross",
+        "name": "Bewegungstest (Check)",
         "gcode": [
          "CALIBRATE_BELT MODE=TEST"
         ],
@@ -24166,7 +24490,7 @@
        {
         "id": "__main __maint __belt __apply",
         "type": "list",
-        "name": "2) Apply comp (scale)",
+        "name": "Messdaten (Diagnose)",
         "children": [
          {
           "id": "__main __maint __belt __apply __dx",
@@ -24213,7 +24537,7 @@
          {
           "id": "__main __maint __belt __apply __comp",
           "type": "command",
-          "name": "3) Compute scale",
+          "name": "Verhaeltnis rechnen",
           "gcode": [
            "{% set s = printer['gcode_macro _STATE'] %}",
            "CALIBRATE_BELT MODE=COMPUTE X={s.belt_dev_x|default(0)|float} Y={s.belt_dev_y|default(0)|float} REF={s.belt_ref|default(100)|float}"
@@ -24245,9 +24569,18 @@
      {
       "id": "__main __maint __vib",
       "type": "list",
-      "name": "Vibration Cal.",
-      "enable": "{'input_shaper' in printer}",
+      "name": "Resonanz / Shaper",
       "children": [
+       {
+        "id": "__main __maint __vib __how",
+        "type": "command",
+        "name": "{'Sensor: vorhanden' if 'resonance_tester' in printer.configfile.settings else 'Ohne Sensor: manuell'}",
+        "gcode": [
+         "M117 {'Sensor: X/Y messen' if 'resonance_tester' in printer.configfile.settings else 'Ohne Sensor: Ringtest'}",
+         "RESPOND MSG=\"Resonance: sensor calibration needs resonance_tester. Existing CSV diagrams and the 5-shaper result table are retained. Without a sensor use Klipper ringing test: measure wavelength and speed, calculate frequency. No accelerometer reading is invented. Manual apply needs input_shaper configured.\""
+        ],
+        "children": []
+       },
        {
         "id": "__main __maint __vib __stat",
         "type": "command",
@@ -24265,6 +24598,7 @@
         "id": "__main __maint __vib __cx",
         "type": "command",
         "name": "Calibrate X",
+        "enable": "{'resonance_tester' in printer.configfile.settings}",
         "gcode": [
          "CALIBRATE_SHAPER AXIS=X"
         ],
@@ -24274,6 +24608,7 @@
         "id": "__main __maint __vib __cy",
         "type": "command",
         "name": "Calibrate Y",
+        "enable": "{'resonance_tester' in printer.configfile.settings}",
         "gcode": [
          "CALIBRATE_SHAPER AXIS=Y"
         ],
@@ -24544,6 +24879,7 @@
         "id": "__main __maint __vib __dump",
         "type": "command",
         "name": "Dump raw data",
+        "enable": "{'resonance_tester' in printer.configfile.settings}",
         "gcode": [
          "DUMP_RESONANCES"
         ],
@@ -24698,6 +25034,19 @@
       "type": "list",
       "name": "Temp Tower",
       "children": [
+       {
+        "id": "__main __maint __tt __bedtemp",
+        "type": "input",
+        "name": "Bett: {menu.input|round(2)}",
+        "input": "{printer['save_variables'].variables.ttg_bed|default(60)}",
+        "input_min": "0",
+        "input_max": "110",
+        "input_step": "5",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=ttg_bed VALUE={menu.input|round(2)}"
+        ],
+        "children": []
+       },
        {
         "id": "__main __maint __tt __stat",
         "type": "command",
@@ -24864,6 +25213,177 @@
         "gcode": [
          "SAVE_VARIABLE VARIABLE=ttg_best VALUE={menu.input|round|int}",
          "TEMP_TOWER_RESULT BLOCK={menu.input|round|int}"
+        ],
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "__main __maint __flow",
+      "type": "list",
+      "name": "Flow Cal.",
+      "children": [
+       {
+        "id": "__main __maint __flow __hot",
+        "type": "input",
+        "name": "Hotend: {menu.input|round(2)}",
+        "input": "{printer['save_variables'].variables.flow_t_hotend|default(210)}",
+        "input_min": "170",
+        "input_max": "280",
+        "input_step": "5",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=flow_t_hotend VALUE={menu.input|round(2)}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __bed",
+        "type": "input",
+        "name": "Bett: {menu.input|round(2)}",
+        "input": "{printer['save_variables'].variables.flow_t_bed|default(60)}",
+        "input_min": "0",
+        "input_max": "110",
+        "input_step": "5",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=flow_t_bed VALUE={menu.input|round(2)}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __speed",
+        "type": "input",
+        "name": "Speed: {menu.input|round(2)}",
+        "input": "{printer['save_variables'].variables.flow_t_speed|default(60)}",
+        "input_min": "5",
+        "input_max": "200",
+        "input_step": "5",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=flow_t_speed VALUE={menu.input|round(2)}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __layer",
+        "type": "input",
+        "name": "Layer: {menu.input|round(2)}",
+        "input": "{printer['save_variables'].variables.flow_t_layer|default(0.2)}",
+        "input_min": "0.08",
+        "input_max": "0.4",
+        "input_step": "0.02",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=flow_t_layer VALUE={menu.input|round(2)}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __stat",
+        "type": "command",
+        "name": "Flow: {printer['save_variables'].variables.flow_cal_result|default(0)}%",
+        "gcode": [
+         "RESPOND MSG=\"Flow cal: measured {printer['save_variables'].variables.flow_cal_meas|default(0)}mm wall -> {printer['save_variables'].variables.flow_cal_result|default(0)}% flow\""
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __meas",
+        "type": "input",
+        "name": "Wall: {'%.2f' % menu.input} GO",
+        "input": "{printer['save_variables'].variables.flow_cal_meas|default(0.44)}",
+        "input_min": "0.3",
+        "input_max": "0.8",
+        "input_step": "0.01",
+        "gcode": [
+         "FLOW_CAL MEASURE={menu.input|round(2)}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __targ",
+        "type": "input",
+        "name": "Target: {'%.2f' % menu.input}",
+        "input": "{printer['save_variables'].variables.flow_cal_target|default((printer.configfile.settings.extruder|default({})).nozzle_diameter|default(0.4))}",
+        "input_min": "0.25",
+        "input_max": "0.8",
+        "input_step": "0.05",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=flow_cal_target VALUE={menu.input|round(2)}",
+         "FLOW_CAL TARGET={menu.input|round(2)}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __apply",
+        "type": "command",
+        "name": "Apply flow",
+        "gcode": [
+         "FLOW_CAL_APPLY"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __how",
+        "type": "command",
+        "name": "How: 1-wall cube",
+        "gcode": [
+         "RESPOND MSG=\"1) print a single-wall cube  2) measure the wall  3) Wall: value GO  4) Apply flow\""
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __sz",
+        "type": "input",
+        "name": "Size: {'%3d' % menu.input}mm",
+        "input": "{printer['save_variables'].variables.flow_t_size|default(30)}",
+        "input_min": "10",
+        "input_max": "120",
+        "input_step": "5",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=flow_t_size VALUE={menu.input|round|int}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __hi",
+        "type": "input",
+        "name": "Hei: {'%3d' % menu.input}mm",
+        "input": "{printer['save_variables'].variables.flow_t_height|default(10)}",
+        "input_min": "2",
+        "input_max": "80",
+        "input_step": "2",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=flow_t_height VALUE={menu.input|round|int}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __fl",
+        "type": "input",
+        "name": "Flow: {'%3d' % menu.input}%",
+        "input": "{printer['save_variables'].variables.flow_t_flow|default(100)}",
+        "input_min": "50",
+        "input_max": "400",
+        "input_step": "1",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=flow_t_flow VALUE={menu.input|round|int}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __go",
+        "type": "command",
+        "name": "Print cube",
+        "gcode": [
+         "FLOW_TEST"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __flow __how2",
+        "type": "command",
+        "name": "How: flow cube",
+        "gcode": [
+         "RESPOND MSG=\"Flow cube: 4-wall cube, FLOW% baked into E (independent of the flow override)\"",
+         "RESPOND MSG=\"Print, measure the wall, then 'Wall' input + Apply = calculator (ch. 17)\""
         ],
         "children": []
        }
@@ -25290,129 +25810,36 @@
       ]
      },
      {
-      "id": "__main __maint __flow",
-      "type": "list",
-      "name": "Flow Cal.",
-      "children": [
-       {
-        "id": "__main __maint __flow __stat",
-        "type": "command",
-        "name": "Flow: {printer['save_variables'].variables.flow_cal_result|default(0)}%",
-        "gcode": [
-         "RESPOND MSG=\"Flow cal: measured {printer['save_variables'].variables.flow_cal_meas|default(0)}mm wall -> {printer['save_variables'].variables.flow_cal_result|default(0)}% flow\""
-        ],
-        "children": []
-       },
-       {
-        "id": "__main __maint __flow __meas",
-        "type": "input",
-        "name": "Wall: {'%.2f' % menu.input} GO",
-        "input": "{printer['save_variables'].variables.flow_cal_meas|default(0.44)}",
-        "input_min": "0.3",
-        "input_max": "0.8",
-        "input_step": "0.01",
-        "gcode": [
-         "FLOW_CAL MEASURE={menu.input|round(2)}"
-        ],
-        "children": []
-       },
-       {
-        "id": "__main __maint __flow __targ",
-        "type": "input",
-        "name": "Target: {'%.2f' % menu.input}",
-        "input": "{printer['save_variables'].variables.flow_cal_target|default((printer.configfile.settings.extruder|default({})).nozzle_diameter|default(0.4))}",
-        "input_min": "0.25",
-        "input_max": "0.8",
-        "input_step": "0.05",
-        "gcode": [
-         "SAVE_VARIABLE VARIABLE=flow_cal_target VALUE={menu.input|round(2)}",
-         "FLOW_CAL TARGET={menu.input|round(2)}"
-        ],
-        "children": []
-       },
-       {
-        "id": "__main __maint __flow __apply",
-        "type": "command",
-        "name": "Apply flow",
-        "gcode": [
-         "FLOW_CAL_APPLY"
-        ],
-        "children": []
-       },
-       {
-        "id": "__main __maint __flow __how",
-        "type": "command",
-        "name": "How: 1-wall cube",
-        "gcode": [
-         "RESPOND MSG=\"1) print a single-wall cube  2) measure the wall  3) Wall: value GO  4) Apply flow\""
-        ],
-        "children": []
-       },
-       {
-        "id": "__main __maint __flow __sz",
-        "type": "input",
-        "name": "Size: {'%3d' % menu.input}mm",
-        "input": "{printer['save_variables'].variables.flow_t_size|default(30)}",
-        "input_min": "10",
-        "input_max": "120",
-        "input_step": "5",
-        "gcode": [
-         "SAVE_VARIABLE VARIABLE=flow_t_size VALUE={menu.input|round|int}"
-        ],
-        "children": []
-       },
-       {
-        "id": "__main __maint __flow __hi",
-        "type": "input",
-        "name": "Hei: {'%3d' % menu.input}mm",
-        "input": "{printer['save_variables'].variables.flow_t_height|default(10)}",
-        "input_min": "2",
-        "input_max": "80",
-        "input_step": "2",
-        "gcode": [
-         "SAVE_VARIABLE VARIABLE=flow_t_height VALUE={menu.input|round|int}"
-        ],
-        "children": []
-       },
-       {
-        "id": "__main __maint __flow __fl",
-        "type": "input",
-        "name": "Flow: {'%3d' % menu.input}%",
-        "input": "{printer['save_variables'].variables.flow_t_flow|default(100)}",
-        "input_min": "50",
-        "input_max": "400",
-        "input_step": "1",
-        "gcode": [
-         "SAVE_VARIABLE VARIABLE=flow_t_flow VALUE={menu.input|round|int}"
-        ],
-        "children": []
-       },
-       {
-        "id": "__main __maint __flow __go",
-        "type": "command",
-        "name": "Print cube",
-        "gcode": [
-         "FLOW_TEST"
-        ],
-        "children": []
-       },
-       {
-        "id": "__main __maint __flow __how2",
-        "type": "command",
-        "name": "How: flow cube",
-        "gcode": [
-         "RESPOND MSG=\"Flow cube: 4-wall cube, FLOW% baked into E (independent of the flow override)\"",
-         "RESPOND MSG=\"Print, measure the wall, then 'Wall' input + Apply = calculator (ch. 17)\""
-        ],
-        "children": []
-       }
-      ]
-     },
-     {
       "id": "__main __maint __rt",
       "type": "list",
       "name": "Retract Tower",
       "children": [
+       {
+        "id": "__main __maint __rt __hottemp",
+        "type": "input",
+        "name": "Hotend: {menu.input|round(2)}",
+        "input": "{printer['save_variables'].variables.rt_hotend|default(210)}",
+        "input_min": "170",
+        "input_max": "280",
+        "input_step": "5",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=rt_hotend VALUE={menu.input|round(2)}"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __rt __bedtemp",
+        "type": "input",
+        "name": "Bett: {menu.input|round(2)}",
+        "input": "{printer['save_variables'].variables.rt_bed|default(60)}",
+        "input_min": "0",
+        "input_max": "110",
+        "input_step": "5",
+        "gcode": [
+         "SAVE_VARIABLE VARIABLE=rt_bed VALUE={menu.input|round(2)}"
+        ],
+        "children": []
+       },
        {
         "id": "__main __maint __rt __st",
         "type": "input",

@@ -3,7 +3,7 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-26.38 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-26.39 (R285). Auto-checked against reality by
 `tools/r165_doc_check.py`; the version line here is not typed by hand —
 see "The version rule" below.*
 
@@ -353,3 +353,15 @@ IDs and 512 authoritative briefing paragraphs. No historical E flag promoted.
 See `ANALYSE-RESTAUFTRAEGE-26.38.md` for the 24 actionable follow-up groups.
 `test_release38_originals_and_sources.py` tests these contracts plus actual
 queue/range/doctor multi-command notifications and a counter-mutation.
+
+## 26.39 calibration feedback repairs (partial, not full calibration acceptance)
+
+`test_release39_calibration_feedback.py`: 15 LCD/temperature/profile/screw
+motion and actual bridge geometry checks. Bridge orientation, >=2mm per-tower
+brim, 15mm/s first layer and every strand's support endpoints are verified.
+
+`KALIBRIERUNG-NUTZERBEFUNDE-26.39.md`: C39-01..13 plus B39-ALL preserve the new
+user requirements. Direct calibration print streaming, true in-print cancel/
+babystep/fan, all-tool first layers and a real guided belt-tension workflow
+remain OFFLINE work, not merely hardware acceptance. Legacy native Botanicals
+remain blocked as replicas; user now requests ALL originals, not only 25 drafts.

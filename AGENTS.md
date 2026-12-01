@@ -6,6 +6,15 @@ BMG Direct Drive, MicroProbe, 12864-LCD, Mainsail). Sprache des Projekts ist
 **Deutsch** (Doku, Menüs, Meldungen) – Antworten an den Nutzer auf Deutsch,
 du-Anrede, technisch präzise, ohne Fülltext.
 
+## Nutzerprioritaet nach 26.38 / Teilpaket 26.39
+
+`KALIBRIERUNG-NUTZERBEFUNDE-26.39.md` zusaetzlich lesen. Kalibrierdrucke muessen
+wirklich als Druckjobs abbrechbar sein, Babystepping und Live-Fan erlauben,
+Mesh nutzen und langsame erste Schichten/Brim erhalten. Alte direkte Makros
+sind das NICHT; .39 repariert nur die konkret belegten Teilpfade, nicht mit
+mode=printing eine falsche Sicherheit behaupten. C39-09..12 als Naechstes.
+Botanicals: Nutzer will ALLE originalgetreu, Referenzzuordnung selbst bearbeiten.
+
 ## Vorrangiger Einstieg 26.38
 
 Die Branch-/Versions-/Merge-Angaben im folgenden älteren Stand sind historisch.

@@ -3,7 +3,7 @@
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.38`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.39`. Current-release notes supersede historical filename/UI
 examples retained in older chapters; the version changelog lives in README.md.
 
 This is the operating manual for the complete macro system: what the printer can
@@ -2799,44 +2799,49 @@ Klipper's [printer] limits and the file rule untouched (no forced 4000 anywhere)
 
 ## 10. Calibration — the ladder to good prints
 
-Calibration only works in the right order: every step builds on the ones
-before it (flow measured with a wrong E-step or unshaped motion is simply
-wrong). The Maintenance menu on the LCD follows this ladder top to bottom —
-walk it in menu order and you walk it correctly.
+**26.39 status:** this is an incremental repair, not a fully accepted calibration
+system. Several legacy PA/flow/temperature/retraction calibration macros still
+emit long direct motion scripts, **not real Virtual-SD print jobs**. Reliable
+in-print cancel/pause, babystepping and live fan control for those paths remain
+unfinished. A visible status/menu alone does not solve this. See
+`docs-notes/KALIBRIERUNG-NUTZERBEFUNDE-26.39.md`, especially C39-09..12.
 
-```
-ONCE PER PRINTER                     PER MATERIAL
-────────────────                     ───────────
-1. PID tuning          ──┐           6. temperature tower
-2. leveling (Z offset)  ─┼─ layer 1  7. pressure advance (+ smooth time)
-3. bed mesh check       ─┘ looks right8. flow (extrusion multiplier)
-4. extruder steps       ──┐          9. retraction
-5. input shaper         ──┴─ motion  10. bridging
-   is honest                        11. ironing card
-```
+First verify mechanics, heater sensors, homing and the probe. Use baseline PID
+for stable heating at a representative target/fan, then level screws, verify
+probe Z and mesh at the working bed temperature, verify extruder delivery and
+motion/shaper. Per material: **temperature -> flow -> PA/smooth -> retraction
+-> bridging/cooling -> ironing**. Recheck interactions, not a universal one-pass
+recipe. If temperature or fan changes materially, check heater stability again
+and repeat PID where required; PID is not a temperature-selection test.
+
+Maintenance now includes **Kalibrierparameter**: edit a profile and explicitly
+copy it to existing tool temperature/speed/acceleration fields. This does not
+heat or start printing, overwrite test sweeps, or change the computed results.
+Each tool remains individually editable. Fan copy currently targets PID and
+temperature tower, not a claim of complete live fan control on every test.
 
 ### 10.1 PID tuning (Maintenance > PID Tuning)
 
-First — everything temperature-dependent needs stable heaters. Hotend at
-print temp WITH the part fan % it will actually run (own submenu), then bed.
+Baseline first for stable heating, with a representative target and part fan.
+Editing the target now only stores it; use the separate start command. After
+material temperature selection, verify stability and re-tune if needed.
 `TUNE_PID HEATER=extruder TARGET=215 FAN=100` / `TUNE_PID HEATER=heater_bed TARGET=60` (FAN = the % the part fan will run at).
 
 ### 10.2 Leveling (Maintenance > Leveling)
 
 Probe Z offset by the paper method: TESTZ ±0.04/±0.12, accept → SAVE_CONFIG.
-Bed screws: turn per the console report (screws_tilt_adjust). This is what
-makes layer 1 look right — do it before any material calibration.
+Bed screws are guided entirely by the LCD result rows. Start measures all
+screws; the fresh result is split into screw name/index, direction (CW right /
+CCW left), and **full turns:clock minutes**. `01:20` is one turn plus 20 minutes,
+NOT hours. The reference says do not turn. A long screw name cannot hide the
+clock/direction on a 20-character display anymore.
 
-**.136n — the bed-screw round, guided on the LCD (Mainsail's flow):**
-Maintenance > Bed Screws > `Start` homes, raises the probe and moves to
-**screw 1 (the base)** — then `Next` walks you from screw to screw, the
-LCD showing `current screw → next` and the measured deviation of the
-CURRENT position in clock notation (`01:20` = one full turn + 20 minutes;
-CW/CCW = which way to turn). Turn the screw, press `Next`, repeat
-until the display says `:ok` — `Round` starts a fresh measuring round,
-`Done` ends with the report (max deviation named), `Cancel` leaves
-without saving anything. The base screw shows `:base`; a screw within
-0.001 mm of nominal reads `00:00`. The console keeps the full report.
+Next selects the next measured screw and positions the nozzle above it using
+the configured probe offset, with a safe lift and bounds check. The position
+row reports whether the move occurred; unreachable/unhomed/busy states do not
+move. New round remeasures after adjustment; Start resets round 1. Turn values
+are measured deltas, not an incremental encoder or live measurement while you
+turn the knob. After changing bed tilt, verify probe Z again.
 
 ### 10.3 Bed mesh (Maintenance > Bed Mesh)
 
@@ -2847,13 +2852,21 @@ recommended compromise, ch. 19b). Here you set: Mesh ON/AUTO/OFF, adaptive, trav
 save/load profiles. A mesh check print (Leveling) shows how the first layer
 sits — details in ch. 6.
 
+The Pre-Print and Maintenance mesh menus now expose the **same persisted**
+mesh temperature/manual-or-material mode and travel speed. Manual temperature
+wins over a previously hotter live bed; calibration waits for heating **and
+cooling** within +/-2C. 0 means no active tempering, not a 0C/cold-bed promise.
+Profile load/delete operations remain additional maintenance tools. PID target
+and mesh temperature are distinct; copying a calibration profile updates both
+explicitly, editing one afterwards does not silently change the other.
+
 ### 10.4 Extruder steps (Maintenance > Extruder Cal.)
 
 Mark 120 mm → extrude 100 → enter what is left → the calculator sets the
 rotation distance. Do this BEFORE flow and PA — both assume the extruder
 moves exactly what it is told.
 
-### 10.5 Input shaper (Maintenance > Vibration Cal.)
+### 10.5 Input shaper (Maintenance > Resonanz / Shaper)
 
 The motion foundation — PA and flow tests at speed are meaningless with
 resonances in the data.
@@ -2868,7 +2881,7 @@ resonances in the data.
 3. **Apply result > X/Y > shaper** — the stored frequency of that shaper is
    applied, SET_INPUT_SHAPER runs live AND is saved as the boot override
    (survives every restart, printer.cfg untouched). No math, just pick.
-4. **Manual** (Maintenance > Vibration Cal. > Manual) — the same thing
+4. **Manual** (Maintenance > Resonanz / Shaper > Manual) — the same thing
    WITHOUT an accelerometer. Steps 1–3 need `[resonance_tester]`; Manual only
    needs `[input_shaper]`. The status row says what Klipper RUNS now and what
    the override holds. Per axis:
@@ -2968,7 +2981,7 @@ flow overrides ON.
 
 ### 10.12 The per-material recipe
 
-1) temperature tower → 2) pressure advance → 3) PA smooth time → 4) flow →
+1) temperature tower → 2) flow → 3) pressure advance → 4) PA smooth time →
 5) retraction → 6) bridging → 7) ironing card → **Save as preset**
 (Pre-Print > Material — a preset stores pa_smooth + unretract speed too).
 Print a small model of the material's real use case between steps; the
@@ -3348,7 +3361,7 @@ never error out — the generator clamps and reports.
 
 **PID Tuning** (hotend+fan% / bed) → **Leveling** (Z offset, bed screws) →
 **Bed Mesh** (settings + profiles) → **Extruder Cal.** (E-steps) →
-**Vibration Cal.** (shaper calibration, diagram print/plot, apply result,
+**Resonanz / Shaper** (shaper calibration, diagram print/plot, apply result,
 manual shaper override without accelerometer) →
 **Temp Tower** (band control + generated tower) → **PA Cal.** (line test +
 **PA Smooth Cal.**) → **Flow Cal.** (generated cube + calculator) →
@@ -4070,7 +4083,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-414 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **277 public + 108 internal macros exist in total** (385 `gcode_macro` + 29 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+415 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **277 public + 109 internal macros exist in total** (386 `gcode_macro` + 29 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4322,6 +4335,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **BED_SCREWS_CANCEL** |  | Bed screws - cancel |
 | **BED_SCREWS_DONE** |  | Bed screws - finish / take over |
 | **BED_SCREWS_NEXT** |  | Bed screws - show the next screw |
+| **_BED_SCREWS_SHOW** | INDEX=ui.idx, MOVE=0 | Internal: separate screw/turn/direction LCD feedback; optional bounded nozzle positioning |
 | **BED_SCREWS_ROUND** |  | Bed screws - new round (re-measure all screws) |
 | **BED_SCREWS_START** |  | Bed screw calibration on the LCD (Mainsail flow) - start |
 | **BRIDGE_TEST** | OUT | build the bridging test file (long + short bridge) |
@@ -4896,3 +4910,18 @@ generators, previews, Cake and Toolchain final planned names keep their previous
 scheme in this release. Mixed old/new directories are supported; no existing
 user files, saved selections or presets are renamed. Registry task #20 remains
 open for those remaining consumers.
+
+### Calibration repair 26.39: Bridge and resonance limits
+
+Bridge towers, filled top support polygons and brims rotate together by 45
+degrees. Actual start/end coordinates of every bridge strand are checked
+against the supports. Each tower gets an attached >=2mm brim; all its layer-1
+extrusion is 15mm/s versus regular 40/45/55mm/s. This first-layer protection is
+**not yet a claim for all other calibration tools**.
+
+The complete Resonanz / Shaper branch is visible even without input_shaper;
+existing CSV print/plot diagrams and the 5-shaper result table remain intact.
+Measuring needs resonance_tester, applying needs input_shaper. Without a sensor
+use the documented ringing test; the app does not invent sensor data. Riemen /
+Diagnose now explains that the old air rectangle measures NO tension and stored
+ratios are not applied to motion. A real guided tension workflow remains open.

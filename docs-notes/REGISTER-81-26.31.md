@@ -178,3 +178,10 @@ Entscheidung. Kombinationen benennen bewusst den noch offenen Teil.
   ungeprüft reaktivieren; vollständige Einzelzuordnungen bleiben Offline-Arbeit.
 - Konkret alte Queue-Risikoquelle nachgeprüft: key-Unpack ist bereits repariert;
   echte Restfehler in vier Meldungs-Befehlsgrenzen (Cancel/Range/Doctor) behoben.
+
+## Zusatzumfang 26.39 — vollstaendige LCD-Kalibrierung und ALLE Botanicals
+
+Alle konkreten Nutzerbefunde in `KALIBRIERUNG-NUTZERBEFUNDE-26.39.md` (C39-01..13,
+B39-ALL). Besonders C39-09..12 bleiben trotz .39-Menue-/Bridge-/Schraubenfixes
+OFFENE Offline-Produktarbeit: echte Druckjobs, Z/Babystep/Fan/Abbruch, Mesh,
+langsame erste Schicht und Brim ueber ALLE Kalibrierobjekte. Kein Gesamtabschluss.

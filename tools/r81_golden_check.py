@@ -10,6 +10,10 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.39): calibration LCD/mesh/PID and Bridge
+support-orientation/adhesion fixes. All 23 frozen .38 MD5s and summaries
+reproduced before changing the release stamp; Bridge is separately covered by
+strand support/brim/first-layer oracles. See verification-26.39/golden-stamp-proof.txt.
 RE-FREEZE HISTORY (R2-2026-11-26.38): literal notification separators fixed;
 Botanicals now reference-only, no native substitutes. All 23 frozen .37 MD5s
 and summaries reproduced byte-exactly with ONLY the release stamp restored
@@ -557,19 +561,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Re-frozen from the CURRENT module (26.11); r81 now 23/23 byte-identical
 # (md5 AND summaries). A stamp bump must ALWAYS be followed by a re-freeze
 # here - the goldens are version-stamp-sensitive by design.
-REF_MD5 = {'mr01': 'c2c34fefa6247a4a6d7845b9d5625218',
- 'mr02': '8f19c731960f1f8ce081836e6353f907',
- 'mr03': 'c19ce2b11222ad481fb1d93a83f0c68c',
- 'mr04': 'b61c20195db1c3ac0388469849ca8de4',
- 'mr05': 'c96edaa5ed2a9ddf1e4772173b4d4856',
- 'mr06': '43d084c4f8f0b2edea69553099eeb3e7',
- 'mr07': '99cc8dd8c0b13cc4ceec9ddc32420616',
- 'mr08': '9716652686310340294ed2b3deb39ac3',
- 'mr09': '87db9f9d7d172858455c7c8aaab73707',
- 'mr10': 'ea65959f1523c99b1785b8b074317e77',
- 'mr11': '93cadc4a13111a0f78b396b9926ddaeb',
- 'mr12': 'a31107d595af72480fee563ec3ac4f1d',
- 'mr13': 'c9fb91a3c2f42e9db3a2599c7b85a650',
+REF_MD5 = {'mr01': 'a2d0ab509d481a2a2930033f1188e8f9',
+ 'mr02': '7e98037accf56983e4454a1325ac3ab0',
+ 'mr03': '1e7685bea2af2c963714376b2303e55e',
+ 'mr04': '59063d66ca80b2809c1aeb3c538fa036',
+ 'mr05': 'c7d0fca5cca52cc3bf8623bca97ed960',
+ 'mr06': '6389eef9004cc14ec6133d20576492b2',
+ 'mr07': '63e96bb741bfbf015a54a853ebada03b',
+ 'mr08': 'd939ba739c6558a3013a8d608e163a8d',
+ 'mr09': 'c6ce92a8e1c95522c03470780b01ac32',
+ 'mr10': '8716ba7b3f04da524136c0a45f435957',
+ 'mr11': 'b1917635e8c5fff175e9e7f48a498006',
+ 'mr12': '18e2f32eb2d0cee55a5526b7d3744d47',
+ 'mr13': 'c07e44a4e6a52aca1701804e60777a39',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

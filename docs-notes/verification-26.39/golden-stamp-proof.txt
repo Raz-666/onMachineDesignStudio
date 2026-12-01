@@ -1,0 +1,1 @@
+PASS: all 23 frozen .38 MD5s and summaries reproduced byte-exactly by the modified .39 code BEFORE changing the release stamp. Bridge geometry is intentionally changed and covered by the new support/brim/first-layer oracles, not hidden by refreezing old fixtures.
