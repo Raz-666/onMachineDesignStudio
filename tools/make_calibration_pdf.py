@@ -123,6 +123,17 @@ def main(toc_seiten=None):
     kb.add_toc(toc_seiten or TOC_STD)
 
     # ---------------------------------------------------------------- Kapitel 1
+    kb.story += H1('26.44: FLOW-Startfenster reserviert')
+    kb.story += P('Empfohlenes Paket 26.44: Der SD-Reader meldet printing bereits vor der ersten Dateizeile. Der Zustandswaechter reserviert jetzt auch dieses pre-BEGIN-Fenster fuer FLOW, ohne Legacy-Dialog/Heizen/Homing einzuschieben. Alle folgenden 26.43-Einrichtungspflichten und Grenzen gelten weiter. Details: docs-notes/FLOW-START-26.44.md.')
+    kb.story += H1('26.43: ausfuehrbarer FLOW SD-Pilot')
+    kb.story += P('Maintenance > Flow Cal.: SD-Datei erstellen, SD Start (2x), Hauptmenue FLOW SD Steuerung. '
+                  'Vor echtem Druck _FLOW_SD_ERROR in virtual_sdcard on_error_gcode einrichten, '
+                  'eigene Hooks erhalten. FIFO, eingefrorene Werte, frisches Mesh, kooperatives Heizen, '
+                  '2mm Kontaktbrim, L1 50 Prozent, echte SD-Layer/Status und Pause/Weiter/Z/Fan/Cancel. '
+                  'Kein Autostart. Stationaere Pause ohne Parken. Homing/Mesh nur an Befehlsgrenzen '
+                  'abbrechbar, MCU-Nachlauf nicht rueckwirkend geloescht. Keine Hardwareabnahme; andere '
+                  'Muster offen. Voller Vertrag: docs-notes/FLOW-SD-26.43.md. Die folgenden .42/.41-'
+                  'Abschnitte sind historisch bzw. betreffen nur die separate Vorpruefung.')
     kb.story += H1('26.42: FLOW-Plan in der Queue, KEIN Druckjob')
     kb.story += P('Maintenance > Flow Cal. > Plan erstellen ersetzt den direkten LCD-Makrostart. '
                   'Zwei Betatigungen bestaetigen denselben eingefrorenen Parameter-/Hardware-Snapshot. '

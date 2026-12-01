@@ -149,8 +149,17 @@ for l in HTML.split('\n'):
     if l.startswith('const EMBEDDED_MENU_JSON ='):
         _json_line = l
         break
-_body = '\n'.join(l for l in HTML.split('\n')
-                  if l is not _json_line and not l.startswith('//'))
+def _page_chrome(source):
+    return '\n'.join(l for l in source.split('\n')
+                     if not l.startswith('const EMBEDDED_MENU_JSON =') and not l.startswith('//'))
+_body = _page_chrome(HTML)
+# Compare content, not object identity across two separate split() calls.
+# LCD payload intentionally retains the user's language; page chrome is English.
+# Mutation probe: a German word inserted in the chrome MUST remain for the
+# language gate below; only the explicit embedded-data line is excluded.
+ck('language gate: LCD JSON payload excluded, page chrome still checked',
+   bool(_json_line) and _json_line not in _body
+   and _page_chrome(_json_line + '\nund') == 'und')
 _nonascii = re.findall(r'[^\x00-\x7f]', _body)
 ck('ascii: no umlauts / non-ASCII anywhere on the page body',
    not _nonascii, repr(_nonascii[:8]))

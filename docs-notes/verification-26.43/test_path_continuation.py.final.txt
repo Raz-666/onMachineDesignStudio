@@ -1,0 +1,8 @@
+test_budget_gap_and_height_rejections (__main__.ContinuationTests.test_budget_gap_and_height_rejections) ... ok
+test_real_rose_wall_window (__main__.ContinuationTests.test_real_rose_wall_window) ... ok
+test_shared_point_and_bridged_join (__main__.ContinuationTests.test_shared_point_and_bridged_join) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 1.695s
+
+OK

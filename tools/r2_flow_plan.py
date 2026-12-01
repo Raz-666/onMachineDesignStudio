@@ -1,10 +1,9 @@
-"""FLOW calibration geometry pilot, not an executable print job (26.41).
+"""Pure bounded FLOW geometry, introduced in .41 and preserved in .43.
 
-Pure, bounded planner; .42 queue adapter publishes preflight bundles only.
-No printer/network/filesystem access here and no auto-start.
-The active FLOW_TEST entry is intentionally unchanged until queue/start/cleanup
-and real Virtual-SD control contracts are integrated. serialize_preview emits
-comments only: a .gcode rename cannot accidentally run an incomplete job.
+No printer/network/filesystem access here and no auto-start. .42 publishes
+comments-only previews; .43 r2_flow_sd consumes the same geometry in a guarded
+line-streamed SD lifecycle. The legacy FLOW_TEST console macro is unchanged.
+serialize_preview remains comments only and is NOT an executable print job.
 """
 from dataclasses import asdict, dataclass
 import hashlib

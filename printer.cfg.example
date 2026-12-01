@@ -282,6 +282,12 @@ click_pin: ^!PA15
 # -------------------------------------------------------------------------------------
 [virtual_sdcard]
 path: ~/printer_data/gcodes
+# Required for the executable FLOW SD path (keep any own error hooks too).
+on_error_gcode:
+    TURN_OFF_HEATERS
+    {% if 'gcode_macro _FLOW_SD' in printer %}
+        _FLOW_SD_ERROR
+    {% endif %}
 
 [pause_resume]
 

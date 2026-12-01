@@ -1,9 +1,8 @@
-"""Queued FLOW preflight bundles (26.42), NOT executable calibration prints.
+"""Queued immutable FLOW requests through the existing FIFO.
 
-One immutable request from the LCD enters the existing global FIFO. No worker
-thread, network, file selection or print start is created here. Published ZIPs
-contain only a manifest and comments-only geometry text. Publication is a
-single atomic, no-clobber hard link; a failed/cancelled build leaves no output.
+Schema 1 remains .42 non-executable preflight. Explicit schema 2 delegates to
+r2_flow_sd for .43 executable file generation, NEVER selection or autostart.
+Both use bounded, atomic no-clobber publication and the same ACK/no-replay gates.
 """
 import ast
 import fcntl
@@ -121,8 +120,15 @@ def publish(directory, spec, request_json, tick=lambda:None):
     not an unfinished ready marker. Unsupported hard links fail closed.
     """
     raw = make_bundle(spec,request_json,tick)
+    return publish_bytes(directory, 'FlowPlan', NAME,
+                         lambda v: 'FlowPlan-V%04da-Cube--S%g-H%g-F%g.plan.zip' % (v,spec.size,spec.height,spec.flow),
+                         raw, tick)
+
+
+def publish_bytes(directory, folder, pattern, name_for, raw, tick):
+    """Shared pinned-directory, no-clobber commit for bounded verified artifacts."""
     root = Path(directory).resolve(strict=True)
-    output = root/'FlowPlan'
+    output = root/folder
     if output.is_symlink():
         raise FlowPlanError('FLOW preflight symlink output refused')
     output.mkdir(exist_ok=True)
@@ -146,7 +152,7 @@ def publish(directory, spec, request_json, tick=lambda:None):
                     raise FlowPlanError('FLOW preflight publication lock busy') from None
                 time.sleep(0.02)
         version = 1+max((int(m[1]) for name in os.listdir(dfd)
-                        if (m:=NAME.fullmatch(name))),default=0)
+                        if (m:=pattern.fullmatch(name))),default=0)
         fd = os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=dfd)
         created = True
         with os.fdopen(fd,'wb') as f:
@@ -156,7 +162,7 @@ def publish(directory, spec, request_json, tick=lambda:None):
         # Bounded conflict retries: do not spin forever under adversarial writers.
         for _ in range(100):
             tick()
-            name = 'FlowPlan-V%04da-Cube--S%g-H%g-F%g.plan.zip' % (version,spec.size,spec.height,spec.flow)
+            name = name_for(version)
             try:
                 os.link(tmp,name,src_dir_fd=dfd,dst_dir_fd=dfd,follow_symlinks=False)
             except FileExistsError:
@@ -258,13 +264,18 @@ def poll(state, values, directory, enqueue, push, tick=lambda:None):
         if not str(nonce).isdigit() or len(str(nonce)) > 20:
             raise FlowPlanError('Invalid FLOW preflight nonce')
         state['ack_wait'] = nonce
-        spec,request_json = parse_request(values.get('flow_plan_request'))
+        raw = values.get('flow_plan_request')
+        # Schema 2 is an explicitly requested executable FLOW job; schema 1
+        # remains the unchanged comments-only preflight compatibility contract.
+        from r2_flow_sd import is_print_request, parse_print_request, run as run_print
+        printing = is_print_request(raw)
+        spec,request_json = parse_print_request(raw) if printing else parse_request(raw)
         try:
             _ui(push,'Wartet in globaler Queue',True)
         except Exception:
             pass
-        accepted = enqueue('FlowPlan','flow-plan:'+str(nonce),
-                           lambda:run(spec,request_json,directory,push,tick),ram_min=60)
+        accepted = enqueue('FlowSD' if printing else 'FlowPlan','flow-plan:'+str(nonce),
+                           lambda:(run_print if printing else run)(spec,request_json,directory,push,tick),ram_min=60)
         if not accepted:
             _ui(push,'Queue hat Plan abgelehnt')
     except Exception as exc:

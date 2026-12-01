@@ -1,0 +1,8 @@
+Files checked: 20
+_STATE variables declared: 318
+SAVE_VARIABLE keys seen: 501
+
+=== 1 ERRORS ===
+ - macros/06_temp_controls.cfg:737 [gcode_macro M220] gcode: Jinja error (after Klipper comment strip): Unexpected end of template. Jinja was looking for the following tags: 'endif'. The innermost block that needs to be closed is 'if'.
+    >>> {% if 'gcode_macro _FLOW_SD' in printer and printer['gcode_macro _FLOW_SD'].active %}
+RESPOND MSG="FLOW: Speed/Flow/Accel sind im Test eingefroren. Z und Fan im

@@ -1,0 +1,46 @@
+[
+  {
+    "file": "docs-notes/AUDIO-26.33-preview.wav",
+    "sha256": "223fa019cee50d705274615f56abad2e3caf506743bc4124f511cebfb48e13fa"
+  },
+  {
+    "file": "docs-notes/AUDIO-26.34-repertoire.wav",
+    "sha256": "022c2c27bab80dca095414fdcdbea2cc76a11c5381a5c05d3985c84ea4133645"
+  },
+  {
+    "file": "docs-notes/AUDIO-26.35-optional-intro.wav",
+    "sha256": "61f41ef60780d1f524f6490b455aba0d2838e1bc0bebdcfae3e10700bcea2bc8"
+  },
+  {
+    "file": "docs-notes/audio-26.34/r2_done.wav",
+    "sha256": "ea82effbd68625c5e0c1d2880bb982c98c6aa5a82cffc55317688f0705ee8748"
+  },
+  {
+    "file": "docs-notes/audio-26.34/r2_happy.wav",
+    "sha256": "983f8196a89d35445b5794dd511a48dfcef92a490555e8cfe08c25116ae3e4a7"
+  },
+  {
+    "file": "docs-notes/audio-26.34/r2_idle.wav",
+    "sha256": "e17f87051c20faf0c217440f71543c3eee5469aa8574e589b390026fbac2695c"
+  },
+  {
+    "file": "docs-notes/audio-26.34/r2_pause.wav",
+    "sha256": "825b2af5b666e2b51edc97b13796956cb3f48d817159df9d03f0f4dd524f0228"
+  },
+  {
+    "file": "docs-notes/audio-26.34/r2_question.wav",
+    "sha256": "227d817ed6b687f7ba9f21b6f85d47666f0d4425003bdfba7db12384df1af37a"
+  },
+  {
+    "file": "docs-notes/audio-26.34/r2_resume.wav",
+    "sha256": "aa3a27af71a07e23ff4abf56c54a561c8ec13d05367a06d71e9e425575946ab5"
+  },
+  {
+    "file": "docs-notes/audio-26.34/r2_sad.wav",
+    "sha256": "ba385ebab4edbd67356c771fd7030eefe277c070e511663297900c3de7a25264"
+  },
+  {
+    "file": "docs-notes/audio-26.34/r2_start.wav",
+    "sha256": "257d109fcb2b11ad31a0535d69738d7082230a391ef0b54dcf771e5fcd50045d"
+  }
+]

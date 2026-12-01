@@ -1,0 +1,249 @@
+test_actual_producer_parser_and_fifo_to_file_no_autostart_or_replay (__main__.FileTests.test_actual_producer_parser_and_fifo_to_file_no_autostart_or_replay) ... ok
+test_atomic_versions_concurrency_cancel_symlink_and_engine_rewrite_protection (__main__.FileTests.test_atomic_versions_concurrency_cancel_symlink_and_engine_rewrite_protection) ... ok
+test_executable_file_manifest_and_geometry_match_legacy_oracle (__main__.FileTests.test_executable_file_manifest_and_geometry_match_legacy_oracle) ... ok
+test_device_error_uses_real_upstream_on_error_and_no_resume_tail (__main__.StreamTests.test_device_error_uses_real_upstream_on_error_and_no_resume_tail) ... ok
+test_frozen_speed_flow_accel_ignore_stale_global_and_first_layer_overrides (__main__.StreamTests.test_frozen_speed_flow_accel_ignore_stale_global_and_first_layer_overrides) ... ok
+test_heat_cancel_and_user_pause_never_autoresume (__main__.StreamTests.test_heat_cancel_and_user_pause_never_autoresume) ... ok
+test_homing_and_mesh_cancel_at_next_command_boundary (__main__.StreamTests.test_homing_and_mesh_cancel_at_next_command_boundary) ... ok
+test_lcd_start_requires_double_click_same_file_empty_queue_and_error_hook (__main__.StreamTests.test_lcd_start_requires_double_click_same_file_empty_queue_and_error_hook) ... ERROR:root:Internal error on command:"_SOUND_LIB"
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 167, in <lambda>
+    self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 150, in <lambda>
+    self.register(name,lambda c,n=name:self.render(n,c),extended=not self.g.is_traditional_gcode(name))
+                                       ^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 174, in render
+    output=ENV.from_string(cleaned).render(printer=deepcopy(self.p),params=(gcmd.get_command_parameters() if gcmd else {}),
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/jinja2/environment.py", line 1295, in render
+    self.environment.handle_exception()
+  File "/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/jinja2/environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "<template>", line 5, in top-level template code
+  File "/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/jinja2/environment.py", line 471, in getitem
+    return obj[argument]
+           ~~~^^^^^^^^^^
+jinja2.exceptions.UndefinedError: 'tunes' is undefined
+ERROR:root:Internal error on command:"_UI_SOUND"
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 167, in <lambda>
+    self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 150, in <lambda>
+    self.register(name,lambda c,n=name:self.render(n,c),extended=not self.g.is_traditional_gcode(name))
+                                       ^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 176, in render
+    self.g.run_script_from_command(output)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 238, in run_script_from_command
+    self._process_commands(script.split('\n'), need_ack=False)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 167, in <lambda>
+    self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 150, in <lambda>
+    self.register(name,lambda c,n=name:self.render(n,c),extended=not self.g.is_traditional_gcode(name))
+                                       ^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 174, in render
+    output=ENV.from_string(cleaned).render(printer=deepcopy(self.p),params=(gcmd.get_command_parameters() if gcmd else {}),
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/jinja2/environment.py", line 1295, in render
+    self.environment.handle_exception()
+  File "/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/jinja2/environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "<template>", line 5, in top-level template code
+  File "/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/jinja2/environment.py", line 471, in getitem
+    return obj[argument]
+           ~~~^^^^^^^^^^
+jinja2.exceptions.UndefinedError: 'tunes' is undefined
+ERROR:root:Internal error on command:"_GEN_ARM"
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 167, in <lambda>
+    self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 150, in <lambda>
+    self.register(name,lambda c,n=name:self.render(n,c),extended=not self.g.is_traditional_gcode(name))
+                                       ^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 176, in render
+    self.g.run_script_from_command(output)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 238, in run_script_from_command
+    self._process_commands(script.split('\n'), need_ack=False)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 167, in <lambda>
+    self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 150, in <lambda>
+    self.register(name,lambda c,n=name:self.render(n,c),extended=not self.g.is_traditional_gcode(name))
+                                       ^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 176, in render
+    self.g.run_script_from_command(output)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 238, in run_script_from_command
+    self._process_commands(script.split('\n'), need_ack=False)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 167, in <lambda>
+    self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 150, in <lambda>
+    self.register(name,lambda c,n=name:self.render(n,c),extended=not self.g.is_traditional_gcode(name))
+                                       ^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 174, in render
+    output=ENV.from_string(cleaned).render(printer=deepcopy(self.p),params=(gcmd.get_command_parameters() if gcmd else {}),
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/jinja2/environment.py", line 1295, in render
+    self.environment.handle_exception()
+  File "/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/jinja2/environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "<template>", line 5, in top-level template code
+  File "/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/jinja2/environment.py", line 471, in getitem
+    return obj[argument]
+           ~~~^^^^^^^^^^
+jinja2.exceptions.UndefinedError: 'tunes' is undefined
+ERROR:root:Internal error on command:"FLOW_SD_START"
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 167, in <lambda>
+    self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 150, in <lambda>
+    self.register(name,lambda c,n=name:self.render(n,c),extended=not self.g.is_traditional_gcode(name))
+                                       ^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 176, in render
+    self.g.run_script_from_command(output)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 238, in run_script_from_command
+    self._process_commands(script.split('\n'), need_ack=False)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 167, in <lambda>
+    self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 150, in <lambda>
+    self.register(name,lambda c,n=name:self.render(n,c),extended=not self.g.is_traditional_gcode(name))
+                                       ^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 176, in render
+    self.g.run_script_from_command(output)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 238, in run_script_from_command
+    self._process_commands(script.split('\n'), need_ack=False)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 167, in <lambda>
+    self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 150, in <lambda>
+    self.register(name,lambda c,n=name:self.render(n,c),extended=not self.g.is_traditional_gcode(name))
+                                       ^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 176, in render
+    self.g.run_script_from_command(output)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 238, in run_script_from_command
+    self._process_commands(script.split('\n'), need_ack=False)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 167, in <lambda>
+    self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 150, in <lambda>
+    self.register(name,lambda c,n=name:self.render(n,c),extended=not self.g.is_traditional_gcode(name))
+                                       ^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 174, in render
+    output=ENV.from_string(cleaned).render(printer=deepcopy(self.p),params=(gcmd.get_command_parameters() if gcmd else {}),
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/jinja2/environment.py", line 1295, in render
+    self.environment.handle_exception()
+  File "/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/jinja2/environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "<template>", line 5, in top-level template code
+  File "/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/jinja2/environment.py", line 471, in getitem
+    return obj[argument]
+           ~~~^^^^^^^^^^
+jinja2.exceptions.UndefinedError: 'tunes' is undefined
+ERROR
+test_missing_error_hook_or_changed_hardware_blocks_before_heat_or_motion (__main__.StreamTests.test_missing_error_hook_or_changed_hardware_blocks_before_heat_or_motion) ... ok
+test_old_giant_macro_mutation_fails_control_boundary_oracle (__main__.StreamTests.test_old_giant_macro_mutation_fails_control_boundary_oracle) ... ok
+test_real_sd_pause_babystep_fan_resume_cancel_no_later_moves (__main__.StreamTests.test_real_sd_pause_babystep_fan_resume_cancel_no_later_moves) ... ok
+test_resume_disarms_cancel_and_keeps_paused_babystep_and_fan (__main__.StreamTests.test_resume_disarms_cancel_and_keeps_paused_babystep_and_fan) ... ok
+test_success_restores_state_and_real_print_stats_complete (__main__.StreamTests.test_success_restores_state_and_real_print_stats_complete) ... ok
+test_timeout_or_external_heat_target_change_cancels_without_movement (__main__.StreamTests.test_timeout_or_external_heat_target_change_cancels_without_movement) ... ok
+test_z_and_fan_bounds_and_cleanup_are_idempotent_no_extra_moves (__main__.StreamTests.test_z_and_fan_bounds_and_cleanup_are_idempotent_no_extra_moves) ... ok
+
+======================================================================
+ERROR: test_lcd_start_requires_double_click_same_file_empty_queue_and_error_hook (__main__.StreamTests.test_lcd_start_requires_double_click_same_file_empty_queue_and_error_hook)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 359, in test_lcd_start_requires_double_click_same_file_empty_queue_and_error_hook
+    r.cmd('FLOW_SD_START CONFIRM=1');self.assertIsNone(r.sd.current_file)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 215, in cmd
+    def cmd(self,text):self.g.run_script(text)
+                       ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 241, in run_script
+    self._process_commands(script.split('\n'), need_ack=False)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 167, in <lambda>
+    self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 150, in <lambda>
+    self.register(name,lambda c,n=name:self.render(n,c),extended=not self.g.is_traditional_gcode(name))
+                                       ^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 176, in render
+    self.g.run_script_from_command(output)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 238, in run_script_from_command
+    self._process_commands(script.split('\n'), need_ack=False)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 167, in <lambda>
+    self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 150, in <lambda>
+    self.register(name,lambda c,n=name:self.render(n,c),extended=not self.g.is_traditional_gcode(name))
+                                       ^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 176, in render
+    self.g.run_script_from_command(output)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 238, in run_script_from_command
+    self._process_commands(script.split('\n'), need_ack=False)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 167, in <lambda>
+    self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 150, in <lambda>
+    self.register(name,lambda c,n=name:self.render(n,c),extended=not self.g.is_traditional_gcode(name))
+                                       ^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 176, in render
+    self.g.run_script_from_command(output)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 238, in run_script_from_command
+    self._process_commands(script.split('\n'), need_ack=False)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 167, in <lambda>
+    self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 150, in <lambda>
+    self.register(name,lambda c,n=name:self.render(n,c),extended=not self.g.is_traditional_gcode(name))
+                                       ^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 174, in render
+    output=ENV.from_string(cleaned).render(printer=deepcopy(self.p),params=(gcmd.get_command_parameters() if gcmd else {}),
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/jinja2/environment.py", line 1295, in render
+    self.environment.handle_exception()
+  File "/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/jinja2/environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "<template>", line 5, in top-level template code
+  File "/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/jinja2/environment.py", line 471, in getitem
+    return obj[argument]
+           ~~~^^^^^^^^^^
+jinja2.exceptions.UndefinedError: 'tunes' is undefined
+
+----------------------------------------------------------------------
+Ran 15 tests in 8.438s
+
+FAILED (errors=1)

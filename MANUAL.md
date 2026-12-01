@@ -1,9 +1,29 @@
 # R2-D2 Macro System — The User Manual
 
+FLOW start fix (26.44): the state watcher reserves the native SD reader's
+pre-BEGIN yield window for FLOW files. It cannot inject a legacy start dialog,
+preheat or homing before the validated FLOW lifecycle begins. Recommended
+package: 26.44; all .43 setup instructions and remaining limits still apply.
+See docs-notes/FLOW-START-26.44.md.
+
+## FLOW executable SD path (26.43)
+
+Maintenance > Flow Cal.: SD-Datei erstellen (double confirmation), SD Start (2x),
+Hauptmenue FLOW SD Steuerung. Install `_FLOW_SD_ERROR` in virtual_sdcard on_error_gcode
+before starting; preserve own hooks. The SD file uses frozen values, fresh full
+mesh, cooperative heating, touching 2mm brim and 50 percent first-layer feed.
+Actual SD status/layers, stationary pause/resume, bounded Z babystep, absolute
+fan and two-press cancel are implemented. No auto-start. Homing/mesh cancellation
+is only at native command boundaries; already queued MCU motion is not erased.
+Not hardware-certified; other calibration patterns remain to migrate. See
+`docs-notes/FLOW-SD-26.43.md` for setup, precise limits and tests. The older .42
+FlowPlan/preflight descriptions below remain true only of that separate action.
+
+
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.42`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.44`. Current-release notes supersede historical filename/UI
 examples retained in older chapters; the version changelog lives in README.md.
 
 This is the operating manual for the complete macro system: what the printer can
@@ -4083,7 +4103,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-421 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **281 public + 111 internal macros exist in total** (392 `gcode_macro` + 29 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+443 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **285 public + 127 internal macros exist in total** (412 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4329,7 +4349,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **Z_TILT_INFO** |  | lists the probe points, horizontal move Z, retries + tolerance (console) |
 | _V11_GANTRY |  | Version sentinel of 11_gantry_sync.cfg |
 
-### Maintenance — 12_maintenance.cfg (69)
+### Maintenance — 12_maintenance.cfg (89)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **BED_SCREWS_CANCEL** |  | Bed screws - cancel |
@@ -4354,6 +4374,10 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **FLOW_CAL_APPLY** |  | apply the suggested flow (override ON, 50-150 % guard) |
 | **FLOW_PLAN_CREATE** | CONFIRM=0 | Freeze and queue FLOW preflight (NOT an executable print job) |
 | **FLOW_PLAN_UNLOCK** |  | Unlock a consumed FLOW request dropped by global queue clear |
+| **FLOW_PRINT_CREATE** |  | Freeze executable FLOW SD job via global FIFO, never auto-start |
+| **FLOW_SD_FAN** | PCT=-1 | Effective absolute fan percentage during FLOW, including layer one |
+| **FLOW_SD_START** | CONFIRM=1 | Start latest generated FLOW file after TWO explicit LCD presses |
+| **FLOW_SD_Z** | DZ=0 | Bounded real Z babystep during FLOW (stationary pause or print) |
 | **FLOW_TEST** | SIZE=sv.flow_t_size | default(30, HEIGHT=sv.flow_t_height |
 | **HOST_CHECK** |  | Pi health check |
 | **IRONING_CAL** | F1=10, F2=15, F3=20, S1=20, S2=30, S3=40, TEMP=200, BED=60, LAYER=0.2, LEN=40, WID=24, ACCEL=3000 | 3-zone ironing test card |
@@ -4394,6 +4418,22 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _BED_SCREWS_UI |  | holder object of the screw-leveling assistant (round, current screw, last measurement) |
 | _CAL_END |  | End a calibration like a print (heaters off, cooldown, idle) |
 | _FLOW_PLAN_UI |  | Internal FLOW preflight capability, acknowledgement and LCD status state |
+| _FLOW_SD |  | — |
+| _FLOW_SD_ABORT |  | — |
+| _FLOW_SD_BEGIN | HOT=0, BED=-1, LAYERS, FLOW, SPEED | Validate frozen hardware and error hook BEFORE targets or motion |
+| _FLOW_SD_CANCEL |  | First press pauses, second press cancels; resume disarms |
+| _FLOW_SD_CLEANUP | RESULT='Fehler' | Idempotent success/cancel/error restore, NEVER XY/E movement |
+| _FLOW_SD_CONTINUE |  | Stationary SD resume, deliberately does NOT restore stale Z/fan state |
+| _FLOW_SD_ERROR |  | Add to virtual_sdcard on_error_gcode; heaters ALWAYS off |
+| _FLOW_SD_FINISH |  | — |
+| _FLOW_SD_HEAT | STAGE | Nonblocking heat gate: pause SD, poll targets, cancel stays effective |
+| _FLOW_SD_HOME |  | Guard native homing; old firmware missing FLOW hooks must not move |
+| _FLOW_SD_LAYER | N | — |
+| _FLOW_SD_MESH |  | Guard fresh native full mesh at the frozen bed target |
+| _FLOW_SD_MOVE |  | One guarded move per SD line, never a giant direct calibration body |
+| _FLOW_SD_PAUSE |  | — |
+| _FLOW_SD_RESUME |  | — |
+| _FLOW_SD_STAGE | NAME | — |
 | _MESH_DEL_SLOT | INDEX=-1 | Delete mesh number n from the profile list (2-press, LCD slots) |
 | _NOZZLE_WIPE | PASSES=2, TEMP=180 | Heat + zigzag wipe on the front-left pad, ends parked HIGH |
 | _PLOT_END |  | Plot file end: heaters off, speed back to 100 |
@@ -4554,7 +4594,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 |---|---|---|
 | _V16_MENUS |  | Version sentinel of menus/lcd_menues.cfg |
 
-### delayed_gcode hooks (29)
+### delayed_gcode hooks (31)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | _INIT_AFTER_BOOT | — | delayed_gcode hook (01_state.cfg) |
@@ -4585,6 +4625,8 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _COLD_PULL_BEEP | — | delayed_gcode hook (12_maintenance.cfg) |
 | _SHAPER_REPORT | — | delayed_gcode hook (12_maintenance.cfg) |
 | _SAVE_AFTER_CAL | — | delayed_gcode hook (12_maintenance.cfg) |
+| _FLOW_SD_HEAT_TICK | — | delayed_gcode hook (12_maintenance.cfg) |
+| _FLOW_SD_CANCEL_OFF | — | delayed_gcode hook (12_maintenance.cfg) |
 | _GEN_ARM_CLEAR | — | delayed_gcode hook (17_generator.cfg) |
 ## 26. Electronics & expansion — U2C + EBB42 + Relay V1.2
 

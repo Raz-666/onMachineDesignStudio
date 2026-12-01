@@ -208,6 +208,7 @@ def build_printer(kamp=False, objs=None, excl=None, old_klipper=False, bare_idle
     'gcode_macro _BRICKS': M({'max_parts': 120,
     'catalog': ['B1x1','B1x2','B1x3','B1x4','B1x6','B1x8','B2x2','B2x3','B2x4','B2x6','B2x8','B4x4','B4x6','B4x8','B6x6','B6x8','B8x8','P1x2','P1x4','P1x6','P1x8','P2x2','P2x4','P2x6','P2x8','P4x4','P4x6','P4x8','P6x6','P6x8','P8x8','T1x1','T1x2','T1x3','T1x4','T1x6','T1x8','T2x2','T2x3','T2x4','T2x6','T2x8','BP8x8','BP16x16','BP24x24','BP11x16','BP16x22','G12','G16','G24','G40','AX2','AX4','AX6','AH2x2','D2x2']}),   # R121/R289
     # .42: real empty FLOW preflight UI, not a fake print-ready state.
+    'gcode_macro _FLOW_SD': M({'ready': False, 'file': '', 'start_arm': '', 'active': False, 'stage': 'Idle', 'user_pause': False, 'auto_wait': False, 'heat_stage': '', 'heat_ticks': 0, 'cancel_arm': False, 'saved': {}, 'hot': 0.0, 'bed': 0.0, 'layers': 0, 'flow': 0.0, 'speed': 0.0}),
     'gcode_macro _FLOW_PLAN_UI': M({'service_ready': False, 'pending': False, 'status': 'Noch kein Plan', 'arm': {}, 'request_nonce': 0, 'ack_nonce': 0, 'version': 0, 'layers': 0, 'flow': 0.0, 'speed': 0.0, 'hotend': 0.0, 'bed': 0.0}),
     # .40: shipped macro defaults exist on minimal AND reference printers.
     'gcode_macro _CATALOG_UI': M({'pending': False, 'domain': 'bricks',
@@ -7125,12 +7126,12 @@ tests.append(('R86.2 example cfg: EBB/U2C/relay/nozzle templates present',
 import re as _re87
 _lcd87 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
 _top87 = sorted(_re87.findall(r'^\[menu __main ([a-z_0-9]+)\]$', _lcd87, _re87.M))
-tests.append(('R87/R169 LCD: 14 top-level R2 menus (+ R169 Rate print? + Optimized '
+tests.append(('R87/R169 LCD: 15 top-level R2 menus (.43 FLOW SD controls) (+ R169 Rate print? + Optimized '
               '+ the R236 Gen queue, R238 renamed to __queue = directly above '
               'the SD card) '
               '+ the hidden stock overrides '
               '(OctoPrint/Temperature/Setup R135 + the R151 SD Card browser)',
-    _top87 == ['__endq', '__gen', '__live', '__macros', '__maint',
+    _top87 == ['__endq', '__flowprint', '__gen', '__live', '__macros', '__maint',
                '__octoprint', '__preprint', '__queue',
                '__sdcard', '__setup', '__start', '__system', '__temp'],
     str(_top87)))
@@ -17084,6 +17085,9 @@ _ADDED135 += ['__main __gen __bricks __online __state', '__main __gen __rc __sta
 _ADDED135 += ['__main __gen __bricks __sourcekits', '__main __gen __bricks __sourcekits __open']
 # .42: explicit non-printable FLOW queue status/result/unlock rows.
 _ADDED135 += ['__main __maint __flow __plan_status', '__main __maint __flow __plan_result', '__main __maint __flow __plan_unlock']
+# .43: executable FLOW SD generation/start, shared test accel, real controls.
+_ADDED135 += ['__main __maint __flow __accel']
+_ADDED135 += ['__main __maint __flow __sdmake', '__main __maint __flow __sdstart', '__main __flowprint', '__main __flowprint __status', '__main __flowprint __progress', '__main __flowprint __values', '__main __flowprint __zval', '__main __flowprint __zplus', '__main __flowprint __zminus', '__main __flowprint __fan', '__main __flowprint __pause', '__main __flowprint __resume', '__main __flowprint __cancel']
 _ADDED135 = sorted(set(_ADDED135))
 tests.append(('R135 menu inventory: NOTHING lost - every vanished path is a '
               'documented merge/rename, every new one planned (golden = '
@@ -17634,12 +17638,13 @@ tests.append(('R160 CABLE_TIE_GENERATE CONFIRM=1 armed: second press = '
 import re as _re160
 _rows160 = _re160.findall(r'gcode:\n    (?:[^\n]*menu\.exit[^\n]*\n    )?'
                    r'([A-Z_]+(?: INDEX=\d+| PRESET=\w+)? CONFIRM=1)', _lcd160)
-tests.append(('R160 LCD: 60 rows confirm (.42 FLOW preflight) by DOUBLE PRESS (macro + CONFIRM=1), '
+tests.append(('R160 LCD: 62 rows confirm (.43 FLOW SD create/start) by DOUBLE PRESS (macro + CONFIRM=1), '
     'console stays single-shot (R224: +Mirror +Rope/Basket/Chess presets; '
     'R240: +the 6 profile actions +queue stop; R259: +Toolchain; R267: '
     '+the 10 stencil image slots; R270: +the mold build; R273: +the '
     'blank mold build; R287/26.29: +Range Create)',
-    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG'))]) == 60
+    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG'))]) == 62
+    and 'FLOW_PRINT_CREATE CONFIRM=1' in _lcd160 and 'FLOW_SD_START CONFIRM=1' in _lcd160
     and 'FLOW_PLAN_CREATE CONFIRM=1' in _lcd160
     and 'GEN_BOTANICALS CONFIRM=1' in _lcd160 and 'GEN_BLOCKS CONFIRM=1' in _lcd160
     and 'SET_LAYER_RANGE CONFIRM=1' in _lcd160
