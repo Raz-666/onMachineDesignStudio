@@ -152,6 +152,8 @@ MENU_TOOL_MAP = {
                  'outputs': 2},
     '__twist':  {'name': 'twist',   'title': 'Twist — Verdrillen (lcd-Menü __twist)'},
     '__mirror': {'name': 'mirror',  'title': 'Mirror — Achse spiegeln (lcd-Menü __mirror)'},
+    '__blocks': {'name':'blocks','title':'Blocks - supported voxel print'},
+    '__mold': {'name':'mold','title':'Mold'},
     '__poff':   {'name': 'offset',  'title': 'Offset — XY/Z-Versetzen (lcd-Menü __poff; '
                                              'Parameter laufen nicht über SAVE_VARIABLE)'},
     '__plot':   {'name': 'plot',    'title': 'Plot — Plotter-Overrides (lcd-Menü __plot)'},
@@ -280,12 +282,12 @@ TOOL_REGISTRY = {
         'rules': [],
     },
     # R270 (J2): casting mold around the current file. The LCD-UI is the
-    # GENERATOR menu (__main __gen __mold), not __mods - the anchor
+    # GENERATOR menu (__main __preprint __mods __mold), not __mods - the anchor
     # registry is the contract (no menu mirror, like the enums below it
     # the ranges are engine law: make_mold clamps + refuses).
     'mold': {
         'title': 'Mold — Gießform um die Datei (make_mold R270/J2; '
-                 'LCD-UI im Generator-Menü __gen __mold)',
+                 'LCD-UI im Generator-Menü __preprint __mods __mold)',
         'outputs': 1,
         'params': {
             'wall': {'type': 'int', 'min': 3, 'max': 15,
@@ -327,7 +329,7 @@ TOOL_REGISTRY = {
         },
         'rules': [{'a': 'sectors', 'op': 'is', 'value': 0,
                    'msg': '3/4-part schreibt ein Stueck-Set (mehrere '
-                          'Dateien) - im Generator-Menue __gen __mold '
+                          'Dateien) - im Generator-Menue __preprint __mods __mold '
                           'bauen, nicht in der Kette'}],
     },
 
@@ -339,7 +341,7 @@ TOOL_REGISTRY = {
     # bleiben wie beim mold in Ketten gesperrt.
     'mold_blank': {
         'title': 'Blank-Mold — parametrischer Grundkoerper (make_mold_'
-                 'blank R273/J2; LCD-UI im Generator-Menue __gen __mold '
+                 'blank R273/J2; LCD-UI im Generator-Menue __preprint __mods __mold '
                  '__blank)',
         'outputs': 1,
         'params': {
@@ -383,10 +385,26 @@ TOOL_REGISTRY = {
         },
         'rules': [{'a': 'sectors', 'op': 'is', 'value': 0,
                    'msg': '3/4-part schreibt ein Stueck-Set (mehrere '
-                          'Dateien) - im Generator-Menue __gen __mold '
+                          'Dateien) - im Generator-Menue __preprint __mods __mold '
                           'bauen, nicht in der Kette'}],
     },
 }
+
+# U46: every actual pre-print transformation has an executable adapter.
+TOOL_REGISTRY.update({
+    'blocks': {'title':'Blocks - supported occupancy print', 'outputs':1,
+        'params':{a:{'type':'number','min':1,'max':8,'default':3} for a in ('x','y','z')},'rules':[]},
+    'cake': {'title':'Cut & Split - one explicitly chosen half','outputs':1,'params':{
+        'pitch':{'type':'number','min':-90,'max':90,'default':0},
+        'roll':{'type':'number','min':-90,'max':90,'default':0},
+        'zoff':{'type':'number','min':-50,'max':250,'default':5},
+        'part':{'type':'enum','values':('UPPER','LOWER'),'default':'UPPER'},
+        'reorient':{'type':'int','min':0,'max':1,'default':1}},'rules':[]},
+    'plot': {'title':'Plot - frozen start overrides, pen files only','outputs':1,'params':{
+        'speed':{'type':'int','min':10,'max':400,'default':100},
+        'x':{'type':'number','min':-10,'max':10,'default':0},
+        'y':{'type':'number','min':-10,'max':10,'default':0},
+        'z':{'type':'number','min':-1,'max':1,'default':0}},'rules':[]}})
 
 
 # ---------------------------------------------------------------------------
@@ -467,7 +485,7 @@ def build_registry(menu_data):
     for group in mods.get('children') or []:
         group_id = group.get('id', '').split()[-1]
         meta = MENU_TOOL_MAP.get(group_id)
-        if meta is None:
+        if meta is None or meta['name']=='offset':
             continue
         params = {}
         for child in group.get('children') or []:
@@ -486,6 +504,9 @@ def build_registry(menu_data):
                                  'required': True,
                                  'note': 'kein LCD-Input — Preset-Auswahl '
                                          '(17_generator.cfg:1179)'}
+        if meta['name'] in ('mold','blocks','cake','plot'):
+            registry[meta['name']] = dict(TOOL_REGISTRY[meta['name']])
+            continue
         registry[meta['name']] = {
             'title': meta['title'],
             'outputs': meta.get('outputs', 1),
@@ -673,6 +694,9 @@ def validate_preset(preset, registry=None):
         else:
             errors.append('%s: "params" fehlt' % where)
 
+    for idx,step in enumerate(steps):
+        if isinstance(step,dict) and step.get('tool')=='plot' and idx!=len(steps)-1:
+            errors.append('Plot ist ein terminaler Pen-Startjob; keine Extrusions-Tools danach')
     return not errors, errors
 
 
@@ -1003,6 +1027,13 @@ TOOL_VAR_MAP = {
     'twist': {'deg': 'twist_deg'},
     'mirror': {'axis': 'mirror_axis'},
 }
+
+TOOL_VAR_MAP.update({
+    'blocks':{a:'blocks_'+a for a in 'xyz'},
+    'cake':{k:'cake_'+v for k,v in {'pitch':'pitch','roll':'roll','zoff':'zoff','part':'part','reorient':'reorient'}.items()},
+    'plot':{k:'plot_ov_'+k for k in ('speed','x','y','z')},
+    'mold':{k:'mold_'+k for k in TOOL_REGISTRY['mold']['params']},
+    'mold_blank':{k:('mold_'+k if k in ('wall','surface','part','plane','sectors') else 'mold_blank_'+{'width':'w','height':'h','length':'len','bar_w':'bw','bar_h':'bh','pocket_t':'pt'}.get(k,k)) for k in TOOL_REGISTRY['mold_blank']['params']}})
 
 # Display- und Maschinen-Form duerfen alles ausser den SAVE_VARIABLE-
 # Schaeden ('"', Backslash, Zeilenumbruch) tragen - der Watcher schreibt

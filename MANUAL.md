@@ -30,7 +30,12 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.45`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.46`. Current-release notes supersede historical filename/UI
+
+26.46: neue Bedienung und bewusst offene Grenzen für Bricks-Mengenplatten,
+Blocks/Mold/Offset-Menüwege, Toolchain, Schablonen und Frame-Plattenliste:
+[Tools und Platten](docs-notes/TOOLS-UND-PLATTEN-26.46.md).
+
 examples retained in older chapters; the version changelog lives in README.md.
 
 This is the operating manual for the complete macro system: what the printer can
@@ -4110,7 +4115,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-443 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **285 public + 127 internal macros exist in total** (412 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+445 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **286 public + 128 internal macros exist in total** (414 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4507,7 +4512,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _LABEL_SET_CHAR | POS=sv.label_pos | default(1, CH=0 |
 | _V17_LABELS |  | Version sentinel of 16_labels.cfg |
 
-### Generators — 17_generator.cfg (53)
+### Generators — 17_generator.cfg (55)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **ANGLE_GENERATE** | CONFIRM=0, OUT | create the plate file from the stored settings (bumps angle_nonce) |
@@ -4518,6 +4523,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **FRAME_DELETE_PRESET** | N=1 | Delete frame user preset N |
 | **FRAME_GENERATE** | CONFIRM=0, OUT | create the frame file from the stored settings (bumps frame_nonce) |
 | **FRAME_INFO** |  | every frame setting in one listing + closure explanation |
+| **FRAME_LIST** | ACTION='status', CONFIRM=0 | Frame plate list ACTION=add/remove/clear/status/build |
 | **FRAME_LOAD_PRESET** | N=1 | Load frame user preset N |
 | **FRAME_PRESETS_INFO** |  | List all frame user presets (console) |
 | **FRAME_SAVE_PRESET** |  | Store the current frame settings as a user preset |
@@ -4552,6 +4558,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **TOOLCHAIN_OP** | OP='', IDX=0 | Edit the toolchain job list: TOOLCHAIN_OP OP=DEL/UP/DOWN/CLEAR/GOTO IDX=<0-based> - job 1 is protected, GOTO loads the job into its tool menu |
 | **TOOLCHAIN_SAVE** |  | Save the toolchain job list as your own preset: TOOLCHAIN_SAVE - a timestamped .json lands in the Toolchain folder (load it back by clicking it in the SD browser) |
 | **TWIST_APPLY** | DEG=90, FILE= | twist the selected file around Z (.136n): 0° at the bottom → DEG at the top, E verbatim, output in Twist/ |
+| _FRAME_PLATE_UI |  | — |
 | _GENERATORS |  | Part generator limits (cable ties + angle plates, internal) |
 | _GEN_ARM | KEY='', WHAT='the generation' | Generators: arm the 2-press confirm for KEY |
 | _GEN_GO |  | Generators: the armed second press - dialog cancel + start sound |
@@ -4607,7 +4614,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _INIT_AFTER_BOOT | — | delayed_gcode hook (01_state.cfg) |
 | _WATCHDOG | — | delayed_gcode hook (01_state.cfg) |
 | _STATE_WATCHER | — | delayed_gcode hook (01_state.cfg) |
-| _R2_IDLE_VOICE_TICK |  | Cold-idle host-only scheduler, guarded and opt-in |
+| _R2_IDLE_VOICE_TICK | — | delayed_gcode hook (02_sounds.cfg) |
 | _START_CONFIRM_WAITER | — | delayed_gcode hook (07_start_confirm.cfg) |
 | _HOMING_GUARD_OFF | — | delayed_gcode hook (08_print_start_stop.cfg) |
 | _LEGACY_HOME2 | — | delayed_gcode hook (08_print_start_stop.cfg) |

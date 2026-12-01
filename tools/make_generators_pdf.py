@@ -137,6 +137,8 @@ def menu_rows(branch, max_n=14):
     seen = set()
     for blk in re.split(r'^\[menu ', src, flags=re.M)[1:]:
         path = blk.split(']')[0].split()
+        if branch in ('__mold','__blocks') and path[:3]==['__main','__preprint','__mods']:
+            path=['__main','__gen']+path[3:]
         if len(path) not in (5, 6) or path[2] != branch:
             continue
         head = blk.split('\n\n')[0]
@@ -295,7 +297,7 @@ GEN = [
   'Immer ein Bündel drucken: eine Stange Kabelbinder kostet Minuten, einzelne '
   'sind Verschwendung.'),
  ('__stencil', 'Sprüh-Schablonen (Stencil)', 'Tools &gt; Stencil',
-  'Aus jedem Bild der Lithophane-Liste ein Schablonen-Set: 2-4 Tonbänder, '
+  'Aus jedem Bild der Lithophane-Liste eine Motivschablone (Bands=1) oder ein Set: 2-4 Tonbänder, '
   'je Band eine flache Platte (Sprühen hell nach dunkel, Platten auf M4-'
   'Passstiften gestapelt). Stege automatisch bei 3x Düse, Rechteckplatte '
   'mit 8-mm-Rand und 4 Passlöchern D4.2 an identischer Position, optional '
@@ -306,7 +308,7 @@ GEN = [
   'liefert dann ehrlich weniger Platten und sagt es in der Antwort.',
   'Sprühreihenfolge einhalten: hellste Platte zuerst, dunkelste zuletzt - '
   'die Passlöcher richten jede Lage exakt aus.'),
- ('__mold', 'Gießformen (Casting molds)', 'Tools &gt; Casting molds',
+ ('__mold', 'Gießformen (Casting molds)', 'Pre-Print &gt; Tools &gt; Casting molds',
   'Baut aus einer ausgewählten G-code-Datei eine 2-, 3- oder 4-teilige '
   'Negativform (beide Hälften drucken mit der Trennebene nach oben; '
   'Oberhälfte Y-gespiegelt zum Zuklappen, 4 Passlöcher +0,3 mm, Einguss-'
@@ -370,8 +372,8 @@ TOOLS = [
   'Preset im SD-Browser anklicken, Apply 2x drücken - der Fortschritt läuft '
   'als Chain n/N &lt;Werkzeug&gt; über das Display.',
   'Kettbar sind Range, Scale, Texture, Twist, Mirror sowie einseitige '
-  'Mold-/Mold-Blank-Schritte (TOP oder BOTTOM, 0 Sektoren) - Cake cut und '
-  'zweiteilige Molds (BOTH) nicht, weil eine Kette immer genau eine Datei '
+  'Mold-/Mold-Blank-Schritte (TOP oder BOTTOM, 0 Sektoren), Blocks sowie Cake-Einzelhälften. '
+  'Plot nur terminal auf Pen-Dateien. BOTH bleibt gesperrt, weil eine Kette genau eine Datei '
   'weiterreicht. Während der Kette verweigert jeder Druckstart '
   '(Wait: generating).'),
  ('Cake cut', 'Pre-Print &gt; Tools &gt; Cut &amp; Split',
@@ -444,6 +446,10 @@ def build(path):
     # ---- cover ------------------------------------------------------------
     A(Spacer(1, 24*mm))
     A(Paragraph('Generatoren &amp; Werkzeuge', S['title']))
+    A(P('26.46: Bricks-Mengenplatten sind Original-OBJ-Modelle mit Manifest, kein geslicter Komplettsatz. '
+        'Frame-Plattenliste prüft echte Pfade inklusive Rückteile/Brims. Blocks und Mold unter Pre-Print &gt; Tools, '
+        'Offset direkt unter Pre-Print. Weitere SD-Muster und globale Brim-Abnahme bleiben offen. '
+        'Bedienung/Grenzen: TOOLS-UND-PLATTEN-26.46.md.'))
     A(Spacer(1, 4*mm))
     A(Paragraph('Was dieser Drucker außer Drucken noch kann -<br/>'
                 'jedes Werkzeug an seinem Platz, mit seinen echten Werten',

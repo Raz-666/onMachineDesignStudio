@@ -1,0 +1,19 @@
+[
+  {
+    "engine": "old",
+    "nostamp_md5": "707d2d5af060a65882f7870111edf29c",
+    "layers": 4,
+    "m600_layer": 0,
+    "nonbrim_segments": 1913,
+    "brim_segments": 20
+  },
+  {
+    "engine": "new",
+    "nostamp_md5": "294a1ab84d1de629e63f992b1bbc1bd2",
+    "layers": 4,
+    "m600_layer": 0,
+    "nonbrim_segments": 1913,
+    "brim_segments": 24,
+    "nonbrim_geometry_E_identical": true
+  }
+]

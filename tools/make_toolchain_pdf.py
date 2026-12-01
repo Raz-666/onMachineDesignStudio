@@ -126,9 +126,10 @@ def _parse_menu_branch(branch):
     cfg = os.path.join(REPO, 'menus', 'lcd_menues.cfg')
     txt = open(cfg, encoding='utf-8').read()
     rows = []
-    target_root = '__main __preprint __mods %s' % branch
+    parent='__main __preprint' if branch=='__poff' else '__main __preprint __mods'
+    target_root = '%s %s' % (parent,branch)
     for blk in re.split(r'(?=^\[menu )', txt, flags=re.M):
-        m = re.match(r'^\[menu (__main __preprint __mods %s[^\]]*)\]' % re.escape(branch), blk)
+        m = re.match(r'^\[menu (%s[^\]]*)\]' % re.escape(target_root), blk)
         if not m:
             continue
         sec = m.group(1).strip()
@@ -411,6 +412,10 @@ def build_pdf(out_pdf):
             titel='Toolchain — Funktionskomposition & Blindbedienung',
         )
         st = doc.story
+        st += P('26.46: zusätzliche echte Add-Adapter für Blocks, Cut und Plot; Mold/Blank Mold unter Pre-Print &gt; Tools. '
+                'Cut/Mold verlangen eine explizite Einzelhälfte. BOTH/Sektorsätze werden abgelehnt, nicht abgeschnitten. '
+                'Plot ist terminal und benötigt eine reine Pen-Datei. Blocks druckt nur vollständig nach unten gestützte '
+                'Voxelspalten. Allgemeine Modell-/Mehrfachdatei-Ketten bleiben offen. Offset liegt im Elternmenü Pre-Print.')
 
         cover_tbl = TBL(
             ['Kenngröße', 'Wert im aktuellen Code'],
@@ -420,7 +425,7 @@ def build_pdf(out_pdf):
                 ['Preset-Schema & Limit', 'r2-toolchain/1 (.json), 1..16 Schritte, strikt OHNE Dateinamen'],
                 ['Verfügbare Ketten-Werkzeuge', ', '.join(tcs.SYSTEM_TOOLS)],
                 ['Zwischenstands-Regel (§22.4)', 'V01 -> V02 -> ... -> Enddatei bleibt, Vorstufen atomar gelöscht'],
-                ['Ergänzung: Offset X/Y/Z', 'Pre-Print > Tools > Offset X/Y/Z (±5,00 mm Live-Kinematikversatz)'],
+                ['Ergänzung: Offset X/Y/Z', 'Pre-Print > Offset X/Y/Z (±5,00 mm Live-Kinematikversatz)'],
                 ['Ausgabeordner & Namensschema', 'Toolchain/V<nn>_<Stamm>_TC_<PresetTag>.gcode'],
             ],
             [58 * mm, 104 * mm],
@@ -460,7 +465,7 @@ def build_pdf(out_pdf):
             'Eingabedatei G_0 berechnet der Hintergrundjob nacheinander '
             '<b>G_i = T_i(G_{i-1})</b> (i = 1..n) und behält am Ende nur <b>G_n</b>.',
             '<b>Abgrenzung zu Offset X/Y/Z (SET_GCODE_OFFSET):</b> Das Nachbarmenü '
-            '<b>Pre-Print &gt; Tools &gt; Offset X/Y/Z</b> schreibt <i>keine</i> Datei um '
+            '<b>Pre-Print &gt; Offset X/Y/Z</b> schreibt <i>keine</i> Datei um '
             'und ist deshalb kein Toolchain-Schritt! Es verschiebt sofort in Echtzeit '
             '(<b>MOVE=1</b>) den Klipper-Koordinatenursprung (<b>homing_origin</b>) um '
             'Δo = (Δx, Δy, Δz) ∈ [-5,00 ; +5,00]³ mm (1 Raste = 0,05 mm, schnelles Drehen '
@@ -525,7 +530,7 @@ def build_pdf(out_pdf):
             '„+15 % + 45°-Twist") auf jeder beliebigen G-Code-Datei.',
             '<b>Verfügbare System-Adapter (SYSTEM_TOOLS):</b> Aktuell sind <b>%d</b> echte '
             'Engines angebunden: <b>%s</b>. <b>Cut &amp; Split (cake)</b> ist bewusst '
-            'gesperrt, solange <b>PART=BOTH</b> zwei Dateien gleichzeitig erzeugt '
+            'nur als konkrete Einzelhälfte erlaubt; <b>PART=BOTH</b> bleibt gesperrt, da es zwei Dateien erzeugt '
             '(Baumverzweigung statt linearer Kette); ebenso verlangt <b>mold</b> in einer '
             'Kette eine einzelne Hälfte (<b>part=TOP</b> oder <b>BOTTOM</b>, nicht BOTH).'
             % (len(tcs.SYSTEM_TOOLS), ', '.join(tcs.SYSTEM_TOOLS)),

@@ -99,7 +99,7 @@ class SystemAdapterTests(unittest.TestCase):
 
     def test_unknown_tool_has_no_adapter(self):
         with self.assertRaises(ValueError):
-            toolchain_steps.system_step_runner('cake', {})
+            toolchain_steps.system_step_runner('unknown_tool', {})
 
     def test_mold_step_builds_one_half(self):
         """R270 (J2): der Mold-Schritt in einer Kette - einseitig, die

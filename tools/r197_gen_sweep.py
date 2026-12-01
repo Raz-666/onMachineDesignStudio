@@ -1256,7 +1256,7 @@ check('T3b export: live_objects present - exactly the menu references '
       % len(_lo204),
       'gcode_macro _STATE' in _lo204 and 'save_variables' in _lo204
       and 'print_stats' in _lo204 and 'gcode_macro GEN_LABELS' not in _lo204
-      and len(_lo204) <= 25  # .45: one additional four-scalar diagnostic object
+      and len(_lo204) <= 26  # .46: bounded Frame list UI (count + eight short rows)
       and set(_lo204) == set(mje.extract_live_objects(mje.parse_menu_cfg(
           os.path.join(REPO, 'menus', 'lcd_menues.cfg')))))
 

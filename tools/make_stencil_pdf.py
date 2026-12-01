@@ -524,6 +524,10 @@ def build_pdf(out_pdf):
             titel='Sprüh-Schablonen (Stencil) — Methodik, Insel-Topologie & Blindbedienung',
         )
         st = doc.story
+        st += P('26.46: Bands=1 erzeugt zusätzlich eine Motivschablone (dunkles Motiv ausgespart), '
+                'nicht nur eine einzige Drucklage. Bands=2..4 bleibt das Tonset. Die Materialmasken werden '
+                'nun tatsächlich zeilenweise gefüllt, ohne Extrusionsverbindungen über Aussparungen. '
+                'Die folgenden Abbildungen werden aus diesen neuen realen Druckpfaden erzeugt.')
 
         cover_tbl = TBL(
             ['Kenngröße', 'Wert im aktuellen Produktivcode (R267 / J9)'],

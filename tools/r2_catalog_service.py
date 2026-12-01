@@ -122,11 +122,17 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
                 store.add(domain,selected['id'],color,count,payload)
         elif action=='remove':store.remove_last(domain)
         elif action=='clear':store.clear(domain)
-        elif action=='export':
+        elif action in ('export','plates'):
             snap=get_token(store.root,'snapshots',values.get('catalog_snapshot',''))
             if snap['domain']!=domain:
                 raise CatalogError('Parts-list snapshot belongs to another tool')
-            result=export_models(store,http,domain,snap['parts'],directory,tick)
+            if action=='plates':
+                if domain!='bricks' or not values.get('catalog_plate_bed'):
+                    raise CatalogError('Bricks plate export needs a frozen printer bed')
+                from r2_catalog_plates import build_plates
+                result=build_plates(http,snap['parts'],directory,values['catalog_plate_bed'],tick)
+            else:
+                result=export_models(store,http,domain,snap['parts'],directory,tick)
             push('RESPOND MSG="Catalogue OBJ models and BOM ready - orient, support and slice separately. No print selected."\nM117 OBJ + BOM ready')
         elif action=='list':
             kind='basket'
@@ -150,7 +156,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
         raise CatalogError('Catalogue source data invalid - no model published') from None
     finally:
         try:
-            label=('OBJ+BOM bereit' if action=='export' else 'Katalog/Liste bereit') if successful else 'Abbruch oder Fehler'
+            label=('OBJ+BOM bereit' if action in ('export','plates') else 'Katalog/Liste bereit') if successful else 'Abbruch oder Fehler'
             push("SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=status VALUE='\"%s\"'" % label)
             if not values.get('catalog_automatic'):
                 push('SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending VALUE=False')
@@ -158,7 +164,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
             if owned:store.close()
 
 
-def poll(state,values,directory,enqueue,push,tick=lambda:None):
+def poll(state,values,directory,enqueue,push,tick=lambda:None,bed=None):
     """Observe nonce once; freeze UI request immediately, execute in normal FIFO.
 
     Initial value is consumed without replay. Repeated watcher passes cannot
@@ -170,6 +176,7 @@ def poll(state,values,directory,enqueue,push,tick=lambda:None):
     if nonce and nonce!=state.get('nonce'):
         state['nonce']=nonce
         frozen=dict(values)
+        frozen['catalog_plate_bed']=list(bed) if bed else None
         enqueue('Catalog','catalog:'+str(nonce),
                 lambda:run_action(frozen,directory,push,tick),ram_min=110)
     hours=int(values.get('catalog_auto_hours',0))

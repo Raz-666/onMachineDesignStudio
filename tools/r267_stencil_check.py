@@ -6,7 +6,7 @@ background, mid square, dark disc - the disc sits INSIDE the square, so
 the square-band stencil must grow a BRIDGE for the disc island).
 
 Checks:
-  A  generation: steps 2/3/4 (+ clamps 1->2, 9->4), negative adds a plate
+  A  generation: steps 2/3/4 (+ single-tone 1, clamps 9->4), negative adds a plate
   B  tone bands: every band non-empty (percentile recut path included)
   C  masks (from info['masks']):
      C1 frame ring closed (border cells all plate)
@@ -224,7 +224,7 @@ def main():
     check('A4: steps=9 clamps to 4 (4-tone image keeps all four)',
           icl['steps'] == 4, icl['steps'])
     _, icl2 = gen(D, steps=1)
-    check('A5: steps=1 clamps to 2', icl2['steps'] == 2, icl2['steps'])
+    check('A5: steps=1 emits one motif stencil', icl2['steps'] == 1 and len(icl2['files'])==1, icl2['steps'])
     outn, ineg = gen(D, steps=3, negative=1)
     check('A6: negative adds ONE extra plate (3+1)',
           ineg['steps'] == 3 and len(ineg['files']) == 4,
