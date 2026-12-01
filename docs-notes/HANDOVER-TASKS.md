@@ -1,3 +1,15 @@
+## Vorrangiger Nutzerumfang ab 26.39
+
+Konkrete Befunde/Abnahmen: `docs-notes/KALIBRIERUNG-NUTZERBEFUNDE-26.39.md`.
+.39 repariert Schrauben-LCD/Positionierung, Bridge-Stuetzgeometrie/Adhaesion,
+Mesh-/PID-/Parameterbedienung und versteckten Resonanzbaum. **Nicht fertig:**
+C39-09..12: direkte Kalibrier-Makros in echte kontrollierbare Druckjobs umbauen,
+Abbruch/Pause/Babystepping/Luefter, gemeinsame Mesh-/Erstschicht-/Brimregeln.
+Das ist die hoechste naechste Offline-Umbauprioritaet, kein F-Abnahme-Vorwand.
+Riemen: echte gefuehrte Messung noch offen, Luftrechteck ist nur Diagnose.
+Botanicals: Nutzer will ALLE originalgetreu, Referenzen selbst zuordnen;
+nicht immer erneut Teilenummern beim Nutzer zur Voraussetzung machen.
+
 ## Aktueller Ergänzungsstand 26.38 — 2026-11-30
 
 Nutzerauftrag: auch unfertige/versteckte Aufträge unter `analyse/` nachverfolgen;

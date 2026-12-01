@@ -34,6 +34,8 @@ jobs:
           python3 tools/test_release36_names.py
           python3 tools/test_release37_console.py
           python3 tools/test_release38_originals_and_sources.py
+          python3 tools/test_release39_calibration_feedback.py
+          python3 tools/r216_bedscrews_check.py
 
       - name: Legacy audit and golden contracts
         run: |

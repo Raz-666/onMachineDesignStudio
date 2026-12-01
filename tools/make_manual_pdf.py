@@ -484,7 +484,7 @@ def d_calib_ladder():
     d = Drawing(480, 118)
     d.add(String(240, 108, 'The calibration ladder — the Maintenance menu follows it top to bottom', fontName='DVSB', fontSize=9.5, textAnchor='middle', fillColor=BLUE))
     r1 = ['1 PID', '2 Leveling', '3 Bed mesh', '4 Extruder', '5 Shaper']
-    r2 = ['6 Temp tower', '7 PA + smooth', '8 Flow', '9 Retract', '10 Bridge', '11 Ironing']
+    r2 = ['6 Temp tower', '7 Flow', '8 PA + smooth', '9 Retract', '10 Bridge', '11 Ironing']
     def row(items, y, c, label):
         d.add(String(4, y + 6, label, fontName='DVSB', fontSize=6.4, fillColor=c))
         x = 74
@@ -2120,11 +2120,26 @@ chapter('10','Calibration — the ladder to good prints',
   P("Calibration only works in the right order: flow measured with a wrong E-step or unshaped motion is simply "
     "wrong. The Maintenance menu on the LCD is ordered exactly like this ladder — walk it in menu order and you "
     "walk it correctly."),
+  H2('26.39 calibration repair - important limits'),
+  P('Several legacy direct calibration macros are NOT Virtual-SD print jobs. Reliable live cancellation, '
+    'babystepping and fan control remain open for those paths. Do not equate visible menu/status with '
+    'effective in-print control. C39-09..12 require a separate streaming/start/adhesion redesign.'),
+  P('First verify mechanics/sensors. Baseline PID stabilizes heaters; choose material temperature, '
+    'then flow, PA/smooth, retraction and bridge/cooling. Recheck stability/PID after significant '
+    'target/fan changes. PID target editing now only stores values; start separately. Shared calibration '
+    'profile explicitly copies existing tool fields without starting heat or replacing test sweeps.'),
+  P('Screw feedback uses distinct short clock/direction rows, bounded safe-lift nozzle positioning '
+    'and probe offsets. Both mesh menus share manual/material temperature and travel settings; wait '
+    'for cooling as well as heating. Resonance/5-shaper diagrams remain visible without a sensor, '
+    'but sensor measurement/apply still require the corresponding Klipper components.'),
+  P('Bridge towers are rotated 45 degrees into span direction, so edge strands anchor. Each tower '
+    'has at least 2mm brim, layer 1 15mm/s vs normal 40mm/s or faster. This does not yet certify all '
+    'other calibration first layers. Belt air motion is diagnostic only, not tension calibration.'),
   H2('10.1 PID tuning (Maintenance > PID Tuning)'),
   P("First — everything temperature-dependent needs stable heaters. Hotend at print temp WITH the part fan "
     "percent it will actually run (own submenu), then bed. TUNE_PID HEATER=extruder TARGET=215 FAN=100 / TUNE_PID HEATER=heater_bed TARGET=60."),
   H2('10.2 Leveling (Maintenance > Leveling)'),
-  P("Probe Z offset by the paper method: TESTZ +-0.04/+-0.12, accept, SAVE_CONFIG. Bed screws: turn per the "
+  P("Probe Z offset: TESTZ then ACCEPT. Screw LCD has separate name, clock (full turns:minutes), direction and nozzle position rows. Legacy context: "
     "console report. This is what makes layer 1 look right — before any material calibration."),
   H2('10.3 Bed mesh (Maintenance > Bed Mesh)'),
   P("A fresh adaptive mesh runs at EVERY print start (at bed temp, over the real objects — details in ch. 11). "
@@ -2132,7 +2147,7 @@ chapter('10','Calibration — the ladder to good prints',
   H2('10.4 Extruder steps (Maintenance > Extruder Cal.)'),
   P("Mark 120 mm, extrude 100, enter the rest — the calculator sets the rotation distance. Before flow and PA: "
     "both assume the extruder moves exactly what it is told."),
-  H2('10.5 Input shaper (Maintenance > Vibration Cal.)'),
+  H2('10.5 Input shaper (Maintenance > Resonanz / Shaper)'),
   P("The motion foundation. Calibrate X / Y / X+Y (frequency range and max smoothing editable), then close the "
     "loop as easily as PA calibration: <b>Diagram (print)</b> or <b>(plot)</b> builds a plate per axis with the "
     "PSD curve, all 5 shaper response curves and the SHAPER TABLE (recommended shaper boxed, marked OK) — read "
@@ -2170,7 +2185,7 @@ chapter('10','Calibration — the ladder to good prints',
     "top surface). Each card = one flow/speed pair (F10/S20 to F20/S40; cards 4–6 via console F4/S4 to F6/S6). "
     "Best = ironing speed + flow overrides ON."),
   H2('10.12 The per-material recipe'),
-  P("1) temperature tower, 2) pressure advance, 3) PA smooth time, 4) flow, 5) retraction, 6) bridging, "
+  P("1) temperature tower, 2) flow, 3) pressure advance, 4) PA smooth time, 5) retraction, 6) bridging, "
     "7) ironing card, <b>Save as preset</b> (a preset stores pa_smooth + unretract speed too). Print a small "
     "model of the material real use case between steps — the generators make that cheap."))
 
@@ -2312,7 +2327,7 @@ chapter('14','LCD menu reference',
   ],[42*mm,122*mm]),
   TBL(['Maintenance (calibration order!)','Contents'],[
    ['Clean Nozzle','heat 180C + zigzag pad wipe X0-13/Y0-13, Z<=4, parks high; in every purge '],
-   ['Vibration Cal.','input shaper measurement (ISHAPER.md) + Diagram (print/plot) + Apply result + Manual override (type/frequency per axis by hand, no sensor needed) '],
+   ['Resonanz / Shaper','input shaper measurement (ISHAPER.md) + Diagram (print/plot) + Apply result + Manual override (type/frequency per axis by hand, no sensor needed) '],
    ['Bridging','long diagonal bridge + short one below, all parameters '],
    ['Leveling','bed screws + Z-offset (TESTZ ±0.04/±0) + probe offset'],
    ['Bed Mesh','status, calibrate now, save as 60C, unload, load…/delete…'],

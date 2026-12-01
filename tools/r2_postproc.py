@@ -77,7 +77,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-26.38'
+POSTPROC_RELEASE = 'R2-2026-11-26.39'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -10723,11 +10723,17 @@ def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1
     first_h = max(0.08, min(float(first_h), 0.42))
     if bed is None:
         bed = (0.0, -1.0, 244.0, 238.0)
+    if any(not math.isfinite(float(v)) for v in (*bed, length, h_long, h_short, tower, speed, layer_h, first_h, nozzle)):
+        raise ValueError('Bridge parameters must be finite')
+    if not .2 <= nozzle <= 1.2:
+        raise ValueError('Bridge nozzle must be .2..1.2mm')
+    tower = max(6.0, min(tower, 20.0))
+    brim = math.ceil(2.0 / max(.4, nozzle * 1.08)) * max(.4, nozzle * 1.08)
     bx0, by0, bx1, by1 = bed
     ux0, uy0 = bx0 + bed_margin, by0 + bed_margin
     ux1, uy1 = bx1 - bed_margin, by1 - bed_margin
     uw, uh = ux1 - ux0, uy1 - uy0
-    lmax = min(uw - tower, uh - tower) * math.sqrt(2.0)
+    lmax = min(uw, uh) * math.sqrt(2.0) - 2 * (tower + 2 * brim)
     if not (40.0 <= length <= 400.0):
         raise ValueError('bridge length must be 40..400mm (got %.0f)' % length)
     if length > lmax:
@@ -10755,18 +10761,23 @@ def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1
     B = (cx + d[0] * length / 2.0, cy + d[1] * length / 2.0)
     slen = length * short_pct / 100.0
     C = (A[0] + d[0] * slen, A[1] + d[1] * slen)
+    if min(slen, length - slen) <= tower + nozzle:
+        raise ValueError('Bridge towers overlap: increase span/short percentage or reduce tower size')
 
     wid = max(0.4, nozzle * 1.08)
     twid = max(0.4, nozzle * 1.02)
     fil = FIL_AREA
     total_layers = nl + bridge_layers
 
-    def trect(c):
-        return (c[0] - tower / 2.0, c[1] - tower / 2.0, c[0] + tower / 2.0, c[1] + tower / 2.0)
+    def tower_poly(c, inset=0.0):
+        # Rotate the entire support, including solid top and brim, into the
+        # span basis. An axis-aligned square did NOT support the edge strands.
+        h = tower / 2 - inset
+        return [(c[0] + d[0]*u + p[0]*v, c[1] + d[1]*u + p[1]*v)
+                for u, v in ((-h,-h), (h,-h), (h,h), (-h,h))]
 
     def tpoly(c):
-        x0, y0, x1, y1 = trect(c)
-        return '[[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f]]' % (x0, y0, x1, y0, x1, y1, x0, y1)
+        return json.dumps(tower_poly(c), separators=(',', ':'))
 
     def bpoly(c0, c1):
         pts = [(c0[0] - p[0] * tower / 2.0, c0[1] - p[1] * tower / 2.0),
@@ -10794,7 +10805,7 @@ def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1
     a('; outer_wall_speed = 40')
     a('; inner_wall_speed = 45')
     a('; internal_solid_infill_speed = 55')
-    a('; initial_layer_speed = 25')
+    a('; initial_layer_speed = 15')
     a('; travel_speed = 150')
     a('; wall_loops = 2')
     for name, c in (('TOWER_A', A), ('TOWER_B', B), ('TOWER_C', C)):
@@ -10816,26 +10827,21 @@ def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1
         return first_h if li == 1 else layer_h
 
     def tower_block(c, name, li):
-        x0, y0, x1, y1 = trect(c)
-        ix0, iy0 = x0 + wid / 2.0, y0 + wid / 2.0
-        ix1, iy1 = x1 - wid / 2.0, y1 - wid / 2.0
         e_wall = layer_h_eff(li) * wid / fil
         L.append('EXCLUDE_OBJECT_START NAME=%s' % name)
         if li == 1:
             L.append(';TYPE:Brim')
-            for off in (_brim_gap(wid) + wid, _brim_gap(wid)):
-                b = (x0 - off, y0 - off, x1 + off, y1 + off)
-                _emit_loop(pen, _rect_loop(*b), e_wall, 1500)
+            # Attached 2 mm brim on EACH tower; not the old two-line skirt.
+            for n in range(int(math.ceil(brim / wid))):
+                _emit_loop(pen, tower_poly(c, -(n + .5) * wid), e_wall, 900)
         L.append(';TYPE:Outer wall')
-        _emit_loop(pen, _rect_loop(ix0, iy0, ix1, iy1), e_wall, 1500 if li == 1 else 2400)
+        _emit_loop(pen, tower_poly(c, wid/2), e_wall, 900 if li == 1 else 2400)
         L.append(';TYPE:Inner wall')
-        _emit_loop(pen, _rect_loop(ix0 + wid, iy0 + wid, ix1 - wid, iy1 - wid), e_wall,
-                   1500 if li == 1 else 2700)
-        L.append(';TYPE:%s' % ('Bottom surface' if li == 1
-                               else 'Internal solid infill'))
-        segs = _hatch(ix0 + wid + 0.05, iy0 + wid + 0.05, ix1 - wid - 0.05, iy1 - wid - 0.05,
-                      None, wid, 45.0 if li % 2 else 135.0)
-        _emit_fill(pen, segs, e_wall, 1500 if li == 1 else 3300, wid)
+        _emit_loop(pen, tower_poly(c, 1.5*wid), e_wall, 900 if li == 1 else 2700)
+        L.append(';TYPE:%s' % ('Bottom surface' if li == 1 else 'Internal solid infill'))
+        segs = _poly_hatch(tower_poly(c, 1.5*wid + .05), wid,
+                           45.0 if li % 2 else 135.0)
+        _emit_fill(pen, segs, e_wall, 900 if li == 1 else 3300, wid)
         L.append('EXCLUDE_OBJECT_END NAME=%s' % name)
 
     def deck(c0, c1, name, li, z):
@@ -10903,6 +10909,23 @@ def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1
     a('RESPOND MSG="[bridge] done - inspect sag + stringing; better bridges: higher speed, more fan, less flow"')
     a('PRINT_END')
 
+    # Local serialized-geometry rate cap: rotated fill starts can create
+    # 0.07mm positioning hops. Keep them, but never emit a 1000+ moves/s
+    # micro-travel. Use the ACTUAL rounded coordinates, not ideal vertices.
+    previous_xy = None
+    for index, line in enumerate(L):
+        point = re.match(r'^G[01] X([-0-9.]+) Y([-0-9.]+).*? F([0-9]+)', line)
+        if not point:
+            continue
+        xy = (float(point[1]), float(point[2]))
+        if previous_xy is not None:
+            distance = math.hypot(xy[0]-previous_xy[0], xy[1]-previous_xy[1])
+            if distance > 0:
+                safe_feed = max(1, int(distance * 60 * 300))
+                if int(point[3]) > safe_feed:
+                    L[index] = re.sub(r' F[0-9]+', ' F%d' % safe_feed, line, count=1)
+        previous_xy = xy
+
     fname = 'V%02d_Bridge_%dmm_%dpct.gcode' % (
         _next_gen_version(out_dir), round(length), short_pct)
     fname = _dedupe_gen_fname(out_dir, fname)
@@ -10916,7 +10939,9 @@ def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1
     info = {'file': fname, 'length': round(length, 1), 'short_len': round(slen, 1),
             'short_pct': short_pct, 'h_long': round(h_long, 1), 'h_short': round(h_short, 1),
             'tower': tower, 'layers': total_layers, 'bridge_layers': bridge_layers,
-            'speed': speed, 'fan': fan}
+            'speed': speed, 'fan': fan, 'tower_rotation_degrees': 45,
+            'brim_width_mm': brim, 'first_layer_speed_mm_s': 15,
+            'support_polygons': {name: tower_poly(c) for name,c in (('TOWER_A',A),('TOWER_B',B),('TOWER_C',C))}}
     return out, info
 
 

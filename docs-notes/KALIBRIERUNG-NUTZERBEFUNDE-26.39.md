@@ -1,0 +1,46 @@
+# Kalibrierung: konkrete Nutzerbefunde ab 26.39
+
+Quelle: ausführlicher Nutzerauftrag nach .38. **Dies sind zusätzliche reale
+Bedien-/Druckbefunde, keine bloßen Doku-Wünsche.** Ergänzt REGISTER-81 und die
+Analyse-Restaufträge; nichts davon wird durch Menüexistenz pauschal erledigt.
+
+V = eng begrenzt offline belegt, O = Offline-Umsetzung/Zuordnung offen,
+F = reale Drucker-/Druckabnahme. Keine automatische Hardwarefreigabe.
+
+| ID | Verbindlicher Auftrag | Stand .39 / nächster Abschluss |
+|---|---|---|
+| C39-01 | Schrauben: tatsächlich ausgewählte Schraube, Drehrichtung und Uhrmaß direkt am Display; Weiter positioniert Düse, neue Messrunde | **V/F:** getrennte kurze Richtungs-/Uhrzeilen, Name/Index/Position, frische Ergebnisübernahme; Düsenfahrt mit Probeoffset, sicherer Z-Anhebung, Achsgrenzen und Moduserhalt. Start setzt Runde zurück. Kein weiterer Webblick nötig für diese Ergebnisdaten; reale Bewegung/Anzeige prüfen. |
+| C39-02 | Bridge-Stränge dürfen nicht im Leeren starten/enden; Turmausrichtung korrigieren | **V/F:** komplette Türme/Deckauflagen um 45 Grad gedreht, einzelne Start-/Endpunkte gegen reale Stützpolygone geprüft, alte achsparallele Variante fällt im Gegenorakel durch. Brim je Turm >=2mm, erste Schicht 15mm/s statt normal mindestens 40mm/s. Reale Haftung/Sag testen. |
+| C39-03 | Bei allen Kalibrierungen konkrete Hotend-/Betttemperaturen, Geschwindigkeit/Beschleunigung und passende Fachparameter einstellen | **V/O:** zusätzliche tatsächlich konsumierte LCD-Felder für Flow, Extruderwärmen und Tower-Betttemperaturen; PA hat Slow/Fast/Accel bereits. Explizites gemeinsames Parameterprofil kopiert Werte an bestehende Toolvariablen. Vollständige Tool-x-Parameter-Matrix (auch Lüfter, Beschleunigung, Grenzen/Einheiten) bleibt offen. |
+| C39-04 | PID-Zieltemperatur und Lüfter einstellen, erst anschließend starten | **V/F:** Editieren speichert nur, separater Start; FAN=-1 übernimmt gespeicherten Prozentwert statt Lüfter still auszulassen, explizit FAN=0 schaltet aus. Temperatur-/Busy-Guard. Heizerstabilität und reale Ausgänge bleiben Feld. |
+| C39-05 | Mesh-Temperatur im Pre-Print- UND Wartungsmenü einstellbar; beide dieselben Werte | **V/F:** identische Temperatur-/Auto-/Travel-Bedienfelder mit denselben Persistenzschlüsseln. Ausgewählte Temperatur gewinnt auch gegen ein zuvor heißeres Bett; Warten auf Heiz- UND Kühlfenster. 0 bedeutet keine aktive Temperierung, nicht Messung bei 0C. Restliche Profilverwaltung darf Wartung zusätzlich behalten. |
+| C39-06 | Kalibrierungsreihenfolge fachlich korrekt; warum PID vor Materialtemperatur? | **V/O:** Basis-PID für stabile Heizung von späterer Materialtemperaturwahl getrennt erklärt. Temperatur > Flow > PA/Smooth > Retract > Bridge/Ironing; Material-/Lüfterwechsel erfordern erneute Stabilitätsprüfung, ggf. PID. Materialreihenfolge im Menü korrigiert. Keine einzige universelle/"100%-Garantie" für jede Maschine; Gesamtleiter und Ergebnisabhängigkeiten weiter einzeln prüfen. |
+| C39-07 | Resonanz-/Input-Shaper-Menü samt Diagrammen, Auswertung und Verbesserungen wiederherstellen | **V/O/F:** alter Menübaum war an input_shaper gebunden und konnte komplett verschwinden. Jetzt sichtbar, vorhandene CSV-Diagramme PRINT/PLOT, 5-Shaper-Tabelle und Übernahme erhalten. Messaktionen nur mit resonance_tester, manuelle Übernahme nur mit input_shaper. Kein erfundenes Sensorsignal ohne Sensor. Benutzerfreundlicher vollständiger sensorloser Mess-/Ergebnisweg bleibt weiterzuprüfen. |
+| C39-08 | Riemenwerkzeug wirklich verständlich und wirksam: Quelle des Messwerts, idealerweise eine Eingabe/Zeilenauswahl, Rest berechnen | **O:** bisher nur Luftbewegung und ungenutzte Verhältniswerte, KEINE Spannungsmessung oder Bewegungskorrektur. .39 benennt es ehrlich und erklärt Messgerät/Referenz statt Daten zu erfinden. Tatsächliche geführte Riemen-/Spannungsprüfung nach Herstellerwert, freier Länge und ggf. Frequenz-/Sensormessung fehlt weiterhin. Ein schön beschriftetes Luftkreuz ist keine Erfüllung. |
+| C39-09 | ALLE gedruckten Kalibrierobjekte: erste Schicht mindestens halb so schnell, an JEDEM Objekt wenigstens 1–2mm Brim | **V/O/F:** für Bridge jetzt >=2mm und 15mm/s mit Geometrie-/Feedorakel. **Für PA, Smooth, Flow, Temperatur-/Retract-/andere direkte Kalibrierungen NICHT insgesamt umgesetzt.** Gemeinsame geprüfte Basis-/Adhäsionsschicht nötig, ohne Testgeometrie/Parameterwerte zu verfälschen. |
+| C39-10 | Kalibrierungsdruck muss echten Druckstatus und zuverlässiges Beenden/Abbrechen/Pause haben | **O — höchste nächste Umbaupriorität:** mehrere Makros (PA, Smooth, Flow, Temp-/Retract-Tower) geben lange Bewegungslisten direkt aus. Das sind keine normalen Virtual-SD-Jobs. Nicht mit bloßem _STATE.mode=printing kaschieren. Sichere Datei-/Streamingumstellung mit echten Abbruch-/Wiederaufnahme-/Fehlerorakeln nötig. |
+| C39-11 | Babystepping/Z-Offset während JEDEM Kalibrierungsdruck am Display; Lüfter jederzeit veränderbar | **O — zusammen mit C39-10:** direkt gestartete Makro-Moveblöcke sind nicht zuverlässig interaktiv unterbrechbar. Ein sichtbarer Menüpunkt beweist keine wirksame Änderung zwischen Bewegungen. Echte SD-Streamingtests inkl. Pause/Cancel/Z/Fan und Schutz der getesteten Geschwindigkeit/Beschleunigung nötig. |
+| C39-12 | Alle Kalibrierungsdrucke Bettmesh erstellen/nutzen; keine unbrauchbaren ersten Schichten | **V/O/F:** einige bestehende Pfade meshen bereits. Vollständige gemeinsame Startvorbereitung und Konsistenz aller Einstiege/Probevarianten/geladenen Profile fehlt; an C39-10 koppeln. Keine pauschale Fertigmeldung aus CALIBRATE_MESH-Existenz. |
+| C39-13 | Vorherige Hardware-/Materialergebnisse in Folgewerkzeugen verfügbar; nur nötige Livewerte, aber volle LCD-Kontrolle/Feedback | **V/O:** explizites Parameterprofil ohne Heizen/Start und zusätzliche Eingabefelder vorhanden. Toolvariablen bleiben einzeln editierbar; Tower-Sweeps/Resultate nicht überschrieben. Kein vollständiger Ergebnis-/Profilvertrag für alle Kalibrierungen. Externe Weboberfläche darf für Kernabläufe nicht nötig sein. Eigene Weboberfläche später, LCD hat Vorrang. |
+| B39-ALL | Botanicals: ALLE originalgetreu, nicht Auswahl nach vom Nutzer zu liefernden Teilenummern | **O:** Auftrag ist alle, nicht still auf die 25 hochgeladenen adaptierten Katalogeinträge beschränken. Originalkatalog/Set-/Teilereferenzen systematisch selbst recherchieren und zuordnen; keine erneute pauschale Rückfrage nach jeder Nummer als Voraussetzung für übrige Arbeit. Originalgeometrie, Verbindungen, Montage, Finnen/Clips/Gelenke bleiben ungelöst. .38-Referenzgate und alle alten Dateien erhalten. |
+
+## Fachliche Grundlage der Reihenfolge
+
+Gepinnte Upstream-Datei-/Blob-/Hashreferenzen: `verification-26.39/upstream-sources.json`.
+
+- Klipper `Config_checks.md`: erst Sensor-/Heizer-/Bewegungsgrundprüfung, dann
+  Basis-PID für stabile Temperaturregelung; 60C ist ein **Beispiel**, kein fest
+  vorgeschriebener Bettwert für jedes Filament.
+- Klipper `Pressure_Advance.md`: Extruderrotation und Düsentemperatur VOR PA;
+  Temperatur und Extrusionsrate beeinflussen PA. Daraus folgt keine Pflicht,
+  denselben fertigen Material-PID-Wert vor der Temperaturwahl schon zu kennen.
+- `Manual_Level.md`: Uhrwerte sind volle Umdrehungen plus Zifferblattminuten,
+  keine Stunden. Nach Änderung der Bettneigung Probeoffset erneut prüfen.
+- `Resonance_Compensation.md`: sensorlose Ringingmessung ist möglich, aber kein
+  Ersatz für erfundene CSV-/Beschleunigungssensordaten. Eine visuelle beste
+  Linie allein misst keine beliebige Riemenspannung.
+
+**Wichtig:** .39 ist das erste konkrete Reparaturpaket. Gerade C39-09 bis -12
+sind essenziell und bleiben ausdrücklich offen, nicht auf Hardwaretests
+abgeschoben. Diese Offline-Umbauten als Nächstes bearbeiten; danach echte
+Druck-/Abbruch-/Babysteppingabnahme am Zielgerät.

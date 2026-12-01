@@ -54,7 +54,7 @@ LEITER = [
      'Sitz aller Achsen, Riemenspannung, Spiel', '0,5 mm'),
     ('2', 'Z-Gantry synchron', 'Maintenance > Z Gantry Sync',
      'waagerechte X-Achse (Portal kippt nicht)', '0,2 mm'),
-    ('3', 'Input Shaper', 'Maintenance > Vibration Cal.',
+    ('3', 'Input Shaper', 'Maintenance > Resonanz / Shaper',
      'Ringing/Ghosting - die Dynamik der Mechanik', '—'),
     ('4', 'Bett leveln (Schrauben)', 'Maintenance > Leveling > Screws',
      'Bett-Ebene gegen die Düse', '0,1 mm'),
@@ -123,6 +123,24 @@ def main(toc_seiten=None):
     kb.add_toc(toc_seiten or TOC_STD)
 
     # ---------------------------------------------------------------- Kapitel 1
+    kb.story += H1('26.39: Reparaturstand und wichtige offene Drucksteuerung', '0')
+    kb.story += P('Die neue Schraubenanzeige trennt Name, Drehrichtung und Umdrehungen:Minuten; '
+                  'Weiter positioniert die Duese mit Probeoffset und sicherer Z-Anhebung. Beide '
+                  'Mesh-Menues nutzen dieselbe einstellbare Meshtemperatur und warten auch auf Abkuehlen. '
+                  'PID-Ziel editieren startet nicht mehr sofort; FAN=-1 nutzt den gespeicherten Wert.')
+    kb.story += P('Basis-PID dient stabiler Heizung, nicht der Wahl der Materialtemperatur. Nach '
+                  'deutlichem Temperatur-/Luefterwechsel Stabilitaet erneut pruefen und ggf. PID '
+                  'wiederholen. Temperatur vor Flow und PA; Extruderfoerderung vorher mechanisch pruefen. '
+                  'Es gibt keine universelle 100-Prozent-Einmalreihenfolge fuer jede Maschine.')
+    kb.story += P('<b>Noch offen:</b> Mehrere direkte Kalibriermakros sind keine Virtual-SD-Druckjobs. '
+                  'Zuverlaessiger Abbruch/Pause, Babystepping und Live-Luefter fuer diese Pfade '
+                  'sind NICHT mit einer Statuszeile repariert. Gemeinsame Start-/Meshvorbereitung, '
+                  'mindestens halb so schnelle erste Schicht und 1-2mm Brim an jedem Objekt fehlen '
+                  'noch werkzeuguebergreifend. Konkrete Folgeauftraege C39-09 bis C39-12 beachten.')
+    kb.story += P('Bridge ist separat geometrisch korrigiert: 45-Grad-Tuerme, jede Bahn beidseitig '
+                  'verankert, >=2mm Brim je Turm, erste Schicht 15mm/s. Resonanzmenue/CSV-Diagramme '
+                  'sind wieder sichtbar. Das alte Riemen-Luftrechteck misst keine Spannung und '
+                  'korrigiert keine Mechanik automatisch; ein echter gefuehrter Spannungsweg fehlt.')
     kb.story += H1('Warum eine Reihenfolge — das Fehlerbudget', '1')
     kb.story += P(
         'Eine Kalibrierung ist keine Sammlung von Einzelmaßnahmen, sondern eine '
@@ -162,7 +180,7 @@ def main(toc_seiten=None):
     fig = ladder_fig(steps, os.path.join(TMP, 'leiter.png'),
                      'Kalibrierungsleiter: jede Sprosse setzt die vorige voraus')
     kb.story.append(IMG(fig))
-    kb.story += CAP('Abb. 1 — Die Leiter, wie das Maintenance-Menü sie abbildet.')
+    kb.story += CAP('Abb. 1 — Fachliche Abhaengigkeiten; kein Beweis eines vollstaendig interaktiven Druckpfads.')
     kb.story += SP(2)
     kb.story += TBL(['#', 'Schritt', 'Menüpfad (LCD)', 'legt fest', 'Restfehler danach'],
                     [(n, t, '<font face="DVSM" size="8.6">%s</font>' % m, w, r)
@@ -211,7 +229,7 @@ def main(toc_seiten=None):
          'gegeneinander — das Mesh sieht dann eine Welle, die mechanisch da ist, '
          'und kompensiert falsch.',
          'ca. 3 Minuten', None),
-        ('3', 'Input Shaper', 'Maintenance > Vibration Cal.',
+        ('3', 'Input Shaper', 'Maintenance > Resonanz / Shaper',
          'Ringing (Geisterkanten) nach Ecken. Mit Beschleunigungssensor: '
          'automatisch messen. Ohne Sensor: manuell einstellen.',
          ['Ohne Sensor: `SHAPER_MANUAL AXIS=X TYPE=mzv FREQ=<Hz>` — Typen '
