@@ -360,6 +360,21 @@ class StreamTests(unittest.TestCase):
     def tearDown(self):
         if self.r.sd.current_file is not None:self.r.sd.current_file.close()
         self.tmp.cleanup()
+    def test_reader_pre_begin_yield_cannot_trigger_legacy_dialog_or_preheat(self):
+        r=self.r;r.stats.state='printing';r.sync()
+        self.assertFalse(r.f['active']);self.assertEqual('idle',r.p['gcode_macro _STATE']['mode'])
+        source=r.cfg.get('delayed_gcode _STATE_WATCHER','gcode')
+        cleaned='\n'.join(line.split('#',1)[0] for line in source.splitlines())
+        def render(text):return ENV.from_string(text).render(printer=deepcopy(r.p))
+        output=render(cleaned)
+        self.assertNotIn('_LEGACY_DIALOG',output);self.assertNotIn('_LEGACY_PREP',output)
+        self.assertNotIn('VARIABLE=mode',output);self.assertNotIn('SET_HEATER_TEMPERATURE',output)
+        # Negative mutation: deleting ONLY the FLOW pre-BEGIN reservation
+        # reproduces the old race, independently of the active flag branch.
+        start=cleaned.index("{% elif st == 'printing' and (printer.print_stats.filename")
+        end=cleaned.index("{% elif st == 'printing' and s.mode",start)
+        bad=render(cleaned[:start]+cleaned[end:]);self.assertIn('_LEGACY_DIALOG',bad)
+
     def test_real_sd_pause_babystep_fan_resume_cancel_no_later_moves(self):
         r=self.r;r.body()
         r.interrupt(lambda n,d:n=='G1' and float(d.get('E',0))>0,'PAUSE')

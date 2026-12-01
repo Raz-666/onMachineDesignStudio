@@ -1,0 +1,21 @@
+{
+  "final": "PASS",
+  "delta_checks": 8,
+  "full_review": "PASS",
+  "flow_sd_methods": 20,
+  "pdf_builders": 28,
+  "pdf_inspection": "28 PASS",
+  "old_archives_unchanged": 43,
+  "audio_wavs_unchanged": 11,
+  "unchanged_runtime_files": [
+    "tools/r2_flow_sd.py",
+    "tools/r2_flow_service.py",
+    "macros/12_maintenance.cfg",
+    "macros/09_pause_filament.cfg",
+    "macros/06_temp_controls.cfg",
+    "menus/lcd_menues.cfg"
+  ],
+  "baseline": "26.43: 57 programs + review / 2078 macros / 481 R197",
+  "hardware_acceptance": false,
+  "home_mesh_interrupt": "next native command boundary only"
+}

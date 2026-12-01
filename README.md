@@ -1,3 +1,13 @@
+## 26.44: FLOW-Startfenster gegen Legacy-Eingriff reserviert
+
+Zusaetzlicher Schutz vor dem ersten _FLOW_SD_BEGIN: der native SD-Reader setzt
+print_stats bereits vor der ersten Dateizeile auf printing und gibt den Reactor
+frei. _STATE_WATCHER reserviert nun auch dieses kurze Fenster fuer FLOW, ohne
+Legacy-Dialog/Heiz-/Homepfad einzuschieben. Eigener Negativmutationsnachweis;
+aktive FLOW-SD-Suite jetzt 20 Methoden. 26.43 bleibt unveraendert archiviert,
+26.44 ist das empfohlene Paket. Alle Grenzen/offenen Aufgaben aus 26.43 bleiben.
+Details: `docs-notes/FLOW-START-26.44.md` bzw. `FLOW-START-26.44.md`.
+
 ## 26.43 – ausfuehrbarer FLOW-SD-Pilot mit LCD-Steuerung
 
 FLOW jetzt zusaetzlich als echter Virtual-SD-Stream aus der globalen Queue:

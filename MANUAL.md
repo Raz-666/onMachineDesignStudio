@@ -1,5 +1,11 @@
 # R2-D2 Macro System — The User Manual
 
+FLOW start fix (26.44): the state watcher reserves the native SD reader's
+pre-BEGIN yield window for FLOW files. It cannot inject a legacy start dialog,
+preheat or homing before the validated FLOW lifecycle begins. Recommended
+package: 26.44; all .43 setup instructions and remaining limits still apply.
+See docs-notes/FLOW-START-26.44.md.
+
 ## FLOW executable SD path (26.43)
 
 Maintenance > Flow Cal.: SD-Datei erstellen (double confirmation), SD Start (2x),
@@ -17,7 +23,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.43`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.44`. Current-release notes supersede historical filename/UI
 examples retained in older chapters; the version changelog lives in README.md.
 
 This is the operating manual for the complete macro system: what the printer can

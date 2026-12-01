@@ -1,0 +1,13 @@
+{
+  "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.44.zip",
+  "bytes": 50640083,
+  "sha256": "ade65ae650bbde3facf509f2fe023a82e5be60df5cd931d504a51d06686659ac",
+  "entries": 793,
+  "crc": "PASS",
+  "exact_staged_product_manifest": "PASS",
+  "every_entry_matches_workspace": "PASS",
+  "old_archives_unchanged": 43,
+  "package_checker": "r199: 12 PASS",
+  "scope": "Recommended FLOW SD pilot including pre-BEGIN watcher reservation; hardware/mid-command home-mesh abort and other patterns OPEN",
+  "receipt_note": "Postbuild receipt intentionally outside frozen ZIP"
+}
