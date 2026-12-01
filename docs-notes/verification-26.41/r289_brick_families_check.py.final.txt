@@ -1,0 +1,14 @@
+PASS catalog grew by the 14 R289 codes (76 -> 90) - missing: []
+PASS code normalize keeps the new AX codes (AX4 stays AX4, B2X4 -> B2x4)
+PASS baseplate underside is SMOOTH (no tube rings on layer 1) - 2 circle segments
+PASS baseplate top carries the full stud grid (8x8 = 64 studs) - 1280 stud circle segments
+PASS G40 gear: tip diameter = teeth+2 = 42mm, teeth loops present - span 41.99mm, 884 moves
+PASS G40 center keeps the O4.9 axle bore open (rim loop, no fill) - 64 core segments
+PASS G12 generates (bore fits under the tooth roots)
+PASS AX6 mid-shaft: cross profile ~4.6mm across (fits the O4.9 holes) - 4.15mm
+PASS AX6 tip tapers (entry chamfer < shaft) - tip 2.28 vs shaft 4.15
+PASS AH2x2 socket is a THROUGH hole (cap layer keeps the keep-out) - 0 center-crossing cap segments
+PASS dome hemisphere ends as a small solid disc (no dot-stub, no pillar) - cap 4.32mm
+PASS dome base stacks (tube ring on layer 1) - 26 tube segments
+
+RESULT: PASS - 12 checks, the new families are pinned

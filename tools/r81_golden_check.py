@@ -10,6 +10,9 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.41): offline-only FLOW planner, active engines
+unchanged except release stamp. All 23 .40 cases reproduced before bump;
+see verification-26.41/golden-before-stamp.txt. Stamp-only re-freeze.
 RE-FREEZE HISTORY (R2-2026-11-26.40): source catalogue adapters and queue
 busy-yield cancel guard; all 23 frozen .39 cases byte-identical before stamp
 change. Proof: verification-26.40/golden-stamp-proof.txt. Stamp-only re-freeze.
@@ -564,19 +567,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Re-frozen from the CURRENT module (26.11); r81 now 23/23 byte-identical
 # (md5 AND summaries). A stamp bump must ALWAYS be followed by a re-freeze
 # here - the goldens are version-stamp-sensitive by design.
-REF_MD5 = {'mr01': 'cff287955c2cb4614071f0e0170b98e9',
- 'mr02': '0156b412f87612f2b2b372d99ebf1e72',
- 'mr03': 'ccaaf87c93253f8f3e30ba67c92eed57',
- 'mr04': 'd58c9af0692657bb4370ceb3c08d7d0f',
- 'mr05': 'd975b8d4689e0685b1cd8c592718105f',
- 'mr06': 'd16196324eb73208d6e0b179dca5c275',
- 'mr07': '27c3eb7756dd637d6ba4bf4c926c7cca',
- 'mr08': '0c8e76d91ec66b163f6b7dea8b1eb150',
- 'mr09': '243f5b598fb531c962e77a6a58555d88',
- 'mr10': '32404818940a36c2ce9538c96fe7bdb9',
- 'mr11': '700f76ba35fb092b7b74fd23dbfb6ab5',
- 'mr12': '9175f64076e73a182214b855fafdbac5',
- 'mr13': '8f0a95736df17a2d21dfb1422e51904d',
+REF_MD5 = {'mr01': '2294a896b3a82251ef97626718036601',
+ 'mr02': '3140db876a48f0d9e8a8391da2ad362f',
+ 'mr03': '4f1e21376d36794236afdeafe9797775',
+ 'mr04': '56da70104a816e54ce9b954e4c2e76c2',
+ 'mr05': '84b02c206a6f0c1e3d9b4f5ddec1ca25',
+ 'mr06': '078f610354670870bec9374eca0b799f',
+ 'mr07': '7a73a5420135758bee3e4da88a4e2738',
+ 'mr08': '8bb3d6e325303c1abccaa021404fc9a7',
+ 'mr09': '8da4a0e06942ab88b282821fe22eb06c',
+ 'mr10': 'dc2dc500ef17d43418b21267b2e83076',
+ 'mr11': '69246d6b164e47037fdb9ea737e4693e',
+ 'mr12': '20b3270b2168729cfd4a4b4b9fb0b990',
+ 'mr13': 'e096cc5e65b547e4958eb3f420b4bb70',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

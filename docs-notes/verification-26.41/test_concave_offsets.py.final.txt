@@ -1,0 +1,10 @@
+test_L_area_both_roles_and_windings (__main__.ConcaveTests.test_L_area_both_roles_and_windings) ... ok
+test_U_shape_notch_preserved (__main__.ConcaveTests.test_U_shape_notch_preserved) ... ok
+test_concave_void_mesh (__main__.ConcaveTests.test_concave_void_mesh) ... ok
+test_gcode_to_concave_preview (__main__.ConcaveTests.test_gcode_to_concave_preview) ... ok
+test_notch_closure_and_arm_collapse_refused (__main__.ConcaveTests.test_notch_closure_and_arm_collapse_refused) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.005s
+
+OK

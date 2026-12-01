@@ -123,6 +123,16 @@ def main(toc_seiten=None):
     kb.add_toc(toc_seiten or TOC_STD)
 
     # ---------------------------------------------------------------- Kapitel 1
+    kb.story += H1('26.41: FLOW-Geometriepilot, noch kein Druckjob')
+    kb.story += P('Die neue Offline-Bibliothek bewahrt die hohle Vierseiten-Messkontur und '
+                  'prueft einen anliegenden 2mm-Brim, halbierte Erstschichtgeschwindigkeit, '
+                  'Bettgrenzen und eingefrorene Parameter samt Herkunft. Sie ist noch nicht '
+                  'mit FLOW_TEST, den Engines oder der Queue verbunden. Status: BLOCKED_INTEGRATION. '
+                  'Die Vorschau enthaelt nur Kommentare und ist keine druckbare Datei.')
+    kb.story += P('<b>Weiter offen:</b> echter Virtual-SD-Start mit Mesh, Pause/Weiter, wirksames '
+                  'Babystepping und Live-Fan, Abbruch und Fehlercleanup. Das aktive FLOW_TEST '
+                  'ist weiterhin ein direkter Makroblock. Keine Hardware-/Haftungsabnahme. '
+                  'Details und Wiederherstellungssicherung: docs-notes/FLOW-PILOT-26.41.md.')
     kb.story += H1('26.39: Reparaturstand und wichtige offene Drucksteuerung', '0')
     kb.story += P('Die neue Schraubenanzeige trennt Name, Drehrichtung und Umdrehungen:Minuten; '
                   'Weiter positioniert die Duese mit Probeoffset und sicherer Z-Anhebung. Beide '

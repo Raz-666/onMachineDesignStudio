@@ -1,0 +1,12 @@
+test_concavity_miter_and_hole_collapse_rejected (__main__.PhysicalTests.test_concavity_miter_and_hole_collapse_rejected) ... ok
+test_explicit_classification_and_width_required (__main__.PhysicalTests.test_explicit_classification_and_width_required) ... ok
+test_invalid_extrusion_assumptions_rejected (__main__.PhysicalTests.test_invalid_extrusion_assumptions_rejected) ... ok
+test_physical_outer_and_void_mesh_volume (__main__.PhysicalTests.test_physical_outer_and_void_mesh_volume) ... ok
+test_rotated_diamond (__main__.PhysicalTests.test_rotated_diamond) ... ok
+test_square_outer_and_hole_both_windings (__main__.PhysicalTests.test_square_outer_and_hole_both_windings) ... ok
+test_stadium_width_round_trip (__main__.PhysicalTests.test_stadium_width_round_trip) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.003s
+
+OK

@@ -1,0 +1,99 @@
+# Frozen unchanged FLOW_TEST from cc29b6a25cb0d776ee2ffdf76f15285ef31211a5
+# GPL-3.0-or-later; geometry regression oracle, not an active config include.
+[gcode_macro FLOW_TEST]
+description: Flow test cube (generated): 4-wall cube, FLOW% baked into E - measure, then Flow Cal
+gcode:
+    {% set st = printer['gcode_macro _STATE'] %}
+    {% set sv = printer['save_variables'].variables %}
+    {% set cfg_e = printer.configfile.settings['extruder'] if 'extruder' in printer.configfile.settings else {} %}
+    {% set noz = cfg_e.get('nozzle_diameter', 0.4)|float %}
+    {% if st.mode not in ['idle','finished'] %}
+        NOTIFY TEXT="Flow cube only when idle" LEVEL=warn SOUND=r2_notice
+    {% else %}
+        {% set size  = params.SIZE|default(sv.flow_t_size|default(30))|float %}
+        {% if size <= 1.0 %}{% set size = 30 %}RESPOND MSG="FLOW_TEST needs SIZE > 1.0 - using the default"{% endif %}
+        {% set height = params.HEIGHT|default(sv.flow_t_height|default(10))|float %}
+        {% if height <= 0.5 %}{% set height = 10 %}RESPOND MSG="FLOW_TEST needs HEIGHT > 0.5 - using the default"{% endif %}
+        {% set lh     = params.LAYER|default(sv.flow_t_layer|default(0.2))|float %}
+        {% if lh <= 0.05 %}{% set lh = 0.2 %}RESPOND MSG="FLOW_TEST needs LAYER > 0.05 - using the default"{% endif %}
+        {% set flow   = params.FLOW|default(sv.flow_t_flow|default(100))|float %}
+        {% set spd    = params.SPEED|default(sv.flow_t_speed|default(60))|float %}
+        {% set target = params.EXTRUDER|default(sv.flow_t_hotend|default(210))|float %}
+        {% set bedt   = params.BED|default(sv.flow_t_bed|default(60))|float %}
+        {% set acc    = params.ACCEL|default(sv.pa_cal_accel|default(3000))|int %}
+        {% set w      = params.WIDTH|default((noz * 1.15)|round(3))|float %}
+        {% if w <= 0.2 %}{% set w = (noz * 1.15)|round(3) %}RESPOND MSG="WIDTH must be > 0.2 - using the default"{% endif %}
+        {% set cx = params.CENTER_X|default(110)|float %}{% set cy = params.CENTER_Y|default(110)|float %}
+        {% set nl = (height / lh)|int %}
+        SAVE_VARIABLE VARIABLE=flow_t_size VALUE={size|round}
+        SAVE_VARIABLE VARIABLE=flow_t_height VALUE={height|round}
+        SAVE_VARIABLE VARIABLE=flow_t_layer VALUE={lh|round(2)}
+        SAVE_VARIABLE VARIABLE=flow_t_flow VALUE={flow|round}
+        SAVE_VARIABLE VARIABLE=flow_t_speed VALUE={spd|round}
+        SAVE_VARIABLE VARIABLE=flow_t_hotend VALUE={target|round}
+        SAVE_VARIABLE VARIABLE=flow_t_bed VALUE={bedt|round}
+        {% if size < 10 or size > 120 %}
+            NOTIFY TEXT="Flow cube: SIZE must be 10..120mm (got {size})" LEVEL=error SOUND=r2_error
+        {% elif lh < 0.04 or lh > 0.75 %}
+            NOTIFY TEXT="Flow cube: LAYER must be 0.04..0.75mm (got {lh})" LEVEL=error SOUND=r2_error
+        {% elif nl < 1 or nl > 400 %}
+            NOTIFY TEXT="Flow cube: HEIGHT/LAYER must give 1..400 layers (got {nl})" LEVEL=error SOUND=r2_error
+        {% elif flow < 50 or flow > 300 %}
+            NOTIFY TEXT="Flow cube: FLOW must be 50..300% (got {flow})" LEVEL=error SOUND=r2_error
+        {% else %}
+            {% set emm = (w * lh / 2.405 * flow / 100.0)|round(4) %}
+            {% set acc_old = printer.toolhead.max_accel|default(4000)|int %}
+            {% set xmin = 15 %}{% set xmax = [printer.toolhead.axis_maximum.x - 15, 220]|min|float %}
+            {% set ymin = 25 %}{% set ymax = [printer.toolhead.axis_maximum.y - 15, 200]|min|float %}
+            {% set x0 = (cx - size / 2)|round(2) %}{% set x1 = (cx + size / 2)|round(2) %}
+            {% set y0 = (cy - size / 2)|round(2) %}{% set y1 = (cy + size / 2)|round(2) %}
+            M99106 S0
+            {% if bedt >= 40 %}SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET={bedt|round}{% endif %}
+            M117 Flow cube: homing
+            G28
+            SET_HEATER_TEMPERATURE HEATER=extruder TARGET={target|round}
+            {% if bedt >= 40 %}TEMPERATURE_WAIT SENSOR=heater_bed MINIMUM={bedt - 2}{% endif %}
+            TEMPERATURE_WAIT SENSOR=extruder MINIMUM={target - 3}
+            {% if 'probe' in printer.configfile.settings and 'gcode_macro _CALIBRATE_MESH_PROFILE' in printer %}
+                _CALIBRATE_MESH_PROFILE PROFILE=r2
+            {% else %}
+                {% set profiles = printer.bed_mesh.profiles|default({}) if 'bed_mesh' in printer else {} %}
+                {% if printer.bed_mesh.profile_name|default('') == '' and 'r2' in profiles %}
+                    LOAD_MESH_PROFILE PROFILE=r2
+                    RESPOND MSG="Flow cube: saved mesh 'r2' loaded (no probe -> no fresh mesh)"
+                {% endif %}
+            {% endif %}
+            NOTIFY TEXT="Flow cube: {size|round|int}mm x {nl} layers x {lh}mm, FLOW {flow|round|int}% (E-based), {spd|round|int}mm/s" LEVEL=ok SOUND=r2_hot
+            SAVE_GCODE_STATE NAME=FLOWCAL
+            G90
+            M83
+            SET_VELOCITY_LIMIT ACCEL={acc}
+            {% if sv.ov_retract_len_on|default(False) or sv.ov_retract_speed_on|default(False) or sv.ov_unretract_speed_on|default(False) %}
+                SET_RETRACTION RETRACT_LENGTH={sv.ov_retract_len|default(0.75)|float|round(3)} RETRACT_SPEED={sv.ov_retract_speed|default(35)|float|round|int} UNRETRACT_SPEED={sv.ov_unretract_speed|default(35)|float|round|int}
+            {% endif %}
+            # prime line at the front edge (the cube itself starts in mid-air Z=lh)
+            M117 Prime line
+            G0 X{xmin} Y10 F6000
+            G0 Z{lh|round(2)} F300
+            G1 X{xmin + 60} E{(60 * emm)|round(2)} F{spd * 60|int}
+            G1 E-2 F2400
+            # the cube: one closed 4-side contour per layer, no travels at all
+            G0 X{x0} Y{y0} F9000
+            {% for layer in range(nl) %}
+            {% set z = ((layer + 1) * lh)|round(2) %}
+            G1 Z{z} F1200
+            {% if layer % 10 == 0 %}M117 Flow cube: layer {layer + 1}/{nl}{% endif %}
+            G1 X{x1} Y{y0} E{(size * emm)|round(3)} F{spd * 60|int}
+            G1 X{x1} Y{y1} E{(size * emm)|round(3)} F{spd * 60|int}
+            G1 X{x0} Y{y1} E{(size * emm)|round(3)} F{spd * 60|int}
+            G1 X{x0} Y{y0} E{(size * emm)|round(3)} F{spd * 60|int}
+            {% endfor %}
+            G1 E-2 F2400
+            G0 Z{(height + 10)|round(1)} F3000
+            G0 X10 Y{ymax|round} F6000
+            RESTORE_GCODE_STATE NAME=FLOWCAL
+            M117 Measure the wall!
+            NOTIFY TEXT="Flow cube done (FLOW {flow|round|int}%): measure the wall -> Flow Cal > Measure" LEVEL=ok SOUND=r2_question
+            _CAL_END
+        {% endif %}
+    {% endif %}

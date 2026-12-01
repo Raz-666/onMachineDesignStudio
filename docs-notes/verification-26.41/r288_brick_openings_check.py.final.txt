@@ -1,0 +1,8 @@
+PASS B2x4 layer 1 carries the tube rings (open underside) - 77 circle segments on layer 1
+PASS slope layer 1 carries its rear tube rings too - 53 circle segments
+PASS B1x4 body stays hollow (2 wall loops, no infill hatch) - 8 extruding moves
+PASS H1x4 hole band: long walls segmented (no full-length side wall) - 16 segments, longest 5.20mm
+PASS H1x4 above the channel: full walls close the roof (bridge) - longest 31.24mm
+PASS B2x4 top cap still closes solid (studs sit on a sealed top) - 160 cap moves
+
+RESULT: PASS - 6 checks, bricks are open where they must be

@@ -1,0 +1,20 @@
+test_every_actual_bridge_strand_starts_and_ends_on_support (__main__.BridgeSupportTests.test_every_actual_bridge_strand_starts_and_ends_on_support) ... ok
+test_fail_closed_for_overlapping_towers_and_unfittable_rotated_envelope (__main__.BridgeSupportTests.test_fail_closed_for_overlapping_towers_and_unfittable_rotated_envelope) ... ok
+test_first_layer_15mm_s_all_three_brims_at_least_2mm_and_bed_bounds (__main__.BridgeSupportTests.test_first_layer_15mm_s_all_three_brims_at_least_2mm_and_bed_bounds) ... ok
+test_serialized_micro_moves_are_rate_limited_without_geometry_change (__main__.BridgeSupportTests.test_serialized_micro_moves_are_rate_limited_without_geometry_change) ... ok
+test_base_zero_cw_and_nonfirst_reference_are_from_real_status (__main__.FeedbackTests.test_base_zero_cw_and_nonfirst_reference_are_from_real_status) ... ok
+test_mesh_and_pid_reject_busy_and_outside_temperature (__main__.FeedbackTests.test_mesh_and_pid_reject_busy_and_outside_temperature) ... ok
+test_missing_screw_component_reports_no_result_without_motion (__main__.FeedbackTests.test_missing_screw_component_reports_no_result_without_motion) ... ok
+test_next_and_initial_eval_schedule_position_after_measurement (__main__.FeedbackTests.test_next_and_initial_eval_schedule_position_after_measurement) ... ok
+test_no_move_unhomed_busy_or_unreachable (__main__.FeedbackTests.test_no_move_unhomed_busy_or_unreachable) ... ok
+test_nozzle_position_uses_probe_offset_safe_lift_and_preserves_modes (__main__.FeedbackTests.test_nozzle_position_uses_probe_offset_safe_lift_and_preserves_modes) ... ok
+test_pid_saved_fan_explicit_zero_and_separate_start (__main__.FeedbackTests.test_pid_saved_fan_explicit_zero_and_separate_start) ... ok
+test_resonance_tree_is_not_hidden_without_shaper_or_accelerometer (__main__.FeedbackTests.test_resonance_tree_is_not_hidden_without_shaper_or_accelerometer) ... ok
+test_screw_name_cannot_push_clock_or_direction_off_the_lcd (__main__.FeedbackTests.test_screw_name_cannot_push_clock_or_direction_off_the_lcd) ... ok
+test_shared_mesh_temperature_is_exact_even_when_bed_was_hotter (__main__.FeedbackTests.test_shared_mesh_temperature_is_exact_even_when_bed_was_hotter) ... ok
+test_shared_profile_writes_consumed_tool_keys_without_heating (__main__.FeedbackTests.test_shared_profile_writes_consumed_tool_keys_without_heating) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 2.043s
+
+OK

@@ -1,0 +1,23 @@
+{
+  "version": "R2-2026-11-26.41",
+  "zip": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.41.zip",
+  "bytes": 50002128,
+  "entries": 604,
+  "sha256": "10eafccfd9008254982aa7e26deeab1be16d2fcb26d95357f789e68c93c97380",
+  "tracked_manifest_exact": true,
+  "all_entry_bytes_equal_workspace": true,
+  "crc": "PASS",
+  "r199": "12 checks PASS",
+  "build_gates": "config_validator, all tools Python compile, bash syntax PASS",
+  "old_numbered_archives_unchanged": 40,
+  "preview_status": "BLOCKED_INTEGRATION - not an executable print job",
+  "package_receipt_is_external": true,
+  "pdf_count": 28,
+  "flow_tests": 16,
+  "serial_programs_passed": 55,
+  "complete_review_rc": 0,
+  "post_normalization_reruns": [
+    "16 FLOW tests PASS",
+    "2 review bundle tests PASS"
+  ]
+}

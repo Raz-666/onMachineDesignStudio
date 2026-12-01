@@ -3,7 +3,7 @@
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.40`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.41`. Current-release notes supersede historical filename/UI
 examples retained in older chapters; the version changelog lives in README.md.
 
 This is the operating manual for the complete macro system: what the printer can
@@ -4959,3 +4959,11 @@ No live Rebrickable/LDraw or printer acceptance asserted by offline fixtures.
 
 Older Analyse and C39 tasks are not superseded; especially controllable
 calibration prints, common mesh/adhesion and original assembly remain work.
+
+## 26.41 FLOW foundation: offline only
+
+The new geometry planner is not connected to FLOW_TEST, either engine or the
+global queue. Its output is BLOCKED_INTEGRATION; previews contain only comments
+and are not print jobs. The old active calibration paths still lack the pending
+Virtual-SD pause/Z/fan/cancel integration. See `docs-notes/FLOW-PILOT-26.41.md`
+for geometry evidence, durable workspace recovery and exact remaining work.

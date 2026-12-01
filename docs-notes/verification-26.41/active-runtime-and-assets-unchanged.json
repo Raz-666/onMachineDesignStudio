@@ -1,0 +1,134 @@
+{
+  "tools/r2_postproc.py": {
+    "stamp_only": true,
+    "baseline_sha256": "bd718a6ee2758f1cf7f18c2de649103ce667a486424c01b6e0f483668c4379b8",
+    "normalized_current_sha256": "bd718a6ee2758f1cf7f18c2de649103ce667a486424c01b6e0f483668c4379b8"
+  },
+  "tools/r2_postproc_next.py": {
+    "stamp_only": true,
+    "baseline_sha256": "bd718a6ee2758f1cf7f18c2de649103ce667a486424c01b6e0f483668c4379b8",
+    "normalized_current_sha256": "bd718a6ee2758f1cf7f18c2de649103ce667a486424c01b6e0f483668c4379b8"
+  },
+  "unchanged_assets": [
+    {
+      "file": "docs-notes/AUDIO-26.33-preview.wav",
+      "normalized_sha256": "223fa019cee50d705274615f56abad2e3caf506743bc4124f511cebfb48e13fa"
+    },
+    {
+      "file": "docs-notes/AUDIO-26.34-repertoire.wav",
+      "normalized_sha256": "022c2c27bab80dca095414fdcdbea2cc76a11c5381a5c05d3985c84ea4133645"
+    },
+    {
+      "file": "docs-notes/AUDIO-26.35-optional-intro.wav",
+      "normalized_sha256": "61f41ef60780d1f524f6490b455aba0d2838e1bc0bebdcfae3e10700bcea2bc8"
+    },
+    {
+      "file": "docs-notes/audio-26.34/r2_done.wav",
+      "normalized_sha256": "ea82effbd68625c5e0c1d2880bb982c98c6aa5a82cffc55317688f0705ee8748"
+    },
+    {
+      "file": "docs-notes/audio-26.34/r2_happy.wav",
+      "normalized_sha256": "983f8196a89d35445b5794dd511a48dfcef92a490555e8cfe08c25116ae3e4a7"
+    },
+    {
+      "file": "docs-notes/audio-26.34/r2_idle.wav",
+      "normalized_sha256": "e17f87051c20faf0c217440f71543c3eee5469aa8574e589b390026fbac2695c"
+    },
+    {
+      "file": "docs-notes/audio-26.34/r2_pause.wav",
+      "normalized_sha256": "825b2af5b666e2b51edc97b13796956cb3f48d817159df9d03f0f4dd524f0228"
+    },
+    {
+      "file": "docs-notes/audio-26.34/r2_question.wav",
+      "normalized_sha256": "227d817ed6b687f7ba9f21b6f85d47666f0d4425003bdfba7db12384df1af37a"
+    },
+    {
+      "file": "docs-notes/audio-26.34/r2_resume.wav",
+      "normalized_sha256": "aa3a27af71a07e23ff4abf56c54a561c8ec13d05367a06d71e9e425575946ab5"
+    },
+    {
+      "file": "docs-notes/audio-26.34/r2_sad.wav",
+      "normalized_sha256": "ba385ebab4edbd67356c771fd7030eefe277c070e511663297900c3de7a25264"
+    },
+    {
+      "file": "docs-notes/audio-26.34/r2_start.wav",
+      "normalized_sha256": "257d109fcb2b11ad31a0535d69738d7082230a391ef0b54dcf771e5fcd50045d"
+    },
+    {
+      "file": "macros/01_state.cfg",
+      "normalized_sha256": "f57940c0a0a8937ba00073775793da16c45388b6fcf88544651d0f3ddecf6868"
+    },
+    {
+      "file": "macros/02_sounds.cfg",
+      "normalized_sha256": "9dcd768d545e3f0f980dabec7e4e20a9d793c8ad6b87c45487793dff80aab640"
+    },
+    {
+      "file": "macros/04_notify.cfg",
+      "normalized_sha256": "0ab17f066f0a0724acb94301133dd3491e0044bd866b30a44dd9cebc5a6e1832"
+    },
+    {
+      "file": "macros/05_materials.cfg",
+      "normalized_sha256": "fd5ddcfdc472d171628f8ea2aeeb565032b78823ede0235bcc6dc5b8ff97472f"
+    },
+    {
+      "file": "macros/06_temp_controls.cfg",
+      "normalized_sha256": "76bddf7870164335bd192b3a56640d385816ca4516967c1a7e7a0f454da7e7ea"
+    },
+    {
+      "file": "macros/07_start_confirm.cfg",
+      "normalized_sha256": "30ca9001731e77212490f5dd1b879b41ff24edbdff7e42377b0a95eaeedba247"
+    },
+    {
+      "file": "macros/08_print_start_stop.cfg",
+      "normalized_sha256": "a62154ae12ab124489a8b26cc99671594357f24deeae454938f471548ac3eed8"
+    },
+    {
+      "file": "macros/09_pause_filament.cfg",
+      "normalized_sha256": "3be6c58daa00f597447d57bc397fb5b1924ab7385a170441095433151614b146"
+    },
+    {
+      "file": "macros/10_live_tuning.cfg",
+      "normalized_sha256": "76363b9a5a8e3b661bded7568b5d67307cd555e45ee036a094926b3e0661b34f"
+    },
+    {
+      "file": "macros/11_gantry_sync.cfg",
+      "normalized_sha256": "ae181f716c368371751270d76999bb4ec85ef220e5357c5e707a8d2639344f50"
+    },
+    {
+      "file": "macros/12_maintenance.cfg",
+      "normalized_sha256": "da7de10bf9eabbe659076b6454f1b9640399016807ef1182d2156a85ca4c781a"
+    },
+    {
+      "file": "macros/13_system.cfg",
+      "normalized_sha256": "3e46fcfc4b87db1e3dc970fba4e7348bc14b5ad6d0076b051b58999142f0cf7d"
+    },
+    {
+      "file": "macros/14_kamp.cfg",
+      "normalized_sha256": "e5d1617726e7b23d3d6f12e21610245fd14aa339dbf0e40f5ce27a84f5a6d152"
+    },
+    {
+      "file": "macros/15_objects.cfg",
+      "normalized_sha256": "f1698a253f6b3463545054ecc16cf0352e610c46832167e1f906dc2c2f8205b7"
+    },
+    {
+      "file": "macros/16_labels.cfg",
+      "normalized_sha256": "3917f1f27d61c405c2fe3b391767141876c7c07fbbf9ebdf83e303eb1d008f78"
+    },
+    {
+      "file": "macros/17_generator.cfg",
+      "normalized_sha256": "18605db08159d7e483f0c9005bd8d56c2c5f445734af91682205f9802bc0b102"
+    },
+    {
+      "file": "macros/18_colorpic.cfg",
+      "normalized_sha256": "8aa200b7d0ff768f63e270889cd3a1de97da3c446abf43f65e4657fc92acb377"
+    },
+    {
+      "file": "macros/19_bricks.cfg",
+      "normalized_sha256": "2a25bebd58fac5353cf55bfe2cbb912efe7a48998eb17bf729667ee4484ff06c"
+    },
+    {
+      "file": "menus/lcd_menues.cfg",
+      "normalized_sha256": "b46a9a87d99fb00f0915dafa6f4528a084c530af32071c4510202594eca080e2"
+    }
+  ]
+}

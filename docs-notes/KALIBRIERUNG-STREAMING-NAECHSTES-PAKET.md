@@ -1,6 +1,7 @@
 # Nächstes verbindliches Paket: echte Kalibrierungs-Druckjobs
 
-**Plan, noch keine Implementierung.** Nutzerbefunde C39-09..13 haben Vorrang
+**26.41: Geometriegrundlage fuer FLOW implementiert, aktive Druckintegration weiterhin offen.**
+Siehe `FLOW-PILOT-26.41.md`; kein Schritt ist dadurch vollstaendig abgenommen. Nutzerbefunde C39-09..13 haben Vorrang
 vor kosmetischer Arbeit/weiteren Kataloglisten. .39 darf nicht als deren
 Erledigung dargestellt werden. Keine neue Freigaberückfrage für diese
 Offline-Produktarbeit nötig; reale Bewegung erst im eigenen Testfenster.

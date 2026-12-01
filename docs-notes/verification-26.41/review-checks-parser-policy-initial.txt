@@ -1,0 +1,439 @@
+Jinja2 3.1.6
+analyse/klipper-referenz/gcode.py: OK
+backups/r2_postproc_R2-2026-11-13.1_V1.py: OK
+backups/r2_postproc_R2-2026-11-18.2_V3.py: OK
+backups/r2_postproc_R2-2026-11-18.3_V4.py: OK
+backups/r2_postproc_R2-2026-11-19.1_V5.py: OK
+==== engine parity (lines 4+ byte-identical)
+OK: 35648 lines in strict parity
+==== active test_image_pick_next.py
+test_collision_keeps_every_existing_file_and_reports_new_name (__main__.ImagePickTests.test_collision_keeps_every_existing_file_and_reports_new_name) ... ok
+test_copy_failure_keeps_original_and_leaves_no_partial_output (__main__.ImagePickTests.test_copy_failure_keeps_original_and_leaves_no_partial_output) ... ok
+test_directory_and_fifo_sources_are_refused_without_blocking (__main__.ImagePickTests.test_directory_and_fifo_sources_are_refused_without_blocking) ... ok
+test_existing_destination_symlink_not_followed_or_replaced (__main__.ImagePickTests.test_existing_destination_symlink_not_followed_or_replaced) ... ok
+test_existing_root_pick_is_read_only_and_missing_root_fails (__main__.ImagePickTests.test_existing_root_pick_is_read_only_and_missing_root_fails) ... ok
+test_link_failure_keeps_original_and_cleans_staging (__main__.ImagePickTests.test_link_failure_keeps_original_and_cleans_staging) ... ok
+test_new_destination_and_original_preserved (__main__.ImagePickTests.test_new_destination_and_original_preserved) ... ok
+test_no_replace_mutation_is_caught (__main__.ImagePickTests.test_no_replace_mutation_is_caught) ... ok
+test_original_watcher_block_reports_actual_copy_and_error (__main__.ImagePickTests.test_original_watcher_block_reports_actual_copy_and_error) ... [imgpick] 'sub/photo.png' -> photo_1.png
+[imgpick] refused: ValueError('not a safe image path')
+ok
+test_parallel_collision_is_atomic (__main__.ImagePickTests.test_parallel_collision_is_atomic) ... ok
+test_source_changed_mid_copy_is_not_published (__main__.ImagePickTests.test_source_changed_mid_copy_is_not_published) ... ok
+test_symlink_sources_and_nested_symlink_directories_rejected (__main__.ImagePickTests.test_symlink_sources_and_nested_symlink_directories_rejected) ... ok
+test_traversal_invalid_extension_and_command_injection_rejected (__main__.ImagePickTests.test_traversal_invalid_extension_and_command_injection_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.602s
+
+OK
+==== active test_queue_next.py
+test_all_clear_paths_use_shared_pending_helper (__main__.QueueTests.test_all_clear_paths_use_shared_pending_helper) ... ok
+test_cancel_skip_and_stop_drop_correct_keys_and_no_job_runs (__main__.QueueTests.test_cancel_skip_and_stop_drop_correct_keys_and_no_job_runs) ... ok
+test_drop_pending_preserves_running_key_and_container_identity (__main__.QueueTests.test_drop_pending_preserves_running_key_and_container_identity) ... ok
+test_old_dequeue_order_mutation_is_caught (__main__.QueueTests.test_old_dequeue_order_mutation_is_caught) ... ok
+test_zombie_key_remains_until_worker_thread_is_gone (__main__.QueueTests.test_zombie_key_remains_until_worker_thread_is_gone) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 3.368s
+
+OK
+==== active test_process_guards.py
+test_reference_backup_demonstrates_old_bug (__main__.SkipTests.test_reference_backup_demonstrates_old_bug) ... ok
+test_skip_unchanged_even_with_retract_rewrite (__main__.SkipTests.test_skip_unchanged_even_with_retract_rewrite) ... ok
+test_untagged_opt_in_retract_fix_is_preserved (__main__.SkipTests.test_untagged_opt_in_retract_fix_is_preserved) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.025s
+
+OK
+==== active test_zscan_modes.py
+test_absolute_e_only_and_g92_update_state (__main__.ZScanTests.test_absolute_e_only_and_g92_update_state) ... ok
+test_klipper_g91_m82_e_mode_is_relative_and_tracks_return_to_g90 (__main__.ZScanTests.test_klipper_g91_m82_e_mode_is_relative_and_tracks_return_to_g90) ... ok
+test_m82_and_m83_hop_e_zero_and_retract_have_no_false_marker (__main__.ZScanTests.test_m82_and_m83_hop_e_zero_and_retract_have_no_false_marker) ... ok
+test_mark_is_before_real_positive_extrusion_in_process (__main__.ZScanTests.test_mark_is_before_real_positive_extrusion_in_process) ... ok
+test_old_backup_proves_false_e_zero_marker (__main__.ZScanTests.test_old_backup_proves_false_e_zero_marker) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.015s
+
+OK
+==== active test_stl_extrusion_state.py
+test_filtered_absolute_and_relative_e_widths_match (__main__.STLExtrusionTests.test_filtered_absolute_and_relative_e_widths_match) ... ok
+test_g92_after_filtered_segment_resets_absolute_e (__main__.STLExtrusionTests.test_g92_after_filtered_segment_resets_absolute_e) ... ok
+test_reference_backup_demonstrates_absolute_e_bug (__main__.STLExtrusionTests.test_reference_backup_demonstrates_absolute_e_bug) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.015s
+
+OK
+==== active test_object_bbox_modes.py
+test_absolute_and_relative_e_exclude_xy_wipe (__main__.BBoxTests.test_absolute_and_relative_e_exclude_xy_wipe) ... [eod226] M82.gcode: 1 object define(s) upgraded with approximate XY bounding-box polygons (not verified object outlines)
+[eod226] M83.gcode: 1 object define(s) upgraded with approximate XY bounding-box polygons (not verified object outlines)
+ok
+test_g92_e_and_relative_xy_mode (__main__.BBoxTests.test_g92_e_and_relative_xy_mode) ... [eod226] x.gcode: 1 object define(s) upgraded with approximate XY bounding-box polygons (not verified object outlines)
+ok
+test_reference_backup_includes_absolute_retraction_wipe (__main__.BBoxTests.test_reference_backup_includes_absolute_retraction_wipe) ... [eod226] old.gcode: 1 object define(s) upgraded with a measured POLYGON (KAMP-safe)
+ok
+test_unknown_xy_origin_or_arc_fails_closed (__main__.BBoxTests.test_unknown_xy_origin_or_arc_fails_closed) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.011s
+
+OK
+==== active test_postproc_c1_c5_and_jobs.py
+......[tagmismatch] lying_tags.gcode: 6 tag/geometry conflict(s) (G1_FLOATING_ADHESION,G2_IRONING_HIGH_FLOW,G3_IRONING_UNSUPPORTED,G4_STACKED_EXPLICIT_TOP,G5_UNANCHORED_BRIDGE,G6_OPEN_HATCH_AS_OUTER_WALL) - foreign tags discarded, 51 feature block(s) re-derived from geometry
+..
+----------------------------------------------------------------------
+Ran 8 tests in 0.730s
+
+OK
+==== next test_image_pick_next.py
+test_collision_keeps_every_existing_file_and_reports_new_name (__main__.ImagePickTests.test_collision_keeps_every_existing_file_and_reports_new_name) ... ok
+test_copy_failure_keeps_original_and_leaves_no_partial_output (__main__.ImagePickTests.test_copy_failure_keeps_original_and_leaves_no_partial_output) ... ok
+test_directory_and_fifo_sources_are_refused_without_blocking (__main__.ImagePickTests.test_directory_and_fifo_sources_are_refused_without_blocking) ... ok
+test_existing_destination_symlink_not_followed_or_replaced (__main__.ImagePickTests.test_existing_destination_symlink_not_followed_or_replaced) ... ok
+test_existing_root_pick_is_read_only_and_missing_root_fails (__main__.ImagePickTests.test_existing_root_pick_is_read_only_and_missing_root_fails) ... ok
+test_link_failure_keeps_original_and_cleans_staging (__main__.ImagePickTests.test_link_failure_keeps_original_and_cleans_staging) ... ok
+test_new_destination_and_original_preserved (__main__.ImagePickTests.test_new_destination_and_original_preserved) ... ok
+test_no_replace_mutation_is_caught (__main__.ImagePickTests.test_no_replace_mutation_is_caught) ... ok
+test_original_watcher_block_reports_actual_copy_and_error (__main__.ImagePickTests.test_original_watcher_block_reports_actual_copy_and_error) ... [imgpick] 'sub/photo.png' -> photo_1.png
+[imgpick] refused: ValueError('not a safe image path')
+ok
+test_parallel_collision_is_atomic (__main__.ImagePickTests.test_parallel_collision_is_atomic) ... ok
+test_source_changed_mid_copy_is_not_published (__main__.ImagePickTests.test_source_changed_mid_copy_is_not_published) ... ok
+test_symlink_sources_and_nested_symlink_directories_rejected (__main__.ImagePickTests.test_symlink_sources_and_nested_symlink_directories_rejected) ... ok
+test_traversal_invalid_extension_and_command_injection_rejected (__main__.ImagePickTests.test_traversal_invalid_extension_and_command_injection_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.592s
+
+OK
+==== next test_queue_next.py
+test_all_clear_paths_use_shared_pending_helper (__main__.QueueTests.test_all_clear_paths_use_shared_pending_helper) ... ok
+test_cancel_skip_and_stop_drop_correct_keys_and_no_job_runs (__main__.QueueTests.test_cancel_skip_and_stop_drop_correct_keys_and_no_job_runs) ... ok
+test_drop_pending_preserves_running_key_and_container_identity (__main__.QueueTests.test_drop_pending_preserves_running_key_and_container_identity) ... ok
+test_old_dequeue_order_mutation_is_caught (__main__.QueueTests.test_old_dequeue_order_mutation_is_caught) ... ok
+test_zombie_key_remains_until_worker_thread_is_gone (__main__.QueueTests.test_zombie_key_remains_until_worker_thread_is_gone) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 3.317s
+
+OK
+==== next test_process_guards.py
+test_reference_backup_demonstrates_old_bug (__main__.SkipTests.test_reference_backup_demonstrates_old_bug) ... ok
+test_skip_unchanged_even_with_retract_rewrite (__main__.SkipTests.test_skip_unchanged_even_with_retract_rewrite) ... ok
+test_untagged_opt_in_retract_fix_is_preserved (__main__.SkipTests.test_untagged_opt_in_retract_fix_is_preserved) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.016s
+
+OK
+==== next test_zscan_modes.py
+test_absolute_e_only_and_g92_update_state (__main__.ZScanTests.test_absolute_e_only_and_g92_update_state) ... ok
+test_klipper_g91_m82_e_mode_is_relative_and_tracks_return_to_g90 (__main__.ZScanTests.test_klipper_g91_m82_e_mode_is_relative_and_tracks_return_to_g90) ... ok
+test_m82_and_m83_hop_e_zero_and_retract_have_no_false_marker (__main__.ZScanTests.test_m82_and_m83_hop_e_zero_and_retract_have_no_false_marker) ... ok
+test_mark_is_before_real_positive_extrusion_in_process (__main__.ZScanTests.test_mark_is_before_real_positive_extrusion_in_process) ... ok
+test_old_backup_proves_false_e_zero_marker (__main__.ZScanTests.test_old_backup_proves_false_e_zero_marker) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.015s
+
+OK
+==== next test_stl_extrusion_state.py
+test_filtered_absolute_and_relative_e_widths_match (__main__.STLExtrusionTests.test_filtered_absolute_and_relative_e_widths_match) ... ok
+test_g92_after_filtered_segment_resets_absolute_e (__main__.STLExtrusionTests.test_g92_after_filtered_segment_resets_absolute_e) ... ok
+test_reference_backup_demonstrates_absolute_e_bug (__main__.STLExtrusionTests.test_reference_backup_demonstrates_absolute_e_bug) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.015s
+
+OK
+==== next test_object_bbox_modes.py
+test_absolute_and_relative_e_exclude_xy_wipe (__main__.BBoxTests.test_absolute_and_relative_e_exclude_xy_wipe) ... [eod226] M82.gcode: 1 object define(s) upgraded with approximate XY bounding-box polygons (not verified object outlines)
+[eod226] M83.gcode: 1 object define(s) upgraded with approximate XY bounding-box polygons (not verified object outlines)
+ok
+test_g92_e_and_relative_xy_mode (__main__.BBoxTests.test_g92_e_and_relative_xy_mode) ... [eod226] x.gcode: 1 object define(s) upgraded with approximate XY bounding-box polygons (not verified object outlines)
+ok
+test_reference_backup_includes_absolute_retraction_wipe (__main__.BBoxTests.test_reference_backup_includes_absolute_retraction_wipe) ... [eod226] old.gcode: 1 object define(s) upgraded with a measured POLYGON (KAMP-safe)
+ok
+test_unknown_xy_origin_or_arc_fails_closed (__main__.BBoxTests.test_unknown_xy_origin_or_arc_fails_closed) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.011s
+
+OK
+==== next test_postproc_c1_c5_and_jobs.py
+......[tagmismatch] lying_tags.gcode: 6 tag/geometry conflict(s) (G1_FLOATING_ADHESION,G2_IRONING_HIGH_FLOW,G3_IRONING_UNSUPPORTED,G4_STACKED_EXPLICIT_TOP,G5_UNANCHORED_BRIDGE,G6_OPEN_HATCH_AS_OUTER_WALL) - foreign tags discarded, 51 feature block(s) re-derived from geometry
+..
+----------------------------------------------------------------------
+Ran 8 tests in 0.697s
+
+OK
+==== test_r2_shadow.py
+test_absolute_e_unknown_initial_then_known (__main__.ShadowTests.test_absolute_e_unknown_initial_then_known) ... ok
+test_arcs_unknown_then_explicit_modes_recover (__main__.ShadowTests.test_arcs_unknown_then_explicit_modes_recover) ... ok
+test_cli_reads_input_without_modifying_and_jsonl_roundtrips (__main__.ShadowTests.test_cli_reads_input_without_modifying_and_jsonl_roundtrips) ... ok
+test_compact_arguments_comments_and_raw_are_preserved (__main__.ShadowTests.test_compact_arguments_comments_and_raw_are_preserved) ... ok
+test_core_command_cannot_be_reclassified_as_passive (__main__.ShadowTests.test_core_command_cannot_be_reclassified_as_passive) ... ok
+test_default_modes_are_unknown_until_explicitly_set (__main__.ShadowTests.test_default_modes_are_unknown_until_explicitly_set) ... ok
+test_fixpoint_mutation_of_relative_state_is_detected (__main__.ShadowTests.test_fixpoint_mutation_of_relative_state_is_detected) ... ok
+test_g20_klipper_rejected_generic_explicit (__main__.ShadowTests.test_g20_klipper_rejected_generic_explicit) ... ok
+test_g92_is_coordinate_reset_not_motion (__main__.ShadowTests.test_g92_is_coordinate_reset_not_motion) ... ok
+test_homing_axis_selectors_and_marlin_w_flag (__main__.ShadowTests.test_homing_axis_selectors_and_marlin_w_flag) ... ok
+test_homing_preserves_modal_state (__main__.ShadowTests.test_homing_preserves_modal_state) ... ok
+test_inch_and_mm_conversions (__main__.ShadowTests.test_inch_and_mm_conversions) ... ok
+test_klipper_g91_forces_e_relative_even_after_m82 (__main__.ShadowTests.test_klipper_g91_forces_e_relative_even_after_m82) ... ok
+test_m82_g92_and_known_previous_e (__main__.ShadowTests.test_m82_g92_and_known_previous_e) ... ok
+test_numeric_overflow_invalidates_instead_of_inf (__main__.ShadowTests.test_numeric_overflow_invalidates_instead_of_inf) ... ok
+test_passive_event_does_not_change_mode_or_position (__main__.ShadowTests.test_passive_event_does_not_change_mode_or_position) ... ok
+test_passive_macro_requires_explicit_assumption_and_is_labelled (__main__.ShadowTests.test_passive_macro_requires_explicit_assumption_and_is_labelled) ... ok
+test_relative_unknown_position_is_not_invented (__main__.ShadowTests.test_relative_unknown_position_is_not_invented) ... ok
+test_relative_xyz_accumulates_and_e_relative (__main__.ShadowTests.test_relative_xyz_accumulates_and_e_relative) ... ok
+test_syntax_duplicates_nonfinite_and_invalid_feed_invalidate (__main__.ShadowTests.test_syntax_duplicates_nonfinite_and_invalid_feed_invalidate) ... ok
+test_unknown_macro_tool_and_homing_invalidate (__main__.ShadowTests.test_unknown_macro_tool_and_homing_invalidate) ... ok
+
+----------------------------------------------------------------------
+Ran 21 tests in 0.039s
+
+OK
+==== test_r2_analysis.py
+.............
+----------------------------------------------------------------------
+Ran 13 tests in 0.015s
+
+OK
+==== test_r2_offline.py
+test_assumptions_are_explicit_and_report_only (__main__.OfflineTests.test_assumptions_are_explicit_and_report_only) ... ok
+test_cli_error_and_valid_json (__main__.OfflineTests.test_cli_error_and_valid_json) ... ok
+test_collision_symlink_and_fifo_fail_without_modification (__main__.OfflineTests.test_collision_symlink_and_fifo_fail_without_modification) ... ok
+test_derive_runs_real_engine_on_copy_only (__main__.OfflineTests.test_derive_runs_real_engine_on_copy_only) ... ok
+test_destination_symlink_and_source_as_output_never_clobbered (__main__.OfflineTests.test_destination_symlink_and_source_as_output_never_clobbered) ... ok
+test_destructive_link_mutation_is_detected (__main__.OfflineTests.test_destructive_link_mutation_is_detected) ... ok
+test_parallel_publication_has_one_winner (__main__.OfflineTests.test_parallel_publication_has_one_winner) ... ok
+test_processor_failure_timeout_and_unsupported_link (__main__.OfflineTests.test_processor_failure_timeout_and_unsupported_link) ... ok
+test_report_preserves_original_and_finds_evidence (__main__.OfflineTests.test_report_preserves_original_and_finds_evidence) ... ok
+test_size_empty_and_overlong_line_fail_closed (__main__.OfflineTests.test_size_empty_and_overlong_line_fail_closed) ... ok
+test_source_change_before_publish_fails_closed (__main__.OfflineTests.test_source_change_before_publish_fails_closed) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.363s
+
+OK
+==== test_r2_sidecar.py
+.........
+----------------------------------------------------------------------
+Ran 9 tests in 0.039s
+
+OK
+==== test_gcode_re.py
+gcode_re: /tmp/gcode-re-o2899alk/out.json exists; pass --force to overwrite (input is never overwritten)
+gcode_re: output must end in .json
+PASS test_g28_invalidates_then_modes_restore
+PASS test_hatch_statistics
+PASS test_moves_only_with_flag_and_capped
+PASS test_nested_loops_containment_depth
+PASS test_no_evidence_stays_unknown
+PASS test_sidecar_atomic_and_no_overwrite
+PASS test_sidecar_suffix_enforced
+PASS test_source_hash_and_readability
+PASS test_square_loop_detected_and_scored
+PASS test_unknown_command_invalidates_but_does_not_crash
+10/10 gcode_re tests passed
+==== test_shadow_analysis_audit_v2.py
+...r2-offline: passive assumptions and analysis options are report/audit-only
+..
+----------------------------------------------------------------------
+Ran 5 tests in 0.012s
+
+OK
+{"analysis": {"assumed_passive_commands": [], "evidence": {"groups": [{"bounds_xy_mm": [10.0, 10.0, 30.0, 10.0], "closed_xy_area_sum_mm2": 0.0, "closed_xy_paths": 0, "declared_role": "IRONING", "extruding_xy_length_mm": 20.0, "extruding_xy_segments": 1, "known_xy_segments": 1, "layer_boundary_id": 1, "moves": 2, "object_id": null, "paths": 1, "positive_e_mm": 0.1, "role_alternatives": [], "role_basis": "existing R2 alias map; unverified tag", "role_source": {"kind": "comment", "line": 6, "text": "Ironing"}}, {"bounds_xy_mm": [80.0, 80.0, 95.0, 82.0], "closed_xy_area_sum_mm2": 0.0, "closed_xy_paths": 0, "declared_role": "BRIDGE", "extruding_xy_length_mm": 30.0, "extruding_xy_segments": 2, "known_xy_segments": 4, "layer_boundary_id": 2, "moves": 4, "object_id": null, "paths": 2, "positive_e_mm": 1.6, "role_alternatives": [], "role_basis": "existing R2 alias map; unverified tag", "role_source": {"kind": "comment", "line": 11, "text": "Bridge"}}], "kinematics": {"arc_extruding_length_mm": 0.0, "arc_extruding_moves": 0, "arc_travel_moves": 0, "deretract_moves": 0, "extruding_length_mm": 50.0, "filament_diameter_mm": 1.75, "filament_diameter_source": "default_1.75mm", "firmware_deretracts": 0, "firmware_retracts": 0, "linear_extruding_moves": 3, "linear_travel_moves": 2, "motors_off_events": 0, "negative_e_mm": 0.0, "positive_e_mm": 1.7, "print_speed_max_mm_s": 20.0, "print_speed_min_mm_s": 20.0, "retract_moves": 0, "travel_length_mm": 101.156, "travel_speed_max_mm_s": 100.0, "volumetric_flow_max_mm3_s": 2.5656, "z_only_moves": 0}, "layer_evidence": {"boundary_count": 2, "boundary_sources": {"comment": 2}, "marker_count": 0, "note": "event boundaries, not proven physical layers; see units_and_layers for positive-extrusion layer evidence"}, "limitations": ["object IDs represent explicit names in this file, not proven geometry", "roles are unverified comments or R2 markers, not ground truth", "pattern metadata is independent of role and is not geometric pattern recognition", "geometry is logical G-code space; unknown commands invalidate shadow state", "closed-path area, grid support and flow rates are estimates, not physical certification"], "object_footprints": [{"bounds_xy_mm": [10.0, 10.0, 95.0, 82.0], "extruding_length_mm": 50.0, "object_id": null, "object_name": null, "positive_e_mm": 1.7, "unit_ids": [0], "z_max_mm": 0.4, "z_min_mm": 0.2}], "objects": [], "pattern_metadata": {}, "schema": "r2-evidence/1", "sequence_and_tag_audit": {"empty_tag_blocks": 2, "geometry_conflicts": [{"code": "G5_UNANCHORED_BRIDGE", "declared_role": "BRIDGE", "detail": "bridge has zero lower-layer support or anchored endpoints", "line": 11, "raw_tag": "Bridge", "unit_id": 0, "unit_layer": 2}], "geometry_conflicts_by_code": {"G5_UNANCHORED_BRIDGE": 1}, "note": "non-destructive consistency checks between explicit tags and observed trajectories", "sequence_violations": ["S1 ironing on layer 1", "S2 ironing without a top before it"], "tagged_blocks": 2}, "support_3d": {"cell_mm": 1.5, "note": "1-cell dilated vertical grid continuity across positive-extrusion shadow moves", "supported_ratio": 0.0, "supported_upper_cells": 0, "upper_layer_cells": 22}, "topology_2d": {"ccw_closed_loops": 0, "cw_closed_loops": 0, "nested_closed_loops": 0, "note": "bounding-box loop nesting and open-stroke parallelism over known shadow segments", "outer_closed_loops": 0, "parallel_open_hatch_blocks": 0}, "units_and_layers": {"continuous_z_extrude_moves": 0, "nonplanar_extrude_moves": 0, "physical_extrusion_layers": 2, "planar_extrude_moves": 3, "sequential_by_object": false, "unit_count": 1, "units": [{"extruding_length_mm": 50.0, "layer_count": 2, "object_ids": [], "unit_id": 0, "z_max_mm": 0.4, "z_min_mm": 0.2}], "vase_mode_likely": false, "z_hop_count": 0}, "warning_count": 0, "warnings": []}, "feature_comment_counts": {"Bridge": 1, "Ironing": 1}, "layer_comment_count": 2, "layer_mark_count": 0, "limits": ["comments are evidence, not verified feature classifications", "unknown commands invalidate tracked modal and coordinate state", "coordinates are logical, not machine positions", "opt-in trace capabilities are listed in trace_options; no print safety certified"], "moves_meta": {"cap": null, "records": 0, "requested": false, "truncated": false}, "moves_with_known_xyz_end": 6, "object_command_counts": {}, "record_counts": {"comment": 6, "mode": 3, "move": 6}, "trace_options": {"assume_klipper_defaults": true, "assumed_passive": [], "dialect": "klipper", "enable_arcs": true, "firmware_retract": true, "klipper_passive": true, "verified_r2_passive": true}, "unknown_examples": [], "unknown_reasons": {}}, "audit_summary": {"evidence_warning_count": 0, "sequence_violation_count": 2, "status": "findings_present", "tag_geometry_conflict_count": 2, "unknown_command_count": 0}, "mode": "audit", "safety": "experimental offline result; no printer safety certification", "schema": "r2-offline/1", "source": {"bytes": 218, "sha256": "77c8b05bfbad404541d8ba00f8be6c26c7c585d034bad5a9cf31d12508ee7633"}, "tag_geometry_audit": {"by_code": {"G3_IRONING_UNSUPPORTED": 1, "G5_UNANCHORED_BRIDGE": 1}, "conflicts": [{"canonical": "IRONING", "code": "G3_IRONING_UNSUPPORTED", "detail": "ironing overlaps only 0% of same-layer solid support cells (top/infill/wall/gap)", "line": 6, "raw_tag": "Ironing", "unit": 0, "unit_layer": 1}, {"canonical": "BRIDGE", "code": "G5_UNANCHORED_BRIDGE", "detail": "bridge has zero lower-layer support or anchored endpoints", "line": 11, "raw_tag": "Bridge", "unit": 0, "unit_layer": 2}], "empty_tag_blocks": 1, "layers": 2, "tagged_blocks": 2, "units": 1}}
+==== test_r2_machine.py
+.{"analysis": {"assumed_passive_commands": [], "evidence": {"groups": [{"bounds_xy_mm": [90.0, 30.0, 110.0, 70.0], "closed_xy_area_sum_mm2": 0.0, "closed_xy_paths": 0, "declared_role": "UNKNOWN", "extruding_xy_length_mm": 62.83185307179586, "extruding_xy_segments": 1, "known_xy_segments": 2, "layer_boundary_id": null, "moves": 3, "object_id": "obj-37a680133bd09342f934", "paths": 1, "positive_e_mm": 2.5, "role_alternatives": [], "role_basis": "no tag", "role_source": null}], "kinematics": {"arc_extruding_length_mm": 62.8319, "arc_extruding_moves": 1, "arc_travel_moves": 0, "deretract_moves": 0, "extruding_length_mm": 62.8319, "filament_diameter_mm": 2.85, "filament_diameter_source": "header_comment", "firmware_deretracts": 0, "firmware_retracts": 1, "linear_extruding_moves": 0, "linear_travel_moves": 1, "motors_off_events": 0, "negative_e_mm": 0.0, "positive_e_mm": 2.5, "print_speed_max_mm_s": 30.0, "print_speed_min_mm_s": 30.0, "retract_moves": 0, "travel_length_mm": 10.0, "travel_speed_max_mm_s": 150.0, "volumetric_flow_max_mm3_s": 7.6148, "z_only_moves": 0}, "layer_evidence": {"boundary_count": 0, "boundary_sources": {}, "marker_count": 0, "note": "event boundaries, not proven physical layers; see units_and_layers for positive-extrusion layer evidence"}, "limitations": ["object IDs represent explicit names in this file, not proven geometry", "roles are unverified comments or R2 markers, not ground truth", "pattern metadata is independent of role and is not geometric pattern recognition", "geometry is logical G-code space; unknown commands invalidate shadow state", "closed-path area, grid support and flow rates are estimates, not physical certification"], "object_footprints": [{"bounds_xy_mm": [90.0, 30.0, 110.0, 70.0], "extruding_length_mm": 62.832, "object_id": "obj-37a680133bd09342f934", "object_name": "part", "positive_e_mm": 2.5, "unit_ids": [0], "z_max_mm": 0.2, "z_min_mm": 0.2}], "objects": [{"defines": 1, "ends": 1, "evidence_lines": [2, 7, 12], "id": "obj-37a680133bd09342f934", "name": "part", "starts": 1}], "pattern_metadata": {}, "schema": "r2-evidence/1", "sequence_and_tag_audit": {"empty_tag_blocks": 0, "geometry_conflicts": [], "geometry_conflicts_by_code": {}, "note": "non-destructive consistency checks between explicit tags and observed trajectories", "sequence_violations": [], "tagged_blocks": 0}, "support_3d": {"cell_mm": 1.5, "note": "1-cell dilated vertical grid continuity across positive-extrusion shadow moves", "supported_ratio": null, "supported_upper_cells": 0, "upper_layer_cells": 0}, "topology_2d": {"ccw_closed_loops": 0, "cw_closed_loops": 0, "nested_closed_loops": 0, "note": "bounding-box loop nesting and open-stroke parallelism over known shadow segments", "outer_closed_loops": 0, "parallel_open_hatch_blocks": 0}, "units_and_layers": {"continuous_z_extrude_moves": 0, "nonplanar_extrude_moves": 0, "physical_extrusion_layers": 1, "planar_extrude_moves": 1, "sequential_by_object": false, "unit_count": 1, "units": [{"extruding_length_mm": 62.832, "layer_count": 1, "object_ids": ["obj-37a680133bd09342f934"], "unit_id": 0, "z_max_mm": 0.2, "z_min_mm": 0.2}], "vase_mode_likely": false, "z_hop_count": 0}, "warning_count": 0, "warnings": []}, "feature_comment_counts": {}, "layer_comment_count": 0, "layer_mark_count": 0, "limits": ["comments are evidence, not verified feature classifications", "unknown commands invalidate tracked modal and coordinate state", "coordinates are logical, not machine positions", "opt-in trace capabilities are listed in trace_options; no print safety certified"], "moves_meta": {"cap": null, "records": 0, "requested": false, "truncated": false}, "moves_with_known_xyz_end": 3, "object_command_counts": {"EXCLUDE_OBJECT_DEFINE": 1, "EXCLUDE_OBJECT_END": 1, "EXCLUDE_OBJECT_START": 1}, "record_counts": {"arc": 1, "comment": 1, "firmware_retract": 1, "klipper_passive": 3, "mode": 4, "move": 2}, "trace_options": {"assume_klipper_defaults": true, "assumed_passive": [], "dialect": "klipper", "enable_arcs": true, "firmware_retract": true, "klipper_passive": true, "verified_r2_passive": true}, "unknown_examples": [], "unknown_reasons": {}}, "audit_summary": {"evidence_warning_count": 0, "machine_violation_count": 5, "sequence_violation_count": 0, "status": "findings_present", "tag_geometry_conflict_count": 0, "unknown_command_count": 0}, "machine_check": {"advisories": [{"code": "SPEED_EXCEEDS_MAX_VELOCITY", "detail": "travel_speed_max_mm_s=150.0 mm/s exceeds [printer] max_velocity=100.0 mm/s (Klipper clamps at runtime)", "field": "travel_speed_max_mm_s"}], "note": "logical G-code vs static config check; start macros, G92 offsets and hardware state not proven", "ok": false, "profile_valid": true, "schema": "r2-machine-check/1", "violations": [{"code": "OUT_OF_BOUNDS_X", "detail": "part extrusion X [90.000, 110.000] exceeds machine [0.000, 100.000] mm", "object": "part"}, {"code": "MISSING_GCODE_ARCS", "detail": "G-code contains 1 G2/G3 arc move(s) but [gcode_arcs] is not configured", "object": null}, {"code": "MISSING_FIRMWARE_RETRACTION", "detail": "G-code uses G10/G11 (1 call(s)) but [firmware_retraction] is not configured", "object": null}, {"code": "MISSING_EXCLUDE_OBJECT", "detail": "G-code uses EXCLUDE_OBJECT_* commands but [exclude_object] is not configured", "object": null}, {"code": "FILAMENT_DIAMETER_MISMATCH", "detail": "G-code filament_diameter (2.85 mm) differs from [extruder] filament_diameter (1.75 mm)", "object": null}]}, "mode": "audit", "safety": "experimental offline result; no printer safety certification", "schema": "r2-offline/1", "source": {"bytes": 207, "sha256": "8576aed91dad47abd0500519284bad009f541a7aa7275772670bd007023e91bc"}, "tag_geometry_audit": {"by_code": {}, "conflicts": [], "empty_tag_blocks": 0, "layers": 0, "tagged_blocks": 0, "units": 0}}
+...
+----------------------------------------------------------------------
+Ran 4 tests in 0.047s
+
+OK
+{
+  "axes": {
+    "x": {
+      "homing_speed_mm_s": null,
+      "position_endstop_mm": null,
+      "position_max_mm": 100.0,
+      "position_min_explicit": true,
+      "position_min_mm": 0.0
+    },
+    "y": {
+      "homing_speed_mm_s": null,
+      "position_endstop_mm": null,
+      "position_max_mm": 100.0,
+      "position_min_explicit": true,
+      "position_min_mm": 0.0
+    },
+    "z": {
+      "dual_z": false,
+      "homing_speed_mm_s": null,
+      "position_endstop_mm": null,
+      "position_max_mm": 50.0,
+      "position_min_explicit": true,
+      "position_min_mm": 0.0
+    }
+  },
+  "bed_mesh": null,
+  "build_volume_mm": {
+    "x": [
+      0.0,
+      100.0
+    ],
+    "y": [
+      0.0,
+      100.0
+    ],
+    "z": [
+      0.0,
+      50.0
+    ]
+  },
+  "capabilities": {
+    "arc_resolution_mm": null,
+    "display": false,
+    "exclude_object": false,
+    "firmware_retraction": false,
+    "gcode_arcs": false,
+    "input_shaper": false,
+    "pause_resume": false,
+    "quad_gantry_level": false,
+    "respond": false,
+    "retract_length_mm": null,
+    "retract_speed_mm_s": null,
+    "save_variables": false,
+    "screws_tilt_adjust": false,
+    "virtual_sdcard": false,
+    "z_tilt": false
+  },
+  "diagnostics": [],
+  "extruder": {
+    "filament_diameter_mm": 1.75,
+    "max_extrude_cross_section_mm2": null,
+    "max_extrude_only_distance_mm": null,
+    "max_temp_c": null,
+    "min_extrude_temp_c": null,
+    "min_temp_c": null,
+    "nozzle_diameter_mm": 0.4,
+    "pressure_advance": null
+  },
+  "files": [
+    {
+      "bytes": 259,
+      "path": "printer.cfg",
+      "sha256": "8bb90d76a7bc299f6eb1b3ee1725ce376c4f40441a4fcdae6f59f26b1c98b26f"
+    }
+  ],
+  "heater_bed": null,
+  "kinematics": {
+    "kinematics": "cartesian",
+    "max_accel_mm_s2": 2000.0,
+    "max_velocity_mm_s": 100.0,
+    "max_z_accel_mm_s2": null,
+    "max_z_velocity_mm_s": null,
+    "square_corner_velocity_mm_s": null
+  },
+  "macros": {
+    "delayed_gcode_count": 0,
+    "delayed_gcodes": [],
+    "gcode_macro_count": 0,
+    "gcode_macros": []
+  },
+  "note": "read-only static config profile; live runtime overrides and hardware state not queried",
+  "probe": null,
+  "r2_studio_prerequisites": {
+    "missing": [
+      "save_variables",
+      "virtual_sdcard",
+      "pause_resume",
+      "respond",
+      "exclude_object",
+      "firmware_retraction"
+    ],
+    "ok": false
+  },
+  "save_config_overrides": [],
+  "schema": "r2-machine-profile/1",
+  "section_count": 5,
+  "valid": true
+}
+==== test_cake_layers_h2.py
+test_counter_mutations_catch_sloped_z_and_missing_layer_marks (__main__.CakeLayerPreservationTests.test_counter_mutations_catch_sloped_z_and_missing_layer_marks)
+Prove the H2 tests fail if sloped Z or per-half layer rebuild breaks. ... ok
+test_horizontal_cut_rebuilds_exact_layers_headers_and_types (__main__.CakeLayerPreservationTests.test_horizontal_cut_rebuilds_exact_layers_headers_and_types) ... [meta] .r2pending-ikounnk2.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-x0f08boo.r2tmp: thumbnail + time + filament added
+ok
+test_m82_retracts_and_g91_g92_helical_arcs_conserve_extrusion (__main__.CakeLayerPreservationTests.test_m82_retracts_and_g91_g92_helical_arcs_conserve_extrusion) ... ok
+test_sequential_objects_and_legacy_broken_cut_guard (__main__.CakeLayerPreservationTests.test_sequential_objects_and_legacy_broken_cut_guard) ... ok
+test_sloped_segment_splits_using_z_prev_not_z_end (__main__.CakeLayerPreservationTests.test_sloped_segment_splits_using_z_prev_not_z_end) ... ok
+test_spiral_vase_tilted_cut_supports_make_range_and_exact_z_split (__main__.CakeLayerPreservationTests.test_spiral_vase_tilted_cut_supports_make_range_and_exact_z_split) ... [meta] .r2pending-f1hubtge.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-_h9wty67.r2tmp: thumbnail + time + filament added
+ok
+test_tilted_reorient_has_monotonic_layers_and_ranges_cleanly (__main__.CakeLayerPreservationTests.test_tilted_reorient_has_monotonic_layers_and_ranges_cleanly) ... [meta] .r2pending-7ea6jftp.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-vk50rag3.r2tmp: thumbnail + time + filament added
+ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.191s
+
+OK
+==== test_calibration_and_pause_guards.py
+test_calibration_pdf_source_matches_macro_contracts (__main__.CalibrationGuardTests.test_calibration_pdf_source_matches_macro_contracts) ... ok
+test_extruder_cal_blocks_printing_cold_and_invalid_measured (__main__.CalibrationGuardTests.test_extruder_cal_blocks_printing_cold_and_invalid_measured) ... ok
+test_extruder_cal_mutation_allows_negative_distance (__main__.CalibrationGuardTests.test_extruder_cal_mutation_allows_negative_distance) ... ok
+test_layer_pause_clears_both_flags_when_coincident (__main__.CalibrationGuardTests.test_layer_pause_clears_both_flags_when_coincident) ... ok
+test_retract_tower_does_not_persist_invalid_inputs (__main__.CalibrationGuardTests.test_retract_tower_does_not_persist_invalid_inputs) ... ok
+test_g28_restores_entry_mode_not_stale_saved_mode (__main__.G28AndProbeGuardTests.test_g28_restores_entry_mode_not_stale_saved_mode) ... ok
+test_homing_guard_unlocks_without_removed_led_layer (__main__.G28AndProbeGuardTests.test_homing_guard_unlocks_without_removed_led_layer) ... ok
+test_old_g28_saved_mode_read_mutation_is_caught (__main__.G28AndProbeGuardTests.test_old_g28_saved_mode_read_mutation_is_caught) ... ok
+test_z_tilt_probes_without_led_traffic (__main__.G28AndProbeGuardTests.test_z_tilt_probes_without_led_traffic) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.483s
+
+OK
+==== test_override_flow_regressions.py
+test_all_scalar_branches_set_value_and_flag_through_real_parser (__main__.ParserDispatchTests.test_all_scalar_branches_set_value_and_flag_through_real_parser) ... ok
+test_flow_result_to_override_dispatch (__main__.ParserDispatchTests.test_flow_result_to_override_dispatch) ... ok
+test_ironing_snapshot_and_result_for_all_six_cards (__main__.ParserDispatchTests.test_ironing_snapshot_and_result_for_all_six_cards) ... ok
+test_old_semicolon_mutation_is_caught_by_parser (__main__.ParserDispatchTests.test_old_semicolon_mutation_is_caught_by_parser) ... ok
+test_changed_cfg_sections_parse_and_compile_like_klipper (__main__.RenderRegressionTests.test_changed_cfg_sections_parse_and_compile_like_klipper) ... ok
+test_feature_and_alias_setters_remain_distinct (__main__.RenderRegressionTests.test_feature_and_alias_setters_remain_distinct) ... ok
+test_first_layer_pause_rejected_explicitly_not_silently_armed (__main__.RenderRegressionTests.test_first_layer_pause_rejected_explicitly_not_silently_armed) ... ok
+test_flow_old_target_mutation_is_caught (__main__.RenderRegressionTests.test_flow_old_target_mutation_is_caught) ... ok
+test_flow_target_explicit_then_saved_then_nozzle (__main__.RenderRegressionTests.test_flow_target_explicit_then_saved_then_nozzle) ... ok
+test_invalid_measure_does_not_save_result (__main__.RenderRegressionTests.test_invalid_measure_does_not_save_result) ... ok
+test_invalid_name_and_missing_value_do_not_save (__main__.RenderRegressionTests.test_invalid_name_and_missing_value_do_not_save) ... ok
+test_m300_optional_beeper_and_mutation (__main__.RenderRegressionTests.test_m300_optional_beeper_and_mutation) ... ok
+test_menu_target_defaults_to_current_nozzle (__main__.RenderRegressionTests.test_menu_target_defaults_to_current_nozzle) ... ok
+test_pa_calibration_respects_each_independent_retraction_flag (__main__.RenderRegressionTests.test_pa_calibration_respects_each_independent_retraction_flag) ... ok
+test_print_start_declared_total_survives_live_reset_in_all_branches (__main__.RenderRegressionTests.test_print_start_declared_total_survives_live_reset_in_all_branches) ... ok
+test_scalar_setters_render_separate_commands_in_order (__main__.RenderRegressionTests.test_scalar_setters_render_separate_commands_in_order) ... ok
+test_web_fallback_target_and_ironing_help_match_lcd (__main__.RenderRegressionTests.test_web_fallback_target_and_ironing_help_match_lcd) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 0.683s
+
+OK
+==== test_review_bundle.py
+test_ignored_upload_and_archive_are_not_in_source_list (__main__.BundleTests.test_ignored_upload_and_archive_are_not_in_source_list) ... FAIL
+test_reproducible_archive_and_manifest_mutation (__main__.BundleTests.test_reproducible_archive_and_manifest_mutation) ... ok
+
+======================================================================
+FAIL: test_ignored_upload_and_archive_are_not_in_source_list (__main__.BundleTests.test_ignored_upload_and_archive_are_not_in_source_list)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_review_bundle.py", line 44, in test_ignored_upload_and_archive_are_not_in_source_list
+    self.assertNotIn('analyse/klipper-referenz/gcode.py', paths)
+AssertionError: 'analyse/klipper-referenz/gcode.py' unexpectedly found in ['.gitattributes', '.github/workflows/tests.yml', '.gitignore', 'AGENTS.md', 'ANGLES.pdf', 'AUFGABEN_ABGLEICH_BERICHT.md', 'BRICKS.pdf', 'CABLETIES.pdf', 'COLORPIC.pdf', 'COMPATIBILITY.md', 'CREATIVE_POSSIBILITIES.pdf', 'CUTSPLIT.pdf', 'DEVELOPMENT.md', 'DISPLAYS_DRUCKER_TESTS.md', 'DISPLAYS_WEB_UI.pdf', 'FEATURE_TAGGING.pdf', 'FRAMES.pdf', 'GASKETS.pdf', 'GENERATORS_TOOLS.pdf', 'GEOMETRY.pdf', 'GITHUB.md', 'INSTALL.md', 'ISHAPER.md', 'KALIBRIERUNG.pdf', 'LABELS.pdf', 'LICENSE', 'LITHOPHANE.pdf', 'MANUAL.md', 'MANUAL.pdf', 'MIRROR.pdf', 'MOLDS.pdf', 'PLOTTER.pdf', 'POSTPROCESSING.pdf', 'PREPRINT_LIVETUNING.pdf', 'RANGE.pdf', 'README.md', 'SCALE.pdf', 'STENCIL.pdf', 'STRINGART.pdf', 'TESTANLEITUNG.md', 'TEXTURING.pdf', 'TOOLCHAIN.pdf', 'TWIST.pdf', 'analyse/.gitignore', 'analyse/ALIASE-QUELLEN-CODE.tsv', 'analyse/ARCHITEKTUR-START-BASELINE.md', 'analyse/ARCHITEKTUR-UMSETZUNG-BILDSCHUTZ-UND-SHADOW.md', 'analyse/BACKLOG-DISPOSITION-ERLAEUTERUNG.md', 'analyse/BACKLOG-DISPOSITION.tsv', 'analyse/BESTANDSAUFNAHME-UND-ARCHITEKTUR.md', 'analyse/DATEI-INVENTAR.tsv', 'analyse/DATEI-JOBS-HARDWARE-UND-DOKU.md', 'analyse/FEATURE-UNION-ROLLEN.tsv', 'analyse/FELDFIXTURE-TAGS.tsv', 'analyse/GESAMTBERICHT-UND-ENTSCHEIDUNGSVORLAGE.md', 'analyse/GESAMTBRIEFING-ABGLEICH-20-28.md', 'analyse/KALIBRIERUNG-ABGLEICH.md', 'analyse/KALIBRIERUNG-ERGEBNISSE-UND-OVERRIDES.md', 'analyse/KALIBRIERUNG-PDF-TEXT.txt', 'analyse/LAYER-ZAEHLUNG-DIVERGENZ-SPEZIFIKATION.md', 'analyse/MASTERKONZEPT-ABSCHNITTE.tsv', 'analyse/MASTERKONZEPT-ABSCHNITTSABGLEICH.md', 'analyse/MIGRATION-UND-ABNAHMEPLAN.md', 'analyse/OFFLINE-EVIDENZANALYSE.md', 'analyse/OVERRIDE-AUFRUFE.tsv', 'analyse/OVERRIDE-BEDIENPFADE-UND-IRONING.md', 'analyse/POSTPROZESSOR-SYMBOLINDEX.tsv', 'analyse/README.md', 'analyse/RELEASE-GAP-MATRIX.md', 'analyse/REVIEW-BUILD-V2.md', 'analyse/SCHICHTANALYSE-UND-PRUEFPLAN.md', 'analyse/START-UND-PREVIEW-ABGLEICH.md', 'analyse/STARTBRIEFING-ANFORDERUNGSABGLEICH.md', 'analyse/STARTBRIEFING-CROSSWALK.md', 'analyse/STARTBRIEFING-CROSSWALK.tsv', 'analyse/STARTBRIEFING-QUELLENINDEX.tsv', 'analyse/STL-EXPORT-AUDIT.md', 'analyse/TOOLCHAIN-KONZEPT.md', 'analyse/UMSETZUNG-OVERRIDE-UND-KALIBRIERUNG.md', 'analyse/UMSETZUNG-WEITERARBEIT.md', 'analyse/ZEITGEBER-INVENTAR.tsv', 'analyse/alias_inventur.py', 'analyse/anforderungs_index.py', 'analyse/backlog_disposition.py', 'analyse/bigrose_layer_boundary_probe.py', 'analyse/calibration_flow_probe.py', 'analyse/crosswalk_disposition.py', 'analyse/extruder_cal_guard_probe.py', 'analyse/field_fixture_probe.py', 'analyse/fixture_start_preview_probe.py', 'analyse/gantry_doku_probe.py', 'analyse/golden_baseline.json', 'analyse/golden_baseline.py', 'analyse/golden_feature_feeds_expected.json', 'analyse/golden_r258_expected.json', 'analyse/golden_seq_expected.json', 'analyse/golden_zscan_expected.json', 'analyse/image_pick_collision_probe.py', 'analyse/kalibrierung_pdf_index.py', 'analyse/klipper-referenz/QUELLE.md', 'analyse/klipper-referenz/gcode.py', 'analyse/klipper-referenz/pause_resume.py', 'analyse/klipper-referenz/virtual_sdcard.py', 'analyse/layer_comment_probe.py', 'analyse/layer_mark_render_probe.py', 'analyse/layer_order_probe.py', 'analyse/layer_pause_probe.py', 'analyse/layer_total_consumers_probe.py', 'analyse/offline_field_probe.py', 'analyse/override_aufruf_inventur.py', 'analyse/override_bedienpfade_probe.py', 'analyse/override_material_probe.py', 'analyse/preview_sequence_model.py', 'analyse/produkt_inventur.py', 'analyse/r265_preview_check.png', 'analyse/r266_deep_preview.py', 'analyse/r266_deep_relief_preview.png', 'analyse/rekonstruktionsproben.py', 'analyse/shadow_field_probe.py', 'analyse/start_layer_total_probe.py', 'analyse/stl-exports/MANIFEST.json', 'analyse/stl-exports/man_v3_z0-4.stl', 'analyse/stl-exports/pumpkin_z0-4.stl', 'analyse/stl-exports/vwbus_z0-4.stl', 'analyse/test_golden_baseline.py', 'analyse/testprotokolle/alias_inventur.log', 'analyse/testprotokolle/bigrose_layer_boundary_probe.log', 'analyse/testprotokolle/calibration_flow_probe.log', 'analyse/testprotokolle/evidence_checks.log', 'analyse/testprotokolle/extruder_cal_guard_probe.log', 'analyse/testprotokolle/field_fixture_probe.log', 'analyse/testprotokolle/fixture_start_preview_probe.log', 'analyse/testprotokolle/gantry_doku_probe.log', 'analyse/testprotokolle/golden_baseline_next.log', 'analyse/testprotokolle/golden_baseline_next_after_image.log', 'analyse/testprotokolle/golden_baseline_unittest.log', 'analyse/testprotokolle/golden_baseline_verify.log', 'analyse/testprotokolle/image_pick_collision_probe.log', 'analyse/testprotokolle/image_pick_next.log', 'analyse/testprotokolle/kalibrierung_pdf_index.log', 'analyse/testprotokolle/layer_comment_probe.log', 'analyse/testprotokolle/layer_comment_probe_r258_20261118.log', 'analyse/testprotokolle/layer_mark_render_probe.log', 'analyse/testprotokolle/layer_order_probe.log', 'analyse/testprotokolle/layer_pause_probe.log', 'analyse/testprotokolle/layer_total_consumers_probe.log', 'analyse/testprotokolle/macro_render_8ea17fc.log', 'analyse/testprotokolle/macro_render_current.log', 'analyse/testprotokolle/macro_render_dd5058ac_baseline_20261117.log', 'analyse/testprotokolle/macro_render_dd5058ac_texturefix_20261117.log', 'analyse/testprotokolle/macro_render_main_fab29dc_20261117.log', 'analyse/testprotokolle/macro_render_test.log', 'analyse/testprotokolle/offline_evidence_field.log', 'analyse/testprotokolle/offline_field_probe.log', 'analyse/testprotokolle/override_aufruf_inventur.log', 'analyse/testprotokolle/override_bedienpfade_probe.log', 'analyse/testprotokolle/override_flow_regressions.log', 'analyse/testprotokolle/override_material_probe.log', 'analyse/testprotokolle/preview_sequence_model.log', 'analyse/testprotokolle/r110.log', 'analyse/testprotokolle/r110_after_image.log', 'analyse/testprotokolle/r110_after_zscan.log', 'analyse/testprotokolle/r166.log', 'analyse/testprotokolle/r216_bedscrews.log', 'analyse/testprotokolle/r217_current.log', 'analyse/testprotokolle/r218.log', 'analyse/testprotokolle/r255.log', 'analyse/testprotokolle/r257.log', 'analyse/testprotokolle/r257_after_image.log', 'analyse/testprotokolle/r2_shadow.log', 'analyse/testprotokolle/r81.log', 'analyse/testprotokolle/rekonstruktionsproben.log', 'analyse/testprotokolle/review_checks_8ea17fc.log', 'analyse/testprotokolle/review_checks_dd5058ac_baseline_20261117.log', 'analyse/testprotokolle/review_checks_dd5058ac_d7d_20261117.log', 'analyse/testprotokolle/review_checks_dd5058ac_docs_20261117.log', 'analyse/testprotokolle/review_checks_dd5058ac_sidecar_20261117.log', 'analyse/testprotokolle/review_checks_main_fab29dc_20261117.log', 'analyse/testprotokolle/review_checks_r258_20261118.log', 'analyse/testprotokolle/review_v2_checks.log', 'analyse/testprotokolle/shadow_field_probe.log', 'analyse/testprotokolle/start_layer_total_probe.log', 'analyse/testprotokolle/v1_range.log', 'analyse/testprotokolle/weiterarbeit_checks.log', 'analyse/testprotokolle/zeitgeber_inventur.log', 'analyse/testprotokolle/zhop_eprobe.log', 'analyse/testprotokolle/zhop_eprobe_r258_20261118.log', 'analyse/testprotokolle/zhop_mutation_probe.log', 'analyse/testprotokolle/zhop_stop_render_probe.log', 'analyse/uebergabe-quellen/.gitignore', 'analyse/uebergabe-quellen/GCode_Reverse_Engineering_Masterkonzept.md', 'analyse/uebergabe-quellen/Giessformen generieren.md', 'analyse/uebergabe-quellen/KI in Klipper integrieren.md', 'analyse/uebergabe-quellen/Potential performance& compatibility issues.md', 'analyse/uebergabe-quellen/R2-D2 – Gesamtbriefing für die Coding-GPT.md', 'analyse/uebergabe-quellen/R2_Vollstaendiges_Startbriefing_Coding-KI_finalizedByGemini.txt', 'analyse/uebergabe-quellen/Reverse Engineering von G-Code Geometrien.md', 'analyse/uebergabe-quellen/SHA256SUMS', 'analyse/uebergabe-quellen/my_printer.cfg.txt', 'analyse/uebergabe-quellen/slicer-families.md', 'analyse/zeitgeber_inventur.py', 'analyse/zhop_eprobe.py', 'analyse/zhop_mutation_probe.py', 'analyse/zhop_stop_render_probe.py', 'backups/SHA256SUMS', 'backups/r2_postproc_R2-2026-11-13.1_V1.py', 'backups/r2_postproc_R2-2026-11-18.2_V3.py', 'backups/r2_postproc_R2-2026-11-18.3_V4.py', 'backups/r2_postproc_R2-2026-11-19.1_V5.py', 'docs-notes/ANALYSE-RESTAUFTRAEGE-26.38.md', 'docs-notes/AUDIO-26.33-preview.wav', 'docs-notes/AUDIO-26.34-repertoire.wav', 'docs-notes/AUDIO-26.35-optional-intro.wav', 'docs-notes/GENERATOR-GRUNDREGELN.md', 'docs-notes/HANDOVER-R286-BLUR-MCU-AUDIT.md', 'docs-notes/HANDOVER-TASKS.md', 'docs-notes/KALIBRIERUNG-NUTZERBEFUNDE-26.39.md', 'docs-notes/KALIBRIERUNG-STREAMING-NAECHSTES-PAKET.md', 'docs-notes/KATALOGE-26.40.md', 'docs-notes/KLIPPER-26.35-ABGLEICH.md', 'docs-notes/MANUAL-CODE-ABGLEICH.md', 'docs-notes/MASTER-TODO.md', 'docs-notes/OFFENE-FRAGEN.md', 'docs-notes/PRINTER-CFG-AUDIT-2026-11-18.md', 'docs-notes/REGISTER-81-26.31.md', 'docs-notes/RELEASE-26.30-VERIFICATION.md', 'docs-notes/RELEASE-26.31-VERIFICATION.md', 'docs-notes/RELEASE-26.32-VERIFICATION.md', 'docs-notes/RELEASE-26.33-VERIFICATION.md', 'docs-notes/RELEASE-26.34-VERIFICATION.md', 'docs-notes/RELEASE-26.35-VERIFICATION.md', 'docs-notes/RELEASE-26.36-VERIFICATION.md', 'docs-notes/RELEASE-26.37-VERIFICATION.md', 'docs-notes/RELEASE-26.38-VERIFICATION.md', 'docs-notes/RELEASE-26.39-VERIFICATION.md', 'docs-notes/RELEASE-26.40-VERIFICATION.md', 'docs-notes/SYSTEM-LIMITS-AND-AGENDA.md', 'docs-notes/TASK-TRACKER.md', 'docs-notes/UEBERGABE.md', 'docs-notes/audio-26.34/chapters.json', 'docs-notes/audio-26.34/r2_done.wav', 'docs-notes/audio-26.34/r2_happy.wav', 'docs-notes/audio-26.34/r2_idle.wav', 'docs-notes/audio-26.34/r2_pause.wav', 'docs-notes/audio-26.34/r2_question.wav', 'docs-notes/audio-26.34/r2_resume.wav', 'docs-notes/audio-26.34/r2_sad.wav', 'docs-notes/audio-26.34/r2_start.wav', 'docs-notes/examples-26.35/rose-gerade/README.md', 'docs-notes/examples-26.35/rose-gerade/assembly.pdf', 'docs-notes/examples-26.35/rose-gerade/assembly.svg', 'docs-notes/examples-26.35/rose-gerade/assembly.txt', 'docs-notes/examples-26.35/rose-gerade/cap.stl', 'docs-notes/examples-26.35/rose-gerade/foot.stl', 'docs-notes/examples-26.35/rose-gerade/head.stl', 'docs-notes/examples-26.35/rose-gerade/kit.json', 'docs-notes/examples-26.35/rose-gerade/leaf.stl', 'docs-notes/examples-26.35/rose-gerade/plate-01.stl', 'docs-notes/examples-26.35/rose-gerade/spacer.stl', 'docs-notes/examples-26.35/rose-gerade/stem.stl', 'docs-notes/imported-26.34/README.md', 'docs-notes/imported-26.34/botanicals_modul.original.py.txt', 'docs-notes/imported-26.34/gcode_to_blocks.original.py.txt', 'docs-notes/imported-26.34/sha256.json', 'docs-notes/imported-26.40/lego_rebrickable_ldraw_catalog.original.py.txt', 'docs-notes/imported-26.40/rc_modellbau_catalog_builder.original.py.txt', 'docs-notes/recovery-26.33/workspace-before-sync.patch.gz', 'docs-notes/verification-26.31/README.md', 'docs-notes/verification-26.31/conclusive-results.json', 'docs-notes/verification-26.31/engine-sha256.json', 'docs-notes/verification-26.31/gate-summaries.txt', 'docs-notes/verification-26.31/initial-battery.json', 'docs-notes/verification-26.31/installer-and-matrix.json', 'docs-notes/verification-26.31/macro_render_test-summary.txt', 'docs-notes/verification-26.31/megatest-summary.txt', 'docs-notes/verification-26.31/pdf-builders.json', 'docs-notes/verification-26.31/pdf-inspection.json', 'docs-notes/verification-26.31/preset-coverage.json', 'docs-notes/verification-26.31/r197_gen_sweep-summary.txt', 'docs-notes/verification-26.31/r234_field_check-summary.txt', 'docs-notes/verification-26.32/engine-sha256.json', 'docs-notes/verification-26.32/gate-summaries.txt', 'docs-notes/verification-26.32/pdf-builders.json', 'docs-notes/verification-26.32/pdf-inspection.json', 'docs-notes/verification-26.33/pdf-builders.json', 'docs-notes/verification-26.33/pdf-inspection.json', 'docs-notes/verification-26.33/test-summaries.txt', 'docs-notes/verification-26.34/engine-sha256.json', 'docs-notes/verification-26.34/pdf-builders.json', 'docs-notes/verification-26.34/pdf-inspection.json', 'docs-notes/verification-26.34/test-summaries.txt', 'docs-notes/verification-26.35-package.json', 'docs-notes/verification-26.35/golden-stamp-proof.txt', 'docs-notes/verification-26.35/klipper-config-changes-excerpt.md', 'docs-notes/verification-26.35/klipper-config-code-search.json', 'docs-notes/verification-26.35/klipper-upstream.json', 'docs-notes/verification-26.35/old-archives-preserved.json', 'docs-notes/verification-26.35/pdf-builders.json', 'docs-notes/verification-26.35/pdf-inspection.json', 'docs-notes/verification-26.35/preservation.json', 'docs-notes/verification-26.35/preset-coverage.json', 'docs-notes/verification-26.35/source-sha256.json', 'docs-notes/verification-26.35/test-results.json', 'docs-notes/verification-26.36-package.json', 'docs-notes/verification-26.36/golden-stamp-proof.txt', 'docs-notes/verification-26.36/manual-content.json', 'docs-notes/verification-26.36/old-archives-preserved.json', 'docs-notes/verification-26.36/pdf-builders.json', 'docs-notes/verification-26.36/pdf-inspection.json', 'docs-notes/verification-26.36/source-sha256.json', 'docs-notes/verification-26.36/test-results.json', 'docs-notes/verification-26.37-package.json', 'docs-notes/verification-26.37/console-source-sites.json', 'docs-notes/verification-26.37/golden-stamp-proof.txt', 'docs-notes/verification-26.37/manual-content.json', 'docs-notes/verification-26.37/old-archives-preserved.json', 'docs-notes/verification-26.37/old-command-parity.json', 'docs-notes/verification-26.37/parser-reference.json', 'docs-notes/verification-26.37/pdf-builders.json', 'docs-notes/verification-26.37/pdf-inspection.json', 'docs-notes/verification-26.37/preserved-assets.json', 'docs-notes/verification-26.37/source-sha256.json', 'docs-notes/verification-26.37/test-results.json', 'docs-notes/verification-26.37/workspace-recovery.json', 'docs-notes/verification-26.38-package.json', 'docs-notes/verification-26.38/botanicals-reference-audit.json', 'docs-notes/verification-26.38/golden-stamp-proof.txt', 'docs-notes/verification-26.38/golden-unit-tests.txt', 'docs-notes/verification-26.38/legacy-golden-metadata-proof.json', 'docs-notes/verification-26.38/manual-content.json', 'docs-notes/verification-26.38/old-archives-preserved.json', 'docs-notes/verification-26.38/originals-source-rerun.txt', 'docs-notes/verification-26.38/parser-reference.json', 'docs-notes/verification-26.38/pdf-builders.json', 'docs-notes/verification-26.38/pdf-inspection.json', 'docs-notes/verification-26.38/preserved-assets.json', 'docs-notes/verification-26.38/range-guard-counter-test.txt', 'docs-notes/verification-26.38/review-checks-initial.txt', 'docs-notes/verification-26.38/review-checks-second.txt', 'docs-notes/verification-26.38/review-checks.txt', 'docs-notes/verification-26.38/review-remainder-initial.json', 'docs-notes/verification-26.38/review-remainder.json', 'docs-notes/verification-26.38/source-sha256.json', 'docs-notes/verification-26.38/task-source-index.json', 'docs-notes/verification-26.38/test-results.json', 'docs-notes/verification-26.38/workspace-recovery.json', 'docs-notes/verification-26.39-package.json', 'docs-notes/verification-26.39/audit_sweep.py.final.txt', 'docs-notes/verification-26.39/golden-stamp-proof.txt', 'docs-notes/verification-26.39/macro_render_test.py.final.txt', 'docs-notes/verification-26.39/old-archives-preserved.json', 'docs-notes/verification-26.39/pdf-builders.json', 'docs-notes/verification-26.39/pdf-inspection.json', 'docs-notes/verification-26.39/preserved-assets.json', 'docs-notes/verification-26.39/r197_gen_sweep.py.final.txt', 'docs-notes/verification-26.39/review-checks-initial.txt', 'docs-notes/verification-26.39/review-checks.txt', 'docs-notes/verification-26.39/test-results-initial.json', 'docs-notes/verification-26.39/test-results.json', 'docs-notes/verification-26.39/test_release39_calibration_feedback.py.final.txt', 'docs-notes/verification-26.39/upstream-sources.json', 'docs-notes/verification-26.40-package.json', 'docs-notes/verification-26.40/busy-cancel-counter-oracle.txt', 'docs-notes/verification-26.40/golden-stamp-proof.txt', 'docs-notes/verification-26.40/initial-and-overlap-failures.txt', 'docs-notes/verification-26.40/macro_render_test.py.final.txt', 'docs-notes/verification-26.40/manual-content.json', 'docs-notes/verification-26.40/old-archives-preserved.json', 'docs-notes/verification-26.40/pdf-builders.json', 'docs-notes/verification-26.40/pdf-inspection.json', 'docs-notes/verification-26.40/preserved-assets.json', 'docs-notes/verification-26.40/r197_gen_sweep.py.final.txt', 'docs-notes/verification-26.40/rc-live-model-proof.json', 'docs-notes/verification-26.40/rc-live-sources.json', 'docs-notes/verification-26.40/review-checks-first.txt', 'docs-notes/verification-26.40/review-checks.txt', 'docs-notes/verification-26.40/test-results-initial.json', 'docs-notes/verification-26.40/test-results.json', 'docs-notes/verification-26.40/test_release40_catalogues.py.final.txt', 'docs/DEPLOYMENT-STRATEGY.md', 'docs/FEATURE_TAGGING.md', 'docs/LCD_MENU_PORTABILITY.md', 'docs/LED_LEGACY_INVENTORY.txt', 'docs/OVERVIEW_DE.md', 'docs/OVERVIEW_EN.md', 'docs/PORTABILITY_SOUND_DISPLAY.md', 'docs/R2-DOCTOR-20261125-195928.txt.gcode.txt', 'docs/RELEASE_133_REPORT.md', 'docs/RELEASE_R2-2026-11-18.1_REPORT.md', 'docs/RELEASE_R2-2026-11-18.2_REPORT.md', 'docs/RELEASE_R2-2026-11-18.3_REPORT.md', 'docs/RELEASE_R2-2026-11-19.1_REPORT.md', 'docs/RELEASE_R2-2026-11-19.2_REPORT.md', 'docs/RELEASE_R2-2026-11-19.3_REPORT.md', 'docs/RELEASE_R2-2026-11-26.1_REPORT.md', 'docs/SHUTDOWN_REGISTER.md', 'docs/STRINGART_DESIGN.md', 'docs/TOOLS_INVENTORY.md', 'docs/WEBUI_MOONRAKER.md', 'docs/frame_design.md', 'docs/textur-matrix-ist.png', 'docs/textur-matrix-soll.png', 'macros/01_state.cfg', 'macros/02_sounds.cfg', 'macros/04_notify.cfg', 'macros/05_materials.cfg', 'macros/06_temp_controls.cfg', 'macros/07_start_confirm.cfg', 'macros/08_print_start_stop.cfg', 'macros/09_pause_filament.cfg', 'macros/10_live_tuning.cfg', 'macros/11_gantry_sync.cfg', 'macros/12_maintenance.cfg', 'macros/13_system.cfg', 'macros/14_kamp.cfg', 'macros/15_objects.cfg', 'macros/16_labels.cfg', 'macros/17_generator.cfg', 'macros/18_colorpic.cfg', 'macros/19_bricks.cfg', 'menus/lcd_menues.cfg', 'printer.cfg.example', 'setup.sh', 'slicer/CURA.md', 'slicer/ORCA.md', 'slicer/cura_KlipperFeatureTypes.py', 'slicer/orca_klipper_features.py', 'testfixtures/MAN_V3.gcode.gz', 'testfixtures/Pumpkin_Scream_MULTI-011.gcode.gz', 'testfixtures/bigrose_020mm.gcode.gz', 'testfixtures/rose_215c_pla.gcode.gz', 'testfixtures/stringart3d_generic.gcode.gz', 'testfixtures/vwbus.gcode.gz', 'tools/audit_sweep.py', 'tools/bead_evidence.py', 'tools/botanicals_modul.py', 'tools/build_release_zip.py', 'tools/build_review_bundle.py', 'tools/config_validator.py', 'tools/contour_context.py', 'tools/contour_mesh.py', 'tools/contour_preview.py', 'tools/diag_shell_command.py', 'tools/fix_gcode_shell_command.py', 'tools/fixtures/calibration/flow-test-26.40.cfg.txt', 'tools/fonts_src/BebasNeue-Regular.ttf', 'tools/fonts_src/Caveat[wght].ttf', 'tools/fonts_src/D-DIN.ttf', 'tools/fonts_src/DancingScript[wght].ttf', 'tools/fonts_src/Oswald[wght].ttf', 'tools/fonts_src/PressStart2P-Regular.ttf', 'tools/fonts_src/RobotoCondensed[wght].ttf', 'tools/gcode_contours.py', 'tools/gcode_meta.py', 'tools/gcode_re.py', 'tools/gcode_to_blocks.py', 'tools/lego_rebrickable_ldraw_catalog.py', 'tools/macro_render_test.py', 'tools/make_angles_pdf.py', 'tools/make_bricks_pdf.py', 'tools/make_cableties_pdf.py', 'tools/make_cakesplit_pdf.py', 'tools/make_calibration_pdf.py', 'tools/make_colorpic_pdf.py', 'tools/make_creative_pdf.py', 'tools/make_displays_pdf.py', 'tools/make_feature_pdf.py', 'tools/make_frames_pdf.py', 'tools/make_gaskets_pdf.py', 'tools/make_generators_pdf.py', 'tools/make_geometry_pdf.py', 'tools/make_label_fonts.py', 'tools/make_labels_pdf.py', 'tools/make_lithophane_pdf.py', 'tools/make_manual_pdf.py', 'tools/make_mirror_pdf.py', 'tools/make_molds_pdf.py', 'tools/make_plotter_pdf.py', 'tools/make_postproc_pdf.py', 'tools/make_preprint_pdf.py', 'tools/make_range_pdf.py', 'tools/make_scale_pdf.py', 'tools/make_stencil_pdf.py', 'tools/make_stringart_pdf.py', 'tools/make_texture_pdf.py', 'tools/make_toolchain_pdf.py', 'tools/make_twist_pdf.py', 'tools/megatest.py', 'tools/menu_json_export.py', 'tools/menu_sync_check.py', 'tools/model_export.py', 'tools/path_continuation.py', 'tools/path_evidence.py', 'tools/physical_contours.py', 'tools/r110_gcode_dialects.py', 'tools/r110_setup_sim.py', 'tools/r111_geom_test.py', 'tools/r135_menu_golden.txt', 'tools/r140_stress.py', 'tools/r141_journeys.py', 'tools/r142_field_coverage.py', 'tools/r142_spell_lint.py', 'tools/r143_user_audit.py', 'tools/r164_serial_budget.py', 'tools/r165_doc_check.py', 'tools/r166_template_check.py', 'tools/r167_aircheck.py', 'tools/r168_stampcheck.py', 'tools/r187_matrix.py', 'tools/r190_tag_ladder.py', 'tools/r197_gen_sweep.py', 'tools/r198_tier_report.py', 'tools/r199_zip_check.py', 'tools/r2-postproc.service', 'tools/r212_ultimate_sweep.py', 'tools/r213_label_audit.py', 'tools/r215_field_fixes.py', 'tools/r216_bedscrews_check.py', 'tools/r216_fixes_check.py', 'tools/r216_shape_check.py', 'tools/r216_stage7_check.py', 'tools/r216_stringart_check.py', 'tools/r216_taper_twist_check.py', 'tools/r216_travel_check.py', 'tools/r217_field_bug_radar.py', 'tools/r217_gen_matrix.py', 'tools/r218_webui_check.py', 'tools/r223_fixture.jpg', 'tools/r225_audit_fixes.py', 'tools/r226_field_fixes.py', 'tools/r227_reconcile_fix.py', 'tools/r228_pause_storm.py', 'tools/r229_vocab_rest.py', 'tools/r230_infill_patterns.py', 'tools/r232_preset_audit.py', 'tools/r233_update_check.sh', 'tools/r234_field_check.py', 'tools/r235_mcu_risk_check.py', 'tools/r236_field_check.py', 'tools/r237_field_check.py', 'tools/r238_field_check.py', 'tools/r239_field_check.py', 'tools/r240_field_check.py', 'tools/r242_field_check.py', 'tools/r243_field_check.py', 'tools/r244_field_check.py', 'tools/r255_homing_guard_check.py', 'tools/r256_drift_audit.py', 'tools/r257_crash_guard_check.py', 'tools/r265_manual_check.py', 'tools/r266_manual_index.py', 'tools/r267_stencil_check.py', 'tools/r270_mold_check.py', 'tools/r271_mold_check.py', 'tools/r272_mold_check.py', 'tools/r273_mold_check.py', 'tools/r274_compat_check.py', 'tools/r275_docs_mold_pdf_check.py', 'tools/r276_d4_modifier_pdfs_check.py', 'tools/r277_d3_image_pdfs_check.py', 'tools/r278_d3_craft_pdfs_check.py', 'tools/r279_d3_workshop_pdfs_check.py', 'tools/r286_audio_real_check.py', 'tools/r286_audio_source_check.py', 'tools/r286_generator_audit.py', 'tools/r286_label_render_audit.py', 'tools/r286_label_texture_geometry_check.py', 'tools/r286_scalexy_texture_check.py', 'tools/r286_watcher_mem_audit.py', 'tools/r287_banding_analyze.py', 'tools/r287_banding_render.py', 'tools/r287_pic_render.py', 'tools/r288_brick_openings_check.py', 'tools/r289_brick_families_check.py', 'tools/r290_vsplit_check.py', 'tools/r2_analysis.py', 'tools/r2_audio_play.sh', 'tools/r2_audio_synth.py', 'tools/r2_botanical_mesh.py', 'tools/r2_botanical_reference.py', 'tools/r2_botanicals.py', 'tools/r2_brick_fit.py', 'tools/r2_cake.py', 'tools/r2_catalog.py', 'tools/r2_catalog_cli.py', 'tools/r2_catalog_service.py', 'tools/r2_collect.py', 'tools/r2_console_audit.py', 'tools/r2_emergency.sh', 'tools/r2_extra_generators.py', 'tools/r2_flow_plan.py', 'tools/r2_job_service.py', 'tools/r2_machine.py', 'tools/r2_mcu_relief.sh', 'tools/r2_menu_test.sh', 'tools/r2_midi2wav.py', 'tools/r2_offline.py', 'tools/r2_output_names.py', 'tools/r2_pdf_kit.py', 'tools/r2_pdf_samples.py', 'tools/r2_persist.sh', 'tools/r2_postproc.py', 'tools/r2_postproc_next.py', 'tools/r2_setup_lib.sh', 'tools/r2_shadow.py', 'tools/r2_sidecar.py', 'tools/r2_task_source_index.py', 'tools/r2_texture.py', 'tools/r2_triage.sh', 'tools/r2_version.py', 'tools/r2_voice_library.py', 'tools/r60_live_file.py', 'tools/r60_menus.py', 'tools/r81_golden_check.py', 'tools/r91_simulate.py', 'tools/rc_modellbau_catalog_builder.py', 'tools/repair_git.sh', 'tools/ring_wall.py', 'tools/run_review_checks.sh', 'tools/samples/make_statprobe.py', 'tools/seam_reconstruction.py', 'tools/self_intersect.py', 'tools/spiral_rings.py', 'tools/stl_audit.py', 'tools/strip_leds.py', 'tools/systemtest.py', 'tools/test_audio_voice.py', 'tools/test_bead_evidence.py', 'tools/test_cake_layers_h2.py', 'tools/test_calibration_and_pause_guards.py', 'tools/test_concave_offsets.py', 'tools/test_contour_context.py', 'tools/test_contour_mesh.py', 'tools/test_contour_preview.py', 'tools/test_field_gcode.py', 'tools/test_gcode_contours.py', 'tools/test_gcode_re.py', 'tools/test_image_pick_next.py', 'tools/test_layer_evidence.py', 'tools/test_model_export.py', 'tools/test_multi_prism.py', 'tools/test_nonplanar_retention.py', 'tools/test_object_bbox_modes.py', 'tools/test_override_flow_regressions.py', 'tools/test_path_continuation.py', 'tools/test_path_evidence.py', 'tools/test_physical_contours.py', 'tools/test_postproc_c1_c5_and_jobs.py', 'tools/test_process_guards.py', 'tools/test_queue_next.py', 'tools/test_r286_label_charset_sanitize.py', 'tools/test_r286_topbridge_logic.py', 'tools/test_r2_analysis.py', 'tools/test_r2_machine.py', 'tools/test_r2_offline.py', 'tools/test_r2_shadow.py', 'tools/test_r2_sidecar.py', 'tools/test_release31_regressions.py', 'tools/test_release34_integrations.py', 'tools/test_release35_geometry.py', 'tools/test_release36_names.py', 'tools/test_release37_console.py', 'tools/test_release38_originals_and_sources.py', 'tools/test_release39_calibration_feedback.py', 'tools/test_release40_catalogues.py', 'tools/test_release41_flow_plan.py', 'tools/test_release_regressions.py', 'tools/test_review_bundle.py', 'tools/test_ring_wall.py', 'tools/test_seam_reconstruction.py', 'tools/test_self_intersect.py', 'tools/test_shadow_analysis_audit_v2.py', 'tools/test_spiral_rings.py', 'tools/test_stacked_prism.py', 'tools/test_stl_extrusion_state.py', 'tools/test_stl_mesh.py', 'tools/test_toolchain.py', 'tools/test_toolchain_steps.py', 'tools/test_vase_closure.py', 'tools/test_wall_run.py', 'tools/test_wall_surfaces.py', 'tools/test_zscan_modes.py', 'tools/texture_matrix_preview.py', 'tools/toolchain.py', 'tools/toolchain_steps.py', 'tools/v1_range_cause_check.py', 'tools/vase_closure.py', 'tools/wall_run.py', 'tools/wall_surfaces.py', 'update.sh', 'web/index.html', 'web/install_web.sh', 'web/mainsail_integration.md', 'web/menu_structure.json', 'web/r2_menu.py']
+
+----------------------------------------------------------------------
+Ran 2 tests in 10.877s
+
+FAILED (failures=1)

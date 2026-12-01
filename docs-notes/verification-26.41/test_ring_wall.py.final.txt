@@ -1,0 +1,9 @@
+test_cylinder_wall_open_only_at_ends (__main__.RingWallTests.test_cylinder_wall_open_only_at_ends) ... ok
+test_descending_source_rings_still_stitch (__main__.RingWallTests.test_descending_source_rings_still_stitch) ... ok
+test_synthetic_vase_from_two_revolutions (__main__.RingWallTests.test_synthetic_vase_from_two_revolutions) ... ok
+test_validation_rejections (__main__.RingWallTests.test_validation_rejections) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.086s
+
+OK

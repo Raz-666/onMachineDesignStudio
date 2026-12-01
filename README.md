@@ -1,3 +1,11 @@
+## 26.41 – Wiederherstellung gesichert, FLOW-Pilot noch nicht druckbar
+
+Vor dem Synchronisieren gefundene alte Workspace-Dateien dauerhaft gesichert;
+alle bisherigen ZIPs bleiben erhalten. Neuer Offline-FLOW-Geometrieplan bewahrt
+das Messmuster und prueft 2mm-Brim/halbierte Erstschichtgeschwindigkeit.
+**Noch keine aktive Virtual-SD-/LCD-Steuerung:** Pause/Z/Fan/Cancel und Queue-/
+Startintegration bleiben offen. [Umfang und naechste Schritte](docs-notes/FLOW-PILOT-26.41.md).
+
 ## Kataloganbindung 26.40 — Teilintegration, keine Gesamtfertigmeldung
 
 Bricks verwendet im aktiven Menü nun paginierte Rebrickable-/LDraw-Quelldaten

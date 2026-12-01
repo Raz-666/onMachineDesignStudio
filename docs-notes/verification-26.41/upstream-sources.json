@@ -1,0 +1,17 @@
+{
+  "repository": "https://github.com/Klipper3d/klipper",
+  "commit": "e6c3e65fd583f2759f60dbec20a559e45d08fbd3",
+  "purpose": "Reference only; no integrated firmware execution or installed-version assertion",
+  "files": [
+    {
+      "path": "analyse/klipper-referenz/virtual_sdcard.py",
+      "url": "https://github.com/Klipper3d/klipper/blob/e6c3e65fd583f2759f60dbec20a559e45d08fbd3/klippy/extras/virtual_sdcard.py",
+      "sha256": "df21babd834915f06063d3bb6d27ee8d0cfe8dfc15b861409c151ebe7a7626d1"
+    },
+    {
+      "path": "analyse/klipper-referenz/pause_resume.py",
+      "url": "https://github.com/Klipper3d/klipper/blob/e6c3e65fd583f2759f60dbec20a559e45d08fbd3/klippy/extras/pause_resume.py",
+      "sha256": "366d623aadbf50575e8a4659683cf4fcecce833f414a75c54ad279facc8e1998"
+    }
+  ]
+}
