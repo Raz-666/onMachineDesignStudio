@@ -1,0 +1,5 @@
+Files checked: 20
+_STATE variables declared: 318
+SAVE_VARIABLE keys seen: 498
+
+No errors found.

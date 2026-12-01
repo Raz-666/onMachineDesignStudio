@@ -1,2 +1,2 @@
-# The unmodified upstream GPL parser is a local testing reference, not vendored.
-/klipper-referenz/gcode.py
+# Pinned GPL Klipper references are versioned so offline review works after
+# workspace restoration/fresh clone. See klipper-referenz/QUELLE.md.

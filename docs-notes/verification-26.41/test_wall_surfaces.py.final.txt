@@ -1,0 +1,10 @@
+test_real_rose_width_threshold (__main__.RealRoseTests.test_real_rose_width_threshold) ... ok
+test_circle_is_exact_and_z_survives (__main__.VertexOffsetTests.test_circle_is_exact_and_z_survives) ... ok
+test_offset_cylinder_wall_surface (__main__.VertexOffsetTests.test_offset_cylinder_wall_surface) ... ok
+test_square_corner_deviation_is_bounded_and_documented (__main__.VertexOffsetTests.test_square_corner_deviation_is_bounded_and_documented) ... ok
+test_unstable_and_flipping_corners_rejected (__main__.VertexOffsetTests.test_unstable_and_flipping_corners_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 1.948s
+
+OK

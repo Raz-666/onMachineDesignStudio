@@ -35,13 +35,16 @@ class BundleTests(unittest.TestCase):
         # TRACKED now (user decision, 13th commissioning round - the research
         # documents live in the repo, see the inner .gitignore). What must
         # stay out of every source list: the generated archives (*.zip,
-        # *.zip.png - inner .gitignore), releases/, and the local-only pinned
-        # Klipper reference parser.
+        # *.zip.png - inner .gitignore) and releases/. 26.41 deliberately
+        # versions the pinned GPL parser: offline reviews must survive reset.
         paths = bundle.source_paths(bundle.ROOT)
         self.assertFalse(any(p.startswith('analyse/uebergabe-quellen/') and p.endswith(('.zip', '.zip.png')) for p in paths))
         self.assertIn('analyse/uebergabe-quellen/SHA256SUMS', paths)
         self.assertFalse(any(p.startswith('releases/') for p in paths))
-        self.assertNotIn('analyse/klipper-referenz/gcode.py', paths)
+        reference = 'analyse/klipper-referenz/gcode.py'
+        self.assertIn(reference, paths)
+        self.assertEqual('a2bcd6949b4263f608eaa71ba1cdfb713553542b7b90de739241b624f06415ae',
+                         hashlib.sha256((bundle.ROOT/reference).read_bytes()).hexdigest())
 
 
 if __name__ == '__main__': unittest.main(verbosity=2)

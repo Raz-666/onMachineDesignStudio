@@ -1510,6 +1510,12 @@ chapter('4','Scenario library — every file type walked through',
 
 
 chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithophanes, ColorPic, Gaskets, Frames, Bricks, Kits &amp; Figures, String Art',
+  H2('26.41 FLOW geometry foundation - offline only'),
+  P('The new FLOW planner freezes tool/hardware parameters and preserves the hollow four-side measurement '
+    'contour while adding a touching 2mm brim and half-speed first layer in the offline geometry plan. '
+    'It is NOT connected to FLOW_TEST, either engine or the global queue. Status BLOCKED_INTEGRATION: '
+    'the preview is comments only, not a print job. Virtual-SD start/mesh, LCD pause/Z/fan/cancel and '
+    'cleanup remain implementation work, not completed features. See docs-notes/FLOW-PILOT-26.41.md.'),
   H2('26.40 source catalogue migration - read before the historical examples'),
   P('Active Bricks > Katalog uses paged Rebrickable metadata and recursively resolved LDraw surfaces; '
     'Botanicals is a separate all-source-sets entry. RC Modellbau is separate with its own persistent parts list. '

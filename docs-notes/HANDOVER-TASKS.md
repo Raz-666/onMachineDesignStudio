@@ -1,3 +1,17 @@
+## Sicherungsstand 26.41: Wiederherstellung und FLOW-Geometriepilot
+
+Workspace erneut alt vorgefunden; zuerst gesichert, dann sicher auf .40/Main-Merge
+fast-forwarded. Originaldateien dauerhaft unter `docs-notes/recovery-26.41/` und
+Hashinventar erhalten, nicht blind zurueckspielen. Kein Reset/Force-Push.
+
+`tools/r2_flow_plan.py` liefert eingefrorenen Parametersnapshot, gleiches hohles
+FLOW-Messmuster plus kontaktierenden 2mm-Brim/50%-Erstschicht und Grenzpruefung.
+**Nur Offline-Bibliothek, BLOCKED_INTEGRATION, keine druckbare Datei.** Aktiver
+FLOW_TEST und beide Engines rufen sie noch nicht auf. Queue, sicherer Start/Mesh,
+LCD- und echte Virtual-SD-Pause/Z/Fan/Cancel samt Cleanup bleiben zu implementieren.
+C39-09..13 und der gesamte alte Backlog bleiben offen. Keine Hardwareabnahme.
+Details: `docs-notes/FLOW-PILOT-26.41.md` (von docs-notes aus `FLOW-PILOT-26.41.md`).
+
 ## Nutzerumfang 26.40: neue Kataloge OHNE Backlog-Reset
 
 Neue Anhänge erweitern den Auftrag, sie ersetzen keine alten Aufgaben.

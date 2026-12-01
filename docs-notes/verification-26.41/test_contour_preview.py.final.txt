@@ -1,0 +1,21 @@
+Experimental prism preview (not release-approved): /tmp/tmpl2vms0ia/preview.stl
+Assumptions and audit: /tmp/tmpl2vms0ia/preview.stl.json
+test_cli_creates_provenance_and_refuses_overwrite (__main__.PreviewTests.test_cli_creates_provenance_and_refuses_overwrite) ... usage: test_contour_preview.py [-h] --output OUTPUT
+                               [--outer-index OUTER_INDEX]
+                               [--hole-index HOLE_INDEX] [--group GROUP]
+                               --width-mm WIDTH_MM --z-bottom Z_BOTTOM --z-top
+                               Z_TOP --seam-gap-mm SEAM_GAP_MM
+                               [--klipper-passive]
+                               gcode
+test_contour_preview.py: error: output or provenance sidecar already exists; refusing overwrite
+ok
+test_helper_unknown_object_and_cross_object_rejected (__main__.PreviewTests.test_helper_unknown_object_and_cross_object_rejected) ... ok
+test_invalid_height_and_width_rejected (__main__.PreviewTests.test_invalid_height_and_width_rejected) ... ok
+test_selection_and_incomplete_report_rejected (__main__.PreviewTests.test_selection_and_incomplete_report_rejected) ... ok
+test_source_to_preview_volume_and_provenance (__main__.PreviewTests.test_source_to_preview_volume_and_provenance) ... ok
+test_swapped_hole_and_outer_rejected (__main__.PreviewTests.test_swapped_hole_and_outer_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.017s
+
+OK

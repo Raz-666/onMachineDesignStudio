@@ -1,0 +1,2 @@
+==== R165 DOC CHECK: 50 macro tokens, 188 lcd paths, 279 menu parents, 10 ch.18 samples ====
+==== R165 DOC CHECK: clean - documentation matches reality ====
