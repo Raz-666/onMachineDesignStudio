@@ -4004,24 +4004,40 @@ stay with Mainsail.
 | **MCR** | minimum cruise ratio | **SCV** | square corner velocity |
 
 
-### 26.34 additions: Botanicals and Blocks
+### 26.35: Botanicals STL kits and Blocks
 
-Tools > Bricks > Botanicals (plan) integrates the supplied 25-plant catalogue.
+Tools > Bricks > Botanicals (STL) integrates the supplied 25-plant catalogue.
 Choose plant, posture and quantity, then export (two presses). Output under
-`Bricks/Botanicals/<unique run>/` is `plan.json` and a real `assembly.pdf`.
-**Not print-ready:** the uploaded module has part envelopes and slicer hints,
-not the leaf/clip/ball-joint geometries. No box substitutes or document files
-renamed to .gcode. Print-by-object collisions and fin supports are not certified.
+`Bricks/Botanicals/<unique run>/` preserves `plan.json` and the original catalogue
+`assembly.pdf`. Its missing-geometry entries still describe the **original
+numbered catalogue parts**, not the additional native models.
+
+**New: `native/` contains real R2-adaptation STL geometry**, not replicas of
+those numbered parts: foot, curved stem, two leaves, spacer, flower head and cap.
+All 25 plant presets have three postures. Includes `kit.json`, dimensioned
+`assembly.svg`, `assembly.pdf` and arranged `plate-NN.stl` meshes. The upper
+18-mm peg stack is leaves (3.2 mm) + spacer + head + cap engagement (3 mm).
+The lower 4-mm peg inserts into the foot's 4-mm socket. Slide bores and press
+sockets use different clearances from the shared nozzle profile.
+
+**Re-slice before printing; no automatic print selection.** Plates use the live
+bed origin/size, 6-mm margins and 8-mm gaps; by-layer slicing only, not by-object.
+Stems lie on their sides: generate tree supports from the bed and a 3-mm brim
+in your slicer, then inspect the layer preview. Other parts remain upright.
+Supports are not embedded in the STL. Physical fit/stability, actual fin supports
+and the original catalogue's articulated ball joints/clips remain unfinished.
+No box substitutes or document files renamed to .gcode.
 
 Bricks now uses the uploaded fit formulas: pitch 8, brick 9.6, plate 3.2 mm,
 nominal stud height 1.7 mm snapped to layers. Play is clamp(nozzle*0.18,0.06,0.14),
 stud OD=4.8-play/2, stud wall=nozzle, recommended body wall=2*nozzle. At D0.6:
 play 0.108 mm, stud OD4.746 mm. Hollow studs use only the number of lines that
-fit, never two coincident rings. Tube OD6.31/wall0.657 remains existing data
+fit, never two coincident rings. Tube walls also use spaced, non-overlapping
+centerlines; duplicated slope rings and sealed kit first-layer bores are fixed.
+Tube OD6.31/wall0.657 remains existing data
 because the upload defines no tube profile. Technic/gear/stand bores now target
 4.85 mm; cross-axle outer span targets 4.8 mm with line-width compensation
-(not the extrusion-centerline span). Bar3.18 remains catalogue data until
-actual stem/clip geometry exists. **Physical clutch coupons required.**
+(not the extrusion-centerline span). Bar3.18 now drives native stem pegs; clip geometry remains open. **Physical clutch coupons required.**
 
 Tools > Blocks (STL model) integrates the second script's voxel-relief idea with
 our strict modal parser. X/Y/Z independently 1..8 mm in 0.1-mm steps. Uses the
@@ -4489,7 +4505,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **GEN_QUEUE_CANCEL** |  | Drop all queued generator jobs (a running job finishes) |
 | _BRICKS |  | Bricks module state |
 | _V19_BRICKS |  | Version sentinel of 19_bricks.cfg |
-| **GEN_BOTANICALS** | PLANT=rose, POSTURE=gerade, QTY=1, CONFIRM=0 | Export Botanicals plan and assembly PDF only; organic meshes missing |
+| **GEN_BOTANICALS** | PLANT=rose, POSTURE=gerade, QTY=1, CONFIRM=0 | Export catalogue plan plus native R2 STL parts/plates and assembly; re-slice required |
 | **GEN_BLOCKS** | SRC=selected, X=3, Y=3, Z=3, ALL=0, CONFIRM=0 | Export Blocks STL model only; inspect, re-slice and regenerate supports |
 
 ### Menu helpers (menus/lcd_menues.cfg) — ../menus/lcd_menues.cfg (1)
@@ -4824,3 +4840,14 @@ are detected by _CHECK_INSTALL at boot. All settings live in variables.cfg
 and survive every update.
 
 **Daily health check:** SELF_TEST + SHOW_STATUS before long prints.
+
+### 26.35 texture variants and optional intro
+
+The fixed texture library contains **226 presets / 113 patterns**. Every old
+preset remains, plus a `sanft` variant with finer scale and lower relief; this is
+a parameter change, not just a seed/name alias. Custom saved presets are untouched.
+
+The original space fanfare is included and remains **OFF by default**. Enable
+with `SET_SOUND_THEME ENABLE=1` or System > Audio > Space intro; disable with
+`SET_SOUND_THEME ENABLE=0`. It precedes the host `r2_start` voice only, not MCU
+beeper tunes. Preview: `docs-notes/AUDIO-26.35-optional-intro.wav`.

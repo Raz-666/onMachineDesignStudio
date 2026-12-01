@@ -1482,15 +1482,27 @@ _sh200.rmtree(_d202, ignore_errors=True)
 # no longer kill its own bash wrapper - the .136f near-miss.)
 _d207 = tempfile.mkdtemp(prefix='r207_')
 open(os.path.join(_d207, 'r2_postproc_old.py'), 'w').write(
-    'import time\ntime.sleep(120)\n')
+    'import time\nprint("R207_READY", flush=True)\ntime.sleep(120)\n')
 _rival207 = _sp200.Popen(
     [_sy200.executable, os.path.join(_d207, 'r2_postproc_old.py'),
-     '--watch', _d207])
+     '--watch', _d207], stdout=_sp200.PIPE, stderr=_sp200.STDOUT, text=True)
 import io as _io207
 import contextlib as _ctx207
 _out207 = _io207.StringIO()
 try:
-    with _ctx207.redirect_stdout(_out207):
+    # Popen is not a portable readiness handshake for a /proc discovery test.
+    # Wait for the executed CHILD, not a guessed sleep or a longer kill timeout.
+    import selectors as _selectors207
+    from unittest.mock import patch as _patch207
+    with _selectors207.DefaultSelector() as _sel207:
+        _sel207.register(_rival207.stdout, _selectors207.EVENT_READ)
+        if not _sel207.select(timeout=10) or _rival207.stdout.readline().strip() != 'R207_READY':
+            raise RuntimeError('R207 rival fixture did not signal readiness')
+    check('T6e discovery: ready fixture PID is visible to the real /proc scanner',
+          _rival207.pid in pp._find_other_watchers())
+    # Never terminate an unrelated live watcher on a developer/user machine.
+    # Discovery above is real; the destructive sweep is confined to this child.
+    with _patch207.object(pp, '_find_other_watchers', return_value=[_rival207.pid]), _ctx207.redirect_stdout(_out207):
         pp._watch_duplicate_sweep()
     _rival207.wait(timeout=20)
     check('T6e sweep: names the rival PATH (from /proc) and stops it',
@@ -1500,7 +1512,10 @@ try:
           and _rival207.returncode != 0,
           (_out207.getvalue()[-160:] + ' | rc=%s' % _rival207.returncode))
 finally:
-    _rival207.kill()
+    if _rival207.poll() is None:
+        _rival207.kill()
+    _rival207.wait(timeout=10)
+    _rival207.stdout.close()
     _sh200.rmtree(_d207, ignore_errors=True)
 
 

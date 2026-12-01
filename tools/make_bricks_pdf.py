@@ -681,10 +681,16 @@ def build_pdf(out_pdf):
         )]
 
         st += H1('Botanicals & Blocks: ehrliche Integrationsgrenzen', '7')
-        st += P('Tools > Bricks > Botanicals (plan): 25 Pflanzen mit Haltung/Menge, Teilelisten, '
-                'Bauanleitungs-PDF und nozzle-abhaengigen Massdaten. GEN_BOTANICALS erzeugt JSON/PDF. '
-                'Das Upload-Skript liefert KEINE Blatt-, Clip- oder Kugelgelenk-Meshes. Deshalb '
-                'keine Ersatzkloetze, kein druckbarer Pflanzen-G-Code und keine automatische Druckauswahl.')
+        st += P('Tools > Bricks > Botanicals (STL): 25 Pflanzen mit drei Haltungen und Menge 1..12. '
+                'Katalogplan/BOM bleiben erhalten. Im Unterordner native liegen eigene R2-Adaptionen: '
+                'Fuss, gebogener Staengel, zwei Blaetter, Distanzring, Bluete und Kappe als STL. '
+                'Keine exakten Nachbauten der Katalogteilenummern, keine Clip-/Kugelgelenke. '
+                'Angeordnete Platten-STLs mit 6 mm Rand und 8 mm Teilabstand, BY_LAYER only. '
+                'Montage-PDF und bemaßte SVG: 18-mm-Oberzapfen = 3.2 mm Blaetter + Distanzring '
+                '+ Bluete + 3 mm Kappeneingriff. Unterzapfen 4 mm in 4-mm-Fusssockel. '
+                'Vor Druck neu slicen: seitlich gelegte Staengel mit Baumstuetzen vom Bett '
+                'und 3-mm-Brim, sonstige Teile aufrecht. Keine erzeugten Finnenstuetzen, '
+                'keine automatische Druckauswahl. Passung und Standfestigkeit physisch ungeprueft.')
         st += P('Tools > Blocks (STL model): GEN_BLOCKS erzeugt ein Voxelmodell aus belegten '
                 'Extrusionspfaden (1..8 mm je Achse, 0.1-mm-Raster). Kein exaktes Volumenmodell. '
                 'Support/Skirt/Brim werden nur anhand expliziter Feature-Tags ausgeschlossen. '
@@ -693,8 +699,8 @@ def build_pdf(out_pdf):
                 'Keine alten Supportbahnen nach dem Modell anhaengen, kein automatischer Druckstart.')
         st += P('Bei D0.6: Koerperspiel 0.108 mm, Stud-OD 4.746 mm, Wandvorgabe 1.2 mm, '
                 'Hohlnoppenwand 0.6 mm (eine düsengebundene Linie). Pin-Bohrungen 4.85 mm, Achsen-Aussenmass 4.8 mm (Spurbreite kompensiert). Tube 6.31/0.657 bleibt '
-                'Bestandsmass, da im Upload kein Roehrenmass definiert ist. Material, '
-                'Schrumpfung und Elefantenfuss erfordern reale Passungsproben.')
+                'Bestandsmass. Roehren jetzt nur mit nicht ueberlappenden Linienringen, '
+                'Materialschrumpfung und Elefantenfuss erfordern reale Passungsproben.')
         doc.render()
     return out_pdf
 

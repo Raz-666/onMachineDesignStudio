@@ -20238,9 +20238,9 @@ _web214 = open('web/index.html', encoding='utf-8').read()
 # the library looks from the ONE truth (the macro config variable)
 _libm214 = re.search(r'^variable_texture_lib: (.+)$', _mc214, re.M)
 _lib214 = _ast214.literal_eval(_libm214.group(1))
-tests.append(('R214/R253/R265/R266.2/R266.3/R286 texture library: 113 looks live in '
+tests.append(('R214/R253/R265/R266.2/R266.3/R286 texture library: 226 looks / 113 patterns live in '
     'the macro config (appearance names, full 9-key sets, ranges valid)',
-    len(_lib214) == 113
+    len(_lib214) == 226
     and {v['texture_pattern'] for v in _lib214.values()}
         == set(_tx175.PATTERN_NAMES)
     and all(sorted(v) == sorted(['texture_mode', 'texture_fuzzy_thick',

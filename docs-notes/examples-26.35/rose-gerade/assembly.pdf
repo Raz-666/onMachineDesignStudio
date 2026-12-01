@@ -1,0 +1,40 @@
+%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj
+4 0 obj << /Length 1127 >> stream
+BT
+/F1 11 Tf
+40 790 Td
+15 TL
+(R2 NATIVE BOTANICAL - MODEL ONLY / SLICE BEFORE PRINTING) Tj T*
+(rose / gerade) Tj T*
+(Peg 3.18 mm, slide bore 3.288 mm, press socket 3.126 mm) Tj T*
+(Upper peg 18 mm = leaves 3.2 + spacer 5.4 + head 6.4 + cap 3 mm) Tj T*
+(Lower peg 4 mm fits foot socket depth 4 mm. Fit and stability not proven.) Tj T*
+(See assembly.svg for dimensioned stack; STL plates use by-layer slicing.) Tj T*
+(Sideways stems: add tree supports from bed and 3 mm brim in slicer.) Tj T*
+(Other parts: upright as exported. Check supports and preview every layer.) Tj T*
+(No automatic Fin supports generated. No direct G-code / no autoprint.) Tj T*
+(ASSEMBLY:) Tj T*
+(Print requested counts, remove supports and inspect each socket.) Tj T*
+(Insert lower stem peg 4 mm into foot socket \(shoulder at foot top\).) Tj T*
+(Slide both leaves over upper peg, rotate leaves as desired.) Tj T*
+(Add spacer, slide flower head onto peg, press cap onto final 3 mm.) Tj T*
+(Do not force a tight fit. Print fit coupons first and tune in slicer.) Tj T*
+(Bent/hanging stems require support/orientation planning and stability test.) Tj T*
+ET
+endstream endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001420 00000 n 
+trailer << /Size 6 /Root 1 0 R >>
+startxref
+1490
+%%EOF

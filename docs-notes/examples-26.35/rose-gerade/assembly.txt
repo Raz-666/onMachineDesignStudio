@@ -1,0 +1,6 @@
+1. Print requested counts, remove supports and inspect each socket.
+2. Insert lower stem peg 4 mm into foot socket (shoulder at foot top).
+3. Slide both leaves over upper peg, rotate leaves as desired.
+4. Add spacer, slide flower head onto peg, press cap onto final 3 mm.
+5. Do not force a tight fit. Print fit coupons first and tune in slicer.
+6. Bent/hanging stems require support/orientation planning and stability test.

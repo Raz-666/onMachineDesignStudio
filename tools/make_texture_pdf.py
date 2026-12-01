@@ -3,8 +3,8 @@
 request, .136m round): how the wall displacement works, the EXACT mapping
 of every setting, the patterns with previews sampled from the REAL
 pattern functions (tools/r2_texture.py _build_patterns - not redrawn,
-the images ARE the code output), and the 95 library presets listed per
-pattern (R286: 55 Patterns, 95 library presets, alle nahtlos).
+the images ARE the code output), and the current library presets listed per
+pattern (26.35: 113 patterns, 226 library presets, all seamless).
 
 Content basis: tools/r2_texture.py (_build_patterns, apply_texture,
 pattern() cylinder mapping, fuzzy disc), macros/17_generator.cfg
@@ -113,7 +113,7 @@ class Doc(BaseDocTemplate):
 import r2_texture
 from r2_version import VERSION as _R2VER
 
-# the library presets (R286: 95), read from the ONE truth (macros/17_generator.cfg)
+# the library presets (26.35: 226), read from the ONE truth (macros/17_generator.cfg)
 _here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _cfg = open(os.path.join(_here, 'macros', '17_generator.cfg'),
             encoding='utf-8').read()

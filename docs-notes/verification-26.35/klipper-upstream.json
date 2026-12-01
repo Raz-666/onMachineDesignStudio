@@ -1,0 +1,11 @@
+{
+  "checked_utc": "2026-11-30",
+  "repository": "Klipper3d/klipper",
+  "commit": "e6c3e65fd583f2759f60dbec20a559e45d08fbd3",
+  "commit_date": "2026-11-28T02:12:55Z",
+  "path": "docs/Config_Changes.md",
+  "blob": "61173e5e85df9208e37d3d6573bc22d8c08f0ee4",
+  "bytes": 35407,
+  "sha256": "1a8edd5953d93a875b704c59e34d508493e6108e4fe3808f05c9293b35f39979",
+  "stored": "Excerpt covering 2026 and coordinate changes 2025-11; full source fetched through gh api"
+}

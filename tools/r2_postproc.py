@@ -77,7 +77,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-26.34'
+POSTPROC_RELEASE = 'R2-2026-11-26.35'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -19474,6 +19474,11 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
             a('M83')
             a('M107   ; R2-BRICKS: first layer = fan off')
 
+            def _tube121(tx, ty, feed):
+                from r2_brick_fit import ring_radii
+                for radius in ring_radii(_TO216, BRICK_TUBE_WALL * _s216, wid):
+                    _emit_loop(pen, _circle(tx, ty, radius, 24), e_wall, feed)
+
             def _loops(cx0, cy0, cx1, cy1, e, feed):
                 _emit_loop(pen, _rect_loop(cx0, cy0, cx1, cy1), e, feed)
 
@@ -19589,25 +19594,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                         _ty121('Bottom surface')
                         _walls216(x0, y0, x1, y1, 1400)
                         for tx, ty in c['tubes']:
-                            _emit_loop(pen, _circle(tx, ty,
-                                                    _TO216 / 2.0
-                                                    - wid / 2.0, 24),
-                                       e_wall, 1600)
-                            _emit_loop(pen, _circle(tx, ty,
-                                                    _TO216 / 2.0
-                                                    - BRICK_TUBE_WALL
-                                                    + wid / 2.0, 20),
-                                       e_wall, 1600)
-                        for tx, ty in c['tubes']:
-                            _emit_loop(pen, _circle(tx, ty,
-                                                    _TO216 / 2.0
-                                                    - wid / 2.0, 24),
-                                       e_wall, 1600)
-                            _emit_loop(pen, _circle(tx, ty,
-                                                    _TO216 / 2.0
-                                                    - BRICK_TUBE_WALL
-                                                    + wid / 2.0, 20),
-                                       e_wall, 1600)
+                            _tube121(tx, ty, 1600)
                         _hatch_rect(x0 + 2 * wid, y0 + 2 * wid,
                                     x1 - 2 * wid, y1 - 2 * wid, keeps,
                                     li, 1600)
@@ -19624,26 +19611,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                         else:
                             _ty121('Wall-Inner')
                             for tx, ty, _r in kact:
-                                _emit_loop(pen, _circle(tx, ty,
-                                                        _TO216 / 2.0
-                                                        - wid / 2.0, 24),
-                                           e_wall, 2200)
-                                _emit_loop(pen, _circle(tx, ty,
-                                                        _TO216 / 2.0
-                                                        - BRICK_TUBE_WALL
-                                                        + wid / 2.0, 20),
-                                           e_wall, 2200)
-                            _ty121('Wall-Inner')
-                            for tx, ty, _r in kact:
-                                _emit_loop(pen, _circle(tx, ty,
-                                                        _TO216 / 2.0
-                                                        - wid / 2.0, 24),
-                                           e_wall, 2200)
-                                _emit_loop(pen, _circle(tx, ty,
-                                                        _TO216 / 2.0
-                                                        - BRICK_TUBE_WALL
-                                                        + wid / 2.0, 20),
-                                           e_wall, 2200)
+                                _tube121(tx, ty, 2200)
                             _ty121('Internal solid infill')
                             _hatch_rect(x0 + 2 * wid, fy + 2 * wid,
                                         x1 - 2 * wid, y1 - 2 * wid, kact, li)
@@ -19921,15 +19889,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                         _loops(x0 + wid, y0 + wid, x1 - wid, y1 - wid,
                                e_wall, _fw + 200)
                         for tx, ty in c['tubes']:
-                            _emit_loop(pen, _circle(tx, ty,
-                                                    _TO216 / 2.0
-                                                    - wid / 2.0, 24),
-                                       e_wall, _fw)
-                            _emit_loop(pen, _circle(tx, ty,
-                                                    _TO216 / 2.0
-                                                    - BRICK_TUBE_WALL
-                                                    + wid / 2.0, 20),
-                                       e_wall, _fw)
+                            _tube121(tx, ty, _fw)
                         _ty121('Internal solid infill')
                         _hatch_rect(x0 + 2 * wid, y0 + 2 * wid,
                                     x1 - 2 * wid, y1 - 2 * wid, keeps,
@@ -20059,15 +20019,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                         _loops(x0 + wid, y0 + wid, x1 - wid, y1 - wid,
                                e_wall, _fw + 200)
                         for tx, ty in c['tubes']:
-                            _emit_loop(pen, _circle(tx, ty,
-                                                    _TO216 / 2.0
-                                                    - wid / 2.0, 24),
-                                       e_wall, _fw)
-                            _emit_loop(pen, _circle(tx, ty,
-                                                    _TO216 / 2.0
-                                                    - BRICK_TUBE_WALL
-                                                    + wid / 2.0, 20),
-                                       e_wall, _fw)
+                            _tube121(tx, ty, _fw)
                         _ty121('Internal solid infill')
                         _hatch_rect(x0 + 2 * wid, y0 + 2 * wid,
                                     x1 - 2 * wid, y1 - 2 * wid, keeps,
@@ -20111,15 +20063,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                     _loops(x0 + wid, y0 + wid, x1 - wid, y1 - wid,
                            e_wall, 1600)
                     for tx, ty in c['tubes']:
-                        _emit_loop(pen, _circle(tx, ty,
-                                                _TO216 / 2.0
-                                                - wid / 2.0, 24),
-                                   e_wall, 1600)
-                        _emit_loop(pen, _circle(tx, ty,
-                                                _TO216 / 2.0
-                                                - BRICK_TUBE_WALL
-                                                + wid / 2.0, 20),
-                                   e_wall, 1600)
+                        _tube121(tx, ty, 1600)
                     if c['tubes']:
                         _hatch_rect(x0 + 2 * wid, y0 + 2 * wid,
                                     x1 - 2 * wid, y1 - 2 * wid, keeps,
@@ -20136,15 +20080,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                     if c['tubes']:
                         _ty121('Wall-Inner')
                         for tx, ty in c['tubes']:
-                            _emit_loop(pen, _circle(tx, ty,
-                                                    _TO216 / 2.0
-                                                    - wid / 2.0, 24),
-                                       e_wall, 2200)
-                            _emit_loop(pen, _circle(tx, ty,
-                                                    _TO216 / 2.0
-                                                    - BRICK_TUBE_WALL
-                                                    + wid / 2.0, 20),
-                                       e_wall, 2200)
+                            _tube121(tx, ty, 2200)
                     if li == c['nl']:
                         _ty121('Top surface')
                         _hatch_rect(x0 + 2 * wid, y0 + 2 * wid,
@@ -20696,6 +20632,11 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
                 a('APPLY_TYPE TYPE=%s'
                   % (_lookup_type(t) or 'CUSTOM'))
 
+            def _tube125(tx, ty, feed):
+                from r2_brick_fit import ring_radii
+                for radius in ring_radii(BRICK_TUBE_OD, BRICK_TUBE_WALL, wid):
+                    _emit_loop(pen, _circle(tx, ty, radius, 24), e_wall, feed)
+
             _SLOPE_DIR125 = {'W': (-1, 0), 'E': (1, 0),
                              'S': (0, -1), 'N': (0, 1)}
 
@@ -20773,12 +20714,15 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
                     _emit_loop(pen, _rect_loop(x0 + wid, y0 + wid,
                                                x1 - wid, y1 - wid),
                                e_wall, 1600)
-                    for q, r in _brick_hatch(x0 + 2 * wid, y0 + 2 * wid,
-                                             x1 - 2 * wid, y1 - 2 * wid, [],
-                                             wid, 45, 0.35):
-                        pen.travel(q[0], q[1])
-                        pen.extrude(r[0], r[1],
-                                    math.hypot(r[0] - q[0], r[1] - q[1]) * e_wall, 1600)
+                    for tx, ty in p['tubes']:
+                        _tube125(tx, ty, 1600)
+                    if p['tubes']:
+                        for q, r in _brick_hatch(x0 + 2 * wid, y0 + 2 * wid,
+                                                 x1 - 2 * wid, y1 - 2 * wid, keeps,
+                                                 wid, 45, 0.35):
+                            pen.travel(q[0], q[1])
+                            pen.extrude(r[0], r[1],
+                                        math.hypot(r[0] - q[0], r[1] - q[1]) * e_wall, 1600)
                 elif li <= nl:
                     _ty125('Outer wall')
                     _emit_loop(pen, _rect_loop(x0, y0, x1, y1), e_wall, 2200)
@@ -20788,15 +20732,7 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
                     if p['tubes']:
                         _ty125('Wall-Inner')
                         for tx, ty in p['tubes']:
-                            _emit_loop(pen, _circle(tx, ty,
-                                                    BRICK_TUBE_OD / 2.0
-                                                    - wid / 2.0, 24),
-                                       e_wall, 2200)
-                            _emit_loop(pen, _circle(tx, ty,
-                                                    BRICK_TUBE_OD / 2.0
-                                                    - BRICK_TUBE_WALL
-                                                    + wid / 2.0, 20),
-                                       e_wall, 2200)
+                            _tube125(tx, ty, 2200)
                     if li == nl:
                         _ty125('Top surface')
                         for q, r in _brick_hatch(x0 + 2 * wid, y0 + 2 * wid,
@@ -20807,7 +20743,7 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
                             pen.extrude(r[0], r[1],
                                         math.hypot(r[0] - q[0],
                                                    r[1] - q[1]) * e_wall, 1700)
-                    else:
+                    elif p['tubes']:
                         _ty125('Internal solid infill')
                         for q, r in _brick_hatch(x0 + 2 * wid, y0 + 2 * wid,
                                                  x1 - 2 * wid, y1 - 2 * wid,

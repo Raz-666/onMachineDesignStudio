@@ -67,8 +67,19 @@ families = [('RIDGES', 'RIDGES_V2'), ('WAVES', 'WAVES_V2'), ('GRID', 'GRID_V2'),
             ('PARQUET', 'PARQUET_V2'), ('FABRIC', 'FABRIC_V2'),
             ('PETAL', 'PETAL_V2'), ('PEBBLE', 'PEBBLE_V2'), ('BRAID', 'BRAID_V2')]
 v2_ok = all(a in T.PATTERN_NAMES and b in T.PATTERN_NAMES for a, b in families)
-check('3 >=2 Presets pro Texturtyp (V2-Varianten)', v2_ok,
+check('3a legacy V2-Patternfamilien bleiben erhalten', v2_ok,
       '(%d/13 Familien)' % sum(1 for a, b in families if a in T.PATTERN_NAMES and b in T.PATTERN_NAMES))
+
+# Count the ACTUAL preset library, not merely differently named pattern codes.
+import ast
+from collections import Counter
+from pathlib import Path
+_libtext = (Path(__file__).resolve().parent.parent/'macros/17_generator.cfg').read_text()
+_lib = ast.literal_eval(re.search(r'^variable_texture_lib: (.+)$',_libtext,re.M)[1])
+_counts = Counter(v['texture_pattern'] for v in _lib.values())
+check('3b >=2 echte Presets je Muster',
+      set(_counts)==set(T.PATTERN_NAMES) and min(_counts.values())>=2,
+      '(%d Presets / %d Muster)' % (len(_lib),len(_counts)))
 
 
 # ---- 4. nahtlose Muster ----

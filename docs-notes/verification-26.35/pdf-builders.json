@@ -1,0 +1,205 @@
+[
+  {
+    "builder": "make_angles_pdf.py",
+    "rc": 0,
+    "tail": [
+      "Wrote /home/user/onMachineDesignStudio/ANGLES.pdf (269564 bytes)"
+    ]
+  },
+  {
+    "builder": "make_bricks_pdf.py",
+    "rc": 0,
+    "tail": [
+      "Wrote /home/user/onMachineDesignStudio/BRICKS.pdf (211578 bytes)"
+    ]
+  },
+  {
+    "builder": "make_cableties_pdf.py",
+    "rc": 0,
+    "tail": [
+      "Wrote /home/user/onMachineDesignStudio/CABLETIES.pdf (252365 bytes)"
+    ]
+  },
+  {
+    "builder": "make_cakesplit_pdf.py",
+    "rc": 0,
+    "tail": [
+      "written /home/user/onMachineDesignStudio/CUTSPLIT.pdf (83370 bytes)"
+    ]
+  },
+  {
+    "builder": "make_calibration_pdf.py",
+    "rc": 0,
+    "tail": [
+      "geschrieben: /home/user/onMachineDesignStudio/KALIBRIERUNG.pdf 155619 B"
+    ]
+  },
+  {
+    "builder": "make_colorpic_pdf.py",
+    "rc": 0,
+    "tail": [
+      "Wrote /home/user/onMachineDesignStudio/COLORPIC.pdf (236861 bytes)"
+    ]
+  },
+  {
+    "builder": "make_creative_pdf.py",
+    "rc": 0,
+    "tail": [
+      "[ok] CREATIVE_POSSIBILITIES.pdf: 11 pages, 13 recipes"
+    ]
+  },
+  {
+    "builder": "make_displays_pdf.py",
+    "rc": 0,
+    "tail": [
+      "DISPLAYS_WEB_UI.pdf built (0 flowables)"
+    ]
+  },
+  {
+    "builder": "make_feature_pdf.py",
+    "rc": 0,
+    "tail": [
+      "FEATURE_TAGGING.pdf built (0 flowables)"
+    ]
+  },
+  {
+    "builder": "make_frames_pdf.py",
+    "rc": 0,
+    "tail": [
+      "Wrote /home/user/onMachineDesignStudio/FRAMES.pdf (189473 bytes)"
+    ]
+  },
+  {
+    "builder": "make_gaskets_pdf.py",
+    "rc": 0,
+    "tail": [
+      "Wrote /home/user/onMachineDesignStudio/GASKETS.pdf (344120 bytes)"
+    ]
+  },
+  {
+    "builder": "make_generators_pdf.py",
+    "rc": 0,
+    "tail": [
+      "[ok] GENERATORS_TOOLS.pdf: 15 pages, 13 generators, 15 tools"
+    ]
+  },
+  {
+    "builder": "make_geometry_pdf.py",
+    "rc": 0,
+    "tail": [
+      "Wrote /home/user/onMachineDesignStudio/GEOMETRY.pdf (252650 bytes)"
+    ]
+  },
+  {
+    "builder": "make_labels_pdf.py",
+    "rc": 0,
+    "tail": [
+      "Wrote /home/user/onMachineDesignStudio/LABELS.pdf (235299 bytes)"
+    ]
+  },
+  {
+    "builder": "make_lithophane_pdf.py",
+    "rc": 0,
+    "tail": [
+      "Wrote /home/user/onMachineDesignStudio/LITHOPHANE.pdf (218603 bytes)"
+    ]
+  },
+  {
+    "builder": "make_manual_pdf.py",
+    "rc": 0,
+    "tail": [
+      "MANUAL.pdf built (illustrated user handbook, R2-2026-11-26.35)"
+    ]
+  },
+  {
+    "builder": "make_mirror_pdf.py",
+    "rc": 0,
+    "tail": [
+      "Wrote /home/user/onMachineDesignStudio/MIRROR.pdf (153912 bytes)"
+    ]
+  },
+  {
+    "builder": "make_molds_pdf.py",
+    "rc": 0,
+    "tail": [
+      "[ok] MOLDS.pdf: 11 pages, version R2-2026-11-26.35, 34 LCD rows, 5 live runs"
+    ]
+  },
+  {
+    "builder": "make_plotter_pdf.py",
+    "rc": 0,
+    "tail": [
+      "Wrote /home/user/onMachineDesignStudio/PLOTTER.pdf (199540 bytes)"
+    ]
+  },
+  {
+    "builder": "make_postproc_pdf.py",
+    "rc": 0,
+    "tail": [
+      "/tmp/r2pdf_pp4_ofszi3h9/statprobe.gcode: 1157 Zeilen",
+      "geschrieben: /home/user/onMachineDesignStudio/POSTPROCESSING.pdf 171032 B"
+    ]
+  },
+  {
+    "builder": "make_preprint_pdf.py",
+    "rc": 0,
+    "tail": [
+      "/tmp/r2pdf_pp_p7mgks0q/statprobe.gcode: 1157 Zeilen",
+      "geschrieben: /home/user/onMachineDesignStudio/PREPRINT_LIVETUNING.pdf 251341 B"
+    ]
+  },
+  {
+    "builder": "make_range_pdf.py",
+    "rc": 0,
+    "tail": [
+      "[meta] V04_CProfil24_L6-18.gcode: thumbnail + time + filament added",
+      "[meta] V05_CProfil24_L6-15.gcode: thumbnail + time + filament added",
+      "Wrote /home/user/onMachineDesignStudio/RANGE.pdf (180423 bytes)"
+    ]
+  },
+  {
+    "builder": "make_scale_pdf.py",
+    "rc": 0,
+    "tail": [
+      "Wrote /home/user/onMachineDesignStudio/SCALE.pdf (185714 bytes)"
+    ]
+  },
+  {
+    "builder": "make_stencil_pdf.py",
+    "rc": 0,
+    "tail": [
+      "Wrote /home/user/onMachineDesignStudio/STENCIL.pdf (306072 bytes)"
+    ]
+  },
+  {
+    "builder": "make_stringart_pdf.py",
+    "rc": 0,
+    "tail": [
+      "[stringart] planning 520 chords (greedy, 100x100 grid)...",
+      "[stringart] planning 1200 chords (greedy, 100x100 grid)...",
+      "Wrote /home/user/onMachineDesignStudio/STRINGART.pdf (364828 bytes)"
+    ]
+  },
+  {
+    "builder": "make_texture_pdf.py",
+    "rc": 0,
+    "tail": [
+      "[ok] TEXTURING.pdf: 127 pages, 113 patterns (113 with library presets), 226 presets"
+    ]
+  },
+  {
+    "builder": "make_toolchain_pdf.py",
+    "rc": 0,
+    "tail": [
+      "[meta] V01_Turm40_L10-40.gcode: thumbnail + time + filament added",
+      "Wrote /home/user/onMachineDesignStudio/TOOLCHAIN.pdf (190936 bytes)"
+    ]
+  },
+  {
+    "builder": "make_twist_pdf.py",
+    "rc": 0,
+    "tail": [
+      "Wrote /home/user/onMachineDesignStudio/TWIST.pdf (206943 bytes)"
+    ]
+  }
+]

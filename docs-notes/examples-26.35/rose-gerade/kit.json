@@ -1,0 +1,269 @@
+{
+  "schema": "r2-native-botanical-kit/1",
+  "plant": "rose",
+  "posture": "gerade",
+  "design": "Original R2 adaptation, NOT catalogue-part replicas",
+  "print_ready": false,
+  "mesh_geometry_available": true,
+  "bar_mm": 3.18,
+  "slide_bore_mm": 3.2880000000000003,
+  "press_socket_mm": 3.1260000000000003,
+  "fit_physically_verified": false,
+  "parts": [
+    {
+      "file": "foot.stl",
+      "count": 1,
+      "triangles": 640,
+      "bounds_mm": [
+        [
+          -16.0,
+          16.0
+        ],
+        [
+          -16.0,
+          16.0
+        ],
+        [
+          0.0,
+          8.0
+        ]
+      ]
+    },
+    {
+      "file": "stem.stl",
+      "count": 1,
+      "triangles": 3840,
+      "bounds_mm": [
+        [
+          -2.0,
+          2.0
+        ],
+        [
+          -2.0,
+          2.0
+        ],
+        [
+          0.0,
+          72.0
+        ]
+      ]
+    },
+    {
+      "file": "leaf.stl",
+      "count": 2,
+      "triangles": 512,
+      "bounds_mm": [
+        [
+          -4.2,
+          21.2
+        ],
+        [
+          -6.8475183,
+          6.8475183
+        ],
+        [
+          0.0,
+          1.6
+        ]
+      ]
+    },
+    {
+      "file": "head.stl",
+      "count": 1,
+      "triangles": 1024,
+      "bounds_mm": [
+        [
+          -14.1703415,
+          15.2885923
+        ],
+        [
+          -14.8583609,
+          15.0450324
+        ],
+        [
+          0.0,
+          6.4
+        ]
+      ]
+    },
+    {
+      "file": "spacer.stl",
+      "count": 1,
+      "triangles": 512,
+      "bounds_mm": [
+        [
+          -3.6,
+          3.6
+        ],
+        [
+          -3.6,
+          3.6
+        ],
+        [
+          0.0,
+          5.4
+        ]
+      ]
+    },
+    {
+      "file": "cap.stl",
+      "count": 1,
+      "triangles": 640,
+      "bounds_mm": [
+        [
+          -3.5,
+          3.5
+        ],
+        [
+          -3.5,
+          3.5
+        ],
+        [
+          0.0,
+          4.0
+        ]
+      ]
+    }
+  ],
+  "assembly": [
+    "Print requested counts, remove supports and inspect each socket.",
+    "Insert lower stem peg 4 mm into foot socket (shoulder at foot top).",
+    "Slide both leaves over upper peg, rotate leaves as desired.",
+    "Add spacer, slide flower head onto peg, press cap onto final 3 mm.",
+    "Do not force a tight fit. Print fit coupons first and tune in slicer.",
+    "Bent/hanging stems require support/orientation planning and stability test."
+  ],
+  "limitations": [
+    "No replacement claim for original numbered parts, clips or ball joints.",
+    "Postures use continuous curved stems, NOT unimplemented articulated joints.",
+    "Organic silhouettes are stylized, not botanically exact CAD scans.",
+    "Individual STL models and arranged plate STL meshes. Re-slice required."
+  ],
+  "plate_layout": {
+    "origin_mm": [
+      0.0,
+      0.0
+    ],
+    "bed_size_mm": [
+      220.0,
+      220.0
+    ],
+    "brim_recommendation_mm": 3,
+    "minimum_object_gap_mm": 8,
+    "mode": "BY_LAYER_ONLY",
+    "supports_generated": false,
+    "support_strategy": "Stem laid on side: organic/tree supports from bed plus 3-mm brim; inspect underside. Other parts upright as exported. Never print by object.",
+    "plates": [
+      {
+        "file": "plate-01.stl",
+        "parts": [
+          {
+            "part": "foot.stl",
+            "copy": 1,
+            "origin_mm": [
+              6.0,
+              6.0,
+              0
+            ],
+            "size_mm": [
+              32.0,
+              32.0,
+              8.0
+            ],
+            "support_required": false
+          },
+          {
+            "part": "stem.stl",
+            "copy": 1,
+            "origin_mm": [
+              46.0,
+              6.0,
+              0
+            ],
+            "size_mm": [
+              4.0,
+              72.0,
+              4.0
+            ],
+            "support_required": true
+          },
+          {
+            "part": "leaf.stl",
+            "copy": 1,
+            "origin_mm": [
+              58.0,
+              6.0,
+              0
+            ],
+            "size_mm": [
+              25.4,
+              13.6950366,
+              1.6
+            ],
+            "support_required": false
+          },
+          {
+            "part": "leaf.stl",
+            "copy": 2,
+            "origin_mm": [
+              91.4,
+              6.0,
+              0
+            ],
+            "size_mm": [
+              25.4,
+              13.6950366,
+              1.6
+            ],
+            "support_required": false
+          },
+          {
+            "part": "head.stl",
+            "copy": 1,
+            "origin_mm": [
+              124.80000000000001,
+              6.0,
+              0
+            ],
+            "size_mm": [
+              29.458933799999997,
+              29.903393299999998,
+              6.4
+            ],
+            "support_required": false
+          },
+          {
+            "part": "spacer.stl",
+            "copy": 1,
+            "origin_mm": [
+              162.25893380000002,
+              6.0,
+              0
+            ],
+            "size_mm": [
+              7.2,
+              7.2,
+              5.4
+            ],
+            "support_required": false
+          },
+          {
+            "part": "cap.stl",
+            "copy": 1,
+            "origin_mm": [
+              177.4589338,
+              6.0,
+              0
+            ],
+            "size_mm": [
+              7.0,
+              7.0,
+              4.0
+            ],
+            "support_required": false
+          }
+        ]
+      }
+    ]
+  }
+}

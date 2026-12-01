@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Bricks > Botanicals: validated planning bridge for the supplied 25-plant catalogue.
 
+Alongside the preserved catalogue plan, native R2 STL adaptations are exported.
 The upload describes envelopes and slicer intentions, not actual meshes for
 organic parts/ball sockets/clips. Reports therefore never masquerade as print
 jobs; missing geometry is explicit. Existing ordinary bricks use the same fit.
@@ -56,6 +57,11 @@ def export_plan(root, plant='rose', posture='gerade', quantity=1, nozzle=.6,
                              'Clutch strength needs physical fit coupons; data are not measured fit evidence.'])
     # No suffix .gcode and no auto-selection. Exclusive directory keeps old runs.
     run = Path(tempfile.mkdtemp(prefix=plant+'-', dir=out))
+    from r2_botanical_mesh import export_native_kit
+    native=export_native_kit(run/'native',plant,posture,quantity,nozzle,layer_h,bed)
+    data['native_kit']={'manifest':'native/kit.json','assembly':'native/assembly.pdf',
+                        'geometry_available':True,'print_ready':False,
+                        'note':'Original R2 adaptation, not replicas of catalogue parts'}
     dest = run / 'plan.json';dest.write_text(json.dumps(data, ensure_ascii=False, indent=2)+'\n')
     lines = ['BOTANICALS - PLAN ONLY / NOT PRINT READY', manager.katalog[plant].name,
              f'Posture: {posture}; quantity: {quantity}; nozzle: {nozzle:g} mm',
@@ -76,7 +82,7 @@ def main():
     p.add_argument('--posture',default='gerade');p.add_argument('--quantity',type=int,default=1)
     p.add_argument('--nozzle',type=float,default=.6);p.add_argument('--layer',type=float,default=.16)
     a=p.parse_args();path,_=export_plan(a.out,a.plant,a.posture,a.quantity,a.nozzle,a.layer)
-    print('Plan only, actual part geometry missing:', path)
+    print('Catalogue plan + native R2 STL kit (re-slice required):', path)
 
 
 if __name__=='__main__':

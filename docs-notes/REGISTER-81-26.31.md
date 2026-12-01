@@ -48,7 +48,7 @@ Entscheidung. Kombinationen benennen bewusst den noch offenen Teil.
 | 33 | Retraction-Hierarchie | V/O/F: vorhandene Retraction-/Overridepfade; Anzeigeparität und Registerzuordnung abschließen. |
 | 34 | Datei-Speed gegen reale Geschwindigkeit | V/F: längengewichtete Messwerte aus Paketkorrektur; physikalisch erreichbare Geschwindigkeit und Beschleunigungsgrenzen Feld. |
 | 35 | Konsolenflut | O/F: konkrete R2-Meldungsquellen noch nach Häufigkeit bilanzieren; Klipper-eigene Stats getrennt behandeln. |
-| 36 | Texturbibliothek/Presets | **O (gezählt):** 113 Muster und 113 Presets, genau ein Preset je Muster. Geforderte mindestens zwei pro Typ sind NICHT erfüllt; `verification-26.31/preset-coverage.json`. |
+| 36 | Texturbibliothek/Presets | **V ab 26.35:** 113 Muster / 226 Presets, jedes bisherige unverändert plus sanfte Variante mit anderer Skala/Amplitude. Tatsächliche CFG-Abdeckung in `verification-26.35/preset-coverage.json` und `test_release35_geometry.py`, keine bloße V2-Namenszählung. |
 | 37 | Vorschauen im PDF | V: Textur-PDF aus allen 113 Konfigurationscodes statt alter 55er-Liste; dynamischer Presetumfang. |
 | 38 | Z-Naht-Menü | V/O: vorhandenes Paket nachgezogen; finale Menü-zu-Registerzuordnung noch sichern. |
 | 39 | Haftung/bump_amp | V/F: Wandstärkenklemme und Tests, reale Haftung braucht Druck. |
@@ -86,8 +86,8 @@ Entscheidung. Kombinationen benennen bewusst den noch offenen Teil.
 | 71 | Setup/Update ZIP/GitHub | V/O/F: zehn Installersimulationen erfolgreich; historische Git-Migrationstestfixture musste ihren alten Commit wirklich laden. Netz/Serviceausführung am Pi bleibt Feld. |
 | 72 | Versionsstempel | V: Makro/Engine/Web/PDF aus derselben .31-Version; Engine-Buildkennung bleibt getrennt von Releasekennung. |
 | 73 | Doku aktuell/wahr | V/O: r165/r265 sauber, Makroindex 407, 28 PDF-Builder erfolgreich; nicht jede historische Prosa damit inhaltlich abgenommen. |
-| 74 | Grenzen/Agenda/Config_Changes | O/F: Agenda vorhanden, aktuellen externen Klipper-Änderungsabgleich noch belegen. Keine erfundenen Onlineprüfungen. |
-| 75 | Anwender-/Entwicklerpaket | O: Auslieferungsstrategie noch festlegen/dokumentieren; aktuell vollständiges Entwicklerpaket mit Fixtures. |
+| 74 | Grenzen/Agenda/Config_Changes | V/F (begrenzter Abgleich): `KLIPPER-26.35-ABGLEICH.md` belegt Abruf vom 2026-11-30, festen Upstream-Commit und Paket-Suchbefunde für 2026/Koordinatenänderung. Externe Nutzerprofile, ältere Änderungen und Live-Upgrade nicht pauschal zertifiziert. |
+| 75 | Anwender-/Entwicklerpaket | V ab 26.35: bewusste Ein-Paket-Strategie in `docs/DEPLOYMENT-STRATEGY.md`: vollständige ZIP für Anwender und Entwickler, kein ungetesteter Lite-Abzweig; Tests laufen nur auf Aufruf. Deployment auf echtem Pi bleibt Feld. |
 | 76 | E1/E4 printer.cfg | F/D: Nutzerfreigabe und echte Sonden-/Positionstests nötig; keine Nutzerkonfiguration offline geändert. |
 | 77 | Feldabnahme | F: Druckqualität, Passungen, Audio, RAM, MCU-Timing, Live-Wirkung. |
 | 78 | STL/Rekonstruktion | D: ausdrücklich abgehakt/zurückgestellt; OBJ-Ersatz erhalten. |
@@ -116,3 +116,25 @@ Entscheidung. Kombinationen benennen bewusst den noch offenen Teil.
   automatische neue Supporterzeugung sind nicht implementiert.
 - U34-Fit: Nennmaße/Formeln übernommen, Röhrenprofil unverändert; physische
   Klemmkraft und Materialschrumpfung nicht abgenommen. Keine Fit-Garantie.
+
+## Fortschritt 26.35 (neuer Beleg, ältere Releasebefunde bleiben Historie)
+
+- U34-Botanicals: zusätzlich echte **native R2-Adaptionen** für 25 Pflanzen ×
+  drei Haltungen, nicht exakte Katalogteile. Geschlossene Blatt-/Blüten-/Stängel-,
+  Fuß-/Distanz-/Kappennetze, dimensionierter 18-mm-Steckstapel, Montage-PDF/SVG,
+  reale angeordnete STL-Platten mit Bettgrenzen/Abständen. Offen bleiben die
+  ursprünglichen Clip-/Kugelgelenkteile, erzeugte Finnenstützen, Slicer-/Druck-
+  und Passungs-/Stabilitätsabnahme. Kein G-Code und keine Autodruckauswahl.
+- U34-Fit: doppelte Dachstein-Röhrenpfade und nahezu deckungsgleiche
+  Außen-/Innenringe entfernt. Independent Kits: Röhren ab Layer 1, kein
+  verschließender Hatch in Bohrungen, 1×N-Kern unterhalb der Decklage offen.
+  Gezielte Extrusionsabstandsregressionen; kein physischer Klemmsitzbeweis.
+- Audio: vorhandener Original-Intro-Opt-in bestätigt, standardmäßig OFF;
+  neue separate Hörprobe und Host-/Default-/Fehlerpfadregression.
+- #36 und #75 offline konkret abgeschlossen; #74 begrenzt quellbelegt.
+  #20 (gesamtes Dateinamenschema), #67 (komplette Testhygiene) und alle anderen
+  verbleibenden O-Anteile sind **nicht** durch diesen Zwischenstand erledigt.
+- Sicherung/Synchronisierung: ursprüngliche Workspace-Rücksetzung über Stash
+  und Remote-Fast-forward gerettet; Patch identisch zur vorhandenen .33-Sicherung.
+  Main-Historie nach Nachladen des flachen Klons ohne Konflikte integriert;
+  PR-/Merge-Ergebnis im Releasebericht, nicht als komplette Projektabnahme.

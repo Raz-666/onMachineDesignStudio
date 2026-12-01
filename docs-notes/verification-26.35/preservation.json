@@ -1,0 +1,8 @@
+{
+  "original_presets_unchanged": 113,
+  "original_uploads_unchanged": true,
+  "recovered_patch_equals_existing_backup": true,
+  "recovered_patch_sha256": "3d879a28e81648d1322fa6544a5baaf4b445e6551f8893234ff6bb4e1ab7869d",
+  "old_head": "eab27d67f8542d7c588aaebbba102ca0531f3ca2",
+  "integrated_main": "1d15eaea44ca5f0c74aac27f70eac5bac2ed76f3"
+}

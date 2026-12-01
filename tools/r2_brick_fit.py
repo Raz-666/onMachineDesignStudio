@@ -20,3 +20,16 @@ def brick_fit(nozzle=0.6, layer_h=0.2):
                 body_play=p['passung_spiel_mm'], wall=p['wand_empfohlen_mm'],
                 bar_d=LEGO_MASSE['bar_diameter_mm'], pin_hole_d=LEGO_MASSE['pin_hole_diameter_mm'],
                 axle_d=LEGO_MASSE['axle_diameter_mm'])
+
+
+def ring_radii(outer_diameter, wall, width):
+    """Non-overlapping extrusion centerlines for a hollow round wall.
+
+    Minimum printable wall is one line. Thin source walls must not be emitted
+    twice as an outside+inside pair at essentially the same radius.
+    """
+    if any(not math.isfinite(v) or v <= 0 for v in (outer_diameter, wall, width)):
+        raise ValueError('Ring dimensions must be finite and positive')
+    outer = outer_diameter / 2 - width / 2
+    radii = [outer-i*width for i in range(max(1, int(round(wall/width))))]
+    return [r for r in radii if r > width/2]

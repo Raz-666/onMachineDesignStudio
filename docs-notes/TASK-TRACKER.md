@@ -1,3 +1,18 @@
+## Sicherungsstand R2-2026-11-26.35 — 2026-11-30
+
+Echte native Botanicals-STL-Kits/Platten für 25 Pflanzen × drei Haltungen,
+bemaßte Montage-PDF/SVG; Originalkatalog bleibt separat erhalten. Keine exakten
+Clip-/Kugelgelenknachbauten, keine erzeugten Finnenstützen, kein direkter Druck.
+Bricks/Kit-Röhrenpfade und erste Kit-Lage korrigiert; physischer Fit bleibt offen.
+Register #36: 226 Presets / 113 Muster (zwei je Muster). #75: Ein-Paket-Strategie
+entschieden. #74: aktueller begrenzter Klipper-Quellenabgleich belegt. Optionaler
+Space-Intro-Opt-in bleibt default OFF; neue Hörprobe und Regression vorhanden.
+Workspace-Rücksetzung sicher geborgen; ZIP/Commit/PR-Merge siehe
+`docs-notes/RELEASE-26.35-VERIFICATION.md`. **Kein Gesamtabschluss:** ursprüngliche
+O-Aufträge (u.a. Dateinamenschema #20 und Gesamttesthygiene #67) bleiben offen.
+
+---
+
 ## Sicherungsstand R2-2026-11-26.34 — 2026-11-30
 
 Neue Benutzeraufträge: eigene Host-Roboterstimme (21 Namen/33 Varianten),
