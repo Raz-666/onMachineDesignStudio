@@ -1,0 +1,10 @@
+{
+  "repository": "https://github.com/Klipper3d/klipper",
+  "commit": "29d4ec2d6d840ee839333306003a400da186d41d",
+  "path": "klippy/gcode.py",
+  "sha256": "a2bcd6949b4263f608eaa71ba1cdfb713553542b7b90de739241b624f06415ae",
+  "bytes": 21351,
+  "fetched_via": "GitHub contents API",
+  "used_only_for": "Mocked offline parser dispatch, not deployed or packaged",
+  "full_rerun": "17/17, zero skips"
+}

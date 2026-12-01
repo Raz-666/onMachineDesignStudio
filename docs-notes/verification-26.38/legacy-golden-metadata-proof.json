@@ -1,0 +1,27 @@
+{
+  "historical_runs": [
+    {
+      "commit": "f5a8e08",
+      "output_sha256": "895135dc99f79a288273d5c750aeeb816c1edd1de5d5950977ba47e9bb0150a9",
+      "output_bytes": 4332328
+    },
+    {
+      "commit": "41ea002",
+      "output_sha256": "895135dc99f79a288273d5c750aeeb816c1edd1de5d5950977ba47e9bb0150a9",
+      "output_bytes": 4332328
+    }
+  ],
+  "current_output_sha256": "895135dc99f79a288273d5c750aeeb816c1edd1de5d5950977ba47e9bb0150a9",
+  "original_output_sha256": "313d3ccac29cad47fc46bdaa065b09ab72d134019dc39254fa2c1a61ea3fa0d0",
+  "only_text_differences": [
+    "FS_WALL_OUTER=25 -> FS_WALL_OUTER=35",
+    "FS_BRIDGE=19.9 -> FS_BRIDGE=62.1"
+  ],
+  "movement_lines_unchanged": true,
+  "existing_behavior_since": "26.30",
+  "all_other_output_bytes_identical": true,
+  "full_summary_identical": true,
+  "original_metadata_line": "_FILE_INFO TOTAL_LAYERS=15 BY_OBJECT=0 FS_WALL_OUTER=25 FA_WALL_OUTER=500 FS_WALL_INNER=45 FA_WALL_INNER=500 FS_INFILL_SOLID=50 FA_INFILL_SOLID=500 FS_BRIDGE=19.9 FA_BRIDGE=500 FS_C1=35 TYPES=WALL-OUTER,WALL-INNER,INFILL-SOLID,BRIDGE,C1 CUSTOMRES=3 CUSTOMGROUPS=C1 FTRAVEL=600 MAXRATE=4.2 SEAM=112,18 SEAMN=18 RETRACT=slicer RETRACT_STATUS=can RETRACT_MAX=1.0",
+  "current_metadata_line": "_FILE_INFO TOTAL_LAYERS=15 BY_OBJECT=0 FS_WALL_OUTER=35 FA_WALL_OUTER=500 FS_WALL_INNER=45 FA_WALL_INNER=500 FS_INFILL_SOLID=50 FA_INFILL_SOLID=500 FS_BRIDGE=62.1 FA_BRIDGE=500 FS_C1=35 TYPES=WALL-OUTER,WALL-INNER,INFILL-SOLID,BRIDGE,C1 CUSTOMRES=3 CUSTOMGROUPS=C1 FTRAVEL=600 MAXRATE=4.2 SEAM=112,18 SEAMN=18 RETRACT=slicer RETRACT_STATUS=can RETRACT_MAX=1.0",
+  "current_engine_sha256": "5aac805db16d213861edb5be6314ad95ea68845787914e5e97dc14c2361a179d"
+}

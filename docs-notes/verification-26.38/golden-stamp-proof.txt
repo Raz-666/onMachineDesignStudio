@@ -1,0 +1,1 @@
+PASS: all 23 .37 frozen fixture MD5s and summaries reproduced byte-exactly by .38 with ONLY POSTPROC_RELEASE restored to .37. Notification fixes and original-reference-only botanical exports do not change these executable generator/process contents.

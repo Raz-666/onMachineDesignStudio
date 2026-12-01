@@ -8,7 +8,7 @@
   "vsdlist": 1,
   "input": 624
  },
- "sha256": "e8be0948bbf01ea6",
+ "sha256": "1165d4d31ab716a8",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -17305,15 +17305,15 @@
        {
         "id": "__main __gen __bricks __botanicals",
         "type": "list",
-        "name": "Botanicals (STL)",
+        "name": "Botanicals (Original)",
         "enable": "{'gcode_macro GEN_BOTANICALS' in printer}",
         "children": [
          {
           "id": "__main __gen __bricks __botanicals __info",
           "type": "command",
-          "name": "Info: meshes missing",
+          "name": "Info: original fehlt",
           "gcode": [
-           "RESPOND MSG=\"25 plant plans, parts and dimensions. Organic meshes missing: JSON/PDF only, no print job.\""
+           "RESPOND MSG=\"Original replica BLOCKED: exact set/model, parts geometry and assembly required. Catalogue draft/audit only - no R2 substitutes or print job.\""
           ],
           "children": []
          },
@@ -17624,7 +17624,7 @@
          {
           "id": "__main __gen __bricks __botanicals __create",
           "type": "command",
-          "name": "{'> EXPORT STL <' if printer['gcode_macro _STATE'].gen_arm|default('') == 'botanicals' else 'Export STL > 2x'}",
+          "name": "{'> PRUEFBERICHT <' if printer['gcode_macro _STATE'].gen_arm|default('') == 'botanicals' else 'Original-Check > 2x'}",
           "gcode": [
            "GEN_BOTANICALS CONFIRM=1"
           ],

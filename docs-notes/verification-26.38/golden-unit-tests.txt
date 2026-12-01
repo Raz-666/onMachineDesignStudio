@@ -1,0 +1,16 @@
+test_candidate_comparison_ignores_only_engine_identity (__main__.BaselineTests.test_candidate_comparison_ignores_only_engine_identity) ... ok
+test_copy_of_reference_matches (__main__.BaselineTests.test_copy_of_reference_matches) ... ok
+test_documented_feature_feed_metadata_delta_is_narrow (__main__.BaselineTests.test_documented_feature_feed_metadata_delta_is_narrow) ... ok
+test_documented_r258_delta_rejects_other_mutations (__main__.BaselineTests.test_documented_r258_delta_rejects_other_mutations) ... ok
+test_documented_seq_delta_rejects_other_mutations (__main__.BaselineTests.test_documented_seq_delta_rejects_other_mutations) ... ok
+test_documented_zscan_delta_rejects_other_mutations (__main__.BaselineTests.test_documented_zscan_delta_rejects_other_mutations) ... ok
+test_end_to_end_mutated_golden_fails (__main__.BaselineTests.test_end_to_end_mutated_golden_fails) ... ok
+test_input_output_summary_and_engine_mutations_are_detected (__main__.BaselineTests.test_input_output_summary_and_engine_mutations_are_detected) ... ok
+test_missing_or_extra_fields_and_cases_are_detected (__main__.BaselineTests.test_missing_or_extra_fields_and_cases_are_detected) ... ok
+test_reference_backup_mutation_is_rejected (__main__.BaselineTests.test_reference_backup_mutation_is_rejected) ... ok
+test_worker_uses_current_synthetic_case_and_no_original_write (__main__.BaselineTests.test_worker_uses_current_synthetic_case_and_no_original_write) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 8.712s
+
+OK

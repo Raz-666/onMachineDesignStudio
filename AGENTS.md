@@ -6,6 +6,23 @@ BMG Direct Drive, MicroProbe, 12864-LCD, Mainsail). Sprache des Projekts ist
 **Deutsch** (Doku, Menüs, Meldungen) – Antworten an den Nutzer auf Deutsch,
 du-Anrede, technisch präzise, ohne Fülltext.
 
+## Vorrangiger Einstieg 26.38
+
+Die Branch-/Versions-/Merge-Angaben im folgenden älteren Stand sind historisch.
+Aktiven Branch und Remote immer prüfen, nie auf den dort genannten alten Branch
+wechseln. `.37` ist bereits gemergt; `.38` bearbeitet Analyse-Restaufträge und
+die verbindliche Botanicals-Originaltreue. Aktuelle Nachweise stehen in
+`docs-notes/RELEASE-26.38-VERIFICATION.md`; nächste freie Nummer stets anhand
+der vorhandenen ZIPs ermitteln, keine alte ZIP überschreiben.
+
+Bei zurückgesetztem Workspace: Änderungen inkl. ungetrackter Dateien erst
+sichern, Remote/Historie nachladen, sicher fast-forward/mergen. Kein Reset,
+Force-Push oder blindes Wiederanwenden alter Patches. Die alte Workspace-
+Differenz war mehrfach identisch zur erhaltenen .33-Recovery-Sicherung.
+Aufgabenführung: REGISTER-81 plus ANALYSE-RESTAUFTRAEGE-26.38 und MASTER-TODO
+zusammen lesen. Nutzer hat ZIP/Commit/Push/**Merge nach grünen Checks** beauftragt.
+Botanicals: keine native Ersatzkonstruktion als fertigen Originalnachbau anbieten.
+
 **Wenn der Nutzer „mach einfach weiter" sagt:** lies der Reihe nach
 1. zuerst dieses Dokument (Aktueller Stand, Regeln),
 2. `git status --short --branch` + `git log --oneline -3`,

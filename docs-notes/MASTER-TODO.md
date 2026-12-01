@@ -1,3 +1,23 @@
+## Aktueller Ergänzungsstand 26.38 — 2026-11-30
+
+Nutzerauftrag: auch unfertige/versteckte Aufträge unter `analyse/` nachverfolgen;
+Botanicals **originalgetreu mit denselben Teilen und Montageergebnis**, keine
+vereinfachte Ersatzversion. Der reguläre Export erzeugt deshalb nur explizite
+BLOCKED_REFERENCE-Prüfberichte, solange Originalidentität/Teile/Montage fehlen.
+Alte native Modelle und Daten bleiben erhalten, erfüllen diesen Auftrag nicht.
+
+Aktive Aufgabenführung gemeinsam lesen:
+`docs-notes/REGISTER-81-26.31.md` (ursprüngliche 81 Positionen),
+`docs-notes/ANALYSE-RESTAUFTRAEGE-26.38.md` (24 Zusatz-/Restpakete),
+`docs-notes/MASTER-TODO.md` (historische Detailforderungen/Entscheidungen).
+Der neue Quellenindex erhält 1259 überlappende Belegdatensätze; das sind weder
+1259 neue Aufgaben noch eine Einzelabnahme. Kein altes E/Checkbox-Häkchen
+wird automatisch zum aktuellen Vollständigkeitsbeweis. Hardware-/D-Sperren
+bleiben wirksam. ZIP/Commit/Push/Merge bleiben Pflicht bei jedem Sicherungsstand.
+Nachweis: `docs-notes/RELEASE-26.38-VERIFICATION.md`.
+
+---
+
 # MASTER-TODO — alles, was der User verlangt hat (Stand: R2-2026-11-19.3 / V7, gemergt PR #26)
 
 **Erledigt 2026-11-25 (PR #26 → main):** R284 Setup-Retry-Pfad · R285 Toolchain-Jobliste als LCD-State · R286–R288 Feldreport 17.11. (Textur-Label, Vase-E, Brick-Öffnungen — `r288_brick_openings_check.py`) · R289 Brick-Katalog 90 Codes (Baseplates/Gears/Achsen/Dome — `r289_brick_families_check.py`, `macros/19_bricks.cfg` synchron zu `BRICK_CATALOG`) · R290 vertikale Standing-Molds mit Auto-Split (`r290_vsplit_check.py`). Engine R2.85/R285 auf main; r81-Goldens V7-re-frozen (Stamp-Klasse, A/B bewiesen); alle 28 PDFs gegen .3 neu gebaut; macro_render 2141/2141.

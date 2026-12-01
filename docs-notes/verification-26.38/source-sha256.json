@@ -1,0 +1,23 @@
+{
+  ".github/workflows/tests.yml": "bad122cccba85360462678b6ef6eaed5b8d33d3c0aeb0de29518f1958add7507",
+  "analyse/golden_baseline.py": "c10c950e70ae054c4e5e07d3596924696dae460d0601a475e01997aba4806d83",
+  "analyse/test_golden_baseline.py": "b132a15808cab377bf20a5298fee1dda95eb16a0fb12bddd6ffaed6fb59199b3",
+  "macros/01_state.cfg": "4470e8df4017273e02340d46e5fe4d4e2c4ac0d2edd78b38004fc5a7d82fded3",
+  "macros/19_bricks.cfg": "0f22a042894780ca06489eebab48e4df0eacf267ed12bae8cbf3cfa15696b8f8",
+  "menus/lcd_menues.cfg": "03e2e941b1e4ed2b4941023d2dcbccdcbec5ea29102feac8510988390e7106c7",
+  "tools/make_bricks_pdf.py": "9d925bdb8b3ddb9780bb9544f70cb3916e6e020ecf62c46429652f37eaad2640",
+  "tools/make_manual_pdf.py": "9625c5743955c028588165f580fa50122944adf7828581c15189e4214e0e7fa4",
+  "tools/r225_audit_fixes.py": "f438d3f24ac4c8f201a1626451a947d7469875c90f33082d8a57c937f0619c91",
+  "tools/r2_botanicals.py": "3b017cd139df0c9cb8759842f8fdf267925743ca8ecbc2f4ce3ae85f8316fcbf",
+  "tools/r2_extra_generators.py": "b5d107b6363649fe204b78498bbffabad29d1a83a37ec75c2927661ca610a9e1",
+  "tools/r2_postproc.py": "5aac805db16d213861edb5be6314ad95ea68845787914e5e97dc14c2361a179d",
+  "tools/r2_postproc_next.py": "5aac805db16d213861edb5be6314ad95ea68845787914e5e97dc14c2361a179d",
+  "tools/r81_golden_check.py": "e7a602470be18b490a061012274a2f97cc017366e026d81dc61b6b4b021bb5fb",
+  "tools/v1_range_cause_check.py": "264e21c9d1d4f946fb7996988730a2e84d195e0b42256c8e8adb0691ea9ca61e",
+  "web/index.html": "6563d0f2ece60ee7f98e43e60437c9d312b13a45ad7fbb64a8abfd331d01460c",
+  "web/menu_structure.json": "01af04ea1ff557effed948ef03455b7866860735e410632536e6882df596f613",
+  "tools/r2_botanical_reference.py": "680e2a27ed250c024ae55441ca9177339d24753e05303e1536422ecd203bd71f",
+  "tools/r2_task_source_index.py": "62e37b9738ad5142391889e40fa64fe6110d10f1da3f5aaf1b62c38924308664",
+  "tools/test_release38_originals_and_sources.py": "79aa401153aa135e9c6d3468691d025139319551e02ad0a00ed33fc8e9b79774",
+  "analyse/golden_feature_feeds_expected.json": "1d95e2319429cb1f0280dba94f7410a0e735a4a4a7498633e87a8f6bd8920fa8"
+}

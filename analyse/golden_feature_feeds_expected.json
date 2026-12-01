@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "case": "stringart",
+  "reason": "Reconcile a pre-existing .30 length-weighted dominant feature-feed metadata change, NOT a new .38 generator change. Only _FILE_INFO FS_WALL_OUTER 25->35 and FS_BRIDGE 19.9->62.1 differ from the pinned V1 reference. All other output bytes, output size and summary unchanged. Independently reproduced with historical f5a8e08 (.30), 41ea002 (.37) and current .38; see verification-26.38/legacy-golden-metadata-proof.json. Old golden and backups remain unchanged.",
+  "reference": {
+    "output_bytes": 4332328,
+    "output_sha256": "313d3ccac29cad47fc46bdaa065b09ab72d134019dc39254fa2c1a61ea3fa0d0",
+    "summary": {
+      "by_object": false,
+      "info_added": true,
+      "layers": 15,
+      "marks_added": 15,
+      "method": "layer comments",
+      "retract_pairs": 0,
+      "skipped": false,
+      "tagged": true,
+      "types": 47,
+      "upgraded": false
+    }
+  },
+  "candidate": {
+    "output_bytes": 4332328,
+    "output_sha256": "895135dc99f79a288273d5c750aeeb816c1edd1de5d5950977ba47e9bb0150a9",
+    "summary": {
+      "by_object": false,
+      "info_added": true,
+      "layers": 15,
+      "marks_added": 15,
+      "method": "layer comments",
+      "retract_pairs": 0,
+      "skipped": false,
+      "tagged": true,
+      "types": 47,
+      "upgraded": false
+    }
+  }
+}

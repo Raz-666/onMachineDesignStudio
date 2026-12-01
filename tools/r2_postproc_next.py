@@ -77,7 +77,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-26.37'
+POSTPROC_RELEASE = 'R2-2026-11-26.38'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -30070,7 +30070,7 @@ def watch(directory, interval=5.0, once=False):
                 try:
                     _moonraker_gcode(
                         'RESPOND MSG="[queue] %s dropped (cancel - it never '
-                        'started)%s"\\nM117 %s dropped'
+                        'started)%s"\nM117 %s dropped'
                         % (name,
                            ' - queue cleared' if _k238w == 'STOP' else '',
                            name))
@@ -31324,15 +31324,15 @@ def watch(directory, interval=5.0, once=False):
                                         _moonraker_gcode(
                                             'RESPOND MSG="[range] end %d clamped to %d (file has %d layers)"'
                                             % (_re62, _nl62, _nl62)
-                                            + '\\nM117 Range: end %d -> %d'
+                                            + '\nM117 Range: end %d -> %d'
                                             % (_re62, _nl62))
                                         _re62 = _nl62
                                     if _rs62 > _re62:
                                         _moonraker_gcode(
                                             'RESPOND MSG="[range] start %d beyond end %d - nothing to cut"'
                                             % (_rs62, _re62)
-                                            + '\\nM117 Range: bad window'
-                                            + '\\n_SOUND_LIB NAME=r2_error')
+                                            + '\nM117 Range: bad window'
+                                            + '\n_SOUND_LIB NAME=r2_error')
                                         continue
                             except Exception as _e62g:              # noqa: BLE001
                                 print(f'[range] layer pre-scan failed: '
@@ -35387,7 +35387,7 @@ def _doctor_tick(directory, rv):
     _moonraker_gcode(
         'RESPOND MSG="[i] Log pack ready: crash_archive/%s (%.1f MB, %d '
         'sections). Mainsail > Dateien > crash_archive > download it and send '
-        'it over.\\nM117 Log pack ready"' % (name, size / 1048576.0, nsec))
+        'it over."\nM117 Log pack ready' % (name, size / 1048576.0, nsec))
 
 
 def main():

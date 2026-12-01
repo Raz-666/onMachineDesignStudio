@@ -170,9 +170,10 @@ def main():
     if source_has_guard(pp_src):
         with open(pp_src, encoding='utf-8') as fh:
             src_txt = fh.read()
-        mutated = src_txt.replace(
-            "    if _iscut and _claim and total >= 2 and _claim > 4 * total:",
-            "    if False:", 1)
+        needle = "    if _iscut and _claim and total >= 2 and _claim > 4 * total:"
+        if src_txt.count(needle) != 1:
+            raise AssertionError('Mutation must change exactly one current cake guard')
+        mutated = src_txt.replace(needle, "    if False:", 1)
         mut_path = os.path.join(tmp, 'r2_postproc_mutant.py')
         with open(mut_path, 'w', encoding='utf-8') as fh:
             fh.write(mutated)
@@ -180,17 +181,18 @@ def main():
         mut = importlib.util.module_from_spec(spec)
         sys.path.insert(0, os.path.join(ROOT, 'tools'))
         spec.loader.exec_module(mut)
-        caught = True
+        slipped_through = False
+        mutation_detail = ''
         try:
-            mut.make_range(cut, 2, 3, out_dir=tmp)
-            caught = False                      # no error -> the check is blind
-        except ValueError:
-            caught = True
-        except Exception:
-            caught = True                       # any other failure still proves it
-        check('4b counter-test: with the guard deleted the cake half slips '
-              'through - so the guard is what catches it', caught,
-              'the mutation was NOT caught')
+            result = mut.make_range(cut, 2, 3, out_dir=tmp)
+            slipped_through = os.path.isfile(result[0])
+        except Exception as exc:
+            # An unrelated import/runtime/validation error is NOT evidence that
+            # deleting the intended guard made the fixture pass.
+            mutation_detail = '%s: %s' % (type(exc).__name__, exc)
+        check('4b counter-test: deleting the guard must make fixpoint 1 fail '
+              '(the cut half is now accepted)', slipped_through,
+              mutation_detail or 'mutant did not create an output file')
 
     shutil.rmtree(tmp, ignore_errors=True)
     print()

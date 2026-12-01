@@ -1,0 +1,13 @@
+{
+  "stash": "f6f8891428d15c7abfebf033a58c7d077df005e1",
+  "tracked_patch_matches_26_33": true,
+  "untracked_at_26_30": {
+    "AUFGABEN_ABGLEICH_BERICHT.md": true,
+    "docs-notes/RELEASE-26.30-VERIFICATION.md": true,
+    "klipper-e3-r2d2-UPDATE-R2-2026-11-26.29.zip": true,
+    "klipper-e3-r2d2-UPDATE-R2-2026-11-26.30.zip": true,
+    "tools/test_release_regressions.py": true
+  },
+  "restored_base": "41ea002366625f302b0f0dff1142da2d9cdac634",
+  "method": "stash all; fetch unshallow; merge ff-only origin/main; no old patch reapplied"
+}
