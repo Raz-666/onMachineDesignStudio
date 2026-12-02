@@ -1,0 +1,30 @@
+3068bp01 Z_NEG CatalogError Bricks: fehlende horizontale Quellflaeche - keine erfundene Deck-/Bodenschicht
+3068bp01 X_POS CatalogError Bricks: offener/orientierungswidriger Quellschnitt - keine Luecke geschlossen
+3068bp01 X_NEG CatalogError Bricks: offener/orientierungswidriger Quellschnitt - keine Luecke geschlossen
+3068bp01 Y_POS CatalogError Bricks: offener/orientierungswidriger Quellschnitt - keine Luecke geschlossen
+3068bp01 Y_NEG CatalogError Bricks: offener/orientierungswidriger Quellschnitt - keine Luecke geschlossen
+3068bp0a Z_NEG PASS 1296
+3068bp0a X_POS CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur
+3068bp0a X_NEG CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur
+3068bp0a Y_POS CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur
+3068bp0a Y_NEG CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur
+3039 Z_NEG CatalogError Bricks: offener/orientierungswidriger Quellschnitt - keine Luecke geschlossen
+3039 X_POS CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur
+3039 X_NEG CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur
+3039 Y_POS CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur
+3039 Y_NEG CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur
+3040b Z_NEG CatalogError Bricks: offener/orientierungswidriger Quellschnitt - keine Luecke geschlossen
+3040b X_POS CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur
+3040b X_NEG CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur
+3040b Y_POS CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur
+3040b Y_NEG CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur
+2450 Z_NEG CatalogError Bricks: fehlende horizontale Quellflaeche - keine erfundene Deck-/Bodenschicht
+2450 X_POS CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur
+2450 X_NEG CatalogError Bricks: offener/orientierungswidriger Quellschnitt - keine Luecke geschlossen
+2450 Y_POS CatalogError Bricks: offener/orientierungswidriger Quellschnitt - keine Luecke geschlossen
+2450 Y_NEG CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur
+3665 Z_NEG CatalogError Bricks: offener/orientierungswidriger Quellschnitt - keine Luecke geschlossen
+3665 X_POS CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur
+3665 X_NEG CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur
+3665 Y_POS CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur
+3665 Y_NEG CatalogError Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur

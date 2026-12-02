@@ -30,7 +30,12 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.52`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.53`. Current-release notes supersede historical filename/UI
+
+> **26.53 Stützen/Farben:** Zusätzlich begrenzte Modellstützen und echte manuelle
+> Quellfarb-Extrusion. Normal pausieren, manuell laden/primen, bewusst RESUME;
+> kein automatisches Entladen/Purgen. Farbhaut nicht pixelgenau. Vollständiges
+> Bricks/Botanicals weiterhin offen. [Bedienung/Grenzen](docs-notes/BRICKS-STUETZEN-FARBEN-26.53.md).
 
 > **26.52 Gesamtlisten:** Mehr als 32 Exemplare automatisch in begrenzten Chargen,
 > gemeinsame G-Code-Freigabe samt BOM/Druckplan oder Diagnose ohne Teilausgabe.
@@ -4131,7 +4136,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-446 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **287 public + 128 internal macros exist in total** (415 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+448 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **287 public + 130 internal macros exist in total** (417 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4598,7 +4603,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _COLORPIC_SWAP | IDX=0, TOTAL=0, NAME='?', R=1, G=1, B=1 | ColorPic: announce the next color |
 | _V18_COLORPIC |  | Version sentinel of 18_colorpic.cfg |
 
-### Bricks — 19_bricks.cfg (18)
+### Bricks — 19_bricks.cfg (20)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **BRICK_ADD** | CODE='B2x4', COUNT=2 | add COUNT × CODE to the queue (same codes merge; unknown code or count outside 1–99 rejected) |
@@ -4617,6 +4622,8 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **GEN_FIGURES** | SCALE=25–300, COUNT=1–24 | figures at % scale — 5 parts each, assembly without glue; only 100 % mates with the system |
 | **GEN_QUEUE_CANCEL** |  | Drop all queued generator jobs (a running job finishes) |
 | _BRICKS |  | Bricks module state |
+| _BRICKS_COLOR_CHANGE | COLOR='' | Bricks Originalfarbe pausiert laden (nur im aktiven SD-Druck) |
+| _BRICKS_COLOR_READY | COLOR='' | Bricks Farbhinweis nach tatsaechlich ausgefuehrter Pause |
 | _CATALOG_UI |  | Internal bounded catalogue view/snapshot feedback, no network in macros |
 | _V19_BRICKS |  | Version sentinel of 19_bricks.cfg |
 

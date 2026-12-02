@@ -1,0 +1,319 @@
+[
+  {
+    "schema": "r2-bricks-job-check/1",
+    "status": "BLOCKED",
+    "actual_gcode": false,
+    "complete": false,
+    "autostart": false,
+    "request_sha256": "d0349b5c6fc293068b259d01510083c0df978f787fd37b764d58fbfdd607e4da",
+    "requested_parts": [
+      {
+        "id": "3068bp01",
+        "color": "4",
+        "quantity": 1,
+        "data": {
+          "part_num": "3068bp01",
+          "color_rgb": "C91A09",
+          "color_is_trans": false
+        }
+      }
+    ],
+    "settings": {
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "nozzle": 0.4,
+      "layer_h": 0.2,
+      "material": "PLA",
+      "max_z": 250.0,
+      "max_velocity": 120.0,
+      "max_accel": 1500.0,
+      "filament": 1.75,
+      "orientation": "AUTO",
+      "support_mode": "MODEL",
+      "color_mode": "MANUAL"
+    },
+    "checked_rows": 1,
+    "blocked_rows": 1,
+    "failures": [
+      {
+        "row": 0,
+        "part": "3068bp01",
+        "color": "4",
+        "quantity": 1,
+        "category": "Quelle oder Druckbarkeit nicht freigegeben",
+        "error_type": "CatalogError",
+        "detail": "Bricks: keine geeignete Drucklage in begrenzter Achsensuche - kein geeigneter Bahnplan oder Ersatzteil erzeugt"
+      }
+    ],
+    "partial_gcode_published": false,
+    "physical_print_verified": false
+  },
+  {
+    "schema": "r2-bricks-job-check/1",
+    "status": "BLOCKED",
+    "actual_gcode": false,
+    "complete": false,
+    "autostart": false,
+    "request_sha256": "6de5e9d130325544a69ff05e260b271748d6cfbd1e594be72fdb20c3cd368f9a",
+    "requested_parts": [
+      {
+        "id": "3039",
+        "color": "4",
+        "quantity": 1,
+        "data": {
+          "part_num": "3039",
+          "color_rgb": "C91A09",
+          "color_is_trans": false
+        }
+      }
+    ],
+    "settings": {
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "nozzle": 0.4,
+      "layer_h": 0.2,
+      "material": "PLA",
+      "max_z": 250.0,
+      "max_velocity": 120.0,
+      "max_accel": 1500.0,
+      "filament": 1.75,
+      "orientation": "AUTO",
+      "support_mode": "MODEL",
+      "color_mode": "MANUAL"
+    },
+    "checked_rows": 1,
+    "blocked_rows": 1,
+    "failures": [
+      {
+        "row": 0,
+        "part": "3039",
+        "color": "4",
+        "quantity": 1,
+        "category": "Quelle oder Druckbarkeit nicht freigegeben",
+        "error_type": "CatalogError",
+        "detail": "Bricks: keine geeignete Drucklage in begrenzter Achsensuche - kein geeigneter Bahnplan oder Ersatzteil erzeugt"
+      }
+    ],
+    "partial_gcode_published": false,
+    "physical_print_verified": false
+  },
+  {
+    "schema": "r2-bricks-job-check/1",
+    "status": "BLOCKED",
+    "actual_gcode": false,
+    "complete": false,
+    "autostart": false,
+    "request_sha256": "020078499bd8b43a278e4a8bced3aa1b36d6993c27eca1e34a15df813d23759e",
+    "requested_parts": [
+      {
+        "id": "3040b",
+        "color": "4",
+        "quantity": 1,
+        "data": {
+          "part_num": "3040b",
+          "color_rgb": "C91A09",
+          "color_is_trans": false
+        }
+      }
+    ],
+    "settings": {
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "nozzle": 0.4,
+      "layer_h": 0.2,
+      "material": "PLA",
+      "max_z": 250.0,
+      "max_velocity": 120.0,
+      "max_accel": 1500.0,
+      "filament": 1.75,
+      "orientation": "AUTO",
+      "support_mode": "MODEL",
+      "color_mode": "MANUAL"
+    },
+    "checked_rows": 1,
+    "blocked_rows": 1,
+    "failures": [
+      {
+        "row": 0,
+        "part": "3040b",
+        "color": "4",
+        "quantity": 1,
+        "category": "Quelle oder Druckbarkeit nicht freigegeben",
+        "error_type": "CatalogError",
+        "detail": "Bricks: keine geeignete Drucklage in begrenzter Achsensuche - kein geeigneter Bahnplan oder Ersatzteil erzeugt"
+      }
+    ],
+    "partial_gcode_published": false,
+    "physical_print_verified": false
+  },
+  {
+    "schema": "r2-bricks-job-check/1",
+    "status": "BLOCKED",
+    "actual_gcode": false,
+    "complete": false,
+    "autostart": false,
+    "request_sha256": "ce2d84fac9d97f3fb178a0acffa3fa608192c835fba44bccec2126ba62dd7882",
+    "requested_parts": [
+      {
+        "id": "2450",
+        "color": "4",
+        "quantity": 1,
+        "data": {
+          "part_num": "2450",
+          "color_rgb": "C91A09",
+          "color_is_trans": false
+        }
+      }
+    ],
+    "settings": {
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "nozzle": 0.4,
+      "layer_h": 0.2,
+      "material": "PLA",
+      "max_z": 250.0,
+      "max_velocity": 120.0,
+      "max_accel": 1500.0,
+      "filament": 1.75,
+      "orientation": "AUTO",
+      "support_mode": "MODEL",
+      "color_mode": "MANUAL"
+    },
+    "checked_rows": 1,
+    "blocked_rows": 1,
+    "failures": [
+      {
+        "row": 0,
+        "part": "2450",
+        "color": "4",
+        "quantity": 1,
+        "category": "Quelle oder Druckbarkeit nicht freigegeben",
+        "error_type": "CatalogError",
+        "detail": "Bricks: keine geeignete Drucklage in begrenzter Achsensuche - kein geeigneter Bahnplan oder Ersatzteil erzeugt"
+      }
+    ],
+    "partial_gcode_published": false,
+    "physical_print_verified": false
+  },
+  {
+    "schema": "r2-bricks-job-check/1",
+    "status": "BLOCKED",
+    "actual_gcode": false,
+    "complete": false,
+    "autostart": false,
+    "request_sha256": "dfb7dbe373791b1a080910105811396c208bea001bd804423dd928886b380d8e",
+    "requested_parts": [
+      {
+        "id": "3665",
+        "color": "4",
+        "quantity": 1,
+        "data": {
+          "part_num": "3665",
+          "color_rgb": "C91A09",
+          "color_is_trans": false
+        }
+      }
+    ],
+    "settings": {
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "nozzle": 0.4,
+      "layer_h": 0.2,
+      "material": "PLA",
+      "max_z": 250.0,
+      "max_velocity": 120.0,
+      "max_accel": 1500.0,
+      "filament": 1.75,
+      "orientation": "AUTO",
+      "support_mode": "MODEL",
+      "color_mode": "MANUAL"
+    },
+    "checked_rows": 1,
+    "blocked_rows": 1,
+    "failures": [
+      {
+        "row": 0,
+        "part": "3665",
+        "color": "4",
+        "quantity": 1,
+        "category": "Quelle oder Druckbarkeit nicht freigegeben",
+        "error_type": "CatalogError",
+        "detail": "Bricks: keine geeignete Drucklage in begrenzter Achsensuche - kein geeigneter Bahnplan oder Ersatzteil erzeugt"
+      }
+    ],
+    "partial_gcode_published": false,
+    "physical_print_verified": false
+  },
+  {
+    "schema": "r2-bricks-job-check/1",
+    "status": "BLOCKED",
+    "actual_gcode": false,
+    "complete": false,
+    "autostart": false,
+    "request_sha256": "fb147a55183eba31205ac99818baa06227a3c7c3084be92fe317aeaea6e98a40",
+    "requested_parts": [
+      {
+        "id": "3068bp0a",
+        "color": "4",
+        "quantity": 2,
+        "data": {
+          "part_num": "3068bp0a",
+          "color_rgb": "C91A09"
+        }
+      }
+    ],
+    "settings": {
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "nozzle": 0.4,
+      "layer_h": 0.2,
+      "material": "PLA",
+      "max_z": 250.0,
+      "max_velocity": 120.0,
+      "max_accel": 1500.0,
+      "filament": 1.75,
+      "orientation": "Z_NEG",
+      "support_mode": "MODEL",
+      "color_mode": "MANUAL"
+    },
+    "checked_rows": 1,
+    "blocked_rows": 1,
+    "failures": [
+      {
+        "row": 0,
+        "part": "3068bp0a",
+        "color": "4",
+        "quantity": 2,
+        "category": "Quelle oder Druckbarkeit nicht freigegeben",
+        "error_type": "CatalogError",
+        "detail": "Bricks: dekorierte Quellflaeche ohne nachgewiesene Farbextrusion"
+      }
+    ],
+    "partial_gcode_published": false,
+    "physical_print_verified": false
+  }
+]

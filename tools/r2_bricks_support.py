@@ -7,7 +7,7 @@ an attractive support mask. No physical adhesion/removal certification.
 """
 from r2_catalog import CatalogError
 
-MODES=('OFF','BED')
+MODES=('OFF','BED','MODEL')
 XY_GAP_MM=.4
 MAX_SUPPORT_AREA_MM2=1600.
 MAX_SUPPORT_LAYER_UPDATES=16000

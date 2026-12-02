@@ -1,0 +1,832 @@
+{
+  "schema": "r2-original-bricks-color-proof/1",
+  "description": "Four actual decorated tile originals, not a full Botanical set",
+  "actual_gcode": true,
+  "physical_print": false,
+  "live_rebrickable_mapping": false,
+  "source_mirror_revision": "1f24cac1821b9a86a5a84cd3a40291aad24679b3",
+  "quantity_check": {
+    "requested_instances": 4,
+    "generated_instances": 4,
+    "requested_rows": 2,
+    "generated_rows": 2,
+    "exact": true
+  },
+  "plates": [
+    {
+      "file": "V0002_Bricks_C4_P0001.gcode",
+      "requested_color": "4",
+      "filament_change": "Load requested part color before starting this plate",
+      "instances": [
+        {
+          "row": 0,
+          "part": "3068bp04",
+          "color": "4",
+          "copy": 1,
+          "name": "BRICK_1",
+          "placement": {
+            "index": 0,
+            "x": 6.0,
+            "y": 6.0,
+            "width": 19.864,
+            "height": 19.864,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "translation_mm": [
+              15.932,
+              15.932,
+              -0.0
+            ],
+            "scale": 1
+          },
+          "row_copy": 1
+        },
+        {
+          "row": 0,
+          "part": "3068bp04",
+          "color": "4",
+          "copy": 2,
+          "name": "BRICK_2",
+          "placement": {
+            "index": 1,
+            "x": 27.864,
+            "y": 6.0,
+            "width": 19.864,
+            "height": 19.864,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "translation_mm": [
+              37.796,
+              15.932,
+              -0.0
+            ],
+            "scale": 1
+          },
+          "row_copy": 2
+        },
+        {
+          "row": 1,
+          "part": "3068bp05",
+          "color": "4",
+          "copy": 1,
+          "name": "BRICK_3",
+          "placement": {
+            "index": 2,
+            "x": 49.728,
+            "y": 6.0,
+            "width": 19.864,
+            "height": 19.864,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "translation_mm": [
+              59.660000000000004,
+              15.932,
+              -0.0
+            ],
+            "scale": 1
+          },
+          "row_copy": 1
+        },
+        {
+          "row": 1,
+          "part": "3068bp05",
+          "color": "4",
+          "copy": 2,
+          "name": "BRICK_4",
+          "placement": {
+            "index": 3,
+            "x": 71.592,
+            "y": 6.0,
+            "width": 19.864,
+            "height": 19.864,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "translation_mm": [
+              81.524,
+              15.932,
+              -0.0
+            ],
+            "scale": 1
+          },
+          "row_copy": 2
+        }
+      ],
+      "layers": 16,
+      "filament_plan": {
+        "initial": "RB_4",
+        "changes": [
+          {
+            "before_layer": 1,
+            "object": "BRICK_1",
+            "color": "RGB_FAC80A"
+          },
+          {
+            "before_layer": 1,
+            "object": "BRICK_1",
+            "color": "RB_4"
+          },
+          {
+            "before_layer": 1,
+            "object": "BRICK_2",
+            "color": "RGB_FAC80A"
+          },
+          {
+            "before_layer": 1,
+            "object": "BRICK_2",
+            "color": "RB_4"
+          },
+          {
+            "before_layer": 1,
+            "object": "BRICK_3",
+            "color": "RGB_1E5AA8"
+          },
+          {
+            "before_layer": 1,
+            "object": "BRICK_4",
+            "color": "RB_4"
+          },
+          {
+            "before_layer": 1,
+            "object": "BRICK_4",
+            "color": "RGB_1E5AA8"
+          },
+          {
+            "before_layer": 2,
+            "object": "BRICK_1",
+            "color": "RB_4"
+          }
+        ],
+        "manual_prime_required": true,
+        "auto_unload": false,
+        "auto_purge": false
+      },
+      "gcode_sha256": "6c93ab4088aec70cbc003c125720c23f0eca21ff93b9eb554b1a41fc65619e9c",
+      "extrusion_check": {
+        "objects": 4,
+        "extrusion_segments": 6716,
+        "exact": true,
+        "manual_color_changes": 8
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "3068bp04",
+      "color": "4",
+      "quantity": 2,
+      "data": {
+        "part_num": "3068bp04",
+        "color_rgb": "C91A09"
+      },
+      "print_orientation": {
+        "requested": "Z_NEG",
+        "selected": "Z_NEG",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            -1,
+            0
+          ],
+          [
+            0,
+            0,
+            -1
+          ]
+        ],
+        "original_bounds_mm": [
+          [
+            -8.0,
+            -8.0,
+            -3.2
+          ],
+          [
+            8.0,
+            8.0,
+            -0.0
+          ]
+        ],
+        "search_complete": true,
+        "tested_candidates": 1,
+        "estimated_triangle_section_tests": 5328,
+        "attempts": [
+          {
+            "pose": "Z_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "eligible": true,
+            "bridge_max_mm": 0.0,
+            "bridge_layers": 0,
+            "support_used": false,
+            "contact_area_mm2": 256.0,
+            "height_mm": 3.2,
+            "bounds_mm": [
+              [
+                -8.0,
+                -8.0,
+                0.0
+              ],
+              [
+                8.0,
+                8.0,
+                3.2
+              ]
+            ]
+          }
+        ],
+        "scaled": false,
+        "reflected": false
+      },
+      "geometry": {
+        "part_num": "3068bp04",
+        "ldraw": "3068bp04.dat",
+        "dependencies": {
+          "parts/3068bp04.dat": {
+            "sha256": "7eba24e03b80c7bbb269e5b89c1a2e682896d4046d1bdb9f5745e225cc7bb9af",
+            "url": "https://library.ldraw.org/library/official/parts/3068bp04.dat",
+            "notices": [
+              "Author: Jaco van der Molen [Jaco]",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          },
+          "parts/s/3068bs01.dat": {
+            "sha256": "a8cfd65b074a79f301339bee22bc7223e2e0a37b2c9d1ee7b87e49f86a1173ae",
+            "url": "https://library.ldraw.org/library/official/parts/s/3068bs01.dat",
+            "notices": [
+              "Author: Damien Guichard [BrickCaster]",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          },
+          "p/stud4.dat": {
+            "sha256": "f9c260e0c5d10a50156025aaaf196dd9ca59a1f4df3b974fe80a050876984793",
+            "url": "https://library.ldraw.org/library/official/p/stud4.dat",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          },
+          "p/4-4edge.dat": {
+            "sha256": "4a18d6a625c45bac4434b8ce24398716f7a014517b72253395bbeb0db893030b",
+            "url": "https://library.ldraw.org/library/official/p/4-4edge.dat",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          },
+          "p/4-4cyli.dat": {
+            "sha256": "6d5c1ce5a53103c124d5ff00564da37c9ca1ff30803c564533c67728db86658e",
+            "url": "https://library.ldraw.org/library/official/p/4-4cyli.dat",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          },
+          "p/4-4ring3.dat": {
+            "sha256": "f29e976bb5ed7a26b057010ac8a41605138bfe9a0bafd76a30231d3da691bb44",
+            "url": "https://library.ldraw.org/library/official/p/4-4ring3.dat",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          },
+          "p/box5.dat": {
+            "sha256": "cbdbde0656b6037f595a7bfe3ae00cda51ab115e4b0db21baa8d349e78ab2a7d",
+            "url": "https://library.ldraw.org/library/official/p/box5.dat",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          },
+          "p/box4.dat": {
+            "sha256": "72e1169ec1b2f11d44a6aaf6e87e15ec82a6cb35b5c56dcf7b1185d6b8b954aa",
+            "url": "https://library.ldraw.org/library/official/p/box4.dat",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          }
+        },
+        "scale_mm_per_ldu": 0.4,
+        "watertight_verified": false,
+        "assembly_verified": false,
+        "face_color_runs": [
+          {
+            "start": 0,
+            "count": 138,
+            "ldraw_color": "16"
+          },
+          {
+            "start": 138,
+            "count": 41,
+            "ldraw_color": "14"
+          },
+          {
+            "start": 179,
+            "count": 43,
+            "ldraw_color": "16"
+          }
+        ],
+        "fixed_face_palette": {
+          "14": "#FAC80AFF"
+        },
+        "palette_source": {
+          "url": "https://library.ldraw.org/library/official/LDConfig.ldr",
+          "sha256": "1c41cfed43b935de8b2113d9e9617e786aacadb0b0329cea2842032fdf166905"
+        },
+        "texture_mapping_present": false,
+        "texture_mapping_supported": true,
+        "texture_faces": [],
+        "bfc_orientation_applied": true,
+        "bfc_reversed_triangles": 80,
+        "double_sided_source_triangles": 0
+      },
+      "color_separation": {
+        "mode": "MANUAL",
+        "palette": {
+          "RB_4": {
+            "kind": "requested_part_color",
+            "rebrickable_color": "4"
+          },
+          "RGB_FAC80A": {
+            "kind": "ldraw_face",
+            "rgb": "FAC80A",
+            "ldraw_color": "14"
+          }
+        },
+        "used": [
+          "RB_4",
+          "RGB_FAC80A"
+        ],
+        "sample_spacing_mm": 0.21600000000000003,
+        "samples": 29560,
+        "source_surface_skin": true,
+        "pixel_exact": false,
+        "manual_swaps_required": true
+      },
+      "support": {
+        "mode": "MODEL",
+        "used": false,
+        "xy_gap_mm": 0.43200000000000005,
+        "z_gap_mm": 0.2,
+        "requests": [],
+        "moves": 0,
+        "model_base_layers": []
+      },
+      "slice": {
+        "layers": 16,
+        "layer_h": 0.2,
+        "bounds_mm": [
+          [
+            -8.0,
+            -8.0,
+            0.0
+          ],
+          [
+            8.0,
+            8.0,
+            3.2
+          ]
+        ],
+        "bridge_max_mm": 0.0
+      }
+    },
+    {
+      "id": "3068bp05",
+      "color": "4",
+      "quantity": 2,
+      "data": {
+        "part_num": "3068bp05",
+        "color_rgb": "C91A09"
+      },
+      "print_orientation": {
+        "requested": "Z_NEG",
+        "selected": "Z_NEG",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            -1,
+            0
+          ],
+          [
+            0,
+            0,
+            -1
+          ]
+        ],
+        "original_bounds_mm": [
+          [
+            -8.0,
+            -8.0,
+            -3.2
+          ],
+          [
+            8.0,
+            8.0,
+            -0.0
+          ]
+        ],
+        "search_complete": true,
+        "tested_candidates": 1,
+        "estimated_triangle_section_tests": 4608,
+        "attempts": [
+          {
+            "pose": "Z_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "eligible": true,
+            "bridge_max_mm": 0.0,
+            "bridge_layers": 0,
+            "support_used": false,
+            "contact_area_mm2": 255.99998102724953,
+            "height_mm": 3.2,
+            "bounds_mm": [
+              [
+                -8.0,
+                -8.0,
+                0.0
+              ],
+              [
+                8.0,
+                8.0,
+                3.2
+              ]
+            ]
+          }
+        ],
+        "scaled": false,
+        "reflected": false
+      },
+      "geometry": {
+        "part_num": "3068bp05",
+        "ldraw": "3068bp05.dat",
+        "dependencies": {
+          "parts/3068bp05.dat": {
+            "sha256": "c556b1101095b4b49c9f4417edba7f6ed47be318240c09437a62c1afc5498224",
+            "url": "https://library.ldraw.org/library/official/parts/3068bp05.dat",
+            "notices": [
+              "Author: Tore Eriksson [Tore_Eriksson]",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          },
+          "parts/s/3068bs01.dat": {
+            "sha256": "a8cfd65b074a79f301339bee22bc7223e2e0a37b2c9d1ee7b87e49f86a1173ae",
+            "url": "https://library.ldraw.org/library/official/parts/s/3068bs01.dat",
+            "notices": [
+              "Author: Damien Guichard [BrickCaster]",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          },
+          "p/stud4.dat": {
+            "sha256": "f9c260e0c5d10a50156025aaaf196dd9ca59a1f4df3b974fe80a050876984793",
+            "url": "https://library.ldraw.org/library/official/p/stud4.dat",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          },
+          "p/4-4edge.dat": {
+            "sha256": "4a18d6a625c45bac4434b8ce24398716f7a014517b72253395bbeb0db893030b",
+            "url": "https://library.ldraw.org/library/official/p/4-4edge.dat",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          },
+          "p/4-4cyli.dat": {
+            "sha256": "6d5c1ce5a53103c124d5ff00564da37c9ca1ff30803c564533c67728db86658e",
+            "url": "https://library.ldraw.org/library/official/p/4-4cyli.dat",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          },
+          "p/4-4ring3.dat": {
+            "sha256": "f29e976bb5ed7a26b057010ac8a41605138bfe9a0bafd76a30231d3da691bb44",
+            "url": "https://library.ldraw.org/library/official/p/4-4ring3.dat",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          },
+          "p/box5.dat": {
+            "sha256": "cbdbde0656b6037f595a7bfe3ae00cda51ab115e4b0db21baa8d349e78ab2a7d",
+            "url": "https://library.ldraw.org/library/official/p/box5.dat",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          },
+          "p/box4.dat": {
+            "sha256": "72e1169ec1b2f11d44a6aaf6e87e15ec82a6cb35b5c56dcf7b1185d6b8b954aa",
+            "url": "https://library.ldraw.org/library/official/p/box4.dat",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          },
+          "p/4-4ndis.dat": {
+            "sha256": "9f66e37be500b0eee20bf9d8de71217a1211878bfe21801bb86f6829063eed2d",
+            "url": "https://library.ldraw.org/library/official/p/4-4ndis.dat",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          },
+          "p/1-4chrd.dat": {
+            "sha256": "c282d6036d5f3bec325c94d751f46fe4b4df0fd1320e5530fb89277db25567d2",
+            "url": "https://library.ldraw.org/library/official/p/1-4chrd.dat",
+            "notices": [
+              "Author: Tony Hafner [hafhead]",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          },
+          "p/1-8chrd.dat": {
+            "sha256": "5a684eee496f444752adf4ed2ab0fef0cee847066b404e8dc976170e72a9d37a",
+            "url": "https://library.ldraw.org/library/official/p/1-8chrd.dat",
+            "notices": [
+              "Author: Andy Westrate [westrate]",
+              "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+            ]
+          }
+        },
+        "scale_mm_per_ldu": 0.4,
+        "watertight_verified": false,
+        "assembly_verified": false,
+        "face_color_runs": [
+          {
+            "start": 0,
+            "count": 154,
+            "ldraw_color": "16"
+          },
+          {
+            "start": 154,
+            "count": 10,
+            "ldraw_color": "1"
+          },
+          {
+            "start": 164,
+            "count": 9,
+            "ldraw_color": "16"
+          },
+          {
+            "start": 173,
+            "count": 10,
+            "ldraw_color": "1"
+          },
+          {
+            "start": 183,
+            "count": 2,
+            "ldraw_color": "16"
+          },
+          {
+            "start": 185,
+            "count": 4,
+            "ldraw_color": "1"
+          },
+          {
+            "start": 189,
+            "count": 3,
+            "ldraw_color": "16"
+          }
+        ],
+        "fixed_face_palette": {
+          "1": "#1E5AA8FF"
+        },
+        "palette_source": {
+          "url": "https://library.ldraw.org/library/official/LDConfig.ldr",
+          "sha256": "1c41cfed43b935de8b2113d9e9617e786aacadb0b0329cea2842032fdf166905"
+        },
+        "texture_mapping_present": false,
+        "texture_mapping_supported": true,
+        "texture_faces": [],
+        "bfc_orientation_applied": true,
+        "bfc_reversed_triangles": 80,
+        "double_sided_source_triangles": 0
+      },
+      "color_separation": {
+        "mode": "MANUAL",
+        "palette": {
+          "RB_4": {
+            "kind": "requested_part_color",
+            "rebrickable_color": "4"
+          },
+          "RGB_1E5AA8": {
+            "kind": "ldraw_face",
+            "rgb": "1E5AA8",
+            "ldraw_color": "1"
+          }
+        },
+        "used": [
+          "RB_4",
+          "RGB_1E5AA8"
+        ],
+        "sample_spacing_mm": 0.21600000000000003,
+        "samples": 29560,
+        "source_surface_skin": true,
+        "pixel_exact": false,
+        "manual_swaps_required": true
+      },
+      "support": {
+        "mode": "MODEL",
+        "used": false,
+        "xy_gap_mm": 0.43200000000000005,
+        "z_gap_mm": 0.2,
+        "requests": [],
+        "moves": 0,
+        "model_base_layers": []
+      },
+      "slice": {
+        "layers": 16,
+        "layer_h": 0.2,
+        "bounds_mm": [
+          [
+            -8.0,
+            -8.0,
+            0.0
+          ],
+          [
+            8.0,
+            8.0,
+            3.2
+          ]
+        ],
+        "bridge_max_mm": 0.0
+      }
+    }
+  ],
+  "sources": {
+    "parts/3068bp04.dat": {
+      "sha256": "7eba24e03b80c7bbb269e5b89c1a2e682896d4046d1bdb9f5745e225cc7bb9af",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/parts/3068bp04.dat"
+    },
+    "parts/s/3068bs01.dat": {
+      "sha256": "a8cfd65b074a79f301339bee22bc7223e2e0a37b2c9d1ee7b87e49f86a1173ae",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/parts/s/3068bs01.dat"
+    },
+    "p/stud4.dat": {
+      "sha256": "f9c260e0c5d10a50156025aaaf196dd9ca59a1f4df3b974fe80a050876984793",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/stud4.dat"
+    },
+    "p/4-4edge.dat": {
+      "sha256": "4a18d6a625c45bac4434b8ce24398716f7a014517b72253395bbeb0db893030b",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4edge.dat"
+    },
+    "p/4-4cyli.dat": {
+      "sha256": "6d5c1ce5a53103c124d5ff00564da37c9ca1ff30803c564533c67728db86658e",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4cyli.dat"
+    },
+    "p/4-4ring3.dat": {
+      "sha256": "f29e976bb5ed7a26b057010ac8a41605138bfe9a0bafd76a30231d3da691bb44",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4ring3.dat"
+    },
+    "p/box5.dat": {
+      "sha256": "cbdbde0656b6037f595a7bfe3ae00cda51ab115e4b0db21baa8d349e78ab2a7d",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/box5.dat"
+    },
+    "p/box4.dat": {
+      "sha256": "72e1169ec1b2f11d44a6aaf6e87e15ec82a6cb35b5c56dcf7b1185d6b8b954aa",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/box4.dat"
+    },
+    "LDConfig.ldr": {
+      "sha256": "1c41cfed43b935de8b2113d9e9617e786aacadb0b0329cea2842032fdf166905",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/LDConfig.ldr"
+    },
+    "parts/3068bp05.dat": {
+      "sha256": "c556b1101095b4b49c9f4417edba7f6ed47be318240c09437a62c1afc5498224",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/parts/3068bp05.dat"
+    },
+    "p/4-4ndis.dat": {
+      "sha256": "9f66e37be500b0eee20bf9d8de71217a1211878bfe21801bb86f6829063eed2d",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4ndis.dat"
+    },
+    "p/1-4chrd.dat": {
+      "sha256": "c282d6036d5f3bec325c94d751f46fe4b4df0fd1320e5530fb89277db25567d2",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/1-4chrd.dat"
+    },
+    "p/1-8chrd.dat": {
+      "sha256": "5a684eee496f444752adf4ed2ab0fef0cee847066b404e8dc976170e72a9d37a",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/1-8chrd.dat"
+    }
+  },
+  "independent_colored_extrusion_segments": 358,
+  "independent_color_counts": {
+    "RGB_FAC80A": 244,
+    "RGB_1E5AA8": 114
+  },
+  "independent_outside_fixed_source_faces": 0,
+  "base_extrusion_segments": 6358,
+  "manifest_sha256": "72b084769f65ab3fd6cc1e6261d7cf2b5c1d3a4d56d0f8aafcede4ff6bcc91fc",
+  "sampled_surface_skin": true,
+  "pixel_exact": false
+}

@@ -1,0 +1,18 @@
+test_actual_deposit_not_ideal_mask_required (__main__.SupportTests.test_actual_deposit_not_ideal_mask_required) ... ok
+test_area_moves_layer_height_and_invalid_mode_fail_closed (__main__.SupportTests.test_area_moves_layer_height_and_invalid_mode_fail_closed) ... ok
+test_auto_prefers_pose_without_support_and_keeps_explicit_pose (__main__.SupportTests.test_auto_prefers_pose_without_support_and_keeps_explicit_pose) ... ok
+test_cancel_during_support_generation_propagates (__main__.SupportTests.test_cancel_during_support_generation_propagates) ... ok
+test_default_and_off_gcode_are_identical (__main__.SupportTests.test_default_and_off_gcode_are_identical) ... ok
+test_lcd_support_inert_and_change_rearms_second_confirmation (__main__.SupportTests.test_lcd_support_inert_and_change_rearms_second_confirmation) ... ok
+test_nonpla_and_failed_job_or_cancel_never_publish (__main__.SupportTests.test_nonpla_and_failed_job_or_cancel_never_publish) ... ok
+test_on_model_columns_and_insufficient_z_gap_fail (__main__.SupportTests.test_on_model_columns_and_insufficient_z_gap_fail) ... ok
+test_opt_in_only_source_immutable_exact_air_gap_and_bed_columns (__main__.SupportTests.test_opt_in_only_source_immutable_exact_air_gap_and_bed_columns) ... ok
+test_real_gcode_two_copies_support_clearance_z_brim_speed_and_source (__main__.SupportTests.test_real_gcode_two_copies_support_clearance_z_brim_speed_and_source) ... ok
+test_request_fifo_freezes_support_and_service_does_not_start (__main__.SupportTests.test_request_fifo_freezes_support_and_service_does_not_start) ... ok
+test_source_caps_and_details_still_validated (__main__.SupportTests.test_source_caps_and_details_still_validated) ... ok
+test_support_not_added_to_already_printable_cube (__main__.SupportTests.test_support_not_added_to_already_printable_cube) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 1.324s
+
+OK

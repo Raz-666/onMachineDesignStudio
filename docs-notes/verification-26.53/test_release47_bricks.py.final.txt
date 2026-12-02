@@ -1,0 +1,19 @@
+test_fixed_face_properties_not_overwritten_by_target_color (__main__.PlateTests.test_fixed_face_properties_not_overwritten_by_target_color) ... ok
+test_optional_independent_lib3mf_reader (__main__.PlateTests.test_optional_independent_lib3mf_reader) ... skipped 'Optional lib3mf independent reader not installed'
+test_package_is_deterministic_and_cancel_or_texture_leaves_no_partial (__main__.PlateTests.test_package_is_deterministic_and_cancel_or_texture_leaves_no_partial) ... ok
+test_quantities_names_color_separation_instancing_scale_and_obj_agree (__main__.PlateTests.test_quantities_names_color_separation_instancing_scale_and_obj_agree) ... ok
+test_rotation_matrix_nonzero_source_origin_is_rigid_and_matches_obj (__main__.PlateTests.test_rotation_matrix_nonzero_source_origin_is_rigid_and_matches_obj) ... ok
+test_service_uses_real_plate_export_feedback_and_never_selects_print (__main__.PlateTests.test_service_uses_real_plate_export_feedback_and_never_selects_print) ... ok
+test_bfc_ccw_cw_reflection_invertnext_and_quad_diagonal (__main__.SourceColorTests.test_bfc_ccw_cw_reflection_invertnext_and_quad_diagonal) ... ok
+test_bfc_dangling_singular_scoped_colors_and_double_sided (__main__.SourceColorTests.test_bfc_dangling_singular_scoped_colors_and_double_sided) ... ok
+test_direct_rgb_preserved_without_palette_and_unknown_colors_fail (__main__.SourceColorTests.test_direct_rgb_preserved_without_palette_and_unknown_colors_fail) ... ok
+test_inherited_fixed_quad_and_palette_sha (__main__.SourceColorTests.test_inherited_fixed_quad_and_palette_sha) ... ok
+test_manual_pick_freezes_authoritative_rgb_and_transparency (__main__.SourceColorTests.test_manual_pick_freezes_authoritative_rgb_and_transparency) ... ok
+test_components_exact_welding_cancel_and_invalid (__main__.SurfaceTests.test_components_exact_welding_cancel_and_invalid) ... ok
+test_open_duplicate_nonmanifold_insideout_and_degenerate_are_flagged (__main__.SurfaceTests.test_open_duplicate_nonmanifold_insideout_and_degenerate_are_flagged) ... ok
+test_positive_closed_tetra_diagnostics_are_not_print_certification (__main__.SurfaceTests.test_positive_closed_tetra_diagnostics_are_not_print_certification) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.045s
+
+OK (skipped=1)
