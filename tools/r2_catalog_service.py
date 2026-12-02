@@ -124,11 +124,18 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
                 store.add(domain,selected['id'],color,count,payload)
         elif action=='remove':store.remove_last(domain)
         elif action=='clear':store.clear(domain)
-        elif action in ('export','plates'):
+        elif action in ('export','plates','gcode'):
             snap=get_token(store.root,'snapshots',values.get('catalog_snapshot',''))
             if snap['domain']!=domain:
                 raise CatalogError('Parts-list snapshot belongs to another tool')
-            if action=='plates':
+            if action=='gcode':
+                if domain!='bricks':raise CatalogError('Original-G-Code nur fuer Bricks')
+                from r2_bricks_gcode import build,parse_request
+                settings=parse_request(values.get('catalog_gcode_request'))
+                result=build(http,snap['parts'],directory,tick=tick,**settings)
+                plate_status='G-Code %d Platten'%(len(result)-1)
+                push('RESPOND MSG="Bricks: G-Code bereit. Pro Platte angegebene Farbe laden. Datei bewusst auswaehlen/starten. Kein automatischer Druck."')
+            elif action=='plates':
                 if domain!='bricks' or not values.get('catalog_plate_bed'):
                     raise CatalogError('Bricks plate export needs a frozen printer bed')
                 from r2_catalog_plates import build_plates
@@ -139,7 +146,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
                 push('RESPOND MSG="Bricks: %d 3MF plate(s), %d surface-review row(s). Read README and manifest. No print selected."'%(count,warnings))
             else:
                 result=export_models(store,http,domain,snap['parts'],directory,tick)
-            push('RESPOND MSG="Catalogue models and BOM ready - orient, support and slice separately. No print selected."\nM117 Modelle + BOM bereit')
+            if action!='gcode':push('RESPOND MSG="Catalogue models and BOM ready - orient, support and slice separately. No print selected."\nM117 Modelle + BOM bereit')
         elif action=='list':
             kind='basket'
             entries=store.basket(domain)
@@ -162,7 +169,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
         raise CatalogError('Catalogue source data invalid - no model published') from None
     finally:
         try:
-            label=((plate_status if action=='plates' else 'OBJ+BOM bereit') if action in ('export','plates') else 'Katalog/Liste bereit') if successful else 'Abbruch oder Fehler'
+            label=((plate_status if action in ('plates','gcode') else 'OBJ+BOM bereit') if action in ('export','plates','gcode') else 'Katalog/Liste bereit') if successful else 'Abbruch oder Fehler'
             push("SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=status VALUE='\"%s\"'" % label)
             if not values.get('catalog_automatic'):
                 push('SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending VALUE=False')
@@ -184,7 +191,7 @@ def poll(state,values,directory,enqueue,push,tick=lambda:None,bed=None):
         frozen=dict(values)
         frozen['catalog_plate_bed']=list(bed) if bed else None
         enqueue('Catalog','catalog:'+str(nonce),
-                lambda:run_action(frozen,directory,push,tick),ram_min=110)
+                lambda:run_action(frozen,directory,push,tick),ram_min=180 if frozen.get('catalog_action')=='gcode' else 110)
     hours=int(values.get('catalog_auto_hours',0))
     boot=bool(int(values.get('catalog_auto_boot',0)))
     if not (hours or boot) or time.monotonic()-state.get('last_auto_check',0)<60:

@@ -1,3 +1,24 @@
+## 26.49: Direkter Original-Bricks-G-Code (begrenzt)
+
+Original-ID/Menge/Farbe bleiben Eingabe; echte horizontale Quellschnitte,
+Loch-/Wand-/Fuellbahnen und kontaktierender Brim statt synthetischer Formen.
+LCD: Teileliste > G-Code erzeugen 2x; globale FIFO, eingefrorene Hardware/
+Druckwerte, separate Farbplatten, atomare Veroeffentlichung, kein Start.
+Keine allgemeinen Supports/Dekor-Farbseparation. Grenzen/Nachweise:
+`BRICKS-GCODE-26.49.md`. Der Gesamtauftrag bleibt teilweise offen.
+
+## Vorrangige Nutzerkorrektur – Bricks-Ausgabe
+
+Bricks soll direkt G-Code erzeugen wie die anderen Generatoren. Der bisherige
+Originalmesh-/OBJ-/3MF-Handoff ist nur eine optionale Nebenfunktion, kein Ersatz
+für den beauftragten Druckgenerator. Die unten stehende Trennung zwischen
+Modell- und Druckausgabe bleibt wahr; daraus darf aber NICHT abgeleitet werden,
+dass ein Modell-Export den Bricks-Auftrag erfüllt oder der Nutzer selbst slicen
+soll. Neuer Druckpfad: Originalteileliste bis zu echter G-Code-Extrusion inklusive
+FIFO/Bestätigung/STOP/Brim/Erstlage und normalem Druckstart-/SD-Lifecycle prüfen.
+Keine generischen Ersatzteile und keine bloße Dateiendungs-/Metadatenänderung.
+Details: `BRICKS-GCODE-NUTZERKORREKTUR.md`.
+
 # Verbindlicher gemeinsamer Generatorvertrag — ab 26.40
 
 Gilt für neue Tools und Umbauten vorhandener Tools. **Regelwerk ist nicht

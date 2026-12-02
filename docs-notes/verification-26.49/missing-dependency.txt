@@ -1,0 +1,1 @@
+PASS missing dependency fails closed: Bricks G-Code braucht python3-shapely (2D-Geometrie, kein externer Slicer)

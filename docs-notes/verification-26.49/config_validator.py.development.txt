@@ -1,0 +1,12 @@
+Files checked: 20
+_STATE variables declared: 318
+SAVE_VARIABLE keys seen: 504
+
+=== 3 ERRORS ===
+ - macros/19_bricks.cfg:500 [gcode_macro CATALOG_GCODE] gcode: Jinja error (after Klipper comment strip): unexpected 'end of template'
+    >>> {% set sv = printer['save_variables'].variables %}
+{% set ui = printer['gcode_macro _CATALOG_UI'] %}
+{% set cfg = printer.configfile.settings %}
+{% set hw = pri
+ - menus/lcd_menues.cfg:20410: ';' inside a double-quoted string - Klipper cuts every line at the first ';' (Malformed command, .87 field log): RESPOND MSG="Originalteil anklicken: Anzahl/Farbe zur Liste. Set 2x: I
+ - menus/lcd_menues.cfg:20546: ';' inside a double-quoted string - Klipper cuts every line at the first ';' (Malformed command, .87 field log): RESPOND MSG="Originalteil anklicken: Anzahl/Farbe zur Liste. Set 2x: I

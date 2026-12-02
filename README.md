@@ -1,3 +1,16 @@
+## 26.49: Bricks-Originalteileliste erzeugt direkt G-Code
+
+**Originalkatalog → Teileliste → G-Code erzeugen 2x.** Echte Extrusionsbahnen
+statt Modell-Handoff oder nativer Ersatzformen. Mengen, Innenloecher,
+separate Farbplatten, Kontaktbrim, langsame Erstlage und die gemeinsame
+FIFO sind angebunden. Kein Auto-Select/Start. Fuer den neuen Pfad wird
+Shapely/GEOS benoetigt (`python3-shapely` auf Debian/Pi).
+
+**Begrenzter Teilstand:** keine automatischen Supports oder Dekor-Filament-
+separation, keine physische Passungs-/Botanicals-Komplettabnahme.
+[Bedienung, Einrichtung und genaue Grenzen](docs-notes/BRICKS-GCODE-26.49.md).
+26.48 und alle aelteren ZIPs/Audios bleiben unveraendert erhalten.
+
 ## 26.44: FLOW-Startfenster gegen Legacy-Eingriff reserviert
 
 Zusaetzlicher Schutz vor dem ersten _FLOW_SD_BEGIN: der native SD-Reader setzt

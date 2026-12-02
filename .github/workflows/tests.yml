@@ -5,7 +5,8 @@ name: tests
 # this repository passes all of them with python3 + jinja2 + pillow).
 # External dependencies: jinja2 (macro render suite) and pillow (the image
 # generator tests - PNG fixtures are BUILT in the suite, no binary assets).
-# Everything else is stdlib - by design, so the Pi never needs pip.
+# Original Bricks G-code additionally uses Shapely/GEOS for 2D offsets/holes.
+# On Debian/Pi use python3-shapely via apt; no runtime pip or auto installer.
 
 on: [push, pull_request]
 
@@ -23,7 +24,7 @@ jobs:
         # R224 (.136v field review): pillow was missing - the render suite
         # died at its first image test (ModuleNotFoundError: PIL) although
         # it passed locally
-        run: pip install jinja2 pillow
+        run: pip install jinja2 pillow "shapely>=1.8,<3"
              
 
       - name: Host voice and imported generator contracts
@@ -37,6 +38,7 @@ jobs:
           python3 tools/test_release46_tools.py
           python3 tools/test_release47_bricks.py
           python3 tools/test_release48_textures.py
+          python3 tools/test_release49_bricks_gcode.py
           python3 tools/test_release38_originals_and_sources.py
           python3 tools/test_release43_flow_sd.py
           python3 tools/test_release42_flow_queue.py

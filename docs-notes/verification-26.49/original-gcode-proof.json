@@ -1,0 +1,154 @@
+{
+  "schema": "r2-original-bricks-gcode-proof/1",
+  "source": {
+    "ldraw": "3001.dat",
+    "mirror_repository": "gkjohnson/ldraw-parts-library",
+    "mirror_commit": "1f24cac1821b9a86a5a84cd3a40291aad24679b3",
+    "bfc_orientation_applied": true,
+    "bfc_reversed_triangles": 454,
+    "double_sided_source_triangles": 0,
+    "original_scale_mm_per_ldu": 0.4,
+    "source_access": "pinned public GitHub mirror, not a live official-library/Rebrickable acceptance",
+    "dependencies": {
+      "parts/3001.dat": {
+        "sha256": "6d535ceb5c6d1ea0000703c71c018839ddf874ef5b8c4035c16fd637ed56d5fe",
+        "url": "https://library.ldraw.org/library/official/parts/3001.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/parts/3001.dat"
+      },
+      "parts/s/3001s01.dat": {
+        "sha256": "ef4978adbb5d32d6ea4128d415cdb0b7e18a98f804a6a05526d6ba094a6b2b1a",
+        "url": "https://library.ldraw.org/library/official/parts/s/3001s01.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/parts/s/3001s01.dat"
+      },
+      "p/stud4.dat": {
+        "sha256": "f9c260e0c5d10a50156025aaaf196dd9ca59a1f4df3b974fe80a050876984793",
+        "url": "https://library.ldraw.org/library/official/p/stud4.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/stud4.dat"
+      },
+      "p/4-4edge.dat": {
+        "sha256": "4a18d6a625c45bac4434b8ce24398716f7a014517b72253395bbeb0db893030b",
+        "url": "https://library.ldraw.org/library/official/p/4-4edge.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4edge.dat"
+      },
+      "p/4-4cyli.dat": {
+        "sha256": "6d5c1ce5a53103c124d5ff00564da37c9ca1ff30803c564533c67728db86658e",
+        "url": "https://library.ldraw.org/library/official/p/4-4cyli.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4cyli.dat"
+      },
+      "p/4-4ring3.dat": {
+        "sha256": "f29e976bb5ed7a26b057010ac8a41605138bfe9a0bafd76a30231d3da691bb44",
+        "url": "https://library.ldraw.org/library/official/p/4-4ring3.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4ring3.dat"
+      },
+      "p/box5.dat": {
+        "sha256": "cbdbde0656b6037f595a7bfe3ae00cda51ab115e4b0db21baa8d349e78ab2a7d",
+        "url": "https://library.ldraw.org/library/official/p/box5.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/box5.dat"
+      },
+      "p/box3u2p.dat": {
+        "sha256": "26a08787610a82dbae6c4c2cbd1f9e6704b0b8c5888bf521d1603abd356ff962",
+        "url": "https://library.ldraw.org/library/official/p/box3u2p.dat",
+        "notices": [
+          "Author: Niels Karsdorp [nielsk]",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/box3u2p.dat"
+      },
+      "p/stud.dat": {
+        "sha256": "a0c11d6fa9848ef9160a33848708e2136f4c6b07b6873e1ca8873b95d673e755",
+        "url": "https://library.ldraw.org/library/official/p/stud.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/stud.dat"
+      },
+      "p/4-4disc.dat": {
+        "sha256": "f309e628f06a3a422234c393cd69db8fcd376f84d36ef46da5710f352efa8f68",
+        "url": "https://library.ldraw.org/library/official/p/4-4disc.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4disc.dat"
+      }
+    }
+  },
+  "nozzle": 0.4,
+  "layer_h": 0.2,
+  "requested_quantity": 2,
+  "part": "3001",
+  "actual_gcode": true,
+  "physical_print": false,
+  "full_sets": false,
+  "live_rebrickable_acceptance": false,
+  "layers": 56,
+  "extrusion_segments": 30730,
+  "extrusion_filament_mm": 1936.60876,
+  "height_mm": 11.2,
+  "bridge_max_mm": 12.3998,
+  "first_layer_max_mm_s": 20.0,
+  "holes": {
+    "BRICK_1": {
+      "first_layer_segments": 220,
+      "cavity_probe_mm": [
+        -13.0,
+        -3.0,
+        -11.0,
+        3.0
+      ],
+      "cavity_extrusion_mm": 0.0
+    },
+    "BRICK_2": {
+      "first_layer_segments": 220,
+      "cavity_probe_mm": [
+        -13.0,
+        -3.0,
+        -11.0,
+        3.0
+      ],
+      "cavity_extrusion_mm": 0.0
+    }
+  },
+  "seconds": 2.089,
+  "files": [
+    {
+      "file": "V0007_Bricks_C4_P001.gcode",
+      "bytes": 2448237,
+      "sha256": "2d9c8dbb3ed553edf6d30a923d5d054d086a2e096fe0065c88433820899e2eab"
+    },
+    {
+      "file": "manifest.json",
+      "bytes": 6568,
+      "sha256": "ed08de8064851521af82ab5f84353d6e36b4fd723feabfd788169dab4c09d6b0"
+    }
+  ]
+}
