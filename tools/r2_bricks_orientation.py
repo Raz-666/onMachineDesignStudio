@@ -1,6 +1,7 @@
 """Bounded, rigid six-axis orientation for the original Bricks print path.
 
-No scaling, reflection, mesh repair or support synthesis. AUTO evaluates only
+No scaling, reflection or mesh repair. Optional bed supports use the same
+validated planner as explicit poses. AUTO evaluates only
 axis-aligned poses; every eligible pose still passes the real path planner.
 """
 import math
@@ -63,15 +64,18 @@ def contact(mesh,plan,tick):
     return base.area
 
 
-def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_moves=None):
-    """Select among eligible plans, not bounding boxes or invented supports.
+def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_moves=None,support_mode='OFF'):
+    """Select among eligible actual plans, not bounding boxes.
 
     Original mode retains .49 path bytes and admission rules. AUTO ranks by
-    least bridging, then larger source contact, lower height, footprint and
+    no support first, then least bridging, larger source contact, height, footprint and
     stable candidate order. Partial budget-limited searches are reported as
     such, never called a global optimum. Cancel always escapes immediately.
     """
     from r2_bricks_gcode import plan,footprint_size,MAX_TRIANGLES,MAX_MOVES,geometry_api
+    from r2_bricks_support import MODES as SUPPORT_MODES
+    if support_mode not in SUPPORT_MODES:raise CatalogError('Bricks: unbekannter Stuetzmodus')
+    if support_mode=='BED' and material!='PLA':raise CatalogError('Bricks: Bettstuetzprofil derzeit nur fuer PLA')
     geometry_api()  # dependency failures are not mistaken for an unsuitable pose
     if mode not in MODES:raise CatalogError('Bricks: unbekannte Druckausrichtung')
     if len(mesh)>MAX_TRIANGLES:raise CatalogError('Bricks: Mesh-Budget ueberschritten')
@@ -92,7 +96,7 @@ def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_move
             if mode=='AUTO' and used+work>MAX_SEARCH_WORK:
                 complete=False;record['reason']='Suchbudget erreicht';continue
             used+=work
-            p=plan(transformed,layer_h,nozzle,tick)
+            p=plan(transformed,layer_h,nozzle,tick,**({'support_mode':support_mode} if support_mode!='OFF' else {}))
             bridge=max(l['bridge_mm'] for l in p['layers'])
             bridge_layers=sum(bool(l['bridge_mm']) for l in p['layers'])
             if material!='PLA' and bridge:
@@ -100,17 +104,18 @@ def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_move
             if p['moves']>(MAX_MOVES if max_moves is None else max_moves):
                 raise CatalogError('Bricks: Auftrags-Bahnbudget ueberschritten')
             # Explicit ORIGINAL intentionally preserves .49 compatibility.
-            area=contact(transformed,p,tick) if mode!='ORIGINAL' else None
+            area=contact(transformed,p,tick) if mode!='ORIGINAL' or support_mode!='OFF' else None
             record.update(eligible=True,bridge_max_mm=bridge,bridge_layers=bridge_layers,
+                          support_used=p.get('support',{}).get('used',False),
                           contact_area_mm2=area,height_mm=p['height'],bounds_mm=bb)
-            rank=(bridge,bridge_layers,-(area or 0),p['height'],
+            rank=(bool(p.get('support',{}).get('used')),bridge,bridge_layers,-(area or 0),p['height'],
                   (high[0]-low[0])*(high[1]-low[1]),index)
             if score is None or rank<score:best=(p,name,matrix);score=rank
         except (CatalogError,ValueError):
             if mode!='AUTO':raise
             # Only fixed local categories, no arbitrary exception/asset text.
             record['reason']='Geometrie/Supports/Detail oder Druckraum nicht geeignet'
-    if best is None:raise CatalogError('Bricks: keine geeignete Drucklage in begrenzter Achsensuche - keine Supports/Ersatzteile erzeugt')
+    if best is None:raise CatalogError('Bricks: keine geeignete Drucklage in begrenzter Achsensuche - kein geeigneter Bahnplan oder Ersatzteil erzeugt')
     p,name,matrix=best
     receipt=dict(requested=mode,selected=name,matrix=[list(row) for row in matrix],
                  original_bounds_mm=original_bounds,search_complete=complete,

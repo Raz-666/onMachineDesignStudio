@@ -173,7 +173,14 @@ def validate_caps(mesh,tick):
             raise CatalogError('Bricks: fehlende horizontale Quellflaeche - keine erfundene Deck-/Bodenschicht')
 
 
-def plan(mesh,layer_h,nozzle,tick=lambda:None):
+def plan(mesh,layer_h,nozzle,tick=lambda:None,support_mode='OFF'):
+    from r2_bricks_support import MODES,attach
+    if support_mode not in MODES:raise CatalogError('Bricks: unbekannter Stuetzmodus')
+    result=_plan(mesh,layer_h,nozzle,tick,permit_support=support_mode=='BED')
+    return attach(result,tick) if support_mode=='BED' else result
+
+
+def _plan(mesh,layer_h,nozzle,tick,permit_support=False):
     Polygon,LineString,MultiPolygon,box,union=geometry_api()
     if not mesh or any(len(t)!=3 for t in mesh) or len(mesh)>MAX_TRIANGLES:raise CatalogError('Bricks: Mesh-Budget ueberschritten')
     points=[p for tri in mesh for p in tri]
@@ -205,14 +212,17 @@ def plan(mesh,layer_h,nozzle,tick=lambda:None):
             try:bridge=supported(walls+fill,previous,h,first=n==0)
             except CatalogError:continue
             choices.append((bridge,fill))
-        if not choices:raise CatalogError('Bricks: Schicht braucht nicht erzeugte Supports oder Brueckenanker')
-        bridge,fill=min(choices,key=lambda c:c[0]);moves+=sum(len(p)-1 for p in walls+fill)
+        needs_support=not choices
+        if needs_support and not permit_support:raise CatalogError('Bricks: Schicht braucht nicht erzeugte Supports oder Brueckenanker')
+        bridge,fill=min(choices,key=lambda c:c[0]) if choices else (0.,hatch(core,width,bool(n%2)))
+        moves+=sum(len(p)-1 for p in walls+fill)
         if moves>MAX_MOVES:raise CatalogError('Bricks: Bahnbudget ueberschritten')
         # Coverage sanity: no entire component/hole may disappear in offsets.
         if sum(len(p.interiors) for p in polygons(center))<sum(len(p.interiors) for p in polygons(shape)):
             raise CatalogError('Bricks: Loch/Detail geht beim Bahnversatz verloren')
         layers.append(dict(z=(n+1)*h,walls=walls,fill=fill,bridge_mm=bridge,
                            holes=[list(r.coords) for p in polygons(shape) for r in p.interiors]))
+        if permit_support:layers[-1].update(_shape=shape,_needs_support=needs_support)
         previous=shape
     return dict(layers=layers,bounds=[lo,hi],height=height,layer_h=h,width=width,moves=moves)
 
@@ -223,10 +233,13 @@ def footprint_size(bb,nozzle):
 
 
 def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
-          max_velocity=120.,max_accel=1500.,filament=1.75,tick=lambda:None,orientation='ORIGINAL'):
+          max_velocity=120.,max_accel=1500.,filament=1.75,tick=lambda:None,orientation='ORIGINAL',support_mode='OFF'):
     import r2_postproc as pp
     from lego_rebrickable_ldraw_catalog import part_mesh
     from r2_bricks_orientation import choose,source_to_bed,MODES
+    from r2_bricks_support import MODES as SUPPORT_MODES
+    if support_mode not in SUPPORT_MODES:raise CatalogError('Bricks: unbekannter Stuetzmodus')
+    if support_mode=='BED' and material!='PLA':raise CatalogError('Bricks: Bettstuetzprofil derzeit nur fuer PLA')
     if orientation not in MODES:raise CatalogError('Bricks: unbekannte Druckausrichtung')
     if material not in ('PLA','PETG','ABS','ASA','TPU'):raise CatalogError('Bricks: ungueltiges Material')
     if not .25<=nozzle<=1.0 or not .08<=layer_h<=min(.32,nozzle*.8):raise CatalogError('Bricks: Duese/Schichthoehe ungueltig')
@@ -245,8 +258,9 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
             raise CatalogError('Bricks: mehrfarbige Flaechen brauchen echte Farbseparation - kein einfarbiger Ersatz')
         remaining=MAX_MOVES-sum(x['moves']*rows[i]['quantity'] for i,x in enumerate(plans))
         p,pose=choose(mesh,layer_h,nozzle,bed,max_z,material,orientation,tick,
-                      max_moves=remaining//row['quantity'])
+                      max_moves=remaining//row['quantity'],support_mode=support_mode)
         row['print_orientation']=pose
+        if 'support' in p:row['support']=p['support']
         if sum(x['moves']*rows[i]['quantity'] for i,x in enumerate(plans))+p['moves']*row['quantity']>MAX_MOVES:
             raise CatalogError('Bricks: Auftrags-Bahnbudget ueberschritten')
         plans.append(p);row['geometry']=source
@@ -271,11 +285,11 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
     target=Path(tempfile.mkdtemp(prefix='.original-gcode-',dir=parent));pending=[];files=[]
     try:
         manifest=dict(schema='r2-original-bricks-gcode/1',parts=rows,settings=dict(nozzle=nozzle,layer_h=layer_h,material=material,bed=list(bed),max_z=max_z,
-                      max_velocity=max_velocity,max_accel=max_accel,filament=filament,orientation=orientation),
+                      max_velocity=max_velocity,max_accel=max_accel,filament=filament,orientation=orientation,support_mode=support_mode),
                       actual_gcode=True,autostart=False,assembled_set=False,physical_fit_verified=False,
                       section_join_tolerance_mm=JOIN_MM,brim_mm=round(BRIM_MM/(nozzle*1.08))*(nozzle*1.08),
                       first_layer_mm_s=min(20,max_velocity/2),bridge_limit_mm=MAX_BRIDGE_MM,
-                      limitations=['No automatic supports','Single target color per part, no decorated/fixed-face-color parts','Narrow core gaps may remain below nozzle resolution'],plates=[])
+                      limitations=['Only opt-in straight bed supports, no model-on-model supports','Single target color per part, no decorated/fixed-face-color parts','Narrow core gaps may remain below nozzle resolution'],plates=[])
         for number,plate in enumerate(plates,1):
             tick();positions=pack_rectangles([size(i) for i in plate],bed)
             color=str(rows[plate[0]['row']]['color'])
@@ -298,9 +312,12 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
                 sink=pp._Sink(fh);a=sink.append;pen=pp._Pen(sink,jump_d=6)
                 a('; R2 original-source Bricks G-Code, no native replacement codes')
                 a('; Requested source color ID: '+color+' - load before starting this plate')
+                if any(e['plan'].get('support',{}).get('used') for e in entries):
+                    a('; Experimental PLA bed supports: detach after cooling; removal/fit not physically verified')
                 a(pp.TAG)
                 actual_h=entries[0]['plan']['layer_h']
-                a('_FILE_INFO MATERIAL=%s LAYER_HEIGHT=%.5f TOTAL_LAYERS=%d LINE_WIDTH=%.4f NOZZLE=%g SPEED_FIRST=20 TYPES=BRIM,WALL-OUTER,INFILL-SOLID,BRIDGE BY_OBJECT=0'%(material,actual_h,len(heights),nozzle*1.08,nozzle))
+                type_suffix=',SUPPORT' if any(e['plan'].get('support',{}).get('used') for e in entries) else ''
+                a('_FILE_INFO MATERIAL=%s LAYER_HEIGHT=%.5f TOTAL_LAYERS=%d LINE_WIDTH=%.4f NOZZLE=%g SPEED_FIRST=20 TYPES=BRIM,WALL-OUTER,INFILL-SOLID,BRIDGE%s BY_OBJECT=0'%(material,actual_h,len(heights),nozzle*1.08,nozzle,type_suffix))
                 for e in entries:
                     pos=e['pos'];x,y=pos['x'],pos['y'];w,h=pos['width'],pos['height']
                     a('EXCLUDE_OBJECT_DEFINE NAME=%s CENTER=%.3f,%.3f POLYGON=%s'%(e['name'],x+w/2,y+h/2,json.dumps([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],separators=(',',':'))))
@@ -320,7 +337,11 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
                             for distance in (p['width']*(k+.5) for k in range(steps-1,-1,-1)):
                                 for polygon in polygons(shape.buffer(distance,join_style=1)):
                                     emit(pen,[transform(v) for v in polygon.exterior.coords],p['layer_h'],p['width'],1800,pp)
-                        for kind,paths in [('BRIDGE' if layer['bridge_mm'] else 'WALL-OUTER',layer['walls']),('BRIDGE' if layer['bridge_mm'] else 'INFILL-SOLID',layer['fill'])]:
+                        if layer.get('support_walls') or layer.get('support_fill'):
+                            a(pp._apply_type_lines('SUPPORT'))
+                            for vertices in layer['support_walls']+layer['support_fill']:
+                                tick();emit(pen,[transform(v) for v in vertices],p['layer_h'],p['width'],1200,pp)
+                        for kind,paths in [('BRIDGE' if layer['bridge_mm'] or layer.get('on_support') else 'WALL-OUTER',layer['walls']),('BRIDGE' if layer['bridge_mm'] or layer.get('on_support') else 'INFILL-SOLID',layer['fill'])]:
                             a(pp._apply_type_lines(kind))
                             if kind=='BRIDGE':a('M106 S255')
                             for vertices in paths:
@@ -373,7 +394,7 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
 def section_source_footprint(layer,width):
     Polygon,LineString,MultiPolygon,box,union=geometry_api()
     # Exterior perimeter centerlines expanded back to the model boundary.
-    shapes=[Polygon(path) for path in layer['walls']]
+    shapes=[Polygon(path) for path in layer.get('brim_walls',layer['walls'])]
     outer=[]
     for i,p in enumerate(shapes):
         if not any(q.contains(p) for j,q in enumerate(shapes) if i!=j):outer.append(p.buffer(width/2,join_style=2))
@@ -395,9 +416,9 @@ def cap_bridges(path):
     with Path(path).open() as source,tmp.open('w') as target:
         for raw in source:
             line=raw.rstrip('\n')
-            if line.startswith('APPLY_TYPE '):bridge='TYPE=BRIDGE' in line
+            if line.startswith('APPLY_TYPE '):bridge=any('TYPE='+kind in line for kind in ('BRIDGE','SUPPORT'))
             if line.startswith(('_FILE_INFO ','PRINT_START ')):
-                line=re.sub(r'\bFS_BRIDGE=[0-9.]+','FS_BRIDGE=20',line)
+                line=re.sub(r'\bFS_(BRIDGE|SUPPORT)=[0-9.]+',lambda m:'FS_'+m[1]+'=20',line)
             if bridge and line.startswith('G1 ') and re.search(r'\bE[0-9]',line) and re.search(r'\b[XY]',line):
                 line=re.sub(r'\bF([0-9.]+)',lambda m:'F%d'%min(1200,float(m[1])),line)
             target.write(line+'\n')
@@ -416,12 +437,14 @@ def parse_request(raw):
         if not isinstance(raw,str) or len(raw)>4096:raise ValueError()
         r=ast.literal_eval(raw)
         required={'bed','nozzle','layer_h','material','max_z','max_velocity','max_accel','filament'}
-        if set(r) not in (required,required|{'orientation'}):raise ValueError()
+        if not required<=set(r) or set(r)-required-{'orientation','support_mode'}:raise ValueError()
+        from r2_bricks_support import MODES as SUPPORT_MODES
+        if r.get('support_mode','OFF') not in SUPPORT_MODES:raise ValueError()
         from r2_bricks_orientation import MODES
         if r.get('orientation','ORIGINAL') not in MODES:raise ValueError()
         if not isinstance(r['bed'],(list,tuple)) or len(r['bed'])!=4:raise ValueError()
         if any(type(v) not in (int,float) or not math.isfinite(v) or abs(v)>10000
-               for v in list(r['bed'])+[v for k,v in r.items() if k not in ('bed','material','orientation')]):raise ValueError()
+               for v in list(r['bed'])+[v for k,v in r.items() if k not in ('bed','material','orientation','support_mode')]):raise ValueError()
         if r['material'] not in ('PLA','PETG','ABS','ASA','TPU'):raise ValueError()
         return r
     except (ValueError,TypeError,SyntaxError,RecursionError,KeyError):
