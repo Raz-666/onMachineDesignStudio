@@ -1,3 +1,9 @@
+## Unveröffentlichter Bricks-Arbeitsstand 26.55
+
+Startauflagen für Rundungen, genauere Ereigniskappenprüfung und offizielle/
+Unofficial-Originalquellen in Arbeit. Kein Gesamtabschluss, kein neues Update.
+Stand und offene Nahtentscheidung: `docs-notes/BRICKS-ARBEITSSTAND-26.55.md`.
+
 ## 26.54: Exakte Farbgrenzen und vollständige Originalsatz-Prüfung
 
 Direkte Farbextrusion schneidet jetzt an berechneten Quellflächen-/PNG-Grenzen;

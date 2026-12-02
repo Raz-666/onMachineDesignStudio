@@ -82,7 +82,7 @@ class OrientationTests(unittest.TestCase):
     def test_bounded_search_reports_incomplete_without_claiming_optimality(self):
         mesh=prism(box(0,0,8,6),0,2)
         # Exactly one full candidate fits this deliberately tiny test budget.
-        work=len(mesh)*(10+4)
+        work=len(mesh)*(10+8)
         with patch.object(o,'MAX_SEARCH_WORK',work):
             _,receipt=choose(mesh)
         self.assertEqual(receipt['selected'],'ORIGINAL')

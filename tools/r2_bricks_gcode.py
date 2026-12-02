@@ -55,15 +55,17 @@ def lines(shape):
     raise CatalogError('Bricks: ungueltige Bahngeometrie')
 
 
-def section(mesh,z,tick=lambda:None):
+def section(mesh,z,tick=lambda:None,join=JOIN_MM):
+    if type(join) not in (int,float) or not 0<join<=JOIN_MM:
+        raise CatalogError('Bricks: ungueltige Schnitt-Join-Toleranz')
     Polygon,LineString,MultiPolygon,box,union=geometry_api()
     points=[];grid=defaultdict(list);edges=set();adj=defaultdict(list);directed=[];duplicate=False
     def node(p):
-        cell=tuple(math.floor(v/JOIN_MM) for v in p)
+        cell=tuple(math.floor(v/join) for v in p)
         for dx in (-1,0,1):
             for dy in (-1,0,1):
                 for i in grid[(cell[0]+dx,cell[1]+dy)]:
-                    if math.dist(points[i],p)<=JOIN_MM:return i
+                    if math.dist(points[i],p)<=join:return i
         i=len(points);points.append(p);grid[cell].append(i);return i
     for index,tri in enumerate(mesh):
         if index%128==0:tick()
@@ -86,7 +88,7 @@ def section(mesh,z,tick=lambda:None):
         edges.add(edge);adj[a].append(b);adj[b].append(a)
     if not edges:return Polygon()
     from r2_bricks_sections import oriented_union
-    def resolved():return oriented_union(points,directed,tick,JOIN_MM)
+    def resolved():return oriented_union(points,directed,tick,join)
     if len(directed)>2048:raise CatalogError('Bricks: Quellschnitt-Kantenbudget ueberschritten')
     if duplicate or any(len(ns)!=2 for ns in adj.values()):return resolved()
     loops=[];loop_signs=[];remaining=set(edges)
@@ -111,6 +113,9 @@ def section(mesh,z,tick=lambda:None):
             # Same-oriented nested solids are material, not a fabricated hole.
             if (p.contains(q) or q.contains(p)) and loop_signs[i]*loop_signs[j]>0:return resolved()
         result=result.symmetric_difference(p)
+    for i,p in enumerate(loops):
+        expected=1 if sum(q.contains(p) for j,q in enumerate(loops) if i!=j)%2==0 else -1
+        if loop_signs[i]*expected<=0:return resolved()
     if not result.is_valid:raise CatalogError('Bricks: ungueltige Materialflaeche')
     return result
 
@@ -175,14 +180,16 @@ def validate_caps(mesh,tick):
     for i,z in enumerate(events):
         tick()
         step=min([.000001]+[(events[j+1]-events[j])/4 for j in (i-1,i) if 0<=j<len(events)-1])
-        before=section(mesh,z-step,tick);after=section(mesh,z+step,tick)
+        before=section(mesh,z-step,tick,join=min(JOIN_MM,step/10));after=section(mesh,z+step,tick,join=min(JOIN_MM,step/10))
         change=before.difference(after.buffer(JOIN_MM)).union(after.difference(before.buffer(JOIN_MM)))
         caps=[]
         for tri in mesh:
             if all(abs(p[2]-z)<1e-7 for p in tri):
                 cap=Polygon([(p[0],p[1]) for p in tri])
                 if cap.area>1e-12:caps.append(cap)
-        if change.difference(union(caps).buffer(JOIN_MM)).area>1e-6:
+        from r2_bricks_caps import contact_skin
+        skin=contact_skin(mesh,z,tick)
+        if change.difference(union(caps).buffer(JOIN_MM).union(skin)).area>1e-6:
             raise CatalogError('Bricks: fehlende horizontale Quellflaeche - keine erfundene Deck-/Bodenschicht')
 
 
@@ -192,7 +199,11 @@ def plan(mesh,layer_h,nozzle,tick=lambda:None,support_mode='OFF'):
     result=_plan(mesh,layer_h,nozzle,tick,permit_support=support_mode!='OFF')
     if support_mode=='MODEL':
         from r2_bricks_support_model import attach as model_support
-        return model_support(result,tick)
+        from r2_bricks_start_support import prepare
+        lifted=prepare(mesh,result,tick)
+        result=model_support(result,tick)
+        if lifted:result['support'].update(start_on_support=True,source_z_lift_mm=3*result['layer_h'])
+        return result
     return attach(result,tick) if support_mode=='BED' else result
 
 
@@ -204,7 +215,7 @@ def _plan(mesh,layer_h,nozzle,tick,permit_support=False):
         raise CatalogError('Bricks: ungueltige Quellkoordinaten')
     lo=[min(p[i] for p in points) for i in range(3)];hi=[max(p[i] for p in points) for i in range(3)]
     height=hi[2]-lo[2];count=int(math.ceil(height/layer_h-1e-7))
-    if not 1<=count<=MAX_LAYERS or len(mesh)*(count+2*len({round(p[2],8) for p in points}))>MAX_WORK:raise CatalogError('Bricks: Schicht-/Arbeitsbudget ueberschritten')
+    if not 1<=count<=MAX_LAYERS or len(mesh)*(count+4*len({round(p[2],8) for p in points}))>MAX_WORK:raise CatalogError('Bricks: Schicht-/Arbeitsbudget ueberschritten')
     h=height/count
     if h<.08:raise CatalogError('Bricks: Quellteil unter Mindestschichthoehe')
     validate_caps(mesh,tick)

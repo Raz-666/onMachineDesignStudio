@@ -30,7 +30,7 @@ def deposited(paths,width):
     _,LineString,_,_,union=geometry_api()
     # Actual nominal bead sweeps. Rounded corners remain inside our validation
     # tolerances; do not claim all of the ideal polygon was really deposited.
-    return union([LineString(p).buffer(width/2,cap_style=2,join_style=2) for p in paths])
+    return union([LineString(p).buffer(width/2,cap_style=2,join_style=1) for p in paths])
 
 
 def attach(plan,tick=lambda:None):

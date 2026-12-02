@@ -28,6 +28,11 @@ from test_release40_catalogues import config,render
 def prism(shape,z0=0,z1=1):
     mesh=[]
     for poly in g.polygons(shape):
+        # Boolean GEOS polygons can be CW. Fixture prisms need outward BFC
+        # winding too; do not rely on the old even/odd fast-path accepting
+        # inverted walls around cavities. This changes tests, not originals.
+        from shapely.geometry.polygon import orient
+        poly=orient(poly,sign=1.)
         for ring in [poly.exterior,*poly.interiors]:
             for a,b in zip(list(ring.coords),list(ring.coords)[1:]):
                 p,q=(a[0],a[1],z0),(b[0],b[1],z0)

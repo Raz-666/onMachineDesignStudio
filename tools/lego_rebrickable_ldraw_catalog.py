@@ -119,15 +119,19 @@ class LDraw:
         for path in choices:
             if path in self.texts:
                 return path,self.texts[path]
-            data=self.http.get('https://library.ldraw.org/library/official/'+path,missing=True)
-            if data is not None:
-                import hashlib
-                text=data.decode('utf-8-sig',errors='strict')
-                self.sources[path]=dict(sha256=hashlib.sha256(data).hexdigest(),
-                    url='https://library.ldraw.org/library/official/'+path,
-                    notices=[line[2:].strip() for line in text.splitlines() if line.startswith('0 !LICENSE') or line.startswith('0 Author:')])
-                self.texts[path]=text
-                return path,text
+        # An original can be on the Parts Tracker before the official pack.
+        # Never substitute another part ID, and retain the actual source tier.
+        for tier in ('official','unofficial'):
+            for path in choices:
+                url='https://library.ldraw.org/library/'+tier+'/'+path
+                data=self.http.get(url,missing=True)
+                if data is not None:
+                    import hashlib
+                    text=data.decode('utf-8-sig',errors='strict')
+                    self.sources[path]=dict(sha256=hashlib.sha256(data).hexdigest(),url=url,library=tier,
+                        notices=[line[2:].strip() for line in text.splitlines() if line.startswith('0 !LICENSE') or line.startswith('0 Author:')])
+                    self.texts[path]=text
+                    return path,text
         raise CatalogError('LDraw geometry or dependency missing - no substitute exported')
 
     def visit(self,name,transform=None,stack=(),color='16',inverted=False,texture=None):
@@ -154,7 +158,7 @@ class LDraw:
                 command=v[2] if len(v)>2 else ''
                 if command in ('START','NEXT'):
                     if local_block or next_only:raise CatalogError('Nested local TEXMAP block')
-                    active=planar(v,point,path);local_block=command=='START';next_only=command=='NEXT'
+                    active=planar(v,point,path,base=self.sources[path]['url'][:-len(path)]);local_block=command=='START';next_only=command=='NEXT'
                     block_faces=0;fallback=False
                 elif command=='FALLBACK' and len(v)==3 and local_block and not fallback:
                     if block_faces==0:raise CatalogError('TEXMAP primary geometry missing')
@@ -270,6 +274,7 @@ def part_mesh(http, row, tick=lambda:None):
         if code not in palette:raise CatalogError('LDraw fixed face color unresolved - no recoloring')
     palette={code:palette[code] for code in sorted(fixed)}
     return mesh,dict(part_num=ident,ldraw=name,dependencies=reader.sources,
+                     unofficial_dependencies=sorted(p for p,d in reader.sources.items() if d['library']=='unofficial'),
                      scale_mm_per_ldu=.4,watertight_verified=False,assembly_verified=False,
                      face_color_runs=runs,fixed_face_palette=palette,palette_source=palette_source,
                      texture_mapping_present=reader.texture_mapping_present,

@@ -16,7 +16,7 @@ MAX_PIXELS=4*1024*1024
 MAX_IMAGE_PIXELS=1024*1024
 
 
-def planar(tokens, point, source):
+def planar(tokens, point, source,base=BASE):
     # 0 !TEXMAP START|NEXT PLANAR x1 y1 z1 x2 y2 z2 x3 y3 z3 image.png
     if len(tokens)!=14 or tokens[3]!='PLANAR':
         raise CatalogError('Only diffuse PLANAR TEXMAP without gloss map is supported')
@@ -34,7 +34,7 @@ def planar(tokens, point, source):
     if not math.isfinite(det) or det<=1e-12*ee*ff or ee==0 or ff==0:
         raise CatalogError('Degenerate TEXMAP projection')
     return dict(origin=a,e=e,f=f,ee=ee,ff=ff,ef=ef,det=det,
-                url=BASE+source.split('/')[0]+'/textures/'+name,declared_in=source)
+                url=base+source.split('/')[0]+'/textures/'+name,declared_in=source)
 
 
 def uv(mapping, point):
@@ -64,7 +64,7 @@ def prepare(http, rows, tick=lambda:None):
         row_assets={};descriptors=[]
         for face in faces:
             tick();url=face['url']
-            if not re.fullmatch(re.escape(BASE)+r'(parts|p)/textures/[a-z0-9_-]+\.png',url):
+            if not re.fullmatch(r'https://library\.ldraw\.org/library/(official|unofficial)/(parts|p)/textures/[a-z0-9_-]+\.png',url):
                 raise CatalogError('Unsafe TEXMAP source URL')
             if url not in raws:
                 if len(raws)>=MAX_IMAGES:raise CatalogError('TEXMAP image count budget exceeded')

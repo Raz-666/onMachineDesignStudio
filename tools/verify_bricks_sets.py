@@ -62,21 +62,29 @@ def read_inventories(inventories,colors,part_files,set_nums):
 
 
 class LocalLibrary:
-    def __init__(self,root):self.root=Path(root).resolve();self.loaded={};self.tick=lambda:None
+    def __init__(self,root,unofficial=None):
+        self.root=Path(root).resolve();self.unofficial=Path(unofficial).resolve() if unofficial else None
+        self.loaded={};self.tick=lambda:None
     def json(self,url,force=False):return {} # normal exact-number fallback, NOT an invented API mapping
     def get(self,url,force=False,missing=False):
         base='https://library.ldraw.org/library/official/'
+        root=self.root;tier='official'
+        if url.startswith('https://library.ldraw.org/library/unofficial/'):
+            base='https://library.ldraw.org/library/unofficial/';root=self.unofficial;tier='unofficial'
+            if root is None:
+                if missing:return None
+                raise CatalogError('No unofficial source directory provided')
         if not url.startswith(base):raise CatalogError('Unexpected source host')
-        rel=url[len(base):];p=(self.root/rel).resolve()
-        if not p.is_relative_to(self.root):raise CatalogError('Source path escapes library')
+        rel=url[len(base):];p=(root/rel).resolve()
+        if not p.is_relative_to(root):raise CatalogError('Source path escapes library')
         if not p.is_file():
             if missing:return None
             raise CatalogError('Original source absent: '+rel)
-        data=p.read_bytes();self.loaded[rel]=dict(sha256=hashlib.sha256(data).hexdigest(),bytes=len(data))
+        data=p.read_bytes();self.loaded[(tier+'/' if tier=='unofficial' else '')+rel]=dict(sha256=hashlib.sha256(data).hexdigest(),bytes=len(data))
         return data
 
 
-def verify(set_nums,inventories,colors,part_files,library,output,settings,revision='unspecified'):
+def verify(set_nums,inventories,colors,part_files,library,output,settings,revision='unspecified',unofficial=None):
     out=Path(output)
     if out.exists():raise CatalogError('Verification output exists - use a NEW directory')
     set_nums=[identifier(s) for s in set_nums]
@@ -84,7 +92,7 @@ def verify(set_nums,inventories,colors,part_files,library,output,settings,revisi
     selected,rows,inputs=read_inventories(inventories,colors,part_files,set_nums)
     out.mkdir(parents=True);proofs=[]
     for s in set_nums:
-        http=LocalLibrary(library);basket=rows[s]
+        http=LocalLibrary(library,unofficial);basket=rows[s]
         result=dict(set_num=s,inventory=selected.get(s),requested=basket,
             requested_instances=sum(r['quantity'] for r in basket),requested_rows=len(basket),
             physical_print=False,live_api_acceptance=False,exact_number_ldraw_lookup=True,
@@ -106,12 +114,12 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ('inventories','colors','library','output'):p.add_argument('--'+name,required=True)
     p.add_argument('--inventory-parts',nargs='+',required=True);p.add_argument('--sets',nargs='+',required=True)
-    p.add_argument('--library-revision',default='unspecified')
+    p.add_argument('--library-revision',default='unspecified');p.add_argument('--unofficial-library')
     a=p.parse_args()
     # Developer reference envelope, NOT a printer configuration/test Go.
     settings=dict(bed=[0,0,220,220],nozzle=.4,layer_h=.2,material='PLA',max_z=250.,max_velocity=120.,max_accel=1500.,
                   filament=1.75,orientation='AUTO',support_mode='MODEL',color_mode='MANUAL')
-    results=verify(a.sets,a.inventories,a.colors,a.inventory_parts,a.library,a.output,settings,a.library_revision)
+    results=verify(a.sets,a.inventories,a.colors,a.inventory_parts,a.library,a.output,settings,a.library_revision,a.unofficial_library)
     return 0 if all(r['status']=='GENERATED' for r in results) else 2
 
 

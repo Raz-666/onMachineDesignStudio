@@ -55,6 +55,9 @@ def contact(mesh,plan,tick):
     """
     from r2_bricks_gcode import geometry_api,section,JOIN_MM
     Polygon,_,_,_,union=geometry_api()
+    if plan.get('support',{}).get('start_on_support'):
+        from r2_bricks_start_support import verify_contact
+        return verify_contact(mesh,plan,tick)
     z=plan['bounds'][0][2];caps=[]
     for i,tri in enumerate(mesh):
         if i%128==0:tick()
@@ -98,11 +101,13 @@ def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_move
             if high[2]-low[2]+.4>max_z:
                 raise CatalogError('Bricks: Quelle samt Z-Hop ueber Z-Grenze')
             pack_rectangles([footprint_size(bb,nozzle)],bed)
-            work=len(mesh)*(math.ceil((high[2]-low[2])/layer_h)+2*len({round(p[2],8) for t in transformed for p in t}))
+            work=len(mesh)*(math.ceil((high[2]-low[2])/layer_h)+4*len({round(p[2],8) for t in transformed for p in t}))
             if mode=='AUTO' and used+work>MAX_SEARCH_WORK:
                 complete=False;record['reason']='Suchbudget erreicht';continue
             used+=work
             p=plan(transformed,layer_h,nozzle,tick,**({'support_mode':support_mode} if support_mode!='OFF' else {}))
+            if p['height']+.4>max_z:
+                raise CatalogError('Bricks: Quelle samt Startstuetze und Z-Hop ueber Z-Grenze')
             bridge=max(l['bridge_mm'] for l in p['layers'])
             bridge_layers=sum(bool(l['bridge_mm']) for l in p['layers'])
             if material!='PLA' and bridge:
