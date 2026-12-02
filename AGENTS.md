@@ -1,3 +1,13 @@
+## 26.47: Bricks-3MF und Oberflächendiagnose (Teilstand)
+
+Originalmengen jetzt zusätzlich als farbgetrennte 3MF-Platten mit einzelnen
+Build-Instanzen, belegten festen Flächenfarben und BFC-Quellorientierung.
+LCD: Teileliste > 3MF Platten > 2x; README/Manifest mit Oberflächenbefunden.
+Kein Solid-Repair, Slicing oder fertiger Original-/Botanicals-Komplettsatz.
+U46-01 bleibt teilweise, übrige Aufträge unverändert. Bedienung, Grenzen und
+Originalquellenbeleg: `docs-notes/BRICKS-3MF-26.47.md` (von docs-notes aus
+`BRICKS-3MF-26.47.md`). 26.46 und alle älteren ZIPs/Audio bleiben erhalten.
+
 ## 26.46: Schablonenfüllung, Tools und Frame-Platten (Teilstand)
 
 Neue Pfade/Abnahme/Grenzen: `docs-notes/TOOLS-UND-PLATTEN-26.46.md` und

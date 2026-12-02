@@ -1,0 +1,365 @@
+{
+  "base_before": "9cc3896d505f9e2b77036fb764d170e3bb0933c0",
+  "restored_merge": "d2a921bf109bd6581fcf59302132aaa25b5af5f8",
+  "stash": "05f3677ef4fac72ae44116205e62848ee0a9cb00",
+  "unique_files": [
+    {
+      "file": ".github/workflows/tests.yml",
+      "size": 2820,
+      "sha256": "879616b080dd6a091b5f011d6403265c9ae73fa8c9517594937d74fee5eb8208"
+    },
+    {
+      "file": "ANGLES.pdf",
+      "size": 269568,
+      "sha256": "73576f3c13f34b04e30edaacc7259ffad713e8938d4290474f6023a08b61cb1d"
+    },
+    {
+      "file": "BRICKS.pdf",
+      "size": 212279,
+      "sha256": "761af39d16009ae221e06b97ab3e2e691583b018b3096b3b505931b4777f4d09"
+    },
+    {
+      "file": "CABLETIES.pdf",
+      "size": 252362,
+      "sha256": "b58fe1a22a4defe2f78788c6a9608c4bcc9dfeb138cc8b5b7c4641fc2a154c8a"
+    },
+    {
+      "file": "COLORPIC.pdf",
+      "size": 236861,
+      "sha256": "d02c37f67b2f537c8d83c9b6d45c762b31440a2a365981ddbff51aaea0f1f7a5"
+    },
+    {
+      "file": "CREATIVE_POSSIBILITIES.pdf",
+      "size": 75399,
+      "sha256": "56791e9866074e449b7b9ba44d3532c84599aff0f9da5e71d84b8002d0c7c956"
+    },
+    {
+      "file": "CUTSPLIT.pdf",
+      "size": 83374,
+      "sha256": "45533568874d04be5c5d5de052f37f2b203727ed59f3ff9106a0e8197ab3c90d"
+    },
+    {
+      "file": "DISPLAYS_WEB_UI.pdf",
+      "size": 78917,
+      "sha256": "73891f6a3d0b2427ff8c75a0906459203a1067acab166b3791bd0a756daf3384"
+    },
+    {
+      "file": "FEATURE_TAGGING.pdf",
+      "size": 84730,
+      "sha256": "956d1873f82f04d9f4fea2b11b9409fe56ee1c170a0c9864e6d6d4c80100e19b"
+    },
+    {
+      "file": "FRAMES.pdf",
+      "size": 189473,
+      "sha256": "0c5a3c8ec6bfd5029c33aff6ea97405d22f38c56822131bafeee7f28c30d6d42"
+    },
+    {
+      "file": "GASKETS.pdf",
+      "size": 344121,
+      "sha256": "0b764ad7fa9fa9dd00dae6c4c18fcf822ecbe1532203fca5806a59481e47309c"
+    },
+    {
+      "file": "GENERATORS_TOOLS.pdf",
+      "size": 82864,
+      "sha256": "dd24fa05519fbf44cb0bf58a660148eec07279fc3f62f0afa1992b005cd6f48d"
+    },
+    {
+      "file": "GEOMETRY.pdf",
+      "size": 252650,
+      "sha256": "16ecbbb88537f93685cb2d735ba451cc9b6596bfc37311f59156cb596cdf8f24"
+    },
+    {
+      "file": "INSTALL.md",
+      "size": 28916,
+      "sha256": "3f14301157ea413d1a1e2a72b23d6845561c0f3d48f3ced61b52ec09bea4c919"
+    },
+    {
+      "file": "KALIBRIERUNG.pdf",
+      "size": 155624,
+      "sha256": "513a7db09bd2b7a25b676ff9df2f896b2e91e1afc3bc75052916ae30375a4ae1"
+    },
+    {
+      "file": "LABELS.pdf",
+      "size": 235300,
+      "sha256": "6b85c1a09e8bdc02e865ba72b644927f58768897fbc7378c58c5c6a905a24821"
+    },
+    {
+      "file": "LITHOPHANE.pdf",
+      "size": 218608,
+      "sha256": "26b76d6e86bdbc6a79c03f724a07ec7d45734ea165c4caba355eea293ab4060e"
+    },
+    {
+      "file": "MANUAL.md",
+      "size": 336422,
+      "sha256": "e1428a37c51aeef1f2b838b9c8e4f98313ed8f231946207263f65d4afcf6fac1"
+    },
+    {
+      "file": "MIRROR.pdf",
+      "size": 153914,
+      "sha256": "a2d4384c98cd57d24c7c75da1a8b3a686673d2e180299a0c7f3e60043976a2b5"
+    },
+    {
+      "file": "MOLDS.pdf",
+      "size": 232380,
+      "sha256": "1ae52945b191c41095d1abe1fbab80079dc3188cc0c9cd479febd4cb8b4f345d"
+    },
+    {
+      "file": "PLOTTER.pdf",
+      "size": 199544,
+      "sha256": "fd5b91b2ee1c5600a36b6a08da112e218524e2441af3e3da5b128b2b9a8cfd7c"
+    },
+    {
+      "file": "RANGE.pdf",
+      "size": 180427,
+      "sha256": "a8513267cf98776140e4a4cd5dbe5628560e78168ed2f8faebb0158b762c14b2"
+    },
+    {
+      "file": "README.md",
+      "size": 392095,
+      "sha256": "112b869defa96ace1f9394cf3c5b182e9f1deeba9ac81483d089c2a4ad9a21d8"
+    },
+    {
+      "file": "SCALE.pdf",
+      "size": 185713,
+      "sha256": "e3fd15d71c915e1e33229b1d65b62d97a962985a4c2a1c81bddbcdb577ff8cd5"
+    },
+    {
+      "file": "STENCIL.pdf",
+      "size": 306074,
+      "sha256": "d64cea599470fdbc41dc4b380ae4d62fb856304c50008e3005a917d5c0fcfe69"
+    },
+    {
+      "file": "STRINGART.pdf",
+      "size": 364833,
+      "sha256": "5e051dedecd305ddc88c6043bb74c376431dff30c39d81f93dcf59a6141bfd34"
+    },
+    {
+      "file": "TEXTURING.pdf",
+      "size": 5688868,
+      "sha256": "60086818648710091f3d18679918cd98b95806bd83c1e1d5adde1ec9328a6b61"
+    },
+    {
+      "file": "TOOLCHAIN.pdf",
+      "size": 191040,
+      "sha256": "3917a928e588a041caf3dbf257b57e6ba0f9c7cc9e857d6dd4da8fbdfcf4ee43"
+    },
+    {
+      "file": "TWIST.pdf",
+      "size": 206947,
+      "sha256": "c87221a0d5ce73f09c482c315edd5d797cd44279e4386b079b15510cbcdaab54"
+    },
+    {
+      "file": "docs-notes/HANDOVER-TASKS.md",
+      "size": 25994,
+      "sha256": "bbb9b51794552115099d597fdd02bc964cf5d6ee8727d3e1ce1a8edc58bf3f50"
+    },
+    {
+      "file": "docs-notes/TASK-TRACKER.md",
+      "size": 15448,
+      "sha256": "de8f79c8261cd8db01ccb5ba87faf607c34d17c25b4f8459d83408d4f1bf4d62"
+    },
+    {
+      "file": "docs/TOOLS_INVENTORY.md",
+      "size": 44331,
+      "sha256": "b103a4daafc18892b6344dbd61d2db29174b21d67a7c2cf6cebb0dcb59f37978"
+    },
+    {
+      "file": "macros/01_state.cfg",
+      "size": 79602,
+      "sha256": "44aa164dcef97adb2e1cf3389d2abfe0c74e5a301e26b2979b75c5467751f6d8"
+    },
+    {
+      "file": "macros/02_sounds.cfg",
+      "size": 10590,
+      "sha256": "75a14fc6eb5aaf646f6efaa9f91eadc8cd3c21708d7dac3ed17fae9cd89d244c"
+    },
+    {
+      "file": "macros/06_temp_controls.cfg",
+      "size": 50207,
+      "sha256": "027f378f8b0c3d65e270a2f5eb9e7bf303c44a41548713d475f1d8644fd4ccc4"
+    },
+    {
+      "file": "macros/08_print_start_stop.cfg",
+      "size": 148678,
+      "sha256": "a62154ae12ab124489a8b26cc99671594357f24deeae454938f471548ac3eed8"
+    },
+    {
+      "file": "macros/10_live_tuning.cfg",
+      "size": 71434,
+      "sha256": "2c1210ffa71b071b17b9381a9846f2451c578c01f019fd8d2d39ecc0b5a2c98c"
+    },
+    {
+      "file": "menus/lcd_menues.cfg",
+      "size": 808100,
+      "sha256": "3cc275290cccd4f33cfd051465d4a254927c61c82ea1cbd9bfd1b57aa7d343e5"
+    },
+    {
+      "file": "setup.sh",
+      "size": 25828,
+      "sha256": "ca32241c9ff94a0fe223bf75efd471fd8283c656a5c486416d7ecd16a83c4756"
+    },
+    {
+      "file": "tools/build_release_zip.py",
+      "size": 7266,
+      "sha256": "db55d28aa23d9b7b096cceeb61406c88fa99d2b05ef121637077bb61c2883918"
+    },
+    {
+      "file": "tools/macro_render_test.py",
+      "size": 1203639,
+      "sha256": "a597757699111d6c0b7e2b986db8a807f85371ddbcba9e61a14fb934e3b4dc7e"
+    },
+    {
+      "file": "tools/make_manual_pdf.py",
+      "size": 251093,
+      "sha256": "5c4b157373414a7778c11350a7ef574e839c1d820f60669780aae2832d04a612"
+    },
+    {
+      "file": "tools/make_texture_pdf.py",
+      "size": 47832,
+      "sha256": "876457cf3a174482cc43305eea6307c71f9d476babf4c930583507ebfb61f6d5"
+    },
+    {
+      "file": "tools/r234_field_check.py",
+      "size": 20786,
+      "sha256": "ee5fbc7fb5f53403aeb267ba7bfd5093b6ebefab4690dba8c48e982f60127b9d"
+    },
+    {
+      "file": "tools/r286_scalexy_texture_check.py",
+      "size": 9685,
+      "sha256": "74617405c78b6b14cae078967f17aa1d3a227bf4298c26d1b69556eeec11252c"
+    },
+    {
+      "file": "tools/r2_audio_play.sh",
+      "size": 5682,
+      "sha256": "165297b8197899bd61414a5f4106dfc34a9108a72fd71b8a7e2a77fc30ede841"
+    },
+    {
+      "file": "tools/r2_postproc.py",
+      "size": 1859910,
+      "sha256": "e36e1363e2b08290cbc1f8e24e0b8942c788ab0a4439576ec1ee5f31b44c642c"
+    },
+    {
+      "file": "tools/r2_postproc_next.py",
+      "size": 1859910,
+      "sha256": "e36e1363e2b08290cbc1f8e24e0b8942c788ab0a4439576ec1ee5f31b44c642c"
+    },
+    {
+      "file": "tools/r2_setup_lib.sh",
+      "size": 38057,
+      "sha256": "b54c901330cea6d9904658e10d15b5ef558c34ef769a810a42cbb855b32ad5ac"
+    },
+    {
+      "file": "tools/r2_texture.py",
+      "size": 177501,
+      "sha256": "55e19a73ce047f356d9ec96dbd297e7794ebbe7b99f521d4e0b510591ee6ae54"
+    },
+    {
+      "file": "tools/r81_golden_check.py",
+      "size": 53855,
+      "sha256": "24badaecaa92dae553fe3a64e6cdf8e295b50213142926860da4700de460ebe9"
+    },
+    {
+      "file": "update.sh",
+      "size": 33958,
+      "sha256": "ce41e48efeea171983d31e6d39fb4a3ef918565bfe0f966da30133d5a78aaa96"
+    },
+    {
+      "file": "web/index.html",
+      "size": 927968,
+      "sha256": "f9fa0da704bfc4397343b1ef489d474d984612d9daae3b7d0d87e16de2368e08"
+    },
+    {
+      "file": "web/menu_structure.json",
+      "size": 1116998,
+      "sha256": "0d0ce1f31cba4c4f8576b654f5aa1223e0ef2b78e034a5d43e2cf20fec955a5c"
+    },
+    {
+      "file": "AUFGABEN_ABGLEICH_BERICHT.md",
+      "size": 21380,
+      "sha256": "4ef0b3bc17486f33b194f007a633d1e427a18f11fb92cf272ff23ae73284798f"
+    },
+    {
+      "file": "tools/test_release_regressions.py",
+      "size": 8070,
+      "sha256": "b20bf3e1bf5131458dd2413ce8f37ece5ae80f00c721858416b126b7f3c9f598"
+    }
+  ],
+  "already_preserved_exactly_in_repository": [
+    {
+      "file": "macros/16_labels.cfg",
+      "size": 24684,
+      "sha256": "3917f1f27d61c405c2fe3b391767141876c7c07fbbf9ebdf83e303eb1d008f78"
+    },
+    {
+      "file": "tools/r212_ultimate_sweep.py",
+      "size": 21174,
+      "sha256": "69a50b40ad93b8ddf60ea95b2f8db04d93bea7881eb069f81f2260b72689a6a5"
+    },
+    {
+      "file": "tools/r215_field_fixes.py",
+      "size": 8974,
+      "sha256": "ea745ecac34870e77252bfa3644c3ce2be44ff422ef9c2a6567da69621e5e634"
+    },
+    {
+      "file": "tools/r236_field_check.py",
+      "size": 18169,
+      "sha256": "da6a890d5e1bca284a5b07d71442a88d6e0de8d708174a89b25a4628e874d32d"
+    },
+    {
+      "file": "tools/r243_field_check.py",
+      "size": 5293,
+      "sha256": "261f024dd84fd0be4c77f05029be27bb8de1201e5b98659f80cb18ed08fa5609"
+    },
+    {
+      "file": "tools/r257_crash_guard_check.py",
+      "size": 2835,
+      "sha256": "4263a467469170571ed0cccedbfe209b9ad003f6c79379f261aa348790800afe"
+    },
+    {
+      "file": "tools/r286_audio_source_check.py",
+      "size": 4916,
+      "sha256": "65009c9a7cad1031c5a49420a51d5edf0e41f5bde651a0b189165bd77801b876"
+    },
+    {
+      "file": "tools/r287_banding_analyze.py",
+      "size": 3379,
+      "sha256": "31f7b992872e66008ab031b756b138b9def0c6767482c9d9f4b3ce6eb7711bd4"
+    },
+    {
+      "file": "tools/r287_banding_render.py",
+      "size": 5559,
+      "sha256": "4764f792eb204fe86903742783399dea86d68833284bf8a6cb6c3c03eaa787ce"
+    },
+    {
+      "file": "tools/test_calibration_and_pause_guards.py",
+      "size": 13768,
+      "sha256": "ad1afef3ba62b6824aecc79535b47e7f5a8c3467a5210a8978dd909ba1909f58"
+    },
+    {
+      "file": "tools/test_override_flow_regressions.py",
+      "size": 22196,
+      "sha256": "9ecb29b50be6a1ac83eefc29f19511935f2a50181f58361d4b07beafac96f299"
+    },
+    {
+      "file": "tools/test_r2_machine.py",
+      "size": 8898,
+      "sha256": "1fa5c44dd857aa5d1200e9afd38858488fc081803ce33f550769aaf7f8130b43"
+    },
+    {
+      "file": "docs-notes/RELEASE-26.30-VERIFICATION.md",
+      "size": 4659,
+      "sha256": "0726aec8cbc992bb32bff83a9fc793d74d9ea320375c48c0078fc96df97f1d2e"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.29.zip",
+      "size": 31365489,
+      "sha256": "60c6db33f4101834b1c0fe85ebb5ef8a9c659ec18c5daa31f3a75986e173fe06"
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.30.zip",
+      "size": 29659536,
+      "sha256": "ac20c0fcb309852d036c9be92522c1262d59473f14164d7d7e1acb24519c79e5"
+    }
+  ],
+  "complete_scratch_archive_sha256": "da6ad4827a18bdb962a797a43fbed2f4eb6fee434a8db99bbd5415ef9b78a69c"
+}

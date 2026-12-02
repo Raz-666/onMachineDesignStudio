@@ -30,7 +30,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.46`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.47`. Current-release notes supersede historical filename/UI
 
 26.46: neue Bedienung und bewusst offene Grenzen für Bricks-Mengenplatten,
 Blocks/Mold/Offset-Menüwege, Toolchain, Schablonen und Frame-Plattenliste:
@@ -4591,7 +4591,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **BRICK_DEL_LAST** |  | drop the last queue entry |
 | **BRICK_INFO** |  | settings + geometry summary |
 | **BRICK_SHOW** |  | list the queue |
-| **CATALOG_ACTION** | DOMAIN=bricks, ACTION=page, KIND=parts, PAGE=0, SLOT=-1, COUNT=1, COLOR=0, QUERY, TOKEN, FORCE=0, CONFIRM=0 | Source catalogue/parts-list request via global queue; export is OBJ + BOM only |
+| **CATALOG_ACTION** | DOMAIN=bricks, ACTION=page, KIND=parts, PAGE=0, SLOT=-1, COUNT=1, COLOR=0, QUERY, TOKEN, FORCE=0, CONFIRM=0 | Source catalogue/parts-list via global queue, OBJ/BOM or quantity 3MF plates, no print start |
 | **CATALOG_UNLOCK** |  | Release a request removed by global queue clear, only with idle empty queue |
 | **GEN_BLOCKS** | SRC=selected, X=3, Y=3, Z=3, ALL=0, CONFIRM=0 | Export Blocks STL model only; inspect, re-slice and regenerate supports |
 | **GEN_BOTANICALS** | PLANT=rose, POSTURE=gerade, QTY=1, CONFIRM=0 | Export original-reference audit and catalogue draft only; original replicas blocked, no substitutes |
@@ -5037,3 +5037,18 @@ in FlowPlan contains only manifest.json and comments-only preview.txt, no
 executable G-code. Status BLOCKED_INTEGRATION. No file selection, heating or
 movement. Actual Virtual-SD start/mesh/override isolation, pause/Z/fan/cancel
 and cleanup remain implementation work. See docs-notes/FLOW-QUEUE-26.42.md.
+
+## 26.47 Bricks: 3MF-Platten statt Mengen nur im BOM
+
+Unter **Tools > Bricks > Katalog > Teileliste > 3MF Platten > 2x** entsteht
+pro Zielfarbe eine oder mehrere 3MF-Platten mit jeder Mengeninstanz sowie
+OBJ-Geometriefallback, README und Manifest. Die normale globale FIFO bleibt
+aktiv, kein Druck wird ausgewählt. 3MF gemeinsam bei 100 %/mm importieren;
+keine Einzelteil-Autozentrierung. Quellen, Mengen, Farben und Oberflächenwarnungen
+prüfen, Material/Orientierung/Supports/Brim/Erstlage im Slicer festlegen.
+OBJ behält keine Flächenfarben/Texturen. Unbekanntes RGB wird nicht geraten,
+TEXMAP/lokale Sonderpaletten blockieren den Plattenpfad.
+
+Geschlossene Kanten oder ein lesbares 3MF sind keine Druck-/Passungsfreigabe.
+Es gibt keine automatische Solid-Reparatur und keine erfundene Originalmontage.
+Bedienung, geprüfte Originalquelle und offene Grenzen: `docs-notes/BRICKS-3MF-26.47.md`.

@@ -65,7 +65,7 @@ def inventory(store, http, set_num, force=False):
             ident = '%s:%s:%s:%d' % (p['part_num'], c['id'], row.get('is_spare',False),index)
             store.put('bricks','inventory-'+set_num,ident,p['name'],
                       dict(part_num=p['part_num'], name=p['name'], color_id=c['id'],
-                           color_name=c['name'], quantity=int(row['quantity']),
+                           color_name=c['name'], color_rgb=c.get('rgb'), color_is_trans=bool(c.get('is_trans',False)), quantity=int(row['quantity']),
                            is_spare=bool(row.get('is_spare')), source_set=set_num,
                            external_ids=p.get('external_ids',{})))
     return records
@@ -105,7 +105,7 @@ class LDraw:
     envelope substitution. Source meshes are NOT guaranteed watertight/printable.
     """
     def __init__(self,http,tick=lambda:None):
-        self.http=http; self.tick=tick; self.sources={}; self.mesh=[]; self.texts={}
+        self.http=http; self.tick=tick; self.sources={}; self.mesh=[]; self.face_colors=[]; self.texts={}; self.texture_mapping_present=False; self.custom_palette_present=False; self.bfc_double_sided_triangles=0; self.bfc_flips=0
 
     def load(self,name,primitive=False):
         name=name.replace('\\','/').lower()
@@ -130,7 +130,7 @@ class LDraw:
                 return path,text
         raise CatalogError('LDraw geometry or dependency missing - no substitute exported')
 
-    def visit(self,name,transform=None,stack=()):
+    def visit(self,name,transform=None,stack=(),color='16',inverted=False):
         self.tick()
         path,text=self.load(name)
         if path in stack or len(stack)>48:
@@ -138,13 +138,28 @@ class LDraw:
         if transform is None:
             transform=([1.,0.,0.,0.,1.,0.,0.,0.,1.],[0.,0.,0.])
         m,t=transform
+        determinant=(m[0]*(m[4]*m[8]-m[5]*m[7])-m[1]*(m[3]*m[8]-m[5]*m[6])+m[2]*(m[3]*m[7]-m[4]*m[6]))
+        if not math.isfinite(determinant) or abs(determinant)<1e-15:
+            raise CatalogError('Singular LDraw transform')
+        ccw=True;certified=False;cull=True;invert_next=False
         def point(v):
             return [sum(m[i*3+k]*v[k] for k in range(3))+t[i] for i in range(3)]
         for line in text.splitlines():
             self.tick()
             v=line.split()
+            if v[:2]==['0','!TEXMAP']:self.texture_mapping_present=True
+            if v[:2]==['0','!COLOUR']:self.custom_palette_present=True
+            if v[:2]==['0','BFC']:
+                for token in v[2:]:
+                    if token in ('CERTIFY','NOCERTIFY'):certified=token=='CERTIFY';ccw=True
+                    elif token in ('CW','CCW'):ccw=token=='CCW'
+                    elif token=='INVERTNEXT':invert_next=True
+                    elif token in ('CLIP','NOCLIP'):cull=token=='CLIP'
             if not v or v[0] in ('0','2','5'):
                 continue
+            if len(v)<2 or not re.fullmatch(r'(?:[0-9]+|0[xX][23][0-9a-fA-F]{6})',v[1]):
+                raise CatalogError('Invalid LDraw face color')
+            face_color=color if v[1]=='16' else v[1]
             if v[0] not in ('1','3','4'):
                 raise CatalogError('Unsupported LDraw surface record')
             try:
@@ -163,14 +178,22 @@ class LDraw:
             if v[0]=='1':
                 offset=point(nums[:3]); child=nums[3:]
                 matrix=[sum(m[i*3+k]*child[k*3+j] for k in range(3)) for i in range(3) for j in range(3)]
-                self.visit(v[14],(matrix,offset),stack+(path,))
+                self.visit(v[14],(matrix,offset),stack+(path,),face_color,inverted ^ invert_next)
+                invert_next=False
             else:
+                if invert_next:raise CatalogError('BFC INVERTNEXT without following subfile')
                 pts=[point(nums[i:i+3]) for i in range(0,len(nums),3)]
-                self.mesh.append(pts[:3])
-                if v[0]=='4':
-                    self.mesh.append([pts[0],pts[2],pts[3]])
+                flip=(not ccw) ^ inverted ^ (determinant<0)
+                # Follow source BFC semantics, not a guessed mesh repair.
+                tris=[pts[:3]]+([[pts[0],pts[2],pts[3]]] if v[0]=='4' else [])
+                if flip:self.bfc_flips+=len(tris)
+                if not certified or not cull:self.bfc_double_sided_triangles+=len(tris)
+                for tri in tris:
+                    self.mesh.append(list(reversed(tri)) if flip else tri)
+                    self.face_colors.append(face_color)
                 if len(self.mesh)>50000:
                     raise CatalogError('LDraw mesh exceeds Pi safety budget')
+        if invert_next:raise CatalogError('Dangling BFC INVERTNEXT')
 
 
 def part_mesh(http, row, tick=lambda:None):
@@ -189,13 +212,44 @@ def part_mesh(http, row, tick=lambda:None):
     if not reader.mesh:
         raise CatalogError('LDraw file has no surface geometry')
     mesh=[[(x*.4,z*.4,-y*.4) for x,y,z in tri] for tri in reader.mesh]
+    runs=[]
+    for index,code in enumerate(reader.face_colors):
+        if runs and runs[-1]['ldraw_color']==code:runs[-1]['count']+=1
+        else:runs.append(dict(start=index,count=1,ldraw_color=code))
+    if reader.custom_palette_present:
+        raise CatalogError('Scoped LDraw custom palette needs explicit material resolver - no guessed color')
+    fixed=set(reader.face_colors)-{'16'}
+    palette={}
+    palette_source=None
+    if any(re.fullmatch(r'[0-9]+',code) for code in fixed):
+        import hashlib
+        url='https://library.ldraw.org/library/official/LDConfig.ldr'
+        raw=http.get(url)
+        palette_source=dict(url=url,sha256=hashlib.sha256(raw).hexdigest())
+        for line in raw.decode('utf-8-sig').splitlines():
+            match=re.match(r'^0 !COLOUR .+? CODE ([0-9]+) VALUE (#?[0-9a-fA-F]{6})\b(.*)',line)
+            if match:
+                alpha=re.search(r'\bALPHA ([0-9]+)\b',match[3])
+                opacity=int(alpha[1]) if alpha else 255
+                if not 0<=opacity<=255:raise CatalogError('Invalid LDraw alpha')
+                palette[match[1]]='#'+match[2].lstrip('#').upper()+('%02X'%opacity)
+    for code in fixed:
+        if re.fullmatch(r'0[xX]2[0-9a-fA-F]{6}',code):
+            palette[code]='#'+code[3:].upper()+'FF'
+        if code not in palette:raise CatalogError('LDraw fixed face color unresolved - no recoloring')
+    palette={code:palette[code] for code in sorted(fixed)}
     return mesh,dict(part_num=ident,ldraw=name,dependencies=reader.sources,
-                     scale_mm_per_ldu=.4,watertight_verified=False,assembly_verified=False)
+                     scale_mm_per_ldu=.4,watertight_verified=False,assembly_verified=False,
+                     face_color_runs=runs,fixed_face_palette=palette,palette_source=palette_source,
+                     texture_mapping_present=reader.texture_mapping_present,
+                     bfc_orientation_applied=True,bfc_reversed_triangles=reader.bfc_flips,
+                     double_sided_source_triangles=reader.bfc_double_sided_triangles)
+
 
 
 def write_obj(path, triangles):
     # No automatic shape repair/rescaling of clutch dimensions.
-    text=['# R2 original-source mesh; mm; model only, slice and verify separately']
+    text=['# R2 original-source mesh; mm; geometry-only fallback, no face colors/textures; slice and verify separately']
     for tri in triangles:
         if len(tri)!=3:
             raise CatalogError('Invalid triangle')

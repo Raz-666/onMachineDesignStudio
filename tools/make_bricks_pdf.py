@@ -510,6 +510,17 @@ def build_pdf(out_pdf):
         st += P('LDraw liefert getrennte, rekursiv transformierte Original-Teilflaechen (0.4mm/LDU); fehlende oder mehrdeutige '
                 'Geometrie blockiert statt Ersatzmodelle zu erzeugen. Eine OBJ je eindeutiger Teil/Farbzeile, Menge im Manifest. '
                 'Kein druckfertiger G-Code, kein Auto-Select. Originalmontage, wasserdichte Druckkoerper, Supports/Layout und Passung bleiben zu pruefen.')
+        st += H2('26.47: Originalmengen als 3MF-Platten')
+        st += P('Teileliste &gt; 3MF Platten &gt; 2x friert ID, Farbe und Anzahl ein. Jede Platte enthaelt eine '
+                'Rebrickable-Zielfarbe; 3MF bewahrt Originalteil-Meshes und einzelne Mengeninstanzen bei 100 Prozent/mm. '
+                'Feste LDraw-Flaechenfarben bleiben erhalten, unbekanntes RGB wird nicht geraten. OBJ ist nur der farblose Geometrie-Fallback.')
+        st += P('README.txt und manifest.json im Ausgabeordner pruefen: Instanzen/Abmessungen, Quellen und Lizenzhinweise, '
+                'offene/nichtmanifolde Kanten, Orientierung und Komponenten. BFC-Quellorientierung wird ausgewertet, '
+                'aber kein Koerper repariert. TEXMAP und lokale Sonderpaletten werden blockiert statt Dekoration zu verlieren.')
+        st += P('3MF als gemeinsame Platte importieren, nicht jedes Teil automatisch zentrieren oder skalieren. '
+                'Materialien, Ausrichtung, Reparatur und Supports bewusst im Slicer pruefen; kontaktierenden 1-2mm-Brim '
+                'und langsame Erstlage einstellen. Reservierter Platz ist kein extrudierter Brim. Kein G-Code, '
+                'keine Originalmontage-/Komplettsatz-/Passungsfreigabe und kein automatischer Druckstart.')
         st += P('RC Modellbau: eigener Teilekorb, sechs GitHub-Quellen, unveraenderliche Commit-/Blobbelege, OBJ oder STL-Eingabe nach OBJ. '
                 'Repository-Sammlungen sind noch keine verifizierten kompletten Kits. STEP/3MF/BOM brauchen weitere Adapter. '
                 'Private optionale Keyeinrichtung per setup.sh/update.sh; System > Kataloge fuer Refresh/Intervall/Neustart, Auto standardmaessig AUS.')
