@@ -39,6 +39,7 @@ jobs:
           python3 tools/test_release47_bricks.py
           python3 tools/test_release48_textures.py
           python3 tools/test_release49_bricks_gcode.py
+          python3 tools/test_release50_bricks_orientation.py
           python3 tools/test_release38_originals_and_sources.py
           python3 tools/test_release43_flow_sd.py
           python3 tools/test_release42_flow_queue.py

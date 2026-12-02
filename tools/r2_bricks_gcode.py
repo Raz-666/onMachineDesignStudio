@@ -217,10 +217,17 @@ def plan(mesh,layer_h,nozzle,tick=lambda:None):
     return dict(layers=layers,bounds=[lo,hi],height=height,layer_h=h,width=width,moves=moves)
 
 
+def footprint_size(bb,nozzle):
+    low,high=bb
+    return tuple(high[i]-low[i]+2*(BRIM_MM+nozzle*1.08) for i in (0,1))
+
+
 def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
-          max_velocity=120.,max_accel=1500.,filament=1.75,tick=lambda:None):
+          max_velocity=120.,max_accel=1500.,filament=1.75,tick=lambda:None,orientation='ORIGINAL'):
     import r2_postproc as pp
     from lego_rebrickable_ldraw_catalog import part_mesh
+    from r2_bricks_orientation import choose,source_to_bed,MODES
+    if orientation not in MODES:raise CatalogError('Bricks: unbekannte Druckausrichtung')
     if material not in ('PLA','PETG','ABS','ASA','TPU'):raise CatalogError('Bricks: ungueltiges Material')
     if not .25<=nozzle<=1.0 or not .08<=layer_h<=min(.32,nozzle*.8):raise CatalogError('Bricks: Duese/Schichthoehe ungueltig')
     if abs(filament-1.75)>1e-6 or not 8<=max_velocity<=10000 or not 1<=max_accel<=10000:
@@ -236,10 +243,10 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
         tick();mesh,source=part_mesh(http,row['data'],tick)
         if source.get('texture_mapping_present') or source.get('fixed_face_palette'):
             raise CatalogError('Bricks: mehrfarbige Flaechen brauchen echte Farbseparation - kein einfarbiger Ersatz')
-        p=plan(mesh,layer_h,nozzle,tick)
-        if p['height']+.4>max_z:raise CatalogError('Bricks: Quelle samt Z-Hop ueber Z-Grenze')
-        if material!='PLA' and any(l['bridge_mm'] for l in p['layers']):
-            raise CatalogError('Bricks: Brueckenprofil derzeit nur fuer PLA - kein geratenes Kuehlprofil')
+        remaining=MAX_MOVES-sum(x['moves']*rows[i]['quantity'] for i,x in enumerate(plans))
+        p,pose=choose(mesh,layer_h,nozzle,bed,max_z,material,orientation,tick,
+                      max_moves=remaining//row['quantity'])
+        row['print_orientation']=pose
         if sum(x['moves']*rows[i]['quantity'] for i,x in enumerate(plans))+p['moves']*row['quantity']>MAX_MOVES:
             raise CatalogError('Bricks: Auftrags-Bahnbudget ueberschritten')
         plans.append(p);row['geometry']=source
@@ -250,7 +257,7 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
     # Same requested color => same filament plate. No invented RGB-to-tool mapping.
     plates=[]
     def size(i):
-        p=plans[i['row']];a,b=p['bounds'];return b[0]-a[0]+2*(BRIM_MM+nozzle*1.08),b[1]-a[1]+2*(BRIM_MM+nozzle*1.08)
+        return footprint_size(plans[i['row']]['bounds'],nozzle)
     for item in instances:
         for plate in plates:
             if str(rows[plate[0]['row']]['color'])!=str(rows[item['row']]['color']):continue
@@ -264,7 +271,7 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
     target=Path(tempfile.mkdtemp(prefix='.original-gcode-',dir=parent));pending=[];files=[]
     try:
         manifest=dict(schema='r2-original-bricks-gcode/1',parts=rows,settings=dict(nozzle=nozzle,layer_h=layer_h,material=material,bed=list(bed),max_z=max_z,
-                      max_velocity=max_velocity,max_accel=max_accel,filament=filament),
+                      max_velocity=max_velocity,max_accel=max_accel,filament=filament,orientation=orientation),
                       actual_gcode=True,autostart=False,assembled_set=False,physical_fit_verified=False,
                       section_join_tolerance_mm=JOIN_MM,brim_mm=round(BRIM_MM/(nozzle*1.08))*(nozzle*1.08),
                       first_layer_mm_s=min(20,max_velocity/2),bridge_limit_mm=MAX_BRIDGE_MM,
@@ -330,7 +337,9 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
                 pp._patch_info_kv(str(tmp),'MOVERATEMAX','%.0f'%worst)
             pending.append((tmp,path));files.append(str(path))
             manifest['plates'].append(dict(file=path.name,requested_color=color,filament_change='Load requested part color before starting this plate',
-                instances=[dict(part=rows[e['item']['row']]['id'],color=color,copy=e['item']['copy'],name=e['name'],placement=e['pos']) for e in entries],layers=len(heights)))
+                instances=[dict(part=rows[e['item']['row']]['id'],color=color,copy=e['item']['copy'],name=e['name'],placement=e['pos'],
+                    source_to_bed=source_to_bed(rows[e['item']['row']]['print_orientation']['matrix'],
+                                              e['plan']['bounds'],e['pos'],BRIM_MM+nozzle*1.08)) for e in entries],layers=len(heights)))
         tick()
         # Serialize only publication, never source/network/slicing. All files
         # stay hidden until the complete version is committed in one rename.
@@ -406,10 +415,13 @@ def parse_request(raw):
     try:
         if not isinstance(raw,str) or len(raw)>4096:raise ValueError()
         r=ast.literal_eval(raw)
-        if set(r)!={'bed','nozzle','layer_h','material','max_z','max_velocity','max_accel','filament'}:raise ValueError()
+        required={'bed','nozzle','layer_h','material','max_z','max_velocity','max_accel','filament'}
+        if set(r) not in (required,required|{'orientation'}):raise ValueError()
+        from r2_bricks_orientation import MODES
+        if r.get('orientation','ORIGINAL') not in MODES:raise ValueError()
         if not isinstance(r['bed'],(list,tuple)) or len(r['bed'])!=4:raise ValueError()
         if any(type(v) not in (int,float) or not math.isfinite(v) or abs(v)>10000
-               for v in list(r['bed'])+[v for k,v in r.items() if k not in ('bed','material')]):raise ValueError()
+               for v in list(r['bed'])+[v for k,v in r.items() if k not in ('bed','material','orientation')]):raise ValueError()
         if r['material'] not in ('PLA','PETG','ABS','ASA','TPU'):raise ValueError()
         return r
     except (ValueError,TypeError,SyntaxError,RecursionError,KeyError):

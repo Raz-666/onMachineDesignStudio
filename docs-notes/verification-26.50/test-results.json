@@ -1,0 +1,132 @@
+[
+  {
+    "script": "test_release50_bricks_orientation.py",
+    "rc": 0,
+    "seconds": 1.35
+  },
+  {
+    "script": "test_release49_bricks_gcode.py",
+    "rc": 0,
+    "seconds": 1.03
+  },
+  {
+    "script": "test_release48_textures.py",
+    "rc": 0,
+    "seconds": 0.3
+  },
+  {
+    "script": "test_release47_bricks.py",
+    "rc": 0,
+    "seconds": 0.25
+  },
+  {
+    "script": "test_release46_tools.py",
+    "rc": 0,
+    "seconds": 4.52
+  },
+  {
+    "script": "test_release34_integrations.py",
+    "rc": 0,
+    "seconds": 1.86
+  },
+  {
+    "script": "test_release35_geometry.py",
+    "rc": 0,
+    "seconds": 33.06
+  },
+  {
+    "script": "test_release36_names.py",
+    "rc": 0,
+    "seconds": 0.82
+  },
+  {
+    "script": "test_release40_catalogues.py",
+    "rc": 0,
+    "seconds": 0.63
+  },
+  {
+    "script": "test_release43_flow_sd.py",
+    "rc": 0,
+    "seconds": 5.63
+  },
+  {
+    "script": "test_toolchain.py",
+    "rc": 0,
+    "seconds": 0.07
+  },
+  {
+    "script": "test_toolchain_steps.py",
+    "rc": 0,
+    "seconds": 5.44
+  },
+  {
+    "script": "r267_stencil_check.py",
+    "rc": 0,
+    "seconds": 4.8
+  },
+  {
+    "script": "config_validator.py",
+    "rc": 0,
+    "seconds": 1.54
+  },
+  {
+    "script": "r166_template_check.py",
+    "rc": 0,
+    "seconds": 1.95
+  },
+  {
+    "script": "r218_webui_check.py",
+    "rc": 0,
+    "seconds": 0.15
+  },
+  {
+    "script": "r81_golden_check.py",
+    "rc": 0,
+    "seconds": 0.26
+  },
+  {
+    "script": "test_release45_audit.py",
+    "rc": 0,
+    "seconds": 8.87
+  },
+  {
+    "script": "test_release38_originals_and_sources.py",
+    "rc": 0,
+    "seconds": 10.27
+  },
+  {
+    "script": "test_release39_calibration_feedback.py",
+    "rc": 0,
+    "seconds": 1.36
+  },
+  {
+    "script": "test_release41_flow_plan.py",
+    "rc": 0,
+    "seconds": 0.54
+  },
+  {
+    "script": "test_release42_flow_queue.py",
+    "rc": 0,
+    "seconds": 2.98
+  },
+  {
+    "script": "test_release31_regressions.py",
+    "rc": 0,
+    "seconds": 1.6
+  },
+  {
+    "script": "macro_render_test.py",
+    "rc": 0,
+    "seconds": 294.67
+  },
+  {
+    "script": "r197_gen_sweep.py",
+    "rc": 0,
+    "seconds": 41.11
+  },
+  {
+    "script": "run_review_checks.sh",
+    "rc": 0,
+    "seconds": 57.4
+  }
+]

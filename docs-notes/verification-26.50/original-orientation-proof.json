@@ -1,0 +1,348 @@
+{
+  "schema": "r2-original-bricks-orientation-proof/1",
+  "part": "3068b",
+  "requested_quantity": 2,
+  "material": "ABS",
+  "nozzle": 0.4,
+  "layer_h": 0.2,
+  "original_pose_rejected": true,
+  "actual_gcode": true,
+  "physical_print": false,
+  "full_sets": false,
+  "live_rebrickable_acceptance": false,
+  "source": {
+    "part_num": "3068b",
+    "ldraw": "3068b.dat",
+    "dependencies": {
+      "parts/3068b.dat": {
+        "sha256": "76046ae33eb8a86d96df5a1684f55dc58757abaee0f07934378e061c96b69992",
+        "url": "https://library.ldraw.org/library/official/parts/3068b.dat",
+        "notices": [
+          "Author: Damien Guichard [BrickCaster]",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/parts/3068b.dat"
+      },
+      "parts/s/3068bs01.dat": {
+        "sha256": "a8cfd65b074a79f301339bee22bc7223e2e0a37b2c9d1ee7b87e49f86a1173ae",
+        "url": "https://library.ldraw.org/library/official/parts/s/3068bs01.dat",
+        "notices": [
+          "Author: Damien Guichard [BrickCaster]",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/parts/s/3068bs01.dat"
+      },
+      "p/stud4.dat": {
+        "sha256": "f9c260e0c5d10a50156025aaaf196dd9ca59a1f4df3b974fe80a050876984793",
+        "url": "https://library.ldraw.org/library/official/p/stud4.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/stud4.dat"
+      },
+      "p/4-4edge.dat": {
+        "sha256": "4a18d6a625c45bac4434b8ce24398716f7a014517b72253395bbeb0db893030b",
+        "url": "https://library.ldraw.org/library/official/p/4-4edge.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4edge.dat"
+      },
+      "p/4-4cyli.dat": {
+        "sha256": "6d5c1ce5a53103c124d5ff00564da37c9ca1ff30803c564533c67728db86658e",
+        "url": "https://library.ldraw.org/library/official/p/4-4cyli.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4cyli.dat"
+      },
+      "p/4-4ring3.dat": {
+        "sha256": "f29e976bb5ed7a26b057010ac8a41605138bfe9a0bafd76a30231d3da691bb44",
+        "url": "https://library.ldraw.org/library/official/p/4-4ring3.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4ring3.dat"
+      },
+      "p/box5.dat": {
+        "sha256": "cbdbde0656b6037f595a7bfe3ae00cda51ab115e4b0db21baa8d349e78ab2a7d",
+        "url": "https://library.ldraw.org/library/official/p/box5.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/box5.dat"
+      },
+      "p/box4.dat": {
+        "sha256": "72e1169ec1b2f11d44a6aaf6e87e15ec82a6cb35b5c56dcf7b1185d6b8b954aa",
+        "url": "https://library.ldraw.org/library/official/p/box4.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/box4.dat"
+      }
+    },
+    "scale_mm_per_ldu": 0.4,
+    "watertight_verified": false,
+    "assembly_verified": false,
+    "face_color_runs": [
+      {
+        "start": 0,
+        "count": 140,
+        "ldraw_color": "16"
+      }
+    ],
+    "fixed_face_palette": {},
+    "palette_source": null,
+    "texture_mapping_present": false,
+    "texture_mapping_supported": true,
+    "texture_faces": [],
+    "bfc_orientation_applied": true,
+    "bfc_reversed_triangles": 80,
+    "double_sided_source_triangles": 0,
+    "mirror_repository": "gkjohnson/ldraw-parts-library",
+    "mirror_commit": "1f24cac1821b9a86a5a84cd3a40291aad24679b3",
+    "access": "pinned historical mirror, exact-number lookup; not live official library/Rebrickable acceptance"
+  },
+  "orientation": {
+    "requested": "AUTO",
+    "selected": "Z_NEG",
+    "matrix": [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        -1,
+        0
+      ],
+      [
+        0,
+        0,
+        -1
+      ]
+    ],
+    "original_bounds_mm": [
+      [
+        -8.0,
+        -8.0,
+        -3.2
+      ],
+      [
+        8.0,
+        8.0,
+        -0.0
+      ]
+    ],
+    "search_complete": true,
+    "tested_candidates": 6,
+    "estimated_triangle_section_tests": 77280,
+    "attempts": [
+      {
+        "pose": "ORIGINAL",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "eligible": false,
+        "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet"
+      },
+      {
+        "pose": "Z_NEG",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            -1,
+            0
+          ],
+          [
+            0,
+            0,
+            -1
+          ]
+        ],
+        "eligible": true,
+        "bridge_max_mm": 0.0,
+        "bridge_layers": 0,
+        "contact_area_mm2": 256.0,
+        "height_mm": 3.2,
+        "bounds_mm": [
+          [
+            -8.0,
+            -8.0,
+            0.0
+          ],
+          [
+            8.0,
+            8.0,
+            3.2
+          ]
+        ]
+      },
+      {
+        "pose": "X_POS",
+        "matrix": [
+          [
+            0,
+            0,
+            -1
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "eligible": false,
+        "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet"
+      },
+      {
+        "pose": "X_NEG",
+        "matrix": [
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            -1,
+            0,
+            0
+          ]
+        ],
+        "eligible": false,
+        "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet"
+      },
+      {
+        "pose": "Y_POS",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            -1
+          ],
+          [
+            0,
+            1,
+            0
+          ]
+        ],
+        "eligible": false,
+        "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet"
+      },
+      {
+        "pose": "Y_NEG",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            -1,
+            0
+          ]
+        ],
+        "eligible": false,
+        "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet"
+      }
+    ],
+    "scaled": false,
+    "reflected": false
+  },
+  "layers": 16,
+  "height_mm": 3.2,
+  "extrusion_segments": 3000,
+  "first_layer_max_mm_s": 20.0,
+  "holes": [
+    {
+      "object": "BRICK_1",
+      "source_cavity_probe_mm": [
+        -6.0,
+        -3.0,
+        -4.0,
+        3.0
+      ],
+      "source_z_interval_mm": [
+        -3.2,
+        -2.8
+      ],
+      "checked_extrusion_segments": 144,
+      "cavity_extrusion_mm": 0.0
+    },
+    {
+      "object": "BRICK_2",
+      "source_cavity_probe_mm": [
+        -6.0,
+        -3.0,
+        -4.0,
+        3.0
+      ],
+      "source_z_interval_mm": [
+        -3.2,
+        -2.8
+      ],
+      "checked_extrusion_segments": 144,
+      "cavity_extrusion_mm": 0.0
+    }
+  ],
+  "seconds": 0.236,
+  "files": [
+    {
+      "file": "V0002_Bricks_C4_P001.gcode",
+      "bytes": 251745,
+      "sha256": "4e478f475a5ce84dbef52373ffe06b521cbf648762763cf2532db7abb3ae342a"
+    },
+    {
+      "file": "manifest.json",
+      "bytes": 10668,
+      "sha256": "717f1e56bd9b4f6f4683be2bcbe35ef81fb5452ef947b27e155c4cded903db6d"
+    }
+  ]
+}

@@ -1,3 +1,14 @@
+## 26.50: Direkter Original-G-Code mit wählbarer starrer Drucklage
+
+Bricks-Teileliste bekommt Original/Auto-sechs-Lagen und explizite Achslagen.
+Nur echte Drehung, keine Skalierung/Spiegelung/Ersatzformen. Jeder Kandidat
+braucht tatsächliche Bahn-/Druckraum-/Materialprüfung; neue Lagen zusätzlich
+belegte ebene Quell-Auflage. Matrix/Instanztransformation im Manifest,
+Lage in FIFO-Snapshot und LCD-Zweifachbestätigung, kein Auto-Start.
+Gepinntes Original 3068b: aus zuvor abgelehnter Quelllage direkt ausführbare
+umgedrehte Mengen-G-Codes. Supports/Dekorfarbseparation/Komplettsätze bleiben
+offen. Bedienung/Grenzen: `BRICKS-DRUCKLAGE-26.50.md`.
+
 ## 26.49: Direkter Original-Bricks-G-Code (begrenzt)
 
 Original-ID/Menge/Farbe bleiben Eingabe; echte horizontale Quellschnitte,

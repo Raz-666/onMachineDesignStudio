@@ -1,0 +1,76 @@
+test_broken_preset_file_fails_cleanly_before_any_job (__main__.PresetFileChainTests.test_broken_preset_file_fails_cleanly_before_any_job) ... ok
+test_full_chain_from_a_preset_file (__main__.PresetFileChainTests.test_full_chain_from_a_preset_file) ... [bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+[bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+ok
+test_r260_chain_from_a_subfolder_input (__main__.PresetFileChainTests.test_r260_chain_from_a_subfolder_input)
+R260: Ketten-Quelle darf in einem Unterordner liegen (z. B. eine ... [bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+[bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+ok
+test_second_run_lifts_version_and_collides_with_nothing (__main__.PresetFileChainTests.test_second_run_lifts_version_and_collides_with_nothing)
+Der Watcher vergibt _next_gen_version: Lauf 2 schreibt V05/V06, ... [bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+[bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+[bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+[bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+ok
+test_engine_guard_error_fails_the_chain_traceably (__main__.SystemAdapterTests.test_engine_guard_error_fails_the_chain_traceably)
+Engine-Guard-Fehler wird zum fehlgeschlagenen Schritt mit ... [bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+[bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+[meta] .r2pending-hh71u8ga.r2tmp: thumbnail + time + filament added
+[bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+ok
+test_full_chain_range_scale_twist (__main__.SystemAdapterTests.test_full_chain_range_scale_twist) ... [bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+[meta] .r2pending-ovk1sz4e.r2tmp: thumbnail + time + filament added
+[bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+[bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+ok
+test_menu_named_params_work_too (__main__.SystemAdapterTests.test_menu_named_params_work_too)
+Preset mit Menü-Parameternamen (twist_deg) laeuft durch denselben ... [bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+ok
+test_mirror_accepts_the_lcd_index (__main__.SystemAdapterTests.test_mirror_accepts_the_lcd_index) ... [bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+ok
+test_mirror_keeps_the_span (__main__.SystemAdapterTests.test_mirror_keeps_the_span) ... [bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+ok
+test_mold_blank_both_and_sectors_refused_in_chains (__main__.SystemAdapterTests.test_mold_blank_both_and_sectors_refused_in_chains)
+part=BOTH und sectors>0 bleiben in Ketten gesperrt (Stueck- ... [bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+[bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+ok
+test_mold_blank_step_builds_a_blank (__main__.SystemAdapterTests.test_mold_blank_step_builds_a_blank)
+R273 (J2 bite 2): der Blank-Mold-Schritt in einer Kette - der ... [bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+ok
+test_mold_both_refused_in_chains (__main__.SystemAdapterTests.test_mold_both_refused_in_chains)
+part=BOTH (2 Dateien) lehnt schon die Preset-Validierung ab - ... [bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+ok
+test_mold_default_part_is_chain_friendly (__main__.SystemAdapterTests.test_mold_default_part_is_chain_friendly)
+Ohne part-Paramter baut der Schritt die TOP-Haelfte (Ketten- ... [bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+ok
+test_mold_step_builds_one_half (__main__.SystemAdapterTests.test_mold_step_builds_one_half)
+R270 (J2): der Mold-Schritt in einer Kette - einseitig, die ... [bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+ok
+test_output_mode_queue_hook_with_real_chain (__main__.SystemAdapterTests.test_output_mode_queue_hook_with_real_chain) ... [bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+ok
+test_range_step_writes_the_planned_name (__main__.SystemAdapterTests.test_range_step_writes_the_planned_name) ... [bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+[meta] .r2pending-364gdzi4.r2tmp: thumbnail + time + filament added
+ok
+test_scale_halves_the_x_span (__main__.SystemAdapterTests.test_scale_halves_the_x_span) ... [bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+ok
+test_system_tools_are_menu_tools (__main__.SystemAdapterTests.test_system_tools_are_menu_tools) ... ok
+test_texture_step_on_outer_walls (__main__.SystemAdapterTests.test_texture_step_on_outer_walls) ... [bed] no [gcode_macro _R2_CONFIG] in printer.cfg - using the Ender-3 default 220x220 (add variable_bed_min_x/... to configure)
+ok
+test_unknown_tool_has_no_adapter (__main__.SystemAdapterTests.test_unknown_tool_has_no_adapter) ... ok
+test_example_preset_ships_and_matches_the_tool_set (__main__.SystemWiringTests.test_example_preset_ships_and_matches_the_tool_set)
+R285: NICHTS wird mehr mitgeliefert (User-Regel: keine ... ok
+test_job_uses_this_watchers_engines (__main__.SystemWiringTests.test_job_uses_this_watchers_engines)
+Der Job injiziert das laufende Modul als _PP - r2_postproc wird ... ok
+test_macro_and_lcd_and_pick_wired (__main__.SystemWiringTests.test_macro_and_lcd_and_pick_wired) ... ok
+test_menu_export_carries_the_toolchain_node (__main__.SystemWiringTests.test_menu_export_carries_the_toolchain_node) ... ok
+test_r260_translit_twins_stay_in_sync (__main__.SystemWiringTests.test_r260_translit_twins_stay_in_sync)
+R260: die Umschrift-Maps sind ZWILLINGE (toolchain._TRANSLIT ... ok
+test_r261_step_progress_wired (__main__.SystemWiringTests.test_r261_step_progress_wired)
+R261: Fortschritt je Stufe - der Job haengt on_step an run_chain ... ok
+test_watcher_dispatch_and_registrations (__main__.SystemWiringTests.test_watcher_dispatch_and_registrations) ... ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 5.393s
+
+OK
+[r2_texture] R286: vase/single-wall - BUMPS direction forced IN (Haftung: displacement never over the wall edge)
