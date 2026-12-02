@@ -232,12 +232,12 @@ class RetracedSource(unittest.TestCase):
                 aa=unary_union([LineString(v) for v in a[key]]);bb=unary_union([LineString(v) for v in b[key]])
                 self.assertLess(aa.symmetric_difference(bb).length,1e-8)
 
-    def test_internal_cavity_tangent_cancels_but_does_not_fill_hole(self):
+    def test_zero_sheet_inside_empty_cavity_or_alone_is_not_silently_deleted(self):
         from shapely.geometry.polygon import orient
         ring=orient(box(0,0,8,8).difference(box(3,3,5,5)),sign=1.);tri=[(3.5,4.,0.),(4.5,4.,0.),(3.5,4.,1.)]
-        mesh=prism(ring)+[tri,list(reversed(tri))];cut=g.section(mesh,.5)
-        self.assertLess(cut.symmetric_difference(ring).area,1e-8)
-        self.assertEqual(len(cut.interiors),1)
+        sheet=[tri,list(reversed(tri))]
+        for mesh in (prism(ring)+sheet,sheet):
+            with self.assertRaises(CatalogError):g.section(mesh,.5)
 
     def test_external_zero_thickness_feature_is_not_silently_deleted(self):
         with self.assertRaises(CatalogError):g.section(self.fixture(True),.5)

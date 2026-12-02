@@ -22,7 +22,6 @@ def oriented_union(points,directed,tick,join):
     edges=[LineString([points[a],points[b]]) for a,b in directed]
     noded=unary_union(edges);removed=[]
     faces,cuts,dangles,invalid=polygonize_full(noded)
-    original_face_count=len(faces.geoms)
     if not cuts.is_empty or not dangles.is_empty:
         # A closed, balanced source may retrace an internal sheet in both
         # directions. GEOS sees that zero-area sheet as a dangle, even though
@@ -30,8 +29,6 @@ def oriented_union(points,directed,tick,join):
         # covered in opposite directions by existing source segments. This
         # never closes a free end and leaves the source winding unchanged.
         noded,removed=cancel_retraced(noded,points,directed,tick,join)
-        if noded.is_empty and original_face_count==0:
-            return Polygon()  # only retraced zero-area intersections, no missing solid
         faces,cuts,dangles,invalid=polygonize_full(noded)
     if not cuts.is_empty or not dangles.is_empty or not invalid.is_empty:
         raise CatalogError('Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur')
@@ -49,11 +46,8 @@ def oriented_union(points,directed,tick,join):
         if winding>0:material.append(face)
     result=unary_union(material)
     if result.is_empty or not result.is_valid:raise CatalogError('Bricks: keine gueltige orientierte Quellflaeche')
-    if removed:
-        parts=[result] if result.geom_type=='Polygon' else list(result.geoms)
-        shell=unary_union([Polygon(p.exterior) for p in parts])
-        if unary_union(removed).difference(shell.buffer(join)).length>join:
-            raise CatalogError('Bricks: null-dicke Quellkante ausserhalb geschlossener Quellhuelle')
+    if removed and unary_union(removed).difference(result.buffer(join)).length>join:
+        raise CatalogError('Bricks: null-dicke Quellkante ausserhalb belegten Materials')
     if result.boundary.difference(noded.buffer(join*2)).length>join:
         raise CatalogError('Bricks: abgeleitete Kontur ohne Quellkante')
     return result

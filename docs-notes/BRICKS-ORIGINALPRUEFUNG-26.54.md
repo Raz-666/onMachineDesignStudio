@@ -47,11 +47,10 @@ verweigerte auch sonst eindeutige Konturen. Nun werden nur durch vorhandene
 Quellsegmente belegte, exakt gegenläufige genodete Teilstücke aufgehoben.
 Keine neue Kante, kein offener Pfad geschlossen, kein `buffer(0)`-Repair und
 keine Kappe erfunden. Richtungsbilanz, Winding und Quellrandprüfung bleiben.
-Außerhalb geschlossener Quell-Außenringe liegende Nullstärken werden weiterhin
-abgewiesen. Hohlräume werden durch diese reine Prüf-Hülle **nicht gefüllt**.
-Sonderfall nur retrazierter Nullflächen ohne ursprünglich eingeschlossene
-Fläche: leerer Schnitt statt erfundenem Material. Entgegengesetzt doppelte
-vollständige Festkörper bleiben gesperrt. Maximal 1 Mio. Knotentests, mit STOP.
+Nur vollständig innerhalb belegten Quellmaterials liegende Nullkanten werden
+aufgehoben. Nullstärken außerhalb oder in leeren Hohlräumen, reine Nullflächen
+ohne belegtes Material und entgegengesetzt doppelte vollständige Festkörper
+bleiben gesperrt; keine still entfernten externen Merkmale. Maximal 1 Mio. Knotentests, mit STOP.
 
 ## Konkrete Fehler statt pauschal ungeeigneter Drucklage
 
