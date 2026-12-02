@@ -105,7 +105,7 @@ class LDraw:
     envelope substitution. Source meshes are NOT guaranteed watertight/printable.
     """
     def __init__(self,http,tick=lambda:None):
-        self.http=http; self.tick=tick; self.sources={}; self.mesh=[]; self.face_colors=[]; self.texts={}; self.texture_mapping_present=False; self.custom_palette_present=False; self.bfc_double_sided_triangles=0; self.bfc_flips=0
+        self.http=http; self.tick=tick; self.sources={}; self.mesh=[]; self.face_colors=[]; self.texts={}; self.texture_mapping_present=False; self.custom_palette_present=False; self.bfc_double_sided_triangles=0; self.bfc_flips=0; self.texture_faces=[]
 
     def load(self,name,primitive=False):
         name=name.replace('\\','/').lower()
@@ -130,7 +130,7 @@ class LDraw:
                 return path,text
         raise CatalogError('LDraw geometry or dependency missing - no substitute exported')
 
-    def visit(self,name,transform=None,stack=(),color='16',inverted=False):
+    def visit(self,name,transform=None,stack=(),color='16',inverted=False,texture=None):
         self.tick()
         path,text=self.load(name)
         if path in stack or len(stack)>48:
@@ -144,10 +144,31 @@ class LDraw:
         ccw=True;certified=False;cull=True;invert_next=False
         def point(v):
             return [sum(m[i*3+k]*v[k] for k in range(3))+t[i] for i in range(3)]
+        from r2_ldraw_texture import planar,uv
+        active=texture;local_block=False;next_only=False;fallback=False;block_faces=0
         for line in text.splitlines():
             self.tick()
             v=line.split()
-            if v[:2]==['0','!TEXMAP']:self.texture_mapping_present=True
+            if v[:2]==['0','!TEXMAP']:
+                self.texture_mapping_present=True
+                command=v[2] if len(v)>2 else ''
+                if command in ('START','NEXT'):
+                    if local_block or next_only:raise CatalogError('Nested local TEXMAP block')
+                    active=planar(v,point,path);local_block=command=='START';next_only=command=='NEXT'
+                    block_faces=0;fallback=False
+                elif command=='FALLBACK' and len(v)==3 and local_block and not fallback:
+                    if block_faces==0:raise CatalogError('TEXMAP primary geometry missing')
+                    fallback=True
+                elif command=='END' and len(v)==3 and local_block:
+                    if block_faces==0:raise CatalogError('TEXMAP primary geometry missing')
+                    active=texture;local_block=False;fallback=False
+                else:raise CatalogError('Malformed TEXMAP block')
+                continue
+            if fallback:continue
+            if v[:2]==['0','!:']:
+                if not active:raise CatalogError('TEXMAP protected geometry without mapping')
+                v=v[2:]
+                if not v or v[0] not in ('1','3','4'):raise CatalogError('Unsupported TEXMAP protected record')
             if v[:2]==['0','!COLOUR']:self.custom_palette_present=True
             if v[:2]==['0','BFC']:
                 for token in v[2:]:
@@ -178,8 +199,11 @@ class LDraw:
             if v[0]=='1':
                 offset=point(nums[:3]); child=nums[3:]
                 matrix=[sum(m[i*3+k]*child[k*3+j] for k in range(3)) for i in range(3) for j in range(3)]
-                self.visit(v[14],(matrix,offset),stack+(path,),face_color,inverted ^ invert_next)
+                before=len(self.mesh)
+                self.visit(v[14],(matrix,offset),stack+(path,),face_color,inverted ^ invert_next,active)
+                if active:block_faces+=len(self.mesh)-before
                 invert_next=False
+                if next_only:active=texture;next_only=False
             else:
                 if invert_next:raise CatalogError('BFC INVERTNEXT without following subfile')
                 pts=[point(nums[i:i+3]) for i in range(0,len(nums),3)]
@@ -189,11 +213,18 @@ class LDraw:
                 if flip:self.bfc_flips+=len(tris)
                 if not certified or not cull:self.bfc_double_sided_triangles+=len(tris)
                 for tri in tris:
-                    self.mesh.append(list(reversed(tri)) if flip else tri)
+                    tri=list(reversed(tri)) if flip else tri
+                    if active:
+                        self.texture_faces.append(dict(triangle=len(self.mesh),url=active['url'],
+                            declared_in=active['declared_in'],color=face_color,uv=[uv(active,p) for p in tri]))
+                        block_faces+=1
+                    self.mesh.append(tri)
                     self.face_colors.append(face_color)
+                if next_only:active=texture;next_only=False
                 if len(self.mesh)>50000:
                     raise CatalogError('LDraw mesh exceeds Pi safety budget')
         if invert_next:raise CatalogError('Dangling BFC INVERTNEXT')
+        if local_block or next_only:raise CatalogError('Unterminated TEXMAP block')
 
 
 def part_mesh(http, row, tick=lambda:None):
@@ -242,6 +273,7 @@ def part_mesh(http, row, tick=lambda:None):
                      scale_mm_per_ldu=.4,watertight_verified=False,assembly_verified=False,
                      face_color_runs=runs,fixed_face_palette=palette,palette_source=palette_source,
                      texture_mapping_present=reader.texture_mapping_present,
+                     texture_mapping_supported=True,texture_faces=reader.texture_faces,
                      bfc_orientation_applied=True,bfc_reversed_triangles=reader.bfc_flips,
                      double_sided_source_triangles=reader.bfc_double_sided_triangles)
 

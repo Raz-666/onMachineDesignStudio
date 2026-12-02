@@ -1,0 +1,24 @@
+[
+  {
+    "repository": "3MFConsortium/spec_materials",
+    "revision": "d4d42dd75ca07da40284dc87e3204b2993d2f862",
+    "path": "3MF Materials Extension.md",
+    "url": "https://github.com/3MFConsortium/spec_materials/blob/d4d42dd75ca07da40284dc87e3204b2993d2f862/3MF%20Materials%20Extension.md",
+    "sha256": "1821fe3bd6bdc021a1460ff9e3b01bd8f331b38d730707f199169d956329b772",
+    "takeaways": [
+      "Texture coordinates originate at lower left.",
+      "texture2d/texture2dgroup resources and model-to-texture OPC relationship required.",
+      "PNG image content type and required extension declaration."
+    ]
+  },
+  {
+    "repository": "tcobbs/ldview",
+    "revision": "19d754fdd39205ae32c3e98b5f2dfc07c2418353",
+    "path": "TRE/TREModel.cpp",
+    "sha256": "83be014f6101b4b235a44f50b9b504daf8d83ad7e338a48cd010821c200f7645",
+    "takeaways": [
+      "Independent PLANAR implementation uses the origin and the two source-plane axes.",
+      "Reference inspected, not a rendered visual/physical acceptance."
+    ]
+  }
+]

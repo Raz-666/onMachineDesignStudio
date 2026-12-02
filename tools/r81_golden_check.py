@@ -577,21 +577,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Re-frozen from the CURRENT module (26.11); r81 now 23/23 byte-identical
 # (md5 AND summaries). A stamp bump must ALWAYS be followed by a re-freeze
 # here - the goldens are version-stamp-sensitive by design.
+# 26.48: stamp-only re-freeze; unchanged 23-case output proved before bump.
+# Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': '7ee8820677a04ca7844b1f8006ee8c5d',
- 'mr02': '4ecae32ab592afdf420990a806a32a27',
- 'mr03': '59e926595a613388e3cdbdc69d6884c6',
- 'mr04': '74225496eb67cafd617569c24f2a9204',
- 'mr05': '31bbd75b0d76b09454b993f7a3d1da42',
- 'mr06': '08333d260857b1cd05098e39d9669db1',
- 'mr07': 'd4a782924a07cfe838929f4c0b874444',
- 'mr08': '7f4556cad8f3639ca7bc8128db6a75f4',
- 'mr09': 'fe5786ec900b5b015b86768550c55c09',
- 'mr10': '70013541c5db389e5a21ed7e379a8482',
- 'mr11': '4ac064eb7548a3a944413d3122fe6b77',
- 'mr12': '989e91002666b1b412102d8dc78df2e2',
- 'mr13': '110a1593f21b5300637dc3918ebf7a37',
+REF_MD5 = {'mr01': '87f9b6d1e2cf7581b4dbc898cdb21f10',
+ 'mr02': '5928feff2b5defbb2ae3f81b68d3c0b7',
+ 'mr03': 'c55881600258e3f0221ea9c494af5450',
+ 'mr04': '09a1988756fffad9b9de08451cbc773d',
+ 'mr05': '5b56dc119a9205c077d8c7c1f715315f',
+ 'mr06': '0571820ab5fad8b4f29d577aded48f46',
+ 'mr07': '12a6742d09dd4e1f4496add78aee6df9',
+ 'mr08': '86b74a164fd1ca181f3e43c02f1ef8f9',
+ 'mr09': 'bd2f66adc93950488211b27881207272',
+ 'mr10': 'bd577987070e605b4dc1ac30a8260e85',
+ 'mr11': '218fe232877da5bc8ed83c220e4a7522',
+ 'mr12': '44246ad59d0e6db3fca7a382f173e4fc',
+ 'mr13': 'f7976ce939fb63f9e2382e37dfb53cf7',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

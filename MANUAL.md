@@ -30,7 +30,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.47`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.48`. Current-release notes supersede historical filename/UI
 
 26.46: neue Bedienung und bewusst offene Grenzen für Bricks-Mengenplatten,
 Blocks/Mold/Offset-Menüwege, Toolchain, Schablonen und Frame-Plattenliste:
@@ -5052,3 +5052,15 @@ TEXMAP/lokale Sonderpaletten blockieren den Plattenpfad.
 Geschlossene Kanten oder ein lesbares 3MF sind keine Druck-/Passungsfreigabe.
 Es gibt keine automatische Solid-Reparatur und keine erfundene Originalmontage.
 Bedienung, geprüfte Originalquelle und offene Grenzen: `docs-notes/BRICKS-3MF-26.47.md`.
+
+## 26.48 Bricks: bedruckte Originalteile als 3MF-Erscheinungsbild
+
+Der gleiche Weg **Bricks > Katalog > Teileliste > 3MF Platten > 2x** übernimmt
+jetzt unterstützte planare PNG-Dekoration aus LDraw. Im 3MF-Materials-fähigen
+Importer sichtbare Dekoration und Orientierung prüfen. Das ist **keine
+Filament-/Werkzeugzuordnung und kein automatisch geslicter Mehrfarbdruck**.
+Alpha benötigt belegtes deckendes Grund-RGB; Quellen und sRGB-Ableitung sind
+getrennt gehasht. Fehlende Bilder, andere Projektionen, Glossmaps und unsichere
+Quellen blockieren statt Dekoration zu unterschlagen. OBJ bleibt texturlos.
+Bedienung, Ressourcenlimits und Originalquellenbeleg:
+`docs-notes/BRICKS-TEXTUREN-26.48.md`. Alle Montage-/Druck-/Passungsgrenzen bleiben.

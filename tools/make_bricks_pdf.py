@@ -516,11 +516,22 @@ def build_pdf(out_pdf):
                 'Feste LDraw-Flaechenfarben bleiben erhalten, unbekanntes RGB wird nicht geraten. OBJ ist nur der farblose Geometrie-Fallback.')
         st += P('README.txt und manifest.json im Ausgabeordner pruefen: Instanzen/Abmessungen, Quellen und Lizenzhinweise, '
                 'offene/nichtmanifolde Kanten, Orientierung und Komponenten. BFC-Quellorientierung wird ausgewertet, '
-                'aber kein Koerper repariert. TEXMAP und lokale Sonderpaletten werden blockiert statt Dekoration zu verlieren.')
+                'aber kein Koerper repariert. Lokale Sonderpaletten und nicht unterstuetzte TEXMAP-Projektionen werden blockiert.')
         st += P('3MF als gemeinsame Platte importieren, nicht jedes Teil automatisch zentrieren oder skalieren. '
                 'Materialien, Ausrichtung, Reparatur und Supports bewusst im Slicer pruefen; kontaktierenden 1-2mm-Brim '
                 'und langsame Erstlage einstellen. Reservierter Platz ist kein extrudierter Brim. Kein G-Code, '
                 'keine Originalmontage-/Komplettsatz-/Passungsfreigabe und kein automatischer Druckstart.')
+        st += H2('26.48: Bedruckte Originalteile mit PLANAR-TEXMAP')
+        st += P('Der gleiche 3MF-Plattenpfad uebernimmt jetzt planare PNG-Dekorationen. START/NEXT, geschuetzte '
+                'Primaerflaechen und FALLBACK werden ausgewertet; Fallback-Geometrie erscheint nicht doppelt. '
+                'UV-Koordinaten bleiben auch bei Unterteilen, Spiegelung und BFC-Umkehr an den Quellpunkten.')
+        st += P('Alpha wird nur ueber belegtem deckendem Grund-RGB zusammengesetzt; ICC-Farben werden nach sRGB '
+                'ueberfuehrt. Quellbild und abgeleitetes Bild sind getrennt gehasht. Unbekannter/transparenter '
+                'Untergrund bei Alpha, fehlende Bilder, Glossmaps, zylindrische/sphaerische Projektionen und '
+                'Budgetueberschreitungen blockieren, statt unbedruckte Ersatzteile freizugeben.')
+        st += P('3MF-Materials-faehigen Importer verwenden und die sichtbare Dekoration pruefen. Textur ist '
+                'Modell-Erscheinungsbild, KEINE Filament-/Werkzeugzuordnung und KEIN automatischer Mehrfarbdruck. '
+                'OBJ bleibt farb-/texturloser Fallback; Reparatur, Slicing, Supports und reale Passung bleiben separat.')
         st += P('RC Modellbau: eigener Teilekorb, sechs GitHub-Quellen, unveraenderliche Commit-/Blobbelege, OBJ oder STL-Eingabe nach OBJ. '
                 'Repository-Sammlungen sind noch keine verifizierten kompletten Kits. STEP/3MF/BOM brauchen weitere Adapter. '
                 'Private optionale Keyeinrichtung per setup.sh/update.sh; System > Kataloge fuer Refresh/Intervall/Neustart, Auto standardmaessig AUS.')

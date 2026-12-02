@@ -46,3 +46,11 @@ einzelne Build-Instanzen, feste Flächenfarben/BFC und ehrliche Topologiebefunde
 Originalquelle 3001 unabhängig mit lib3mf gelesen, aber nicht geschlossen;
 keine vollständige Originalmontage-/Botanicals-/Slicing-/Passungsabnahme.
 Andere U46-Status unverändert. Details: `BRICKS-3MF-26.47.md`.
+
+## Teilstand 26.48
+
+U46-01 **weiterhin teilweise**: PLANAR-PNG-Dekorationen werden im 3MF erhalten,
+inklusive Original-/Ableitungsnachweisen, keine unbedruckten Ersatzteile bei
+Fehlern. Nicht mit Filamentseparation, vollständiger Originalmontage oder
+Botanicals-/Slicing-/Passungsabnahme verwechseln. Übrige U46-Status unverändert.
+Details: `BRICKS-TEXTUREN-26.48.md`.
