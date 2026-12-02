@@ -1,0 +1,87 @@
+{
+  "schema": "r2-bricks-job-check/1",
+  "status": "BLOCKED",
+  "actual_gcode": false,
+  "complete": false,
+  "autostart": false,
+  "request_sha256": "75f76f5fb6449f7af482b4db0a2d929d1133eeebd82950437153200af2a085df",
+  "requested_parts": [
+    {
+      "id": "3001",
+      "color": "4",
+      "quantity": 33,
+      "data": {
+        "part_num": "3001",
+        "color_id": 4
+      }
+    },
+    {
+      "id": "3039",
+      "color": "4",
+      "quantity": 2,
+      "data": {
+        "part_num": "3039",
+        "color_id": 4
+      }
+    },
+    {
+      "id": "3023",
+      "color": "14",
+      "quantity": 2,
+      "data": {
+        "part_num": "3023",
+        "color_id": 14
+      }
+    },
+    {
+      "id": "3040b",
+      "color": "4",
+      "quantity": 2,
+      "data": {
+        "part_num": "3040b",
+        "color_id": 4
+      }
+    }
+  ],
+  "settings": {
+    "bed": [
+      0,
+      0,
+      220,
+      220
+    ],
+    "nozzle": 0.4,
+    "layer_h": 0.2,
+    "material": "PLA",
+    "max_z": 250.0,
+    "max_velocity": 120.0,
+    "max_accel": 1500.0,
+    "filament": 1.75,
+    "orientation": "ORIGINAL",
+    "support_mode": "OFF"
+  },
+  "checked_rows": 4,
+  "blocked_rows": 2,
+  "failures": [
+    {
+      "row": 1,
+      "part": "3039",
+      "color": "4",
+      "quantity": 2,
+      "category": "Quelle oder Druckbarkeit nicht freigegeben",
+      "error_type": "CatalogError",
+      "detail": "Bricks: offener/orientierungswidriger Quellschnitt - keine Luecke geschlossen"
+    },
+    {
+      "row": 3,
+      "part": "3040b",
+      "color": "4",
+      "quantity": 2,
+      "category": "Quelle oder Druckbarkeit nicht freigegeben",
+      "error_type": "CatalogError",
+      "detail": "Bricks: offener/orientierungswidriger Quellschnitt - keine Luecke geschlossen"
+    }
+  ],
+  "partial_gcode_published": false,
+  "physical_print_verified": false
+}

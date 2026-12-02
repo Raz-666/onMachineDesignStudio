@@ -83,3 +83,14 @@ FIFO-/LCD-Auftrag. Original 3001 umgedreht mit zwei Exemplaren nachgewiesen.
 Keine auf dem Modell startenden Stützen, keine Dekor-Filamentseparation oder
 Botanicals-Komplettsatz-/Hardwareabnahme. Andere U46-Status unverändert.
 Details: `BRICKS-BETTSTUETZEN-26.51.md`.
+
+## Gesamtauftrag nach erneutem Nutzerhinweis – 26.52
+
+U46-01 bleibt **offen/teilweise, nicht fertig**. Mehr als 32 Originalexemplare
+jetzt als ein begrenzter atomarer Auftrag: reale G-Code-Platten, exakter
+Teile-/Mengen-/Farbabgleich und Quellenbindung, BOM/Druckplan, bei gesperrten
+Positionen vollstaendige Diagnose statt Teilfreigabe. Orientierte geschlossene
+Schnittueberlagerungen ohne erfundene Loecher. Dies ersetzt NICHT die offenen
+allgemeinen Supports, Dekor-Filamentseparation oder den Nachweis aller
+originalgetreuen Botanicals-Saetze. Hardwareabnahme separat. Andere Auftraege
+unveraendert. Details: `BRICKS-GESAMTAUFTRAG-26.52.md`.

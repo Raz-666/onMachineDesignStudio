@@ -3,8 +3,12 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-26.51 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-26.52 (R285). Auto-checked against reality by
 
+> **26.52 Gesamtlisten:** Mehr als 32 Exemplare automatisch in begrenzten Chargen,
+> gemeinsame G-Code-Freigabe samt BOM/Druckplan oder Diagnose ohne Teilausgabe.
+> Bricks insgesamt bleibt offen. [Stand/Grenzen](../docs-notes/BRICKS-GESAMTAUFTRAG-26.52.md).
+>
 > **26.51 Bettstützen:** Teileliste > Stuetzen: Aus / Nur vom Bett.
 > Begrenztes PLA-Profil mit echter SUPPORT-Extrusion, Seitenabstand und Luftschicht.
 > Kein Auto-Start, keine physische Ablösefreigabe. [Bedienung/Grenzen](../docs-notes/BRICKS-BETTSTUETZEN-26.51.md).

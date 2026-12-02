@@ -8,7 +8,7 @@
   "vsdlist": 1,
   "input": 653
  },
- "sha256": "cf33e11f32c57d47",
+ "sha256": "756a4d7fc0e22c2f",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -18528,7 +18528,7 @@
           "type": "command",
           "name": "Hinweise",
           "gcode": [
-           "RESPOND MSG=\"Originalteil anklicken: Anzahl/Farbe zur Liste. Set 2x: Inventar hinzufuegen. Teileliste > G-Code erzeugen 2x. Material und Schicht dort einstellen. Originalpfad ohne Skalierung. Keine Supports oder Dekor-Farbseparation. Details im Bricks-GCode-Handbuch. Alte native Ersatzformen bleiben inaktiv.\""
+           "RESPOND MSG=\"Originalteil anklicken: Anzahl/Farbe zur Liste. Set 2x: Inventar hinzufuegen. Teileliste > G-Code erzeugen 2x. Material und Schicht dort einstellen. Originalpfad ohne Skalierung. Mengen automatisch auf Farbplatten. Bettstuetzen optional fuer PLA. Gesperrte Teile: Bericht unter Bricks/Pruefberichte, keine Teilausgabe. Dekor-Farbseparation noch offen. Details im Bricks-GCode-Handbuch. Alte native Ersatzformen bleiben inaktiv.\""
           ],
           "children": []
          },
