@@ -1,3 +1,15 @@
+## 26.54: Exakte Farbgrenzen und vollständige Originalsatz-Prüfung
+
+Direkte Farbextrusion schneidet jetzt an berechneten Quellflächen-/PNG-Grenzen;
+kleine gleichpalettige Farbinseln gehen nicht zwischen Abtastpunkten verloren.
+Gegenläufige innere Nullkanten nur bei belegter Richtungsbilanz aufgehoben,
+keine offenen Quellen repariert. Konkrete Lagen-/Quellhash-Diagnosen im Bericht.
+Reale vollständige Inventare 40646-1 / 40461-1 / 40460-1 (447 Teile, 56 Positionen)
+geprüft, weiterhin BLOCKED statt unvollständiger Druckausgabe. **Gesamtauftrag
+Bricks/Botanicals bleibt offen**, einschließlich weiterer Startauflagen/Supports,
+Originalgeometrie-/Detailfälle und Komplettabnahme; nicht nur Hardwaretests.
+Details: `docs-notes/BRICKS-ORIGINALPRUEFUNG-26.54.md`.
+
 ## 26.53: Modellstützen und manuelle Quellfarben im direkten G-Code
 
 Zusätzlich zu Bettstützen: senkrechte PLA-Modellstützen mit echten oberen und

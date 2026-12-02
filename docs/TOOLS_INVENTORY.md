@@ -3,7 +3,12 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-26.53 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-26.54 (R285). Auto-checked against reality by
+
+> **26.54 Originalprüfung:** Berechnete Farbgrenzen statt verlorener kleiner
+> Farbinseln; konkrete Drucklagen-/Quellhash-Diagnosen. Drei vollständige reale
+> Botanicals-Inventare geprüft, noch gesperrt, keine unvollständige Druckausgabe.
+> Gesamtauftrag weiter offen. [Stand/Grenzen](../docs-notes/BRICKS-ORIGINALPRUEFUNG-26.54.md).
 
 > **26.53 Stützen/Farben:** Zusätzlich begrenzte Modellstützen und echte manuelle
 > Quellfarb-Extrusion. Normal pausieren, manuell laden/primen, bewusst RESUME;

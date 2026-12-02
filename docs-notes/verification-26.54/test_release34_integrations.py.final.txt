@@ -1,0 +1,18 @@
+test_all_plants_preserve_counts_and_real_pdf_suffix (__main__.IntegrationTests.test_all_plants_preserve_counts_and_real_pdf_suffix) ... ok
+test_all_voice_variants_are_bounded_and_distinct (__main__.IntegrationTests.test_all_voice_variants_are_bounded_and_distinct) ... ok
+test_aux_removed_and_unknown_or_arc_rejected (__main__.IntegrationTests.test_aux_removed_and_unknown_or_arc_rejected) ... ok
+test_fit_matches_supplied_formulas (__main__.IntegrationTests.test_fit_matches_supplied_formulas) ... ok
+test_hollow_stud_does_not_double_extrude_same_ring (__main__.IntegrationTests.test_hollow_stud_does_not_double_extrude_same_ring) ... ok
+test_idle_guards (__main__.IntegrationTests.test_idle_guards) ... ok
+test_kit_uses_same_fit_not_legacy_clearance (__main__.IntegrationTests.test_kit_uses_same_fit_not_legacy_clearance) ... ok
+test_menu_requests_confirm_and_do_not_select_for_print (__main__.IntegrationTests.test_menu_requests_confirm_and_do_not_select_for_print) ... ok
+test_named_host_and_missing_host_never_touch_mcu_beeper (__main__.IntegrationTests.test_named_host_and_missing_host_never_touch_mcu_beeper) ... ok
+test_new_channels_are_primed_frozen_and_queued (__main__.IntegrationTests.test_new_channels_are_primed_frozen_and_queued) ... ok
+test_oversize_fails_instead_of_silent_part_drop (__main__.IntegrationTests.test_oversize_fails_instead_of_silent_part_drop) ... ok
+test_relative_missing_axes_and_retract_do_not_create_false_voxels (__main__.IntegrationTests.test_relative_missing_axes_and_retract_do_not_create_false_voxels) ... ok
+test_source_escape_refused (__main__.IntegrationTests.test_source_escape_refused) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 3.050s
+
+OK

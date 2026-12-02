@@ -1,0 +1,10 @@
+test_exact_planar_closure_is_measurement_only (__main__.EvidenceTests.test_exact_planar_closure_is_measurement_only) ... ok
+test_feature_change_breaks_and_descent_not_hidden (__main__.EvidenceTests.test_feature_change_breaks_and_descent_not_hidden) ... ok
+test_feed_retained_travel_and_unknown_break (__main__.EvidenceTests.test_feed_retained_travel_and_unknown_break) ... ok
+test_nonplanar_path_preserves_height_and_gap (__main__.EvidenceTests.test_nonplanar_path_preserves_height_and_gap) ... ok
+test_summary_and_hint_storage_bounded (__main__.EvidenceTests.test_summary_and_hint_storage_bounded) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.005s
+
+OK

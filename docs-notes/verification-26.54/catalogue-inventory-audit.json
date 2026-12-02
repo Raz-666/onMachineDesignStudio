@@ -1,0 +1,547 @@
+{
+  "schema": "r2-original-inventory-audit/1",
+  "live_api_acceptance": false,
+  "csv_git_blobs_verified": true,
+  "hardcoded_reference_ids": 46,
+  "present": 37,
+  "rows": 2470,
+  "instances": 19448,
+  "missing_ids": [
+    "10371-1",
+    "11505-1",
+    "11506-1",
+    "11511-1",
+    "11514-1",
+    "11515-1",
+    "11516-1",
+    "11519-1",
+    "11522-1"
+  ],
+  "inputs": [
+    {
+      "file": "inventories.csv",
+      "url": "https://github.com/Zeka3535/LEGO-Part-Catalog/blob/5a2a3610276326d8e140764b339048a2f3ed5f59/Data/inventories.csv",
+      "git_blob": "d984f7c516ac4a44964553611430f85950e9d494",
+      "sha256": "6d540efe9d762f4da67548c8e348ae8c87af63512a0a19e0a261a63a89e83349"
+    },
+    {
+      "file": "colors.csv",
+      "url": "https://github.com/Zeka3535/LEGO-Part-Catalog/blob/5a2a3610276326d8e140764b339048a2f3ed5f59/Data/colors.csv",
+      "git_blob": "86dc4c3e54af69f28f88d4a6837c1af580f39589",
+      "sha256": "b73e6135b2178327200ceffb48abfb80a2b0486ca9a0defff9d28c72be907aaf"
+    },
+    {
+      "file": "parts001.csv",
+      "url": "https://github.com/Zeka3535/LEGO-Part-Catalog/blob/5a2a3610276326d8e140764b339048a2f3ed5f59/Data/inventory_parts_split/inventory_parts_part_001.csv",
+      "git_blob": "af93dec572f99c8cd8d296e4a7ec4ae0ea563a9d",
+      "sha256": "ef95a8e0b13597703c3e11cdf5b0a82edc6e75de161c1358ba6066b63f9d8a10"
+    },
+    {
+      "file": "parts002.csv",
+      "url": "https://github.com/Zeka3535/LEGO-Part-Catalog/blob/5a2a3610276326d8e140764b339048a2f3ed5f59/Data/inventory_parts_split/inventory_parts_part_002.csv",
+      "git_blob": "ac657d937303f2be4260d26830534e25bb27ec91",
+      "sha256": "0c5ac90f08d872fe5b1ee6a4d8b04334481589a639364fa4d74ba217d9f68209"
+    },
+    {
+      "file": "parts003.csv",
+      "url": "https://github.com/Zeka3535/LEGO-Part-Catalog/blob/5a2a3610276326d8e140764b339048a2f3ed5f59/Data/inventory_parts_split/inventory_parts_part_003.csv",
+      "git_blob": "4fedab5dfa66766fd4e28a741d80e146c90d6504",
+      "sha256": "cfa46b3b2a83d3b6f8487c5308bca392073b0d87f423653a8328e911ad0a241c"
+    },
+    {
+      "file": "parts004.csv",
+      "url": "https://github.com/Zeka3535/LEGO-Part-Catalog/blob/5a2a3610276326d8e140764b339048a2f3ed5f59/Data/inventory_parts_split/inventory_parts_part_004.csv",
+      "git_blob": "356b8aa260de82fccf06dee5860bddad2d0a9a73",
+      "sha256": "edb7e37e9dd5930bd9d463a63888044907c51f2c5d2b306f9cf1b0945f2531cc"
+    },
+    {
+      "file": "parts005.csv",
+      "url": "https://github.com/Zeka3535/LEGO-Part-Catalog/blob/5a2a3610276326d8e140764b339048a2f3ed5f59/Data/inventory_parts_split/inventory_parts_part_005.csv",
+      "git_blob": "b339c9c3b98ffae2fae9c9762bf53766de92b67b",
+      "sha256": "1d37a35f9d8066ef8614f117721df3c03be6f59724d9a88addded137a74fde44"
+    },
+    {
+      "file": "parts006.csv",
+      "url": "https://github.com/Zeka3535/LEGO-Part-Catalog/blob/5a2a3610276326d8e140764b339048a2f3ed5f59/Data/inventory_parts_split/inventory_parts_part_006.csv",
+      "git_blob": "d28147d1ade3f1abd33799fb0dfe89027ddb8b50",
+      "sha256": "82543e4a316ab3f93f0226cb848dc292266cc323ad4b69acb5f440c74d20cb15"
+    }
+  ],
+  "sets": [
+    {
+      "id": "10280-1",
+      "name": "Blumenstrau\u00df",
+      "inventory": {
+        "id": "140876",
+        "version": "2",
+        "set_num": "10280-1"
+      },
+      "rows": 81,
+      "instances": 756
+    },
+    {
+      "id": "10281-1",
+      "name": "Bonsai-Baum",
+      "inventory": {
+        "id": "116721",
+        "version": "2",
+        "set_num": "10281-1"
+      },
+      "rows": 92,
+      "instances": 878
+    },
+    {
+      "id": "10289-1",
+      "name": "Paradiesvogelblume",
+      "inventory": {
+        "id": "191317",
+        "version": "2",
+        "set_num": "10289-1"
+      },
+      "rows": 95,
+      "instances": 1173
+    },
+    {
+      "id": "10309-1",
+      "name": "Sukkulenten",
+      "inventory": {
+        "id": "133715",
+        "version": "1",
+        "set_num": "10309-1"
+      },
+      "rows": 125,
+      "instances": 771
+    },
+    {
+      "id": "10311-1",
+      "name": "Orchidee",
+      "inventory": {
+        "id": "133716",
+        "version": "1",
+        "set_num": "10311-1"
+      },
+      "rows": 81,
+      "instances": 608
+    },
+    {
+      "id": "10313-1",
+      "name": "Wildblumenstrau\u00df",
+      "inventory": {
+        "id": "186921",
+        "version": "2",
+        "set_num": "10313-1"
+      },
+      "rows": 81,
+      "instances": 939
+    },
+    {
+      "id": "10314-1",
+      "name": "Trockenblumengesteck",
+      "inventory": {
+        "id": "247757",
+        "version": "2",
+        "set_num": "10314-1"
+      },
+      "rows": 116,
+      "instances": 812
+    },
+    {
+      "id": "10328-1",
+      "name": "Rosenstrau\u00df",
+      "inventory": {
+        "id": "200053",
+        "version": "1",
+        "set_num": "10328-1"
+      },
+      "rows": 53,
+      "instances": 822
+    },
+    {
+      "id": "10329-1",
+      "name": "Mini-Pflanzen",
+      "inventory": {
+        "id": "195267",
+        "version": "1",
+        "set_num": "10329-1"
+      },
+      "rows": 124,
+      "instances": 758
+    },
+    {
+      "id": "10342-1",
+      "name": "Sch\u00f6ner rosafarbener Blumenstrau\u00df",
+      "inventory": {
+        "id": "248815",
+        "version": "1",
+        "set_num": "10342-1"
+      },
+      "rows": 109,
+      "instances": 749
+    },
+    {
+      "id": "10343-1",
+      "name": "Mini-Orchidee",
+      "inventory": {
+        "id": "248816",
+        "version": "1",
+        "set_num": "10343-1"
+      },
+      "rows": 64,
+      "instances": 274
+    },
+    {
+      "id": "10344-1",
+      "name": "Gl\u00fccksbambus",
+      "inventory": {
+        "id": "248817",
+        "version": "1",
+        "set_num": "10344-1"
+      },
+      "rows": 58,
+      "instances": 325
+    },
+    {
+      "id": "10345-1",
+      "name": "Blumenarrangement",
+      "inventory": {
+        "id": "248818",
+        "version": "1",
+        "set_num": "10345-1"
+      },
+      "rows": 145,
+      "instances": 1171
+    },
+    {
+      "id": "10347-1",
+      "name": "Kleiner Sommerstrau\u00df",
+      "inventory": {
+        "id": "268353",
+        "version": "1",
+        "set_num": "10347-1"
+      },
+      "rows": 56,
+      "instances": 373
+    },
+    {
+      "id": "10348-1",
+      "name": "Japanischer Roter Ahorn \u2013 Bonsai-Baum",
+      "inventory": {
+        "id": "273670",
+        "version": "1",
+        "set_num": "10348-1"
+      },
+      "rows": 102,
+      "instances": 474
+    },
+    {
+      "id": "10349-1",
+      "name": "Fr\u00f6hliche Pflanzen",
+      "inventory": {
+        "id": "273668",
+        "version": "1",
+        "set_num": "10349-1"
+      },
+      "rows": 70,
+      "instances": 217
+    },
+    {
+      "id": "10368-1",
+      "name": "Chrysantheme",
+      "inventory": {
+        "id": "225769",
+        "version": "1",
+        "set_num": "10368-1"
+      },
+      "rows": 66,
+      "instances": 278
+    },
+    {
+      "id": "10369-1",
+      "name": "Pflaumenbl\u00fcte",
+      "inventory": {
+        "id": "225770",
+        "version": "1",
+        "set_num": "10369-1"
+      },
+      "rows": 51,
+      "instances": 327
+    },
+    {
+      "id": "10370-1",
+      "name": "Weihnachtsstern",
+      "inventory": {
+        "id": "238927",
+        "version": "1",
+        "set_num": "10370-1"
+      },
+      "rows": 83,
+      "instances": 608
+    },
+    {
+      "id": "10371-1",
+      "name": "Gem\u00fctliche Pflanzen",
+      "inventory": null,
+      "rows": 0,
+      "instances": 0
+    },
+    {
+      "id": "10372-1",
+      "name": "Hibiskus",
+      "inventory": {
+        "id": "284867",
+        "version": "1",
+        "set_num": "10372-1"
+      },
+      "rows": 81,
+      "instances": 660
+    },
+    {
+      "id": "10374-1",
+      "name": "Rosa Rosenstrau\u00df",
+      "inventory": {
+        "id": "289571",
+        "version": "1",
+        "set_num": "10374-1"
+      },
+      "rows": 53,
+      "instances": 789
+    },
+    {
+      "id": "11501-1",
+      "name": "Tulpenstrau\u00df",
+      "inventory": {
+        "id": "304661",
+        "version": "1",
+        "set_num": "11501-1"
+      },
+      "rows": 79,
+      "instances": 576
+    },
+    {
+      "id": "11502-1",
+      "name": "Sonnenblumenstrau\u00df",
+      "inventory": {
+        "id": "318762",
+        "version": "1",
+        "set_num": "11502-1"
+      },
+      "rows": 53,
+      "instances": 686
+    },
+    {
+      "id": "11503-1",
+      "name": "Blumen an der Wand",
+      "inventory": {
+        "id": "317218",
+        "version": "1",
+        "set_num": "11503-1"
+      },
+      "rows": 97,
+      "instances": 879
+    },
+    {
+      "id": "11504-1",
+      "name": "Friedenslilie",
+      "inventory": {
+        "id": "305546",
+        "version": "1",
+        "set_num": "11504-1"
+      },
+      "rows": 62,
+      "instances": 474
+    },
+    {
+      "id": "11505-1",
+      "name": "Waldpilze",
+      "inventory": null,
+      "rows": 0,
+      "instances": 0
+    },
+    {
+      "id": "11506-1",
+      "name": "Schaukelnde Pflanzen",
+      "inventory": null,
+      "rows": 0,
+      "instances": 0
+    },
+    {
+      "id": "11508-1",
+      "name": "G\u00e4nsebl\u00fcmchen",
+      "inventory": {
+        "id": "305547",
+        "version": "1",
+        "set_num": "11508-1"
+      },
+      "rows": 22,
+      "instances": 133
+    },
+    {
+      "id": "11509-1",
+      "name": "Bl\u00fchender Kaktus",
+      "inventory": {
+        "id": "305549",
+        "version": "1",
+        "set_num": "11509-1"
+      },
+      "rows": 79,
+      "instances": 482
+    },
+    {
+      "id": "11510-1",
+      "name": "Magnolienzweige",
+      "inventory": {
+        "id": "318763",
+        "version": "1",
+        "set_num": "11510-1"
+      },
+      "rows": 40,
+      "instances": 435
+    },
+    {
+      "id": "11511-1",
+      "name": "Seerosen",
+      "inventory": null,
+      "rows": 0,
+      "instances": 0
+    },
+    {
+      "id": "11514-1",
+      "name": "Kosmeen",
+      "inventory": null,
+      "rows": 0,
+      "instances": 0
+    },
+    {
+      "id": "11515-1",
+      "name": "Pfingstrosenstrau\u00df",
+      "inventory": null,
+      "rows": 0,
+      "instances": 0
+    },
+    {
+      "id": "11516-1",
+      "name": "Kirschbl\u00fctenzweige",
+      "inventory": null,
+      "rows": 0,
+      "instances": 0
+    },
+    {
+      "id": "11519-1",
+      "name": "Wilde Orchidee",
+      "inventory": null,
+      "rows": 0,
+      "instances": 0
+    },
+    {
+      "id": "11522-1",
+      "name": "Pastellfarbiger Blumenstrau\u00df",
+      "inventory": null,
+      "rows": 0,
+      "instances": 0
+    },
+    {
+      "id": "30701-1",
+      "name": "Feldblumen (Polybag)",
+      "inventory": {
+        "id": "244613",
+        "version": "1",
+        "set_num": "30701-1"
+      },
+      "rows": 20,
+      "instances": 77
+    },
+    {
+      "id": "40460-1",
+      "name": "Rosen",
+      "inventory": {
+        "id": "81897",
+        "version": "1",
+        "set_num": "40460-1"
+      },
+      "rows": 21,
+      "instances": 120
+    },
+    {
+      "id": "40461-1",
+      "name": "Tulpen",
+      "inventory": {
+        "id": "81896",
+        "version": "1",
+        "set_num": "40461-1"
+      },
+      "rows": 19,
+      "instances": 111
+    },
+    {
+      "id": "40524-1",
+      "name": "Sonnenblumen",
+      "inventory": {
+        "id": "278852",
+        "version": "2",
+        "set_num": "40524-1"
+      },
+      "rows": 17,
+      "instances": 191
+    },
+    {
+      "id": "40646-1",
+      "name": "Narzissen",
+      "inventory": {
+        "id": "157683",
+        "version": "1",
+        "set_num": "40646-1"
+      },
+      "rows": 16,
+      "instances": 216
+    },
+    {
+      "id": "40647-1",
+      "name": "Lotusblumen",
+      "inventory": {
+        "id": "174865",
+        "version": "1",
+        "set_num": "40647-1"
+      },
+      "rows": 28,
+      "instances": 220
+    },
+    {
+      "id": "40683-1",
+      "name": "Blumenrankgitter",
+      "inventory": {
+        "id": "217011",
+        "version": "1",
+        "set_num": "40683-1"
+      },
+      "rows": 92,
+      "instances": 440
+    },
+    {
+      "id": "40725-1",
+      "name": "Kirschbl\u00fcten",
+      "inventory": {
+        "id": "274772",
+        "version": "2",
+        "set_num": "40725-1"
+      },
+      "rows": 23,
+      "instances": 430
+    },
+    {
+      "id": "40747-1",
+      "name": "Narzissen",
+      "inventory": {
+        "id": "199844",
+        "version": "1",
+        "set_num": "40747-1"
+      },
+      "rows": 16,
+      "instances": 216
+    }
+  ],
+  "library": {
+    "repository": "kulits/ldraw-parts",
+    "revision": "7445329b39b9f28d23e0b4ee8121e9faddddc8fb",
+    "archive_sha256": "b372d6752c8a0dde28a6ae79824fb83b547f0c140a4b091271c519cb309fbfc3"
+  }
+}

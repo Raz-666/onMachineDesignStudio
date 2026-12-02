@@ -1,0 +1,9 @@
+test_cap_plane_validation (__main__.ClosureTests.test_cap_plane_validation) ... ok
+test_cylinder_volume_oracle (__main__.ClosureTests.test_cylinder_volume_oracle) ... ok
+test_full_rose_closed_surface (__main__.RealRoseClosedTests.test_full_rose_closed_surface) ... ok
+test_full_rose_rim_agreement (__main__.RealRoseClosedTests.test_full_rose_rim_agreement) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 4.916s
+
+OK

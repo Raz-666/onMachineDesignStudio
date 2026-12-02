@@ -1,0 +1,23 @@
+[
+  {
+    "id": "40646-1",
+    "rows": 16,
+    "blocked_rows": 12,
+    "instances": 216,
+    "partial_gcode_published": false
+  },
+  {
+    "id": "40461-1",
+    "rows": 19,
+    "blocked_rows": 19,
+    "instances": 111,
+    "partial_gcode_published": false
+  },
+  {
+    "id": "40460-1",
+    "rows": 21,
+    "blocked_rows": 21,
+    "instances": 120,
+    "partial_gcode_published": false
+  }
+]

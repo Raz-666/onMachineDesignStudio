@@ -1,0 +1,5 @@
+[meta] .r2pending-v13kk9o0.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-99t_jm6i.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-47br4eso.r2tmp: thumbnail + time + filament added
+
+V1 RANGE CAUSE: 8 checks, 0 FAIL - a cake-cut half is refused with the cause named, uncut files keep working

@@ -21,6 +21,12 @@ MODES = ('ORIGINAL','AUTO','Z_NEG','X_POS','X_NEG','Y_POS','Y_NEG')
 MAX_SEARCH_WORK = 16000000
 
 
+class OrientationError(CatalogError):
+    def __init__(self,attempts):
+        super().__init__('Bricks: keine geeignete Drucklage in begrenzter Achsensuche - kein geeigneter Bahnplan oder Ersatzteil erzeugt')
+        self.bricks_pose_attempts=attempts
+
+
 def rotate(mesh, matrix, tick=lambda:None):
     """Fresh coordinates only, preserving triangle order and handedness."""
     result=[]
@@ -111,11 +117,12 @@ def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_move
             rank=(bool(p.get('support',{}).get('used')),bridge,bridge_layers,-(area or 0),p['height'],
                   (high[0]-low[0])*(high[1]-low[1]),index)
             if score is None or rank<score:best=(p,name,matrix);score=rank
-        except (CatalogError,ValueError):
+        except (CatalogError,ValueError) as error:
             if mode!='AUTO':raise
             # Only fixed local categories, no arbitrary exception/asset text.
             record['reason']='Geometrie/Supports/Detail oder Druckraum nicht geeignet'
-    if best is None:raise CatalogError('Bricks: keine geeignete Drucklage in begrenzter Achsensuche - kein geeigneter Bahnplan oder Ersatzteil erzeugt')
+            record['detail']=str(error)[:512]
+    if best is None:raise OrientationError(attempts)
     p,name,matrix=best
     receipt=dict(requested=mode,selected=name,matrix=[list(row) for row in matrix],
                  original_bounds_mm=original_bounds,search_complete=complete,

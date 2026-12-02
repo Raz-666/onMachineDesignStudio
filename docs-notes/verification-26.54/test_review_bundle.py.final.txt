@@ -1,0 +1,7 @@
+test_ignored_upload_and_archive_are_not_in_source_list (__main__.BundleTests.test_ignored_upload_and_archive_are_not_in_source_list) ... ok
+test_reproducible_archive_and_manifest_mutation (__main__.BundleTests.test_reproducible_archive_and_manifest_mutation) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 14.774s
+
+OK

@@ -1,0 +1,34 @@
+{
+  "base": "9cc3896d505f9e2b77036fb764d170e3bb0933c0",
+  "restored": "d78edc1766b99a90565ffb89cd546bc40dbd0980",
+  "untracked": [
+    {
+      "file": "AUFGABEN_ABGLEICH_BERICHT.md",
+      "sha256": "4ef0b3bc17486f33b194f007a633d1e427a18f11fb92cf272ff23ae73284798f",
+      "matches_current": false,
+      "saved_as": "docs-notes/recovery-26.54/unique-untracked/AUFGABEN_ABGLEICH_BERICHT.md.gz"
+    },
+    {
+      "file": "docs-notes/RELEASE-26.30-VERIFICATION.md",
+      "sha256": "0726aec8cbc992bb32bff83a9fc793d74d9ea320375c48c0078fc96df97f1d2e",
+      "matches_current": true
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.29.zip",
+      "sha256": "60c6db33f4101834b1c0fe85ebb5ef8a9c659ec18c5daa31f3a75986e173fe06",
+      "matches_current": true
+    },
+    {
+      "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.30.zip",
+      "sha256": "ac20c0fcb309852d036c9be92522c1262d59473f14164d7d7e1acb24519c79e5",
+      "matches_current": true
+    },
+    {
+      "file": "tools/test_release_regressions.py",
+      "sha256": "b20bf3e1bf5131458dd2413ce8f37ece5ae80f00c721858416b126b7f3c9f598",
+      "matches_current": false,
+      "saved_as": "docs-notes/recovery-26.54/unique-untracked/tools/test_release_regressions.py.txt"
+    }
+  ],
+  "tracked_patch_sha256": "3d879a28e81648d1322fa6544a5baaf4b445e6551f8893234ff6bb4e1ab7869d"
+}

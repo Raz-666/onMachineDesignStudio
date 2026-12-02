@@ -1,0 +1,82 @@
+test_cli_fails_cleanly_on_invalid_preset (__main__.CliTests.test_cli_fails_cleanly_on_invalid_preset) ... ok
+test_cli_reports_validation_and_plan (__main__.CliTests.test_cli_reports_validation_and_plan) ... ok
+test_bad_plan_and_mode_are_rejected_upfront (__main__.ExecutorTests.test_bad_plan_and_mode_are_rejected_upfront) ... ok
+test_cancellation_keeps_untaken_temp (__main__.ExecutorTests.test_cancellation_keeps_untaken_temp)
+§22.4-Orakel: Abbruch nach Stufe 2 — V01 ist geloescht (von ... ok
+test_empty_output_fails_validation (__main__.ExecutorTests.test_empty_output_fails_validation) ... ok
+test_existing_final_output_refuses_to_run (__main__.ExecutorTests.test_existing_final_output_refuses_to_run) ... ok
+test_failure_keeps_temp_and_skips_rest (__main__.ExecutorTests.test_failure_keeps_temp_and_skips_rest) ... ok
+test_happy_path_deletes_temps_after_takeover_only (__main__.ExecutorTests.test_happy_path_deletes_temps_after_takeover_only) ... ok
+test_missing_input_fails_before_any_step (__main__.ExecutorTests.test_missing_input_fails_before_any_step) ... ok
+test_output_mode_preview_without_hook_fails_registration (__main__.ExecutorTests.test_output_mode_preview_without_hook_fails_registration)
+§22.1: nicht korrekt registriert == nicht erfolgreich. ... ok
+test_output_mode_queue_registers_final (__main__.ExecutorTests.test_output_mode_queue_registers_final) ... ok
+test_output_mode_save_calls_no_hook (__main__.ExecutorTests.test_output_mode_save_calls_no_hook) ... ok
+test_r261_on_step_errors_are_cosmetic (__main__.ExecutorTests.test_r261_on_step_errors_are_cosmetic)
+Ein FEHLER im Fortschritts-Hook darf die Kette NICHT anfaechten ... ok
+test_r261_on_step_fires_at_step_start_in_order (__main__.ExecutorTests.test_r261_on_step_fires_at_step_start_in_order)
+R261: Fortschritt JE SCHRITT — Start-Semantik (der Hook feuert, ... ok
+test_anchor_registry_has_no_drift_against_menu (__main__.MenuRegistryTests.test_anchor_registry_has_no_drift_against_menu)
+CI-Waechter: aendert jemand die LCD-Bereiche, schlaegt das an. ... ok
+test_build_registry_finds_all_mods_tools (__main__.MenuRegistryTests.test_build_registry_finds_all_mods_tools) ... ok
+test_cake_is_rejected_in_chains_via_menu_registry (__main__.MenuRegistryTests.test_cake_is_rejected_in_chains_via_menu_registry) ... ok
+test_corrected_anchor_bounds_follow_the_menu (__main__.MenuRegistryTests.test_corrected_anchor_bounds_follow_the_menu)
+Anker wurden an die Menue-Wahrheit angeglichen (frueher falsch: ... ok
+test_drift_detector_actually_detects_tampering (__main__.MenuRegistryTests.test_drift_detector_actually_detects_tampering) ... ok
+test_menu_derived_ranges_match_the_lcd (__main__.MenuRegistryTests.test_menu_derived_ranges_match_the_lcd) ... ok
+test_menu_file_is_present_and_exported (__main__.MenuRegistryTests.test_menu_file_is_present_and_exported) ... ok
+test_menu_registry_validates_twist_preset (__main__.MenuRegistryTests.test_menu_registry_validates_twist_preset) ... ok
+test_first_version_lifts_the_whole_chain (__main__.PlanTests.test_first_version_lifts_the_whole_chain)
+R259: der Watcher hebt die V-Nummer auf die naechste freie des ... ok
+test_output_naming_follows_version_convention (__main__.PlanTests.test_output_naming_follows_version_convention)
+R260: Temps plain, die ENDAUSGABE traegt den Preset-Namen als ... ok
+test_plan_chains_outputs_and_marks_temps (__main__.PlanTests.test_plan_chains_outputs_and_marks_temps) ... ok
+test_plan_rejects_path_like_input (__main__.PlanTests.test_plan_rejects_path_like_input)
+R260: relative Unterordner-Pfade sind ERLAUBT (Range/V02_x.gcode); ... ok
+test_plan_requires_valid_preset (__main__.PlanTests.test_plan_requires_valid_preset) ... ok
+test_r260_chain_tag_cuts_at_word_boundary (__main__.PlanTests.test_r260_chain_tag_cuts_at_word_boundary) ... ok
+test_r260_naming_translit_tag_and_vstrip (__main__.PlanTests.test_r260_naming_translit_tag_and_vstrip)
+R260-Namenspaket: Umlaut-Umschrift (Eingabe UND Preset-Name), ... ok
+test_broken_json_names_line_and_column (__main__.PresetFileTests.test_broken_json_names_line_and_column) ... ok
+test_contract_violations_carry_the_file_name (__main__.PresetFileTests.test_contract_violations_carry_the_file_name) ... ok
+test_forbidden_input_key_rejected_in_a_file (__main__.PresetFileTests.test_forbidden_input_key_rejected_in_a_file) ... ok
+test_missing_file_is_a_plain_text_error (__main__.PresetFileTests.test_missing_file_is_a_plain_text_error) ... ok
+test_shipped_example_resolves (__main__.PresetFileTests.test_shipped_example_resolves)
+R285: es gibt KEIN mitgeliefertes Beispiel mehr (User-Regel: ... ok
+test_registry_selfcheck (__main__.RegistryTests.test_registry_selfcheck)
+Jedes Registry-Werkzeug ist vollstaendig und widerspruchsfrei. ... ok
+test_texture_pattern_enum_is_the_code_list (__main__.RegistryTests.test_texture_pattern_enum_is_the_code_list)
+Die Muster stammen aus macros/17_generator.cfg (_TX_PATTERN) - ... ok
+test_apply_op_clear_is_the_escape_hatch (__main__.TestR285JobList.test_apply_op_clear_is_the_escape_hatch) ... ok
+test_apply_op_delete_protects_the_first_job (__main__.TestR285JobList.test_apply_op_delete_protects_the_first_job) ... ok
+test_apply_op_up_down_bounds (__main__.TestR285JobList.test_apply_op_up_down_bounds) ... ok
+test_chain_display_rows_fit_the_lcd (__main__.TestR285JobList.test_chain_display_rows_fit_the_lcd) ... ok
+test_chain_from_string_garbage_and_empty (__main__.TestR285JobList.test_chain_from_string_garbage_and_empty) ... ok
+test_chain_string_roundtrip (__main__.TestR285JobList.test_chain_string_roundtrip) ... ok
+test_params_from_vars_defaults_and_unknown_tool (__main__.TestR285JobList.test_params_from_vars_defaults_and_unknown_tool) ... ok
+test_params_from_vars_snapshots_the_lcd_state (__main__.TestR285JobList.test_params_from_vars_snapshots_the_lcd_state) ... ok
+test_params_to_vars_roundtrip (__main__.TestR285JobList.test_params_to_vars_roundtrip) ... ok
+test_plan_chain_accepts_a_job_list_preset (__main__.TestR285JobList.test_plan_chain_accepts_a_job_list_preset) ... ok
+test_preset_jobs_roundtrip (__main__.TestR285JobList.test_preset_jobs_roundtrip) ... ok
+test_validate_chain_reuses_the_preset_contract (__main__.TestR285JobList.test_validate_chain_reuses_the_preset_contract) ... ok
+test_bool_is_not_an_int (__main__.ValidationTests.test_bool_is_not_an_int)
+True ist in Python ein int — der Vertrag darf das nicht durchlassen. ... ok
+test_cross_rule_range_window (__main__.ValidationTests.test_cross_rule_range_window) ... ok
+test_empty_steps_rejected (__main__.ValidationTests.test_empty_steps_rejected) ... ok
+test_enum_rejected_for_unknown_pattern (__main__.ValidationTests.test_enum_rejected_for_unknown_pattern) ... ok
+test_json_roundtrip_preserves_validation (__main__.ValidationTests.test_json_roundtrip_preserves_validation) ... ok
+test_missing_required_rejected (__main__.ValidationTests.test_missing_required_rejected) ... ok
+test_multi_output_tool_rejected_in_chains (__main__.ValidationTests.test_multi_output_tool_rejected_in_chains)
+Cake (PART=BOTH -> 2 Dateien) hat in Ketten noch keine Semantik. ... ok
+test_out_of_range_rejected (__main__.ValidationTests.test_out_of_range_rejected) ... ok
+test_preset_must_not_contain_input_file (__main__.ValidationTests.test_preset_must_not_contain_input_file)
+§20.2-Orakel: Presets enthalten NIEMALS eine Eingabedatei. ... ok
+test_unknown_param_rejected (__main__.ValidationTests.test_unknown_param_rejected) ... ok
+test_unknown_tool_rejected (__main__.ValidationTests.test_unknown_tool_rejected) ... ok
+test_valid_preset_passes (__main__.ValidationTests.test_valid_preset_passes) ... ok
+test_wrong_schema_and_name_rejected (__main__.ValidationTests.test_wrong_schema_and_name_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 61 tests in 0.063s
+
+OK

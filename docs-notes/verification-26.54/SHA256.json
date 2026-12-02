@@ -1,0 +1,442 @@
+{
+  "40460-1-proof.json": {
+    "bytes": 193635,
+    "sha256": "34e8640ab861c5a81dc597b1df6e5f00c18a4a0a240f40bdf3d018e109eb8baa"
+  },
+  "40461-1-proof.json": {
+    "bytes": 171976,
+    "sha256": "1e831ae4929ecede7565b63fb2297df2f1caafb7550e1c2908d5d2b078c2be73"
+  },
+  "40646-1-proof.json": {
+    "bytes": 104974,
+    "sha256": "0cf1702f19859b3eb2255446cf7b19e12724fd740f56a63bfd01efa5080c8e43"
+  },
+  "RELEASE.md": {
+    "bytes": 5354,
+    "sha256": "44fe0ab7a1f391acaedfb9b32f4b5bedf721b882058e7945a08d279a23aaaf04"
+  },
+  "audit_sweep.py.final.txt": {
+    "bytes": 8397,
+    "sha256": "223bb525f5124b6a1dd5dc0f70837e4f1fe0d60348a9d5ba5ebb1898ef37e49a"
+  },
+  "catalogue-inventory-audit.json": {
+    "bytes": 12662,
+    "sha256": "0bd958e3d8a915f84a78dd5614e8e388a88bc026f3f114d1b75a67878168d930"
+  },
+  "complete-set-run.txt": {
+    "bytes": 129,
+    "sha256": "1469a429612144caf6c766ee8b9d11c98566fde0b00b9aadc7df90149a6e9a46"
+  },
+  "complete-set-summary.json": {
+    "bytes": 390,
+    "sha256": "3602c9ff62bf80f4ea0a156f600caad0903811183c1ecb960cc3e6362d46f014"
+  },
+  "config_validator.py.final.txt": {
+    "bytes": 96,
+    "sha256": "2beaf1d5a074d47d6702a334962a251251c4a61f5bd4289aee982efcbe05dbf4"
+  },
+  "current-original-proof.json": {
+    "bytes": 44999,
+    "sha256": "abd2a06a4c3c1a56120b171cfc0908541fc20b21599692cbece34127c5ec3916"
+  },
+  "current-original-run.txt": {
+    "bytes": 137,
+    "sha256": "47472f002d0d2c70d44f18ed282d5d35f5e3dbc2ae7e1c1951e971d463437d72"
+  },
+  "golden-after.txt": {
+    "bytes": 953,
+    "sha256": "5bdbbbb41e8fe827d690e085769631c3f55dc4cf9d18508b1ceccac78ed6b540"
+  },
+  "golden-before.txt": {
+    "bytes": 953,
+    "sha256": "06e4214dcec717fcf6971a35b9bddced2b5c6d69ec8fce46c313f54240d1bcea"
+  },
+  "golden_baseline.py.final.txt": {
+    "bytes": 1713,
+    "sha256": "94d73e98ad8d003d03d89d9d63a354398ebbf78c8e4efb28a7dcc88862c0002c"
+  },
+  "golden_baseline.stable.final.txt": {
+    "bytes": 1704,
+    "sha256": "d296b8098a9e5716f85bf8bb1bac3384d2d451d4f3332285920ecb9a25daf3d9"
+  },
+  "macro_render_test.py.final.txt": {
+    "bytes": 183397,
+    "sha256": "e7a1f88567771097270449a031962f6097a8137392ad6074f22632a97e180148"
+  },
+  "make_angles_pdf.py.txt": {
+    "bytes": 65,
+    "sha256": "d470c8f21f8afccb93fec293fe6cfa2d4fd8bc7efe292628874563d624e3cc17"
+  },
+  "make_bricks_pdf.py.txt": {
+    "bytes": 65,
+    "sha256": "2bf18b3d488cdb80610e7e086b611f1cbe128985b9421dba1a9ed910fdef9137"
+  },
+  "make_cableties_pdf.py.txt": {
+    "bytes": 68,
+    "sha256": "7a463d9c4e3742441b7736e819d427727e70e56cb55d7dfe1114ffb208195126"
+  },
+  "make_cakesplit_pdf.py.txt": {
+    "bytes": 68,
+    "sha256": "42b40659d982bd6293f1292983caac08bdff742908849aae5d8313b52a582c00"
+  },
+  "make_calibration_pdf.py.txt": {
+    "bytes": 72,
+    "sha256": "66180a14ed032f80d60885d23c47bbc495bab3352dd8aaab507112cf05bc8a18"
+  },
+  "make_colorpic_pdf.py.txt": {
+    "bytes": 67,
+    "sha256": "29cf01a54d302930fdbbe96debf1797635b4316c2131e797990e31ccd8894d59"
+  },
+  "make_creative_pdf.py.txt": {
+    "bytes": 54,
+    "sha256": "4071d8aeddd051c7df832dfca981204f88f929070127f78b52b2e836984e647f"
+  },
+  "make_displays_pdf.py.txt": {
+    "bytes": 40,
+    "sha256": "a748c1d815f4c5ee9882804ec190a0e2c59912e15f83ab047d1ef42ee5ed0e42"
+  },
+  "make_feature_pdf.py.txt": {
+    "bytes": 40,
+    "sha256": "cb9bdd3a5c3486e56a8b189a0f16beb9d31f6e644cc17fa138257ac830422b8e"
+  },
+  "make_frames_pdf.py.txt": {
+    "bytes": 65,
+    "sha256": "c81cbd2ee73c9d0aa7652c9cd3b8e7e3fbb31ab76dc72b74d4f0106ecb309aa7"
+  },
+  "make_gaskets_pdf.py.txt": {
+    "bytes": 66,
+    "sha256": "e6d40bfe174b89119ea49238cc48cb2a39227c2a543bd0180e52f368ffe21819"
+  },
+  "make_generators_pdf.py.txt": {
+    "bytes": 61,
+    "sha256": "a0678603a2820694572b085e2bbf450ba4b0f7f8ae6ca57b31283fab51b86140"
+  },
+  "make_geometry_pdf.py.txt": {
+    "bytes": 67,
+    "sha256": "44a41fde5896e7790324ce66c15b9b2d18aa3fc25f47cc571aa702535cdc8611"
+  },
+  "make_labels_pdf.py.txt": {
+    "bytes": 65,
+    "sha256": "d8f4efe7c6a193ba04fd9ede7b81e3ead2b4b5c3ecf2aacc25f22479453bdceb"
+  },
+  "make_lithophane_pdf.py.txt": {
+    "bytes": 69,
+    "sha256": "1b8fa037bcecc4240d6abe250ae277bb78108356ed023e33639638a5ea7dfef6"
+  },
+  "make_manual_pdf.py.txt": {
+    "bytes": 63,
+    "sha256": "54130629e4ab6e4e5a8d87e637318efbbb37ec2c70cae237769d98d1ec36bb74"
+  },
+  "make_mirror_pdf.py.txt": {
+    "bytes": 65,
+    "sha256": "3b5eebf3c09e21af5bdbd86a1eb2171072621d8da6be5a19786cbe03c78bbb03"
+  },
+  "make_molds_pdf.py.txt": {
+    "bytes": 77,
+    "sha256": "a989e4477cedacb082da828d642a55d52617fc2d8fa73dd4a0eb41965395a869"
+  },
+  "make_plotter_pdf.py.txt": {
+    "bytes": 66,
+    "sha256": "2f46f9d03ed1c8808b606f86045c973b1be29e84db1f955f1981acc845ae1563"
+  },
+  "make_postproc_pdf.py.txt": {
+    "bytes": 127,
+    "sha256": "6ccf3ec8427f85e888504a29d79839a14de6149ee74a03429f872d7adfd1b40a"
+  },
+  "make_preprint_pdf.py.txt": {
+    "bytes": 131,
+    "sha256": "1498a2eb0893b0df0e7a79b2f8377e24d4ddbd89dd13433b417e7ff5f69823be"
+  },
+  "make_range_pdf.py.txt": {
+    "bytes": 404,
+    "sha256": "30c01e5d0cfd8cfde0df0aabfc1fb8608f89bce74f0d9105bdb6ea7dab773798"
+  },
+  "make_scale_pdf.py.txt": {
+    "bytes": 64,
+    "sha256": "4a67c9a824ffc8c699a397077d6197fbe3657fa98148c447dc736529cd7984ce"
+  },
+  "make_stencil_pdf.py.txt": {
+    "bytes": 66,
+    "sha256": "1a47d8b53cf6f8f3dcbbbe0fbd5b35fddfe816e0a0e0f4fc7a4af23dc48fa17f"
+  },
+  "make_stringart_pdf.py.txt": {
+    "bytes": 243,
+    "sha256": "f483495b1bab9baebec16522af78511b846a822c2152ad792a7df493d86e6eaf"
+  },
+  "make_texture_pdf.py.txt": {
+    "bytes": 84,
+    "sha256": "457b97127768390e7f748cb146c164895aec4a3a42efadea43c7ee53aa5e4046"
+  },
+  "make_toolchain_pdf.py.txt": {
+    "bytes": 136,
+    "sha256": "7ccb272b5a4bc973dfce160fc56669385a971481f8b66409c77535afaea940e5"
+  },
+  "make_twist_pdf.py.txt": {
+    "bytes": 64,
+    "sha256": "53dda24f5d5a51d0502ff06ab807e9f8ccc2e6939ccc0a49770ae540314675da"
+  },
+  "megatest.py.final.txt": {
+    "bytes": 17370,
+    "sha256": "fd4e6b2bd7c3115ec54c8e9b2c57f72b9a9e7fcfa93ba19abb47a47a79e40953"
+  },
+  "old-artifacts-preserved.json": {
+    "bytes": 7610,
+    "sha256": "6a29a899e712dcfcf18cff6c900774f8a7d7080dca8b11d518a8b0b5947db560"
+  },
+  "original-proof.py.txt": {
+    "bytes": 3143,
+    "sha256": "4040645ef090235fb8c00bd1854b456a67e591db2d0ccf70270f08f291263301"
+  },
+  "package-gates.txt": {
+    "bytes": 104,
+    "sha256": "8dee650576d023a3702132157d1b780f7f542b2183167af71511e9b5ff0730c0"
+  },
+  "pdf-builders.json": {
+    "bytes": 2258,
+    "sha256": "9ffb6b08c1ab18cf7b79a0d4dae034e8f9d1e71f6816056edfe46011a8abb13d"
+  },
+  "pdf-inspection.json": {
+    "bytes": 2680,
+    "sha256": "81bc66e6b2ca375d37048cf57cb38f250ef6afdbc6e75ecc9b3fedfbc00559de"
+  },
+  "product-source-hashes.json": {
+    "bytes": 878,
+    "sha256": "2cd0c0bd3129a809b14b6f24754e253253efeeff15d3a50d99d440de2dcbebd2"
+  },
+  "r197_gen_sweep.py.final.txt": {
+    "bytes": 38387,
+    "sha256": "a7bdb05f17269cf690505e4197650fc51ba1e6eb5dbbd9cdfb632dd1f633598a"
+  },
+  "r216_bedscrews_check.py.final.txt": {
+    "bytes": 794,
+    "sha256": "a402b1c42373ef7f8a81fc472cc401f653ee7ec0187c6cb13cc73a3caacb47ee"
+  },
+  "r225_audit_fixes.py.final.txt": {
+    "bytes": 3304,
+    "sha256": "92fc2771c0913a4cd377b04f7779e0d93aca31585c16133f4ffd0e875c1a6b59"
+  },
+  "r81_golden_check.py.final.txt": {
+    "bytes": 953,
+    "sha256": "ed45d3b5eeb427c8882ea333c54531c886e71ef1cadc7968d8164e4066f1fcef"
+  },
+  "r91_simulate.py.final.txt": {
+    "bytes": 2693,
+    "sha256": "4279aa5eef60bc24af1e12dbb1e835c9e3dddfef7496350c55fcd735437535dd"
+  },
+  "review-final.txt": {
+    "bytes": 65936,
+    "sha256": "782c35aa1ca219b53dd668b916c90f15fa6e590815880da5620bd581e7c3252b"
+  },
+  "shapely18-test_release54_bricks_boundaries.py.txt": {
+    "bytes": 3652,
+    "sha256": "2981f95a2c5bb282889c4bf50e607c80c0ac5ab6c5243818984c134e69fab382"
+  },
+  "test-results.json": {
+    "bytes": 9896,
+    "sha256": "28e4a4244d10b9b72951f5b541caf23f9499b7233d9e950eba0670a90c777c81"
+  },
+  "test_audio_voice.py.final.txt": {
+    "bytes": 104,
+    "sha256": "ad6f50518db3bdb399922279c14f90b46b2b67748a73eead7d5b5aa6b00c1f17"
+  },
+  "test_bead_evidence.py.final.txt": {
+    "bytes": 1331,
+    "sha256": "e787036c17b56fd84df87359cd4146bdbb6f1a76c5767917b51e6f763751f189"
+  },
+  "test_concave_offsets.py.final.txt": {
+    "bytes": 577,
+    "sha256": "eb1dd0d38106d9327b1f1470371f5836d363aa4c87ab072f0b7d4a1f3442804c"
+  },
+  "test_contour_context.py.final.txt": {
+    "bytes": 681,
+    "sha256": "1f0c263b2e872517ba8e34025e0e796b134a9516ed9464c1e76888bda32078ba"
+  },
+  "test_contour_mesh.py.final.txt": {
+    "bytes": 1799,
+    "sha256": "c9d8162612ec36d072e83194bd53202aa8deac0cc28ba477f151ed83ad66fb79"
+  },
+  "test_contour_preview.py.final.txt": {
+    "bytes": 1471,
+    "sha256": "a7c611690c79158f8392c16cf22e6143e2232927169e91c9e99393cbe0569522"
+  },
+  "test_field_gcode.py.final.txt": {
+    "bytes": 873,
+    "sha256": "bbecaf8081f753745789d7e4312cd9935a4e5954b1a3e7afbc5e2682118cc607"
+  },
+  "test_gcode_contours.py.final.txt": {
+    "bytes": 1521,
+    "sha256": "630add9fe26bff56bedd4450b79acc820369d37ec1c988bab76b3e0a9454254a"
+  },
+  "test_gcode_re.py.final.txt": {
+    "bytes": 572,
+    "sha256": "0f445b15d1d77188077ea94dee8d85abade9481a800741b3852484ac7f099f76"
+  },
+  "test_golden_baseline.py.final.txt": {
+    "bytes": 1545,
+    "sha256": "b57cea2174006006566d4f2da75d5ce0c279a33a9f86e3234176108a7c095b35"
+  },
+  "test_layer_evidence.py.final.txt": {
+    "bytes": 711,
+    "sha256": "96c18f75a419cf33b98540786cc499b9f67e0f312124adf46f371be8ea4c617b"
+  },
+  "test_model_export.py.final.txt": {
+    "bytes": 929,
+    "sha256": "c4fafcf1d7456e58f54b63f16ee5a1f69f9383241d11a12ebd0ce602685b7af4"
+  },
+  "test_multi_prism.py.final.txt": {
+    "bytes": 1820,
+    "sha256": "0527992ffac37a98e04216d85316cfb2403d2f6889c5d11fe48ea271433469fc"
+  },
+  "test_nonplanar_retention.py.final.txt": {
+    "bytes": 496,
+    "sha256": "0c5436d8e28064f6706470f1e138c652dc2d6d304fddd01f72bc4c205b607580"
+  },
+  "test_path_continuation.py.final.txt": {
+    "bytes": 406,
+    "sha256": "4e5334f980b4058dd35a83b438898f6bbbb0722135d363bbbe35868d1ea26505"
+  },
+  "test_path_evidence.py.final.txt": {
+    "bytes": 704,
+    "sha256": "ca3725472687cb57293ca362610f70a6d3d57bfe0df48df767f7dc62311de96d"
+  },
+  "test_physical_contours.py.final.txt": {
+    "bytes": 868,
+    "sha256": "2fb9262c6770861c9a0fe46a1875640af7c75a36d5c054daecdb5bd156d2f045"
+  },
+  "test_release34_integrations.py.final.txt": {
+    "bytes": 1738,
+    "sha256": "63ac8b8ea6729518e6ff3ea869a1b8435e96cd3faacc479f077eb5c21f1b78e7"
+  },
+  "test_release35_geometry.py.final.txt": {
+    "bytes": 110,
+    "sha256": "02fc3b5773780af402d9cc04de26ff6c3df9b3deb97a18a260c77d9a5392aa5a"
+  },
+  "test_release36_names.py.final.txt": {
+    "bytes": 527,
+    "sha256": "2fa3bb74c29a103fee8993d5b6b0306f0d87d6f42ac1acbcf6343a87c145835a"
+  },
+  "test_release37_console.py.final.txt": {
+    "bytes": 109,
+    "sha256": "1ddd100c67994cd1a49fb028bea4b0d7d8e3b1a053cc60e5225bd7dce246fe5d"
+  },
+  "test_release38_originals_and_sources.py.final.txt": {
+    "bytes": 1800,
+    "sha256": "8b76bd0cc36bee98f1fe3a3b458da010b60acb029c1d3127f03eac6bc35d84e6"
+  },
+  "test_release39_calibration_feedback.py.final.txt": {
+    "bytes": 2441,
+    "sha256": "7593cb38826e3c9ae82faabfebc0aa366d1fe6454cea7ea706e2690710efd3d0"
+  },
+  "test_release40_catalogues.py.final.txt": {
+    "bytes": 4788,
+    "sha256": "f27a44106ab03d9bee8341f5322c567fe8d62589d2e453f9d05e62dc1c23d0ed"
+  },
+  "test_release41_flow_plan.py.final.txt": {
+    "bytes": 2153,
+    "sha256": "b7516230a27fed76a2178f9b19ee4d4277aa5563555f45be6ceba58653763ceb"
+  },
+  "test_release42_flow_queue.py.final.txt": {
+    "bytes": 4238,
+    "sha256": "a402628768ba466dc932fe25b019841713fef0497c6e7024f723a0835fb78d15"
+  },
+  "test_release43_flow_sd.py.final.txt": {
+    "bytes": 3313,
+    "sha256": "78947c05ad894e892521354308579549708e25b9d140268427d1c42872af0e02"
+  },
+  "test_release45_audit.py.final.txt": {
+    "bytes": 1347,
+    "sha256": "795706cf3eb3d8fbd46b0accdb3872ff218c22885402b7772ded7ba1b311ee1f"
+  },
+  "test_release46_tools.py.final.txt": {
+    "bytes": 2045,
+    "sha256": "73952852820633a8d2e22082c498914ed6c201058f9290923ff19f8c99ac456a"
+  },
+  "test_release47_bricks.py.final.txt": {
+    "bytes": 2295,
+    "sha256": "e74e15010bfff07f0d435523c1b07a955779b6eb536a92baa1760ab8f87ead78"
+  },
+  "test_release48_textures.py.final.txt": {
+    "bytes": 2706,
+    "sha256": "e7c2c4a03868057c96b3c90f13d9faa984178a86c01055e0a48ffc966ed6eb2f"
+  },
+  "test_release49_bricks_gcode.py.final.txt": {
+    "bytes": 3254,
+    "sha256": "fb603871e30c0a57c8462573a24a3ac3669b512a7491844d5a1565c919a2146a"
+  },
+  "test_release50_bricks_orientation.py.final.txt": {
+    "bytes": 2332,
+    "sha256": "a620d95e7e964b5b14c2e3dcadea747828c9b651ad55756ad72d5703f48e8303"
+  },
+  "test_release51_bricks_support.py.final.txt": {
+    "bytes": 1912,
+    "sha256": "b4c97a571dc9a79888b16fc4e6ddd13028d49fafdbc6a93a01daae437a17af83"
+  },
+  "test_release52_bricks_whole_job.py.final.txt": {
+    "bytes": 3513,
+    "sha256": "03121bda2f0cb79d4a27e9c7748ff9a2d265fa34ac4c898d9609be77d8cd2b7e"
+  },
+  "test_release53_bricks_printing.py.final.txt": {
+    "bytes": 4079,
+    "sha256": "153443a3743f95c56ebca1fb6e06bf959bf9a6fcdb5f600e24ba76aecd0bd4ad"
+  },
+  "test_release54_bricks_boundaries.py.final.txt": {
+    "bytes": 3360,
+    "sha256": "34217c42d8861f4a13cf975cfca218f19f5a3dc1735fd30c068158efc558c83e"
+  },
+  "test_review_bundle.py.final.txt": {
+    "bytes": 365,
+    "sha256": "dda34a62dfb9f478b0f1b55ba4335dcef275621ef0331fcb1f166735318d49cc"
+  },
+  "test_ring_wall.py.final.txt": {
+    "bytes": 520,
+    "sha256": "a77a05e143413b910c76a74a211b3e78cdf34e123a7b0d450374384c8b7e2c1b"
+  },
+  "test_seam_reconstruction.py.final.txt": {
+    "bytes": 720,
+    "sha256": "1365a82c966d64bf73671719effc95f907cf10b93dce8fda78dba1bccdc6240d"
+  },
+  "test_self_intersect.py.final.txt": {
+    "bytes": 1820,
+    "sha256": "15635af6679db1b57dc67c76e0beedab2b40d63d41907f20ad1610997746088c"
+  },
+  "test_spiral_rings.py.final.txt": {
+    "bytes": 676,
+    "sha256": "571168a72c8b49ee15b92e5786b7deae8598085197d43d07fb4e3eb3ee1321c9"
+  },
+  "test_stacked_prism.py.final.txt": {
+    "bytes": 613,
+    "sha256": "179c5278c7f1e8f6360a286ef9ace88377c044b0bdb3b91a1ec6dc3fe3c08760"
+  },
+  "test_stl_extrusion_state.py.final.txt": {
+    "bytes": 508,
+    "sha256": "8aa8a3439bda8e00ff1c546e6adf71ef5b966f15585cecdf5c8ffcaad7ad2585"
+  },
+  "test_stl_mesh.py.final.txt": {
+    "bytes": 832,
+    "sha256": "0540e90d4560e19743e3e8a9eb4ab0482e43feba703bc5ec37bc5729a7bba229"
+  },
+  "test_toolchain.py.final.txt": {
+    "bytes": 7814,
+    "sha256": "778fca7c144439d4cd6d6755fe0af78be324e2b3ffd42e20460d8acd4d13bf86"
+  },
+  "test_toolchain_steps.py.final.txt": {
+    "bytes": 7723,
+    "sha256": "5c1079adb7902b4d27b7d892efb04af9cc89b77145832fbdeae218af37ec58e9"
+  },
+  "test_vase_closure.py.final.txt": {
+    "bytes": 462,
+    "sha256": "7cca9216552025b9dc2a0a820d4816db44f5c3aff5bed2c13dcd9ca23cfba30a"
+  },
+  "test_wall_run.py.final.txt": {
+    "bytes": 607,
+    "sha256": "e6421537c2245c5aedc1c7cb38208a4f44778c3778366cf626434e2b58ff0a73"
+  },
+  "test_wall_surfaces.py.final.txt": {
+    "bytes": 674,
+    "sha256": "850fce0d5a37c00fec57c14bc48dadcfb3b3c7d045d38a0b38f5cd2fb495b845"
+  },
+  "v1_range_cause_check.py.final.txt": {
+    "bytes": 314,
+    "sha256": "c7d27c7bf0643f95b9eb15ec4aefb2c614e1b4bbc85af80c5114576834cf8d67"
+  }
+}

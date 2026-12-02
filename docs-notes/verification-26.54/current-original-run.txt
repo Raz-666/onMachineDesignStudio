@@ -1,0 +1,1 @@
+PASS: six originals, 1 plates, 19234 actual segments; {'RGB_FAC80A': 244, 'RGB_1E5AA8': 116} colored segments, zero outside source faces

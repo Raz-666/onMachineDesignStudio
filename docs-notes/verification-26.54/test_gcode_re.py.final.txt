@@ -1,0 +1,13 @@
+gcode_re: /tmp/gcode-re-l1e_uo9s/out.json exists; pass --force to overwrite (input is never overwritten)
+gcode_re: output must end in .json
+PASS test_g28_invalidates_then_modes_restore
+PASS test_hatch_statistics
+PASS test_moves_only_with_flag_and_capped
+PASS test_nested_loops_containment_depth
+PASS test_no_evidence_stays_unknown
+PASS test_sidecar_atomic_and_no_overwrite
+PASS test_sidecar_suffix_enforced
+PASS test_source_hash_and_readability
+PASS test_square_loop_detected_and_scored
+PASS test_unknown_command_invalidates_but_does_not_crash
+10/10 gcode_re tests passed

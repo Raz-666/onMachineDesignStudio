@@ -74,6 +74,8 @@ def write_failure(parent,request,failures,checked,tick):
         for f in failures:
             text.append('- Position %d: %s, Farbe %s, Anzahl %d: %s'%
                         (f['row']+1,f['part'],f['color'],f['quantity'],f['category']))
+            attempts=f.get('pose_attempts',[])
+            if attempts:text.append('  Drucklagen geprueft: '+', '.join(a['pose'] for a in attempts)+'. Konkrete Ursachen und Quellhashes: pruefung.json.')
         text+=['','Details und eingefrorene Anforderung: pruefung.json.',
                'Fehlende Quelle/Druckbarkeit wird nicht durch Ersatzgeometrie umgangen.']
         atomic(temp/'PRUEFUNG.md',('\n'.join(text)+'\n').encode())
@@ -208,7 +210,9 @@ def build(http,basket,output,batch_builder,settings,tick=lambda:None):
                 index,offset,n=selection[0];row=rows[index];blocked.add(index)
                 failures.append(dict(row=index,part=str(row['id']),color=str(row['color']),
                     quantity=row['quantity'],category='Quelle oder Druckbarkeit nicht freigegeben',
-                    error_type=type(error).__name__,detail=str(error)[:2000]))
+                    error_type=type(error).__name__,detail=str(error)[:2000],
+                    source=getattr(error,'bricks_source',None),
+                    pose_attempts=getattr(error,'bricks_pose_attempts',[])))
                 continue
             child=Path(files[-1]);data=json.loads(child.read_text());changed=False
             for local,(index,offset,n) in enumerate(selection):

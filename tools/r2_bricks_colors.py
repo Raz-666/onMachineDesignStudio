@@ -2,7 +2,7 @@
 
 Exact source RGB palette, no nearest-filament/tool guessing. Only opaque
 palettes up to eight colors; source geometry stays unchanged. Surface skin
-assignment is sampled at <=half a bead width and recorded as such, not claimed
+assignment has analytic face/texel boundaries within <=half-bead work segments, not claimed
 as pixel-perfect decoration below nozzle resolution. Excessive swaps fail.
 """
 import io
@@ -19,7 +19,7 @@ MAX_SWAPS=128
 def base_key(row):return 'RB_'+str(row['color'])
 
 
-def separate(http,row,mesh,plan,tick=lambda:None):
+def separate(http,row,mesh,plan,tick=lambda:None,filament=1.75):
     from r2_ldraw_texture import prepare
     if row.get('data',{}).get('color_is_trans'):
         raise CatalogError('Bricks: transparente Grundfarbe braucht eigenes Materialprofil fuer Dekor')
@@ -77,6 +77,8 @@ def separate(http,row,mesh,plan,tick=lambda:None):
         if cells>MAX_INDEX_CELLS:raise CatalogError('Bricks: Farbprojektions-Indexbudget ueberschritten')
         for x in range(x0,x1+1):
             for y in range(y0,y1+1):grid.setdefault((x,y),[]).append(face)
+    from r2_bricks_color_edges import Budget,cuts as boundary_cuts
+    work=Budget(tick)
     samples=0;touched=set();used=set();required=set(fixed.values())
     for colors in image_palettes.values():required|=colors
     def color_at(point):
@@ -86,6 +88,7 @@ def separate(http,row,mesh,plan,tick=lambda:None):
         if samples%128==0:tick()
         candidates=[]
         for f in grid.get((math.floor(point[0]/cell),math.floor(point[1]/cell)),[]):
+            work.face()
             w=[point[j]-f['a'][j] for j in range(3)];dist=sum(w[j]*f['n'][j] for j in range(3))
             if abs(dist)>f['reach']:continue
             p=[w[j]-dist*f['n'][j] for j in range(3)]
@@ -115,21 +118,41 @@ def separate(http,row,mesh,plan,tick=lambda:None):
                     runs=[]
                     for j in range(count):
                         p=[a[k]+(b[k]-a[k])*j/count for k in (0,1)];q=[a[k]+(b[k]-a[k])*(j+1)/count for k in (0,1)]
-                        mid=[(p[k]+q[k])/2 for k in (0,1)]+[z];key=color_at(mid);used.add(key)
-                        if runs and runs[-1]['color']==key:runs[-1]['vertices'][-1]=q
-                        else:runs.append(dict(color=key,vertices=[p,q]))
+                        mid=[(p[k]+q[k])/2 for k in (0,1)]
+                        candidates=grid.get((math.floor(mid[0]/cell),math.floor(mid[1]/cell)),[])
+                        boundaries=boundary_cuts(p,q,z,candidates,assets,images,work)
+                        for start,end in zip(boundaries,boundaries[1:]):
+                            aa=[p[k]+(q[k]-p[k])*start for k in (0,1)]
+                            bb=[p[k]+(q[k]-p[k])*end for k in (0,1)]
+                            point=[(aa[k]+bb[k])/2 for k in (0,1)]+[z]
+                            key=color_at(point);used.add(key)
+                            if runs and runs[-1]['color']==key:runs[-1]['vertices'][-1]=bb
+                            else:runs.append(dict(color=key,vertices=[aa,bb]))
                     for run in runs:
                         if result and result[-1]['color']==run['color'] and result[-1]['vertices'][-1]==run['vertices'][0]:
                             result[-1]['vertices'].extend(run['vertices'][1:])
                         else:result.append(run)
+            for run in result:
+                if not any(tuple(round(v,3) for v in a)!=tuple(round(v,3) for v in b)
+                           and round(math.dist(a,b)*h*width/(math.pi*(filament/2)**2),5)>0
+                           for a,b in zip(run['vertices'],run['vertices'][1:])):
+                    raise CatalogError('Bricks: Farbdetail unter tatsaechlicher G-Code-Ausgabeaufloesung')
             layer['color_'+kind]=result
     if required-used:raise CatalogError('Bricks: Original-Dekorfarbe unter Druckaufloesung oder ohne extrudierte Flaeche')
-    if {f['index'] for f in faces}-touched:
+    # A triangulation may contain tiny same-color slivers BETWEEN centerlines.
+    # Do not confuse absence of a point witness with missing physical material:
+    # for HORIZONTAL fixed-color faces only, prove the WHOLE triangle covered
+    # by actually planned same-color beads in the touching layer. No extension,
+    # recoloring, face omission or analogous guess for arbitrary 3-D/TEXMAP.
+    from r2_bricks_color_edges import covered_horizontal_faces
+    bead_witnesses=covered_horizontal_faces(faces,touched,assets,fixed,base,plan,tick)
+    if {f['index'] for f in faces}-(touched|bead_witnesses):
         raise CatalogError('Bricks: dekorierte Quellflaeche ohne nachgewiesene Farbextrusion')
     old=sum(len(path)-1 for layer in plan['layers'] for key in ('walls','fill') for path in layer[key])
     new=sum(len(p['vertices'])-1 for layer in plan['layers'] for key in ('color_walls','color_fill') for p in layer[key])
     plan['moves']+=new-old
     row['color_separation']=dict(mode='MANUAL',palette=palette,used=sorted(used),sample_spacing_mm=width/2,
-        samples=samples,source_surface_skin=True,pixel_exact=False,manual_swaps_required=True)
+        samples=samples,source_surface_skin=True,pixel_exact=False,manual_swaps_required=bool(used-{base}),
+        analytic_color_boundaries=True,bead_covered_faces=len(bead_witnesses),face_tests=work.faces,pair_tests=work.pairs,boundary_cuts=work.cuts)
     plan['color_separation']=row['color_separation']
     return plan
