@@ -391,7 +391,7 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
                 pp._patch_info_kv(str(tmp),'MOVERATEMAX','%.0f'%worst)
             pending.append((tmp,path));files.append(str(path))
             manifest['plates'].append(dict(file=path.name,requested_color=color,filament_change='Load requested part color before starting this plate',
-                instances=[dict(part=rows[e['item']['row']]['id'],color=color,copy=e['item']['copy'],name=e['name'],placement=e['pos'],
+                instances=[dict(row=e['item']['row'],part=rows[e['item']['row']]['id'],color=color,copy=e['item']['copy'],name=e['name'],placement=e['pos'],
                     source_to_bed=source_to_bed(rows[e['item']['row']]['print_orientation']['matrix'],
                                               e['plan']['bounds'],e['pos'],BRIM_MM+nozzle*1.08)) for e in entries],layers=len(heights)))
         tick()

@@ -5,7 +5,7 @@ All child output stays hidden until quantities, colors and file hashes agree.
 A rejected row yields a diagnosis, never a successful partial set. No printer
 commands, second queue, reboot replay or implicit print selection here.
 """
-from collections import Counter
+from collections import Counter,deque
 from copy import deepcopy
 import csv
 import fcntl
@@ -145,58 +145,85 @@ def build(http,basket,output,batch_builder,settings,tick=lambda:None):
     parent=Path(output)/'Bricks';parent.mkdir(parents=True,exist_ok=True)
     target=Path(tempfile.mkdtemp(prefix='.original-gcode-',dir=parent))
     work=target/'.batches';work.mkdir()
-    plates=[];failures=[];receipts=[];source_versions={};first_manifest=None;total_bytes=0;pair_copies=Counter()
+    plates=[];failures=[];receipts={};source_versions={};row_versions={};blocked=set()
+    first_manifest=None;total_bytes=0;copy_offsets={};pair_copies=Counter()
+    for i,row in enumerate(rows):
+        pair=(str(row['id']),str(row['color']));copy_offsets[i]=pair_copies[pair];pair_copies[pair]+=row['quantity']
+    # Cursor ranges, not 100000 expanded instance objects. Keep normal mixed
+    # part packing inside each bounded chunk, including old <=32-part jobs.
+    pending=deque();group=[];used=0
+    for index,row in enumerate(rows):
+        offset=0
+        while offset<row['quantity']:
+            n=min(MAX_INSTANCES-used,row['quantity']-offset)
+            group.append((index,offset,n));used+=n;offset+=n
+            if used==MAX_INSTANCES:pending.append(group);group=[];used=0
+    if group:pending.append(group)
     try:
-        for index,row in enumerate(rows):
-            tick();done=0;chunk=min(row['quantity'],MAX_INSTANCES);fingerprint=None;row_receipt=None
-            while done<row['quantity']:
-                tick()
-                if len(plates)>=MAX_PLATES:raise CatalogError('Bricks: Plattenbudget erreicht - keine Teilausgabe')
-                if shutil.disk_usage(target).free<DISK_RESERVE_BYTES:
-                    raise CatalogError('Bricks: zu wenig freier Speicher - keine Teilausgabe')
-                amount=min(chunk,row['quantity']-done)
-                selection=deepcopy(row);selection['quantity']=amount
-                try:
-                    files=batch_builder(http,[selection],work,tick=tick,**settings)
-                except BatchCapacityError:
-                    if amount==1:raise
-                    chunk=max(1,amount//2);continue
-                except (CatalogError,KeyError,TypeError,ValueError) as error:
-                    failures.append(dict(row=index,part=str(row['id']),color=str(row['color']),
-                        quantity=row['quantity'],category='Quelle oder Druckbarkeit nicht freigegeben',
-                        error_type=type(error).__name__,detail=str(error)[:2000]))
-                    break
-                child=Path(files[-1]);data=json.loads(child.read_text())
-                part=data['parts'][0];current=digest(part['geometry'])
-                if (fingerprint is not None and fingerprint!=current) or (str(row['id']) in source_versions and source_versions[str(row['id'])]!=current):
-                    failures.append(dict(row=index,part=str(row['id']),color=str(row['color']),quantity=row['quantity'],
+        while pending:
+            tick();selection=[r for r in pending.popleft() if r[0] not in blocked]
+            if not selection:continue
+            if len(plates)>=MAX_PLATES:raise CatalogError('Bricks: Plattenbudget erreicht - keine Teilausgabe')
+            if shutil.disk_usage(target).free<DISK_RESERVE_BYTES:
+                raise CatalogError('Bricks: zu wenig freier Speicher - keine Teilausgabe')
+            batch=[]
+            for index,offset,n in selection:
+                r=deepcopy(rows[index]);r['quantity']=n;batch.append(r)
+            try:
+                files=batch_builder(http,batch,work,tick=tick,**settings)
+            except BatchCapacityError:
+                size=sum(n for _,_,n in selection)
+                if size==1:raise
+                left=[];right=[];remaining=size//2
+                for index,offset,n in selection:
+                    take=min(n,remaining)
+                    if take:left.append((index,offset,take))
+                    if take<n:right.append((index,offset+take,n-take))
+                    remaining-=take
+                pending.appendleft(right);pending.appendleft(left);continue
+            except (CatalogError,KeyError,TypeError,ValueError) as error:
+                if len(selection)>1:
+                    # Locate every rejected row without repeatedly regrouping
+                    # the same failing batch or hiding later bad originals.
+                    pending.extendleft(reversed([[item] for item in selection]));continue
+                index,offset,n=selection[0];row=rows[index];blocked.add(index)
+                failures.append(dict(row=index,part=str(row['id']),color=str(row['color']),
+                    quantity=row['quantity'],category='Quelle oder Druckbarkeit nicht freigegeben',
+                    error_type=type(error).__name__,detail=str(error)[:2000]))
+                continue
+            child=Path(files[-1]);data=json.loads(child.read_text());changed=False
+            for local,(index,offset,n) in enumerate(selection):
+                row=rows[index];part=data['parts'][local];current=digest(part['geometry']);ident=str(row['id'])
+                if ((index in row_versions and row_versions[index]!=current)
+                        or (ident in source_versions and source_versions[ident]!=current)):
+                    blocked.add(index);changed=True
+                    failures.append(dict(row=index,part=ident,color=str(row['color']),quantity=row['quantity'],
                         category='Quellgeometrie zwischen Chargen geaendert',error_type='SourceChanged',detail='Keine gemischte Quellrevision freigegeben'))
-                    shutil.rmtree(child.parent);break
-                fingerprint=current;source_versions[str(row['id'])]=current
-                if first_manifest is None:first_manifest=deepcopy(data)
-                if row_receipt is None:
-                    row_receipt=deepcopy(part);row_receipt['quantity']=row['quantity']
-                if len(plates)+len(data['plates'])>MAX_PLATES:raise CatalogError('Bricks: Plattenbudget erreicht - keine Teilausgabe')
-                for record in data['plates']:
-                    tick();src=child.parent/record['file']
-                    if file_sha256(src)!=record['gcode_sha256']:raise CatalogError('Bricks: Chargen-Dateihash stimmt nicht')
-                    record['extrusion_check']=verify_plate(src,record,tick)
-                    name='plate-%05d.gcode'%(len(plates)+1)
-                    total_bytes+=src.stat().st_size
-                    if total_bytes>MAX_OUTPUT_BYTES:raise CatalogError('Bricks: Ausgabe-Speicherbudget erreicht - keine Teilausgabe')
-                    src.rename(target/name);record['file']=name
-                    for item in record['instances']:
-                        item['row']=index;item['row_copy']=done+item['copy']
-                        item['copy']=pair_copies[(str(row['id']),str(row['color']))]+item['row_copy']
-                    plates.append(record)
-                shutil.rmtree(child.parent)
-                done+=amount
-            if row_receipt is not None:receipts.append((index,row_receipt))
-            pair_copies[(str(row['id']),str(row['color']))]+=row['quantity']
+                    continue
+                row_versions[index]=current;source_versions[ident]=current
+                if index not in receipts:
+                    receipts[index]=deepcopy(part);receipts[index]['quantity']=row['quantity']
+            if changed:shutil.rmtree(child.parent);continue
+            if first_manifest is None:first_manifest=deepcopy(data)
+            if len(plates)+len(data['plates'])>MAX_PLATES:raise CatalogError('Bricks: Plattenbudget erreicht - keine Teilausgabe')
+            for record in data['plates']:
+                tick();src=child.parent/record['file']
+                if file_sha256(src)!=record['gcode_sha256']:raise CatalogError('Bricks: Chargen-Dateihash stimmt nicht')
+                record['extrusion_check']=verify_plate(src,record,tick)
+                name='plate-%05d.gcode'%(len(plates)+1)
+                total_bytes+=src.stat().st_size
+                if total_bytes>MAX_OUTPUT_BYTES:raise CatalogError('Bricks: Ausgabe-Speicherbudget erreicht - keine Teilausgabe')
+                src.rename(target/name);record['file']=name
+                for item in record['instances']:
+                    index,offset,n=selection[item['row']]
+                    item['row']=index;item['row_copy']=offset+item['copy']
+                    item['copy']=copy_offsets[index]+item['row_copy']
+                plates.append(record)
+            shutil.rmtree(child.parent)
         if failures:
             report=write_failure(parent,request,failures,len(rows),tick)
             raise BricksJobError(report,len(failures))
-        parts=[p for _,p in receipts]
+        parts=[receipts[i] for i in sorted(receipts)]
         if len(parts)!=len(rows):raise CatalogError('Bricks: fehlender Quellnachweis')
         summary=reconcile(rows,plates)
         shutil.rmtree(work)
@@ -207,8 +234,8 @@ def build(http,basket,output,batch_builder,settings,tick=lambda:None):
                         assembled_set=False,physical_fit_verified=False,
                         section_material_rule='strict contours with bounded positive-winding union for intersecting or same-oriented nested source contours',
                         batching=dict(max_instances_per_batch=MAX_INSTANCES,
-                                      max_live_part_plans=1,output_bytes=total_bytes,
-                                      optimized_across_part_rows=False))
+                                      max_part_types_per_batch=MAX_INSTANCES,output_bytes=total_bytes,
+                                      mixed_part_packing_within_batch=True,global_packing_optimum=False))
         # One shared version namespace with the old batch producer, no overwrite.
         with (parent/'.original-gcode.lock').open('a') as lock:
             fcntl.flock(lock,fcntl.LOCK_EX)

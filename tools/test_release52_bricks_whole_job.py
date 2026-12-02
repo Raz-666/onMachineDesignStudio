@@ -108,6 +108,14 @@ class WholeJobTests(unittest.TestCase):
                 for cmd in ('M23','M24','SDCARD_PRINT_FILE','PRINT_START'):self.assertNotIn(cmd,'\n'.join(push))
             finally:store.close()
 
+    def test_different_original_parts_still_share_color_plate_within_bounded_batch(self):
+        with tempfile.TemporaryDirectory() as d:
+            files=g.build(client(),[row('a',2),row('b',3)],d,**settings())
+            m=json.loads(Path(files[-1]).read_text())
+            self.assertEqual(len(m['plates']),1)
+            self.assertEqual({i['part'] for i in m['plates'][0]['instances']},{'a','b'})
+            self.assertEqual(m['plates'][0]['extrusion_check']['objects'],5)
+
     def test_batch_move_budget_splits_quantity_instead_of_discarding_original(self):
         original=g._build_batch;attempts=[]
         def bounded(http,rows,*a,**kw):
