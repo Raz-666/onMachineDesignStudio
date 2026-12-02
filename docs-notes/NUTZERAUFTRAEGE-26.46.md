@@ -65,3 +65,12 @@ Slicing als Ergebnis, keine nativen Ersatzformen. Tatsächlicher gepinnter
 3001-Originalnachweis mit zwei Exemplaren und Hohlraumpruefung vorhanden.
 Supports, Dekor-Filamentseparation und allgemeine Botanicals-/Passungsabnahme
 bleiben offen; andere U46-Auftraege unveraendert. Details: `BRICKS-GCODE-26.49.md`.
+
+## Teilstand 26.50 – Drucklage ohne Ersatzgeometrie
+
+U46-01 weiterhin **teilweise**: direkte Original-G-Code-Erstellung jetzt mit
+wählbarer, belegter starrer Achsausrichtung. AUTO prüft bis zu sechs echte
+Bahnpläne samt Bett/Z/Brim, Material, Quell-Auflage und Suchbudget. Echte
+Originalquelle 3068b ergibt umgedreht erstmals den zuvor verweigerten Druckpfad.
+ORIGINAL bleibt mit 26.49 kompatibel. Keine allgemeinen Supports oder Dekor-
+Filamentseparation; weitere U46-Punkte unverändert. `BRICKS-DRUCKLAGE-26.50.md`.

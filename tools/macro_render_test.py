@@ -17110,6 +17110,8 @@ _ADDED135 += ['__main __preprint __mods '+p for p in ('__blocks __chain','__bloc
 _ADDED135 += ['__main __gen __bricks __online __jobs __plates']
 # .49: direct original G-code and explicit layer/material LCD settings.
 _ADDED135 += ['__main __gen __bricks __online __jobs __'+p for p in ('gcode','layer','material')]
+# .50: explicit rigid original-part print orientation, no old path removed.
+_ADDED135 += ['__main __gen __bricks __online __jobs __orientation']
 _ADDED135 += ['__main __gen __frame __jobs']+['__main __gen __frame __jobs __'+p for p in ('status','add','remove','clear','build')]+['__main __gen __frame __jobs __row'+str(i) for i in range(8)]
 _REMOVED135=sorted(set(_REMOVED135))
 _ADDED135 = sorted(set(_ADDED135))

@@ -1,0 +1,20 @@
+{
+  "base_commit": "e6397867d430c1d6bb3167d767f0176177ad79ba",
+  "stamp": "R2-2026-11-26.49",
+  "cases": [
+    {
+      "case": "fixture",
+      "file": "V0001_Bricks_C4_P001.gcode",
+      "bytes": 97532,
+      "sha256": "bdd79e3b37f54d1c8b9d0237a41a77c5b70a44f1be842c92d65a8f0d3bbc7b2b",
+      "byte_identical": true
+    },
+    {
+      "case": "original3001",
+      "file": "V0001_Bricks_C4_P001.gcode",
+      "bytes": 2448237,
+      "sha256": "2d9c8dbb3ed553edf6d30a923d5d054d086a2e096fe0065c88433820899e2eab",
+      "byte_identical": true
+    }
+  ]
+}
