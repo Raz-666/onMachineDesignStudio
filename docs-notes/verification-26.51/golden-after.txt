@@ -1,0 +1,14 @@
+[meta] .r2pending-0hihdzi_.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-rv1skg1y.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-oqq7jq5l.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-aa4l0qld.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-bldmblhw.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-cnloj9pp.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-s4gzidu7.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-9kvovssa.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-6jgab3yw.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-3zow1m3m.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-xib6wfle.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-ifrdfk64.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-amudi97l.r2tmp: thumbnail + time + filament added
+R81 golden check: 23/23 cases byte-identical to the frozen reference

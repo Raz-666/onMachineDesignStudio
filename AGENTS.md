@@ -1,3 +1,14 @@
+## 26.51: Zuschaltbare Bettstützen im direkten Original-G-Code
+
+Bricks-Teileliste: Stuetzen Aus (Standard) / Nur vom Bett. Begrenzte dichte
+PLA-Stuetzen mit freiem senkrechtem Korridor, echtem XY-Abstand und einer
+Luftschicht; keine Stuetzen auf dem Modell. Eigene SUPPORT-Extrusionen,
+Kontaktbrim/Erstlage, gemeinsame Budgets, FIFO/STOP und Zweifachbindung.
+AUTO bevorzugt geeignete Lagen ohne Stuetzen. Originalgeometrie unveraendert;
+3001 Z_NEG jetzt mit zwei Originalinstanzen direkt als G-Code. Allgemeine
+Supports/Dekorfarbseparation/Komplettsaetze und physische Abnahme bleiben offen.
+Bedienung/Grenzen: `docs-notes/BRICKS-BETTSTUETZEN-26.51.md`.
+
 ## 26.50: Direkter Original-G-Code mit wählbarer starrer Drucklage
 
 Bricks-Teileliste bekommt Original/Auto-sechs-Lagen und explizite Achslagen.

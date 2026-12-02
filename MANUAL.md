@@ -30,8 +30,12 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.50`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.51`. Current-release notes supersede historical filename/UI
 
+> **26.51 Bettstützen:** Teileliste > Stuetzen: Aus / Nur vom Bett.
+> Begrenztes PLA-Profil mit echter SUPPORT-Extrusion, Seitenabstand und Luftschicht.
+> Kein Auto-Start, keine physische Ablösefreigabe. [Bedienung/Grenzen](docs-notes/BRICKS-BETTSTUETZEN-26.51.md).
+>
 > **26.50 Drucklage:** Original oder begrenzte Suche aus sechs echten Achsdrehungen.
 > Keine Ersatzformen/Supports, kein Auto-Start. [Bedienung/Grenzen](docs-notes/BRICKS-DRUCKLAGE-26.50.md).
 

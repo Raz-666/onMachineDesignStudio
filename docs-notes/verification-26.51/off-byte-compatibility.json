@@ -1,0 +1,18 @@
+[
+  {
+    "part": "fixture",
+    "quantity": 2,
+    "identical_gcode": true,
+    "sha256": "419b24afe134b80dc594a779f10d6fc365588f2646ef8016c10a810ea106f521",
+    "previous_adapter": "40b7940",
+    "stamp": "R2-2026-11-26.51"
+  },
+  {
+    "part": "3001",
+    "quantity": 2,
+    "identical_gcode": true,
+    "sha256": "88cfe90b3f0b4c626461ec450676ad55519a79952f23a2bf52bb2a9ddcb41896",
+    "previous_adapter": "40b7940",
+    "stamp": "R2-2026-11-26.51"
+  }
+]

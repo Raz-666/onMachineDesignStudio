@@ -3,8 +3,12 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-26.50 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-26.51 (R285). Auto-checked against reality by
 
+> **26.51 Bettstützen:** Teileliste > Stuetzen: Aus / Nur vom Bett.
+> Begrenztes PLA-Profil mit echter SUPPORT-Extrusion, Seitenabstand und Luftschicht.
+> Kein Auto-Start, keine physische Ablösefreigabe. [Bedienung/Grenzen](../docs-notes/BRICKS-BETTSTUETZEN-26.51.md).
+>
 > **26.50 Drucklage:** Original oder begrenzte Suche aus sechs echten Achsdrehungen.
 > Keine Ersatzformen/Supports, kein Auto-Start. [Bedienung/Grenzen](../docs-notes/BRICKS-DRUCKLAGE-26.50.md).
 
