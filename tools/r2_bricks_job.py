@@ -80,13 +80,14 @@ def write_failure(parent,request,failures,checked,tick):
         if temp.exists():shutil.rmtree(temp)
 
 
-def verify_plate(path,record):
+def verify_plate(path,record,tick=lambda:None):
     """Read emitted bytes independently of the quantity manifest before accepting."""
     expected={item['name'] for item in record['instances']}
     if len(expected)!=len(record['instances']):raise CatalogError('Bricks: doppelte Objektnamen')
     defined=[];printed=Counter();active=None;starts=ends=0
     with Path(path).open() as stream:
-        for line in stream:
+        for number,line in enumerate(stream):
+            if number%1024==0:tick()
             if line.startswith('EXCLUDE_OBJECT_DEFINE NAME='):defined.append(line.split('NAME=')[1].split()[0])
             if line.startswith('EXCLUDE_OBJECT_START NAME='):
                 active=line.split('NAME=')[1].strip()
@@ -126,6 +127,7 @@ def build(http,basket,output,batch_builder,settings,tick=lambda:None):
     from r2_bricks_gcode import MAX_INSTANCES,file_sha256
     if not isinstance(basket,(list,tuple)) or not basket:
         raise CatalogError('Bricks: leere/ungueltige Teileliste')
+    if len(basket)>MAX_PLATES:raise CatalogError('Bricks: mehr Teilepositionen als Plattenbudget')
     rows=deepcopy(basket);settings=deepcopy(settings)
     for row in rows:
         if not isinstance(row,dict) or type(row.get('quantity')) is not int or row['quantity']<1:
@@ -178,7 +180,7 @@ def build(http,basket,output,batch_builder,settings,tick=lambda:None):
                 for record in data['plates']:
                     tick();src=child.parent/record['file']
                     if file_sha256(src)!=record['gcode_sha256']:raise CatalogError('Bricks: Chargen-Dateihash stimmt nicht')
-                    record['extrusion_check']=verify_plate(src,record)
+                    record['extrusion_check']=verify_plate(src,record,tick)
                     name='plate-%05d.gcode'%(len(plates)+1)
                     total_bytes+=src.stat().st_size
                     if total_bytes>MAX_OUTPUT_BYTES:raise CatalogError('Bricks: Ausgabe-Speicherbudget erreicht - keine Teilausgabe')
