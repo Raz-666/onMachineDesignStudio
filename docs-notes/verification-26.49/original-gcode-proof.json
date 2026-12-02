@@ -138,17 +138,17 @@
       "cavity_extrusion_mm": 0.0
     }
   },
-  "seconds": 1.557,
+  "seconds": 2.089,
   "files": [
     {
-      "file": "V0001_Bricks_C4_P001.gcode",
-      "bytes": 2438633,
-      "sha256": "0553aaa0878f5b59ae873876f329deeca74e37fc33ede60ba851c5f484f17e07"
+      "file": "V0007_Bricks_C4_P001.gcode",
+      "bytes": 2448237,
+      "sha256": "2d9c8dbb3ed553edf6d30a923d5d054d086a2e096fe0065c88433820899e2eab"
     },
     {
       "file": "manifest.json",
       "bytes": 6568,
-      "sha256": "a1131f5957df9d7482a5e3cdc45799728fdb035edb2ebb23d1304ce79e9ed53e"
+      "sha256": "ed08de8064851521af82ab5f84353d6e36b4fd723feabfd788169dab4c09d6b0"
     }
   ]
 }

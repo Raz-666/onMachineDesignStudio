@@ -101,6 +101,11 @@ class SectionTests(unittest.TestCase):
         floating=prism(box(0,0,4,4),0,1)+prism(box(10,0,14,4),1,2)
         with self.assertRaises(CatalogError):g.plan(floating,.2,.4)
 
+    def test_missing_horizontal_source_faces_never_get_invented_caps(self):
+        mesh=prism(box(0,0,8,8))
+        no_top=[t for t in mesh if not all(p[2]==1 for p in t)]
+        with self.assertRaisesRegex(CatalogError,'Quellflaeche'):g.plan(no_top,.2,.4)
+
     def test_budgets_and_cancel(self):
         mesh=prism(box(0,0,4,4))
         with patch.object(g,'MAX_WORK',1):
@@ -190,6 +195,43 @@ class GcodeTests(unittest.TestCase):
         bridges=[v for v in extrusion(text) if v['kind']=='BRIDGE'];self.assertTrue(bridges)
         self.assertTrue(all(v['feed']<=1200 for v in bridges));self.assertIn('M106 S255',text)
         with self.assertRaises(CatalogError):self.build(material='ABS')
+
+    def test_short_travels_across_holes_retract_and_hop_even_on_first_layer(self):
+        self.http=source(prism(box(0,0,12,12).difference(box(4,4,8,8))))
+        files=self.build();report=json.loads(Path(files[-1]).read_text())
+        pos=report['plates'][0]['instances'][0]['placement'];pad=g.BRIM_MM+.432
+        hole=box(pos['x']+pad+4.01,pos['y']+pad+4.01,pos['x']+pad+7.99,pos['y']+pad+7.99)
+        x=y=None;retracted=False;crossings=0
+        for line in Path(files[0]).read_text().splitlines():
+            if line=='G10':retracted=True
+            if line=='G11':retracted=False
+            if not re.match(r'G[01] ',line):continue
+            fields={k:float(v) for k,v in re.findall(r'\b([XY])(-?[0-9.]+)',line)}
+            nx,ny=fields.get('X',x),fields.get('Y',y)
+            if line.startswith('G0 ') and x is not None and nx is not None and 'X' in fields:
+                segment=LineString([(x,y),(nx,ny)])
+                if segment.intersection(hole).length>.05:
+                    crossings+=1;self.assertTrue(retracted)
+            x,y=nx,ny
+        self.assertGreater(crossings,0)
+
+    def test_nearly_equal_layer_grids_do_not_double_union_or_compress_height(self):
+        meshes=[prism(box(0,0,8,8),0,1),prism(box(0,0,8,8),0,.9999998)]
+        proof=dict(texture_mapping_present=False,fixed_face_palette={})
+        with patch.object(lego,'part_mesh',side_effect=[(m,proof) for m in meshes]):
+            files=self.build(basket()+basket())
+        report=json.loads(Path(files[-1]).read_text())
+        self.assertEqual(len(report['plates']),2)
+        for file in files[:-1]:
+            text=Path(file).read_text();self.assertEqual(text.count('\nLAYER_MARK\n'),5)
+            self.assertAlmostEqual(max(v['z'] for v in extrusion(text)),1,places=3)
+
+    def test_cancel_at_final_publication_boundary_leaves_no_visible_gcode(self):
+        def tick():
+            if list(self.root.glob('Bricks/.original-gcode-*/manifest.json')):raise InterruptedError()
+        with self.assertRaises(InterruptedError):self.build(tick=tick)
+        self.assertEqual(list(self.root.rglob('*.gcode')),[])
+        self.assertEqual(list(self.root.glob('Bricks/OriginalGcode-*')),[])
 
     def test_actual_motion_limits_and_first_layer_feed_metadata(self):
         files=self.build(max_velocity=12,max_accel=500)

@@ -134,7 +134,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
                 settings=parse_request(values.get('catalog_gcode_request'))
                 result=build(http,snap['parts'],directory,tick=tick,**settings)
                 plate_status='G-Code %d Platten'%(len(result)-1)
-                push('RESPOND MSG="Bricks: G-Code bereit. Pro Platte angegebene Farbe laden; Datei bewusst auswaehlen/starten. Kein automatischer Druck."')
+                push('RESPOND MSG="Bricks: G-Code bereit. Pro Platte angegebene Farbe laden. Datei bewusst auswaehlen/starten. Kein automatischer Druck."')
             elif action=='plates':
                 if domain!='bricks' or not values.get('catalog_plate_bed'):
                     raise CatalogError('Bricks plate export needs a frozen printer bed')

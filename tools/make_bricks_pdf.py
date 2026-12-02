@@ -502,7 +502,24 @@ def build_pdf(out_pdf):
             titel='Bricks-Quellkatalog, RC und historische native Generatoren',
         )
         st = doc.story
-        st += H1('26.40: aktiver Quellkatalog statt nativer Ersatzformen')
+        st += H1('26.49: Originalteile direkt als G-Code')
+        st += P('Bricks &gt; Originalkatalog &gt; Teileliste &gt; G-Code erzeugen 2x: '
+                'Die gewaehlten Original-IDs, Mengen und Farben ergeben echte Extrusionsbahnen '
+                'aus horizontalen LDraw-Quellschnitten. Kein Mapping auf native Ersatzformen, '
+                'kein externer Slicer. Material und Schichthoehe stehen in der Teileliste; '
+                'reale Bett-/Z-/Duesen-/Bewegungsgrenzen sind im bestaetigten Auftrag eingefroren.')
+        st += P('Jede Farb-ID bekommt separate G-Code-Platten, Farb-ID im Dateinamen und Manifest. '
+                'Vor jedem Plattenstart das angegebene Filament laden. Kontaktbrim etwa 1.5mm, '
+                'Erstlage maximal 20mm/s beziehungsweise halbe Normalgeschwindigkeit. '
+                'Globale FIFO mit 180MB RAM-Gate, STOP/SKIP und atomarer Gesamtveroeffentlichung. '
+                'Kein Auto-Select/Start. Datei bewusst auswaehlen und normalen Druckdialog nutzen.')
+        st += P('Nur begrenzt freigegebene Geometrie: keine automatischen Supports, keine '
+                'Dekor-/TEXMAP-Filamentseparation. Ungeeignete Quellen blockieren statt Ersatz. '
+                'Verankerte Bruecken bis 15mm aktuell nur mit PLA-Kuehlprofil. '
+                'Shapely 1.8 bis 2.x erforderlich, Debian/Pi: python3-shapely; '
+                'Setup prueft nur, installiert nichts automatisch. Einzelheiten: '
+                'docs-notes/BRICKS-GCODE-26.49.md. Keine physische Passungs- oder Komplettsatzabnahme.')
+        st += H1('Historie/optionale Modelle: Quellkatalog seit 26.40')
         st += P('Bricks > Katalog laedt Teile, Farben und Sets von Rebrickable in SQLite, paginiert ohne 25-Treffergrenze. '
                 'Botanicals ist ein separater Einstieg fuer alle tatsaechlichen Quell-Sets inklusive Theme-Untergruppen. '
                 'Teilepick addiert ID/Farbe/Anzahl zur persistenten internen Teileliste. Setpick zweimal uebernimmt Originalinventar. '

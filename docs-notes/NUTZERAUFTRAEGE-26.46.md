@@ -54,3 +54,14 @@ inklusive Original-/Ableitungsnachweisen, keine unbedruckten Ersatzteile bei
 Fehlern. Nicht mit Filamentseparation, vollständiger Originalmontage oder
 Botanicals-/Slicing-/Passungsabnahme verwechseln. Übrige U46-Status unverändert.
 Details: `BRICKS-TEXTUREN-26.48.md`.
+
+## Teilstand 26.49 – Nutzerkorrektur direkt umgesetzt, allgemeine Abnahme offen
+
+U46-01 weiterhin **teilweise**, aber erstmals aktive Originalteileliste direkt
+zu echtem G-Code: ID/Menge/Farbe, echte Quellschnitte und Innenloecher,
+Farbplatten, Kontaktbrim/Erstlage, eingefrorene Hardware/Druckwerte,
+Zweifach-LCD, globale FIFO/STOP und atomare Gesamtausgabe. Kein externes
+Slicing als Ergebnis, keine nativen Ersatzformen. Tatsächlicher gepinnter
+3001-Originalnachweis mit zwei Exemplaren und Hohlraumpruefung vorhanden.
+Supports, Dekor-Filamentseparation und allgemeine Botanicals-/Passungsabnahme
+bleiben offen; andere U46-Auftraege unveraendert. Details: `BRICKS-GCODE-26.49.md`.

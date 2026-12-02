@@ -135,6 +135,8 @@ def supported(paths,previous,height,first=False):
         for gap in lines(line.difference(substrate)):
             if gap.length<.02:continue
             coords=list(gap.coords)
+            if gap.length>math.dist(coords[0],coords[-1])+.02:
+                raise CatalogError('Bricks: gekruemmte freie Bahn braucht Supports')
             if any(substrate.distance(__point(p))>JOIN_MM*2 for p in (coords[0],coords[-1])):
                 raise CatalogError('Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt')
             if gap.length>MAX_BRIDGE_MM:raise CatalogError('Bricks: Bruecke ueber 15mm - Supports noch nicht erzeugt')
@@ -147,6 +149,30 @@ def __point(p):
     return Point(p)
 
 
+def validate_caps(mesh,tick):
+    """A slicer must not manufacture a cap where the source has no surface.
+
+    At every source vertex height, discontinuous section-area changes need
+    corresponding horizontal triangles. Tiny sloped changes are covered only
+    by the documented section tolerance, never by arbitrary 3-D repair.
+    """
+    Polygon,LineString,MultiPolygon,box,union=geometry_api()
+    events=sorted({round(p[2],8) for tri in mesh for p in tri})
+    if len(events)>2048:raise CatalogError('Bricks: Z-Ereignisbudget ueberschritten')
+    for i,z in enumerate(events):
+        tick()
+        step=min([.000001]+[(events[j+1]-events[j])/4 for j in (i-1,i) if 0<=j<len(events)-1])
+        before=section(mesh,z-step,tick);after=section(mesh,z+step,tick)
+        change=before.difference(after.buffer(JOIN_MM)).union(after.difference(before.buffer(JOIN_MM)))
+        caps=[]
+        for tri in mesh:
+            if all(abs(p[2]-z)<1e-7 for p in tri):
+                cap=Polygon([(p[0],p[1]) for p in tri])
+                if cap.area>1e-12:caps.append(cap)
+        if change.difference(union(caps).buffer(JOIN_MM)).area>1e-6:
+            raise CatalogError('Bricks: fehlende horizontale Quellflaeche - keine erfundene Deck-/Bodenschicht')
+
+
 def plan(mesh,layer_h,nozzle,tick=lambda:None):
     Polygon,LineString,MultiPolygon,box,union=geometry_api()
     if not mesh or any(len(t)!=3 for t in mesh) or len(mesh)>MAX_TRIANGLES:raise CatalogError('Bricks: Mesh-Budget ueberschritten')
@@ -155,9 +181,10 @@ def plan(mesh,layer_h,nozzle,tick=lambda:None):
         raise CatalogError('Bricks: ungueltige Quellkoordinaten')
     lo=[min(p[i] for p in points) for i in range(3)];hi=[max(p[i] for p in points) for i in range(3)]
     height=hi[2]-lo[2];count=int(math.ceil(height/layer_h-1e-7))
-    if not 1<=count<=MAX_LAYERS or len(mesh)*count>MAX_WORK:raise CatalogError('Bricks: Schicht-/Arbeitsbudget ueberschritten')
+    if not 1<=count<=MAX_LAYERS or len(mesh)*(count+2*len({round(p[2],8) for p in points}))>MAX_WORK:raise CatalogError('Bricks: Schicht-/Arbeitsbudget ueberschritten')
     h=height/count
     if h<.08:raise CatalogError('Bricks: Quellteil unter Mindestschichthoehe')
+    validate_caps(mesh,tick)
     width=nozzle*1.08;layers=[];previous=Polygon();moves=0
     for n in range(count):
         tick();shape=section(mesh,lo[2]+(n+.5)*h,tick)
@@ -184,7 +211,8 @@ def plan(mesh,layer_h,nozzle,tick=lambda:None):
         # Coverage sanity: no entire component/hole may disappear in offsets.
         if sum(len(p.interiors) for p in polygons(center))<sum(len(p.interiors) for p in polygons(shape)):
             raise CatalogError('Bricks: Loch/Detail geht beim Bahnversatz verloren')
-        layers.append(dict(z=(n+1)*h,walls=walls,fill=fill,bridge_mm=bridge))
+        layers.append(dict(z=(n+1)*h,walls=walls,fill=fill,bridge_mm=bridge,
+                           holes=[list(r.coords) for p in polygons(shape) for r in p.interiors]))
         previous=shape
     return dict(layers=layers,bounds=[lo,hi],height=height,layer_h=h,width=width,moves=moves)
 
@@ -226,7 +254,7 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
     for item in instances:
         for plate in plates:
             if str(rows[plate[0]['row']]['color'])!=str(rows[item['row']]['color']):continue
-            if abs(plans[plate[0]['row']]['layer_h']-plans[item['row']]['layer_h'])>1e-7:continue
+            if plans[plate[0]['row']]['layer_h']!=plans[item['row']]['layer_h']:continue
             try:pack_rectangles([size(i) for i in plate+[item]],bed)
             except ValueError:continue
             plate.append(item);break
@@ -253,9 +281,10 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
                     if pos['rotated']:x,y=hi[1]-lo[1]-y,x
                     return x+pos['x']+pad,y+pos['y']+pad
                 entries.append(dict(name='BRICK_%d'%(j+1),item=item,pos=pos,transform=transform,plan=p))
-            heights=sorted({round(l['z'],8) for e in entries for l in e['plan']['layers']})
+            common_h=entries[0]['plan']['layer_h']
+            heights=[(n+1)*common_h for n in range(max(len(e['plan']['layers']) for e in entries))]
             # One shared Z grid is required for mixed original part heights.
-            if any(abs(e['plan']['layer_h']-plans[plate[0]['row']]['layer_h'])>1e-6 for e in entries):
+            if any(e['plan']['layer_h']!=common_h for e in entries):
                 raise CatalogError('Bricks: gemischte Teilhoehen brauchen ein gemeinsames Schichtraster')
             path=target/('V01_Bricks_Plate%03d.gcode'%number);tmp=path.with_suffix('.r2tmp')
             with tmp.open('w') as fh:
@@ -276,6 +305,7 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
                         p=e['plan']
                         if n>=len(p['layers']):continue
                         layer=p['layers'][n];transform=e['transform'];a('EXCLUDE_OBJECT_START NAME='+e['name'])
+                        pen.hole_polys=[[transform(v) for v in ring] for ring in layer['holes']]
                         if n==0:
                             shape=section_source_footprint(layer,p['width'])
                             a(pp._apply_type_lines('BRIM'))
@@ -283,7 +313,7 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
                             for distance in (p['width']*(k+.5) for k in range(steps-1,-1,-1)):
                                 for polygon in polygons(shape.buffer(distance,join_style=1)):
                                     emit(pen,[transform(v) for v in polygon.exterior.coords],p['layer_h'],p['width'],1800,pp)
-                        for kind,paths in [('WALL-OUTER',layer['walls']),('BRIDGE' if layer['bridge_mm'] else 'INFILL-SOLID',layer['fill'])]:
+                        for kind,paths in [('BRIDGE' if layer['bridge_mm'] else 'WALL-OUTER',layer['walls']),('BRIDGE' if layer['bridge_mm'] else 'INFILL-SOLID',layer['fill'])]:
                             a(pp._apply_type_lines(kind))
                             if kind=='BRIDGE':a('M106 S255')
                             for vertices in paths:
@@ -319,7 +349,7 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
                 if not validate_job_output(str(path))['ok']:
                     raise CatalogError('Bricks: G-Code-Endpruefung fehlgeschlagen')
                 record['file']=path.name
-                record['gcode_sha256']=hashlib.sha256(path.read_bytes()).hexdigest()
+                record['gcode_sha256']=file_sha256(path)
                 files.append(path.name)
             atomic(target/'manifest.json',(json.dumps(manifest,indent=2)+'\n').encode())
             for path in target.iterdir():
@@ -328,7 +358,7 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
             target.rename(destination)
         return [str(destination/f) for f in files]+[str(destination/'manifest.json')]
     except BaseException:
-        shutil.rmtree(target);raise
+        shutil.rmtree(target,ignore_errors=True);raise
 
 
 def section_source_footprint(layer,width):
@@ -351,15 +381,25 @@ def cap_bridges(path):
     # Normalize first, then preserve an explicit 20mm/s bridge cap in BOTH bytes
     # and Pre-Print metadata. Unlike changing the shared governor, this cannot
     # alter legacy generators or their golden motion outputs.
-    bridge=False;out=[]
-    for line in Path(path).read_text().splitlines():
-        if line.startswith('APPLY_TYPE '):bridge='TYPE=BRIDGE' in line
-        if line.startswith(('_FILE_INFO ','PRINT_START ')):
-            line=re.sub(r'\bFS_BRIDGE=[0-9.]+','FS_BRIDGE=20',line)
-        if bridge and line.startswith('G1 ') and re.search(r'\bE[0-9]',line) and re.search(r'\b[XY]',line):
-            line=re.sub(r'\bF([0-9.]+)',lambda m:'F%d'%min(1200,float(m[1])),line)
-        out.append(line)
-    Path(path).write_text('\n'.join(out)+'\n')
+    bridge=False
+    tmp=Path(str(path)+'.bridge-tmp')
+    with Path(path).open() as source,tmp.open('w') as target:
+        for raw in source:
+            line=raw.rstrip('\n')
+            if line.startswith('APPLY_TYPE '):bridge='TYPE=BRIDGE' in line
+            if line.startswith(('_FILE_INFO ','PRINT_START ')):
+                line=re.sub(r'\bFS_BRIDGE=[0-9.]+','FS_BRIDGE=20',line)
+            if bridge and line.startswith('G1 ') and re.search(r'\bE[0-9]',line) and re.search(r'\b[XY]',line):
+                line=re.sub(r'\bF([0-9.]+)',lambda m:'F%d'%min(1200,float(m[1])),line)
+            target.write(line+'\n')
+    tmp.replace(path)
+
+
+def file_sha256(path):
+    digest=hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        for chunk in iter(lambda:stream.read(131072),b''):digest.update(chunk)
+    return digest.hexdigest()
 
 
 def parse_request(raw):

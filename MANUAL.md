@@ -30,7 +30,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.48`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.49`. Current-release notes supersede historical filename/UI
 
 > **Original-Bricks G-Code (26.49):** Teileliste → G-Code erzeugen 2x.
 > Direkte Quell-Extrusion, separate Farbplatten, kein Auto-Start.

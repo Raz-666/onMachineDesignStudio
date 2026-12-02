@@ -3,7 +3,7 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-26.48 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-26.49 (R285). Auto-checked against reality by
 
 > **Original-Bricks G-Code (26.49):** Teileliste → G-Code erzeugen 2x.
 > Direkte Quell-Extrusion, separate Farbplatten, kein Auto-Start.

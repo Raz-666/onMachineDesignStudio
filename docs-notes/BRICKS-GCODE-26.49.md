@@ -13,7 +13,9 @@ kein Mapping von Originalnummern auf generische B2x4-/Figurenformen.
 - Horizontale Dreiecksschnitte ergeben Materialflächen mit echten Innenlöchern.
   Daraus entstehen versetzte Außen-/Innenkonturen und solide Kernfüllung,
   nicht die konvexe Hülle oder ein Quader um das Teil. Keine 3D-Reparatur,
-  keine Skalierung, kein stilles Lochfüllen. Die Schnittpunkt-Toleranz beträgt
+  keine Skalierung, kein stilles Lochfüllen. Sprunghafte Flächenänderungen an
+  Quell-Z-Ereignissen brauchen belegte horizontale Quellflächen; fehlende
+  Boden-/Deckflächen werden nicht erfunden. Die Schnittpunkt-Toleranz beträgt
   **0,0001 mm**; das ist keine Behauptung einer geschlossenen 3D-Mesh-Reparatur.
 - Bei Bedarf mehrere Platten; jede Instanz hat ein eigenes EXCLUDE_OBJECT.
   **Je gewünschter Quell-Farb-ID separate G-Code-Platten.** Die Farbe steht im

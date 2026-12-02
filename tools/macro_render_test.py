@@ -17108,6 +17108,8 @@ for old,new in _moves46:
     _ADDED135 += [new+p[len(old):] for p in moved]
 _ADDED135 += ['__main __preprint __mods '+p for p in ('__blocks __chain','__blocks __output','__mold __chain','__mold __blank __chain','__cake __chain','__plot __chain')]
 _ADDED135 += ['__main __gen __bricks __online __jobs __plates']
+# .49: direct original G-code and explicit layer/material LCD settings.
+_ADDED135 += ['__main __gen __bricks __online __jobs __'+p for p in ('gcode','layer','material')]
 _ADDED135 += ['__main __gen __frame __jobs']+['__main __gen __frame __jobs __'+p for p in ('status','add','remove','clear','build')]+['__main __gen __frame __jobs __row'+str(i) for i in range(8)]
 _REMOVED135=sorted(set(_REMOVED135))
 _ADDED135 = sorted(set(_ADDED135))
