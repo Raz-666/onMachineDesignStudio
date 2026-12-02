@@ -1,3 +1,13 @@
+## 26.48: Planare Bricks-Originaldekoration (Teilstand)
+
+Der gleiche 3MF-Platten-/FIFO-Pfad erhält jetzt unterstützte PLANAR-PNG-TEXMAP-
+Dekorationen einschließlich BFC-/Unterteil-UV, Alpha über belegtem Grund-RGB,
+ICC nach sRGB und separaten Quell-/Ableitungshashes. Keine Filamentseparation,
+kein Repair/Slicing/Auto-Start. Andere Projektionen, Glossmaps, unbekannter
+Alpha-Untergrund und unsichere/übergroße Quellen blockieren weiterhin.
+Bedienung/Grenzen: `docs-notes/BRICKS-TEXTUREN-26.48.md` (von docs-notes aus
+`BRICKS-TEXTUREN-26.48.md`). U46-01 und der übrige Backlog bleiben teilweise/offen.
+
 ## 26.47: Bricks-3MF und Oberflächendiagnose (Teilstand)
 
 Originalmengen jetzt zusätzlich als farbgetrennte 3MF-Platten mit einzelnen

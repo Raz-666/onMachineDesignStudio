@@ -1,0 +1,9 @@
+{
+  "base": "c548d622081e7d476211b29cba09a0006496ecfc",
+  "cases": [
+    "unknown",
+    "rgb",
+    "fixed"
+  ],
+  "all_3mf_bytes_identical": true
+}

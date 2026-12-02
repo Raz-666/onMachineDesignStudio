@@ -1,0 +1,16 @@
+test_actual_doctor_tick_notification_has_separate_lcd_command (__main__.OriginalAndSourceTests.test_actual_doctor_tick_notification_has_separate_lcd_command) ... [doctor] pack: pack.gcode (1048576 bytes, 3 sections)
+ok
+test_actual_range_prescan_messages_split_and_keep_clamp_and_refusal (__main__.OriginalAndSourceTests.test_actual_range_prescan_messages_split_and_keep_clamp_and_refusal) ... ok
+test_all_75_reference_variants_keep_draft_parts_but_refuse_replica_claim (__main__.OriginalAndSourceTests.test_all_75_reference_variants_keep_draft_parts_but_refuse_replica_claim) ... ok
+test_joint_part_accounting_has_socket_and_no_phantom_straight_joint (__main__.OriginalAndSourceTests.test_joint_part_accounting_has_socket_and_no_phantom_straight_joint) ... ok
+test_old_literal_newline_mutation_is_detected (__main__.OriginalAndSourceTests.test_old_literal_newline_mutation_is_detected) ... ok
+test_primary_record_spans_match_original_and_cover_every_nonseparator_line (__main__.OriginalAndSourceTests.test_primary_record_spans_match_original_and_cover_every_nonseparator_line) ... ok
+test_quantity_is_strict (__main__.OriginalAndSourceTests.test_quantity_is_strict) ... ok
+test_queue_cancel_notifications_are_two_real_commands (__main__.OriginalAndSourceTests.test_queue_cancel_notifications_are_two_real_commands) ... ok
+test_regular_export_never_uses_native_substitutes_or_deletes_old_models (__main__.OriginalAndSourceTests.test_regular_export_never_uses_native_substitutes_or_deletes_old_models) ... ok
+test_source_index_has_complete_legacy_and_primary_units_without_done_claims (__main__.OriginalAndSourceTests.test_source_index_has_complete_legacy_and_primary_units_without_done_claims) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 10.006s
+
+OK

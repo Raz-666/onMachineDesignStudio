@@ -30,7 +30,7 @@ def build_plates(http, basket, output, bed, tick=lambda:None):
         if isinstance(row['quantity'],bool) or int(row['quantity'])!=row['quantity'] or int(row['quantity'])<1:
             raise CatalogError('Invalid part quantity')
         mesh,provenance=part_mesh(http,row['data'],tick)
-        if provenance.get('texture_mapping_present'):
+        if provenance.get('texture_mapping_present') and not provenance.get('texture_mapping_supported'):
             raise CatalogError('Textured LDraw part needs a texture-aware exporter - no decoration discarded')
         if not mesh or len(mesh)>MAX_PLATE_TRIANGLES:raise CatalogError('Invalid or oversized part mesh')
         total_triangles+=len(mesh)*int(row['quantity']);source_triangles+=len(mesh)
@@ -45,6 +45,8 @@ def build_plates(http, basket, output, bed, tick=lambda:None):
         meshes.append(mesh)
         for copy in range(int(row['quantity'])):
             instances.append(dict(row=index,copy=copy+1,width=hi[0]-lo[0]+4,height=hi[1]-lo[1]+4))
+    from r2_ldraw_texture import prepare
+    texture_assets=prepare(http,rows,tick)
     # Pack as many whole instances as fit per plate; never drop a quantity.
     plates=[]
     for instance in sorted(instances,key=lambda i:(-i['width']*i['height'],i['row'],i['copy'])):
@@ -64,6 +66,8 @@ def build_plates(http, basket, output, bed, tick=lambda:None):
                       model_only=True,print_ready=False,assembly_verified=False,
                       adhesion_reservation_mm=2,gap_mm=2,plates=[],instances=len(instances),
                       separate_target_colors=True,mesh_repairs_applied=False,
+                      texture_appearance_retained=bool(texture_assets),
+                      texture_is_physical_material_assignment=False,
                       color_namespace='Rebrickable IDs (not LDraw color codes)',
                       print_strategy_verified=False,
                       warning='Original surfaces at source scale; orient/check watertightness/support/slice separately. Not an assembled set.')
@@ -84,7 +88,7 @@ def build_plates(http, basket, output, bed, tick=lambda:None):
                 entries.append(dict(part=row['id'],color=row['color'],copy=instance['copy'],placement=pos))
             path=target/('Plate-%03d.obj'%number);write_obj(path,triangles);files.append(str(path))
             model=target/('Plate-%03d.3mf'%number)
-            package=write_plate(model,rows,meshes,plate,placed,tick);files.append(str(model))
+            package=write_plate(model,rows,meshes,plate,placed,tick,texture_assets);files.append(str(model))
             manifest['plates'].append(dict(file=path.name,model_3mf=package,
                 target_color=str(rows[plate[0]['row']]['color']),instances=entries,triangles=len(triangles)))
         warnings=sum(not r['surface_audit']['single_positive_shell_candidate'] for r in rows)
@@ -96,6 +100,8 @@ def build_plates(http, basket, output, bed, tick=lambda:None):
               'OBJ is a flattened geometry fallback only; it does not retain per-instance or per-face colors.',
               'Each plate groups one requested Rebrickable color. Fixed LDraw face colors can still require multiple materials.',
               'Unknown RGB is unassigned, never guessed. RGB is a preview color, not a filament identity.',
+              'PLANAR PNG decoration is 3MF appearance, NOT filament/tool assignment or a multicolor print plan.',
+              'Your importer must support the 3MF Materials extension. Check decoration orientation and colors visually.',
               'Inspect/repair in a separate copy if needed, choose part-specific orientation/supports, then slice with the printer profile.',
               'Reserve 1-2mm contacting brim and slow first layer; manifest clearance alone is NOT an extruded brim.',
               'Surface diagnostic rows needing review: %d / %d. Self-intersections and vertex manifoldness are NOT checked.'%(warnings,len(rows)),

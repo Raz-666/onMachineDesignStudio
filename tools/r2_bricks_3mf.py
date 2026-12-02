@@ -11,6 +11,8 @@ import zipfile
 import xml.etree.ElementTree as ET
 
 CORE = 'http://schemas.microsoft.com/3dmanufacturing/core/2015/02'
+MATERIALS = 'http://schemas.microsoft.com/3dmanufacturing/material/2015/02'
+ET.register_namespace('m',MATERIALS)
 CONTENT = 'http://schemas.openxmlformats.org/package/2006/content-types'
 REL = 'http://schemas.openxmlformats.org/package/2006/relationships'
 ET.register_namespace('', CORE)
@@ -40,7 +42,7 @@ def instance_transform(bounds, placement):
     return [1,0,0, 0,1,0, 0,0,1, tx-lo[0], ty-lo[1], -lo[2]]
 
 
-def write_plate(path, rows, meshes, instances, placements, tick=lambda: None):
+def write_plate(path, rows, meshes, instances, placements, tick=lambda: None, texture_assets=None):
     """Write one self-contained OPC package; caller owns staging/cleanup."""
     if len(instances) != len(placements) or not instances:
         raise ValueError('3MF instance/placement mismatch')
@@ -49,7 +51,7 @@ def write_plate(path, rows, meshes, instances, placements, tick=lambda: None):
     _element(model, 'metadata', {'name':'Description'},
              'No slicing, support, assembly or print-readiness claim. See sibling manifest.json for original IDs, colors, source licenses and diagnostics.')
     resources = _element(model, 'resources')
-    object_ids = {}
+    object_ids = {};texture_assets=texture_assets or {};images={};texture_ids={}
     # IDs share one resource namespace. Reserve 1000+ for material resources.
     material_id = 1000
     for row_index in sorted({i['row'] for i in instances}):
@@ -84,6 +86,29 @@ def write_plate(path, rows, meshes, instances, placements, tick=lambda: None):
                 if not re.fullmatch(r'#[0-9A-Fa-f]{8}',color):raise ValueError('Invalid source palette RGBA')
                 indices[code]=len(indices)
                 _element(bases,'base',{'name':('RB '+str(row['color'])) if code=='16' else 'LDraw '+code,'displaycolor':color})
+        base_material_id=material_id
+        texture_properties={};groups={}
+        expected={f['triangle'] for f in geometry.get('texture_faces',[])}
+        if expected!=set(texture_assets.get(row_index,{})):
+            raise ValueError('Source texture faces lack complete appearance assets')
+        for triangle,decoration in sorted(texture_assets.get(row_index,{}).items()):
+            tick()
+            if not 0<=triangle<len(meshes[row_index]):raise ValueError('Invalid texture triangle index')
+            asset=decoration['asset'];key=asset['key'];coords=decoration['uv']
+            if len(coords)!=3 or any(len(p)!=2 or any(not math.isfinite(v) or not 0<=v<=1 for v in p) for p in coords):
+                raise ValueError('Invalid texture UV')
+            if key not in images:
+                if key!=hashlib.sha256(asset['png']).hexdigest():raise ValueError('Texture hash mismatch')
+                images[key]=asset['png'];material_id+=1;texture_ids[key]=material_id
+                ET.SubElement(resources,'{%s}texture2d'%MATERIALS,dict(id=str(material_id),
+                    path='/3D/Textures/'+key+'.png',contenttype='image/png',tilestyleu='clamp',tilestylev='clamp',filter='linear'))
+            if key not in groups:
+                material_id+=1
+                group=ET.SubElement(resources,'{%s}texture2dgroup'%MATERIALS,dict(id=str(material_id),texid=str(texture_ids[key])))
+                groups[key]=(material_id,group)
+            gid,group=groups[key];start=len(group)
+            for u,v in coords:ET.SubElement(group,'{%s}tex2coord'%MATERIALS,dict(u=_number(u),v=_number(v)))
+            texture_properties[triangle]=dict(pid=str(gid),p1=str(start),p2=str(start+1),p3=str(start+2))
         # Material resources must precede objects that reference their IDs.
         resources.remove(obj);resources.append(obj)
         material_indices=indices
@@ -107,7 +132,8 @@ def write_plate(path, rows, meshes, instances, placements, tick=lambda: None):
             if code!='16' and code not in material_indices:
                 raise ValueError('Fixed face color has no verified source palette')
             if code in material_indices:
-                attrs.update(pid=str(material_id),p1=str(material_indices[code]),p2=str(material_indices[code]),p3=str(material_indices[code]))
+                attrs.update(pid=str(base_material_id),p1=str(material_indices[code]),p2=str(material_indices[code]),p3=str(material_indices[code]))
+            if n in texture_properties:attrs.update(texture_properties[n])
             _element(faces, 'triangle', attrs)
     build = _element(model, 'build')
     for instance, placement in zip(instances, placements):
@@ -122,12 +148,21 @@ def write_plate(path, rows, meshes, instances, placements, tick=lambda: None):
     ET.SubElement(rels, '{%s}Relationship'%REL, {'Target':'/3D/3dmodel.model','Id':'rel0',
         'Type':'http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel'})
     members = {'[Content_Types].xml':types, '_rels/.rels':rels, '3D/3dmodel.model':model}
+    if images:
+        model.set('requiredextensions','m')
+        ET.SubElement(types,'{%s}Default'%CONTENT,dict(Extension='png',ContentType='image/png'))
+        image_rels=ET.Element('{%s}Relationships'%REL)
+        for n,key in enumerate(images):
+            ET.SubElement(image_rels,'{%s}Relationship'%REL,dict(Target='/3D/Textures/'+key+'.png',
+                Id='texture%d'%n,Type='http://schemas.microsoft.com/3dmanufacturing/2013/01/3dtexture'))
+            members['3D/Textures/'+key+'.png']=images[key]
+        members['3D/_rels/3dmodel.model.rels']=image_rels
     with zipfile.ZipFile(path, 'x', zipfile.ZIP_DEFLATED) as archive:
         for name, tree in members.items():
             tick()
             info = zipfile.ZipInfo(name, (1980,1,1,0,0,0))
             info.compress_type = zipfile.ZIP_DEFLATED
-            archive.writestr(info, ET.tostring(tree, encoding='utf-8', xml_declaration=True))
+            archive.writestr(info, tree if isinstance(tree,bytes) else ET.tostring(tree, encoding='utf-8', xml_declaration=True))
     return dict(file=Path(path).name, sha256=hashlib.sha256(Path(path).read_bytes()).hexdigest(),
-                mesh_objects=len(object_ids), build_instances=len(instances), unit='millimeter',
+                mesh_objects=len(object_ids), build_instances=len(instances), embedded_texture_images=len(images), unit='millimeter',
                 color_policy='Separate RB target-color plates; source fixed face colors retained. Unknown target RGB stays unassigned; no inferred RB/LDraw mapping.')
