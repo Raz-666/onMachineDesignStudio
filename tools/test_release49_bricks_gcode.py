@@ -170,7 +170,7 @@ class GcodeTests(unittest.TestCase):
         old=self.build();oldbytes={f:Path(f).read_bytes() for f in old}
         def tick():
             stages=list(self.root.glob('Bricks/.original-gcode-*'))
-            if any(list(p.glob('*.r2tmp')) for p in stages):raise InterruptedError('STOP')
+            if any(list(p.rglob('*.r2tmp')) for p in stages):raise InterruptedError('STOP')
         with self.assertRaises(InterruptedError):self.build(basket(2),tick=tick)
         self.assertEqual({f:Path(f).read_bytes() for f in old},oldbytes)
         self.assertEqual(list(self.root.glob('Bricks/.original-gcode-*')),[])
@@ -186,7 +186,11 @@ class GcodeTests(unittest.TestCase):
             with patch.object(lego,'part_mesh',return_value=(prism(self.ring),proof)):
                 with self.assertRaises(CatalogError):self.build()
         missing=basket()+[dict(id='missing',quantity=1,color=4,data={'part_num':'missing'})]
-        with self.assertRaises(KeyError):self.build(missing)
+        from r2_bricks_job import BricksJobError
+        with self.assertRaises(BricksJobError) as failed:self.build(missing)
+        report=json.loads(Path(failed.exception.report).read_text())
+        self.assertEqual(report['blocked_rows'],1)
+        self.assertEqual(report['failures'][0]['part'],'missing')
         self.assertEqual(list(self.root.rglob('*.gcode')),[])
 
     def test_actual_bridge_fan_and_speed_cap_nonpla_blocks(self):
