@@ -1,0 +1,17 @@
+{
+  "file": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.47.zip",
+  "bytes": 62303409,
+  "sha256": "14e4d2b2260369fff7455c771aa214028bb012867d97134900fd7eb9ea7b73e5",
+  "entries": 921,
+  "crc_ok": true,
+  "compared_files": 921,
+  "old_zips_unchanged": 46,
+  "audio_wavs_unchanged": 11,
+  "no_foreign_meshes": true,
+  "all_archive_entries_equal_worktree_at_packaging": true,
+  "raw_log_whitespace_normalized_after_packaging": [
+    "review-final.txt"
+  ],
+  "final_product_bytes_equal_worktree": true,
+  "final_product_entries_checked": 888
+}

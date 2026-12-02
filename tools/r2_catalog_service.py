@@ -71,7 +71,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
     domain=str(values.get('catalog_domain','bricks'))
     action=str(values.get('catalog_action','page')).lower()
     kind=str(values.get('catalog_kind','parts'))
-    successful=False
+    successful=False;plate_status=None
     try:
         if domain not in ('bricks','rc') or kind not in ('parts','sets','botanicals','colors','basket'):
             raise CatalogError('Invalid catalogue domain/view')
@@ -113,8 +113,10 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
                     raise CatalogError('Choose a part view, not a set or color')
                 if domain=='bricks':
                     color=int(values.get('catalog_color',0))
-                    store.item('bricks','colors',str(color))
-                    payload=dict(selected['data'],part_num=selected['id'],color_id=color)
+                    color_source=store.item('bricks','colors',str(color))
+                    payload=dict(selected['data'],part_num=selected['id'],color_id=color,
+                                 color_name=color_source.get('name'),color_rgb=color_source.get('rgb'),
+                                 color_is_trans=bool(color_source.get('is_trans',False)))
                 else:
                     color=0;payload=selected['data']
                     if not payload.get('printable_format'):
@@ -131,9 +133,13 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
                     raise CatalogError('Bricks plate export needs a frozen printer bed')
                 from r2_catalog_plates import build_plates
                 result=build_plates(http,snap['parts'],directory,values['catalog_plate_bed'],tick)
+                report=json.loads(Path(result[-1]).read_text())
+                count=len(report['plates']);warnings=report['topology_summary']['rows_needing_surface_review']
+                plate_status='3MF %dP Warn%d'%(count,warnings)
+                push('RESPOND MSG="Bricks: %d 3MF plate(s), %d surface-review row(s). Read README and manifest. No print selected."'%(count,warnings))
             else:
                 result=export_models(store,http,domain,snap['parts'],directory,tick)
-            push('RESPOND MSG="Catalogue OBJ models and BOM ready - orient, support and slice separately. No print selected."\nM117 OBJ + BOM ready')
+            push('RESPOND MSG="Catalogue models and BOM ready - orient, support and slice separately. No print selected."\nM117 Modelle + BOM bereit')
         elif action=='list':
             kind='basket'
             entries=store.basket(domain)
@@ -156,7 +162,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
         raise CatalogError('Catalogue source data invalid - no model published') from None
     finally:
         try:
-            label=('OBJ+BOM bereit' if action in ('export','plates') else 'Katalog/Liste bereit') if successful else 'Abbruch oder Fehler'
+            label=((plate_status if action=='plates' else 'OBJ+BOM bereit') if action in ('export','plates') else 'Katalog/Liste bereit') if successful else 'Abbruch oder Fehler'
             push("SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=status VALUE='\"%s\"'" % label)
             if not values.get('catalog_automatic'):
                 push('SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending VALUE=False')

@@ -1,0 +1,224 @@
+{
+  "schema": "r2-original-brick-proof/1",
+  "source": {
+    "ldraw": "3001.dat",
+    "mirror_repository": "gkjohnson/ldraw-parts-library",
+    "mirror_commit": "1f24cac1821b9a86a5a84cd3a40291aad24679b3",
+    "bfc_orientation_applied": true,
+    "bfc_reversed_triangles": 454,
+    "double_sided_source_triangles": 0,
+    "original_scale_mm_per_ldu": 0.4,
+    "source_access": "pinned public GitHub mirror, not a live official-library/Rebrickable acceptance",
+    "dependencies": {
+      "parts/3001.dat": {
+        "sha256": "6d535ceb5c6d1ea0000703c71c018839ddf874ef5b8c4035c16fd637ed56d5fe",
+        "url": "https://library.ldraw.org/library/official/parts/3001.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/parts/3001.dat"
+      },
+      "parts/s/3001s01.dat": {
+        "sha256": "ef4978adbb5d32d6ea4128d415cdb0b7e18a98f804a6a05526d6ba094a6b2b1a",
+        "url": "https://library.ldraw.org/library/official/parts/s/3001s01.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/parts/s/3001s01.dat"
+      },
+      "p/stud4.dat": {
+        "sha256": "f9c260e0c5d10a50156025aaaf196dd9ca59a1f4df3b974fe80a050876984793",
+        "url": "https://library.ldraw.org/library/official/p/stud4.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/stud4.dat"
+      },
+      "p/4-4edge.dat": {
+        "sha256": "4a18d6a625c45bac4434b8ce24398716f7a014517b72253395bbeb0db893030b",
+        "url": "https://library.ldraw.org/library/official/p/4-4edge.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4edge.dat"
+      },
+      "p/4-4cyli.dat": {
+        "sha256": "6d5c1ce5a53103c124d5ff00564da37c9ca1ff30803c564533c67728db86658e",
+        "url": "https://library.ldraw.org/library/official/p/4-4cyli.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4cyli.dat"
+      },
+      "p/4-4ring3.dat": {
+        "sha256": "f29e976bb5ed7a26b057010ac8a41605138bfe9a0bafd76a30231d3da691bb44",
+        "url": "https://library.ldraw.org/library/official/p/4-4ring3.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4ring3.dat"
+      },
+      "p/box5.dat": {
+        "sha256": "cbdbde0656b6037f595a7bfe3ae00cda51ab115e4b0db21baa8d349e78ab2a7d",
+        "url": "https://library.ldraw.org/library/official/p/box5.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/box5.dat"
+      },
+      "p/box3u2p.dat": {
+        "sha256": "26a08787610a82dbae6c4c2cbd1f9e6704b0b8c5888bf521d1603abd356ff962",
+        "url": "https://library.ldraw.org/library/official/p/box3u2p.dat",
+        "notices": [
+          "Author: Niels Karsdorp [nielsk]",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/box3u2p.dat"
+      },
+      "p/stud.dat": {
+        "sha256": "a0c11d6fa9848ef9160a33848708e2136f4c6b07b6873e1ca8873b95d673e755",
+        "url": "https://library.ldraw.org/library/official/p/stud.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/stud.dat"
+      },
+      "p/4-4disc.dat": {
+        "sha256": "f309e628f06a3a422234c393cd69db8fcd376f84d36ef46da5710f352efa8f68",
+        "url": "https://library.ldraw.org/library/official/p/4-4disc.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ],
+        "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4disc.dat"
+      }
+    }
+  },
+  "source_files": [
+    {
+      "path": "parts/3001.dat",
+      "url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/parts/3001.dat",
+      "git_blob": "378f80c6812b38cb4bc480460fc3f35b58809286",
+      "sha256": "6d535ceb5c6d1ea0000703c71c018839ddf874ef5b8c4035c16fd637ed56d5fe"
+    },
+    {
+      "path": "parts/s/3001s01.dat",
+      "url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/parts/s/3001s01.dat",
+      "git_blob": "bbe08ea4b4fdb7364ee733e4b51db2ec9b592f31",
+      "sha256": "ef4978adbb5d32d6ea4128d415cdb0b7e18a98f804a6a05526d6ba094a6b2b1a"
+    },
+    {
+      "path": "p/stud4.dat",
+      "url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/stud4.dat",
+      "git_blob": "672edec85f3b178f9c77a9260d47714be60ebb29",
+      "sha256": "f9c260e0c5d10a50156025aaaf196dd9ca59a1f4df3b974fe80a050876984793"
+    },
+    {
+      "path": "p/4-4edge.dat",
+      "url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4edge.dat",
+      "git_blob": "cfbdf8525fbd940821b82704bb922f7cc603afdd",
+      "sha256": "4a18d6a625c45bac4434b8ce24398716f7a014517b72253395bbeb0db893030b"
+    },
+    {
+      "path": "p/4-4cyli.dat",
+      "url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4cyli.dat",
+      "git_blob": "06d8d1967597641f0e2bcee0b7539cdfcb31652f",
+      "sha256": "6d5c1ce5a53103c124d5ff00564da37c9ca1ff30803c564533c67728db86658e"
+    },
+    {
+      "path": "p/4-4ring3.dat",
+      "url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4ring3.dat",
+      "git_blob": "67f4bb8619190460648c7893a8b95b6fb41c1cd4",
+      "sha256": "f29e976bb5ed7a26b057010ac8a41605138bfe9a0bafd76a30231d3da691bb44"
+    },
+    {
+      "path": "p/box5.dat",
+      "url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/box5.dat",
+      "git_blob": "56fd06258404e64609a5a6138acc69f7f25a4722",
+      "sha256": "cbdbde0656b6037f595a7bfe3ae00cda51ab115e4b0db21baa8d349e78ab2a7d"
+    },
+    {
+      "path": "p/box3u2p.dat",
+      "url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/box3u2p.dat",
+      "git_blob": "7795a3a67edbae66f68de4d08aaeb4b08003f923",
+      "sha256": "26a08787610a82dbae6c4c2cbd1f9e6704b0b8c5888bf521d1603abd356ff962"
+    },
+    {
+      "path": "p/stud.dat",
+      "url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/stud.dat",
+      "git_blob": "0361bd971e5dbe7231b748093fe873a5d658ce81",
+      "sha256": "a0c11d6fa9848ef9160a33848708e2136f4c6b07b6873e1ca8873b95d673e755"
+    },
+    {
+      "path": "p/4-4disc.dat",
+      "url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4disc.dat",
+      "git_blob": "4b1783cb5c6b759b6ceb6627bbedad23ed6d6249",
+      "sha256": "f309e628f06a3a422234c393cd69db8fcd376f84d36ef46da5710f352efa8f68"
+    }
+  ],
+  "audit": {
+    "schema": "r2-source-surface-audit/1",
+    "triangles": 700,
+    "vertices": 484,
+    "bounds_mm": [
+      [
+        -16.0,
+        -8.0,
+        -9.600000000000001
+      ],
+      [
+        16.0,
+        8.0,
+        1.6
+      ]
+    ],
+    "exact_weld_only": true,
+    "boundary_edges": 272,
+    "nonmanifold_edges": 0,
+    "inconsistent_edges": 0,
+    "degenerate_triangles": 0,
+    "duplicate_triangles": 0,
+    "connected_components": 12,
+    "signed_volume_mm3": 2596.21636718592,
+    "edge_closed_consistently_oriented": false,
+    "single_positive_shell_candidate": false,
+    "self_intersections_checked": false,
+    "vertex_manifold_checked": false,
+    "support_strategy_verified": false,
+    "print_ready": false,
+    "warning": "Topology diagnostics only; no repair, scale change, slicing or original assembly validation."
+  },
+  "package": {
+    "file": "Original-3001-2copies.3mf",
+    "sha256": "451e24c4e255333fb194d5166007bbf142d1c458a883bc23a140dfb9ca9a7d0c",
+    "mesh_objects": 1,
+    "build_instances": 2,
+    "unit": "millimeter",
+    "color_policy": "Separate RB target-color plates; source fixed face colors retained. Unknown target RGB stays unassigned; no inferred RB/LDraw mapping."
+  },
+  "lib3mf": {
+    "version": [
+      2,
+      5,
+      0
+    ],
+    "warnings": [],
+    "mesh_objects": 1,
+    "build_items": 2
+  },
+  "fixed_ldraw_colors": [
+    "16"
+  ],
+  "print_ready": false,
+  "assembly_verified": false,
+  "complete_set_verified": false,
+  "note": "Foreign source/3MF are not bundled. Source positions unchanged except exact unit/axis conversion; source BFC orientation applied, no geometry repair."
+}

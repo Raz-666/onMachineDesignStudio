@@ -38,3 +38,11 @@ getrennt. Kein Test-Go für reale Drucker-Konfiguration oder Bewegungen erteilt.
   Split-Kits bleiben bewusst auf dem separaten bisherigen Generatorpfad.
 
 Bedienung/Grenzen: `TOOLS-UND-PLATTEN-26.46.md`.
+
+## Teilstand 26.47
+
+U46-01 weiterhin **teilweise**: zusätzlich farbgetrennte Originalmengen-3MF,
+einzelne Build-Instanzen, feste Flächenfarben/BFC und ehrliche Topologiebefunde.
+Originalquelle 3001 unabhängig mit lib3mf gelesen, aber nicht geschlossen;
+keine vollständige Originalmontage-/Botanicals-/Slicing-/Passungsabnahme.
+Andere U46-Status unverändert. Details: `BRICKS-3MF-26.47.md`.

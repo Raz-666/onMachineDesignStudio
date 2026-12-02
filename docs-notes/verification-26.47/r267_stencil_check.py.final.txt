@@ -1,0 +1,42 @@
+--- A) generation ------------------------------------------------
+  ok   A1: steps=3 -> exactly 3 files, kind stencil-set
+  ok   A2: steps=2 -> 2 files
+  ok   A3: steps=4 on a 4-tone image -> 4 files
+  ok   A3b: steps=4 on a 3-TONE image honestly reduces to 3 healthy plates (no hairline stencils) + notes it
+  ok   A4: steps=9 clamps to 4 (4-tone image keeps all four)
+  ok   A5: steps=1 emits one motif stencil
+  ok   A6: negative adds ONE extra plate (3+1)
+--- B) tone bands ------------------------------------------------
+  ok   B: 3-band set: every band carries cells
+  ok   B: 2-band set: every band carries cells
+  ok   B: 4-band set: every band carries cells
+--- C) masks -----------------------------------------------------
+  ok   C1 3-band: frame ring closed in every plate
+  ok   C3 3-band: bridge law - flood from frame reaches every plate cell (no floating islands)
+  ok   C5 3-band: cutout share 2..65%, plate > 30%
+  ok   C2 3-band: registration holes identical in every plate (~297 cells expected)
+  ok   C1 2-band: frame ring closed in every plate
+  ok   C3 2-band: bridge law - flood from frame reaches every plate cell (no floating islands)
+  ok   C5 2-band: cutout share 2..65%, plate > 30%
+  ok   C2 2-band: registration holes identical in every plate (~297 cells expected)
+  ok   C1 4-band: frame ring closed in every plate
+  ok   C3 4-band: bridge law - flood from frame reaches every plate cell (no floating islands)
+  ok   C5 4-band: cutout share 2..65%, plate > 30%
+  ok   C2 4-band: registration holes identical in every plate (~297 cells expected)
+  ok   C1 negative: frame ring closed in every plate
+  ok   C3 negative: bridge law - flood from frame reaches every plate cell (no floating islands)
+  ok   C5 negative: cutout share 2..65%, plate > 30%
+  ok   C2 negative: registration holes identical in every plate (~297 cells expected)
+  ok   C4a: partition - a window cell is cut out in AT MOST ONE band stencil, bridge cells (cut in none) stay under 8%
+  ok   C4b: negative cutout == band 0 cutout up to bridges (motif stands, background sprays)
+--- D) gcode -----------------------------------------------------
+  ok   D 3-band: layers/Z-ladder/types/E-density/bounds in ALL 3 files
+  ok   D 2-band: layers/Z-ladder/types/E-density/bounds in ALL 2 files
+  ok   D 4-band: layers/Z-ladder/types/E-density/bounds in ALL 4 files
+  ok   D negative: layers/Z-ladder/types/E-density/bounds in ALL 4 files
+--- E) determinism ------------------------------------------------
+  ok   E1: identical rerun -> byte-identical first plate
+--- F) errors -----------------------------------------------------
+  ok   F1: wrong extension raises ValueError
+
+R267 STENCIL CHECK: 34 checks, 0 failed

@@ -1,0 +1,6 @@
+Files checked: 20
+_STATE variables declared: 318
+SAVE_VARIABLE keys seen: 504
+
+=== 1 ERRORS ===
+ - menus/lcd_menues.cfg:11279: ';' inside a double-quoted string - Klipper cuts every line at the first ';' (Malformed command, .87 field log): RESPOND MSG="Bricks: source catalogue, sets and Botanicals. Chosen par

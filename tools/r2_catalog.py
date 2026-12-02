@@ -233,6 +233,7 @@ def export_models(store, http, domain, basket, output, tick=lambda: None):
     p = version_dir(output, 'BricksCatalog' if domain == 'bricks' else 'RCModels')
     try:
         manifest = dict(schema='r2-catalog-models/1', domain=domain, parts=basket,
+                        geometry_only=True,face_colors_retained=False,textures_retained=False,
                         print_ready=False, assembly_verified=False,
                         warning='Original source surfaces only; slice/orient/support and verify fit separately. BOM is not assembly instructions.')
         for index, row in enumerate(basket):

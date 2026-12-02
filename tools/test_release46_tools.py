@@ -81,7 +81,7 @@ class CatalogPlatesTests(unittest.TestCase):
             entries=[entry for p in proof['plates'] for entry in p['instances']]
             self.assertEqual(sorted(e['copy'] for e in entries),[1,2,3])
             self.assertTrue(all(e['color']=='4' and e['part']=='original-part' for e in entries))
-            for p in paths[:-1]:
+            for p in [p for p in paths if p.endswith('.obj')]:
                 verts=[tuple(map(float,l.split()[1:])) for l in Path(p).read_text().splitlines() if l.startswith('v ')]
                 for i in range(0,len(verts),3):
                     self.assertAlmostEqual(math.dist(verts[i],verts[i+1]),10,places=4)

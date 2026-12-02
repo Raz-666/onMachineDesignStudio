@@ -35,6 +35,7 @@ jobs:
           python3 tools/test_release37_console.py
           python3 tools/test_release45_audit.py
           python3 tools/test_release46_tools.py
+          python3 tools/test_release47_bricks.py
           python3 tools/test_release38_originals_and_sources.py
           python3 tools/test_release43_flow_sd.py
           python3 tools/test_release42_flow_queue.py
