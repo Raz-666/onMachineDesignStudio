@@ -1,3 +1,14 @@
+## 26.52: Ganze Originalteilelisten als atomarer G-Code-Auftrag
+
+32 Exemplare sind nur noch interne Chargengrenze. Gesamte bestaetigte Liste
+wird begrenzt abgearbeitet und Teil/Farbe/Kopienzahl gegen echte G-Code-Objekte
+abgeglichen. Gemeinsame Freigabe aller Platten mit BOM/Druckplan; bei gesperrten
+Positionen Diagnosebericht statt scheinbar fertigem Teilsatz. Quellenrevision
+ueber Chargen gebunden. Geschlossene orientierte Schnittueberlagerungen werden
+ohne erfundene Kontur vereinigt. Kein Druckstart. **Gesamtauftrag noch offen:**
+allgemeine Supports/Geometrie, Dekor-Filamentseparation, alle Botanicals-Saetze
+und physische Abnahme fehlen weiter. `BRICKS-GESAMTAUFTRAG-26.52.md`.
+
 ## 26.51: Zuschaltbare Bettstützen im direkten Original-G-Code
 
 Bricks-Teileliste: Stuetzen Aus (Standard) / Nur vom Bett. Begrenzte dichte

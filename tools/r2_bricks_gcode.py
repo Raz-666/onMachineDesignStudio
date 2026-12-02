@@ -57,7 +57,7 @@ def lines(shape):
 
 def section(mesh,z,tick=lambda:None):
     Polygon,LineString,MultiPolygon,box,union=geometry_api()
-    points=[];grid=defaultdict(list);edges=set();adj=defaultdict(list)
+    points=[];grid=defaultdict(list);edges=set();adj=defaultdict(list);directed=[];duplicate=False
     def node(p):
         cell=tuple(math.floor(v/JOIN_MM) for v in p)
         for dx in (-1,0,1):
@@ -75,13 +75,21 @@ def section(mesh,z,tick=lambda:None):
         if len(cuts)!=2:raise CatalogError('Bricks: mehrdeutiger Dreiecksschnitt')
         a,b=map(node,cuts)
         if a==b:continue
+        # BFC-correct source triangle normal determines contour direction:
+        # Z cross outward-normal keeps material to the left of the path.
+        u=[tri[1][i]-tri[0][i] for i in range(3)];v=[tri[2][i]-tri[0][i] for i in range(3)]
+        nx=u[1]*v[2]-u[2]*v[1];ny=u[2]*v[0]-u[0]*v[2]
+        alignment=(points[b][0]-points[a][0])*(-ny)+(points[b][1]-points[a][1])*nx
+        directed.append((a,b) if alignment>0 else (b,a))
         edge=tuple(sorted((a,b)))
-        if edge in edges:raise CatalogError('Bricks: doppelte Schnittkante - keine stille Reparatur')
+        if edge in edges:duplicate=True;continue
         edges.add(edge);adj[a].append(b);adj[b].append(a)
     if not edges:return Polygon()
-    if len(edges)>2048 or any(len(ns)!=2 for ns in adj.values()):
-        raise CatalogError('Bricks: offener/verzweigter Schichtschnitt - kein Ersatzteil erzeugt')
-    loops=[];remaining=set(edges)
+    from r2_bricks_sections import oriented_union
+    def resolved():return oriented_union(points,directed,tick,JOIN_MM)
+    if len(directed)>2048:raise CatalogError('Bricks: Quellschnitt-Kantenbudget ueberschritten')
+    if duplicate or any(len(ns)!=2 for ns in adj.values()):return resolved()
+    loops=[];loop_signs=[];remaining=set(edges)
     while remaining:
         tick();a,b=min(remaining);loop=[a];previous=a;current=b;remaining.remove((a,b))
         while current!=a:
@@ -91,12 +99,17 @@ def section(mesh,z,tick=lambda:None):
             if edge not in remaining:raise CatalogError('Bricks: inkonsistenter Schichtschnitt')
             remaining.remove(edge);previous,current=current,nxt
         poly=Polygon([points[n] for n in loop])
-        if not poly.is_valid or poly.area<=1e-9:raise CatalogError('Bricks: sich schneidender Schichtumriss')
+        if not poly.is_valid or poly.area<=1e-9:return resolved()
+        members=set(loop)
+        loop_signs.append(sum(points[a][0]*points[b][1]-points[b][0]*points[a][1]
+                              for a,b in directed if a in members and b in members))
         loops.append(poly)
     result=Polygon()
     for i,p in enumerate(loops):
-        for q in loops[:i]:
-            if p.boundary.intersects(q.boundary):raise CatalogError('Bricks: beruehrende/ueberlagerte Schnittumrisse')
+        for j,q in enumerate(loops[:i]):
+            if p.boundary.intersects(q.boundary):return resolved()
+            # Same-oriented nested solids are material, not a fabricated hole.
+            if (p.contains(q) or q.contains(p)) and loop_signs[i]*loop_signs[j]>0:return resolved()
         result=result.symmetric_difference(p)
     if not result.is_valid:raise CatalogError('Bricks: ungueltige Materialflaeche')
     return result
@@ -232,12 +245,13 @@ def footprint_size(bb,nozzle):
     return tuple(high[i]-low[i]+2*(BRIM_MM+nozzle*1.08) for i in (0,1))
 
 
-def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
-          max_velocity=120.,max_accel=1500.,filament=1.75,tick=lambda:None,orientation='ORIGINAL',support_mode='OFF'):
-    import r2_postproc as pp
-    from lego_rebrickable_ldraw_catalog import part_mesh
-    from r2_bricks_orientation import choose,source_to_bed,MODES
+def validate_settings(bed,nozzle,layer_h,material,max_z,max_velocity,max_accel,filament,orientation,support_mode):
+    from r2_bricks_orientation import MODES
     from r2_bricks_support import MODES as SUPPORT_MODES
+    # Validate frozen numeric types and finite bed data before any source I/O.
+    parse_request(repr(dict(bed=bed,nozzle=nozzle,layer_h=layer_h,material=material,
+                           max_z=max_z,max_velocity=max_velocity,max_accel=max_accel,
+                           filament=filament,orientation=orientation,support_mode=support_mode)))
     if support_mode not in SUPPORT_MODES:raise CatalogError('Bricks: unbekannter Stuetzmodus')
     if support_mode=='BED' and material!='PLA':raise CatalogError('Bricks: Bettstuetzprofil derzeit nur fuer PLA')
     if orientation not in MODES:raise CatalogError('Bricks: unbekannte Druckausrichtung')
@@ -246,9 +260,29 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
     if abs(filament-1.75)>1e-6 or not 8<=max_velocity<=10000 or not 1<=max_accel<=10000:
         raise CatalogError('Bricks: Filament-/Bewegungsgrenzen ungueltig')
     if max_z is None or not math.isfinite(max_z) or max_z<=0:raise CatalogError('Bricks: reale Z-Grenze fehlt')
+    pack_rectangles([(1,1)],bed)
+
+
+def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
+          max_velocity=120.,max_accel=1500.,filament=1.75,tick=lambda:None,orientation='ORIGINAL',support_mode='OFF'):
+    from r2_bricks_job import build as whole_job
+    settings=dict(bed=bed,nozzle=nozzle,layer_h=layer_h,material=material,max_z=max_z,
+                  max_velocity=max_velocity,max_accel=max_accel,filament=filament,
+                  orientation=orientation,support_mode=support_mode)
+    validate_settings(**settings)
+    return whole_job(http,basket,output,_build_batch,settings,tick)
+
+
+def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
+          max_velocity=120.,max_accel=1500.,filament=1.75,tick=lambda:None,orientation='ORIGINAL',support_mode='OFF'):
+    import r2_postproc as pp
+    from lego_rebrickable_ldraw_catalog import part_mesh
+    from r2_bricks_orientation import choose,source_to_bed
+    from r2_bricks_job import BatchCapacityError
+    validate_settings(bed,nozzle,layer_h,material,max_z,max_velocity,max_accel,filament,orientation,support_mode)
     if not basket or any(type(r.get('quantity')) is not int or r['quantity']<1 for r in basket):
         raise CatalogError('Bricks: leere/ungueltige Teileliste')
-    if sum(r['quantity'] for r in basket)>MAX_INSTANCES:raise CatalogError('Bricks: maximal 32 Originalteil-Instanzen je Auftrag')
+    if sum(r['quantity'] for r in basket)>MAX_INSTANCES:raise BatchCapacityError('Bricks: maximal 32 Originalteil-Instanzen je interner Charge')
     rows=deepcopy(basket);plans=[];instances=[]
     if any(not re.fullmatch(r'[0-9]{1,6}',str(r.get('color',''))) for r in rows):
         raise CatalogError('Bricks: ungueltige Quell-Farb-ID')
@@ -256,18 +290,17 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
         tick();mesh,source=part_mesh(http,row['data'],tick)
         if source.get('texture_mapping_present') or source.get('fixed_face_palette'):
             raise CatalogError('Bricks: mehrfarbige Flaechen brauchen echte Farbseparation - kein einfarbiger Ersatz')
-        remaining=MAX_MOVES-sum(x['moves']*rows[i]['quantity'] for i,x in enumerate(plans))
         p,pose=choose(mesh,layer_h,nozzle,bed,max_z,material,orientation,tick,
-                      max_moves=remaining//row['quantity'],support_mode=support_mode)
+                      max_moves=MAX_MOVES,support_mode=support_mode)
         row['print_orientation']=pose
         if 'support' in p:row['support']=p['support']
         if sum(x['moves']*rows[i]['quantity'] for i,x in enumerate(plans))+p['moves']*row['quantity']>MAX_MOVES:
-            raise CatalogError('Bricks: Auftrags-Bahnbudget ueberschritten')
+            raise BatchCapacityError('Bricks: Chargen-Bahnbudget ueberschritten')
         plans.append(p);row['geometry']=source
         row['slice']=dict(layers=len(p['layers']),layer_h=p['layer_h'],bounds_mm=p['bounds'],
                           bridge_max_mm=max(x['bridge_mm'] for x in p['layers']))
         instances.extend(dict(row=index,copy=i+1) for i in range(row['quantity']))
-    if sum(plans[i['row']]['moves'] for i in instances)>MAX_MOVES:raise CatalogError('Bricks: Auftrags-Bahnbudget ueberschritten')
+    if sum(plans[i['row']]['moves'] for i in instances)>MAX_MOVES:raise BatchCapacityError('Bricks: Chargen-Bahnbudget ueberschritten')
     # Same requested color => same filament plate. No invented RGB-to-tool mapping.
     plates=[]
     def size(i):
@@ -358,7 +391,7 @@ def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
                 pp._patch_info_kv(str(tmp),'MOVERATEMAX','%.0f'%worst)
             pending.append((tmp,path));files.append(str(path))
             manifest['plates'].append(dict(file=path.name,requested_color=color,filament_change='Load requested part color before starting this plate',
-                instances=[dict(part=rows[e['item']['row']]['id'],color=color,copy=e['item']['copy'],name=e['name'],placement=e['pos'],
+                instances=[dict(row=e['item']['row'],part=rows[e['item']['row']]['id'],color=color,copy=e['item']['copy'],name=e['name'],placement=e['pos'],
                     source_to_bed=source_to_bed(rows[e['item']['row']]['print_orientation']['matrix'],
                                               e['plan']['bounds'],e['pos'],BRIM_MM+nozzle*1.08)) for e in entries],layers=len(heights)))
         tick()

@@ -10,6 +10,7 @@ import re
 import sqlite3
 import time
 from r2_catalog import Store, HTTP, CatalogError, atomic, safe_text, export_models
+from r2_bricks_job import BricksJobError
 import lego_rebrickable_ldraw_catalog as lego
 import rc_modellbau_catalog_builder as rc
 
@@ -71,7 +72,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
     domain=str(values.get('catalog_domain','bricks'))
     action=str(values.get('catalog_action','page')).lower()
     kind=str(values.get('catalog_kind','parts'))
-    successful=False;plate_status=None
+    successful=False;plate_status=None;failure_status=None
     try:
         if domain not in ('bricks','rc') or kind not in ('parts','sets','botanicals','colors','basket'):
             raise CatalogError('Invalid catalogue domain/view')
@@ -159,6 +160,10 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
         push_ui(store,domain,kind,page,query,push)
         successful=True
         return result
+    except BricksJobError as error:
+        failure_status='Gesperrt: %d'%error.blocked
+        push('RESPOND MSG="Bricks: %d Teilepositionen gesperrt. Pruefbericht unter Bricks/Pruefberichte. Keine G-Code-Teilausgabe freigegeben."\nM117 Bricks Pruefbericht'%error.blocked)
+        raise
     except CatalogError:
         push('RESPOND MSG="Catalogue action failed - check key, source, selection and watcher log. Old catalogues and parts lists retained unless explicitly changed."\nM117 Catalog error')
         raise
@@ -169,7 +174,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
         raise CatalogError('Catalogue source data invalid - no model published') from None
     finally:
         try:
-            label=((plate_status if action in ('plates','gcode') else 'OBJ+BOM bereit') if action in ('export','plates','gcode') else 'Katalog/Liste bereit') if successful else 'Abbruch oder Fehler'
+            label=((plate_status if action in ('plates','gcode') else 'OBJ+BOM bereit') if action in ('export','plates','gcode') else 'Katalog/Liste bereit') if successful else (failure_status or 'Abbruch oder Fehler')
             push("SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=status VALUE='\"%s\"'" % label)
             if not values.get('catalog_automatic'):
                 push('SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending VALUE=False')

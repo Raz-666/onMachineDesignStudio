@@ -502,6 +502,25 @@ def build_pdf(out_pdf):
             titel='Bricks-Quellkatalog, RC und historische native Generatoren',
         )
         st = doc.story
+        st += H1('26.52: Ganze Originalteileliste als atomarer Druckdateiauftrag')
+        st += P('G-Code erzeugen 2x verarbeitet die gesamte bestaetigte Teileliste. '
+                '32 Exemplare sind nur noch interne Chargengrenze; grosse Mengen werden '
+                'automatisch aufgeteilt, niemals durch Ersatzformen vereinfacht. '
+                'Hoechstens 32 Teiltypen/Exemplare je Charge, Quellen ueber Chargen gebunden. '
+                'Alle Farbplatten erscheinen gemeinsam erst nach exaktem Abgleich von '
+                'Teil, Farbe und Kopiennummer mit tatsaechlichen G-Code-Objekten. '
+                'BOM.csv und DRUCKPLAN.md nennen Soll/Ist und das vor jeder Platte '
+                'manuell zu ladende Filament. Kein automatischer Start oder Plattenwechsel.')
+        st += P('Gesperrte Teile: alle weiteren Positionen pruefen, keine scheinbar fertige '
+                'G-Code-Teilausgabe. Bericht unter Bricks/Pruefberichte/Pruefung-Vnnnn, '
+                'LCD Gesperrt: n. Alte Ausgaben bleiben erhalten. STOP entfernt Arbeitsdateien. '
+                'Grenzen: 100000 Exemplare, 4096 Platten/Positionen, 4GiB G-Code und '
+                '256MiB freier Restplatz. Gemischte Teile innerhalb der Charge gemeinsam gepackt. '
+                'Geschlossene orientierte Schnittueberlagerungen werden exakt vereinigt; '
+                'keine offenen Quellen repariert oder Loecher erfunden. '
+                'Bricks ist insgesamt noch NICHT fertig: allgemeine Supports/Geometrie, '
+                'Dekor-Filamentseparation, alle originalgetreuen Botanicals-Saetze und '
+                'reale Passung fehlen weiter. Details: docs-notes/BRICKS-GESAMTAUFTRAG-26.52.md.')
         st += H1('26.51: Zuschaltbare Bettstuetzen fuer Original-G-Codes')
         st += P('Teileliste &gt; Stuetzen: Aus / Nur vom Bett. Standard Aus bleibt kompatibel. '
                 'Nur PLA und tatsaechliche Schichten bis 0.24mm: dichte SUPPORT-Extrusionen '
