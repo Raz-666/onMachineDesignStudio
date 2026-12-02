@@ -10,6 +10,10 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.54): analytic color/source-section fixes live
+in separate Bricks modules. Legacy engines change ONLY release stamps; 23/23
+unchanged before intentional stamp-only re-freeze. Evidence verification-26.54.
+
 RE-FREEZE HISTORY (R2-2026-11-26.53): opt-in model supports/source-color
 printing lives in separate Bricks modules. Both legacy engines change only
 release stamps. 23/23 unchanged before intentional stamp-only re-freeze;
@@ -604,19 +608,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': 'a7fd326c6e30079a8b5753fb46c6f569',
- 'mr02': 'ad692bef7d55953c86d933aa5836a1d9',
- 'mr03': 'b11ccf6d8a7d535f01196d812781fe51',
- 'mr04': '9619d8af95ebb87a2f37adbbc89e7cab',
- 'mr05': '023f1888c0d7cc2da1cca77a221d17f9',
- 'mr06': '8fa2a16d97d88bf1f8a7b04cc80ad440',
- 'mr07': 'dc0ab95d23285e70d937700bac3efcf1',
- 'mr08': 'b921f22d075e27d7ea51cb27164d568a',
- 'mr09': '019041fceec8fb74227d082d90e3e3ee',
- 'mr10': '7594a2a67020c941d0415741035cb5ee',
- 'mr11': 'd17d8459d9e0d06a384212621de15f8f',
- 'mr12': 'd3aa3cd850cb84d709bd3fa0d69ad085',
- 'mr13': '7c5574d552057f7313b781fcf6778941',
+REF_MD5 = {'mr01': '31aaba9d3c9712253fbde97da45c9920',
+ 'mr02': 'aed240d8ca28ebd928ef01c6b548b41a',
+ 'mr03': '3b924b3876c4a2cf0e2f79122ad4f21b',
+ 'mr04': '56eee32d568731c78a42fa1d97c8d81b',
+ 'mr05': '3e2ad7bc5d728da300881b474c8b9bbc',
+ 'mr06': 'c0836faf50a65989eddf41d92e7e6f30',
+ 'mr07': '1d1874230a94a51a548aadaa06f232af',
+ 'mr08': '1365ed9b606d03a04849dcdf9fd78509',
+ 'mr09': '7e330bc3178fff7970f7dab93074c7f1',
+ 'mr10': '2854730fcb9ea4fb2a8a3c361d5621cb',
+ 'mr11': 'ade18c27e6d95a0e37395bec4f2e277e',
+ 'mr12': 'cf85cee03e52101acf77f423a6107be8',
+ 'mr13': '942c510694ff9027417833d2e324726e',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

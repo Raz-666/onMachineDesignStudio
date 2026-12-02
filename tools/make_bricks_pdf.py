@@ -502,6 +502,28 @@ def build_pdf(out_pdf):
             titel='Bricks-Quellkatalog, RC und historische native Generatoren',
         )
         st = doc.story
+        st += H1('26.54: Berechnete Farbgrenzen und reale Komplettlisten-Pruefung')
+        st += P('Kleine gleichpalettige Farbinseln werden nicht mehr zwischen gleichfarbigen '
+                'Abtastpunkten uebersehen: berechnete Dreiecks-/Haut-/PNG-Texelgrenzen und '
+                'naechste Quellflaeche teilen die echte Extrusionsbahn. Nicht ausfuehrbare '
+                'XY/E-Farblaeufe werden abgelehnt. Physische Beadbreite bleibt eine Grenze; '
+                'keine pixelgenaue Druckzusage. Horizontalen festen Quellflaechen kann '
+                'vollstaendige Abdeckung durch echte gleichfarbige Beads nachgewiesen werden. '
+                'Zusaetzliche Flaechen-/Paar-/Schnitt-/Beadbudgets und STOP. '
+                'Innere gegenlaeufige Nullschnittkanten nur bei belegter Richtungsbilanz '
+                'aufgehoben, ohne neue Kante, Kappe oder Lochfuellung.')
+        st += P('Pruefbericht nennt jetzt konkrete Ursachen je AUTO-Lage und gebundene '
+                'Quellhashes. Reale vollstaendige Inventare: 40646-1 (216 Teile), '
+                '40461-1 (111), 40460-1 (120): alle 56 Positionen geprueft, weiter BLOCKED. '
+                'Kein synthetischer Ersatz und keine scheinbar fertige Teilausgabe. '
+                'Offline-Entwicklerpruefer verify_bricks_sets.py benutzt lokale CSV und '
+                'Originalbibliothek, echte G-Code-Erzeugung, keine geratenen Aliase und '
+                'keinen Drucker. Sechs reale Originalexemplare 3039/3068bp04/3068bp05 '
+                'als echter G-Code nachgewiesen; kein Komplettsatz. '
+                'Bricks insgesamt noch NICHT fertig: weitere Startauflagen/Supports, '
+                'Geometrie-/Detailfaelle und vollstaendige originalgetreue Botanicals '
+                'fehlen als Implementierung/Abnahme. Keine Hardwarefreigabe. '
+                'Details: docs-notes/BRICKS-ORIGINALPRUEFUNG-26.54.md.')
         st += H1('26.53: Modellstuetzen und manuelle Quellfarben im G-Code')
         st += P('Teileliste: Stuetzen Aus / Nur vom Bett / Auch auf Modell; Farbe Aus / '
                 'Manuell wechseln. Beide neuen Profile nur PLA. Senkrechte Modellstuetzen '

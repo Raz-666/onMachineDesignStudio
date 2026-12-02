@@ -302,12 +302,23 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
                        or any(run.get('ldraw_color')!='16' for run in source.get('face_color_runs',[])))
         if decorated and color_mode!='MANUAL':
             raise CatalogError('Bricks: mehrfarbige Flaechen brauchen echte Farbseparation - kein einfarbiger Ersatz')
-        p,pose=choose(mesh,layer_h,nozzle,bed,max_z,material,orientation,tick,
-                      max_moves=MAX_MOVES,support_mode=support_mode)
+        try:
+            p,pose=choose(mesh,layer_h,nozzle,bed,max_z,material,orientation,tick,
+                          max_moves=MAX_MOVES,support_mode=support_mode)
+        except CatalogError as error:
+            # Diagnostic JSON only, never commands or live LCD error text.
+            # Bind all source hashes while bounding the human-readable sample.
+            deps=source.get('dependencies',{})
+            error.bricks_source=dict(part_num=source.get('part_num'),ldraw=source.get('ldraw'),
+                dependency_count=len(deps),dependencies_sha256=hashlib.sha256(
+                    json.dumps(deps,sort_keys=True,separators=(',',':')).encode()).hexdigest(),
+                dependencies={k:dict(sha256=deps[k].get('sha256'),url=deps[k].get('url','')[:512]) for k in sorted(deps)[:32]},
+                dependencies_truncated=len(deps)>32)
+            raise
         row['print_orientation']=pose;row['geometry']=source
         if decorated:
             from r2_bricks_colors import separate
-            separate(http,row,mesh,p,tick)
+            separate(http,row,mesh,p,tick,filament)
             if p['moves']>MAX_MOVES:raise CatalogError('Bricks: Farbseparations-Bahnbudget ueberschritten')
         if 'support' in p:row['support']=p['support']
         if sum(x['moves']*rows[i]['quantity'] for i,x in enumerate(plans))+p['moves']*row['quantity']>MAX_MOVES:

@@ -104,3 +104,13 @@ laden/primen, bewusst RESUME; kein Werkzeug-Raten/Auto-Purge. Kein pixelgenauer
 Dekorbeweis, keine vollständigen Original-Botanicals-Sätze. Allgemeine
 Geometrie-/Support-/Dekorlücken sind weiter Implementierungsarbeit.
 Andere U46-Aufträge unverändert. `BRICKS-STUETZEN-FARBEN-26.53.md`.
+
+## Teilstand 26.54 – echte Komplettlistenprüfung, weiterhin nicht fertig
+
+U46-01 bleibt **teilweise/offen**. Berechnete Quellflächen-/PNG-Grenzen im echten
+Farb-G-Code, interne gegenläufige Nullschnittkanten ohne Kanten-/Kappenergänzung,
+konkrete AUTO-Lagen-/Quellhash-Diagnose. Drei vollständige reale Satzinventare,
+447 Teile / 56 Positionen, tatsächlich geprüft, aber weiter BLOCKED, ohne
+G-Code-Teilsatz. Weitere Startauflagen/Supports, Originalgeometrie-/Detailfälle
+und vollständige originalgetreue Botanicals-Abnahme bleiben Implementierung.
+Andere U46-Aufträge unverändert. `BRICKS-ORIGINALPRUEFUNG-26.54.md`.
