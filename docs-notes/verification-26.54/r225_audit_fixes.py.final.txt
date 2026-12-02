@@ -1,0 +1,34 @@
+--- A1: refresh tool derived from the menu path (Pi layout)
+  ok   A1 derivation: .../web/menu_structure.json -> sibling tools/ export
+  ok   A1 derivation: foreign layout (no /web/) returns None
+  ok   A1 component: a Pi-layout install derives the tool from the path (no $HOME default, no stale reload)
+  ok   A1 component: an EXPLICIT export_tool beats the derivation
+  ok   A1 component: nothing derivable -> the documented default
+--- A2/A3: installer writes export_tool, update.sh counts 19
+  ok   A2 install_web.sh: new sections get export_tool (belt)
+  ok   A2 install_web.sh: EXISTING sections get the line patched (R233: bounded awk - the old sed died on the / in PKG_DIR and its range could hit a FOREIGN path: line)
+  ok   A3 update.sh: the boot message says all 19 modules
+--- A4: Cura object box before the first print command
+  ok   A4 fallback (no ;LAYER:/;TYPE:): the box lands BEFORE the first print command (PRINT_START), never behind PRINT_END
+  ok   A4 anchored path (;LAYER: present): box before the layer line, APPLY_TYPE + LAYER_MARK unchanged
+--- A5: Mainsail metadata, moonraker-parser simulation
+  ok   A5 identify: the stamp makes moonraker classify the file as slicer "R2-D2" (PrusaSlicer parser chain, UnknownSlicer would drop time/filament)
+  ok   A5 thumbnail: THREE ints in the begin line (w x h + base64 length) and the re-joined payload matches byte-exactly - the two-int headers of R212 were rejected with "Error parsing thumbnail header"
+  ok   A5 footer: time + filament parse with moonraker's PrusaSlicer patterns (footer = last 1 MiB; the R212 header block was invisible there) and the file keeps a trailing newline
+  ok   A5 footer: layer_height / first_layer_height / total layers count in Prusa spelling (Mainsail's layer columns)
+  ok   A5 position: metadata footer immediately before final M107/PRINT_END
+  ok   A5 position counter-test: motion inserted after the signature is rejected
+  ok   A5 idempotent: a second finalize writes nothing (R215 watcher scan)
+  ok   A5 self-heal: an old-layout block rewrites ONCE to fmt=2 (the old signature alone must not keep the broken 2-int format alive)
+  ok   A5 hands off: slicer files keep THEIR metadata
+--- A6: slicer-families.md vocabulary through TYPE_RE + canon
+  ok   A6 vocabulary: 31 spellings from the family document resolve (S3D space dialect, FlashPrint structure, Kiri:Moto bare words, KISSlicer faces/crown, ideaMaker towers, Orca CamelCase + aggregate roles) and 5 prose lines stay inert
+--- A7: one global APPLY_TYPE/;TYPE: - levels compared
+  ok   A7 reference: the same geometry untagged derives the feature set
+[straytag] a7_stray.gcode: one global tag (WALL-OUTER), 4 features re-derived from geometry
+  ok   A7 stray tag: ONE global ;TYPE: over a multi-feature file is re-derived from geometry (level 1 counts ONE distinct tag, level 2 finds four features - the derived view wins, STRAYTAG names the tag, the feature set EQUALS the untagged reference)
+  ok   A7 stray tag: idempotent (the re-derived file skips on the second pass)
+  ok   A7 mirror: geometry AGREES with the single tag (pure walls) - the tag stays, only the cross-check is noted
+  ok   A7 multi-tag: real feature switches stay TAGGED (no cross-check interference)
+
+R225 AUDIT FIXES: 25 checks, 0 FAIL - the .136w round is pinned

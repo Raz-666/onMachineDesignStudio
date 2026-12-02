@@ -1,0 +1,368 @@
+[
+  {
+    "command": ".venv/bin/python tools/test_audio_voice.py",
+    "exit": 0,
+    "seconds": 0.278,
+    "log": "test_audio_voice.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_release34_integrations.py",
+    "exit": 0,
+    "seconds": 3.147,
+    "log": "test_release34_integrations.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_release35_geometry.py",
+    "exit": 0,
+    "seconds": 75.914,
+    "log": "test_release35_geometry.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_release36_names.py",
+    "exit": 0,
+    "seconds": 2.36,
+    "log": "test_release36_names.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_release37_console.py",
+    "exit": 0,
+    "seconds": 1.49,
+    "log": "test_release37_console.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_release45_audit.py",
+    "exit": 0,
+    "seconds": 17.731,
+    "log": "test_release45_audit.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_release46_tools.py",
+    "exit": 0,
+    "seconds": 7.712,
+    "log": "test_release46_tools.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_release47_bricks.py",
+    "exit": 0,
+    "seconds": 0.331,
+    "log": "test_release47_bricks.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_release48_textures.py",
+    "exit": 0,
+    "seconds": 0.379,
+    "log": "test_release48_textures.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_release49_bricks_gcode.py",
+    "exit": 0,
+    "log": "test_release49_bricks_gcode.py.final.txt",
+    "rerun_after_strict_source_review": true
+  },
+  {
+    "command": ".venv/bin/python tools/test_release50_bricks_orientation.py",
+    "exit": 0,
+    "log": "test_release50_bricks_orientation.py.final.txt",
+    "rerun_after_strict_source_review": true
+  },
+  {
+    "command": ".venv/bin/python tools/test_release51_bricks_support.py",
+    "exit": 0,
+    "log": "test_release51_bricks_support.py.final.txt",
+    "rerun_after_strict_source_review": true
+  },
+  {
+    "command": ".venv/bin/python tools/test_release52_bricks_whole_job.py",
+    "exit": 0,
+    "log": "test_release52_bricks_whole_job.py.final.txt",
+    "rerun_after_strict_source_review": true
+  },
+  {
+    "command": ".venv/bin/python tools/test_release53_bricks_printing.py",
+    "exit": 0,
+    "log": "test_release53_bricks_printing.py.final.txt",
+    "rerun_after_strict_source_review": true
+  },
+  {
+    "command": ".venv/bin/python tools/test_release54_bricks_boundaries.py",
+    "exit": 0,
+    "log": "test_release54_bricks_boundaries.py.final.txt",
+    "rerun_after_strict_source_review": true
+  },
+  {
+    "command": ".venv/bin/python tools/test_release38_originals_and_sources.py",
+    "exit": 0,
+    "seconds": 15.637,
+    "log": "test_release38_originals_and_sources.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_release43_flow_sd.py",
+    "exit": 0,
+    "seconds": 8.588,
+    "log": "test_release43_flow_sd.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_release42_flow_queue.py",
+    "exit": 0,
+    "seconds": 4.188,
+    "log": "test_release42_flow_queue.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_release41_flow_plan.py",
+    "exit": 0,
+    "seconds": 0.929,
+    "log": "test_release41_flow_plan.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_review_bundle.py",
+    "exit": 0,
+    "seconds": 14.841,
+    "log": "test_review_bundle.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_release40_catalogues.py",
+    "exit": 0,
+    "seconds": 0.808,
+    "log": "test_release40_catalogues.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_release39_calibration_feedback.py",
+    "exit": 0,
+    "seconds": 2.243,
+    "log": "test_release39_calibration_feedback.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/r216_bedscrews_check.py",
+    "exit": 0,
+    "seconds": 0.158,
+    "log": "r216_bedscrews_check.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/v1_range_cause_check.py",
+    "exit": 0,
+    "seconds": 0.612,
+    "log": "v1_range_cause_check.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/r225_audit_fixes.py",
+    "exit": 0,
+    "seconds": 0.391,
+    "log": "r225_audit_fixes.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python analyse/test_golden_baseline.py",
+    "exit": 0,
+    "seconds": 9.397,
+    "log": "test_golden_baseline.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python analyse/golden_baseline.py verify --engine stable",
+    "exit": 0,
+    "seconds": 9.12,
+    "log": "golden_baseline.stable.final.txt"
+  },
+  {
+    "command": ".venv/bin/python analyse/golden_baseline.py verify --engine next",
+    "exit": 0,
+    "seconds": 9.025,
+    "log": "golden_baseline.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/r197_gen_sweep.py",
+    "exit": 0,
+    "seconds": 51.396,
+    "log": "r197_gen_sweep.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/macro_render_test.py",
+    "exit": 0,
+    "seconds": 379.043,
+    "log": "macro_render_test.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/r81_golden_check.py",
+    "exit": 0,
+    "seconds": 0.458,
+    "log": "r81_golden_check.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/audit_sweep.py",
+    "exit": 0,
+    "seconds": 102.07,
+    "log": "audit_sweep.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_gcode_re.py",
+    "exit": 0,
+    "seconds": 0.075,
+    "log": "test_gcode_re.py.final.txt"
+  },
+  {
+    "command": "R2_TEST_ENGINE=active .venv/bin/python tools/test_stl_extrusion_state.py",
+    "exit": 0,
+    "seconds": 0.082,
+    "log": "test_stl_extrusion_state.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_stl_mesh.py",
+    "exit": 0,
+    "seconds": 0.089,
+    "log": "test_stl_mesh.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_contour_mesh.py",
+    "exit": 0,
+    "seconds": 0.24,
+    "log": "test_contour_mesh.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_gcode_contours.py",
+    "exit": 0,
+    "seconds": 3.416,
+    "log": "test_gcode_contours.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_path_evidence.py",
+    "exit": 0,
+    "seconds": 0.065,
+    "log": "test_path_evidence.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_seam_reconstruction.py",
+    "exit": 0,
+    "seconds": 0.057,
+    "log": "test_seam_reconstruction.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_contour_context.py",
+    "exit": 0,
+    "seconds": 0.051,
+    "log": "test_contour_context.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_physical_contours.py",
+    "exit": 0,
+    "seconds": 0.052,
+    "log": "test_physical_contours.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_contour_preview.py",
+    "exit": 0,
+    "seconds": 0.071,
+    "log": "test_contour_preview.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_concave_offsets.py",
+    "exit": 0,
+    "seconds": 0.06,
+    "log": "test_concave_offsets.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_multi_prism.py",
+    "exit": 0,
+    "seconds": 0.07,
+    "log": "test_multi_prism.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_stacked_prism.py",
+    "exit": 0,
+    "seconds": 0.069,
+    "log": "test_stacked_prism.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_layer_evidence.py",
+    "exit": 0,
+    "seconds": 3.21,
+    "log": "test_layer_evidence.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_spiral_rings.py",
+    "exit": 0,
+    "seconds": 0.071,
+    "log": "test_spiral_rings.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_nonplanar_retention.py",
+    "exit": 0,
+    "seconds": 3.306,
+    "log": "test_nonplanar_retention.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_ring_wall.py",
+    "exit": 0,
+    "seconds": 0.128,
+    "log": "test_ring_wall.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_path_continuation.py",
+    "exit": 0,
+    "seconds": 1.692,
+    "log": "test_path_continuation.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_wall_surfaces.py",
+    "exit": 0,
+    "seconds": 1.891,
+    "log": "test_wall_surfaces.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_wall_run.py",
+    "exit": 0,
+    "seconds": 7.29,
+    "log": "test_wall_run.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_vase_closure.py",
+    "exit": 0,
+    "seconds": 4.978,
+    "log": "test_vase_closure.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_self_intersect.py",
+    "exit": 0,
+    "seconds": 5.844,
+    "log": "test_self_intersect.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_bead_evidence.py",
+    "exit": 0,
+    "seconds": 15.184,
+    "log": "test_bead_evidence.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_field_gcode.py",
+    "exit": 0,
+    "seconds": 45.178,
+    "log": "test_field_gcode.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_model_export.py",
+    "exit": 0,
+    "seconds": 21.712,
+    "log": "test_model_export.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_toolchain.py",
+    "exit": 0,
+    "seconds": 0.129,
+    "log": "test_toolchain.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/test_toolchain_steps.py",
+    "exit": 0,
+    "seconds": 8.402,
+    "log": "test_toolchain_steps.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/r91_simulate.py",
+    "exit": 0,
+    "seconds": 5.901,
+    "log": "r91_simulate.py.final.txt"
+  },
+  {
+    "command": ".venv/bin/python tools/megatest.py",
+    "exit": 0,
+    "seconds": 329.522,
+    "log": "megatest.py.final.txt"
+  }
+]

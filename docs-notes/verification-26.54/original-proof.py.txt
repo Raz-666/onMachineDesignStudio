@@ -1,0 +1,48 @@
+import sys,json,re
+from pathlib import Path
+sys.path[:0]=['tools']
+from verify_bricks_sets import LocalLibrary
+import lego_rebrickable_ldraw_catalog as lego
+import r2_bricks_gcode as g
+from test_release49_bricks_gcode import settings,extrusion
+from shapely.geometry import Polygon,Point
+from shapely.ops import unary_union
+out=Path('docs-notes/verification-26.54');out.mkdir(exist_ok=True)
+h=LocalLibrary('.cache/ldraw-current54');rows=[dict(id=p,color='4',quantity=2,data=dict(part_num=p,color_rgb='C91A09')) for p in ('3039','3068bp04','3068bp05')]
+f=g.build(h,rows,'releases/current54/original-proof',**settings(),orientation='AUTO',support_mode='MODEL',color_mode='MANUAL');m=json.loads(Path(f[-1]).read_text())
+assert m['quantity_check']['generated_instances']==6
+regions={}
+for row in rows:
+ mesh,source=lego.part_mesh(h,row['data']);codes={}
+ for run in source['face_color_runs']:
+  for i in range(run['start'],run['start']+run['count']):codes[i]=run['ldraw_color']
+ for code,rgba in source['fixed_face_palette'].items():
+  tris=[tri for i,tri in enumerate(mesh) if codes.get(i)==code]
+  assert all(all(abs(p[2])<1e-8 for p in t) for t in tris)
+  regions[(row['id'],'RGB_'+rgba[1:7])]=unary_union([Polygon([p[:2] for p in t]) for t in tris])
+counts={};total=0
+for record,path in zip(m['plates'],f[:-1]):
+ items={i['name']:i for i in record['instances']};text=Path(path).read_text();current='RB_4';colorlist=[]
+ for line in text.splitlines():
+  if line.startswith('_BRICKS_COLOR_CHANGE'):current=line.split('COLOR=')[1]
+  if line.startswith('G1 ') and re.search(r'\b[XY]-?[0-9]',line):
+   e=re.search(r'\bE(-?[0-9.]+)',line)
+   if e and float(e[1])>0:colorlist.append(current)
+ moves=list(extrusion(text));assert len(moves)==len(colorlist)
+ for move,color in zip(moves,colorlist):
+  total+=1
+  if color=='RB_4':continue
+  item=items[move['obj']];pose=item['source_to_bed'];matrix=pose['matrix'];shift=pose['translation_mm']
+  point=[(a+b)/2 for a,b in zip(move['a'],move['b'])]+[move['z']-.1]
+  v=[a-b for a,b in zip(point,shift)];source=tuple(sum(matrix[j][i]*v[j] for j in range(3)) for i in range(3))
+  assert abs(source[2]+.1)<.001
+  assert regions[(item['part'],color)].buffer(.002).covers(Point(source[:2])),(item,source,color)
+  counts[color]=counts.get(color,0)+1
+assert sum(counts.values())>100
+proof=dict(schema='r2-original-bricks-color-proof/2',actual_gcode=True,physical_print=False,live_api_acceptance=False,
+ library=dict(repository='kulits/ldraw-parts',revision='7445329b39b9f28d23e0b4ee8121e9faddddc8fb',archive_sha256=__import__('verify_bricks_sets').sha('.cache/ldraw-current54.tar.gz')),
+ quantity_check=m['quantity_check'],plates=m['plates'],parts=m['parts'],sources=h.loaded,
+ independent_extrusion_segments=total,independent_color_counts=counts,independent_color_midpoints_outside_fixed_faces=0,
+ pixel_exact=False,manifest_sha256=g.file_sha256(f[-1]),not_an_original_set_inventory=True)
+(out/'current-original-proof.json').write_text(json.dumps(proof,indent=2)+'\n')
+print('PASS: six originals,',len(m['plates']),'plates,',total,'actual segments;',counts,'colored segments, zero outside source faces',flush=True)

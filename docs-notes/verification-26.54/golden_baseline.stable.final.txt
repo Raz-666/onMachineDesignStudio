@@ -1,0 +1,9 @@
+candidate: tools/r2_postproc.py sha256: ea0949ee34034b72caf6742aa4b2fd9bef79664400e5dbd521597487189159dc
+environment: Linux-6.1.158+-x86_64-with-glibc2.36 Python 3.11.2 pid isolation: one process per case
+m83_comments {"cpu_system_seconds": 0.0, "cpu_user_seconds": 0.005134, "io_delta": {"rchar": 707, "read_bytes": 0, "wchar": 387, "write_bytes": 4096}, "maxrss_raw": 23328, "maxrss_units": "KiB", "wall_seconds": 0.005783}
+m82_zhop {"cpu_system_seconds": 6.8e-05, "cpu_user_seconds": 0.004852, "io_delta": {"rchar": 670, "read_bytes": 0, "wchar": 241, "write_bytes": 4096}, "maxrss_raw": 23352, "maxrss_units": "KiB", "wall_seconds": 0.005361}
+tagged {"cpu_system_seconds": 0.0, "cpu_user_seconds": 0.000571, "io_delta": {"rchar": 259, "read_bytes": 0, "wchar": 0, "write_bytes": 0}, "maxrss_raw": 23340, "maxrss_units": "KiB", "wall_seconds": 0.000425}
+bigrose {"cpu_system_seconds": 0.041293, "cpu_user_seconds": 3.939034, "io_delta": {"rchar": 24933192, "read_bytes": 0, "wchar": 12368028, "write_bytes": 12369920}, "maxrss_raw": 24028, "maxrss_units": "KiB", "wall_seconds": 4.006609}
+rose {"cpu_system_seconds": 0.011931, "cpu_user_seconds": 2.179319, "io_delta": {"rchar": 10504787, "read_bytes": 0, "wchar": 5156472, "write_bytes": 5156864}, "maxrss_raw": 23824, "maxrss_units": "KiB", "wall_seconds": 2.201179}
+stringart {"cpu_system_seconds": 0.015711, "cpu_user_seconds": 1.821915, "io_delta": {"rchar": 8861844, "read_bytes": 0, "wchar": 4332328, "write_bytes": 4333568}, "maxrss_raw": 24300, "maxrss_units": "KiB", "wall_seconds": 1.848037}
+PASS: 6 cases: 3 unchanged, 3 changed cases (m82_zhop Z-scan/R258, rose C2/C3 SEQWARN, stringart dominant-feed metadata); source archives unchanged

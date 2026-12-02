@@ -1,0 +1,221 @@
+[meta] .r2pending-gq4nzkf3.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-v2jmh8w2.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-bdqw_iq7.r2tmp: thumbnail + time + filament added
+[stringart] planning 150 chords (greedy, 100x100 grid)...
+[meta] .r2pending-h1ik5chz.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-neux1jq5.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-xwbai7tn.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-033ojpwx.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-crrvfob4.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-1x8rdiuc.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-58h11qdm.r2tmp: thumbnail + time + filament added
+[r2_texture] R286: vase/single-wall - BUMPS direction forced IN (Haftung: displacement never over the wall edge)
+
+   frame 9x13 default                                          1 file(s)   1.8s
+   frame 9x13 depth3 minimal                                   1 file(s)   1.3s
+   frame 9x13 depth60 CASE                                     1 file(s)   6.7s
+   frame 9x13 border4 corner30                                 1 file(s)   1.5s
+   frame 9x13 border30 corner0                                 2 file(s)   3.0s
+   frame 10x15 (multi)                                         2 file(s)   2.2s
+   frame 13x18 stand                                           2 file(s)   2.9s
+   frame A6 OVAL                                               2 file(s)   2.3s
+   frame A6 OVAL depth18 CASE                                  2 file(s)   4.0s
+   frame SIDE closure                                          1 file(s)   1.5s
+   frame hang all 4                                            4 file(s)   6.8s
+   frame FLIP front                                            1 file(s)   1.2s
+   frame LINES IN                                              1 file(s)   1.6s
+   frame WAVES OUT amp2                                        1 file(s)   2.0s
+   frame HEX                                                   1 file(s)   1.9s
+   frame infill5 top1 bot0                                     1 file(s)   0.6s
+   frame infill100 top15 bot15                                 1 file(s)   2.6s
+   frame disc GLASS front                                      1 file(s)   2.6s
+   frame disc PLEXI back                                       1 file(s)   1.7s
+   frame disc FOIL                                             1 file(s)   2.5s
+   frame disc LITHO back case                                  1 file(s)   2.7s
+   frame cable CASE                                            1 file(s)   3.2s
+   frame KIT (40x200)                                          2 file(s)   0.7s
+   frame KIT stand vers99                                      2 file(s)   0.7s
+   frame no ironing                                            1 file(s)   1.8s
+   frame layer_h 0.12 first 0.08                               1 file(s)   2.5s
+   label SMOOTH grow auto                                      1 file(s)   0.2s
+   label MONO grow auto                                        1 file(s)   0.1s
+   label COND grow auto                                        1 file(s)   0.1s
+   label NARROW grow auto                                      1 file(s)   0.1s
+   label CAPS grow auto                                        1 file(s)   0.1s
+   label 5 lines                                               1 file(s)   0.1s
+   label fixed 60x30                                           1 file(s)   0.1s
+   label fixed size40                                          1 file(s)   0.6s
+   label grow size2 (floor)                                    1 file(s)   0.1s
+   label spacing10 stroke4                                     1 file(s)   0.1s
+   label stroke nozzle single-line                             1 file(s)   0.1s
+   label hole side 1                                           1 file(s)   0.1s
+   label hole side 2                                           1 file(s)   0.1s
+   label hole side 3                                           1 file(s)   0.1s
+   label hole side 4                                           1 file(s)   0.1s
+   label hole_d 2.5 / 16                                       2 file(s)   0.3s
+   label 24 queue (max)                                        1 file(s)   0.8s
+   label 24x 80x40 5-line -> split into parts (bed respected)  1 file(s)   5.1s
+   label 24x 30x15 5-line fits (gap 6)                         1 file(s)   1.6s
+   label 16x 30x15 5-line fits (gap 12 default)                1 file(s)   1.0s
+   label 2-line multi unknown chars                            1 file(s)   0.3s
+   label no color2 no ironing no brim                          1 file(s)   0.1s
+   label tiny 12x10                                            1 file(s)   0.0s
+   label layer 0.06/0.42                                       1 file(s)   0.1s
+   ties CLASSIC default                                        1 file(s)   0.2s
+   ties LOOP default                                           1 file(s)   0.2s
+   ties CLASSIC no brim                                        1 file(s)   0.2s
+   ties LOOP 6x long180                                        1 file(s)   0.2s
+   ties 1 layer / 8 layers                                     2 file(s)   0.2s
+   ties narrow 3mm short 50                                    1 file(s)   0.1s
+   angle 90 default                                            1 file(s)   0.2s
+   angle 30 / 170                                              2 file(s)   0.4s
+   angle flat connector                                        1 file(s)   0.2s
+   angle walls1 holes0                                         1 file(s)   0.3s
+   angle walls6 holes6 rib2                                    1 file(s)   0.2s
+   angle ironing 4x                                            1 file(s)   0.5s
+   angle short legs 20mm                                       1 file(s)   0.0s
+   bridge default                                              1 file(s)   0.5s
+   bridge 40mm 60pct                                           1 file(s)   0.5s
+   bridge 3 layers slow                                        1 file(s)   0.6s
+   bridge tall towers                                          1 file(s)   0.7s
+   seal FLAT default                                           1 file(s)   0.1s
+   seal GROOVE                                                 1 file(s)   0.1s
+   seal 120x90 ironing                                         1 file(s)   0.2s
+   litho default                                               1 file(s)   4.4s
+   litho levels8 no frame                                      1 file(s)   3.8s
+   litho small 40mm no brim                                    1 file(s)   0.8s
+   litho ironing 0.12                                          1 file(s)   4.6s
+   litho FLAT default                                          1 file(s)   1.5s
+   litho FLAT colors3x4 ironing                                1 file(s)   2.8s
+   litho FLAT 160mm                                            1 file(s)   3.2s
+   litho FLAT no frame no brim                                 1 file(s)   1.0s
+   stencil 3 bands default                                     3 file(s)   1.6s
+   stencil 2 bands small                                       2 file(s)   0.6s
+   stencil 4 bands thick 1.2mm                                 4 file(s)   3.4s
+   stencil 3 bands + negative                                  4 file(s)   2.1s
+   resonance both axes                                         1 file(s)   3.7s
+   resonance x only shaper                                     1 file(s)   1.8s
+   range source (vase-like)                                    1 file(s)   1.2s
+   range mid 5-20                                              1 file(s)   0.3s
+   range floor+top+brim                                        1 file(s)   0.5s
+   range top-only 30-38                                        1 file(s)   0.4s
+   bricks mixed queue                                          1 file(s)   0.7s
+   bricks slopes+arch                                          1 file(s)   0.4s
+   bricks tech+round                                           1 file(s)   0.5s
+   bricks inverted slope                                       1 file(s)   0.2s
+   bricks colors BY_LAYER                                      2 file(s)   0.7s
+   bricks colors BY_OBJECT                                     1 file(s)   0.6s
+   bricks nobrim                                               1 file(s)   0.0s
+   figures parts 100                                           1 file(s)   1.3s
+   figures single 100                                          1 file(s)   0.9s
+   figures parts colors                                        4 file(s)   1.3s
+   figures 50 display                                          1 file(s)   0.3s
+   brickkit BY_LAYER                                           2 file(s)   0.7s
+   brickkit BY_OBJECT                                          1 file(s)   0.7s
+   texture FUZZY on label                                      1 file(s)   0.1s
+   texture BUMPS RIDGES on frame                               1 file(s)   2.7s
+   texture BUMPS WAVES on frame                                1 file(s)   2.7s
+   texture BUMPS GRID on frame                                 1 file(s)   2.7s
+   texture BUMPS HATCH on frame                                1 file(s)   2.7s
+   texture BUMPS CHECKER on frame                              1 file(s)   2.8s
+   texture BUMPS HEX on frame                                  1 file(s)   2.8s
+   texture BUMPS HONEYCOMB on frame                            1 file(s)   2.8s
+   texture BUMPS BASKET on frame                               1 file(s)   2.9s
+   texture BUMPS ROPE on frame                                 1 file(s)   2.6s
+   texture BUMPS PLANKS on frame                               1 file(s)   3.0s
+   texture BUMPS BRICKS on frame                               1 file(s)   3.1s
+   texture BUMPS SANDSTONE on frame                            1 file(s)   3.1s
+   texture BUMPS CONCRETE on frame                             1 file(s)   3.1s
+   texture BUMPS CLAY on frame                                 1 file(s)   3.3s
+   texture BUMPS CREPE on frame                                1 file(s)   3.1s
+   texture BUMPS FABRIC on frame                               1 file(s)   2.9s
+   texture BUMPS PLUSH on frame                                1 file(s)   2.9s
+   texture BUMPS HILBERT on frame                              1 file(s)   4.9s
+   texture BUMPS SCRATCH on frame                              1 file(s)   3.0s
+   texture BUMPS GLITCH on frame                               1 file(s)   2.2s
+   texture BUMPS STONEWALL on frame                            1 file(s)   3.1s
+   texture BUMPS RUBBLE on frame                               1 file(s)   3.0s
+   texture BUMPS TILES on frame                                1 file(s)   3.1s
+   texture BUMPS PARQUET on frame                              1 file(s)   3.0s
+   texture BUMPS LAMINATE on frame                             1 file(s)   3.2s
+   texture BUMPS MAZE on frame                                 1 file(s)   9.9s
+   texture BUMPS PERFORATION on frame                          1 file(s)   2.9s
+   texture BUMPS VENT on frame                                 1 file(s)   3.0s
+   texture BUMPS CARBON on frame                               1 file(s)   3.0s
+   texture BUMPS PINDOTS on frame                              1 file(s)   2.7s
+   texture BUMPS OCTAGONS on frame                             1 file(s)   3.0s
+   texture BUMPS CHAINLINK on frame                            1 file(s)   2.8s
+   texture BUMPS NETGRID on frame                              1 file(s)   2.7s
+   texture BUMPS RINGS on frame                                1 file(s)   3.1s
+   texture BUMPS OAK on frame                                  1 file(s)   3.3s
+   texture BUMPS BEECH on frame                                1 file(s)   3.3s
+   texture BUMPS KNOT on frame                                 1 file(s)   3.3s
+   texture BUMPS OLDBARK on frame                              1 file(s)   3.2s
+   texture BUMPS LEATHER on frame                              1 file(s)   3.1s
+   texture BUMPS ORANGE on frame                               1 file(s)   3.0s
+   texture BUMPS CRACKS on frame                               1 file(s)   3.1s
+   texture BUMPS WRINKLE on frame                              1 file(s)   3.0s
+   texture BUMPS HEARTS on frame                               1 file(s)   2.3s
+   texture BUMPS GOLF on frame                                 1 file(s)   2.8s
+   texture BUMPS BASKETBALL on frame                           1 file(s)   3.2s
+   texture BUMPS RAUFASER on frame                             1 file(s)   3.4s
+   texture BUMPS ROOFTILES on frame                            1 file(s)   3.1s
+   texture BUMPS CROCHET on frame                              1 file(s)   2.9s
+   texture BUMPS DEEP BARK 2.0 on frame                        1 file(s)   3.3s
+   texture BUMPS DEEP PINDOTS 1.6 on frame                     1 file(s)   3.0s
+   scale 150/150 on label                                      1 file(s)   0.0s
+   scale 200/100 on label                                      1 file(s)   0.0s
+   cake cut horizontal on label                                2 file(s)   0.1s
+   cake cut tilted + reorient on label                         2 file(s)   0.1s
+   cake cut LOWER only                                         1 file(s)   0.1s
+   string art SPIRAL 80mm                                      1 file(s)   0.4s
+   string art PHOTO from image                                 1 file(s)   1.3s
+   chain: range excerpt of a TEXTURED file                     1 file(s)   0.1s
+   chain: texture on a SCALED file                             1 file(s)   0.2s
+   chain: range excerpt of a CAKE half                         1 file(s)   0.1s
+   chain: range excerpt of STRING ART                          1 file(s)   0.2s
+   labels MIXED jobs: 4 fonts x sizes on one plate             1 file(s)   0.3s
+   labels SCRIPT swash line (collision guard)                  1 file(s)   0.1s
+   texture BUMPS MAP on frame                                  1 file(s)   2.8s
+   plot png convert                                            1 file(s)   0.0s
+   plot txt convert                                            1 file(s)   0.0s
+   hc ties CLASSIC max 12mm x150                               1 file(s)   0.1s
+   hc ties LOOP min 2mm                                        1 file(s)   0.1s
+   hc ties 8x layers5                                          1 file(s)   0.4s
+   hc ties LOOP layers8 single                                 1 file(s)   0.1s
+   hc ties layer_h 0.08/0.32                                   1 file(s)   0.1s
+   hc angle 45 flat cs off                                     1 file(s)   0.2s
+   hc angle 120 holes3 d8                                      1 file(s)   0.3s
+   hc angle unequal legs 80/30                                 1 file(s)   0.2s
+   hc angle w40 walls3 holes4                                  1 file(s)   0.3s
+   hc angle layer 0.28 no rib                                  1 file(s)   0.2s
+   hc angle 20 sharp                                           1 file(s)   0.1s
+   hc seal thin ring od40 id34                                 1 file(s)   0.0s
+   hc seal 0.4mm 2 layers                                      1 file(s)   0.0s
+   hc seal tall 6mm GROOVE                                     1 file(s)   0.6s
+   hc seal tiny 20x6                                           1 file(s)   0.1s
+   hc label base1 text4                                        1 file(s)   0.1s
+   hc label stroke 0.8 fat                                     1 file(s)   0.1s
+   hc label fixed 200x100                                      1 file(s)   1.5s
+   hc label specials+2lines                                    1 file(s)   0.3s
+   hc label color2 layers6                                     1 file(s)   0.2s
+   hc frame depth4 corner0 flat                                1 file(s)   1.4s
+   hc frame corner12 wall0.8 loops3                            1 file(s)   2.4s
+   hc frame WAVES OUT amp3 angle15                             2 file(s)   3.1s
+   hc frame LINES angle75 space2                               1 file(s)   2.2s
+   hc frame FOIL front captured                                1 file(s)   2.7s
+   hc frame A6 stand+case+cable                                2 file(s)   4.2s
+   hc frame 13x18 FLIP ironing off                             2 file(s)   2.2s
+   hc frame KIT wall2 infill25                                 2 file(s)   1.9s
+   hc frame HEX size4.5 top3 bot4                              1 file(s)   2.3s
+   hc range outline+solid floor                                1 file(s)   1.4s
+   hc range top outline grid brim5                             1 file(s)   0.7s
+   hc range holes E14+E27                                      1 file(s)   0.4s
+   hc range from layer 1                                       1 file(s)   0.3s
+   hc litho source                                             1 file(s)   1.7s
+   hc litho 2-band FLAT on litho                               1 file(s)   4.2s
+   hc texture FUZZY on frame                                   1 file(s)   2.9s
+   .86 invariants: every swept file carries the v5 tag + a sane retract verdict
+
+======================================================================
+MEGATEST: 224 runs, 237 files checked, 0 FAIL

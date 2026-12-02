@@ -1,0 +1,9 @@
+test_collector_wiring (__main__.RetentionTests.test_collector_wiring) ... ok
+test_overflow_and_default_off (__main__.RetentionTests.test_overflow_and_default_off) ... ok
+test_real_rose_longest_paths_and_ring (__main__.RetentionTests.test_real_rose_longest_paths_and_ring) ... ok
+test_retention_keeps_longest_and_is_opt_in (__main__.RetentionTests.test_retention_keeps_longest_and_is_opt_in) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 3.253s
+
+OK

@@ -1,0 +1,5 @@
+
+=== Gates ===
+[gate] config_validator: PASSED
+[gate] bash -n setup.sh: OK
+[gate] bash -n update.sh: OK

@@ -1,0 +1,13 @@
+{
+  "commit": "91b7c84",
+  "sha256": {
+    "tools/r2_bricks_colors.py": "97424449feb7c92d140b9706ca3713874fc2171e7a1f188f8db32008ae21bd7b",
+    "tools/r2_bricks_color_edges.py": "cf2c5432e0e539dd1e3c1e417cdb865525c9185542805e5366a6384b2da76c21",
+    "tools/r2_bricks_gcode.py": "9fe91078311758dcecfa313d5244438e286a2107d1092e1895c75a94c8738899",
+    "tools/r2_bricks_job.py": "d9e60b95fa58847a64fd6d24a22a71c3b5c3c0ff49c1f96b03eabd976077ecf9",
+    "tools/r2_bricks_orientation.py": "5d9a42aaba1e3bc4810e8729b9ddb7b6897d91df44196e66e70df27dffb6ade3",
+    "tools/r2_bricks_sections.py": "6c1325c27afbc91e35e3a539877a9c39baa62c001877d0be4ce7f1331d75684e",
+    "tools/verify_bricks_sets.py": "391778cd81dded115536cde618be4c182685cc9f21c1084868b74777d90fd49b",
+    "tools/test_release54_bricks_boundaries.py": "260765db5a7226eb2948cb922c3eb23d1796f54656afe4bd2345de69c917a315"
+  }
+}
