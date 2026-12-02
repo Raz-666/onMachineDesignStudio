@@ -3,7 +3,12 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-26.52 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-26.53 (R285). Auto-checked against reality by
+
+> **26.53 Stützen/Farben:** Zusätzlich begrenzte Modellstützen und echte manuelle
+> Quellfarb-Extrusion. Normal pausieren, manuell laden/primen, bewusst RESUME;
+> kein automatisches Entladen/Purgen. Farbhaut nicht pixelgenau. Vollständiges
+> Bricks/Botanicals weiterhin offen. [Bedienung/Grenzen](../docs-notes/BRICKS-STUETZEN-FARBEN-26.53.md).
 
 > **26.52 Gesamtlisten:** Mehr als 32 Exemplare automatisch in begrenzten Chargen,
 > gemeinsame G-Code-Freigabe samt BOM/Druckplan oder Diagnose ohne Teilausgabe.

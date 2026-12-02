@@ -47,6 +47,16 @@ def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
 
 
+def source_identity(geometry):
+    # Alpha backing depends on the requested body color, not on source
+    # revision. Bind original PNG hashes across batches/colors, retain full
+    # rendered derivation in each row's independently hashed provenance.
+    data=deepcopy(geometry)
+    if 'texture_images' in data:
+        data['texture_images']=[dict(url=x['url'],source_sha256=x['source_sha256']) for x in data['texture_images']]
+    return data
+
+
 def write_failure(parent,request,failures,checked,tick):
     reports=parent/'Pruefberichte';reports.mkdir(exist_ok=True)
     temp=Path(tempfile.mkdtemp(prefix='.pruefung-',dir=reports))
@@ -85,9 +95,16 @@ def verify_plate(path,record,tick=lambda:None):
     expected={item['name'] for item in record['instances']}
     if len(expected)!=len(record['instances']):raise CatalogError('Bricks: doppelte Objektnamen')
     defined=[];printed=Counter();active=None;starts=ends=0
+    layer=0;changes=[];pending_color=False
     with Path(path).open() as stream:
         for number,line in enumerate(stream):
             if number%1024==0:tick()
+            if line.strip()==';LAYER_CHANGE':layer+=1
+            if line.startswith('_BRICKS_COLOR_CHANGE'):
+                match=re.fullmatch(r'_BRICKS_COLOR_CHANGE COLOR=(RB_[0-9]{1,6}|RGB_[0-9A-F]{6})\n?',line)
+                if not match or active not in expected or pending_color:
+                    raise CatalogError('Bricks: Farbwechsel ohne sichere Instanz/Extrusion')
+                changes.append(dict(before_layer=layer,object=active,color=match[1]));pending_color=True
             if line.startswith('EXCLUDE_OBJECT_DEFINE NAME='):defined.append(line.split('NAME=')[1].split()[0])
             if line.startswith('EXCLUDE_OBJECT_START NAME='):
                 active=line.split('NAME=')[1].strip()
@@ -99,10 +116,12 @@ def verify_plate(path,record,tick=lambda:None):
                 e=re.search(r'\bE(-?[0-9.]+)',line)
                 if e and float(e[1])>0:
                     if active not in expected:raise CatalogError('Bricks: Extrusion ohne Originalteil-Instanz')
-                    printed[active]+=1
+                    printed[active]+=1;pending_color=False
     if (len(defined)!=len(expected) or set(defined)!=expected or set(printed)!=expected or starts!=1 or ends!=1):
         raise CatalogError('Bricks: G-Code-Objekt-/Start-/Endabgleich fehlgeschlagen')
-    return dict(objects=len(expected),extrusion_segments=sum(printed.values()),exact=True)
+    if pending_color or changes!=record.get('filament_plan',{}).get('changes',[]):
+        raise CatalogError('Bricks: G-Code-Farbwechselplan stimmt nicht mit echter Ausgabe ueberein')
+    return dict(objects=len(expected),extrusion_segments=sum(printed.values()),exact=True,manual_color_changes=len(changes))
 
 
 def reconcile(rows,plates):
@@ -193,7 +212,7 @@ def build(http,basket,output,batch_builder,settings,tick=lambda:None):
                 continue
             child=Path(files[-1]);data=json.loads(child.read_text());changed=False
             for local,(index,offset,n) in enumerate(selection):
-                row=rows[index];part=data['parts'][local];current=digest(part['geometry']);ident=str(row['id'])
+                row=rows[index];part=data['parts'][local];current=digest(source_identity(part['geometry']));ident=str(row['id'])
                 if ((index in row_versions and row_versions[index]!=current)
                         or (ident in source_versions and source_versions[ident]!=current)):
                     blocked.add(index);changed=True
@@ -260,11 +279,15 @@ def build(http,basket,output,batch_builder,settings,tick=lambda:None):
                   'Vollständige Teileliste, kein montierter Satz und keine physische Passungsfreigabe.',
                   'Alle Platten einzeln bewusst auswählen/starten. Kein automatischer Folgeplattenstart.',
                   'Vor jeder Platte angegebene Original-Farb-ID als Filament laden. Stützen ggf. entfernen.',
-                  'Keine Zuordnung von RGB zu einem ungeprüften Werkzeug.','',
+                  'Keine Zuordnung von RGB zu einem ungeprüften Werkzeug.',
+                  'Dekorwechsel: bei jeder angekuendigten Farbe normal pausieren, manuell laden/primen, Austritt entfernen und RESUME bestaetigen. Kein automatisches Entladen/Purgen.','',
                   'Mengenabgleich: %d / %d Exemplare, %d Teilepositionen.'%
                   (summary['generated_instances'],summary['requested_instances'],summary['requested_rows']),'',
                   '| Platte | Datei | Original-Farb-ID | Exemplare |','|---|---|---|---|']
             for n,p in enumerate(plates,1):plan.append('| %d | %s | %s | %d |'%(n,p['file'],p['requested_color'],len(p['instances'])))
+            for n,p in enumerate(plates,1):
+                for change in p.get('filament_plan',{}).get('changes',[]):
+                    plan.append('- Platte %d, vor Schicht %d, %s: %s manuell laden/primen, dann RESUME.'%(n,change['before_layer'],change['object'],change['color']))
             atomic(target/'DRUCKPLAN.md',('\n'.join(plan)+'\n').encode())
             manifest['documents']={name:file_sha256(target/name) for name in ('BOM.csv','DRUCKPLAN.md')}
             atomic(target/'manifest.json',(json.dumps(manifest,indent=2)+'\n').encode())

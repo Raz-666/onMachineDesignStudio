@@ -189,7 +189,10 @@ def validate_caps(mesh,tick):
 def plan(mesh,layer_h,nozzle,tick=lambda:None,support_mode='OFF'):
     from r2_bricks_support import MODES,attach
     if support_mode not in MODES:raise CatalogError('Bricks: unbekannter Stuetzmodus')
-    result=_plan(mesh,layer_h,nozzle,tick,permit_support=support_mode=='BED')
+    result=_plan(mesh,layer_h,nozzle,tick,permit_support=support_mode!='OFF')
+    if support_mode=='MODEL':
+        from r2_bricks_support_model import attach as model_support
+        return model_support(result,tick)
     return attach(result,tick) if support_mode=='BED' else result
 
 
@@ -208,7 +211,11 @@ def _plan(mesh,layer_h,nozzle,tick,permit_support=False):
     width=nozzle*1.08;layers=[];previous=Polygon();moves=0
     for n in range(count):
         tick();shape=section(mesh,lo[2]+(n+.5)*h,tick)
-        if shape.is_empty:raise CatalogError('Bricks: leere/abgehobene Quellschicht')
+        if shape.is_empty:
+            if not permit_support:raise CatalogError('Bricks: leere/abgehobene Quellschicht')
+            layers.append(dict(z=(n+1)*h,walls=[],fill=[],bridge_mm=0.,holes=[],_shape=shape,_needs_support=False))
+            previous=shape
+            continue
         # No buffer(0), hole filling, voxel replacement or model scaling.
         center=shape.buffer(-width/2,join_style=2)
         if center.is_empty or any(center.intersection(p).is_empty for p in polygons(shape)):
@@ -245,15 +252,18 @@ def footprint_size(bb,nozzle):
     return tuple(high[i]-low[i]+2*(BRIM_MM+nozzle*1.08) for i in (0,1))
 
 
-def validate_settings(bed,nozzle,layer_h,material,max_z,max_velocity,max_accel,filament,orientation,support_mode):
+def validate_settings(bed,nozzle,layer_h,material,max_z,max_velocity,max_accel,filament,orientation,support_mode,color_mode='OFF'):
+    from r2_bricks_colors import MODES as COLOR_MODES
+    if color_mode not in COLOR_MODES:raise CatalogError('Bricks: unbekannter Farbwechselmodus')
+    if color_mode=='MANUAL' and material!='PLA':raise CatalogError('Bricks: manuelle Farbseparation derzeit nur fuer PLA')
     from r2_bricks_orientation import MODES
     from r2_bricks_support import MODES as SUPPORT_MODES
     # Validate frozen numeric types and finite bed data before any source I/O.
     parse_request(repr(dict(bed=bed,nozzle=nozzle,layer_h=layer_h,material=material,
                            max_z=max_z,max_velocity=max_velocity,max_accel=max_accel,
-                           filament=filament,orientation=orientation,support_mode=support_mode)))
+                           filament=filament,orientation=orientation,support_mode=support_mode,color_mode=color_mode)))
     if support_mode not in SUPPORT_MODES:raise CatalogError('Bricks: unbekannter Stuetzmodus')
-    if support_mode=='BED' and material!='PLA':raise CatalogError('Bricks: Bettstuetzprofil derzeit nur fuer PLA')
+    if support_mode!='OFF' and material!='PLA':raise CatalogError('Bricks: Bettstuetzprofil derzeit nur fuer PLA')
     if orientation not in MODES:raise CatalogError('Bricks: unbekannte Druckausrichtung')
     if material not in ('PLA','PETG','ABS','ASA','TPU'):raise CatalogError('Bricks: ungueltiges Material')
     if not .25<=nozzle<=1.0 or not .08<=layer_h<=min(.32,nozzle*.8):raise CatalogError('Bricks: Duese/Schichthoehe ungueltig')
@@ -264,22 +274,22 @@ def validate_settings(bed,nozzle,layer_h,material,max_z,max_velocity,max_accel,f
 
 
 def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
-          max_velocity=120.,max_accel=1500.,filament=1.75,tick=lambda:None,orientation='ORIGINAL',support_mode='OFF'):
+          max_velocity=120.,max_accel=1500.,filament=1.75,tick=lambda:None,orientation='ORIGINAL',support_mode='OFF',color_mode='OFF'):
     from r2_bricks_job import build as whole_job
     settings=dict(bed=bed,nozzle=nozzle,layer_h=layer_h,material=material,max_z=max_z,
                   max_velocity=max_velocity,max_accel=max_accel,filament=filament,
-                  orientation=orientation,support_mode=support_mode)
+                  orientation=orientation,support_mode=support_mode,color_mode=color_mode)
     validate_settings(**settings)
     return whole_job(http,basket,output,_build_batch,settings,tick)
 
 
 def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
-          max_velocity=120.,max_accel=1500.,filament=1.75,tick=lambda:None,orientation='ORIGINAL',support_mode='OFF'):
+          max_velocity=120.,max_accel=1500.,filament=1.75,tick=lambda:None,orientation='ORIGINAL',support_mode='OFF',color_mode='OFF'):
     import r2_postproc as pp
     from lego_rebrickable_ldraw_catalog import part_mesh
     from r2_bricks_orientation import choose,source_to_bed
     from r2_bricks_job import BatchCapacityError
-    validate_settings(bed,nozzle,layer_h,material,max_z,max_velocity,max_accel,filament,orientation,support_mode)
+    validate_settings(bed,nozzle,layer_h,material,max_z,max_velocity,max_accel,filament,orientation,support_mode,color_mode)
     if not basket or any(type(r.get('quantity')) is not int or r['quantity']<1 for r in basket):
         raise CatalogError('Bricks: leere/ungueltige Teileliste')
     if sum(r['quantity'] for r in basket)>MAX_INSTANCES:raise BatchCapacityError('Bricks: maximal 32 Originalteil-Instanzen je interner Charge')
@@ -288,11 +298,17 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
         raise CatalogError('Bricks: ungueltige Quell-Farb-ID')
     for index,row in enumerate(rows):
         tick();mesh,source=part_mesh(http,row['data'],tick)
-        if source.get('texture_mapping_present') or source.get('fixed_face_palette'):
+        decorated=bool(source.get('texture_mapping_present') or source.get('fixed_face_palette')
+                       or any(run.get('ldraw_color')!='16' for run in source.get('face_color_runs',[])))
+        if decorated and color_mode!='MANUAL':
             raise CatalogError('Bricks: mehrfarbige Flaechen brauchen echte Farbseparation - kein einfarbiger Ersatz')
         p,pose=choose(mesh,layer_h,nozzle,bed,max_z,material,orientation,tick,
                       max_moves=MAX_MOVES,support_mode=support_mode)
-        row['print_orientation']=pose
+        row['print_orientation']=pose;row['geometry']=source
+        if decorated:
+            from r2_bricks_colors import separate
+            separate(http,row,mesh,p,tick)
+            if p['moves']>MAX_MOVES:raise CatalogError('Bricks: Farbseparations-Bahnbudget ueberschritten')
         if 'support' in p:row['support']=p['support']
         if sum(x['moves']*rows[i]['quantity'] for i,x in enumerate(plans))+p['moves']*row['quantity']>MAX_MOVES:
             raise BatchCapacityError('Bricks: Chargen-Bahnbudget ueberschritten')
@@ -318,11 +334,11 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
     target=Path(tempfile.mkdtemp(prefix='.original-gcode-',dir=parent));pending=[];files=[]
     try:
         manifest=dict(schema='r2-original-bricks-gcode/1',parts=rows,settings=dict(nozzle=nozzle,layer_h=layer_h,material=material,bed=list(bed),max_z=max_z,
-                      max_velocity=max_velocity,max_accel=max_accel,filament=filament,orientation=orientation,support_mode=support_mode),
+                      max_velocity=max_velocity,max_accel=max_accel,filament=filament,orientation=orientation,support_mode=support_mode,color_mode=color_mode),
                       actual_gcode=True,autostart=False,assembled_set=False,physical_fit_verified=False,
                       section_join_tolerance_mm=JOIN_MM,brim_mm=round(BRIM_MM/(nozzle*1.08))*(nozzle*1.08),
                       first_layer_mm_s=min(20,max_velocity/2),bridge_limit_mm=MAX_BRIDGE_MM,
-                      limitations=['Only opt-in straight bed supports, no model-on-model supports','Single target color per part, no decorated/fixed-face-color parts','Narrow core gaps may remain below nozzle resolution'],plates=[])
+                      limitations=['Opt-in vertical PLA supports; MODEL mode needs lateral access, no trees','Surface color skin sampled at half bead width; manual changes/priming only, no automatic filament handling','Narrow core gaps may remain below nozzle resolution'],plates=[])
         for number,plate in enumerate(plates,1):
             tick();positions=pack_rectangles([size(i) for i in plate],bed)
             color=str(rows[plate[0]['row']]['color'])
@@ -346,7 +362,7 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
                 a('; R2 original-source Bricks G-Code, no native replacement codes')
                 a('; Requested source color ID: '+color+' - load before starting this plate')
                 if any(e['plan'].get('support',{}).get('used') for e in entries):
-                    a('; Experimental PLA bed supports: detach after cooling; removal/fit not physically verified')
+                    a('; Experimental PLA supports: detach after cooling; removal/fit not physically verified')
                 a(pp.TAG)
                 actual_h=entries[0]['plan']['layer_h']
                 type_suffix=',SUPPORT' if any(e['plan'].get('support',{}).get('used') for e in entries) else ''
@@ -356,6 +372,16 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
                     a('EXCLUDE_OBJECT_DEFINE NAME=%s CENTER=%.3f,%.3f POLYGON=%s'%(e['name'],x+w/2,y+h/2,json.dumps([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],separators=(',',':'))))
                 a('PRINT_START MATERIAL=%s LAYER_HEIGHT=%.5f TOTAL_LAYERS=%d'%(material,actual_h,len(heights)))
                 a('G90');a('M83');a('M107')
+                current_color='RB_'+color;changes=[]
+                def change_color(key):
+                    nonlocal current_color
+                    if key==current_color:return
+                    from r2_bricks_colors import MAX_SWAPS
+                    if len(changes)>=MAX_SWAPS:raise CatalogError('Bricks: zu viele manuelle Farbwechsel je Platte')
+                    if not re.fullmatch(r'(RB_[0-9]{1,6}|RGB_[0-9A-F]{6})',key):raise CatalogError('Bricks: unsicherer Farbcode')
+                    a('_BRICKS_COLOR_CHANGE COLOR='+key)
+                    changes.append(dict(before_layer=n+1,object=e['name'],color=key))
+                    current_color=key
                 for n,z in enumerate(heights):
                     tick();a(';LAYER_CHANGE');a('LAYER_MARK');pen.set_z(z)
                     for e in entries:
@@ -364,6 +390,7 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
                         layer=p['layers'][n];transform=e['transform'];a('EXCLUDE_OBJECT_START NAME='+e['name'])
                         pen.hole_polys=[[transform(v) for v in ring] for ring in layer['holes']]
                         if n==0:
+                            change_color('RB_'+color)
                             shape=section_source_footprint(layer,p['width'])
                             a(pp._apply_type_lines('BRIM'))
                             steps=max(1,round(BRIM_MM/p['width']))
@@ -371,14 +398,28 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
                                 for polygon in polygons(shape.buffer(distance,join_style=1)):
                                     emit(pen,[transform(v) for v in polygon.exterior.coords],p['layer_h'],p['width'],1800,pp)
                         if layer.get('support_walls') or layer.get('support_fill'):
+                            change_color('RB_'+color)
                             a(pp._apply_type_lines('SUPPORT'))
+                            if layer.get('support_on_model'):a('M106 S255')
                             for vertices in layer['support_walls']+layer['support_fill']:
                                 tick();emit(pen,[transform(v) for v in vertices],p['layer_h'],p['width'],1200,pp)
-                        for kind,paths in [('BRIDGE' if layer['bridge_mm'] or layer.get('on_support') else 'WALL-OUTER',layer['walls']),('BRIDGE' if layer['bridge_mm'] or layer.get('on_support') else 'INFILL-SOLID',layer['fill'])]:
+                        for key,normal_kind in [('walls','WALL-OUTER'),('fill','INFILL-SOLID')]:
+                            kind='BRIDGE' if layer['bridge_mm'] or layer.get('on_support') else normal_kind
                             a(pp._apply_type_lines(kind))
                             if kind=='BRIDGE':a('M106 S255')
-                            for vertices in paths:
-                                tick();emit(pen,[transform(v) for v in vertices],p['layer_h'],p['width'],1800 if n==0 else 2400,pp)
+                            paths=layer.get('color_'+key)
+                            if paths is None:paths=[dict(color='RB_'+color,vertices=vertices) for vertices in layer[key]]
+                            else:
+                                # Same layer/type only: preserve wall-before-core and
+                                # previous-layer bridge anchors, avoid a pause at every
+                                # alternating pixel run. Geometry/volume stay identical.
+                                by_color={}
+                                for segment in paths:by_color.setdefault(segment['color'],[]).append(segment)
+                                order=sorted(by_color,key=lambda c:(c!=current_color,c))
+                                paths=[segment for c in order for segment in by_color[c]]
+                            for segment in paths:
+                                tick();change_color(segment['color'])
+                                emit(pen,[transform(v) for v in segment['vertices']],p['layer_h'],p['width'],1800 if n==0 else 2400,pp)
                         a('EXCLUDE_OBJECT_END NAME='+e['name'])
                 a('M107');a('PRINT_END');sink.flush()
             # Explicit normal speed 40 => common normalizer's first-layer governor 20mm/s.
@@ -393,7 +434,7 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
             manifest['plates'].append(dict(file=path.name,requested_color=color,filament_change='Load requested part color before starting this plate',
                 instances=[dict(row=e['item']['row'],part=rows[e['item']['row']]['id'],color=color,copy=e['item']['copy'],name=e['name'],placement=e['pos'],
                     source_to_bed=source_to_bed(rows[e['item']['row']]['print_orientation']['matrix'],
-                                              e['plan']['bounds'],e['pos'],BRIM_MM+nozzle*1.08)) for e in entries],layers=len(heights)))
+                                              e['plan']['bounds'],e['pos'],BRIM_MM+nozzle*1.08)) for e in entries],layers=len(heights),filament_plan=dict(initial='RB_'+color,changes=changes,manual_prime_required=bool(changes),auto_unload=False,auto_purge=False)))
         tick()
         # Serialize only publication, never source/network/slicing. All files
         # stay hidden until the complete version is committed in one rename.
@@ -470,14 +511,16 @@ def parse_request(raw):
         if not isinstance(raw,str) or len(raw)>4096:raise ValueError()
         r=ast.literal_eval(raw)
         required={'bed','nozzle','layer_h','material','max_z','max_velocity','max_accel','filament'}
-        if not required<=set(r) or set(r)-required-{'orientation','support_mode'}:raise ValueError()
+        if not required<=set(r) or set(r)-required-{'orientation','support_mode','color_mode'}:raise ValueError()
+        from r2_bricks_colors import MODES as COLOR_MODES
+        if r.get('color_mode','OFF') not in COLOR_MODES:raise ValueError()
         from r2_bricks_support import MODES as SUPPORT_MODES
         if r.get('support_mode','OFF') not in SUPPORT_MODES:raise ValueError()
         from r2_bricks_orientation import MODES
         if r.get('orientation','ORIGINAL') not in MODES:raise ValueError()
         if not isinstance(r['bed'],(list,tuple)) or len(r['bed'])!=4:raise ValueError()
         if any(type(v) not in (int,float) or not math.isfinite(v) or abs(v)>10000
-               for v in list(r['bed'])+[v for k,v in r.items() if k not in ('bed','material','orientation','support_mode')]):raise ValueError()
+               for v in list(r['bed'])+[v for k,v in r.items() if k not in ('bed','material','orientation','support_mode','color_mode')]):raise ValueError()
         if r['material'] not in ('PLA','PETG','ABS','ASA','TPU'):raise ValueError()
         return r
     except (ValueError,TypeError,SyntaxError,RecursionError,KeyError):

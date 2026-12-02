@@ -1,14 +1,14 @@
 {
  "generator": "menu_json_export.py (.136j R211)",
  "source": "lcd_menues.cfg",
- "sections": 2617,
+ "sections": 2618,
  "counts": {
   "list": 354,
   "command": 1609,
   "vsdlist": 1,
-  "input": 653
+  "input": 654
  },
- "sha256": "756a4d7fc0e22c2f",
+ "sha256": "160a2da42a9fa3f0",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -18425,15 +18425,28 @@
             "children": []
            },
            {
-            "id": "__main __gen __bricks __online __jobs __support",
+            "id": "__main __gen __bricks __online __jobs __color_mode",
             "type": "input",
-            "name": "Stuetzen: {['Aus','Nur vom Bett'][menu.input|int]}",
-            "input": "{['OFF','BED'].index(printer['save_variables'].variables.catalog_gcode_support|default('OFF'))}",
+            "name": "Dekor: {['Aus','Manuell wechseln'][menu.input|int]}",
+            "input": "{['OFF','MANUAL'].index(printer['save_variables'].variables.catalog_gcode_color_mode|default('OFF'))}",
             "input_min": "0",
             "input_max": "1",
             "input_step": "1",
             "gcode": [
-             "SAVE_VARIABLE VARIABLE=catalog_gcode_support VALUE='\"{['OFF','BED'][menu.input|int]}\"'"
+             "SAVE_VARIABLE VARIABLE=catalog_gcode_color_mode VALUE='\"{['OFF','MANUAL'][menu.input|int]}\"'"
+            ],
+            "children": []
+           },
+           {
+            "id": "__main __gen __bricks __online __jobs __support",
+            "type": "input",
+            "name": "Stuetzen: {['Aus','Nur vom Bett','Auch auf Modell'][menu.input|int]}",
+            "input": "{['OFF','BED','MODEL'].index(printer['save_variables'].variables.catalog_gcode_support|default('OFF'))}",
+            "input_min": "0",
+            "input_max": "2",
+            "input_step": "1",
+            "gcode": [
+             "SAVE_VARIABLE VARIABLE=catalog_gcode_support VALUE='\"{['OFF','BED','MODEL'][menu.input|int]}\"'"
             ],
             "children": []
            },

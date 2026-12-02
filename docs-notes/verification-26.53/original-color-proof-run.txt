@@ -1,0 +1,1 @@
+PASS: 358 independent real-original color segments; {'RGB_FAC80A': 244, 'RGB_1E5AA8': 114} 4 copies; zero outside source color faces

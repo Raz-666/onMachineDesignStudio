@@ -1,3 +1,16 @@
+## 26.53: Modellstützen und manuelle Quellfarben im direkten G-Code
+
+Zusätzlich zu Bettstützen: senkrechte PLA-Modellstützen mit echten oberen und
+unteren Luftschichten, nachgewiesener extrudierter Basis und seitlichem Zugang.
+Zuschaltbare feste Quellfarben/PLANAR-PNG als tatsächlich getrennte Extrusionen;
+normaler PAUSE-Parkweg, manuell laden/primen, bewusst RESUME. Kein automatisches
+Entladen/Purgen oder Werkzeug-Raten. Farbhaut nur begrenzt abgetastet, nicht
+pixelgenau. FIFO/Zweifachbindung/atomare Ausgabe erhalten. **Bricks insgesamt
+bleibt offen:** allgemeine Originalgeometrie, weitergehende Supports/Dekors und
+vollständige originalgetreue Botanicals-Sätze sind nicht durch diese Profile
+abgenommen. Physische Abnahme separat, kein Test-Go.
+Bedienung/Grenzen: `BRICKS-STUETZEN-FARBEN-26.53.md`.
+
 ## 26.52: Ganze Originalteilelisten als atomarer G-Code-Auftrag
 
 32 Exemplare sind nur noch interne Chargengrenze. Gesamte bestaetigte Liste

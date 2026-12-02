@@ -17114,6 +17114,7 @@ _ADDED135 += ['__main __gen __bricks __online __jobs __'+p for p in ('gcode','la
 _ADDED135 += ['__main __gen __bricks __online __jobs __orientation']
 # .51: opt-in bed support generation, no old path removed.
 _ADDED135 += ['__main __gen __bricks __online __jobs __support']
+_ADDED135 += ['__main __gen __bricks __online __jobs __color_mode']
 _ADDED135 += ['__main __gen __frame __jobs']+['__main __gen __frame __jobs __'+p for p in ('status','add','remove','clear','build')]+['__main __gen __frame __jobs __row'+str(i) for i in range(8)]
 _REMOVED135=sorted(set(_REMOVED135))
 _ADDED135 = sorted(set(_ADDED135))

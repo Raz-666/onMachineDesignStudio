@@ -75,7 +75,7 @@ def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_move
     from r2_bricks_gcode import plan,footprint_size,MAX_TRIANGLES,MAX_MOVES,geometry_api
     from r2_bricks_support import MODES as SUPPORT_MODES
     if support_mode not in SUPPORT_MODES:raise CatalogError('Bricks: unbekannter Stuetzmodus')
-    if support_mode=='BED' and material!='PLA':raise CatalogError('Bricks: Bettstuetzprofil derzeit nur fuer PLA')
+    if support_mode!='OFF' and material!='PLA':raise CatalogError('Bricks: Bettstuetzprofil derzeit nur fuer PLA')
     geometry_api()  # dependency failures are not mistaken for an unsuitable pose
     if mode not in MODES:raise CatalogError('Bricks: unbekannte Druckausrichtung')
     if len(mesh)>MAX_TRIANGLES:raise CatalogError('Bricks: Mesh-Budget ueberschritten')

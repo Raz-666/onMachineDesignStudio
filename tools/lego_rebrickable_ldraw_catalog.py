@@ -258,9 +258,9 @@ def part_mesh(http, row, tick=lambda:None):
         raw=http.get(url)
         palette_source=dict(url=url,sha256=hashlib.sha256(raw).hexdigest())
         for line in raw.decode('utf-8-sig').splitlines():
-            match=re.match(r'^0 !COLOUR .+? CODE ([0-9]+) VALUE (#?[0-9a-fA-F]{6})\b(.*)',line)
+            match=re.match(r'^0\s+!COLOUR\s+.+?\s+CODE\s+([0-9]+)\s+VALUE\s+(#?[0-9a-fA-F]{6})\b(.*)',line)
             if match:
-                alpha=re.search(r'\bALPHA ([0-9]+)\b',match[3])
+                alpha=re.search(r'\bALPHA\s+([0-9]+)\b',match[3])
                 opacity=int(alpha[1]) if alpha else 255
                 if not 0<=opacity<=255:raise CatalogError('Invalid LDraw alpha')
                 palette[match[1]]='#'+match[2].lstrip('#').upper()+('%02X'%opacity)

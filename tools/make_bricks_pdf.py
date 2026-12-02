@@ -502,6 +502,29 @@ def build_pdf(out_pdf):
             titel='Bricks-Quellkatalog, RC und historische native Generatoren',
         )
         st = doc.story
+        st += H1('26.53: Modellstuetzen und manuelle Quellfarben im G-Code')
+        st += P('Teileliste: Stuetzen Aus / Nur vom Bett / Auch auf Modell; Farbe Aus / '
+                'Manuell wechseln. Beide neuen Profile nur PLA. Senkrechte Modellstuetzen '
+                'brauchen echte extrudierte Basis, oben und unten je eine reale Luftschicht '
+                'und seitlichen Zugang. Keine eingeschlossenen Stuetzen, kein Mesh-Repair. '
+                'Seitlicher 2-D-Zugang beweist keine reale Entnehmbarkeit. '
+                'Feste Quellfarben und PLANAR-PNG werden als echte getrennte Bahnen extrudiert; '
+                'bis acht Farben und 128 Wechsel je Platte, keine Werkzeug-/Filament-Vermutung.')
+        st += P('Farbhaut an vorhandenen Bahnen bis halbe Linienbreite abgetastet, NICHT '
+                'pixelgenau oder volumetrisch. Unerreichte Dekorflaechen, unbekannte oder '
+                'transparente Farben und Budgets blockieren statt einfarbigem Ersatz. '
+                'Gleichfarbige Bahnen innerhalb gleicher Schicht/Bahnart zusammengefasst. '
+                'DRUCKPLAN.md nennt Wechsel. Vor Start Grundfarbe laden; bei Farbwechsel '
+                'normale PAUSE/Parken, manuell laden und sauber primen, Austritt entfernen, '
+                'bewusst RESUME. Kein automatisches Entladen/Purgen/M600; nach manuellem '
+                'Priming wird alter Park-Retract nicht nochmals nachgefuellt. '
+                'FIFO, Zweifachbindung und atomarer Gesamtmengenabgleich bleiben erhalten.')
+        st += P('Bricks insgesamt bleibt OFFEN: allgemeine Originalgeometrie, weitergehende '
+                'Supports/Dekoration und vollstaendige originalgetreue Botanicals-Saetze '
+                'sind nicht abgenommen. Physische Passung/Trennung/Farbqualitaet separat '
+                'ungeprueft, kein Drucker-Test-Go. Bedienung und konkrete Grenzen: '
+                'docs-notes/BRICKS-STUETZEN-FARBEN-26.53.md. Folgende aeltere Staende '
+                'beschreiben die historische Entwicklung, keine aktuelle Gesamtabnahme.')
         st += H1('26.52: Ganze Originalteileliste als atomarer Druckdateiauftrag')
         st += P('G-Code erzeugen 2x verarbeitet die gesamte bestaetigte Teileliste. '
                 '32 Exemplare sind nur noch interne Chargengrenze; grosse Mengen werden '

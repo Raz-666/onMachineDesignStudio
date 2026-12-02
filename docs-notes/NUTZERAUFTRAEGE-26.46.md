@@ -94,3 +94,13 @@ Schnittueberlagerungen ohne erfundene Loecher. Dies ersetzt NICHT die offenen
 allgemeinen Supports, Dekor-Filamentseparation oder den Nachweis aller
 originalgetreuen Botanicals-Saetze. Hardwareabnahme separat. Andere Auftraege
 unveraendert. Details: `BRICKS-GESAMTAUFTRAG-26.52.md`.
+
+## Teilstand 26.53 – begrenzte Modellstützen und manuelle Farbextrusion
+
+U46-01 **weiterhin teilweise/offen**: zusätzlich senkrechte Modellstützen mit
+realen Luftinterfaces/Quellbead-Untergrund und begrenzte feste Flächenfarben/
+PLANAR-PNG als echte getrennte G-Code-Extrusion. Normale PAUSE, manuell
+laden/primen, bewusst RESUME; kein Werkzeug-Raten/Auto-Purge. Kein pixelgenauer
+Dekorbeweis, keine vollständigen Original-Botanicals-Sätze. Allgemeine
+Geometrie-/Support-/Dekorlücken sind weiter Implementierungsarbeit.
+Andere U46-Aufträge unverändert. `BRICKS-STUETZEN-FARBEN-26.53.md`.

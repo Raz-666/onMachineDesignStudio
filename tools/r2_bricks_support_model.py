@@ -1,0 +1,95 @@
+"""Vertical breakaway supports on bed OR existing model, with two air interfaces.
+
+No new source material is invented. Existing source beads, not ideal source
+masks, must support each on-model start across exactly one empty layer.
+Trapped 2-D cavities are rejected. Lateral accessibility is a geometric check,
+not a physical removal/strength certification or a general tree generator.
+"""
+from r2_catalog import CatalogError
+
+
+def attach(plan,tick=lambda:None):
+    from r2_bricks_gcode import geometry_api,polygons,supported,MAX_MOVES,JOIN_MM
+    from r2_bricks_support import paths_for,deposited,XY_GAP_MM,MAX_SUPPORT_AREA_MM2,MAX_SUPPORT_LAYER_UPDATES
+    Polygon,_,_,box,union=geometry_api()
+    layers=plan['layers'];h=plan['layer_h'];width=plan['width'];gap=max(width,XY_GAP_MM)
+    if h>.24+1e-9:raise CatalogError('Bricks: Modellstuetzen brauchen hoechstens 0.24mm Schichten')
+    shapes=[layer['_shape'] for layer in layers]
+    lo,hi=plan['bounds'];footprint=box(lo[0],lo[1],hi[0],hi[1])
+    exterior=footprint.buffer(2*width,join_style=2)
+    masks=[Polygon() for _ in layers];requests=[];updates=0
+    # The first and last actual empty model layer around every support bead
+    # are reserved before printing, not merely annotated in a manifest.
+    clear=[]
+    for j in range(len(layers)):
+        tick()
+        obstacle=union(shapes[max(0,j-1):min(len(shapes),j+2)]).buffer(gap,join_style=2)
+        clear.append(footprint.difference(obstacle))
+    for n,layer in enumerate(layers):
+        tick()
+        if not layer['_needs_support']:continue
+        if n<2:raise CatalogError('Bricks: kein Platz fuer Modellstuetze mit freier Trennschicht')
+        demand=shapes[n].difference(shapes[n-1].buffer(h+JOIN_MM))
+        live=demand.buffer(width,join_style=2).intersection(footprint)
+        top=n-2;top_area=0.
+        for j in range(top,-1,-1):
+            tick();updates+=1
+            if updates>MAX_SUPPORT_LAYER_UPDATES:raise CatalogError('Bricks: Modellstuetz-Arbeitsbudget ueberschritten')
+            live=live.intersection(clear[j])
+            if j==top:top_area=live.area
+            if live.is_empty:break
+            masks[j]=masks[j].union(live)
+            if masks[j].area>MAX_SUPPORT_AREA_MM2:raise CatalogError('Bricks: Modellstuetzflaechen-Budget ueberschritten')
+        if top_area<=1e-8:raise CatalogError('Bricks: kein freier Modellstuetzkopf')
+        requests.append(dict(part_layer=n+1,support_last_layer=top+1,z_gap_mm=h,area_mm2=top_area))
+    if not requests:
+        for layer in layers:layer.pop('_shape');layer.pop('_needs_support')
+        plan['support']=dict(mode='MODEL',used=False,xy_gap_mm=gap,z_gap_mm=h,requests=[],moves=0,model_base_layers=[])
+        return plan
+    model_ink=[]
+    for layer in layers:
+        tick();model_ink.append(deposited(layer['walls']+layer['fill'],width))
+    coverage=[];extra=0;model_bases=[]
+    for n,(mask,layer) in enumerate(zip(masks,layers)):
+        tick();previous=coverage[n-1] if n else Polygon()
+        base=model_ink[n-2] if n>=2 else Polygon()
+        walls=[];fill=[];ink=Polygon();on_model=False
+        if not mask.is_empty:
+            # An isolated cavity cannot acquire a fictional removal route.
+            # Obstacles are widened by the nozzle width/XY gap; every mask
+            # component needs connection to exterior air at its own height.
+            free=exterior.difference(shapes[n].buffer(gap,join_style=2))
+            reachable=union([piece for piece in polygons(free) if piece.boundary.intersects(exterior.boundary)])
+            if mask.difference(reachable.buffer(JOIN_MM)).area>1e-6:
+                raise CatalogError('Bricks: eingeschlossene Modellstuetze ohne seitlichen Zugang')
+            walls,fill=paths_for(mask,width,bool(n%2));ink=deposited(walls+fill,width)
+            if ink.difference(mask.buffer(JOIN_MM*2)).area>1e-5:
+                raise CatalogError('Bricks: Modellstuetzbahn verlaesst freigegebene Flaeche')
+            # Current AND adjacent source layers must be empty around supports;
+            # only the actual source beads TWO layers below may start a base.
+            for j in range(max(0,n-1),min(len(shapes),n+2)):
+                if ink.intersection(shapes[j].buffer(gap-JOIN_MM*2,join_style=2)).area>1e-5:
+                    raise CatalogError('Bricks: Modellstuetze verletzt Seiten-/Trennschichtabstand')
+            if any(p.area<4*width**2 for p in polygons(mask)):
+                raise CatalogError('Bricks: Modellstuetz-Auflage zu klein')
+            supported(walls+fill,previous.union(base),h,first=n==0)
+            fresh=ink.difference(previous.buffer(h+JOIN_MM)) if n else Polygon()
+            on_model=not fresh.is_empty and fresh.area>1e-5
+            if on_model:
+                if n<2 or base.is_empty:raise CatalogError('Bricks: Modellstuetzstart ohne extrudierten Untergrund')
+                model_bases.append(dict(layer=n+1,source_last_layer=n-1,z_gap_mm=h,area_mm2=fresh.area))
+        layer['support_walls']=walls;layer['support_fill']=fill;layer['support_on_model']=on_model
+        coverage.append(ink);extra+=sum(len(p)-1 for p in walls+fill)
+        if extra+plan['moves']>MAX_MOVES:raise CatalogError('Bricks: Modellstuetz-/Bahnbudget ueberschritten')
+    for n,layer in enumerate(layers):
+        tick();previous=shapes[n-1] if n else Polygon();head=coverage[n-2] if n>=2 else Polygon()
+        layer['bridge_mm']=supported(layer['walls']+layer['fill'],previous.union(head),h,first=n==0)
+        layer['on_support']=bool(layer['_needs_support'])
+        if layer['on_support'] and head.is_empty:raise CatalogError('Bricks: kein extrudierter Modellstuetzkopf')
+        layer.pop('_shape');layer.pop('_needs_support')
+    layers[0]['brim_walls']=layers[0]['walls']+layers[0]['support_walls']
+    plan['moves']+=extra
+    plan['support']=dict(mode='MODEL',used=True,xy_gap_mm=gap,z_gap_mm=h,requests=requests,moves=extra,
+                         dense=True,model_base_layers=model_bases,side_access_checked=True,
+                         physical_removal_verified=False,bounds_within_source_xy=True)
+    return plan
