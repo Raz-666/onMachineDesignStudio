@@ -9,13 +9,25 @@ from r2_catalog import CatalogError
 
 
 def attach(plan,tick=lambda:None):
+    # Prefer the original footprint. A one-bead exterior margin is a second
+    # fully checked support plan, not permission to skip any interface guard.
+    from copy import deepcopy
+    try:return _attach(deepcopy(plan),tick,False)
+    except CatalogError as first:
+        if 'budget' in str(first).lower():raise
+        try:return _attach(deepcopy(plan),tick,True)
+        except CatalogError:raise first
+
+
+def _attach(plan,tick,expanded):
     from r2_bricks_gcode import geometry_api,polygons,supported,MAX_MOVES,JOIN_MM
     from r2_bricks_support import paths_for,deposited,XY_GAP_MM,MAX_SUPPORT_AREA_MM2,MAX_SUPPORT_LAYER_UPDATES
     Polygon,_,_,box,union=geometry_api()
     layers=plan['layers'];h=plan['layer_h'];width=plan['width'];gap=max(width,XY_GAP_MM)
     if h>.24+1e-9:raise CatalogError('Bricks: Modellstuetzen brauchen hoechstens 0.24mm Schichten')
     shapes=[layer['_shape'] for layer in layers]
-    lo,hi=plan['bounds'];footprint=box(lo[0],lo[1],hi[0],hi[1])
+    lo,hi=plan['bounds'];margin=width if expanded else 0.
+    footprint=box(lo[0]-margin,lo[1]-margin,hi[0]+margin,hi[1]+margin)
     exterior=footprint.buffer(2*width,join_style=2)
     masks=[Polygon() for _ in layers];requests=[];updates=0
     # The first and last actual empty model layer around every support bead
@@ -49,11 +61,19 @@ def attach(plan,tick=lambda:None):
     model_ink=[]
     for layer in layers:
         tick();model_ink.append(deposited(layer['walls']+layer['fill'],width))
-    coverage=[];extra=0;model_bases=[]
+    coverage=[];extra=0;model_bases=[];pruned=[]
     for n,(mask,layer) in enumerate(zip(masks,layers)):
         tick();previous=coverage[n-1] if n else Polygon()
         base=model_ink[n-2] if n>=2 else Polygon()
         walls=[];fill=[];ink=Polygon();on_model=False
+        if not mask.is_empty:
+            keep=[]
+            for piece in polygons(mask):
+                tick()
+                if piece.area<4*width**2 or piece.buffer(-width/2,join_style=2).area<=1e-12:
+                    pruned.append(dict(layer=n+1,area_mm2=piece.area))
+                else:keep.append(piece)
+            mask=union(keep)
         if not mask.is_empty:
             # An isolated cavity cannot acquire a fictional removal route.
             # Obstacles are widened by the nozzle width/XY gap; every mask
@@ -88,8 +108,14 @@ def attach(plan,tick=lambda:None):
         if layer['on_support'] and head.is_empty:raise CatalogError('Bricks: kein extrudierter Modellstuetzkopf')
         layer.pop('_shape');layer.pop('_needs_support')
     layers[0]['brim_walls']=layers[0]['walls']+layers[0]['support_walls']
+    nonempty=[ink for ink in coverage if not ink.is_empty]
+    if nonempty:
+        support_bounds=union(nonempty).bounds
+        plan['bounds'][0][0]=min(lo[0],support_bounds[0]);plan['bounds'][0][1]=min(lo[1],support_bounds[1])
+        plan['bounds'][1][0]=max(hi[0],support_bounds[2]);plan['bounds'][1][1]=max(hi[1],support_bounds[3])
     plan['moves']+=extra
     plan['support']=dict(mode='MODEL',used=True,xy_gap_mm=gap,z_gap_mm=h,requests=requests,moves=extra,
                          dense=True,model_base_layers=model_bases,side_access_checked=True,
-                         physical_removal_verified=False,bounds_within_source_xy=True)
+                         physical_removal_verified=False,bounds_within_source_xy=not expanded,allowed_xy_margin_mm=margin,
+                         pruned_unprintable_components=pruned)
     return plan

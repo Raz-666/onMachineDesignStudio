@@ -1,0 +1,106 @@
+{
+  "40460-1-proof.json": {
+    "bytes": 159446,
+    "sha256": "67544f6ce86a463b6793cadce9a824ba239434b167eb0e5937bea2a9f5388a9a"
+  },
+  "40461-1-proof.json": {
+    "bytes": 135643,
+    "sha256": "eef478954d51da6ebcb53afb01ded18b71992ba9196133e025a812f70534351f"
+  },
+  "40646-1-proof.json": {
+    "bytes": 106177,
+    "sha256": "ffb358ae9f140f49e095455f2cc9f0e5a2d6c4f2f01db0ff4d3d1402327dc7a9"
+  },
+  "README.md": {
+    "bytes": 1940,
+    "sha256": "dfb1a751471ca19c65cb0483078aa777da3029d3623df3c24c917addc2247a2f"
+  },
+  "complete-set-run.txt": {
+    "bytes": 470,
+    "sha256": "6eb17312b69aad67ead040b008c90e2a1f5f62581f358aeba6e3b03ff777dcde"
+  },
+  "original-rose-selected-proof.json": {
+    "bytes": 136630,
+    "sha256": "bd0d14ea26dc4bf0088d539fc65d99aeae2e3b944918433d9b3fca6896023269"
+  },
+  "original-rose-selected-proof.py.txt": {
+    "bytes": 2749,
+    "sha256": "123dc1a53a9a74b5d611f885210e3a86b9ac3cf08ef0aa7615834ff69aec8afd"
+  },
+  "original-rose-selected-run.txt": {
+    "bytes": 144,
+    "sha256": "af0e682db1fa446792ba768a7f8184e14e58dbcd6e38d31b05edb2d32f22d422"
+  },
+  "original-selected-proof.json": {
+    "bytes": 276859,
+    "sha256": "29ab0d9b95b6a5cda9470c8df342eaccc8140358243fdcd8b2ec58f7ab08bd35"
+  },
+  "original-selected-proof.py.txt": {
+    "bytes": 2711,
+    "sha256": "57fda06b55ff24fddb9bd5c5bc7ee0aa7d7b2a7fa540bc5564810a3da64fa22f"
+  },
+  "original-selected-run.txt": {
+    "bytes": 144,
+    "sha256": "5c764aecbef9801120d1e6d585237dacb89622f5a7b31c01dac5ba76c3aa4031"
+  },
+  "set-summary.json": {
+    "bytes": 483,
+    "sha256": "ea246c7008d6d4ec99ed254dd0b27bdd35bc0af2e9d3c54405c39765b073328e"
+  },
+  "shapely18-test53.txt": {
+    "bytes": 4079,
+    "sha256": "8856a1621525c2ae492400496bfa586cdc27825371b938bfa18b161334d3c4a5"
+  },
+  "shapely18-test56.txt": {
+    "bytes": 2082,
+    "sha256": "d884add3287ce7da94036caac17ab1c73ff7868372d3891d6e2f6b73af4b09a5"
+  },
+  "test-results.json": {
+    "bytes": 1014,
+    "sha256": "6f2eecca0efddf906f9e84d6fa0a40fa47836d8d3cf7e10bbc21022921e5ce6c"
+  },
+  "test_release40_catalogues.py.txt": {
+    "bytes": 4788,
+    "sha256": "dbb3b54844dba3395b322b85ae89e6942477251139ad93db757911a9d6011493"
+  },
+  "test_release47_bricks.py.txt": {
+    "bytes": 2295,
+    "sha256": "e39ced6b877a9810426204c7adf6e908f064e05819cd2c40916356c3b96f4b56"
+  },
+  "test_release48_textures.py.txt": {
+    "bytes": 2706,
+    "sha256": "ef06832611651ecfe557ebb14cb702043acb5e58be06f7e18e32dedbf0fc51df"
+  },
+  "test_release49_bricks_gcode.py.txt": {
+    "bytes": 3254,
+    "sha256": "ad55ba860bfa45ce1670a2bccede8b4fc98f551690398b1d5426ebc6fa13a43a"
+  },
+  "test_release50_bricks_orientation.py.txt": {
+    "bytes": 2332,
+    "sha256": "bb6ff7e873351bd5fe38810df8c63939d34871f2b44419deac2878f40f5144cb"
+  },
+  "test_release51_bricks_support.py.txt": {
+    "bytes": 1912,
+    "sha256": "ea6e02262722ce331d05b9156119c3736ef070235bb1c1abb3ce3d8724dd24f7"
+  },
+  "test_release52_bricks_whole_job.py.txt": {
+    "bytes": 3513,
+    "sha256": "c891d7c117de4a6800bc641c8ec4245eda7e9329aff98f9f760707ceeb8a5d72"
+  },
+  "test_release53_bricks_printing.py.txt": {
+    "bytes": 4079,
+    "sha256": "c201aa26a44b9e6612ea43f9960bd860eb4f3e87d61c13b44ec1ff7d0ac49de1"
+  },
+  "test_release54_bricks_boundaries.py.txt": {
+    "bytes": 3360,
+    "sha256": "429a4c0f028b99e00e7884c7611600285e99dc6000cab4e61a399243cebf90df"
+  },
+  "test_release55_bricks_foundation.py.txt": {
+    "bytes": 1913,
+    "sha256": "ac01b4c455a01c2ebc36e66dd49ba08fa078f5fe102b7f8845463d9d195a9988"
+  },
+  "test_release56_bricks_seams.py.txt": {
+    "bytes": 2082,
+    "sha256": "b09ac86cb27ea70ec4b7d0129cacd4da6d2e9b7b3b281ab48e907b8b8183697d"
+  }
+}

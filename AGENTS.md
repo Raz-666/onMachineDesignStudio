@@ -1,3 +1,13 @@
+## Bricks-Arbeitsstand 26.56 – Gesamtauftrag weiter offen
+
+Freigegebene eindeutige numerische Nähte bis 0,01 mm mit Einzelnachweis,
+geclippte reale Ereignisflächen und vollständig nachgeprüfte Modellstütz-
+Kandidaten. Sechs zuvor gesperrte Inventarpositionen zusätzlich bahnfähig;
+15 ausgewählte Originalobjekte tatsächlich als G-Code rückgeprüft. **Kein
+vollständiger Satz fertig:** 40646-1 noch 10/16, 40461-1 14/19 und 40460-1
+15/21 Positionen gesperrt. Kein installierbares Update, Version bleibt 26.54.
+Details: `docs-notes/BRICKS-ARBEITSSTAND-26.56.md`.
+
 ## Unveröffentlichter Bricks-Arbeitsstand 26.55
 
 Startauflagen für Rundungen, genauere Ereigniskappenprüfung und offizielle/

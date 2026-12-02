@@ -73,7 +73,7 @@ def contact(mesh,plan,tick):
     return base.area
 
 
-def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_moves=None,support_mode='OFF'):
+def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_moves=None,support_mode='OFF',seam_surfaces=()):
     """Select among eligible actual plans, not bounding boxes.
 
     Original mode retains .49 path bytes and admission rules. AUTO ranks by
@@ -101,11 +101,14 @@ def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_move
             if high[2]-low[2]+.4>max_z:
                 raise CatalogError('Bricks: Quelle samt Z-Hop ueber Z-Grenze')
             pack_rectangles([footprint_size(bb,nozzle)],bed)
-            work=len(mesh)*(math.ceil((high[2]-low[2])/layer_h)+4*len({round(p[2],8) for t in transformed for p in t}))
+            work=(len(mesh)+len(seam_surfaces))*(math.ceil((high[2]-low[2])/layer_h)+4*len({round(p[2],8) for t in transformed for p in t}))
             if mode=='AUTO' and used+work>MAX_SEARCH_WORK:
                 complete=False;record['reason']='Suchbudget erreicht';continue
             used+=work
-            p=plan(transformed,layer_h,nozzle,tick,**({'support_mode':support_mode} if support_mode!='OFF' else {}))
+            options={'support_mode':support_mode} if support_mode!='OFF' else {}
+            if seam_surfaces:options['seam_surfaces']=seam_surfaces if name=='ORIGINAL' else rotate(seam_surfaces,matrix,tick)
+            p=plan(transformed,layer_h,nozzle,tick,**options)
+            pack_rectangles([footprint_size(p['bounds'],nozzle)],bed)
             if p['height']+.4>max_z:
                 raise CatalogError('Bricks: Quelle samt Startstuetze und Z-Hop ueber Z-Grenze')
             bridge=max(l['bridge_mm'] for l in p['layers'])

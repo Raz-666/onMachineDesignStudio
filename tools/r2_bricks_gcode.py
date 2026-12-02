@@ -43,6 +43,13 @@ def polygons(shape):
     if shape.is_empty:return []
     if shape.geom_type=='Polygon':return [shape]
     if shape.geom_type=='MultiPolygon':return list(shape.geoms)
+    if shape.geom_type=='GeometryCollection':
+        result=[]
+        for child in shape.geoms:
+            if child.geom_type in ('Polygon','MultiPolygon','GeometryCollection'):result.extend(polygons(child))
+            elif child.geom_type not in ('Point','MultiPoint','LineString','MultiLineString'):
+                raise CatalogError('Bricks: ungueltige Schnittflaeche')
+        return result
     raise CatalogError('Bricks: ungueltige Schnittflaeche')
 
 
@@ -55,7 +62,7 @@ def lines(shape):
     raise CatalogError('Bricks: ungueltige Bahngeometrie')
 
 
-def section(mesh,z,tick=lambda:None,join=JOIN_MM):
+def section(mesh,z,tick=lambda:None,join=JOIN_MM,seams=None,phase='section'):
     if type(join) not in (int,float) or not 0<join<=JOIN_MM:
         raise CatalogError('Bricks: ungueltige Schnitt-Join-Toleranz')
     Polygon,LineString,MultiPolygon,box,union=geometry_api()
@@ -87,6 +94,15 @@ def section(mesh,z,tick=lambda:None,join=JOIN_MM):
         if edge in edges:duplicate=True;continue
         edges.add(edge);adj[a].append(b);adj[b].append(a)
     if not edges:return Polygon()
+    if seams is not None:
+        from r2_bricks_seams import stitch
+        corrected=stitch(points,directed,seams)
+        if corrected:
+            from r2_bricks_sections import oriented_union
+            corrected_points,corrected_edges,corrections=corrected
+            result=oriented_union(corrected_points,corrected_edges,tick,join)
+            seams.add(z,phase,corrections)
+            return result
     from r2_bricks_sections import oriented_union
     def resolved():return oriented_union(points,directed,tick,join)
     if len(directed)>2048:raise CatalogError('Bricks: Quellschnitt-Kantenbudget ueberschritten')
@@ -167,12 +183,12 @@ def __point(p):
     return Point(p)
 
 
-def validate_caps(mesh,tick):
+def validate_caps(mesh,tick,seams=None,seam_surfaces=()):
     """A slicer must not manufacture a cap where the source has no surface.
 
-    At every source vertex height, discontinuous section-area changes need
-    corresponding horizontal triangles. Tiny sloped changes are covered only
-    by the documented section tolerance, never by arbitrary 3-D repair.
+    At every source vertex height, section-area changes need actual source
+    surfaces in that event slab. Clip all triangles to the slab before XY
+    projection; shallow caps are real surfaces too, not missing flat faces.
     """
     Polygon,LineString,MultiPolygon,box,union=geometry_api()
     events=sorted({round(p[2],8) for tri in mesh for p in tri})
@@ -180,23 +196,23 @@ def validate_caps(mesh,tick):
     for i,z in enumerate(events):
         tick()
         step=min([.000001]+[(events[j+1]-events[j])/4 for j in (i-1,i) if 0<=j<len(events)-1])
-        before=section(mesh,z-step,tick,join=min(JOIN_MM,step/10));after=section(mesh,z+step,tick,join=min(JOIN_MM,step/10))
+        checkpoint=len(seams.records) if seams is not None else 0
+        before=section(mesh,z-step,tick,join=min(JOIN_MM,step/10),seams=seams,phase='cap-before')
+        after=section(mesh,z+step,tick,join=min(JOIN_MM,step/10),seams=seams,phase='cap-after')
         change=before.difference(after.buffer(JOIN_MM)).union(after.difference(before.buffer(JOIN_MM)))
-        caps=[]
-        for tri in mesh:
-            if all(abs(p[2]-z)<1e-7 for p in tri):
-                cap=Polygon([(p[0],p[1]) for p in tri])
-                if cap.area>1e-12:caps.append(cap)
-        from r2_bricks_caps import contact_skin
-        skin=contact_skin(mesh,z,tick)
-        if change.difference(union(caps).buffer(JOIN_MM).union(skin)).area>1e-6:
-            raise CatalogError('Bricks: fehlende horizontale Quellflaeche - keine erfundene Deck-/Bodenschicht')
+        from r2_bricks_caps import surface_slab
+        source_closing=surface_slab(list(mesh)+list(seam_surfaces),z-step,z+step,tick)
+        closing=source_closing.buffer(JOIN_MM)
+        if seams is not None:closing=closing.union(seams.envelope(checkpoint))
+        remaining=change.difference(closing)
+        if remaining.area>1e-6:
+            raise CatalogError('Bricks: fehlende Quellflaeche am Z-Ereignis - keine erfundene Deck-/Bodenschicht')
 
 
-def plan(mesh,layer_h,nozzle,tick=lambda:None,support_mode='OFF'):
+def plan(mesh,layer_h,nozzle,tick=lambda:None,support_mode='OFF',seam_surfaces=()):
     from r2_bricks_support import MODES,attach
     if support_mode not in MODES:raise CatalogError('Bricks: unbekannter Stuetzmodus')
-    result=_plan(mesh,layer_h,nozzle,tick,permit_support=support_mode!='OFF')
+    result=_plan(mesh,layer_h,nozzle,tick,permit_support=support_mode!='OFF',seam_surfaces=seam_surfaces)
     if support_mode=='MODEL':
         from r2_bricks_support_model import attach as model_support
         from r2_bricks_start_support import prepare
@@ -207,21 +223,23 @@ def plan(mesh,layer_h,nozzle,tick=lambda:None,support_mode='OFF'):
     return attach(result,tick) if support_mode=='BED' else result
 
 
-def _plan(mesh,layer_h,nozzle,tick,permit_support=False):
+def _plan(mesh,layer_h,nozzle,tick,permit_support=False,seam_surfaces=()):
     Polygon,LineString,MultiPolygon,box,union=geometry_api()
-    if not mesh or any(len(t)!=3 for t in mesh) or len(mesh)>MAX_TRIANGLES:raise CatalogError('Bricks: Mesh-Budget ueberschritten')
+    if not mesh or any(len(t)!=3 for t in mesh) or len(mesh)>MAX_TRIANGLES or len(seam_surfaces)>MAX_TRIANGLES:raise CatalogError('Bricks: Mesh-Budget ueberschritten')
     points=[p for tri in mesh for p in tri]
     if any(len(p)!=3 or any(not math.isfinite(v) or abs(v)>10000 for v in p) for p in points):
         raise CatalogError('Bricks: ungueltige Quellkoordinaten')
     lo=[min(p[i] for p in points) for i in range(3)];hi=[max(p[i] for p in points) for i in range(3)]
     height=hi[2]-lo[2];count=int(math.ceil(height/layer_h-1e-7))
-    if not 1<=count<=MAX_LAYERS or len(mesh)*(count+4*len({round(p[2],8) for p in points}))>MAX_WORK:raise CatalogError('Bricks: Schicht-/Arbeitsbudget ueberschritten')
+    if not 1<=count<=MAX_LAYERS or (len(mesh)+len(seam_surfaces))*(count+4*len({round(p[2],8) for p in points}))>MAX_WORK:raise CatalogError('Bricks: Schicht-/Arbeitsbudget ueberschritten')
     h=height/count
     if h<.08:raise CatalogError('Bricks: Quellteil unter Mindestschichthoehe')
-    validate_caps(mesh,tick)
+    from r2_bricks_seams import SeamLog
+    seams=SeamLog(tick)
+    validate_caps(mesh,tick,seams,seam_surfaces)
     width=nozzle*1.08;layers=[];previous=Polygon();moves=0
     for n in range(count):
-        tick();shape=section(mesh,lo[2]+(n+.5)*h,tick)
+        tick();shape=section(mesh,lo[2]+(n+.5)*h,tick,seams=seams,phase='layer')
         if shape.is_empty:
             if not permit_support:raise CatalogError('Bricks: leere/abgehobene Quellschicht')
             layers.append(dict(z=(n+1)*h,walls=[],fill=[],bridge_mm=0.,holes=[],_shape=shape,_needs_support=False))
@@ -255,7 +273,7 @@ def _plan(mesh,layer_h,nozzle,tick,permit_support=False):
                            holes=[list(r.coords) for p in polygons(shape) for r in p.interiors]))
         if permit_support:layers[-1].update(_shape=shape,_needs_support=needs_support)
         previous=shape
-    return dict(layers=layers,bounds=[lo,hi],height=height,layer_h=h,width=width,moves=moves)
+    return dict(layers=layers,bounds=[lo,hi],height=height,layer_h=h,width=width,moves=moves,source_seams=seams.receipt())
 
 
 def footprint_size(bb,nozzle):
@@ -309,13 +327,15 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
         raise CatalogError('Bricks: ungueltige Quell-Farb-ID')
     for index,row in enumerate(rows):
         tick();mesh,source=part_mesh(http,row['data'],tick)
+        from r2_bricks_mesh_seams import repair,surfaces
+        mesh,row['source_mesh_seams']=repair(mesh,tick)
         decorated=bool(source.get('texture_mapping_present') or source.get('fixed_face_palette')
                        or any(run.get('ldraw_color')!='16' for run in source.get('face_color_runs',[])))
         if decorated and color_mode!='MANUAL':
             raise CatalogError('Bricks: mehrfarbige Flaechen brauchen echte Farbseparation - kein einfarbiger Ersatz')
         try:
             p,pose=choose(mesh,layer_h,nozzle,bed,max_z,material,orientation,tick,
-                          max_moves=MAX_MOVES,support_mode=support_mode)
+                          max_moves=MAX_MOVES,support_mode=support_mode,seam_surfaces=surfaces(row['source_mesh_seams']))
         except CatalogError as error:
             # Diagnostic JSON only, never commands or live LCD error text.
             # Bind all source hashes while bounding the human-readable sample.
@@ -326,7 +346,7 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
                 dependencies={k:dict(sha256=deps[k].get('sha256'),url=deps[k].get('url','')[:512]) for k in sorted(deps)[:32]},
                 dependencies_truncated=len(deps)>32)
             raise
-        row['print_orientation']=pose;row['geometry']=source
+        row['print_orientation']=pose;row['geometry']=source;row['source_seams']=p['source_seams']
         if decorated:
             from r2_bricks_colors import separate
             separate(http,row,mesh,p,tick,filament)
