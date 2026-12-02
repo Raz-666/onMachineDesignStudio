@@ -1,0 +1,22 @@
+test_actual_bridge_fan_and_speed_cap_nonpla_blocks (__main__.GcodeTests.test_actual_bridge_fan_and_speed_cap_nonpla_blocks) ... ok
+test_actual_motion_limits_and_first_layer_feed_metadata (__main__.GcodeTests.test_actual_motion_limits_and_first_layer_feed_metadata) ... ok
+test_colors_are_real_separate_plate_jobs_not_rgb_metadata (__main__.GcodeTests.test_colors_are_real_separate_plate_jobs_not_rgb_metadata) ... ok
+test_missing_later_source_and_decorated_geometry_no_partial_success (__main__.GcodeTests.test_missing_later_source_and_decorated_geometry_no_partial_success) ... ok
+test_multi_plate_cancel_removes_all_staging_not_old_output (__main__.GcodeTests.test_multi_plate_cancel_removes_all_staging_not_old_output) ... ok
+test_no_clobber_empty_existing_directory_and_version_names (__main__.GcodeTests.test_no_clobber_empty_existing_directory_and_version_names) ... ok
+test_real_source_parser_to_extrusion_holes_e_volume_and_brim (__main__.GcodeTests.test_real_source_parser_to_extrusion_holes_e_volume_and_brim) ... ok
+test_small_bed_overflow_z_and_nozzle_fail_without_output (__main__.GcodeTests.test_small_bed_overflow_z_and_nozzle_fail_without_output) ... ok
+test_both_engines_wire_existing_queue_and_existing_print_controls_retained (__main__.IntegrationTests.test_both_engines_wire_existing_queue_and_existing_print_controls_retained) ... ok
+test_global_queue_frozen_no_boot_replay_and_higher_ram_gate (__main__.IntegrationTests.test_global_queue_frozen_no_boot_replay_and_higher_ram_gate) ... ok
+test_lcd_double_confirmation_binds_basket_and_machine_and_pending (__main__.IntegrationTests.test_lcd_double_confirmation_binds_basket_and_machine_and_pending) ... ok
+test_request_parser_exact_numeric_schema_and_no_eval (__main__.IntegrationTests.test_request_parser_exact_numeric_schema_and_no_eval) ... ok
+test_service_original_snapshot_not_live_basket_and_no_autoselect (__main__.IntegrationTests.test_service_original_snapshot_not_live_basket_and_no_autoselect) ... ok
+test_budgets_and_cancel (__main__.SectionTests.test_budgets_and_cancel) ... ok
+test_concave_material_and_nested_holes_not_convex_hull (__main__.SectionTests.test_concave_material_and_nested_holes_not_convex_hull) ... ok
+test_open_duplicate_self_intersect_and_small_detail_fail (__main__.SectionTests.test_open_duplicate_self_intersect_and_small_detail_fail) ... ok
+test_overhang_floating_and_long_bridge_fail_anchored_roof_passes (__main__.SectionTests.test_overhang_floating_and_long_bridge_fail_anchored_roof_passes) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 0.704s
+
+OK

@@ -1,3 +1,25 @@
+## Verbindliche Nutzerkorrektur: Bricks muss G-Code erzeugen
+
+Der Nutzer hat den 3MF-Fokus ausdrücklich korrigiert: Der Bricks-Generator
+soll wie die anderen Generatoren direkt G-Code erzeugen. OBJ/3MF-Export und
+der Verweis auf externes manuelles Slicing erfüllen diesen Auftrag NICHT.
+Keine weiteren Export-/Textur-Zwischenreleases als Ersatz für diesen Druckpfad.
+
+Der vorhandene native `make_bricks`-G-Code-Pfad ist nicht an die aktive
+Originalkatalog-Teileliste angebunden. Diese Lücke ist Implementierungsarbeit,
+nicht allein Feldabnahme. Original-IDs dürfen nicht auf generische alte
+B2x4-/Figuren-Ersatzgeometrie umgedeutet werden. Quellteile müssen echte,
+geometrisch passende Extrusionspfade ergeben; Mengen/Farben, gemeinsame FIFO,
+Bestätigung, Abbruch, Brim/langsame Erstlage und normaler Druckjob-Lifecycle
+gehören dazu. Kein Auto-Druckstart. Alte Ausgaben/Exportfunktionen erhalten,
+aber nicht als erfüllten Bricks-Generator präsentieren.
+
+Konkreter Auftrag und Abnahmekriterien: `docs-notes/BRICKS-GCODE-NUTZERKORREKTUR.md`
+(von docs-notes aus `BRICKS-GCODE-NUTZERKORREKTUR.md`).
+26.49 implementiert einen begrenzten direkten Original-G-Code-Pfad; allgemeine
+Support-/Dekorfarbseparation und volle Botanicals-Saetze bleiben offen.
+Bedienung/Grenzen: `docs-notes/BRICKS-GCODE-26.49.md` bzw. `BRICKS-GCODE-26.49.md`.
+
 ## 26.48: Planare Bricks-Originaldekoration (Teilstand)
 
 Der gleiche 3MF-Platten-/FIFO-Pfad erhält jetzt unterstützte PLANAR-PNG-TEXMAP-

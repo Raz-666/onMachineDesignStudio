@@ -15,6 +15,13 @@ from r2_catalog import HTTP, Store, CatalogError, settings, atomic
 
 
 def configure(check=False):
+    try:
+        from r2_bricks_gcode import geometry_api
+        geometry_api()
+        print('Bricks G-Code: Shapely/GEOS vorhanden.')
+    except CatalogError:
+        print('Bricks G-Code deaktiviert: python3-shapely fehlt. Debian/Pi: sudo apt install python3-shapely')
+        print('Danach r2-postproc neu starten. Kein Paket wird automatisch installiert.')
     path=Path(os.environ.get('R2_CATALOG_CONFIG',Path.home()/'.config/r2-catalog/settings.json'))
     if path.is_symlink():
         raise CatalogError('Refusing symlink for secret settings')

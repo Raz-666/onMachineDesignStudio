@@ -4,6 +4,11 @@
 its cause, its fix and the test that holds it, in one table.
 
 *Stand: R2-2026-11-26.48 (R285). Auto-checked against reality by
+
+> **Original-Bricks G-Code (26.49):** Teileliste → G-Code erzeugen 2x.
+> Direkte Quell-Extrusion, separate Farbplatten, kein Auto-Start.
+> Bedienung, Shapely-Abhängigkeit und offene Support-/Dekorgrenzen:
+> [`BRICKS-GCODE-26.49.md`](../docs-notes/BRICKS-GCODE-26.49.md).
 `tools/r165_doc_check.py`; the version line here is not typed by hand —
 see "The version rule" below.*
 
