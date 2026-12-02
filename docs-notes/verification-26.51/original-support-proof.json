@@ -1,0 +1,211 @@
+{
+  "schema": "r2-original-bed-support-proof/1",
+  "part": "3001",
+  "pose": "Z_NEG",
+  "quantity": 2,
+  "source": {
+    "parts/3001.dat": {
+      "sha256": "6d535ceb5c6d1ea0000703c71c018839ddf874ef5b8c4035c16fd637ed56d5fe",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/parts/3001.dat"
+    },
+    "parts/s/3001s01.dat": {
+      "sha256": "ef4978adbb5d32d6ea4128d415cdb0b7e18a98f804a6a05526d6ba094a6b2b1a",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/parts/s/3001s01.dat"
+    },
+    "p/stud4.dat": {
+      "sha256": "f9c260e0c5d10a50156025aaaf196dd9ca59a1f4df3b974fe80a050876984793",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/stud4.dat"
+    },
+    "p/4-4edge.dat": {
+      "sha256": "4a18d6a625c45bac4434b8ce24398716f7a014517b72253395bbeb0db893030b",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4edge.dat"
+    },
+    "p/4-4cyli.dat": {
+      "sha256": "6d5c1ce5a53103c124d5ff00564da37c9ca1ff30803c564533c67728db86658e",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4cyli.dat"
+    },
+    "p/4-4ring3.dat": {
+      "sha256": "f29e976bb5ed7a26b057010ac8a41605138bfe9a0bafd76a30231d3da691bb44",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4ring3.dat"
+    },
+    "p/box5.dat": {
+      "sha256": "cbdbde0656b6037f595a7bfe3ae00cda51ab115e4b0db21baa8d349e78ab2a7d",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/box5.dat"
+    },
+    "p/box3u2p.dat": {
+      "sha256": "26a08787610a82dbae6c4c2cbd1f9e6704b0b8c5888bf521d1603abd356ff962",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/box3u2p.dat"
+    },
+    "p/stud.dat": {
+      "sha256": "a0c11d6fa9848ef9160a33848708e2136f4c6b07b6873e1ca8873b95d673e755",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/stud.dat"
+    },
+    "p/4-4disc.dat": {
+      "sha256": "f309e628f06a3a422234c393cd69db8fcd376f84d36ef46da5710f352efa8f68",
+      "actual_url": "https://github.com/gkjohnson/ldraw-parts-library/blob/1f24cac1821b9a86a5a84cd3a40291aad24679b3/complete/ldraw/p/4-4disc.dat"
+    }
+  },
+  "geometry": {
+    "part_num": "3001",
+    "ldraw": "3001.dat",
+    "dependencies": {
+      "parts/3001.dat": {
+        "sha256": "6d535ceb5c6d1ea0000703c71c018839ddf874ef5b8c4035c16fd637ed56d5fe",
+        "url": "https://library.ldraw.org/library/official/parts/3001.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ]
+      },
+      "parts/s/3001s01.dat": {
+        "sha256": "ef4978adbb5d32d6ea4128d415cdb0b7e18a98f804a6a05526d6ba094a6b2b1a",
+        "url": "https://library.ldraw.org/library/official/parts/s/3001s01.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ]
+      },
+      "p/stud4.dat": {
+        "sha256": "f9c260e0c5d10a50156025aaaf196dd9ca59a1f4df3b974fe80a050876984793",
+        "url": "https://library.ldraw.org/library/official/p/stud4.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ]
+      },
+      "p/4-4edge.dat": {
+        "sha256": "4a18d6a625c45bac4434b8ce24398716f7a014517b72253395bbeb0db893030b",
+        "url": "https://library.ldraw.org/library/official/p/4-4edge.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ]
+      },
+      "p/4-4cyli.dat": {
+        "sha256": "6d5c1ce5a53103c124d5ff00564da37c9ca1ff30803c564533c67728db86658e",
+        "url": "https://library.ldraw.org/library/official/p/4-4cyli.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ]
+      },
+      "p/4-4ring3.dat": {
+        "sha256": "f29e976bb5ed7a26b057010ac8a41605138bfe9a0bafd76a30231d3da691bb44",
+        "url": "https://library.ldraw.org/library/official/p/4-4ring3.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ]
+      },
+      "p/box5.dat": {
+        "sha256": "cbdbde0656b6037f595a7bfe3ae00cda51ab115e4b0db21baa8d349e78ab2a7d",
+        "url": "https://library.ldraw.org/library/official/p/box5.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ]
+      },
+      "p/box3u2p.dat": {
+        "sha256": "26a08787610a82dbae6c4c2cbd1f9e6704b0b8c5888bf521d1603abd356ff962",
+        "url": "https://library.ldraw.org/library/official/p/box3u2p.dat",
+        "notices": [
+          "Author: Niels Karsdorp [nielsk]",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ]
+      },
+      "p/stud.dat": {
+        "sha256": "a0c11d6fa9848ef9160a33848708e2136f4c6b07b6873e1ca8873b95d673e755",
+        "url": "https://library.ldraw.org/library/official/p/stud.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ]
+      },
+      "p/4-4disc.dat": {
+        "sha256": "f309e628f06a3a422234c393cd69db8fcd376f84d36ef46da5710f352efa8f68",
+        "url": "https://library.ldraw.org/library/official/p/4-4disc.dat",
+        "notices": [
+          "Author: James Jessiman",
+          "!LICENSE Redistributable under CCAL version 2.0 : see CAreadme.txt"
+        ]
+      }
+    },
+    "scale_mm_per_ldu": 0.4,
+    "watertight_verified": false,
+    "assembly_verified": false,
+    "face_color_runs": [
+      {
+        "start": 0,
+        "count": 700,
+        "ldraw_color": "16"
+      }
+    ],
+    "fixed_face_palette": {},
+    "palette_source": null,
+    "texture_mapping_present": false,
+    "texture_mapping_supported": true,
+    "texture_faces": [],
+    "bfc_orientation_applied": true,
+    "bfc_reversed_triangles": 454,
+    "double_sided_source_triangles": 0
+  },
+  "support": {
+    "mode": "BED",
+    "used": true,
+    "xy_gap_mm": 0.43200000000000005,
+    "z_gap_mm": 0.2,
+    "requests": [
+      {
+        "part_layer": 9,
+        "support_last_layer": 7,
+        "z_gap_mm": 0.2,
+        "area_mm2": 314.39154163681957
+      }
+    ],
+    "moves": 14392,
+    "dense": true,
+    "removal_direction": "negative print Z",
+    "bounds_within_source_xy": true,
+    "physical_removal_verified": false
+  },
+  "original_pose_off_rejected": true,
+  "actual_gcode": true,
+  "physical_print": false,
+  "live_rebrickable_acceptance": false,
+  "checks": [
+    {
+      "instance": "BRICK_1",
+      "support_extrusion_segments": 14392,
+      "support_z_mm": [
+        0.2,
+        0.4,
+        0.6,
+        0.8,
+        1.0,
+        1.2,
+        1.4
+      ],
+      "minimum_nominal_bead_to_exact_studs_mm": 0.4313835019950505,
+      "brim_segments": 204,
+      "collisions": 0
+    },
+    {
+      "instance": "BRICK_2",
+      "support_extrusion_segments": 14392,
+      "support_z_mm": [
+        0.2,
+        0.4,
+        0.6,
+        0.8,
+        1.0,
+        1.2,
+        1.4
+      ],
+      "minimum_nominal_bead_to_exact_studs_mm": 0.43138350199505315,
+      "brim_segments": 204,
+      "collisions": 0
+    }
+  ],
+  "layers": 56,
+  "gcode_sha256": "9fc7aa866ce44b74a2caf5c7a2468ae7f547c2a134516c44982254443bd1e7db"
+}

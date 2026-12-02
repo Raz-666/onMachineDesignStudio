@@ -502,6 +502,22 @@ def build_pdf(out_pdf):
             titel='Bricks-Quellkatalog, RC und historische native Generatoren',
         )
         st = doc.story
+        st += H1('26.51: Zuschaltbare Bettstuetzen fuer Original-G-Codes')
+        st += P('Teileliste &gt; Stuetzen: Aus / Nur vom Bett. Standard Aus bleibt kompatibel. '
+                'Nur PLA und tatsaechliche Schichten bis 0.24mm: dichte SUPPORT-Extrusionen '
+                'mit freiem senkrechtem Weg bis zum Bett, mindestens 0.4mm bzw. Linienbreite '
+                'XY-Abstand und genau einer tatsaechlichen Luftschicht zum Quellteil. '
+                'Keine Stuetzen auf dem Modell, Trees oder Ersatzgeometrie. '
+                'AUTO bevorzugt geeignete Lagen ohne Stuetzen. Der Modus ist im FIFO-Snapshot '
+                'und Zweifachdialog gebunden; Editieren startet nichts.')
+        st += P('Stuetzfuesse erhalten Kontaktbrim. SUPPORT und abgestuetzte Quellbahnen '
+                'hoechstens 20mm/s, Erstlage ebenfalls begrenzt. Alle Zusatzbahnen zaehlen '
+                'ins Mengen-/Auftragsbudget. Gepinntes Original 3001 umgedreht: ohne Stuetzen '
+                'verweigert, mit Bettstuetzen zwei Exemplare direkt als G-Code. '
+                'Nach dem Abkuehlen manuell entfernen: reale Abloesbarkeit, Haftung und '
+                'Klemmmass sind nicht geprueft. Allgemeine Supports, Dekor-Filamentseparation '
+                'und Botanicals-Komplettsaetze bleiben offen. '
+                'Details: docs-notes/BRICKS-BETTSTUETZEN-26.51.md.')
         st += H1('26.50: Starre Drucklage fuer direkte Original-G-Codes')
         st += P('Teileliste &gt; Lage: Original bleibt Standard. Auto 6 Lagen prueft echte '
                 'Bahnplaene fuer sechs reine Achsdrehungen, nicht nur passende Bounding Boxes. '

@@ -1,0 +1,142 @@
+[
+  {
+    "script": "test_release51_bricks_support.py",
+    "rc": 0,
+    "seconds": 1.16
+  },
+  {
+    "script": "test_release50_bricks_orientation.py",
+    "rc": 0,
+    "seconds": 1.65
+  },
+  {
+    "script": "test_release49_bricks_gcode.py",
+    "rc": 0,
+    "seconds": 1.29
+  },
+  {
+    "script": "test_release48_textures.py",
+    "rc": 0,
+    "seconds": 0.35
+  },
+  {
+    "script": "test_release47_bricks.py",
+    "rc": 0,
+    "seconds": 0.23
+  },
+  {
+    "script": "test_release46_tools.py",
+    "rc": 0,
+    "seconds": 5.52
+  },
+  {
+    "script": "test_release34_integrations.py",
+    "rc": 0,
+    "seconds": 2.13
+  },
+  {
+    "script": "test_release35_geometry.py",
+    "rc": 0,
+    "seconds": 39.41
+  },
+  {
+    "script": "test_release36_names.py",
+    "rc": 0,
+    "seconds": 0.98
+  },
+  {
+    "script": "test_release40_catalogues.py",
+    "rc": 0,
+    "seconds": 0.66
+  },
+  {
+    "script": "test_release43_flow_sd.py",
+    "rc": 0,
+    "seconds": 7.92
+  },
+  {
+    "script": "test_toolchain.py",
+    "rc": 0,
+    "seconds": 0.1
+  },
+  {
+    "script": "test_toolchain_steps.py",
+    "rc": 0,
+    "seconds": 7.29
+  },
+  {
+    "script": "r267_stencil_check.py",
+    "rc": 0,
+    "seconds": 6.29
+  },
+  {
+    "script": "config_validator.py",
+    "rc": 0,
+    "seconds": 1.79
+  },
+  {
+    "script": "r166_template_check.py",
+    "rc": 0,
+    "seconds": 2.36
+  },
+  {
+    "script": "r218_webui_check.py",
+    "rc": 0,
+    "seconds": 0.17
+  },
+  {
+    "script": "r81_golden_check.py",
+    "rc": 0,
+    "seconds": 0.3
+  },
+  {
+    "script": "test_release45_audit.py",
+    "rc": 0,
+    "seconds": 10.72
+  },
+  {
+    "script": "test_release38_originals_and_sources.py",
+    "rc": 0,
+    "seconds": 12.45
+  },
+  {
+    "script": "test_release39_calibration_feedback.py",
+    "rc": 0,
+    "seconds": 1.64
+  },
+  {
+    "script": "test_release41_flow_plan.py",
+    "rc": 0,
+    "seconds": 0.65
+  },
+  {
+    "script": "test_release42_flow_queue.py",
+    "rc": 0,
+    "seconds": 3.13
+  },
+  {
+    "script": "test_release31_regressions.py",
+    "rc": 0,
+    "seconds": 1.42
+  },
+  {
+    "script": "macro_render_test.py",
+    "rc": 0,
+    "seconds": 320.91
+  },
+  {
+    "script": "r197_gen_sweep.py",
+    "rc": 0,
+    "seconds": 44.48
+  },
+  {
+    "script": "support Shapely1.8",
+    "rc": 0,
+    "seconds": 1.49
+  },
+  {
+    "script": "run_review_checks.sh",
+    "rc": 0,
+    "seconds": 69.83
+  }
+]

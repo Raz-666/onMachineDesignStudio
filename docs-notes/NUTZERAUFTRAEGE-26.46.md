@@ -74,3 +74,12 @@ Bahnpläne samt Bett/Z/Brim, Material, Quell-Auflage und Suchbudget. Echte
 Originalquelle 3068b ergibt umgedreht erstmals den zuvor verweigerten Druckpfad.
 ORIGINAL bleibt mit 26.49 kompatibel. Keine allgemeinen Supports oder Dekor-
 Filamentseparation; weitere U46-Punkte unverändert. `BRICKS-DRUCKLAGE-26.50.md`.
+
+## Teilstand 26.51 – Bettstützen, keine allgemeine Support-Fertigstellung
+
+U46-01 weiterhin **teilweise**: opt-in geradlinige PLA-Bettstützen mit echter
+Extrusion, freiem Quellkorridor, XY-/Z-Trennung, Brim, Budget und unverändertem
+FIFO-/LCD-Auftrag. Original 3001 umgedreht mit zwei Exemplaren nachgewiesen.
+Keine auf dem Modell startenden Stützen, keine Dekor-Filamentseparation oder
+Botanicals-Komplettsatz-/Hardwareabnahme. Andere U46-Status unverändert.
+Details: `BRICKS-BETTSTUETZEN-26.51.md`.
