@@ -1,3 +1,17 @@
+## 26.50: Drucklage fuer echten Original-Bricks-G-Code
+
+In der Teileliste gibt es jetzt **Lage: Original / Auto 6 Lagen / feste Achslage**.
+Nur starres Drehen der Originalquelle: keine Skalierung, Spiegelung oder
+Ersatzteile. Auto prueft echte Bahnplaene mit Druckraum, Material, Bruecken
+und ebener Quell-Auflage. Lage ist im FIFO-/Zweifachauftrag eingefroren.
+Kein Auto-Select/Start. Original bleibt Standard und kompatibel zu 26.49.
+
+Gepinntes Original 3068b: zuvor verweigerte Quelllage, umgedreht echte Mengen-
+Extrusion mit freien Unterseitenhohlraeumen. Keine allgemeinen Supports,
+Dekor-Filamentseparation, Komplettsatz- oder physische Passungsabnahme.
+[Bedienung, Nachweise und Grenzen](docs-notes/BRICKS-DRUCKLAGE-26.50.md).
+Alte ZIPs und Audios bleiben unveraendert erhalten.
+
 ## 26.49: Bricks-Originalteileliste erzeugt direkt G-Code
 
 **Originalkatalog → Teileliste → G-Code erzeugen 2x.** Echte Extrusionsbahnen

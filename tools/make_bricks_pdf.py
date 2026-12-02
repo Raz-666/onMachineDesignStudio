@@ -502,6 +502,19 @@ def build_pdf(out_pdf):
             titel='Bricks-Quellkatalog, RC und historische native Generatoren',
         )
         st = doc.story
+        st += H1('26.50: Starre Drucklage fuer direkte Original-G-Codes')
+        st += P('Teileliste &gt; Lage: Original bleibt Standard. Auto 6 Lagen prueft echte '
+                'Bahnplaene fuer sechs reine Achsdrehungen, nicht nur passende Bounding Boxes. '
+                'Umdrehen und X+/X-/Y+/Y- lassen sich ausdruecklich waehlen. '
+                'Keine Skalierung, Spiegelung oder Ersatzgeometrie. Neue Lagen brauchen '
+                'belegte ebene Quell-Auflage und die unveraenderten Druckraum-/Support-/Materialpruefungen.')
+        st += P('Auswahl nach weniger Bruecken, groesserer Auflage und geringerer Hoehe. '
+                'Die begrenzte Suche ist kein globales Optimum. Gewuenschte/gewaehlte Lage, '
+                'Drehmatrix, Kandidatenbefunde und komplette Instanztransformation stehen im Manifest. '
+                'Die Lage wird in FIFO und Zweifachdialog eingefroren, ihr Editieren startet nichts. '
+                'Belegtes Original 3068b wird umgedreht direkt als Mengen-G-Code erzeugt, waehrend '
+                'die Originalpose verweigert wird. Allgemeine Supports, Dekor-Filamentseparation '
+                'und physische Passung bleiben offen. Details: docs-notes/BRICKS-DRUCKLAGE-26.50.md.')
         st += H1('26.49: Originalteile direkt als G-Code')
         st += P('Bricks &gt; Originalkatalog &gt; Teileliste &gt; G-Code erzeugen 2x: '
                 'Die gewaehlten Original-IDs, Mengen und Farben ergeben echte Extrusionsbahnen '

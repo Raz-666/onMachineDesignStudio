@@ -101,6 +101,10 @@ class OrientationTests(unittest.TestCase):
         with self.assertRaises(pp._JobCancelled):choose(mesh,tick=lambda:(_ for _ in ()).throw(pp._JobCancelled('STOP')))
         with self.assertRaises(CatalogError):choose(mesh,max_moves=1)
 
+    def test_missing_geometry_dependency_is_not_hidden_as_six_failed_poses(self):
+        with patch.object(g,'geometry_api',side_effect=CatalogError('dependency absent')):
+            with self.assertRaisesRegex(CatalogError,'dependency absent'):choose(prism(box(0,0,8,6)))
+
     def test_source_to_bed_composes_rigid_placement_for_all_rotations(self):
         mesh=prism(box(-3,-2,9,5),-4,6)
         for matrix in o.ROTATIONS.values():
