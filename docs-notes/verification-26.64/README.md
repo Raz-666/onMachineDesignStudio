@@ -1,6 +1,6 @@
 # 26.64 Nachweise – vollständiges Paket, keine Set-Fertigmeldung
 
-- 32 serielle Test-/Gate-Logs mit Exit 0 in test-results.json; 329 unittest-Fälle,
+- 32 serielle Test-/Gate-Logs mit Exit 0 in test-results.json; 330 unittest-Fälle,
   2078 Makrofälle, 23 Goldenfälle, 82 Audit-Dateien. Spelllint zuerst ohne
   Wörterbuch fehlgeschlagen; dann pyspellchecker installiert und deutsche
   LCD-Wörter/Fachbegriffe explizit geprüft. Hier steht der bestandene Nachlauf.

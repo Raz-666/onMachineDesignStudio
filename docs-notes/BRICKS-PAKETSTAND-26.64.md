@@ -44,7 +44,7 @@ rechtfertigen keine Originalfreigabe.
 
 32 serielle lokale Suiten/Gates Exit 0 nach expliziter Wörterbuchinstallation
 und einzeln geprüften deutschen LCD-/Fachwortausnahmen im Spelllint.
-329 unittest-Fälle; zusätzlich Makro-Volltest 2078/2078, Golden 23/23,
+330 unittest-Fälle; zusätzlich Makro-Volltest 2078/2078, Golden 23/23,
 Audit 82 Dateien / 0 FAIL, Generator-/Preset-Sweep und Dokument-/Templategates.
 Vier zusätzliche Suiten gegen Shapely 1.8.5; alle 28 PDF-Versionen extrahiert
 und geprüft. Alle bisherigen 256 LDraw-Quellhashes unverändert.

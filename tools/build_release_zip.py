@@ -162,8 +162,12 @@ def build_zip(version,ref='HEAD',output_dir=None):
     sidecar=destination.with_name(destination.name+'.sha256')
     if destination.exists() or sidecar.exists():
         raise FileExistsError('Never overwrite an existing release ZIP/checksum: '+str(destination))
-    names=subprocess.check_output(['git','ls-tree','-r','--name-only','-z',revision],cwd=REPO).decode().split('\0')
-    selected={rel for rel in names if rel and product_path(rel)}
+    entries=subprocess.check_output(['git','ls-tree','-r','-z',revision],cwd=REPO).decode().split('\0')
+    modes={}
+    for entry in filter(None,entries):
+        header,rel=entry.split('\t',1)
+        if product_path(rel):modes[rel]=int(header.split()[0],8)
+    selected=set(modes)
     if not selected:raise ValueError('No product files in committed reference')
     fd,temp=tempfile.mkstemp(prefix='.release-',suffix='.zip',dir=root);os.close(fd)
     try:
@@ -177,7 +181,7 @@ def build_zip(version,ref='HEAD',output_dir=None):
                     if rel not in selected:continue
                     if not entry.isfile():raise ValueError('Unsupported product file type: '+rel)
                     info=zipfile.ZipInfo(PREFIX+rel,(1980,1,1,0,0,0))
-                    info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=(0o100000|entry.mode)<<16
+                    info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=modes[rel]<<16
                     with archive.extractfile(entry) as stream,zf.open(info,'w') as target:
                         while True:
                             chunk=stream.read(1024*1024)
