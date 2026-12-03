@@ -1,0 +1,2941 @@
+{
+  "set_num": "40646-1",
+  "inventory": {
+    "id": "157683",
+    "version": "1",
+    "set_num": "40646-1"
+  },
+  "requested": [
+    {
+      "id": "1941",
+      "color": "71",
+      "quantity": 8,
+      "data": {
+        "part_num": "1941",
+        "color_id": 71,
+        "color_rgb": "A0A5A9",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 8
+        }
+      }
+    },
+    {
+      "id": "2586",
+      "color": "14",
+      "quantity": 12,
+      "data": {
+        "part_num": "2586",
+        "color_id": 14,
+        "color_rgb": "F2CD37",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 12
+        }
+      }
+    },
+    {
+      "id": "2586",
+      "color": "15",
+      "quantity": 12,
+      "data": {
+        "part_num": "2586",
+        "color_id": 15,
+        "color_rgb": "FFFFFF",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 12
+        }
+      }
+    },
+    {
+      "id": "27940",
+      "color": "72",
+      "quantity": 4,
+      "data": {
+        "part_num": "27940",
+        "color_id": 72,
+        "color_rgb": "6C6E68",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 4
+        }
+      }
+    },
+    {
+      "id": "30374",
+      "color": "70",
+      "quantity": 4,
+      "data": {
+        "part_num": "30374",
+        "color_id": 70,
+        "color_rgb": "582A12",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 4
+        }
+      }
+    },
+    {
+      "id": "32062",
+      "color": "0",
+      "quantity": 56,
+      "data": {
+        "part_num": "32062",
+        "color_id": 0,
+        "color_rgb": "05131D",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 56
+        }
+      }
+    },
+    {
+      "id": "32123b",
+      "color": "14",
+      "quantity": 4,
+      "data": {
+        "part_num": "32123b",
+        "color_id": 14,
+        "color_rgb": "F2CD37",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 4
+        }
+      }
+    },
+    {
+      "id": "3942c",
+      "color": "25",
+      "quantity": 4,
+      "data": {
+        "part_num": "3942c",
+        "color_id": 25,
+        "color_rgb": "FE8A18",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 4
+        }
+      }
+    },
+    {
+      "id": "42135",
+      "color": "14",
+      "quantity": 4,
+      "data": {
+        "part_num": "42135",
+        "color_id": 14,
+        "color_rgb": "F2CD37",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 4
+        }
+      }
+    },
+    {
+      "id": "43898",
+      "color": "14",
+      "quantity": 4,
+      "data": {
+        "part_num": "43898",
+        "color_id": 14,
+        "color_rgb": "F2CD37",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 4
+        }
+      }
+    },
+    {
+      "id": "4519",
+      "color": "71",
+      "quantity": 4,
+      "data": {
+        "part_num": "4519",
+        "color_id": 71,
+        "color_rgb": "A0A5A9",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 4
+        }
+      }
+    },
+    {
+      "id": "53923",
+      "color": "378",
+      "quantity": 8,
+      "data": {
+        "part_num": "53923",
+        "color_id": 378,
+        "color_rgb": "A0BCAC",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 8
+        }
+      }
+    },
+    {
+      "id": "57906",
+      "color": "2",
+      "quantity": 8,
+      "data": {
+        "part_num": "57906",
+        "color_id": 2,
+        "color_rgb": "237841",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 8
+        }
+      }
+    },
+    {
+      "id": "59443",
+      "color": "2",
+      "quantity": 60,
+      "data": {
+        "part_num": "59443",
+        "color_id": 2,
+        "color_rgb": "237841",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 60
+        }
+      }
+    },
+    {
+      "id": "87994",
+      "color": "15",
+      "quantity": 12,
+      "data": {
+        "part_num": "87994",
+        "color_id": 15,
+        "color_rgb": "FFFFFF",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 12
+        }
+      }
+    },
+    {
+      "id": "87994",
+      "color": "297",
+      "quantity": 12,
+      "data": {
+        "part_num": "87994",
+        "color_id": 297,
+        "color_rgb": "AA7F2E",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 12
+        }
+      }
+    }
+  ],
+  "requested_instances": 216,
+  "requested_rows": 16,
+  "physical_print": false,
+  "live_api_acceptance": false,
+  "exact_number_ldraw_lookup": true,
+  "library_revision_supplied_by_verifier": "7445329b39b9f28d23e0b4ee8121e9faddddc8fb",
+  "local_source_hashes_verified_only": true,
+  "csv_inputs": [
+    {
+      "file": "inventories.csv",
+      "bytes": 839047,
+      "sha256": "6d540efe9d762f4da67548c8e348ae8c87af63512a0a19e0a261a63a89e83349"
+    },
+    {
+      "file": "colors.csv",
+      "bytes": 13771,
+      "sha256": "b73e6135b2178327200ceffb48abfb80a2b0486ca9a0defff9d28c72be907aaf"
+    },
+    {
+      "file": "parts001.csv",
+      "bytes": 21226315,
+      "sha256": "ef95a8e0b13597703c3e11cdf5b0a82edc6e75de161c1358ba6066b63f9d8a10"
+    },
+    {
+      "file": "parts002.csv",
+      "bytes": 21223769,
+      "sha256": "0c5ac90f08d872fe5b1ee6a4d8b04334481589a639364fa4d74ba217d9f68209"
+    },
+    {
+      "file": "parts003.csv",
+      "bytes": 21218357,
+      "sha256": "cfa46b3b2a83d3b6f8487c5308bca392073b0d87f423653a8328e911ad0a241c"
+    },
+    {
+      "file": "parts004.csv",
+      "bytes": 21214443,
+      "sha256": "edb7e37e9dd5930bd9d463a63888044907c51f2c5d2b306f9cf1b0945f2531cc"
+    },
+    {
+      "file": "parts005.csv",
+      "bytes": 21217793,
+      "sha256": "1d37a35f9d8066ef8614f117721df3c03be6f59724d9a88addded137a74fde44"
+    },
+    {
+      "file": "parts006.csv",
+      "bytes": 20653775,
+      "sha256": "82543e4a316ab3f93f0226cb848dc292266cc323ad4b69acb5f440c74d20cb15"
+    }
+  ],
+  "inventory_replayed_from_committed_proof": "docs-notes/verification-26.59-work/40646-1-proof.json",
+  "status": "BLOCKED",
+  "actual_gcode": false,
+  "report": {
+    "schema": "r2-bricks-job-check/1",
+    "status": "BLOCKED",
+    "actual_gcode": false,
+    "complete": false,
+    "autostart": false,
+    "request_sha256": "04e4c094c47e3fc90a1529ad17d95bfe68ed3e4a4a36bb4ac03ec85a5e044386",
+    "requested_parts": [
+      {
+        "id": "1941",
+        "color": "71",
+        "quantity": 8,
+        "data": {
+          "part_num": "1941",
+          "color_id": 71,
+          "color_rgb": "A0A5A9",
+          "color_is_trans": false,
+          "contributions": {
+            "set:40646-1": 8
+          }
+        }
+      },
+      {
+        "id": "2586",
+        "color": "14",
+        "quantity": 12,
+        "data": {
+          "part_num": "2586",
+          "color_id": 14,
+          "color_rgb": "F2CD37",
+          "color_is_trans": false,
+          "contributions": {
+            "set:40646-1": 12
+          }
+        }
+      },
+      {
+        "id": "2586",
+        "color": "15",
+        "quantity": 12,
+        "data": {
+          "part_num": "2586",
+          "color_id": 15,
+          "color_rgb": "FFFFFF",
+          "color_is_trans": false,
+          "contributions": {
+            "set:40646-1": 12
+          }
+        }
+      },
+      {
+        "id": "27940",
+        "color": "72",
+        "quantity": 4,
+        "data": {
+          "part_num": "27940",
+          "color_id": 72,
+          "color_rgb": "6C6E68",
+          "color_is_trans": false,
+          "contributions": {
+            "set:40646-1": 4
+          }
+        }
+      },
+      {
+        "id": "30374",
+        "color": "70",
+        "quantity": 4,
+        "data": {
+          "part_num": "30374",
+          "color_id": 70,
+          "color_rgb": "582A12",
+          "color_is_trans": false,
+          "contributions": {
+            "set:40646-1": 4
+          }
+        }
+      },
+      {
+        "id": "32062",
+        "color": "0",
+        "quantity": 56,
+        "data": {
+          "part_num": "32062",
+          "color_id": 0,
+          "color_rgb": "05131D",
+          "color_is_trans": false,
+          "contributions": {
+            "set:40646-1": 56
+          }
+        }
+      },
+      {
+        "id": "32123b",
+        "color": "14",
+        "quantity": 4,
+        "data": {
+          "part_num": "32123b",
+          "color_id": 14,
+          "color_rgb": "F2CD37",
+          "color_is_trans": false,
+          "contributions": {
+            "set:40646-1": 4
+          }
+        }
+      },
+      {
+        "id": "3942c",
+        "color": "25",
+        "quantity": 4,
+        "data": {
+          "part_num": "3942c",
+          "color_id": 25,
+          "color_rgb": "FE8A18",
+          "color_is_trans": false,
+          "contributions": {
+            "set:40646-1": 4
+          }
+        }
+      },
+      {
+        "id": "42135",
+        "color": "14",
+        "quantity": 4,
+        "data": {
+          "part_num": "42135",
+          "color_id": 14,
+          "color_rgb": "F2CD37",
+          "color_is_trans": false,
+          "contributions": {
+            "set:40646-1": 4
+          }
+        }
+      },
+      {
+        "id": "43898",
+        "color": "14",
+        "quantity": 4,
+        "data": {
+          "part_num": "43898",
+          "color_id": 14,
+          "color_rgb": "F2CD37",
+          "color_is_trans": false,
+          "contributions": {
+            "set:40646-1": 4
+          }
+        }
+      },
+      {
+        "id": "4519",
+        "color": "71",
+        "quantity": 4,
+        "data": {
+          "part_num": "4519",
+          "color_id": 71,
+          "color_rgb": "A0A5A9",
+          "color_is_trans": false,
+          "contributions": {
+            "set:40646-1": 4
+          }
+        }
+      },
+      {
+        "id": "53923",
+        "color": "378",
+        "quantity": 8,
+        "data": {
+          "part_num": "53923",
+          "color_id": 378,
+          "color_rgb": "A0BCAC",
+          "color_is_trans": false,
+          "contributions": {
+            "set:40646-1": 8
+          }
+        }
+      },
+      {
+        "id": "57906",
+        "color": "2",
+        "quantity": 8,
+        "data": {
+          "part_num": "57906",
+          "color_id": 2,
+          "color_rgb": "237841",
+          "color_is_trans": false,
+          "contributions": {
+            "set:40646-1": 8
+          }
+        }
+      },
+      {
+        "id": "59443",
+        "color": "2",
+        "quantity": 60,
+        "data": {
+          "part_num": "59443",
+          "color_id": 2,
+          "color_rgb": "237841",
+          "color_is_trans": false,
+          "contributions": {
+            "set:40646-1": 60
+          }
+        }
+      },
+      {
+        "id": "87994",
+        "color": "15",
+        "quantity": 12,
+        "data": {
+          "part_num": "87994",
+          "color_id": 15,
+          "color_rgb": "FFFFFF",
+          "color_is_trans": false,
+          "contributions": {
+            "set:40646-1": 12
+          }
+        }
+      },
+      {
+        "id": "87994",
+        "color": "297",
+        "quantity": 12,
+        "data": {
+          "part_num": "87994",
+          "color_id": 297,
+          "color_rgb": "AA7F2E",
+          "color_is_trans": false,
+          "contributions": {
+            "set:40646-1": 12
+          }
+        }
+      }
+    ],
+    "settings": {
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "nozzle": 0.4,
+      "layer_h": 0.2,
+      "material": "PLA",
+      "max_z": 250.0,
+      "max_velocity": 120.0,
+      "max_accel": 1500.0,
+      "filament": 1.75,
+      "orientation": "AUTO",
+      "support_mode": "MODEL",
+      "color_mode": "MANUAL"
+    },
+    "checked_rows": 16,
+    "blocked_rows": 8,
+    "failures": [
+      {
+        "row": 0,
+        "part": "1941",
+        "color": "71",
+        "quantity": 8,
+        "category": "Quelle oder Druckbarkeit nicht freigegeben",
+        "error_type": "OrientationError",
+        "detail": "Bricks: keine geeignete Drucklage in begrenzter Achsensuche - kein geeigneter Bahnplan oder Ersatzteil erzeugt",
+        "source": {
+          "part_num": "1941",
+          "ldraw": "1941.dat",
+          "dependency_count": 25,
+          "dependencies_sha256": "b0d41164d6f6ee36e769f7fc3b8ba5481a0d808d24d9225ea0d85afe7dec426c",
+          "dependencies": {
+            "p/1-4chrd.dat": {
+              "sha256": "ccba3a97b5cc358754e476b78b4ce61cce5f404cd15e37471b73df3e81784aec",
+              "url": "https://library.ldraw.org/library/official/p/1-4chrd.dat"
+            },
+            "p/1-4tang.dat": {
+              "sha256": "4eb5b51b824675756efd7e74e1141aaeaa9520517754d3bd0cfc1f591a0e04b4",
+              "url": "https://library.ldraw.org/library/official/p/1-4tang.dat"
+            },
+            "p/1-8chrd.dat": {
+              "sha256": "7694157b725563188a6efd69b3f558b00533b375b8a4e82f469497a03e471e74",
+              "url": "https://library.ldraw.org/library/official/p/1-8chrd.dat"
+            },
+            "p/1-8cyli.dat": {
+              "sha256": "46def63dc8293ad9a2dd1d1a5cb720b9ba883850e65d3280d2093c664a6140c4",
+              "url": "https://library.ldraw.org/library/official/p/1-8cyli.dat"
+            },
+            "p/1-8cylo.dat": {
+              "sha256": "870bbbf6052e075598de7dce7efe7a139ea5189820e7a296442fe2b3318c18bf",
+              "url": "https://library.ldraw.org/library/official/p/1-8cylo.dat"
+            },
+            "p/1-8edge.dat": {
+              "sha256": "50436a0bce461198c342dccbccb658a1bffae13e44b7c48689b158c946c2c2ab",
+              "url": "https://library.ldraw.org/library/official/p/1-8edge.dat"
+            },
+            "p/1-8tndis.dat": {
+              "sha256": "5e3bd48d2e7565fc97a8936255339d9682897b43a38f69da43571f42a4a2248e",
+              "url": "https://library.ldraw.org/library/official/p/1-8tndis.dat"
+            },
+            "p/2-4cyli.dat": {
+              "sha256": "d486780f0f84893899d9eadcd13150f13a42e15e77a3cda38cdf24ded98862c6",
+              "url": "https://library.ldraw.org/library/official/p/2-4cyli.dat"
+            },
+            "p/2-4cylo.dat": {
+              "sha256": "4fa9f597d775c7f15e3fc66f60e20d914134d13004b485488b7dbff684776232",
+              "url": "https://library.ldraw.org/library/official/p/2-4cylo.dat"
+            },
+            "p/2-4edge.dat": {
+              "sha256": "665400f76566b161c28303cdadce40d17d979a8ff9a8a133675af2d17fbe6763",
+              "url": "https://library.ldraw.org/library/official/p/2-4edge.dat"
+            },
+            "p/3-16chrd.dat": {
+              "sha256": "2bb493e8b5b56a5d63bfa7356a0ed5d6403a68e5e9a983e13a57541783ad19c1",
+              "url": "https://library.ldraw.org/library/official/p/3-16chrd.dat"
+            },
+            "p/3-16cyli.dat": {
+              "sha256": "f50d12a37a22ae4a5f37a017b8e39d1e729577b0a4aa376ca685b210806b49c8",
+              "url": "https://library.ldraw.org/library/official/p/3-16cyli.dat"
+            },
+            "p/3-16cylo.dat": {
+              "sha256": "a5c8370842299035a9cc14308301614c6fb169fb873a7950c888928cd8d9181c",
+              "url": "https://library.ldraw.org/library/official/p/3-16cylo.dat"
+            },
+            "p/3-16edge.dat": {
+              "sha256": "c08dd83bb7fe90b61f7cd0b10ebef0d9a9ba33b497676dedd2e2e968cb8248f9",
+              "url": "https://library.ldraw.org/library/official/p/3-16edge.dat"
+            },
+            "p/4-4cyli.dat": {
+              "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+              "url": "https://library.ldraw.org/library/official/p/4-4cyli.dat"
+            },
+            "p/4-4cylo.dat": {
+              "sha256": "d6ca97ee2e75918b3309a5c88aafcd2455b3a316f7cef8963517c19f1d86b38f",
+              "url": "https://library.ldraw.org/library/official/p/4-4cylo.dat"
+            },
+            "p/4-4edge.dat": {
+              "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+              "url": "https://library.ldraw.org/library/official/p/4-4edge.dat"
+            },
+            "p/4-4ring2.dat": {
+              "sha256": "6fb38804b1f5e9bee8c0b80caf1397b09454fc58b048dc19045b6f37c8762ab0",
+              "url": "https://library.ldraw.org/library/official/p/4-4ring2.dat"
+            },
+            "p/4-4ring3.dat": {
+              "sha256": "1f2835ac308154edc2d6f479d8e742a55be981f6167b20bfa100c195bc0731dd",
+              "url": "https://library.ldraw.org/library/official/p/4-4ring3.dat"
+            },
+            "p/4-4ring8.dat": {
+              "sha256": "4d7ae146c56385df78fb08391c29f72a106355ffe4b7be472461899ebff840ca",
+              "url": "https://library.ldraw.org/library/official/p/4-4ring8.dat"
+            },
+            "p/stud2a.dat": {
+              "sha256": "61fbed54b085a30490045309778d1e2a6d95485e6558996b12674f848028d557",
+              "url": "https://library.ldraw.org/library/official/p/stud2a.dat"
+            },
+            "p/stud4od.dat": {
+              "sha256": "6f6ba215655349845b069f9647fffa22fbc43cf083dff46900353c3dc579ec72",
+              "url": "https://library.ldraw.org/library/official/p/stud4od.dat"
+            },
+            "parts/1941.dat": {
+              "sha256": "78a46ecfd567134cc14f875a603016017517bee0615976890daee3e3c3b0f37a",
+              "url": "https://library.ldraw.org/library/unofficial/parts/1941.dat"
+            },
+            "parts/s/1941s01.dat": {
+              "sha256": "38defe27114ecd76317a41fd272de91b825e719135b535ebff6d6b7fab2085c5",
+              "url": "https://library.ldraw.org/library/unofficial/parts/s/1941s01.dat"
+            },
+            "parts/s/1941s02.dat": {
+              "sha256": "74ef23df5ebf11aeb03e32bbe9517b949881573adfd79fc9877789789655c4ac",
+              "url": "https://library.ldraw.org/library/unofficial/parts/s/1941s02.dat"
+            }
+          },
+          "dependencies_truncated": false
+        },
+        "pose_attempts": [
+          {
+            "pose": "ORIGINAL",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt"
+          },
+          {
+            "pose": "Z_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt"
+          },
+          {
+            "pose": "X_POS",
+            "matrix": [
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung"
+          },
+          {
+            "pose": "X_NEG",
+            "matrix": [
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung"
+          },
+          {
+            "pose": "Y_POS",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "Y_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Suchbudget erreicht"
+          }
+        ],
+        "geometry_evidence": null
+      },
+      {
+        "row": 1,
+        "part": "2586",
+        "color": "14",
+        "quantity": 12,
+        "category": "Quelle oder Druckbarkeit nicht freigegeben",
+        "error_type": "OrientationError",
+        "detail": "Bricks: keine geeignete Drucklage in begrenzter Achsensuche - kein geeigneter Bahnplan oder Ersatzteil erzeugt",
+        "source": {
+          "part_num": "2586",
+          "ldraw": "2586.dat",
+          "dependency_count": 9,
+          "dependencies_sha256": "afb03dd2cff9ffef86b98f1226842d3ec8538191c4836f769c9e1083c5db7d8d",
+          "dependencies": {
+            "p/1-4cyli.dat": {
+              "sha256": "5a7168952a5a3570327873b9a5802fa7b3be40967ab78c03b6a2bfd4419a1f10",
+              "url": "https://library.ldraw.org/library/official/p/1-4cyli.dat"
+            },
+            "p/1-4disc.dat": {
+              "sha256": "3b8faa77185c576085c38f37b13c6a04e2e889eea6a7dc8c4db2d1699a33bcda",
+              "url": "https://library.ldraw.org/library/official/p/1-4disc.dat"
+            },
+            "p/1-4edge.dat": {
+              "sha256": "9ce2de7e67bbac575d52cfdc771b9d00856efc9b88002d97db8e665e50f4d467",
+              "url": "https://library.ldraw.org/library/official/p/1-4edge.dat"
+            },
+            "p/2-4cyli.dat": {
+              "sha256": "d486780f0f84893899d9eadcd13150f13a42e15e77a3cda38cdf24ded98862c6",
+              "url": "https://library.ldraw.org/library/official/p/2-4cyli.dat"
+            },
+            "p/2-4disc.dat": {
+              "sha256": "1d4662b73e3196fadeb5ecf2fd27f3dbf7cecce0802cf3d7108ab67bb380eb15",
+              "url": "https://library.ldraw.org/library/official/p/2-4disc.dat"
+            },
+            "p/2-4edge.dat": {
+              "sha256": "665400f76566b161c28303cdadce40d17d979a8ff9a8a133675af2d17fbe6763",
+              "url": "https://library.ldraw.org/library/official/p/2-4edge.dat"
+            },
+            "p/rect.dat": {
+              "sha256": "ffeb2dd3d9b83c38841f18f1f74800fbba9e90c5fb6badfff2a795f08a96cb71",
+              "url": "https://library.ldraw.org/library/official/p/rect.dat"
+            },
+            "parts/2586.dat": {
+              "sha256": "246e91109eb7cf0b67f079c26c18c69fe2cdd40a5a3082448cad3a12e1fc0d96",
+              "url": "https://library.ldraw.org/library/official/parts/2586.dat"
+            },
+            "parts/s/2586s01.dat": {
+              "sha256": "9ac1752b02c9b4b1d822661905fa44c7ae93aa8ca875b39df421ba57e651ad7e",
+              "url": "https://library.ldraw.org/library/official/parts/s/2586s01.dat"
+            }
+          },
+          "dependencies_truncated": false
+        },
+        "pose_attempts": [
+          {
+            "pose": "ORIGINAL",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "Z_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "X_POS",
+            "matrix": [
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "X_NEG",
+            "matrix": [
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "Y_POS",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung"
+          },
+          {
+            "pose": "Y_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          }
+        ],
+        "geometry_evidence": null
+      },
+      {
+        "row": 2,
+        "part": "2586",
+        "color": "15",
+        "quantity": 12,
+        "category": "Quelle oder Druckbarkeit nicht freigegeben",
+        "error_type": "OrientationError",
+        "detail": "Bricks: keine geeignete Drucklage in begrenzter Achsensuche - kein geeigneter Bahnplan oder Ersatzteil erzeugt",
+        "source": {
+          "part_num": "2586",
+          "ldraw": "2586.dat",
+          "dependency_count": 9,
+          "dependencies_sha256": "afb03dd2cff9ffef86b98f1226842d3ec8538191c4836f769c9e1083c5db7d8d",
+          "dependencies": {
+            "p/1-4cyli.dat": {
+              "sha256": "5a7168952a5a3570327873b9a5802fa7b3be40967ab78c03b6a2bfd4419a1f10",
+              "url": "https://library.ldraw.org/library/official/p/1-4cyli.dat"
+            },
+            "p/1-4disc.dat": {
+              "sha256": "3b8faa77185c576085c38f37b13c6a04e2e889eea6a7dc8c4db2d1699a33bcda",
+              "url": "https://library.ldraw.org/library/official/p/1-4disc.dat"
+            },
+            "p/1-4edge.dat": {
+              "sha256": "9ce2de7e67bbac575d52cfdc771b9d00856efc9b88002d97db8e665e50f4d467",
+              "url": "https://library.ldraw.org/library/official/p/1-4edge.dat"
+            },
+            "p/2-4cyli.dat": {
+              "sha256": "d486780f0f84893899d9eadcd13150f13a42e15e77a3cda38cdf24ded98862c6",
+              "url": "https://library.ldraw.org/library/official/p/2-4cyli.dat"
+            },
+            "p/2-4disc.dat": {
+              "sha256": "1d4662b73e3196fadeb5ecf2fd27f3dbf7cecce0802cf3d7108ab67bb380eb15",
+              "url": "https://library.ldraw.org/library/official/p/2-4disc.dat"
+            },
+            "p/2-4edge.dat": {
+              "sha256": "665400f76566b161c28303cdadce40d17d979a8ff9a8a133675af2d17fbe6763",
+              "url": "https://library.ldraw.org/library/official/p/2-4edge.dat"
+            },
+            "p/rect.dat": {
+              "sha256": "ffeb2dd3d9b83c38841f18f1f74800fbba9e90c5fb6badfff2a795f08a96cb71",
+              "url": "https://library.ldraw.org/library/official/p/rect.dat"
+            },
+            "parts/2586.dat": {
+              "sha256": "246e91109eb7cf0b67f079c26c18c69fe2cdd40a5a3082448cad3a12e1fc0d96",
+              "url": "https://library.ldraw.org/library/official/parts/2586.dat"
+            },
+            "parts/s/2586s01.dat": {
+              "sha256": "9ac1752b02c9b4b1d822661905fa44c7ae93aa8ca875b39df421ba57e651ad7e",
+              "url": "https://library.ldraw.org/library/official/parts/s/2586s01.dat"
+            }
+          },
+          "dependencies_truncated": false
+        },
+        "pose_attempts": [
+          {
+            "pose": "ORIGINAL",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "Z_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "X_POS",
+            "matrix": [
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "X_NEG",
+            "matrix": [
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "Y_POS",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung"
+          },
+          {
+            "pose": "Y_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          }
+        ],
+        "geometry_evidence": null
+      },
+      {
+        "row": 3,
+        "part": "27940",
+        "color": "72",
+        "quantity": 4,
+        "category": "Quelle oder Druckbarkeit nicht freigegeben",
+        "error_type": "OrientationError",
+        "detail": "Bricks: keine geeignete Drucklage in begrenzter Achsensuche - kein geeigneter Bahnplan oder Ersatzteil erzeugt",
+        "source": {
+          "part_num": "27940",
+          "ldraw": "27940.dat",
+          "dependency_count": 21,
+          "dependencies_sha256": "8b0fbb7137ca4b16d5f2a6fb0739c50703c3fc6f25616b26b6ba6e1b44b5bbbc",
+          "dependencies": {
+            "p/1-4cyli.dat": {
+              "sha256": "5a7168952a5a3570327873b9a5802fa7b3be40967ab78c03b6a2bfd4419a1f10",
+              "url": "https://library.ldraw.org/library/official/p/1-4cyli.dat"
+            },
+            "p/1-4cylo.dat": {
+              "sha256": "792a01362608c3f385dd7f01a1bd7d19cf9ed8a40f793266345cc86d1d98f3af",
+              "url": "https://library.ldraw.org/library/official/p/1-4cylo.dat"
+            },
+            "p/1-4cyls.dat": {
+              "sha256": "aaee6ffe6e4a191d6cad4496677132eb0349303d6e48c13c7a2240dcea1db621",
+              "url": "https://library.ldraw.org/library/official/p/1-4cyls.dat"
+            },
+            "p/1-4edge.dat": {
+              "sha256": "9ce2de7e67bbac575d52cfdc771b9d00856efc9b88002d97db8e665e50f4d467",
+              "url": "https://library.ldraw.org/library/official/p/1-4edge.dat"
+            },
+            "p/2-4chrd.dat": {
+              "sha256": "3b0dfcf2cb881fae0acfe1e53b703104768878636477e540d0c893fc3fd87f8f",
+              "url": "https://library.ldraw.org/library/official/p/2-4chrd.dat"
+            },
+            "p/2-4cyli.dat": {
+              "sha256": "d486780f0f84893899d9eadcd13150f13a42e15e77a3cda38cdf24ded98862c6",
+              "url": "https://library.ldraw.org/library/official/p/2-4cyli.dat"
+            },
+            "p/2-4edge.dat": {
+              "sha256": "665400f76566b161c28303cdadce40d17d979a8ff9a8a133675af2d17fbe6763",
+              "url": "https://library.ldraw.org/library/official/p/2-4edge.dat"
+            },
+            "p/4-4cyli.dat": {
+              "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+              "url": "https://library.ldraw.org/library/official/p/4-4cyli.dat"
+            },
+            "p/4-4edge.dat": {
+              "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+              "url": "https://library.ldraw.org/library/official/p/4-4edge.dat"
+            },
+            "p/4-4ring3.dat": {
+              "sha256": "1f2835ac308154edc2d6f479d8e742a55be981f6167b20bfa100c195bc0731dd",
+              "url": "https://library.ldraw.org/library/official/p/4-4ring3.dat"
+            },
+            "p/4-4ring8.dat": {
+              "sha256": "4d7ae146c56385df78fb08391c29f72a106355ffe4b7be472461899ebff840ca",
+              "url": "https://library.ldraw.org/library/official/p/4-4ring8.dat"
+            },
+            "p/axleconnect.dat": {
+              "sha256": "383214365a830fe4f7fa50a2319fe10657645cefa0dfd73d6051e676f7e3fead",
+              "url": "https://library.ldraw.org/library/official/p/axleconnect.dat"
+            },
+            "p/axleend2.dat": {
+              "sha256": "cedcec0918b69285f612c94d1f6532f7352a08f18b2749dde6f6a5235c1a0c73",
+              "url": "https://library.ldraw.org/library/official/p/axleend2.dat"
+            },
+            "p/axleend20.dat": {
+              "sha256": "ab1e77729fa281549ece68f4ba918b7a673ab4b4678df930969ef1cd016f86c8",
+              "url": "https://library.ldraw.org/library/official/p/axleend20.dat"
+            },
+            "p/axlehol2.dat": {
+              "sha256": "9d3e161068b049c3a21fbb8c0970d8264215c08bfcefd3508b8bbff47974a319",
+              "url": "https://library.ldraw.org/library/official/p/axlehol2.dat"
+            },
+            "p/axlehol8.dat": {
+              "sha256": "e3cf8856c972ecaf486a344c171cb4ab601efcb08956bd7b6cfafa39b0439493",
+              "url": "https://library.ldraw.org/library/official/p/axlehol8.dat"
+            },
+            "p/axlehol9.dat": {
+              "sha256": "ac0d0c6e94427fc30f64e90f1efcbf6b46b36762510245dda7450b0c3ca8ebd1",
+              "url": "https://library.ldraw.org/library/official/p/axlehol9.dat"
+            },
+            "p/box2-9p.dat": {
+              "sha256": "6c68301a34e42d105e716e5ae5edf02e3d58978db24619f0364887c339edd331",
+              "url": "https://library.ldraw.org/library/official/p/box2-9p.dat"
+            },
+            "p/connhole.dat": {
+              "sha256": "577a734213f632d44646c02d5f9b0f7581df1572aff2f213791bc6172d623af4",
+              "url": "https://library.ldraw.org/library/official/p/connhole.dat"
+            },
+            "p/peghole.dat": {
+              "sha256": "90c6dba9e5bcdd63955b9a5208f377761850863be9ed26cac7cd2be61ab85c92",
+              "url": "https://library.ldraw.org/library/official/p/peghole.dat"
+            },
+            "parts/27940.dat": {
+              "sha256": "bef483c7421473ff9b07027354e5a487bf0fc152e74e9ce5491a28e54b27dff2",
+              "url": "https://library.ldraw.org/library/official/parts/27940.dat"
+            }
+          },
+          "dependencies_truncated": false
+        },
+        "pose_attempts": [
+          {
+            "pose": "ORIGINAL",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung"
+          },
+          {
+            "pose": "Z_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung"
+          },
+          {
+            "pose": "X_POS",
+            "matrix": [
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung"
+          },
+          {
+            "pose": "X_NEG",
+            "matrix": [
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung"
+          },
+          {
+            "pose": "Y_POS",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "Y_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          }
+        ],
+        "geometry_evidence": null
+      },
+      {
+        "row": 6,
+        "part": "32123b",
+        "color": "14",
+        "quantity": 4,
+        "category": "Quelle oder Druckbarkeit nicht freigegeben",
+        "error_type": "OrientationError",
+        "detail": "Bricks: keine geeignete Drucklage in begrenzter Achsensuche - kein geeigneter Bahnplan oder Ersatzteil erzeugt",
+        "source": {
+          "part_num": "32123b",
+          "ldraw": "32123b.dat",
+          "dependency_count": 6,
+          "dependencies_sha256": "716e666299988b222f4b6ed7e238cbef4ca261ab521ff61bb5977b85b36e7177",
+          "dependencies": {
+            "p/4-4cyli.dat": {
+              "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+              "url": "https://library.ldraw.org/library/official/p/4-4cyli.dat"
+            },
+            "p/4-4edge.dat": {
+              "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+              "url": "https://library.ldraw.org/library/official/p/4-4edge.dat"
+            },
+            "p/4-4ring2.dat": {
+              "sha256": "6fb38804b1f5e9bee8c0b80caf1397b09454fc58b048dc19045b6f37c8762ab0",
+              "url": "https://library.ldraw.org/library/official/p/4-4ring2.dat"
+            },
+            "p/axl3hole.dat": {
+              "sha256": "eb2369c61af0f2e3c2bf85f0f23ca92d5d313719941f0f8ff4eabde4b131ba7e",
+              "url": "https://library.ldraw.org/library/official/p/axl3hole.dat"
+            },
+            "p/t04i2500.dat": {
+              "sha256": "16a0e74be0e6e149ea99ffd6aff98b3406c19fc7727d0453b1fe1572cf4e40bb",
+              "url": "https://library.ldraw.org/library/official/p/t04i2500.dat"
+            },
+            "parts/32123b.dat": {
+              "sha256": "d94f7a46be0ca7dc45e586fc904024ac4ee89011b923ccdcc65a2ea4a3d1a9af",
+              "url": "https://library.ldraw.org/library/official/parts/32123b.dat"
+            }
+          },
+          "dependencies_truncated": false
+        },
+        "pose_attempts": [
+          {
+            "pose": "ORIGINAL",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung"
+          },
+          {
+            "pose": "Z_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung"
+          },
+          {
+            "pose": "X_POS",
+            "matrix": [
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung"
+          },
+          {
+            "pose": "X_NEG",
+            "matrix": [
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung"
+          },
+          {
+            "pose": "Y_POS",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: Loch/Detail geht beim Bahnversatz verloren",
+            "geometry_evidence": {
+              "stage": "offset_topology",
+              "coordinate_frame": "oriented_source_mm",
+              "z_mm": -0.5,
+              "area_mm2": 10.74337647576897,
+              "component_count": 1,
+              "components": [
+                {
+                  "area_mm2": 10.74337647576897,
+                  "bounds_xy_mm": [
+                    -2.838893415536375,
+                    -2.838893415536375,
+                    2.838893415536375,
+                    2.838893415536375
+                  ]
+                }
+              ],
+              "components_truncated": false,
+              "line_width_mm": 0.43200000000000005
+            }
+          },
+          {
+            "pose": "Y_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: Loch/Detail geht beim Bahnversatz verloren",
+            "geometry_evidence": {
+              "stage": "offset_topology",
+              "coordinate_frame": "oriented_source_mm",
+              "z_mm": -0.5,
+              "area_mm2": 10.743376475768967,
+              "component_count": 1,
+              "components": [
+                {
+                  "area_mm2": 10.743376475768967,
+                  "bounds_xy_mm": [
+                    -2.838893415536375,
+                    -2.838893415536375,
+                    2.838893415536375,
+                    2.838893415536375
+                  ]
+                }
+              ],
+              "components_truncated": false,
+              "line_width_mm": 0.43200000000000005
+            }
+          }
+        ],
+        "geometry_evidence": null
+      },
+      {
+        "row": 8,
+        "part": "42135",
+        "color": "14",
+        "quantity": 4,
+        "category": "Quelle oder Druckbarkeit nicht freigegeben",
+        "error_type": "OrientationError",
+        "detail": "Bricks: keine geeignete Drucklage in begrenzter Achsensuche - kein geeigneter Bahnplan oder Ersatzteil erzeugt",
+        "source": {
+          "part_num": "42135",
+          "ldraw": "42135.dat",
+          "dependency_count": 28,
+          "dependencies_sha256": "6a97b0ceb6a803abe16344da1a11dc5c744bbbddf548250dd0b427c5b92fee43",
+          "dependencies": {
+            "p/1-16chrd.dat": {
+              "sha256": "e429dd760eb6f0cf460a74e6ebf52c023bedbdea82de7801efa1694b5a1a82e8",
+              "url": "https://library.ldraw.org/library/official/p/1-16chrd.dat"
+            },
+            "p/1-8chrd.dat": {
+              "sha256": "7694157b725563188a6efd69b3f558b00533b375b8a4e82f469497a03e471e74",
+              "url": "https://library.ldraw.org/library/official/p/1-8chrd.dat"
+            },
+            "p/3-8cyli.dat": {
+              "sha256": "9224d4e5edc6f5b0f75f6fa358fd1368a4fd65f676b74fe1bb6e3bbb05046206",
+              "url": "https://library.ldraw.org/library/official/p/3-8cyli.dat"
+            },
+            "p/4-4con7.dat": {
+              "sha256": "a1041c95280f6b9551e6171d8090cb4e0f0dbec7a9a85fa5bb71d0a613827696",
+              "url": "https://library.ldraw.org/library/official/p/4-4con7.dat"
+            },
+            "p/4-4con8.dat": {
+              "sha256": "9c5ccecc4d79097dc58c4c67d095bcddd0c307a40239dac29e8bf780f46709df",
+              "url": "https://library.ldraw.org/library/official/p/4-4con8.dat"
+            },
+            "p/4-4cyli.dat": {
+              "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+              "url": "https://library.ldraw.org/library/official/p/4-4cyli.dat"
+            },
+            "p/4-4cylo.dat": {
+              "sha256": "d6ca97ee2e75918b3309a5c88aafcd2455b3a316f7cef8963517c19f1d86b38f",
+              "url": "https://library.ldraw.org/library/official/p/4-4cylo.dat"
+            },
+            "p/4-4edge.dat": {
+              "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+              "url": "https://library.ldraw.org/library/official/p/4-4edge.dat"
+            },
+            "p/4-4ering.dat": {
+              "sha256": "115b0158afebc9307ba47cb35673b26d97a1fa1a2d362f9b389d89aea703b72d",
+              "url": "https://library.ldraw.org/library/official/p/4-4ering.dat"
+            },
+            "p/4-4ring2.dat": {
+              "sha256": "6fb38804b1f5e9bee8c0b80caf1397b09454fc58b048dc19045b6f37c8762ab0",
+              "url": "https://library.ldraw.org/library/official/p/4-4ring2.dat"
+            },
+            "p/8/1-4cyli.dat": {
+              "sha256": "a9e8266ebf4bdb75f8ac643596e29e3069cc88697a379e4b116fa59b1c138bbf",
+              "url": "https://library.ldraw.org/library/official/p/8/1-4cyli.dat"
+            },
+            "p/8/1-4cylo.dat": {
+              "sha256": "d0b0c3568d1ec7160378aec8e90a9ac101c6bd4398ea9d70c15feeb6f2574211",
+              "url": "https://library.ldraw.org/library/official/p/8/1-4cylo.dat"
+            },
+            "p/8/1-4edge.dat": {
+              "sha256": "841b1c8c1e48553b010ba25fde8e9ef1ea959c1ac83c7c7b6dae7277fbee4a35",
+              "url": "https://library.ldraw.org/library/official/p/8/1-4edge.dat"
+            },
+            "p/8/1-4ndis.dat": {
+              "sha256": "c47a4b0165bfffb084112a6703f4dc1641fdea7c3c68337a4b745223cf400ce2",
+              "url": "https://library.ldraw.org/library/official/p/8/1-4ndis.dat"
+            },
+            "p/axl5end.dat": {
+              "sha256": "bcfcb15a7ed768ff4c6746f5ed319c8a6d92d0e720b51e9fd973391987403af2",
+              "url": "https://library.ldraw.org/library/official/p/axl5end.dat"
+            },
+            "p/axl5ho10.dat": {
+              "sha256": "5658b3df4183184a5d5104624ff85b3048a658972991b1dfc489dc05728278ba",
+              "url": "https://library.ldraw.org/library/official/p/axl5ho10.dat"
+            },
+            "p/axl5hol9.dat": {
+              "sha256": "d46a457be819e6b46b7fc85f8610b8850e0d0a40556c65b74dbda04179b68a20",
+              "url": "https://library.ldraw.org/library/official/p/axl5hol9.dat"
+            },
+            "p/axlehol5.dat": {
+              "sha256": "5977860888c76d8170d9ec33c93f6c431133bfdc79435e7eac9c32bb15c0a83d",
+              "url": "https://library.ldraw.org/library/official/p/axlehol5.dat"
+            },
+            "p/bush.dat": {
+              "sha256": "1a0a36c0bf653cc22db692447cfb959c478ec10aa28b9e9ee18f111c79f6d545",
+              "url": "https://library.ldraw.org/library/official/p/bush.dat"
+            },
+            "p/bush0.dat": {
+              "sha256": "e624dab4cba4934f674647672537c284597a2467bac06ae3e9dbab8e3857782b",
+              "url": "https://library.ldraw.org/library/official/p/bush0.dat"
+            },
+            "p/bush0a.dat": {
+              "sha256": "30213424b26a50531b8656dd973beaf6fa6f7ab4cc4419522d710851c2edbf02",
+              "url": "https://library.ldraw.org/library/official/p/bush0a.dat"
+            },
+            "p/bush1.dat": {
+              "sha256": "10ed5f50466caa36daec154eb76958d37a8855aba820934a2a8b8048525b5e83",
+              "url": "https://library.ldraw.org/library/official/p/bush1.dat"
+            },
+            "p/empty.dat": {
+              "sha256": "192c9b9ee2e425cfbc9e9b12ff61ee0f05ae1cb0c12dc37d5590adb6abb65128",
+              "url": "https://library.ldraw.org/library/official/p/empty.dat"
+            },
+            "p/rect.dat": {
+              "sha256": "ffeb2dd3d9b83c38841f18f1f74800fbba9e90c5fb6badfff2a795f08a96cb71",
+              "url": "https://library.ldraw.org/library/official/p/rect.dat"
+            },
+            "p/rect2p.dat": {
+              "sha256": "faac2b36241a9de0c0108471e59c45734df6c79813332d9cacf97f6391886acc",
+              "url": "https://library.ldraw.org/library/official/p/rect2p.dat"
+            },
+            "p/rect3.dat": {
+              "sha256": "07ac46908b6668d993b6de0fb001a34cd996542106b80ebc7de63317d8dde865",
+              "url": "https://library.ldraw.org/library/official/p/rect3.dat"
+            },
+            "parts/42135.dat": {
+              "sha256": "fbe24aceb76f91789b1bf5a90668d347e8a02a22fffbf5bae263dbc1d7777529",
+              "url": "https://library.ldraw.org/library/official/parts/42135.dat"
+            },
+            "parts/s/32039s01.dat": {
+              "sha256": "35ba3e48aa94b3c4717af31263112a14ab4884f136451dc222e9614b813decd1",
+              "url": "https://library.ldraw.org/library/official/parts/s/32039s01.dat"
+            }
+          },
+          "dependencies_truncated": false
+        },
+        "pose_attempts": [
+          {
+            "pose": "ORIGINAL",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "Z_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "X_POS",
+            "matrix": [
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "X_NEG",
+            "matrix": [
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "Y_POS",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung"
+          },
+          {
+            "pose": "Y_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          }
+        ],
+        "geometry_evidence": null
+      },
+      {
+        "row": 11,
+        "part": "53923",
+        "color": "378",
+        "quantity": 8,
+        "category": "Quelle oder Druckbarkeit nicht freigegeben",
+        "error_type": "OrientationError",
+        "detail": "Bricks: keine geeignete Drucklage in begrenzter Achsensuche - kein geeigneter Bahnplan oder Ersatzteil erzeugt",
+        "source": {
+          "part_num": "53923",
+          "ldraw": "53923.dat",
+          "dependency_count": 34,
+          "dependencies_sha256": "973bbf2105ec28e4de708bf27d95fdc049f5b87e06fa263ca7755ab2f9494878",
+          "dependencies": {
+            "p/1-16chrd.dat": {
+              "sha256": "e429dd760eb6f0cf460a74e6ebf52c023bedbdea82de7801efa1694b5a1a82e8",
+              "url": "https://library.ldraw.org/library/official/p/1-16chrd.dat"
+            },
+            "p/1-4con3.dat": {
+              "sha256": "c68d5c616332fbf15f3f22519bab843bdb897bf29e28709fb02ef2dcd63a0e2f",
+              "url": "https://library.ldraw.org/library/official/p/1-4con3.dat"
+            },
+            "p/1-4edge.dat": {
+              "sha256": "9ce2de7e67bbac575d52cfdc771b9d00856efc9b88002d97db8e665e50f4d467",
+              "url": "https://library.ldraw.org/library/official/p/1-4edge.dat"
+            },
+            "p/1-4ndis.dat": {
+              "sha256": "ff6685838636e7ab6152356d8f09e4f00a38af0d878b0881423f5c45fb868f0c",
+              "url": "https://library.ldraw.org/library/official/p/1-4ndis.dat"
+            },
+            "p/1-8con3.dat": {
+              "sha256": "f964c471284eb4dafa0e9668bfc5721b6d299e4decb1c3ed268d0bc01b08130c",
+              "url": "https://library.ldraw.org/library/official/p/1-8con3.dat"
+            },
+            "p/1-8edge.dat": {
+              "sha256": "50436a0bce461198c342dccbccb658a1bffae13e44b7c48689b158c946c2c2ab",
+              "url": "https://library.ldraw.org/library/official/p/1-8edge.dat"
+            },
+            "p/1-8tndis.dat": {
+              "sha256": "5e3bd48d2e7565fc97a8936255339d9682897b43a38f69da43571f42a4a2248e",
+              "url": "https://library.ldraw.org/library/official/p/1-8tndis.dat"
+            },
+            "p/3-16edge.dat": {
+              "sha256": "c08dd83bb7fe90b61f7cd0b10ebef0d9a9ba33b497676dedd2e2e968cb8248f9",
+              "url": "https://library.ldraw.org/library/official/p/3-16edge.dat"
+            },
+            "p/3-16ring2.dat": {
+              "sha256": "39481beacecc688590dff4d877e177657d133fbaee449ad60f346c18ccce3d3d",
+              "url": "https://library.ldraw.org/library/official/p/3-16ring2.dat"
+            },
+            "p/4-4con3.dat": {
+              "sha256": "1aed96f9d90a36758bb299c01db21f8fd795a4734bcd605171c76ea61116697e",
+              "url": "https://library.ldraw.org/library/official/p/4-4con3.dat"
+            },
+            "p/4-4cyli.dat": {
+              "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+              "url": "https://library.ldraw.org/library/official/p/4-4cyli.dat"
+            },
+            "p/4-4cylo.dat": {
+              "sha256": "d6ca97ee2e75918b3309a5c88aafcd2455b3a316f7cef8963517c19f1d86b38f",
+              "url": "https://library.ldraw.org/library/official/p/4-4cylo.dat"
+            },
+            "p/4-4disc.dat": {
+              "sha256": "a00b5547776f61a7389d303616987c76b3c4de86ad8ec32f22857e1bd5e5e40f",
+              "url": "https://library.ldraw.org/library/official/p/4-4disc.dat"
+            },
+            "p/4-4edge.dat": {
+              "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+              "url": "https://library.ldraw.org/library/official/p/4-4edge.dat"
+            },
+            "p/4-4ering.dat": {
+              "sha256": "115b0158afebc9307ba47cb35673b26d97a1fa1a2d362f9b389d89aea703b72d",
+              "url": "https://library.ldraw.org/library/official/p/4-4ering.dat"
+            },
+            "p/4-4ring17.dat": {
+              "sha256": "e5f8536e70b7a76b77469f5d57406d23d9aa9f325233e0cba25effbd39336403",
+              "url": "https://library.ldraw.org/library/official/p/4-4ring17.dat"
+            },
+            "p/4-4ring2.dat": {
+              "sha256": "6fb38804b1f5e9bee8c0b80caf1397b09454fc58b048dc19045b6f37c8762ab0",
+              "url": "https://library.ldraw.org/library/official/p/4-4ring2.dat"
+            },
+            "p/8/1-4chrd.dat": {
+              "sha256": "dc080d295da1d9732d9346882608078f6b32c4cf75d2a6174ecc16fdcf1e20c9",
+              "url": "https://library.ldraw.org/library/official/p/8/1-4chrd.dat"
+            },
+            "p/8/1-4cyli.dat": {
+              "sha256": "a9e8266ebf4bdb75f8ac643596e29e3069cc88697a379e4b116fa59b1c138bbf",
+              "url": "https://library.ldraw.org/library/official/p/8/1-4cyli.dat"
+            },
+            "p/8/1-4cyls.dat": {
+              "sha256": "c4cb59937f09c2c106bafd2c971302d8319247180e1dd0e9a010e1b34cfc4ada",
+              "url": "https://library.ldraw.org/library/official/p/8/1-4cyls.dat"
+            },
+            "p/8/1-4edge.dat": {
+              "sha256": "841b1c8c1e48553b010ba25fde8e9ef1ea959c1ac83c7c7b6dae7277fbee4a35",
+              "url": "https://library.ldraw.org/library/official/p/8/1-4edge.dat"
+            },
+            "p/8/1-4ndis.dat": {
+              "sha256": "c47a4b0165bfffb084112a6703f4dc1641fdea7c3c68337a4b745223cf400ce2",
+              "url": "https://library.ldraw.org/library/official/p/8/1-4ndis.dat"
+            },
+            "p/8/1-8sphe.dat": {
+              "sha256": "e3227b1d5255603bae9963eb4f5c464063743d62f78acccb712008358b47f6f7",
+              "url": "https://library.ldraw.org/library/official/p/8/1-8sphe.dat"
+            },
+            "p/8/2-4chrd.dat": {
+              "sha256": "2caebc5de687f190e7ef2f25724665284bf0139e4db42844d0e2691128b9c0ea",
+              "url": "https://library.ldraw.org/library/official/p/8/2-4chrd.dat"
+            },
+            "p/8/2-4cyli.dat": {
+              "sha256": "9e5869a3bf444fcda1cc9908ef96ce782b53fc68f94eaf6903a0dbca6c582215",
+              "url": "https://library.ldraw.org/library/official/p/8/2-4cyli.dat"
+            },
+            "p/8/2-4cyls.dat": {
+              "sha256": "8a6c1df8f1b3f2277cdc652e9174cad62295424ce2f63bccb64a337bb056bba4",
+              "url": "https://library.ldraw.org/library/official/p/8/2-4cyls.dat"
+            },
+            "p/8/2-4edge.dat": {
+              "sha256": "3154ed3f142d644552b2533457c13c56ef326b0f7d31ea425585d6cdde2a3129",
+              "url": "https://library.ldraw.org/library/official/p/8/2-4edge.dat"
+            },
+            "p/axl3end.dat": {
+              "sha256": "ddd86ab03d4dd793e3c785396c66ebb5aaf5eec2831bba1f6e1ca0a7497c99e0",
+              "url": "https://library.ldraw.org/library/official/p/axl3end.dat"
+            },
+            "p/axl3hole.dat": {
+              "sha256": "eb2369c61af0f2e3c2bf85f0f23ca92d5d313719941f0f8ff4eabde4b131ba7e",
+              "url": "https://library.ldraw.org/library/official/p/axl3hole.dat"
+            },
+            "p/clh15.dat": {
+              "sha256": "3fbeee5f6eff31777d2cfeea515eaab528076db902758c355a161c3c35c78a35",
+              "url": "https://library.ldraw.org/library/official/p/clh15.dat"
+            },
+            "p/empty.dat": {
+              "sha256": "192c9b9ee2e425cfbc9e9b12ff61ee0f05ae1cb0c12dc37d5590adb6abb65128",
+              "url": "https://library.ldraw.org/library/official/p/empty.dat"
+            },
+            "p/rect1.dat": {
+              "sha256": "48fdcd3181587b4bdc89d356a5aee21268688f3f2fcdd4d6f5c1a3d49b1a1ceb",
+              "url": "https://library.ldraw.org/library/official/p/rect1.dat"
+            }
+          },
+          "dependencies_truncated": true
+        },
+        "pose_attempts": [
+          {
+            "pose": "ORIGINAL",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "Z_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "X_POS",
+            "matrix": [
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur"
+          },
+          {
+            "pose": "X_NEG",
+            "matrix": [
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur"
+          },
+          {
+            "pose": "Y_POS",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "Y_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          }
+        ],
+        "geometry_evidence": null
+      },
+      {
+        "row": 12,
+        "part": "57906",
+        "color": "2",
+        "quantity": 8,
+        "category": "Quelle oder Druckbarkeit nicht freigegeben",
+        "error_type": "OrientationError",
+        "detail": "Bricks: keine geeignete Drucklage in begrenzter Achsensuche - kein geeigneter Bahnplan oder Ersatzteil erzeugt",
+        "source": {
+          "part_num": "57906",
+          "ldraw": "57906.dat",
+          "dependency_count": 17,
+          "dependencies_sha256": "515d6002d6d60bbf124dc36a448786b087ada57f61e93fcc88df9bebc7b9cc34",
+          "dependencies": {
+            "p/4-4con3.dat": {
+              "sha256": "1aed96f9d90a36758bb299c01db21f8fd795a4734bcd605171c76ea61116697e",
+              "url": "https://library.ldraw.org/library/official/p/4-4con3.dat"
+            },
+            "p/4-4cyli.dat": {
+              "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+              "url": "https://library.ldraw.org/library/official/p/4-4cyli.dat"
+            },
+            "p/4-4disc.dat": {
+              "sha256": "a00b5547776f61a7389d303616987c76b3c4de86ad8ec32f22857e1bd5e5e40f",
+              "url": "https://library.ldraw.org/library/official/p/4-4disc.dat"
+            },
+            "p/4-4edge.dat": {
+              "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+              "url": "https://library.ldraw.org/library/official/p/4-4edge.dat"
+            },
+            "p/box4-1.dat": {
+              "sha256": "2ed58df5da841827dfc5f9ac11c0bd7ffd8a455e46f166638e635f61a014b44d",
+              "url": "https://library.ldraw.org/library/official/p/box4-1.dat"
+            },
+            "p/box4o8a.dat": {
+              "sha256": "2144edea417bbc55c261e3731ea86d52ac50c7cb651b4879f55ec39966fd0f5b",
+              "url": "https://library.ldraw.org/library/official/p/box4o8a.dat"
+            },
+            "p/box5.dat": {
+              "sha256": "ccb7b8a1d36692335b10ea6aa196849afcad4b15331683ed8112a10b50977318",
+              "url": "https://library.ldraw.org/library/official/p/box5.dat"
+            },
+            "p/clh-base.dat": {
+              "sha256": "58c3f98f8a13a46370197fa2ccc5364fe75747ff3f36ab8f2552e6bcd5759a4d",
+              "url": "https://library.ldraw.org/library/official/p/clh-base.dat"
+            },
+            "p/clh-finger.dat": {
+              "sha256": "51f78bcccfe4d25dd6680aa47856ebc9ffa7240004bc7c045a450185a185fc32",
+              "url": "https://library.ldraw.org/library/official/p/clh-finger.dat"
+            },
+            "p/clh10.dat": {
+              "sha256": "9cd5530d987ac13befc3767dfee6469b741cd054851df24f8b0d81afccd3fce9",
+              "url": "https://library.ldraw.org/library/official/p/clh10.dat"
+            },
+            "p/rect.dat": {
+              "sha256": "ffeb2dd3d9b83c38841f18f1f74800fbba9e90c5fb6badfff2a795f08a96cb71",
+              "url": "https://library.ldraw.org/library/official/p/rect.dat"
+            },
+            "p/rect2p.dat": {
+              "sha256": "faac2b36241a9de0c0108471e59c45734df6c79813332d9cacf97f6391886acc",
+              "url": "https://library.ldraw.org/library/official/p/rect2p.dat"
+            },
+            "p/rect3.dat": {
+              "sha256": "07ac46908b6668d993b6de0fb001a34cd996542106b80ebc7de63317d8dde865",
+              "url": "https://library.ldraw.org/library/official/p/rect3.dat"
+            },
+            "p/stud.dat": {
+              "sha256": "db037d518d7c08bcdc1f0e7497f4f98e97d99850531dd62d602965520f3bf8f4",
+              "url": "https://library.ldraw.org/library/official/p/stud.dat"
+            },
+            "p/stud3.dat": {
+              "sha256": "d29e9160faeaf85b2b72a098e89a81f41e0082517a82065d7b1f149b5fd2addd",
+              "url": "https://library.ldraw.org/library/official/p/stud3.dat"
+            },
+            "parts/57906.dat": {
+              "sha256": "a2ca36e7302da1798598c3b32d7dfb3ad23a4af10df782a5efa6187259744f88",
+              "url": "https://library.ldraw.org/library/official/parts/57906.dat"
+            },
+            "parts/s/57906s01.dat": {
+              "sha256": "956c97f235af09fd25050d2e0c96050c3ca0a851272f5b0b58cc9a5c2d8b7581",
+              "url": "https://library.ldraw.org/library/official/parts/s/57906s01.dat"
+            }
+          },
+          "dependencies_truncated": false
+        },
+        "pose_attempts": [
+          {
+            "pose": "ORIGINAL",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "Z_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "X_POS",
+            "matrix": [
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "X_NEG",
+            "matrix": [
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "Y_POS",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "Y_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          }
+        ],
+        "geometry_evidence": null
+      }
+    ],
+    "partial_gcode_published": false,
+    "physical_print_verified": false
+  },
+  "sources": {
+    "unofficial/parts/1941.dat": {
+      "sha256": "78a46ecfd567134cc14f875a603016017517bee0615976890daee3e3c3b0f37a",
+      "bytes": 12316
+    },
+    "unofficial/parts/s/1941s01.dat": {
+      "sha256": "38defe27114ecd76317a41fd272de91b825e719135b535ebff6d6b7fab2085c5",
+      "bytes": 1604
+    },
+    "unofficial/parts/s/1941s02.dat": {
+      "sha256": "74ef23df5ebf11aeb03e32bbe9517b949881573adfd79fc9877789789655c4ac",
+      "bytes": 35946
+    },
+    "p/1-4chrd.dat": {
+      "sha256": "ccba3a97b5cc358754e476b78b4ce61cce5f404cd15e37471b73df3e81784aec",
+      "bytes": 743
+    },
+    "p/1-8chrd.dat": {
+      "sha256": "7694157b725563188a6efd69b3f558b00533b375b8a4e82f469497a03e471e74",
+      "bytes": 561
+    },
+    "p/1-4tang.dat": {
+      "sha256": "4eb5b51b824675756efd7e74e1141aaeaa9520517754d3bd0cfc1f591a0e04b4",
+      "bytes": 585
+    },
+    "p/2-4cylo.dat": {
+      "sha256": "4fa9f597d775c7f15e3fc66f60e20d914134d13004b485488b7dbff684776232",
+      "bytes": 387
+    },
+    "p/2-4edge.dat": {
+      "sha256": "665400f76566b161c28303cdadce40d17d979a8ff9a8a133675af2d17fbe6763",
+      "bytes": 683
+    },
+    "p/2-4cyli.dat": {
+      "sha256": "d486780f0f84893899d9eadcd13150f13a42e15e77a3cda38cdf24ded98862c6",
+      "bytes": 1543
+    },
+    "p/1-8tndis.dat": {
+      "sha256": "5e3bd48d2e7565fc97a8936255339d9682897b43a38f69da43571f42a4a2248e",
+      "bytes": 346
+    },
+    "p/1-8cylo.dat": {
+      "sha256": "870bbbf6052e075598de7dce7efe7a139ea5189820e7a296442fe2b3318c18bf",
+      "bytes": 381
+    },
+    "p/1-8edge.dat": {
+      "sha256": "50436a0bce461198c342dccbccb658a1bffae13e44b7c48689b158c946c2c2ab",
+      "bytes": 480
+    },
+    "p/1-8cyli.dat": {
+      "sha256": "46def63dc8293ad9a2dd1d1a5cb720b9ba883850e65d3280d2093c664a6140c4",
+      "bytes": 806
+    },
+    "p/stud4od.dat": {
+      "sha256": "6f6ba215655349845b069f9647fffa22fbc43cf083dff46900353c3dc579ec72",
+      "bytes": 559
+    },
+    "p/4-4ring3.dat": {
+      "sha256": "1f2835ac308154edc2d6f479d8e742a55be981f6167b20bfa100c195bc0731dd",
+      "bytes": 1628
+    },
+    "p/4-4cylo.dat": {
+      "sha256": "d6ca97ee2e75918b3309a5c88aafcd2455b3a316f7cef8963517c19f1d86b38f",
+      "bytes": 383
+    },
+    "p/4-4edge.dat": {
+      "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+      "bytes": 1084
+    },
+    "p/4-4cyli.dat": {
+      "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+      "bytes": 2687
+    },
+    "p/stud2a.dat": {
+      "sha256": "61fbed54b085a30490045309778d1e2a6d95485e6558996b12674f848028d557",
+      "bytes": 866
+    },
+    "p/4-4ring2.dat": {
+      "sha256": "6fb38804b1f5e9bee8c0b80caf1397b09454fc58b048dc19045b6f37c8762ab0",
+      "bytes": 1628
+    },
+    "p/4-4ring8.dat": {
+      "sha256": "4d7ae146c56385df78fb08391c29f72a106355ffe4b7be472461899ebff840ca",
+      "bytes": 1499
+    },
+    "p/3-16cylo.dat": {
+      "sha256": "a5c8370842299035a9cc14308301614c6fb169fb873a7950c888928cd8d9181c",
+      "bytes": 386
+    },
+    "p/3-16edge.dat": {
+      "sha256": "c08dd83bb7fe90b61f7cd0b10ebef0d9a9ba33b497676dedd2e2e968cb8248f9",
+      "bytes": 586
+    },
+    "p/3-16cyli.dat": {
+      "sha256": "f50d12a37a22ae4a5f37a017b8e39d1e729577b0a4aa376ca685b210806b49c8",
+      "bytes": 942
+    },
+    "p/3-16chrd.dat": {
+      "sha256": "2bb493e8b5b56a5d63bfa7356a0ed5d6403a68e5e9a983e13a57541783ad19c1",
+      "bytes": 317
+    },
+    "parts/2586.dat": {
+      "sha256": "246e91109eb7cf0b67f079c26c18c69fe2cdd40a5a3082448cad3a12e1fc0d96",
+      "bytes": 1038
+    },
+    "p/2-4disc.dat": {
+      "sha256": "1d4662b73e3196fadeb5ecf2fd27f3dbf7cecce0802cf3d7108ab67bb380eb15",
+      "bytes": 803
+    },
+    "p/1-4disc.dat": {
+      "sha256": "3b8faa77185c576085c38f37b13c6a04e2e889eea6a7dc8c4db2d1699a33bcda",
+      "bytes": 584
+    },
+    "parts/s/2586s01.dat": {
+      "sha256": "9ac1752b02c9b4b1d822661905fa44c7ae93aa8ca875b39df421ba57e651ad7e",
+      "bytes": 13578
+    },
+    "p/1-4cyli.dat": {
+      "sha256": "5a7168952a5a3570327873b9a5802fa7b3be40967ab78c03b6a2bfd4419a1f10",
+      "bytes": 1044
+    },
+    "p/1-4edge.dat": {
+      "sha256": "9ce2de7e67bbac575d52cfdc771b9d00856efc9b88002d97db8e665e50f4d467",
+      "bytes": 545
+    },
+    "p/rect.dat": {
+      "sha256": "ffeb2dd3d9b83c38841f18f1f74800fbba9e90c5fb6badfff2a795f08a96cb71",
+      "bytes": 654
+    },
+    "parts/27940.dat": {
+      "sha256": "bef483c7421473ff9b07027354e5a487bf0fc152e74e9ce5491a28e54b27dff2",
+      "bytes": 907
+    },
+    "p/connhole.dat": {
+      "sha256": "577a734213f632d44646c02d5f9b0f7581df1572aff2f213791bc6172d623af4",
+      "bytes": 693
+    },
+    "p/peghole.dat": {
+      "sha256": "90c6dba9e5bcdd63955b9a5208f377761850863be9ed26cac7cd2be61ab85c92",
+      "bytes": 814
+    },
+    "p/axleend20.dat": {
+      "sha256": "ab1e77729fa281549ece68f4ba918b7a673ab4b4678df930969ef1cd016f86c8",
+      "bytes": 550
+    },
+    "p/axlehol2.dat": {
+      "sha256": "9d3e161068b049c3a21fbb8c0970d8264215c08bfcefd3508b8bbff47974a319",
+      "bytes": 762
+    },
+    "p/axlehol9.dat": {
+      "sha256": "ac0d0c6e94427fc30f64e90f1efcbf6b46b36762510245dda7450b0c3ca8ebd1",
+      "bytes": 960
+    },
+    "p/axlehol8.dat": {
+      "sha256": "e3cf8856c972ecaf486a344c171cb4ab601efcb08956bd7b6cfafa39b0439493",
+      "bytes": 1706
+    },
+    "p/box2-9p.dat": {
+      "sha256": "6c68301a34e42d105e716e5ae5edf02e3d58978db24619f0364887c339edd331",
+      "bytes": 539
+    },
+    "p/axleend2.dat": {
+      "sha256": "cedcec0918b69285f612c94d1f6532f7352a08f18b2749dde6f6a5235c1a0c73",
+      "bytes": 8085
+    },
+    "p/axleconnect.dat": {
+      "sha256": "383214365a830fe4f7fa50a2319fe10657645cefa0dfd73d6051e676f7e3fead",
+      "bytes": 892
+    },
+    "p/1-4cylo.dat": {
+      "sha256": "792a01362608c3f385dd7f01a1bd7d19cf9ed8a40f793266345cc86d1d98f3af",
+      "bytes": 388
+    },
+    "p/1-4cyls.dat": {
+      "sha256": "aaee6ffe6e4a191d6cad4496677132eb0349303d6e48c13c7a2240dcea1db621",
+      "bytes": 1107
+    },
+    "p/2-4chrd.dat": {
+      "sha256": "3b0dfcf2cb881fae0acfe1e53b703104768878636477e540d0c893fc3fd87f8f",
+      "bytes": 490
+    },
+    "parts/30374.dat": {
+      "sha256": "db69ea3eecc2a6f2731aaad6ac8fb072c5ecbe136d1ea8a03de593014fe2e9c0",
+      "bytes": 961
+    },
+    "p/4-4disc.dat": {
+      "sha256": "a00b5547776f61a7389d303616987c76b3c4de86ad8ec32f22857e1bd5e5e40f",
+      "bytes": 1137
+    },
+    "parts/32062.dat": {
+      "sha256": "5d5a970dccccabbd0a0e89e9519c69a51e6a8c75a35af1cfbf61f4fb46231da7",
+      "bytes": 6616
+    },
+    "parts/32123b.dat": {
+      "sha256": "d94f7a46be0ca7dc45e586fc904024ac4ee89011b923ccdcc65a2ea4a3d1a9af",
+      "bytes": 1265
+    },
+    "p/axl3hole.dat": {
+      "sha256": "eb2369c61af0f2e3c2bf85f0f23ca92d5d313719941f0f8ff4eabde4b131ba7e",
+      "bytes": 4789
+    },
+    "p/t04i2500.dat": {
+      "sha256": "16a0e74be0e6e149ea99ffd6aff98b3406c19fc7727d0453b1fe1572cf4e40bb",
+      "bytes": 5104
+    },
+    "parts/3942c.dat": {
+      "sha256": "02e03df4bbb3bd27f7ad2d86ce0a2764fe366109ab5791d42f8740b0a32ecf23",
+      "bytes": 11911
+    },
+    "p/stud4a.dat": {
+      "sha256": "29e414ab757f2a79073aa0d5d10c4c925da1fc239d20019d7615c06db612e2f6",
+      "bytes": 871
+    },
+    "p/4-4ring4.dat": {
+      "sha256": "e046737f05ca843c7fc32bbfe9f5b26f3409c5b42b786d8809aa789faf761154",
+      "bytes": 1640
+    },
+    "p/4-4con1.dat": {
+      "sha256": "b7e91225acedda94bfcf36dee83212c6b7ab845e435a375b595dc754e3fda6a7",
+      "bytes": 2770
+    },
+    "parts/42135.dat": {
+      "sha256": "fbe24aceb76f91789b1bf5a90668d347e8a02a22fffbf5bae263dbc1d7777529",
+      "bytes": 1413
+    },
+    "parts/s/32039s01.dat": {
+      "sha256": "35ba3e48aa94b3c4717af31263112a14ab4884f136451dc222e9614b813decd1",
+      "bytes": 2912
+    },
+    "p/bush0.dat": {
+      "sha256": "e624dab4cba4934f674647672537c284597a2467bac06ae3e9dbab8e3857782b",
+      "bytes": 800
+    },
+    "p/bush0a.dat": {
+      "sha256": "30213424b26a50531b8656dd973beaf6fa6f7ab4cc4419522d710851c2edbf02",
+      "bytes": 4603
+    },
+    "p/axlehol5.dat": {
+      "sha256": "5977860888c76d8170d9ec33c93f6c431133bfdc79435e7eac9c32bb15c0a83d",
+      "bytes": 3125
+    },
+    "p/axl5hol9.dat": {
+      "sha256": "d46a457be819e6b46b7fc85f8610b8850e0d0a40556c65b74dbda04179b68a20",
+      "bytes": 677
+    },
+    "p/axl5ho10.dat": {
+      "sha256": "5658b3df4183184a5d5104624ff85b3048a658972991b1dfc489dc05728278ba",
+      "bytes": 1173
+    },
+    "p/rect3.dat": {
+      "sha256": "07ac46908b6668d993b6de0fb001a34cd996542106b80ebc7de63317d8dde865",
+      "bytes": 605
+    },
+    "p/1-16chrd.dat": {
+      "sha256": "e429dd760eb6f0cf460a74e6ebf52c023bedbdea82de7801efa1694b5a1a82e8",
+      "bytes": 701
+    },
+    "p/empty.dat": {
+      "sha256": "192c9b9ee2e425cfbc9e9b12ff61ee0f05ae1cb0c12dc37d5590adb6abb65128",
+      "bytes": 825
+    },
+    "p/8/1-4cylo.dat": {
+      "sha256": "d0b0c3568d1ec7160378aec8e90a9ac101c6bd4398ea9d70c15feeb6f2574211",
+      "bytes": 402
+    },
+    "p/8/1-4edge.dat": {
+      "sha256": "841b1c8c1e48553b010ba25fde8e9ef1ea959c1ac83c7c7b6dae7277fbee4a35",
+      "bytes": 348
+    },
+    "p/8/1-4cyli.dat": {
+      "sha256": "a9e8266ebf4bdb75f8ac643596e29e3069cc88697a379e4b116fa59b1c138bbf",
+      "bytes": 550
+    },
+    "p/rect2p.dat": {
+      "sha256": "faac2b36241a9de0c0108471e59c45734df6c79813332d9cacf97f6391886acc",
+      "bytes": 594
+    },
+    "p/8/1-4ndis.dat": {
+      "sha256": "c47a4b0165bfffb084112a6703f4dc1641fdea7c3c68337a4b745223cf400ce2",
+      "bytes": 375
+    },
+    "p/3-8cyli.dat": {
+      "sha256": "9224d4e5edc6f5b0f75f6fa358fd1368a4fd65f676b74fe1bb6e3bbb05046206",
+      "bytes": 1303
+    },
+    "p/4-4con7.dat": {
+      "sha256": "a1041c95280f6b9551e6171d8090cb4e0f0dbec7a9a85fa5bb71d0a613827696",
+      "bytes": 2426
+    },
+    "p/4-4con8.dat": {
+      "sha256": "9c5ccecc4d79097dc58c4c67d095bcddd0c307a40239dac29e8bf780f46709df",
+      "bytes": 2626
+    },
+    "p/bush.dat": {
+      "sha256": "1a0a36c0bf653cc22db692447cfb959c478ec10aa28b9e9ee18f111c79f6d545",
+      "bytes": 685
+    },
+    "p/bush1.dat": {
+      "sha256": "10ed5f50466caa36daec154eb76958d37a8855aba820934a2a8b8048525b5e83",
+      "bytes": 2139
+    },
+    "p/axl5end.dat": {
+      "sha256": "bcfcb15a7ed768ff4c6746f5ed319c8a6d92d0e720b51e9fd973391987403af2",
+      "bytes": 818
+    },
+    "p/4-4ering.dat": {
+      "sha256": "115b0158afebc9307ba47cb35673b26d97a1fa1a2d362f9b389d89aea703b72d",
+      "bytes": 1591
+    },
+    "parts/43898.dat": {
+      "sha256": "e3b6fbc0cfdfeff50a098b88f03a6f2bb23abacbf08645adfdcafa2d7ac6f202",
+      "bytes": 12495
+    },
+    "parts/s/43898s01.dat": {
+      "sha256": "6b979af3075ba6fdce723be8a0b9c20a74a56211e94817010ff85577587bb749",
+      "bytes": 9366
+    },
+    "p/48/4-4aring.dat": {
+      "sha256": "4c0d575f91df941b5d3313427d699813cc3cf9f09c334cbad7a0eceeaf98f573",
+      "bytes": 1354
+    },
+    "p/48/4-4cyli.dat": {
+      "sha256": "6c466cd94f69ecdb3a5a83faee52ad2e5ecd9d1560975feaf854c3433de6e6a2",
+      "bytes": 683
+    },
+    "p/48/1-4cyli.dat": {
+      "sha256": "e2ed297feaf608b7319c2e54cd81dcb653fbb3d87b5a8e48ab2f54b32953fc6b",
+      "bytes": 2413
+    },
+    "p/48/4-4edge.dat": {
+      "sha256": "db8fd751c8c6b1f72211903adbff3aa90be6808cc4fcff391f1c320adced5da7",
+      "bytes": 712
+    },
+    "p/48/1-4edge.dat": {
+      "sha256": "e4ebabd21711f16411b3c8b8b278995a56c5f25919cd424976357da5b19943c6",
+      "bytes": 1196
+    },
+    "p/48/4-4ring13.dat": {
+      "sha256": "5db0affdf427bc11425b130d0a65eaba4eaa033dec477e00716f6636f8801367",
+      "bytes": 3867
+    },
+    "p/48/4-4ring14.dat": {
+      "sha256": "51bb0e548af8c1e4b98514be1db7744ea586969eb771140579a2e369b2437510",
+      "bytes": 3767
+    },
+    "p/stud4.dat": {
+      "sha256": "871cdcab26e7f5113488a24c453d6fabda75b275b06de592e0bfaad4292c12a3",
+      "bytes": 935
+    },
+    "p/48/4-4con1.dat": {
+      "sha256": "006cf53cfd4180d3a2db8f8e9dd694c218f41783ad96ff4f5df4a2d932f5bd0c",
+      "bytes": 6967
+    },
+    "p/48/4-4con2.dat": {
+      "sha256": "003fe131e9bb5cecefcdea0b7cea9c5e28c3093fd9060ffe61a6281378cfc275",
+      "bytes": 6919
+    },
+    "p/48/4-4con12.dat": {
+      "sha256": "b586ca9bde7d9238fcdc81305453adbd8bae162a4228334c0d260f4421b49a12",
+      "bytes": 7174
+    },
+    "p/48/4-4con9.dat": {
+      "sha256": "775a0491c31966cfa391e486d75c879c61c5408a9d26345ffa0841c425340c65",
+      "bytes": 6548
+    },
+    "parts/4519.dat": {
+      "sha256": "ecec609013e9d7af63c352cb61d990077c005c4c5453e121b3d192914ab55ff0",
+      "bytes": 653
+    },
+    "parts/53923.dat": {
+      "sha256": "78999c0bf9bc218f382ac922468aaf299a45e88dfbb763525038c994f59315af",
+      "bytes": 1796
+    },
+    "p/clh15.dat": {
+      "sha256": "3fbeee5f6eff31777d2cfeea515eaab528076db902758c355a161c3c35c78a35",
+      "bytes": 16244
+    },
+    "p/rect1.dat": {
+      "sha256": "48fdcd3181587b4bdc89d356a5aee21268688f3f2fcdd4d6f5c1a3d49b1a1ceb",
+      "bytes": 556
+    },
+    "p/4-4con3.dat": {
+      "sha256": "1aed96f9d90a36758bb299c01db21f8fd795a4734bcd605171c76ea61116697e",
+      "bytes": 2426
+    },
+    "p/8/2-4cyli.dat": {
+      "sha256": "9e5869a3bf444fcda1cc9908ef96ce782b53fc68f94eaf6903a0dbca6c582215",
+      "bytes": 763
+    },
+    "p/8/1-4cyls.dat": {
+      "sha256": "c4cb59937f09c2c106bafd2c971302d8319247180e1dd0e9a010e1b34cfc4ada",
+      "bytes": 469
+    },
+    "p/8/2-4edge.dat": {
+      "sha256": "3154ed3f142d644552b2533457c13c56ef326b0f7d31ea425585d6cdde2a3129",
+      "bytes": 406
+    },
+    "p/8/2-4cyls.dat": {
+      "sha256": "8a6c1df8f1b3f2277cdc652e9174cad62295424ce2f63bccb64a337bb056bba4",
+      "bytes": 672
+    },
+    "p/8/2-4chrd.dat": {
+      "sha256": "2caebc5de687f190e7ef2f25724665284bf0139e4db42844d0e2691128b9c0ea",
+      "bytes": 343
+    },
+    "p/1-4con3.dat": {
+      "sha256": "c68d5c616332fbf15f3f22519bab843bdb897bf29e28709fb02ef2dcd63a0e2f",
+      "bytes": 1314
+    },
+    "p/1-8con3.dat": {
+      "sha256": "f964c471284eb4dafa0e9668bfc5721b6d299e4decb1c3ed268d0bc01b08130c",
+      "bytes": 749
+    },
+    "p/1-4ndis.dat": {
+      "sha256": "ff6685838636e7ab6152356d8f09e4f00a38af0d878b0881423f5c45fb868f0c",
+      "bytes": 692
+    },
+    "p/8/1-8sphe.dat": {
+      "sha256": "e3227b1d5255603bae9963eb4f5c464063743d62f78acccb712008358b47f6f7",
+      "bytes": 929
+    },
+    "p/8/1-4chrd.dat": {
+      "sha256": "dc080d295da1d9732d9346882608078f6b32c4cf75d2a6174ecc16fdcf1e20c9",
+      "bytes": 333
+    },
+    "p/axl3end.dat": {
+      "sha256": "ddd86ab03d4dd793e3c785396c66ebb5aaf5eec2831bba1f6e1ca0a7497c99e0",
+      "bytes": 913
+    },
+    "p/3-16ring2.dat": {
+      "sha256": "39481beacecc688590dff4d877e177657d133fbaee449ad60f346c18ccce3d3d",
+      "bytes": 580
+    },
+    "p/4-4ring17.dat": {
+      "sha256": "e5f8536e70b7a76b77469f5d57406d23d9aa9f325233e0cba25effbd39336403",
+      "bytes": 1763
+    },
+    "parts/57906.dat": {
+      "sha256": "a2ca36e7302da1798598c3b32d7dfb3ad23a4af10df782a5efa6187259744f88",
+      "bytes": 1665
+    },
+    "parts/s/57906s01.dat": {
+      "sha256": "956c97f235af09fd25050d2e0c96050c3ca0a851272f5b0b58cc9a5c2d8b7581",
+      "bytes": 2347
+    },
+    "p/box4-1.dat": {
+      "sha256": "2ed58df5da841827dfc5f9ac11c0bd7ffd8a455e46f166638e635f61a014b44d",
+      "bytes": 973
+    },
+    "p/clh10.dat": {
+      "sha256": "9cd5530d987ac13befc3767dfee6469b741cd054851df24f8b0d81afccd3fce9",
+      "bytes": 2715
+    },
+    "p/clh-base.dat": {
+      "sha256": "58c3f98f8a13a46370197fa2ccc5364fe75747ff3f36ab8f2552e6bcd5759a4d",
+      "bytes": 2428
+    },
+    "p/box4o8a.dat": {
+      "sha256": "2144edea417bbc55c261e3731ea86d52ac50c7cb651b4879f55ec39966fd0f5b",
+      "bytes": 749
+    },
+    "p/clh-finger.dat": {
+      "sha256": "51f78bcccfe4d25dd6680aa47856ebc9ffa7240004bc7c045a450185a185fc32",
+      "bytes": 2545
+    },
+    "p/box5.dat": {
+      "sha256": "ccb7b8a1d36692335b10ea6aa196849afcad4b15331683ed8112a10b50977318",
+      "bytes": 963
+    },
+    "p/stud.dat": {
+      "sha256": "db037d518d7c08bcdc1f0e7497f4f98e97d99850531dd62d602965520f3bf8f4",
+      "bytes": 698
+    },
+    "p/stud3.dat": {
+      "sha256": "d29e9160faeaf85b2b72a098e89a81f41e0082517a82065d7b1f149b5fd2addd",
+      "bytes": 710
+    },
+    "parts/59443.dat": {
+      "sha256": "4c451f31b44a80755de7ed364ddf606a472bdbdf4b36a410646b09b3623911f5",
+      "bytes": 5008
+    },
+    "p/4-4ring1.dat": {
+      "sha256": "4ae21061a6d0c9c80c608decb750f16fe1d113d84e08ef2f6082bcbb0f55194c",
+      "bytes": 1641
+    },
+    "p/48/1-16edge.dat": {
+      "sha256": "9b3b4df68d3c0d68fd3e5c52346871867043f67522e53aaa21991562c89bdc10",
+      "bytes": 550
+    },
+    "p/48/1-16cyli.dat": {
+      "sha256": "b6fb5e76f958a18c4cc88866d5e6a0502b62d3abda1a72450663b82502645330",
+      "bytes": 908
+    },
+    "parts/87994.dat": {
+      "sha256": "1a6c0cb9de6da1175fbdf0bd4b7218c1a39e6dc1ff5e53b5d6080267267ee2e8",
+      "bytes": 667
+    }
+  }
+}

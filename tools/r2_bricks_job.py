@@ -212,7 +212,8 @@ def build(http,basket,output,batch_builder,settings,tick=lambda:None):
                     quantity=row['quantity'],category='Quelle oder Druckbarkeit nicht freigegeben',
                     error_type=type(error).__name__,detail=str(error)[:2000],
                     source=getattr(error,'bricks_source',None),
-                    pose_attempts=getattr(error,'bricks_pose_attempts',[])))
+                    pose_attempts=getattr(error,'bricks_pose_attempts',[]),
+                    geometry_evidence=getattr(error,'bricks_geometry_evidence',None)))
                 continue
             child=Path(files[-1]);data=json.loads(child.read_text());changed=False
             for local,(index,offset,n) in enumerate(selection):

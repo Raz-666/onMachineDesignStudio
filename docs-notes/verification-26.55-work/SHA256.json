@@ -1,0 +1,23 @@
+{
+  "40460-1-proof.json": "6775fb23abcb668e62aba7950789ef248fe197f0c1bb9e9262228a57596d6b32",
+  "40461-1-proof.json": "46498a0a602601e6997bdd855f303640a403731fec9339f54f8c347cd99faa67",
+  "40646-1-proof.json": "b59d81ad2fee4e17c7dc60115c6d2eb9cc3a6e162c945b662f7b3d47def9c29d",
+  "README.md": "c1da059e8cebca24ed5c7f9b79f38f7659cbf99dc9548ce6cc2671108f704710",
+  "complete-set-run.txt": "6eb17312b69aad67ead040b008c90e2a1f5f62581f358aeba6e3b03ff777dcde",
+  "original-axes-proof.json": "07378b7a3870d076838c24d0d9be918842572c5c36f18eca56c576e9e24f98f8",
+  "original-axes-proof.py.txt": "e6cc2901908ae9b165478b068a967bfc9d8a78be7932d821466d854a51fee36a",
+  "original-axes-run.txt": "8dcc29bc0b50805ef4943e8bbb5fd4a7febf161934bd4db819859bf255665e55",
+  "shapely18-test55.txt": "6967b8bf67832f7c751148fc6e8e2066aafc12b2cf7375bfd9dd4ff258552d89",
+  "test-results.json": "0c214d134f82221a19d70b7900decfd17a1b36451383995e2c6ddf3648330d2f",
+  "test_release40_catalogues.py.txt": "92fe905b06a59286a39a16f294682d1320da72e3849bdc68570384eb6b2e3439",
+  "test_release47_bricks.py.txt": "397c2e43a49ba04f7359d62640fb27d60b3e1bdcfeee148b23373197d2b9b0d1",
+  "test_release48_textures.py.txt": "206775efbc95afe7683a87569012db83d1634fd920ce16a8367dcaece2929222",
+  "test_release49_bricks_gcode.py.txt": "32f761af50194fe537ca9da745d802d3a647ad3594065a253117a65d09e46ce4",
+  "test_release50_bricks_orientation.py.txt": "47bd97b9d78c8fa760d892a6d5d790df56ff462592e97d35e4805bda0e54dca3",
+  "test_release51_bricks_support.py.txt": "fa22c8c3273afdf86f0acfb4b7bf1d57b7b85aa8b7519ebf393822cd67985b4a",
+  "test_release52_bricks_whole_job.py.txt": "8f62235979021e525ed956f1040a1ffb794c86e35791a7eb7c3b35338b1c024b",
+  "test_release53_bricks_printing.py.txt": "448239e939a918e99fa66f0b57ebc30fc4c518993ad43a158a86e765a968a0d4",
+  "test_release54_bricks_boundaries.py.txt": "14222ef916eb1df563eed03e12a811eeac40f44c3ec91f329ad1fe39762bab42",
+  "test_release55_bricks_foundation.py.txt": "248c4cedd0d47f9a9afe3ab77c032ba0d635f47ab79b1ca56d08f4d33e79eb31",
+  "unofficial-source-receipt.json": "9f6ea55ec7c8c1221deaf63b06a84e6ae976c6874869d2e98c44ae3e891d0de5"
+}

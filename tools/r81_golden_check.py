@@ -10,6 +10,14 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.65): exact component intersections in separate
+Bricks module only. Both legacy engine changes are version stamps; 23/23
+reproduced before bump, then intentional stamp-only re-freeze.
+
+RE-FREEZE HISTORY (R2-2026-11-26.64): full product package restored; support
+mask resource guard lives in separate modules. Legacy engines ONLY stamp
+changes; old 23/23 reproduced before bump, then intentional stamp re-freeze.
+
 RE-FREEZE HISTORY (R2-2026-11-26.54): analytic color/source-section fixes live
 in separate Bricks modules. Legacy engines change ONLY release stamps; 23/23
 unchanged before intentional stamp-only re-freeze. Evidence verification-26.54.
@@ -608,19 +616,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': '31aaba9d3c9712253fbde97da45c9920',
- 'mr02': 'aed240d8ca28ebd928ef01c6b548b41a',
- 'mr03': '3b924b3876c4a2cf0e2f79122ad4f21b',
- 'mr04': '56eee32d568731c78a42fa1d97c8d81b',
- 'mr05': '3e2ad7bc5d728da300881b474c8b9bbc',
- 'mr06': 'c0836faf50a65989eddf41d92e7e6f30',
- 'mr07': '1d1874230a94a51a548aadaa06f232af',
- 'mr08': '1365ed9b606d03a04849dcdf9fd78509',
- 'mr09': '7e330bc3178fff7970f7dab93074c7f1',
- 'mr10': '2854730fcb9ea4fb2a8a3c361d5621cb',
- 'mr11': 'ade18c27e6d95a0e37395bec4f2e277e',
- 'mr12': 'cf85cee03e52101acf77f423a6107be8',
- 'mr13': '942c510694ff9027417833d2e324726e',
+REF_MD5 = {'mr01': 'f53ebe3ea1716ec761347a132b2ada14',
+ 'mr02': 'be12ca0ba67122d6525268ee7d96c58e',
+ 'mr03': '87d5e65942b4635ae52014327c267243',
+ 'mr04': 'd60b7a69d64f12b23edad517c947dda4',
+ 'mr05': 'e6fcd6fad450ed20d4a1617ea5cdb2f4',
+ 'mr06': 'e56fb5d230cc5787fad81b13854ff6d3',
+ 'mr07': '9eb592b12581aba2e01143cdc2455c6d',
+ 'mr08': 'bcae28fbef4be61af0374820bc5efd78',
+ 'mr09': '1516dd3fbb8c73c128fb2b4b8f102687',
+ 'mr10': '7464443e63e792c86f993405fa3623ca',
+ 'mr11': 'abf9c95d21cf8fb334314e2b388204fc',
+ 'mr12': '7e4b8fc8216c87a4e4ff5585a25e7f36',
+ 'mr13': 'c89327652ee699e90fe098852488628c',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

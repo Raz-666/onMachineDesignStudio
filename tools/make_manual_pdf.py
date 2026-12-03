@@ -2884,6 +2884,17 @@ chapter('C','Appendix C: First start &amp; updates',
 
 chapter('R','Current release: offline corrections',
   P('Version ' + _R2VER + ': source and tests reconciled; physical printer acceptance remains separate.'),
+  H2('26.65 Exact disjoint-component support intersections'),
+  P('Previously rejected large MultiPolygon intersections may now use a conservative spatial index over existing '
+    'disjoint polygon components. Each candidate pair is intersected exactly, under unchanged native per-pair '
+    'and cumulative budgets. Exact reassembly is bounded, boundary-only contacts and holes are retained. '
+    'No source ring is split, simplified or snapped; no fragment is dropped. Small admitted overlays keep '
+    'their original native path. This is not a complete Botanicals set approval.'),
+  H2('26.64 Full update package and support-mask resource guards'),
+  P('The update is a full committed product snapshot under klipper-e3-r2d2/, not a Bricks-only difference checkpoint. '
+    'Version stamps and SHA256 sidecar belong to the same archive. Support-mask overlays have explicit '
+    'coordinate/work/storage budgets; rejected candidates are not simplified or truncated. ALL Botanicals '
+    'remain the task. No complete original set is approved, no printer was contacted or started.'),
   H2('Botanicals, Blocks and the host robot personality'),
   P('Bricks > Botanicals (Original): original fidelity is required - the same parts, joints and assembled '
     'result, not a lightweight R2 substitute. The uploaded 25-plant catalogue is an adapted draft, not '

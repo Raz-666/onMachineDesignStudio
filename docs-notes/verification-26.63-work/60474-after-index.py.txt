@@ -1,0 +1,14 @@
+import sys,collections
+sys.path[:0]=['tools']
+from verify_bricks_sets import LocalLibrary
+from lego_rebrickable_ldraw_catalog import part_mesh
+from r2_bricks_mesh_seams import repair,surfaces
+from r2_bricks_vertex_seams import repair as corner
+from r2_bricks_edge_strips import strips
+from r2_bricks_orientation import choose
+for part in sys.argv[1:] or ['60474']:
+ try:
+  raw,_=part_mesh(LocalLibrary('.cache/ldraw-current54','.cache/ldraw-unofficial55'),dict(part_num=part));m,r=repair(raw);m,v=corner(m,original=raw);print(part,'corner',v['candidate_tests'],v['index_queries'],len(v['corrections']),flush=True);ss,s=strips(m);print('strips',len(ss),flush=True)
+  try:p,pose=choose(m,.2,.4,[0,0,220,220],250,'PLA','AUTO',support_mode='MODEL',seam_surfaces=surfaces(r)+ss);print(part,'PASS',pose['selected'],flush=True)
+  except Exception as e:print(part,collections.Counter(a.get('detail',a.get('reason'))for a in getattr(e,'bricks_pose_attempts',[])),flush=True)
+ except Exception as e:print(part,type(e).__name__,e,flush=True)

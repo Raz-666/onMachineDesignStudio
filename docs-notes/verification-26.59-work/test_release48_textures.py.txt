@@ -1,0 +1,22 @@
+test_alpha_composites_against_verified_color_and_records_derivation (__main__.HandoffTests.test_alpha_composites_against_verified_color_and_records_derivation) ... /home/user/onMachineDesignStudio/tools/test_release48_textures.py:121: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  pixels=list(Image.open(io.BytesIO(z.read(name))).getdata())
+ok
+test_corrupt_icc_profile_and_image_count_budget_block_without_publish (__main__.HandoffTests.test_corrupt_icc_profile_and_image_count_budget_block_without_publish) ... ok
+test_deterministic_no_overwrite_and_image_budget (__main__.HandoffTests.test_deterministic_no_overwrite_and_image_budget) ... ok
+test_embedded_image_uv_hash_relationships_instances_and_geometry (__main__.HandoffTests.test_embedded_image_uv_hash_relationships_instances_and_geometry) ... /home/user/onMachineDesignStudio/tools/test_release48_textures.py:104: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  self.assertEqual(list(Image.open(io.BytesIO(z.read(images[0]))).getdata()),list(Image.open(io.BytesIO(png())).getdata()))
+ok
+test_missing_corrupt_oversized_and_cancel_never_publish_partial (__main__.HandoffTests.test_missing_corrupt_oversized_and_cancel_never_publish_partial) ... ok
+test_missing_texture_asset_in_direct_writer_is_not_silent (__main__.HandoffTests.test_missing_texture_asset_in_direct_writer_is_not_silent) ... ok
+test_optional_independent_lib3mf_materials_reader (__main__.HandoffTests.test_optional_independent_lib3mf_materials_reader) ... skipped 'Optional lib3mf reader not installed'
+test_unknown_or_transparent_backing_blocks_alpha_but_opaque_is_allowed (__main__.HandoffTests.test_unknown_or_transparent_backing_blocks_alpha_but_opaque_is_allowed) ... ok
+test_malformed_unsupported_and_unsafe_maps_fail_closed (__main__.MappingTests.test_malformed_unsupported_and_unsafe_maps_fail_closed) ... ok
+test_mapping_on_subfile_inherits_source_coordinates (__main__.MappingTests.test_mapping_on_subfile_inherits_source_coordinates) ... ok
+test_parent_transform_reflection_and_bfc_keep_uv_attached (__main__.MappingTests.test_parent_transform_reflection_and_bfc_keep_uv_attached) ... ok
+test_protected_quad_uses_primary_once_not_fallback_with_corner_uv (__main__.MappingTests.test_protected_quad_uses_primary_once_not_fallback_with_corner_uv) ... ok
+test_unprotected_and_next_scope_only_next_geometry (__main__.MappingTests.test_unprotected_and_next_scope_only_next_geometry) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.071s
+
+OK (skipped=1)

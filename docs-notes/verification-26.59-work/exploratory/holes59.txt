@@ -1,0 +1,16 @@
+42195 ORIGINAL Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm layer None
+42195 Z_NEG Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm layer None
+32123b ORIGINAL Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung layer None
+32123b Z_NEG Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung layer None
+11476 ORIGINAL Bricks: Detail kleiner als druckbare Linienbreite layer 7
+shape components [(0.4779231506064435, (-1.6000000000000003, -8.704516317055212, 1.6000000000000003, -8.555165332490699)), (77.583479539889, (-8.0, -7.4448316322419315, 8.0, 4.0)), (7.837517004799998, (-1.6, -1.6, 1.6, 1.6))] holes [(61.440000000000005, (-6.4, -2.4000000000000004, 6.4, 2.4000000000000004))]
+center comps 2 holes 1
+11476 Z_NEG Bricks: Detail kleiner als druckbare Linienbreite layer 7
+shape components [(7.060784916733315, (-1.6000000000000003, 5.238371551504406, 1.6000000000000003, 7.444866837983566)), (0.4777309048926043, (-1.6000000000000003, 8.55518838141363, 1.6000000000000003, 8.70447928919257)), (17.6344132608, (1.6, -2.4000000000000004, 6.4, 2.4000000000000004)), (17.6344132608, (-6.4, -2.4000000000000004, -1.6, 2.4000000000000004))] holes []
+center comps 3 holes 0
+47456 ORIGINAL Bricks: Detail kleiner als druckbare Linienbreite layer 31
+shape components [(130.3693698404636, (-8.0, -6.139296187683278, 8.0, 4.0)), (2.6947944691674026, (-4.0878669479606184, -24.0, 4.087266947960619, -23.670135958743554))] holes []
+center comps 1 holes 0
+47456 Z_NEG Bricks: Detail kleiner als druckbare Linienbreite layer 8
+shape components [(130.3693698404637, (-8.0, -4.0, 8.0, 6.139296187683287)), (2.6947944691674026, (-4.087866947960619, 23.670135958743554, 4.087266947960619, 24.0))] holes []
+center comps 1 holes 0

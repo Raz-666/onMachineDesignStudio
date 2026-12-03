@@ -1,0 +1,1 @@
+27262 Counter({'Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt': 2, 'Bricks: gekruemmte freie Bahn braucht Supports': 2, 'Bricks: Detail kleiner als druckbare Linienbreite': 2})

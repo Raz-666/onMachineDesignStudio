@@ -5578,9 +5578,24 @@ def _run76(cmd, shell=True, capture_output=True, text=True, timeout=12):
 _orig_run76 = _sub76.run
 _orig_mg76 = _mod73._moonraker_gcode
 _mod73._moonraker_gcode = lambda s, *a, **k: _cap76.append(s)
+# .65: this is the HEALTHY-host fixture, not a probe of the machine running
+# the test suite. Concurrent offline inventory checks may saturate that host.
+# Keep the production overload verdict unchanged and isolate /proc inputs.
+from io import StringIO as _StringIO76
+from unittest.mock import patch as _patch76
+_orig_open76 = open
+def _open76(path, *args, **kwargs):
+    if path == '/proc/loadavg':
+        return _StringIO76('0.80 0.60 0.40 1/100 1234\n')
+    return _orig_open76(path, *args, **kwargs)
 try:
     _sub76.run = _run76
-    _hl76 = _mod73.host_check(cores=4)
+    with _patch76('builtins.open', side_effect=_open76), \
+         _patch76.object(_mod73, '_read_meminfo', return_value={
+             'MemTotal': 1024, 'MemAvailable': 768, 'SwapTotal': 0, 'SwapFree': 0}), \
+         _patch76.object(_mod73, '_find_other_watchers', return_value=[]), \
+         _patch76.object(_mod73, '_flat_stray_warnings', return_value=[]):
+        _hl76 = _mod73.host_check(cores=4)
 finally:
     _sub76.run = _orig_run76
     _mod73._moonraker_gcode = _orig_mg76

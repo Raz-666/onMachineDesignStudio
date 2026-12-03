@@ -1,0 +1,4 @@
+32123b Y_POS Bricks: Loch/Detail geht beim Bahnversatz verloren z -0.5 holes 1 0 4 outside 0.0 missing_boundary 20.94472576962806 lost_all 4.25651211991379
+32123b Y_NEG Bricks: Loch/Detail geht beim Bahnversatz verloren z -0.5 holes 1 0 4 outside 0.0 missing_boundary 20.94472576962806 lost_all 4.2565436933974015
+42195 Y_POS Bricks: Loch/Detail geht beim Bahnversatz verloren z -4.1 holes 1 0 6 outside 0.0 missing_boundary 20.635407277732476 lost_all 4.002807941246873
+42195 Y_NEG Bricks: Loch/Detail geht beim Bahnversatz verloren z -4.1 holes 1 0 6 outside 0.0 missing_boundary 20.63540727804241 lost_all 4.002807941223431

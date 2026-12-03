@@ -1,0 +1,9 @@
+import sys,json
+from pathlib import Path
+sys.path[:0]=['tools']
+from verify_bricks_sets import verify
+from test_release49_bricks_gcode import settings
+root=Path('.cache/inventory63')
+settings_=dict(**settings(),orientation='AUTO',support_mode='MODEL',color_mode='MANUAL')
+for s in sys.argv[1:]:
+ result=verify([s],root/'inventories.csv',root/'colors.csv',sorted(root.glob('parts*.csv')),'.cache/ldraw-current54',Path('releases/set-proof64-final')/s,settings_,revision='official:7445329b39b9f28d23e0b4ee8121e9faddddc8fb;unofficial:6f7e653882f19734f988c77032491021ed7a4e9a',unofficial='.cache/ldraw-unofficial55')

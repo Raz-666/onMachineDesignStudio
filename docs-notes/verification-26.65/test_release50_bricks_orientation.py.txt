@@ -1,0 +1,19 @@
+test_actual_support_failure_can_be_rotated_not_replaced (__main__.OrientationTests.test_actual_support_failure_can_be_rotated_not_replaced) ... ok
+test_auto_scores_contact_and_remains_deterministic (__main__.OrientationTests.test_auto_scores_contact_and_remains_deterministic) ... ok
+test_auto_uses_bed_and_real_z_limits_before_selecting (__main__.OrientationTests.test_auto_uses_bed_and_real_z_limits_before_selecting) ... ok
+test_bounded_search_reports_incomplete_without_claiming_optimality (__main__.OrientationTests.test_bounded_search_reports_incomplete_without_claiming_optimality) ... ok
+test_explicit_pose_is_not_silently_changed_when_invalid (__main__.OrientationTests.test_explicit_pose_is_not_silently_changed_when_invalid) ... ok
+test_missing_geometry_dependency_is_not_hidden_as_six_failed_poses (__main__.OrientationTests.test_missing_geometry_dependency_is_not_hidden_as_six_failed_poses) ... ok
+test_no_empty_nonnumeric_or_oversized_mesh_and_cancel_is_not_a_failed_pose (__main__.OrientationTests.test_no_empty_nonnumeric_or_oversized_mesh_and_cancel_is_not_a_failed_pose) ... ok
+test_six_rotations_are_rigid_positive_and_never_mutate_sources (__main__.OrientationTests.test_six_rotations_are_rigid_positive_and_never_mutate_sources) ... ok
+test_source_to_bed_composes_rigid_placement_for_all_rotations (__main__.OrientationTests.test_source_to_bed_composes_rigid_placement_for_all_rotations) ... ok
+test_failed_pose_or_cancel_never_publishes_a_partial_job (__main__.OutputTests.test_failed_pose_or_cancel_never_publishes_a_partial_job) ... ok
+test_lcd_orientation_edit_is_inert_and_changed_pose_rearms_confirmation (__main__.OutputTests.test_lcd_orientation_edit_is_inert_and_changed_pose_rearms_confirmation) ... ok
+test_old_requests_stay_original_new_modes_are_strict_and_queued_frozen (__main__.OutputTests.test_old_requests_stay_original_new_modes_are_strict_and_queued_frozen) ... ok
+test_rotated_source_to_real_gcode_preserves_internal_cavity_in_both_copies (__main__.OutputTests.test_rotated_source_to_real_gcode_preserves_internal_cavity_in_both_copies) ... ok
+test_service_uses_orientation_snapshot_without_autoselect (__main__.OutputTests.test_service_uses_orientation_snapshot_without_autoselect) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 12.406s
+
+OK

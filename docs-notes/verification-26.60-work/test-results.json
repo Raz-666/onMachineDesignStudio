@@ -1,0 +1,62 @@
+[
+  {
+    "suite": "test_release40_catalogues.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "test_release47_bricks.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "test_release48_textures.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "test_release49_bricks_gcode.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "test_release50_bricks_orientation.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "test_release51_bricks_support.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "test_release52_bricks_whole_job.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "test_release53_bricks_printing.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "test_release54_bricks_boundaries.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "test_release55_bricks_foundation.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "test_release56_bricks_seams.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "test_release57_bricks_junctions.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "test_release58_bricks_removal.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "test_release59_bricks_evidence.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "test_release60_bricks_hatch.py",
+    "exit_code": 0
+  }
+]

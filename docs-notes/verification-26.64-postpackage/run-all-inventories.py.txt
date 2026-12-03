@@ -1,0 +1,23 @@
+"""Isolated bounded continuation of ALL remaining direct snapshot inventories.
+No timeout/resource exit is a set success. Existing proofs are never overwritten.
+"""
+import json,subprocess,sys,os,resource,time
+from pathlib import Path
+scope=json.load(open('docs-notes/verification-26.64/botanicals-scope.json'))
+root=Path('releases/set-proof64-final');progress=Path('releases/all-inventories64-progress.json')
+sets=[r for r in scope['sets']if r.get('requested_rows',0)]
+results=[]
+def bounded():resource.setrlimit(resource.RLIMIT_AS,(900*1024**2,900*1024**2))
+for row in sorted(sets,key=lambda r:(r['requested_rows'],r['set_num'])):
+ s=row['set_num'];proof=root/s/(s+'-proof.json');start=time.monotonic()
+ if proof.exists():status=json.load(proof.open())['status'];rc=0
+ elif (root/s).exists():status='INCOMPLETE_PREEXISTING_OUTPUT';rc=None
+ else:
+  with Path('releases/all64-'+s+'.txt').open('x')as log:
+   try:
+    run=subprocess.run([sys.executable,'-u','releases/run64-final.py',s],stdout=log,stderr=subprocess.STDOUT,preexec_fn=bounded,timeout=1200,env=dict(os.environ,OPENBLAS_NUM_THREADS='1'))
+    rc=run.returncode;status=json.load(proof.open())['status']if proof.exists()else 'INCOMPLETE_PROCESS_EXIT'
+   except subprocess.TimeoutExpired:rc=None;status='INCOMPLETE_TIMEOUT'
+ results.append(dict(set_num=s,status=status,exit_code=rc,seconds=round(time.monotonic()-start,2),proof=str(proof)if proof.exists()else None))
+ progress.write_text(json.dumps(dict(complete_sets_approved=0,total_direct_inventories=len(sets),finished_queue_entries=len(results),results=results),indent=2)+'\n')
+ print(s,status,flush=True)

@@ -1,0 +1,56 @@
+"""Build a non-installable cumulative source checkpoint from committed files.
+
+Run only after the source/evidence commit. It never bumps the product version,
+ships a library or makes installable-release claims. ZIP metadata uses the
+canonical ZIP epoch to keep byte-for-byte rebuilding deterministic.
+"""
+import hashlib,json,subprocess,zipfile
+from pathlib import Path
+base='f4055443dd91735891785ce57ade0053a85fdf7c'
+archive=Path('Bricks-26.60-ARBEITSSTAND.zip')
+metadata=Path('docs-notes/BRICKS-ARBEITSSTAND-26.60-PAKET.json')
+assert not archive.exists() and not metadata.exists(),'Never overwrite an existing checkpoint'
+assert subprocess.run(['git','diff','--quiet','HEAD']).returncode==0,'Commit tracked edits first'
+source=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+names=subprocess.check_output(['git','diff','--name-only','--diff-filter=ACMR',base,source],text=True).splitlines()
+names=[name for name in names if not name.endswith('.zip') and name!=str(metadata)]
+assert names and len(names)==len(set(names))
+files={}
+for name in sorted(names):
+    path=Path(name)
+    assert path.is_file() and not path.is_symlink(),name
+    assert not set(path.parts)&{'.git','.cache','.venv','releases','.config','.local'},name
+    assert not name.endswith(('.gcode','.dat','.env')),name
+    raw=subprocess.check_output(['git','show',source+':'+name])
+    assert raw==path.read_bytes(),name
+    files[name]=dict(bytes=len(raw),sha256=hashlib.sha256(raw).hexdigest())
+manifest=dict(source_commit=source,base_commit=base,installable_update=False,complete_set=False,files=files)
+warning=('BRICKS 26.60 - ENTWICKLUNGSSTAND, NICHT INSTALLIEREN\n\n'
+         'Kein installierbares Update, kein fertiger Originalsatz.\n'
+         'Produktversion bleibt 26.54. Alle drei vollstaendigen Sets weiter BLOCKED.\n'
+         'In 26.60 acht rote Originale 49668 als G-Code rueckgeprueft; kein ganzes Set.\n'
+         'Kumulative Quelldateien und Pruefbelege gegen 26.54, kein Installer,\n'
+         'keine vollstaendige Repositorykopie, keine physische Druckfreigabe.\n'
+         'Keine Druckdateien, Zugangsdaten, Caches oder fremden DATs im Paket.\n'
+         'Details: docs-notes/BRICKS-ARBEITSSTAND-26.60.md\n'
+         'Quellcommit: '+source+'\nBasis: '+base+'\n')
+with zipfile.ZipFile(archive,'x',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+    def put(name,data):
+        entry=zipfile.ZipInfo(name,date_time=(1980,1,1,0,0,0))
+        entry.compress_type=zipfile.ZIP_DEFLATED
+        entry.external_attr=0o100644 << 16
+        z.writestr(entry,data,compresslevel=9)
+    put('NICHT-INSTALLIEREN.txt',warning)
+    put('QUELLDATEIEN-SHA256.json',json.dumps(manifest,indent=2,ensure_ascii=True)+'\n')
+    for name in files:put(name,Path(name).read_bytes())
+with zipfile.ZipFile(archive) as z:
+    assert z.testzip() is None
+    assert len(z.namelist())==len(files)+2
+    for name,meta in files.items():
+        data=z.read(name)
+        assert len(data)==meta['bytes'] and hashlib.sha256(data).hexdigest()==meta['sha256'],name
+meta=dict(file=str(archive),bytes=archive.stat().st_size,sha256=hashlib.sha256(archive.read_bytes()).hexdigest(),
+          source_commit=source,base_commit=base,source_files=len(files),installable_update=False,complete_set=False)
+metadata.write_text(json.dumps(meta,indent=2)+'\n')
+print(json.dumps(meta,indent=2))
+print('CRC and all source hashes verified')

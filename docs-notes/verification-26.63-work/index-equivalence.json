@@ -1,0 +1,392 @@
+[
+  {
+    "part": "11476",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 22176,
+    "corner_tests_after": 556,
+    "strip_tests_before": 21000,
+    "strip_tests_after": 776
+  },
+  {
+    "part": "13564",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 6560,
+    "corner_tests_after": 316,
+    "strip_tests_before": 6424,
+    "strip_tests_after": 404
+  },
+  {
+    "part": "15362",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 206584,
+    "corner_tests_after": 1894,
+    "strip_tests_before": 202834,
+    "strip_tests_after": 2846
+  },
+  {
+    "part": "16770",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 4250,
+    "corner_tests_after": 71,
+    "strip_tests_before": 4195,
+    "strip_tests_after": 106
+  },
+  {
+    "part": "1941",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 771790,
+    "corner_tests_after": 5011,
+    "strip_tests_before": 1405958,
+    "strip_tests_after": 16033
+  },
+  {
+    "part": "22961",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 82208,
+    "corner_tests_after": 2562,
+    "strip_tests_before": 104688,
+    "strip_tests_after": 4748
+  },
+  {
+    "part": "24855",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 217056,
+    "corner_tests_after": 2193,
+    "strip_tests_before": 237945,
+    "strip_tests_after": 4105
+  },
+  {
+    "part": "24866",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 215288,
+    "corner_tests_after": 2598,
+    "strip_tests_before": 240448,
+    "strip_tests_after": 5553
+  },
+  {
+    "part": "2586",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 10824,
+    "corner_tests_after": 426,
+    "strip_tests_before": 60866,
+    "strip_tests_after": 5528
+  },
+  {
+    "part": "27262",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 32760,
+    "corner_tests_after": 768,
+    "strip_tests_before": 51501,
+    "strip_tests_after": 2072
+  },
+  {
+    "part": "27940",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 177160,
+    "corner_tests_after": 4056,
+    "strip_tests_before": 205680,
+    "strip_tests_after": 7008
+  },
+  {
+    "part": "30374",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 0,
+    "corner_tests_after": 0,
+    "strip_tests_before": 0,
+    "strip_tests_after": 0
+  },
+  {
+    "part": "32016",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 628505,
+    "corner_tests_after": 6369,
+    "strip_tests_before": 712930,
+    "strip_tests_after": 14285
+  },
+  {
+    "part": "32062",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 92160,
+    "corner_tests_after": 4432,
+    "strip_tests_before": 97336,
+    "strip_tests_after": 6296
+  },
+  {
+    "part": "32123b",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 37856,
+    "corner_tests_after": 1204,
+    "strip_tests_before": 44630,
+    "strip_tests_after": 2164
+  },
+  {
+    "part": "3705",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 13824,
+    "corner_tests_after": 1456,
+    "strip_tests_before": 12696,
+    "strip_tests_after": 1752
+  },
+  {
+    "part": "3941",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 169904,
+    "corner_tests_after": 3132,
+    "strip_tests_before": 187348,
+    "strip_tests_after": 6954
+  },
+  {
+    "part": "3942c",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 138176,
+    "corner_tests_after": 2556,
+    "strip_tests_before": 170212,
+    "strip_tests_after": 6560
+  },
+  {
+    "part": "4032a",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 86800,
+    "corner_tests_after": 1416,
+    "strip_tests_before": 120468,
+    "strip_tests_after": 4144
+  },
+  {
+    "part": "42135",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 290700,
+    "corner_tests_after": 4433,
+    "strip_tests_before": 467456,
+    "strip_tests_after": 13835
+  },
+  {
+    "part": "42195",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 63488,
+    "corner_tests_after": 1532,
+    "strip_tests_before": 61440,
+    "strip_tests_after": 2652
+  },
+  {
+    "part": "43898",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 1264640,
+    "corner_tests_after": 7136,
+    "strip_tests_before": 1519472,
+    "strip_tests_after": 16416
+  },
+  {
+    "part": "4519",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 13824,
+    "corner_tests_after": 1456,
+    "strip_tests_before": 12696,
+    "strip_tests_after": 1752
+  },
+  {
+    "part": "4733",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 57280,
+    "corner_tests_after": 880,
+    "strip_tests_before": 266620,
+    "strip_tests_after": 10300
+  },
+  {
+    "part": "47456",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 112288,
+    "corner_tests_after": 1600,
+    "strip_tests_before": 122372,
+    "strip_tests_after": 2596
+  },
+  {
+    "part": "47458",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 5480,
+    "corner_tests_after": 204,
+    "strip_tests_before": 6791,
+    "strip_tests_after": 513
+  },
+  {
+    "part": "49668",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 5600,
+    "corner_tests_after": 176,
+    "strip_tests_before": 8443,
+    "strip_tests_after": 565
+  },
+  {
+    "part": "53923",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 561600,
+    "corner_tests_after": 7840,
+    "strip_tests_before": 824973,
+    "strip_tests_after": 21237
+  },
+  {
+    "part": "57906",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 715520,
+    "corner_tests_after": 4146,
+    "strip_tests_before": 721287,
+    "strip_tests_after": 6761
+  },
+  {
+    "part": "59443",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 85440,
+    "corner_tests_after": 3004,
+    "strip_tests_before": 82976,
+    "strip_tests_after": 5472
+  },
+  {
+    "part": "67329",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 538576,
+    "corner_tests_after": 10304,
+    "strip_tests_before": 536440,
+    "strip_tests_after": 17130
+  },
+  {
+    "part": "67811",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 1181208,
+    "corner_tests_after": 5288,
+    "strip_tests_before": 1280944,
+    "strip_tests_after": 9080
+  },
+  {
+    "part": "85861",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 19456,
+    "corner_tests_after": 960,
+    "strip_tests_before": 36896,
+    "strip_tests_after": 2464
+  },
+  {
+    "part": "85984",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 4288,
+    "corner_tests_after": 235,
+    "strip_tests_before": 5162,
+    "strip_tests_after": 446
+  },
+  {
+    "part": "87580",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 21552,
+    "corner_tests_after": 944,
+    "strip_tests_before": 31254,
+    "strip_tests_after": 2084
+  },
+  {
+    "part": "87994",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 0,
+    "corner_tests_after": 0,
+    "strip_tests_before": 0,
+    "strip_tests_after": 0
+  },
+  {
+    "part": "90202",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 218944,
+    "corner_tests_after": 3696,
+    "strip_tests_before": 354412,
+    "strip_tests_after": 10212
+  },
+  {
+    "part": "93604",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 228360,
+    "corner_tests_after": 1759,
+    "strip_tests_before": 329159,
+    "strip_tests_after": 5007
+  },
+  {
+    "part": "99207",
+    "identical_repaired_mesh": true,
+    "identical_corrections": true,
+    "identical_seam_patches": true,
+    "corner_tests_before": 206192,
+    "corner_tests_after": 5262,
+    "strip_tests_before": 202215,
+    "strip_tests_after": 8032
+  }
+]

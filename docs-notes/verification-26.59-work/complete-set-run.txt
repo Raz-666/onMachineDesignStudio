@@ -1,0 +1,7 @@
+40646-1 BLOCKED blocked 8
+40461-1 BLOCKED blocked 12
+/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/shapely/constructive.py:245: RuntimeWarning: divide by zero encountered in buffer
+  return lib.buffer(
+/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/shapely/constructive.py:245: RuntimeWarning: invalid value encountered in buffer
+  return lib.buffer(
+40460-1 BLOCKED blocked 13

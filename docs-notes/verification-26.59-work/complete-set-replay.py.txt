@@ -1,0 +1,23 @@
+import sys,json
+from pathlib import Path
+sys.path[:0]=['tools']
+from verify_bricks_sets import LocalLibrary
+from r2_bricks_job import BricksJobError
+from test_release49_bricks_gcode import settings
+import r2_bricks_gcode as g
+out=Path('releases/set-proof59-final');out.mkdir(exist_ok=False)
+for setid in ['40646-1','40461-1','40460-1']:
+ previous=Path('docs-notes/verification-26.58-work')/(setid+'-proof.json');old=json.loads(previous.read_text())
+ http=LocalLibrary('.cache/ldraw-current54','.cache/ldraw-unofficial55')
+ result={k:old[k] for k in ['set_num','inventory','requested','requested_instances','requested_rows','physical_print','live_api_acceptance','exact_number_ldraw_lookup','library_revision_supplied_by_verifier','local_source_hashes_verified_only','csv_inputs']}
+ result['inventory_replayed_from_committed_proof']=str(previous)
+ try:
+  files=g.build(http,old['requested'],out/setid,**settings(),orientation='AUTO',support_mode='MODEL',color_mode='MANUAL')
+  result.update(status='GENERATED',actual_gcode=True,manifest=json.loads(Path(files[-1]).read_text()))
+ except BricksJobError as e:
+  result.update(status='BLOCKED',actual_gcode=False,report=json.loads(Path(e.report).read_text()))
+ result['sources']=http.loaded
+ for rel,meta in http.loaded.items():
+  assert rel in old['sources'] and meta['sha256']==old['sources'][rel]['sha256'],('Source mismatch',rel)
+ (out/(setid+'-proof.json')).write_text(json.dumps(result,indent=2)+'\n')
+ print(setid,result['status'],'blocked',result.get('report',{}).get('blocked_rows'),flush=True)

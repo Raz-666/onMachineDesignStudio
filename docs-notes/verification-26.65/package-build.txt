@@ -1,0 +1,27 @@
+
+=== Gates ===
+[gate] config_validator: PASSED
+[gate] bash -n setup.sh: OK
+[gate] bash -n update.sh: OK
+[zip] /home/user/onMachineDesignStudio/klipper-e3-r2d2-UPDATE-R2-2026-11-26.65.zip (1926 files, source d0b13b4018929dda6635c49519fa1db2b264285d)
+[sha256] /home/user/onMachineDesignStudio/klipper-e3-r2d2-UPDATE-R2-2026-11-26.65.zip.sha256
+
+=== Validating ZIP ===
+s readable
+  [ok]  detector: flat zip -> flagged flat
+  [ok]  detector: stale-version zip -> version mismatch visible
+== 2) repo version consistency ==
+  [ok]  repo: both version stamps parse (macro + daemon)
+  [ok]  repo: variable_version (R2-2026-11-26.65) == POSTPROC_RELEASE (R2-2026-11-26.65)
+== 3) release zips ==
+  zip: klipper-e3-r2d2-UPDATE-R2-2026-11-26.65.zip
+  [ok]  klipper-e3-r2d2-UPDATE-R2-2026-11-26.65.zip: every entry under klipper-e3-r2d2/ (not flat)
+  [ok]  klipper-e3-r2d2-UPDATE-R2-2026-11-26.65.zip: contains macros/01_state.cfg
+  [ok]  klipper-e3-r2d2-UPDATE-R2-2026-11-26.65.zip: contains update.sh
+  [ok]  klipper-e3-r2d2-UPDATE-R2-2026-11-26.65.zip: contains tools/r2_postproc.py
+  [ok]  klipper-e3-r2d2-UPDATE-R2-2026-11-26.65.zip: macro version inside (R2-2026-11-26.65) == filename (R2-2026-11-26.65)
+  [ok]  klipper-e3-r2d2-UPDATE-R2-2026-11-26.65.zip: daemon POSTPROC_RELEASE inside (R2-2026-11-26.65) == filename (R2-2026-11-26.65)
+
+R199 ZIP CHECK: 12 checks, 0 FAIL
+
+[validate] r199_zip_check: PASSED

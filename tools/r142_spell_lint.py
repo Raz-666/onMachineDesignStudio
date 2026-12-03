@@ -59,6 +59,12 @@ sdm klippy sudo spd macrame re-applies
 # Reviewed .31 dictionary exceptions: audio/device names, LCD abbreviations,
 # command/preset identifiers, radians, and accepted British spelling.
 klinke hdmi velcap dist dev outers vsplit niet rund goto idx json rad neighbour
+# Reviewed .64 bilingual LCD/console vocabulary, axis/queue abbreviations,
+# catalogue parameters and voxel terminology; not English misspellings.
+und nur ueber kein xyz keine abw soll ist nicht nach trimmen fifo datei immer
+neu drucker globale weiter auf gerade qty voxels druck ohne freie optionale
+modelle startet direkt als noch der bitte warten jede manuell sauber primen
+dann purgen
 '''.split())
 
 WORD_RE = re.compile(r"[A-Za-z][A-Za-z'-]{2,}")

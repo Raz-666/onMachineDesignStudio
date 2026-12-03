@@ -1,0 +1,3329 @@
+{
+  "actual_gcode": true,
+  "complete_set": false,
+  "physical_print": false,
+  "selected_inventory": "40646-1 (ONLY 32062 and 4519, all their actual quantities/colors)",
+  "quantity_check": {
+    "requested_instances": 60,
+    "generated_instances": 60,
+    "requested_rows": 2,
+    "generated_rows": 2,
+    "exact": true
+  },
+  "parts": [
+    {
+      "id": "32062",
+      "color": "0",
+      "quantity": 56,
+      "data": {
+        "part_num": "32062",
+        "color_id": 0,
+        "color_rgb": "05131D",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 56
+        }
+      },
+      "print_orientation": {
+        "requested": "AUTO",
+        "selected": "ORIGINAL",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "original_bounds_mm": [
+          [
+            -7.800000000000001,
+            -2.4000000000000004,
+            -2.4000000000000004
+          ],
+          [
+            7.800000000000001,
+            2.4000000000000004,
+            2.4000000000000004
+          ]
+        ],
+        "search_complete": true,
+        "tested_candidates": 6,
+        "estimated_triangle_section_tests": 270848,
+        "attempts": [
+          {
+            "pose": "ORIGINAL",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "eligible": true,
+            "bridge_max_mm": 0.7998000000000003,
+            "bridge_layers": 2,
+            "support_used": true,
+            "contact_area_mm2": 47.7327380949812,
+            "height_mm": 5.4,
+            "bounds_mm": [
+              [
+                -7.800000000000001,
+                -2.4000000000000004,
+                -2.4000000000000004
+              ],
+              [
+                7.800000000000001,
+                2.4000000000000004,
+                2.4000000000000004
+              ]
+            ]
+          },
+          {
+            "pose": "Z_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "eligible": true,
+            "bridge_max_mm": 0.7998000000000003,
+            "bridge_layers": 2,
+            "support_used": true,
+            "contact_area_mm2": 47.732738094981194,
+            "height_mm": 5.4,
+            "bounds_mm": [
+              [
+                -7.800000000000001,
+                -2.4000000000000004,
+                -2.4000000000000004
+              ],
+              [
+                7.800000000000001,
+                2.4000000000000004,
+                2.4000000000000004
+              ]
+            ]
+          },
+          {
+            "pose": "X_POS",
+            "matrix": [
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: ungueltige Schnittflaeche"
+          },
+          {
+            "pose": "X_NEG",
+            "matrix": [
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: ungueltige Schnittflaeche"
+          },
+          {
+            "pose": "Y_POS",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "eligible": true,
+            "bridge_max_mm": 0.7998000000000003,
+            "bridge_layers": 2,
+            "support_used": true,
+            "contact_area_mm2": 47.732738094981194,
+            "height_mm": 5.4,
+            "bounds_mm": [
+              [
+                -7.800000000000001,
+                -2.4000000000000004,
+                -2.4000000000000004
+              ],
+              [
+                7.800000000000001,
+                2.4000000000000004,
+                2.4000000000000004
+              ]
+            ]
+          },
+          {
+            "pose": "Y_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ],
+            "eligible": true,
+            "bridge_max_mm": 0.7998000000000003,
+            "bridge_layers": 2,
+            "support_used": true,
+            "contact_area_mm2": 47.7327380949812,
+            "height_mm": 5.4,
+            "bounds_mm": [
+              [
+                -7.800000000000001,
+                -2.4000000000000004,
+                -2.4000000000000004
+              ],
+              [
+                7.800000000000001,
+                2.4000000000000004,
+                2.4000000000000004
+              ]
+            ]
+          }
+        ],
+        "scaled": false,
+        "reflected": false
+      },
+      "geometry": {
+        "part_num": "32062",
+        "ldraw": "32062.dat",
+        "dependencies": {
+          "parts/32062.dat": {
+            "sha256": "5d5a970dccccabbd0a0e89e9519c69a51e6a8c75a35af1cfbf61f4fb46231da7",
+            "url": "https://library.ldraw.org/library/official/parts/32062.dat",
+            "library": "official",
+            "notices": [
+              "Author: Steve Bliss [sbliss]",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/axlehol8.dat": {
+            "sha256": "e3cf8856c972ecaf486a344c171cb4ab601efcb08956bd7b6cfafa39b0439493",
+            "url": "https://library.ldraw.org/library/official/p/axlehol8.dat",
+            "library": "official",
+            "notices": [
+              "Author: Steve Bliss [sbliss]",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/box2-9p.dat": {
+            "sha256": "6c68301a34e42d105e716e5ae5edf02e3d58978db24619f0364887c339edd331",
+            "url": "https://library.ldraw.org/library/official/p/box2-9p.dat",
+            "library": "official",
+            "notices": [
+              "Author: Willy Tschager [Holly-Wood]",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/axleend2.dat": {
+            "sha256": "cedcec0918b69285f612c94d1f6532f7352a08f18b2749dde6f6a5235c1a0c73",
+            "url": "https://library.ldraw.org/library/official/p/axleend2.dat",
+            "library": "official",
+            "notices": [
+              "Author: Magnus Forsberg [MagFors]",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/axlehol2.dat": {
+            "sha256": "9d3e161068b049c3a21fbb8c0970d8264215c08bfcefd3508b8bbff47974a319",
+            "url": "https://library.ldraw.org/library/official/p/axlehol2.dat",
+            "library": "official",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          }
+        },
+        "unofficial_dependencies": [],
+        "scale_mm_per_ldu": 0.4,
+        "watertight_verified": false,
+        "assembly_verified": false,
+        "face_color_runs": [
+          {
+            "start": 0,
+            "count": 368,
+            "ldraw_color": "16"
+          }
+        ],
+        "fixed_face_palette": {},
+        "palette_source": null,
+        "texture_mapping_present": false,
+        "texture_mapping_supported": true,
+        "texture_faces": [],
+        "bfc_orientation_applied": true,
+        "bfc_reversed_triangles": 112,
+        "double_sided_source_triangles": 0
+      },
+      "support": {
+        "mode": "MODEL",
+        "used": true,
+        "xy_gap_mm": 0.43200000000000005,
+        "z_gap_mm": 0.20000000000000004,
+        "requests": [
+          {
+            "part_layer": 4,
+            "support_last_layer": 2,
+            "z_gap_mm": 0.20000000000000004,
+            "area_mm2": 26.7052254980485
+          },
+          {
+            "part_layer": 12,
+            "support_last_layer": 10,
+            "z_gap_mm": 0.20000000000000004,
+            "area_mm2": 35.895973742813176
+          }
+        ],
+        "moves": 583,
+        "dense": true,
+        "model_base_layers": [],
+        "side_access_checked": true,
+        "physical_removal_verified": false,
+        "bounds_within_source_xy": true,
+        "start_on_support": true,
+        "source_z_lift_mm": 0.6000000000000001
+      },
+      "slice": {
+        "layers": 27,
+        "layer_h": 0.20000000000000004,
+        "bounds_mm": [
+          [
+            -7.800000000000001,
+            -2.4000000000000004,
+            -3.0000000000000004
+          ],
+          [
+            7.800000000000001,
+            2.4000000000000004,
+            2.4000000000000004
+          ]
+        ],
+        "bridge_max_mm": 0.7998000000000003
+      }
+    },
+    {
+      "id": "4519",
+      "color": "71",
+      "quantity": 4,
+      "data": {
+        "part_num": "4519",
+        "color_id": 71,
+        "color_rgb": "A0A5A9",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40646-1": 4
+        }
+      },
+      "print_orientation": {
+        "requested": "AUTO",
+        "selected": "Y_NEG",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            -1,
+            0
+          ]
+        ],
+        "original_bounds_mm": [
+          [
+            -11.8,
+            -2.4000000000000004,
+            -2.4000000000000004
+          ],
+          [
+            11.8,
+            2.4000000000000004,
+            2.4000000000000004
+          ]
+        ],
+        "search_complete": true,
+        "tested_candidates": 6,
+        "estimated_triangle_section_tests": 129536,
+        "attempts": [
+          {
+            "pose": "ORIGINAL",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "eligible": true,
+            "bridge_max_mm": 0.034074385421341655,
+            "bridge_layers": 1,
+            "support_used": true,
+            "contact_area_mm2": 71.4595319197577,
+            "height_mm": 5.4,
+            "bounds_mm": [
+              [
+                -11.8,
+                -2.4000000000000004,
+                -2.4000000000000004
+              ],
+              [
+                11.8,
+                2.4000000000000004,
+                2.4000000000000004
+              ]
+            ]
+          },
+          {
+            "pose": "Z_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "eligible": true,
+            "bridge_max_mm": 0.034074385421341655,
+            "bridge_layers": 1,
+            "support_used": true,
+            "contact_area_mm2": 71.4595319197577,
+            "height_mm": 5.4,
+            "bounds_mm": [
+              [
+                -11.8,
+                -2.4000000000000004,
+                -2.4000000000000004
+              ],
+              [
+                11.8,
+                2.4000000000000004,
+                2.4000000000000004
+              ]
+            ]
+          },
+          {
+            "pose": "X_POS",
+            "matrix": [
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ],
+            "eligible": true,
+            "bridge_max_mm": 0.7302713777219417,
+            "bridge_layers": 1,
+            "support_used": true,
+            "contact_area_mm2": 14.370349370885972,
+            "height_mm": 24.200000000000003,
+            "bounds_mm": [
+              [
+                -2.4000000000000004,
+                -2.4000000000000004,
+                -11.8
+              ],
+              [
+                2.4000000000000004,
+                2.4000000000000004,
+                11.8
+              ]
+            ]
+          },
+          {
+            "pose": "X_NEG",
+            "matrix": [
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -1,
+                0,
+                0
+              ]
+            ],
+            "eligible": true,
+            "bridge_max_mm": 0.7302713777219418,
+            "bridge_layers": 1,
+            "support_used": true,
+            "contact_area_mm2": 14.37034937088598,
+            "height_mm": 24.200000000000003,
+            "bounds_mm": [
+              [
+                -2.4000000000000004,
+                -2.4000000000000004,
+                -11.8
+              ],
+              [
+                2.4000000000000004,
+                2.4000000000000004,
+                11.8
+              ]
+            ]
+          },
+          {
+            "pose": "Y_POS",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "eligible": true,
+            "bridge_max_mm": 0.034074385421341655,
+            "bridge_layers": 1,
+            "support_used": true,
+            "contact_area_mm2": 71.45944906734643,
+            "height_mm": 5.4,
+            "bounds_mm": [
+              [
+                -11.8,
+                -2.4000000000000004,
+                -2.4000000000000004
+              ],
+              [
+                11.8,
+                2.4000000000000004,
+                2.4000000000000004
+              ]
+            ]
+          },
+          {
+            "pose": "Y_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ],
+            "eligible": true,
+            "bridge_max_mm": 0.034074385421341655,
+            "bridge_layers": 1,
+            "support_used": true,
+            "contact_area_mm2": 71.45953191975771,
+            "height_mm": 5.4,
+            "bounds_mm": [
+              [
+                -11.8,
+                -2.4000000000000004,
+                -2.4000000000000004
+              ],
+              [
+                11.8,
+                2.4000000000000004,
+                2.4000000000000004
+              ]
+            ]
+          }
+        ],
+        "scaled": false,
+        "reflected": false
+      },
+      "geometry": {
+        "part_num": "4519",
+        "ldraw": "4519.dat",
+        "dependencies": {
+          "parts/4519.dat": {
+            "sha256": "ecec609013e9d7af63c352cb61d990077c005c4c5453e121b3d192914ab55ff0",
+            "url": "https://library.ldraw.org/library/official/parts/4519.dat",
+            "library": "official",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/axleend2.dat": {
+            "sha256": "cedcec0918b69285f612c94d1f6532f7352a08f18b2749dde6f6a5235c1a0c73",
+            "url": "https://library.ldraw.org/library/official/p/axleend2.dat",
+            "library": "official",
+            "notices": [
+              "Author: Magnus Forsberg [MagFors]",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/axlehol8.dat": {
+            "sha256": "e3cf8856c972ecaf486a344c171cb4ab601efcb08956bd7b6cfafa39b0439493",
+            "url": "https://library.ldraw.org/library/official/p/axlehol8.dat",
+            "library": "official",
+            "notices": [
+              "Author: Steve Bliss [sbliss]",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/box2-9p.dat": {
+            "sha256": "6c68301a34e42d105e716e5ae5edf02e3d58978db24619f0364887c339edd331",
+            "url": "https://library.ldraw.org/library/official/p/box2-9p.dat",
+            "library": "official",
+            "notices": [
+              "Author: Willy Tschager [Holly-Wood]",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          }
+        },
+        "unofficial_dependencies": [],
+        "scale_mm_per_ldu": 0.4,
+        "watertight_verified": false,
+        "assembly_verified": false,
+        "face_color_runs": [
+          {
+            "start": 0,
+            "count": 176,
+            "ldraw_color": "16"
+          }
+        ],
+        "fixed_face_palette": {},
+        "palette_source": null,
+        "texture_mapping_present": false,
+        "texture_mapping_supported": true,
+        "texture_faces": [],
+        "bfc_orientation_applied": true,
+        "bfc_reversed_triangles": 8,
+        "double_sided_source_triangles": 0
+      },
+      "support": {
+        "mode": "MODEL",
+        "used": true,
+        "xy_gap_mm": 0.43200000000000005,
+        "z_gap_mm": 0.20000000000000004,
+        "requests": [
+          {
+            "part_layer": 4,
+            "support_last_layer": 2,
+            "z_gap_mm": 0.20000000000000004,
+            "area_mm2": 42.919985874211434
+          },
+          {
+            "part_layer": 12,
+            "support_last_layer": 10,
+            "z_gap_mm": 0.20000000000000004,
+            "area_mm2": 55.27613374281319
+          }
+        ],
+        "moves": 325,
+        "dense": true,
+        "model_base_layers": [],
+        "side_access_checked": true,
+        "physical_removal_verified": false,
+        "bounds_within_source_xy": true,
+        "start_on_support": true,
+        "source_z_lift_mm": 0.6000000000000001
+      },
+      "slice": {
+        "layers": 27,
+        "layer_h": 0.20000000000000004,
+        "bounds_mm": [
+          [
+            -11.8,
+            -2.4000000000000004,
+            -3.0000000000000004
+          ],
+          [
+            11.8,
+            2.4000000000000004,
+            2.4000000000000004
+          ]
+        ],
+        "bridge_max_mm": 0.034074385421341655
+      }
+    }
+  ],
+  "plates": [
+    {
+      "file": "V0001_Bricks_C0_P0001.gcode",
+      "requested_color": "0",
+      "filament_change": "Load requested part color before starting this plate",
+      "instances": [
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 1,
+          "name": "BRICK_1",
+          "placement": {
+            "index": 0,
+            "x": 6.0,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              15.732000000000001,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 1
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 2,
+          "name": "BRICK_2",
+          "placement": {
+            "index": 1,
+            "x": 27.464000000000002,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              37.196,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 2
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 3,
+          "name": "BRICK_3",
+          "placement": {
+            "index": 2,
+            "x": 48.928000000000004,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              58.66000000000001,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 3
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 4,
+          "name": "BRICK_4",
+          "placement": {
+            "index": 3,
+            "x": 70.39200000000001,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              80.12400000000001,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 4
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 5,
+          "name": "BRICK_5",
+          "placement": {
+            "index": 4,
+            "x": 91.85600000000001,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              101.58800000000001,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 5
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 6,
+          "name": "BRICK_6",
+          "placement": {
+            "index": 5,
+            "x": 113.32000000000001,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              123.052,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 6
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 7,
+          "name": "BRICK_7",
+          "placement": {
+            "index": 6,
+            "x": 134.78400000000002,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              144.51600000000002,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 7
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 8,
+          "name": "BRICK_8",
+          "placement": {
+            "index": 7,
+            "x": 156.24800000000002,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              165.98000000000002,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 8
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 9,
+          "name": "BRICK_9",
+          "placement": {
+            "index": 8,
+            "x": 177.71200000000002,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              187.44400000000002,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 9
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 10,
+          "name": "BRICK_10",
+          "placement": {
+            "index": 9,
+            "x": 199.17600000000002,
+            "y": 6.0,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              203.508,
+              15.732000000000001,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 10
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 11,
+          "name": "BRICK_11",
+          "placement": {
+            "index": 10,
+            "x": 6.0,
+            "y": 27.464000000000002,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              10.332,
+              37.196,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 11
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 12,
+          "name": "BRICK_12",
+          "placement": {
+            "index": 11,
+            "x": 6.0,
+            "y": 16.664,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              15.732000000000001,
+              20.996000000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 12
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 13,
+          "name": "BRICK_13",
+          "placement": {
+            "index": 12,
+            "x": 6.0,
+            "y": 48.928000000000004,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              10.332,
+              58.66000000000001,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 13
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 14,
+          "name": "BRICK_14",
+          "placement": {
+            "index": 13,
+            "x": 6.0,
+            "y": 70.39200000000001,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              10.332,
+              80.12400000000001,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 14
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 15,
+          "name": "BRICK_15",
+          "placement": {
+            "index": 14,
+            "x": 6.0,
+            "y": 91.85600000000001,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              10.332,
+              101.58800000000001,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 15
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 16,
+          "name": "BRICK_16",
+          "placement": {
+            "index": 15,
+            "x": 6.0,
+            "y": 113.32000000000001,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              10.332,
+              123.052,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 16
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 17,
+          "name": "BRICK_17",
+          "placement": {
+            "index": 16,
+            "x": 6.0,
+            "y": 134.78400000000002,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              10.332,
+              144.51600000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 17
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 18,
+          "name": "BRICK_18",
+          "placement": {
+            "index": 17,
+            "x": 6.0,
+            "y": 156.24800000000002,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              10.332,
+              165.98000000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 18
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 19,
+          "name": "BRICK_19",
+          "placement": {
+            "index": 18,
+            "x": 6.0,
+            "y": 177.71200000000002,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              10.332,
+              187.44400000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 19
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 20,
+          "name": "BRICK_20",
+          "placement": {
+            "index": 19,
+            "x": 6.0,
+            "y": 199.17600000000002,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              15.732000000000001,
+              203.508,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 20
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 21,
+          "name": "BRICK_21",
+          "placement": {
+            "index": 20,
+            "x": 27.464000000000002,
+            "y": 16.664,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              37.196,
+              20.996000000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 21
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 22,
+          "name": "BRICK_22",
+          "placement": {
+            "index": 21,
+            "x": 48.928000000000004,
+            "y": 16.664,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              58.66000000000001,
+              20.996000000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 22
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 23,
+          "name": "BRICK_23",
+          "placement": {
+            "index": 22,
+            "x": 70.39200000000001,
+            "y": 16.664,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              80.12400000000001,
+              20.996000000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 23
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 24,
+          "name": "BRICK_24",
+          "placement": {
+            "index": 23,
+            "x": 91.85600000000001,
+            "y": 16.664,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              101.58800000000001,
+              20.996000000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 24
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 25,
+          "name": "BRICK_25",
+          "placement": {
+            "index": 24,
+            "x": 113.32000000000001,
+            "y": 16.664,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              123.052,
+              20.996000000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 25
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 26,
+          "name": "BRICK_26",
+          "placement": {
+            "index": 25,
+            "x": 134.78400000000002,
+            "y": 16.664,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              144.51600000000002,
+              20.996000000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 26
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 27,
+          "name": "BRICK_27",
+          "placement": {
+            "index": 26,
+            "x": 156.24800000000002,
+            "y": 16.664,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              165.98000000000002,
+              20.996000000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 27
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 28,
+          "name": "BRICK_28",
+          "placement": {
+            "index": 27,
+            "x": 177.71200000000002,
+            "y": 16.664,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              187.44400000000002,
+              20.996000000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 28
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 29,
+          "name": "BRICK_29",
+          "placement": {
+            "index": 28,
+            "x": 27.464000000000002,
+            "y": 27.328000000000003,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              37.196,
+              31.660000000000004,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 29
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 30,
+          "name": "BRICK_30",
+          "placement": {
+            "index": 29,
+            "x": 16.664,
+            "y": 27.328000000000003,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              20.996000000000002,
+              37.06,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 30
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 31,
+          "name": "BRICK_31",
+          "placement": {
+            "index": 30,
+            "x": 48.928000000000004,
+            "y": 27.328000000000003,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              58.66000000000001,
+              31.660000000000004,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 31
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 32,
+          "name": "BRICK_32",
+          "placement": {
+            "index": 31,
+            "x": 70.39200000000001,
+            "y": 27.328000000000003,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              80.12400000000001,
+              31.660000000000004,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 32
+        }
+      ],
+      "layers": 27,
+      "filament_plan": {
+        "initial": "RB_0",
+        "changes": [],
+        "manual_prime_required": false,
+        "auto_unload": false,
+        "auto_purge": false
+      },
+      "gcode_sha256": "00a0e3fc84da7138f4f42eb0f7514ce626b4ddf2016787bc34092799b450a3e0",
+      "extrusion_check": {
+        "objects": 32,
+        "extrusion_segments": 72000,
+        "exact": true,
+        "manual_color_changes": 0
+      }
+    },
+    {
+      "file": "V0001_Bricks_C0_P0002.gcode",
+      "requested_color": "0",
+      "filament_change": "Load requested part color before starting this plate",
+      "instances": [
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 33,
+          "name": "BRICK_1",
+          "placement": {
+            "index": 0,
+            "x": 6.0,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              15.732000000000001,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 33
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 34,
+          "name": "BRICK_2",
+          "placement": {
+            "index": 1,
+            "x": 27.464000000000002,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              37.196,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 34
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 35,
+          "name": "BRICK_3",
+          "placement": {
+            "index": 2,
+            "x": 48.928000000000004,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              58.66000000000001,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 35
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 36,
+          "name": "BRICK_4",
+          "placement": {
+            "index": 3,
+            "x": 70.39200000000001,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              80.12400000000001,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 36
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 37,
+          "name": "BRICK_5",
+          "placement": {
+            "index": 4,
+            "x": 91.85600000000001,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              101.58800000000001,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 37
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 38,
+          "name": "BRICK_6",
+          "placement": {
+            "index": 5,
+            "x": 113.32000000000001,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              123.052,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 38
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 39,
+          "name": "BRICK_7",
+          "placement": {
+            "index": 6,
+            "x": 134.78400000000002,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              144.51600000000002,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 39
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 40,
+          "name": "BRICK_8",
+          "placement": {
+            "index": 7,
+            "x": 156.24800000000002,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              165.98000000000002,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 40
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 41,
+          "name": "BRICK_9",
+          "placement": {
+            "index": 8,
+            "x": 177.71200000000002,
+            "y": 6.0,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              187.44400000000002,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 41
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 42,
+          "name": "BRICK_10",
+          "placement": {
+            "index": 9,
+            "x": 199.17600000000002,
+            "y": 6.0,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              203.508,
+              15.732000000000001,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 42
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 43,
+          "name": "BRICK_11",
+          "placement": {
+            "index": 10,
+            "x": 6.0,
+            "y": 27.464000000000002,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              10.332,
+              37.196,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 43
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 44,
+          "name": "BRICK_12",
+          "placement": {
+            "index": 11,
+            "x": 6.0,
+            "y": 16.664,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              15.732000000000001,
+              20.996000000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 44
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 45,
+          "name": "BRICK_13",
+          "placement": {
+            "index": 12,
+            "x": 6.0,
+            "y": 48.928000000000004,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              10.332,
+              58.66000000000001,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 45
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 46,
+          "name": "BRICK_14",
+          "placement": {
+            "index": 13,
+            "x": 6.0,
+            "y": 70.39200000000001,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              10.332,
+              80.12400000000001,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 46
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 47,
+          "name": "BRICK_15",
+          "placement": {
+            "index": 14,
+            "x": 6.0,
+            "y": 91.85600000000001,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              10.332,
+              101.58800000000001,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 47
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 48,
+          "name": "BRICK_16",
+          "placement": {
+            "index": 15,
+            "x": 6.0,
+            "y": 113.32000000000001,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              10.332,
+              123.052,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 48
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 49,
+          "name": "BRICK_17",
+          "placement": {
+            "index": 16,
+            "x": 6.0,
+            "y": 134.78400000000002,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              10.332,
+              144.51600000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 49
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 50,
+          "name": "BRICK_18",
+          "placement": {
+            "index": 17,
+            "x": 6.0,
+            "y": 156.24800000000002,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              10.332,
+              165.98000000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 50
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 51,
+          "name": "BRICK_19",
+          "placement": {
+            "index": 18,
+            "x": 6.0,
+            "y": 177.71200000000002,
+            "width": 8.664000000000001,
+            "height": 19.464000000000002,
+            "rotated": true
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              10.332,
+              187.44400000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 51
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 52,
+          "name": "BRICK_20",
+          "placement": {
+            "index": 19,
+            "x": 6.0,
+            "y": 199.17600000000002,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              15.732000000000001,
+              203.508,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 52
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 53,
+          "name": "BRICK_21",
+          "placement": {
+            "index": 20,
+            "x": 27.464000000000002,
+            "y": 16.664,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              37.196,
+              20.996000000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 53
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 54,
+          "name": "BRICK_22",
+          "placement": {
+            "index": 21,
+            "x": 48.928000000000004,
+            "y": 16.664,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              58.66000000000001,
+              20.996000000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 54
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 55,
+          "name": "BRICK_23",
+          "placement": {
+            "index": 22,
+            "x": 70.39200000000001,
+            "y": 16.664,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              80.12400000000001,
+              20.996000000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 55
+        },
+        {
+          "row": 0,
+          "part": "32062",
+          "color": "0",
+          "copy": 56,
+          "name": "BRICK_24",
+          "placement": {
+            "index": 23,
+            "x": 91.85600000000001,
+            "y": 16.664,
+            "width": 19.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              101.58800000000001,
+              20.996000000000002,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 56
+        }
+      ],
+      "layers": 27,
+      "filament_plan": {
+        "initial": "RB_0",
+        "changes": [],
+        "manual_prime_required": false,
+        "auto_unload": false,
+        "auto_purge": false
+      },
+      "gcode_sha256": "b62b5c5d912d52377fe82c7ad8bedb3decc67acdbf6edf6b71006cdccca68c17",
+      "extrusion_check": {
+        "objects": 24,
+        "extrusion_segments": 54000,
+        "exact": true,
+        "manual_color_changes": 0
+      }
+    },
+    {
+      "file": "V0001_Bricks_C71_P0003.gcode",
+      "requested_color": "71",
+      "filament_change": "Load requested part color before starting this plate",
+      "instances": [
+        {
+          "row": 1,
+          "part": "4519",
+          "color": "71",
+          "copy": 1,
+          "name": "BRICK_1",
+          "placement": {
+            "index": 0,
+            "x": 6.0,
+            "y": 6.0,
+            "width": 27.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ],
+            "translation_mm": [
+              19.732,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 1
+        },
+        {
+          "row": 1,
+          "part": "4519",
+          "color": "71",
+          "copy": 2,
+          "name": "BRICK_2",
+          "placement": {
+            "index": 1,
+            "x": 35.464,
+            "y": 6.0,
+            "width": 27.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ],
+            "translation_mm": [
+              49.196,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 2
+        },
+        {
+          "row": 1,
+          "part": "4519",
+          "color": "71",
+          "copy": 3,
+          "name": "BRICK_3",
+          "placement": {
+            "index": 2,
+            "x": 64.928,
+            "y": 6.0,
+            "width": 27.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ],
+            "translation_mm": [
+              78.66,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 3
+        },
+        {
+          "row": 1,
+          "part": "4519",
+          "color": "71",
+          "copy": 4,
+          "name": "BRICK_4",
+          "placement": {
+            "index": 3,
+            "x": 94.392,
+            "y": 6.0,
+            "width": 27.464000000000002,
+            "height": 8.664000000000001,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ],
+            "translation_mm": [
+              108.124,
+              10.332,
+              3.0000000000000004
+            ],
+            "scale": 1
+          },
+          "row_copy": 4
+        }
+      ],
+      "layers": 27,
+      "filament_plan": {
+        "initial": "RB_71",
+        "changes": [],
+        "manual_prime_required": false,
+        "auto_unload": false,
+        "auto_purge": false
+      },
+      "gcode_sha256": "aeeb1b730ef25e08b4c1ee26dfbc96d382695c8cb0fdac2350d1482a1fa8a5d6",
+      "extrusion_check": {
+        "objects": 4,
+        "extrusion_segments": 7088,
+        "exact": true,
+        "manual_color_changes": 0
+      }
+    }
+  ],
+  "sources": {
+    "parts/32062.dat": {
+      "sha256": "5d5a970dccccabbd0a0e89e9519c69a51e6a8c75a35af1cfbf61f4fb46231da7",
+      "bytes": 6616
+    },
+    "p/axlehol8.dat": {
+      "sha256": "e3cf8856c972ecaf486a344c171cb4ab601efcb08956bd7b6cfafa39b0439493",
+      "bytes": 1706
+    },
+    "p/box2-9p.dat": {
+      "sha256": "6c68301a34e42d105e716e5ae5edf02e3d58978db24619f0364887c339edd331",
+      "bytes": 539
+    },
+    "p/axleend2.dat": {
+      "sha256": "cedcec0918b69285f612c94d1f6532f7352a08f18b2749dde6f6a5235c1a0c73",
+      "bytes": 8085
+    },
+    "p/axlehol2.dat": {
+      "sha256": "9d3e161068b049c3a21fbb8c0970d8264215c08bfcefd3508b8bbff47974a319",
+      "bytes": 762
+    },
+    "parts/4519.dat": {
+      "sha256": "ecec609013e9d7af63c352cb61d990077c005c4c5453e121b3d192914ab55ff0",
+      "bytes": 653
+    }
+  },
+  "independent_actual_source_segments": 66908,
+  "independent_support_segments": 33948,
+  "independent_objects": 60,
+  "independent_source_midpoints_outside_tolerance": 0,
+  "source_check_tolerance_mm": 0.002
+}

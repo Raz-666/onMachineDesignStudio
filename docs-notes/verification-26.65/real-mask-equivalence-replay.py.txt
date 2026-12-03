@@ -1,0 +1,16 @@
+import sys,resource,json,time,hashlib
+from pathlib import Path
+sys.path[:0]=['tools'];resource.setrlimit(resource.RLIMIT_AS,(800*1024**2,800*1024**2))
+import r2_bricks_overlay_budget as budget
+old=budget.SupportOverlays._partition;rows=[]
+def checked(self,a,b,size):
+ before=a.wkb,b.wkb;result=old(self,a,b,size);start=time.monotonic()
+ reference=a.intersection(b);difference=reference.symmetric_difference(result)
+ row=dict(input_sha256=[hashlib.sha256(raw).hexdigest()for raw in before],area_reference=reference.area,area_component_result=result.area,symmetric_difference_area=difference.area,symmetric_difference_empty=difference.is_empty,equals_predicate=reference.equals(result),hausdorff_distance_mm=reference.hausdorff_distance(result),reference_seconds=time.monotonic()-start)
+ rows.append(row)
+ Path('releases/all-real-mask-equivalence65.json').write_text(json.dumps(rows,indent=2)+'\n')
+ assert difference.is_empty,row
+ assert before==(a.wkb,b.wkb)
+ return result
+budget.SupportOverlays._partition=checked
+sys.argv=['part64.py','3031'];exec(Path('releases/part64.py').read_text());print('PASS all',len(rows),'actual component-fallback mask comparisons',flush=True)

@@ -1,0 +1,26 @@
+[
+  {
+    "set": "40460-1",
+    "status": "BLOCKED",
+    "positions": 21,
+    "instances": 120,
+    "blocked_rows": 15,
+    "partial_gcode_published": false
+  },
+  {
+    "set": "40461-1",
+    "status": "BLOCKED",
+    "positions": 19,
+    "instances": 111,
+    "blocked_rows": 14,
+    "partial_gcode_published": false
+  },
+  {
+    "set": "40646-1",
+    "status": "BLOCKED",
+    "positions": 16,
+    "instances": 216,
+    "blocked_rows": 10,
+    "partial_gcode_published": false
+  }
+]

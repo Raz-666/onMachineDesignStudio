@@ -1,0 +1,13 @@
+"""Record real per-suite exits without stopping at the first failed suite."""
+import json,subprocess,sys
+from pathlib import Path
+out=Path(__file__).parent
+names=['test_release40_catalogues.py']+[p.name for p in sorted(Path('tools').glob('test_release*_*.py')) if any(p.name.startswith('test_release%d_'%n) for n in range(47,63))]
+results=[]
+for name in names:
+    with (out/(name+'.txt')).open('w') as log:
+        run=subprocess.run([sys.executable,'tools/'+name],stdout=log,stderr=subprocess.STDOUT)
+    results.append(dict(suite=name,exit_code=run.returncode))
+    print(name,run.returncode,flush=True)
+(out/'test-results.json').write_text(json.dumps(results,indent=2)+'\n')
+sys.exit(any(r['exit_code'] for r in results))

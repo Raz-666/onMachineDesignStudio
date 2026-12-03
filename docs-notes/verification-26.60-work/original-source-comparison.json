@@ -1,0 +1,20 @@
+{
+  "part": "49668",
+  "compared_sources": 10,
+  "mismatches": 0,
+  "checks": {
+    "parts/49668.dat": true,
+    "parts/s/49668s01.dat": true,
+    "p/rect3.dat": true,
+    "p/stud.dat": true,
+    "p/4-4edge.dat": true,
+    "p/4-4cyli.dat": true,
+    "p/4-4disc.dat": true,
+    "p/box4-1.dat": true,
+    "p/box5.dat": true,
+    "p/rect1.dat": true
+  },
+  "actual_gcode_hashes": [
+    "5ef08244ee74a6c56ad9fc6ebcf24d3a93741c2a98fe1364d3a7883edc38a9e3"
+  ]
+}

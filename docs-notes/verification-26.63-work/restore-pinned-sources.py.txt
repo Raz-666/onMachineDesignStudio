@@ -1,0 +1,14 @@
+import urllib.request,zipfile,json,hashlib
+from pathlib import Path
+sources=json.load(open('docs-notes/verification-26.62-work/source-comparison.json'))['sha256']
+for repo,rev,tier,root in [('kulits/ldraw-parts','7445329b39b9f28d23e0b4ee8121e9faddddc8fb','official','.cache/ldraw-current54'),('shangaslammi/ldraw-parts','6f7e653882f19734f988c77032491021ed7a4e9a','unofficial','.cache/ldraw-unofficial55')]:
+ archive=Path('.cache/'+tier+'63.zip');
+ if not archive.exists():urllib.request.urlretrieve('https://codeload.github.com/'+repo+'/zip/'+rev,archive)
+ with zipfile.ZipFile(archive) as z:
+  prefix=z.namelist()[0].split('/')[0]+'/' + ('ldraw/' if tier=='official' else '')
+  for name,sha in sources.items():
+   if name.startswith('unofficial/')!=(tier=='unofficial'):continue
+   rel=name.removeprefix('unofficial/');raw=z.read(prefix+rel);assert hashlib.sha256(raw).hexdigest()==sha,name
+   p=Path(root)/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
+ print(tier,'restored',flush=True)
+print('256 pinned source hashes verified',flush=True)

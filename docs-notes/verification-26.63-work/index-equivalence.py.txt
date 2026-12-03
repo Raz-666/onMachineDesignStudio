@@ -1,0 +1,30 @@
+"""Compare exact legacy narrow-phase results with and without broad phase."""
+import sys,json
+from pathlib import Path
+from unittest.mock import patch
+sys.path[:0]=['tools']
+from verify_bricks_sets import LocalLibrary
+from lego_rebrickable_ldraw_catalog import part_mesh
+from r2_bricks_mesh_seams import repair
+from r2_bricks_vertex_seams import repair as corner
+from r2_bricks_edge_strips import strips
+from r2_catalog import CatalogError
+class AllPairs:
+ def __init__(self,edges,tick=lambda:None):self.edges=edges;self.queries=0
+ def nearby(self,*args):self.queries+=1;return range(len(self.edges))
+ def bounds(self,*args):self.queries+=1;return range(len(self.edges))
+parts=sorted({r['id']for s in ['40646-1','40461-1','40460-1']for r in json.load(open('docs-notes/verification-26.62-work/'+s+'-proof.json'))['requested']})
+records=[]
+for part in parts:
+ raw,_=part_mesh(LocalLibrary('.cache/ldraw-current54','.cache/ldraw-unofficial55'),dict(part_num=part));m,r=repair(raw)
+ a,ar=corner(m,original=raw)
+ with patch('r2_bricks_edge_index.EdgeIndex',AllPairs):b,br=corner(m,original=raw)
+ assert a==b and ar['corrections']==br['corrections'],part
+ aa,aar=strips(a)
+ with patch('r2_bricks_edge_index.EdgeIndex',AllPairs):bb,bbr=strips(b)
+ assert aa==bb and aar['corrections']==bbr['corrections'],part
+ row=dict(part=part,identical_repaired_mesh=True,identical_corrections=True,identical_seam_patches=True,
+          corner_tests_before=br['candidate_tests'],corner_tests_after=ar['candidate_tests'],
+          strip_tests_before=bbr['candidate_tests'],strip_tests_after=aar['candidate_tests'])
+ records.append(row);print(part,'IDENTICAL',flush=True)
+Path('docs-notes/verification-26.63-work/index-equivalence.json').write_text(json.dumps(records,indent=2)+'\n')

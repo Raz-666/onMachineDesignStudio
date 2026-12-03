@@ -1,0 +1,23 @@
+{
+  "repository": "shangaslammi/ldraw-parts",
+  "revision": "6f7e653882f19734f988c77032491021ed7a4e9a",
+  "canonical_source_bytes_verified": false,
+  "history_line_added_by_mirror": true,
+  "sources": {
+    "parts/1941.dat": {
+      "sha256": "78a46ecfd567134cc14f875a603016017517bee0615976890daee3e3c3b0f37a",
+      "git_blob": "6b5f869ba66d7758dfec447d31c276cdbe9af21c",
+      "url": "https://github.com/shangaslammi/ldraw-parts/blob/6f7e653882f19734f988c77032491021ed7a4e9a/parts/1941.dat"
+    },
+    "parts/s/1941s01.dat": {
+      "sha256": "38defe27114ecd76317a41fd272de91b825e719135b535ebff6d6b7fab2085c5",
+      "git_blob": "54f8066bebe5eccd17ebac96abba1b3b1c165935",
+      "url": "https://github.com/shangaslammi/ldraw-parts/blob/6f7e653882f19734f988c77032491021ed7a4e9a/parts/s/1941s01.dat"
+    },
+    "parts/s/1941s02.dat": {
+      "sha256": "74ef23df5ebf11aeb03e32bbe9517b949881573adfd79fc9877789789655c4ac",
+      "git_blob": "e435e390a122b6a89293d86a028cf906b90cd887",
+      "url": "https://github.com/shangaslammi/ldraw-parts/blob/6f7e653882f19734f988c77032491021ed7a4e9a/parts/s/1941s02.dat"
+    }
+  }
+}

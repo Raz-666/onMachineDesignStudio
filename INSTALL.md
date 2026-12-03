@@ -1,3 +1,23 @@
+## 26.65: Exakte komponentenweise Stuetzmasken-Schnitte
+
+Bisher am globalen Overlay-Budget abgelehnte MultiPolygon-Schnitte werden
+ueber ihre vorhandenen disjunkten Komponenten exakt ausgewertet. Konservative
+Raumabfrage, unveraenderte native Paar-/Gesamtbudgets, begrenzte Wiedervereinigung;
+keine Konturteilung, Glaettung, geloeschten Fragmente oder vergroesserte Nahttoleranz.
+Kleine bisher zulaessige Operationen behalten ihren bisherigen Auswertungspfad.
+Das ist keine komplette Botanicals-Freigabe; alle Originalsets bleiben Auftrag.
+
+## 26.64: Vollstaendiges Update-Paket und begrenzte Stuetzmasken
+
+Normales vollstaendiges `klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip`
+mit `klipper-e3-r2d2/`-Wurzel, durchgaengigen Versionsstempeln und
+SHA256-Sidecar, keine Differenz-Checkpoint-ZIP. Fremde Bibliotheken, Caches,
+`analyse/` und verschachtelte ZIPs ausgeschlossen; alte ZIPs/Audio erhalten.
+Native Stuetzmasken-Overlays werden vor teuren Operationen auf Komplexitaet
+begrenzt. Ein abgelehnter Kandidat ist kein abgeschnittener Erfolg.
+**ALLE Botanicals bleiben Auftrag; kein vollstaendiges Set freigegeben.**
+Weitere offene Aufgaben bleiben Implementierungsarbeit. Kein Druckstart.
+
 # UPDATE an existing installation (30 seconds, .50+)
 
 You are already running the R2 system and got a new ZIP? This is ALL —

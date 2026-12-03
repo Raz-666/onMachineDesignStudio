@@ -1,0 +1,10 @@
+{
+  "previous": "26.61",
+  "regression_not_new_admissions": true,
+  "identical_source_receipts": true,
+  "mismatches": 0,
+  "unique_source_files": 28,
+  "objects": 10,
+  "source_segments": 47568,
+  "support_segments": 39270
+}

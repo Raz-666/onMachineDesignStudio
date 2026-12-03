@@ -1,3 +1,130 @@
+## 26.65 – Originalplatte 3031 und gesicherte Arbeitsstand-Kontinuität
+
+Exakte native Schnitte vorhandener disjunkter Stützmasken-Komponenten, keine
+Quellvereinfachung und unveränderte native Paar-/Gesamtbudgets. 3031 Farbe71 x1
+wirklich als G-Code gebaut und unabhängig gegen Rohquell-Mittelpunkte geprüft.
+Bambus jetzt 24 statt 25 gesperrte Positionen; vollständig fertige Sets weiter 0.
+ALLE Botanicals und alle übrigen offenen MASTER-/A38-/C39-Pakete bleiben Auftrag.
+R76-Testfixture von realer Runnerlast isoliert, echte Hostwarnungen unverändert:
+Makronachlauf 2078/2078, 34 lokale Suiten/Gates, 345 unittest-Fälle. Initialfehler
+bleiben dokumentiert; Register #67 nicht pauschal abgeschlossen. Alle 28 PDFs65.
+Stand/Remote/Vorfahren geprüft; Inventarprüfer auf 317 Git-Blobs eingefroren.
+Details: `docs-notes/BRICKS-PAKETSTAND-26.65.md`, keine Hardwareabnahme.
+
+## 26.64 – vollständiges Update-Paket; ALLE Originalsets weiter offen
+
+Normaler UPDATE-Paketprozess wiederhergestellt, keine weiteren Diffcheckpoints
+als Ersatz. Versionen/alle 28 PDFs konsistent, unveränderlicher Git-Snapshot,
+CRC/SHA256-Sidecar. Native Stützmasken-Overlays begrenzt, keine Quellvereinfachung.
+32 lokale Suiten/Gates; Makro 2078/2078, Golden 23/23, Audit 82/0 FAIL.
+Drei alte Inventare unverändert 7/12/11 gesperrt; Feldblumen jetzt vollständiger
+Bericht mit 10/20 gesperrten Positionen statt Signal 9. ALLE Botanicals bleiben
+Auftrag; vollständig fertig/freigegeben weiterhin 0. Andere offene MASTER-/
+A38-/C39-Aufgaben bleiben Implementierungsarbeit, keine bloße Hardwareabnahme.
+Details: `docs-notes/BRICKS-PAKETSTAND-26.64.md` und Paketregeln dort.
+
+## 26.63 – ALLE Botanicals; null vollständige Freigaben
+
+Verbindlicher Umfang: ALLE Botanicals, nicht nur drei Inventare. Snapshot plus
+beibehaltene Referenzen: 61 Einträge, 48 direkte Inventare, 2.883 Positionen /
+21.039 Exemplare. Keine aktuelle Live-Katalog-Vollständigkeitszusage.
+4 vollständige BLOCKED-Nachweise (3 alt + 1 neu), 2 neue Läufe Signal 9 und
+unvollständig, 13 ohne direktes Inventar, 42 noch nicht vollständig geprüft.
+Kein Nullteile-/Bundle-/Teilsatz-PASS. Vollständig fertig/freigegeben: 0.
+Konservativer räumlicher Nahtindex; bei 39 echten Originalteilen exakt gleiche
+korrigierte Dreiecke/Nahtstreifen, erheblich weniger sinnlose Kantenvergleiche.
+299 Tests / 19 Suiten, daraus KEINE neue Originalfreigabe ableiten.
+Code e518e8e / c43936b gepusht. Version bleibt 26.54. ZIP zusätzlich über
+GitHub-Prerelease verlinken. Andere offene A38-/C39-/MASTER-Aufgaben bleiben
+unerledigte Implementierungsarbeit, nicht nur Hardwareabnahme.
+Details: `docs-notes/BRICKS-ARBEITSSTAND-26.63.md`.
+
+## Bricks-Arbeitsstand 26.62 – Stützanker geprüft, keine neue Originalfreigabe
+
+Stützwände zuerst unabhängig belegen, nur deren echte bereits gedruckte Beads
+als Füllanker zulassen; unveränderte Luft-/Seitenabstände und Endreproof auf
+endgültigen Modellbasen. Gezielte begrenzte Stützfüllungssuche mit Manifestbeleg.
+279 Tests (17 Suiten), sechs Shapely-1.8-Gegenproben und zehn bisher zugelassene
+Originalexemplare erneut rückgeprüft; letztere sind KEINE neuen Zulassungen.
+Alle 56 Positionen / 447 Exemplare nochmals angefordert, 256 Quellhashes identisch.
+Weiterhin 7/12/11 gesperrt, keine neuen Sperren und keine neuen Freigaben.
+Erfolglose Rand-/Raster-/Reihenfolgeexperimente entfernt; numerische zusätzliche
+Reparaturkandidaten nicht integriert. Kein vollständiges Set, kein Installer,
+Version bleibt 26.54. Details: `docs-notes/BRICKS-ARBEITSSTAND-26.62.md`.
+
+## Bricks-Arbeitsstand 26.61 – zehn weitere Originale rückgeprüft
+
+Bereits gedruckte, zuvor unabhängig belegte Quellwände als reale Füllanker
+nutzen, ohne Höhenpuffer. Nur ankerlose Füllenden innerhalb derselben Original-
+kontur begrenzt verlängern; voller Beadsweep, Löcher, Grenzen und Pfaderhalt
+geprüft. Alte Stützanforderung nach erfolgreicher Endprüfung nicht als fiktiven
+Kopfkontakt behalten; alle endgültigen Modellbasen/Entnahmewege neu prüfen.
+1941 hellgrau × 8 und 4733 lime × 2 wirklich als G-Code erzeugt/rückgeprüft:
+47.568 Quellsegmente, null getestete Mittelpunkte außerhalb 0,002 mm.
+265 Tests (16 Suiten) und zusätzliche Shapely-1.8-Gegenproben bestanden.
+**Gesamtauftrag bleibt offen:** Narzissen/Tulpen/Rosen noch 7/12/11 Positionen
+gesperrt; keine neuen Sperren. Kein Installationsupdate, Version bleibt 26.54.
+Details: `docs-notes/BRICKS-ARBEITSSTAND-26.61.md`.
+
+## Bricks-Arbeitsstand 26.60 – acht weitere Originale 49668 rückgeprüft
+
+MODEL-Füllrichtung bei ankerlosen Füllbahnen begrenzt innerhalb desselben
+Originalkerns neu wählen, freie Wände weiterhin ablehnen. Tatsächliche
+Quell-Beads aktualisieren, alle Stützstarts und ggf. Gesamt-Abzug endgültig
+neu prüfen. 49668 rot × 8 aus dem Rosen-Inventar wirklich als G-Code erzeugt:
+10.440 Quellsegmente rückgeprüft, null getestete Mittelpunkte außerhalb 0,002 mm.
+251 Tests (15 Suiten) und zusätzliche Shapely-1.8-Gegenproben bestanden.
+**Gesamtauftrag bleibt offen:** Narzissen/Tulpen/Rosen noch 8/12/12 Positionen
+gesperrt; keine neuen Sperren. Kein Installationsupdate, Version bleibt 26.54.
+Details: `docs-notes/BRICKS-ARBEITSSTAND-26.60.md`.
+
+## Bricks-Arbeitsstand 26.59 – Stützstarts und konkrete Original-Fehlerstellen
+
+Neue Stützstarts nach echten Bahnen statt allein neuer Beadfläche erkannt;
+Zwei-Anker-Stützbrücken behalten das PLA-Brücken-Kühlprofil. Leere
+Vorgängerschicht liefert auch bei Shapely-2-NaN-Abständen keine Anker.
+Begrenzte numerische Fehlerstellen für Quellkappen/Linienbreite/Offset bis in
+atomare Originalsatzberichte erhalten. 239 Tests (14 Suiten) und zusätzliche
+Shapely-1.8-Gegenproben bestanden. **Kein neues Originalteil freigegeben,
+kein vollständiger Satz fertig.** Kein Installationsupdate, Version 26.54.
+Details: `docs-notes/BRICKS-ARBEITSSTAND-26.59.md`.
+
+## Bricks-Arbeitsstand 26.58 – 74 weitere Originalexemplare rückgeprüft
+
+MODEL-Stützen zusätzlich mit nachgewiesenem Gesamt-Abzugsweg nach unten nach
+Bett-/Brimfreigabe; Druckabstände unverändert. Abstandsflächenkonstruktion und
+arithmetische Schnitt-Ereignisse korrigiert, Farbprüfung auf gleicher Ebene.
+59443 × 69 und 87580 × 5 in den vier Original-Inventarpositionen tatsächlich
+als G-Code erzeugt und gegen rohe Originaldreiecke rückgeprüft. **Gesamtauftrag
+weiter offen:** Narzissen/Tulpen/Rosen noch 8/12/13 Positionen gesperrt, kein
+vollständiger Satz fertig. Kein installierbares Update, Version bleibt 26.54.
+Details: `docs-notes/BRICKS-ARBEITSSTAND-26.58.md`.
+
+## Bricks-Arbeitsstand 26.57 – Originalanschlüsse statt pauschaler Sperre
+
+Eindeutige lange/kurze Quellkantenabschnitte und enge koplanare Eckanschlüsse
+numerisch zugeordnet (max. 0,01 mm, vollständig protokolliert). 3941 × 2 rot
+und 3942c × 4 orange jetzt tatsächlich als G-Code erzeugt und gegen unveränderte
+Originaldreiecke rückgeprüft. **Gesamtauftrag nicht fertig:** vollständige Sets
+40646-1 / 40461-1 / 40460-1 noch 9 / 14 / 14 Positionen gesperrt. Kein neues
+installierbares Update, Produktversion bleibt 26.54. Details: `docs-notes/BRICKS-ARBEITSSTAND-26.57.md`.
+
+## Bricks-Arbeitsstand 26.56 – Gesamtauftrag weiter offen
+
+Freigegebene eindeutige numerische Nähte bis 0,01 mm mit Einzelnachweis,
+geclippte reale Ereignisflächen und vollständig nachgeprüfte Modellstütz-
+Kandidaten. Sechs zuvor gesperrte Inventarpositionen zusätzlich bahnfähig;
+15 ausgewählte Originalobjekte tatsächlich als G-Code rückgeprüft. **Kein
+vollständiger Satz fertig:** 40646-1 noch 10/16, 40461-1 14/19 und 40460-1
+15/21 Positionen gesperrt. Kein installierbares Update, Version bleibt 26.54.
+Details: `docs-notes/BRICKS-ARBEITSSTAND-26.56.md`.
+
+## Unveröffentlichter Bricks-Arbeitsstand 26.55
+
+Startauflagen für Rundungen, genauere Ereigniskappenprüfung und offizielle/
+Unofficial-Originalquellen in Arbeit. Kein Gesamtabschluss, kein neues Update.
+Stand und offene Nahtentscheidung: `docs-notes/BRICKS-ARBEITSSTAND-26.55.md`.
+
 ## 26.54: Exakte Farbgrenzen und vollständige Originalsatz-Prüfung
 
 Direkte Farbextrusion schneidet jetzt an berechneten Quellflächen-/PNG-Grenzen;
@@ -369,8 +496,8 @@ was vorlag; alles mit Datei im selben Ordner ist byte-geprüft.
 4. **Danach** `git fetch origin main` und das finale ZIP aus `origin/main`
    neu bauen (`git archive`), r199-Check, `releases/` ablegen +
    `sha256sum` in `.sha256` schreiben + im PR-Kommentar nachreichen.
-5. Fertiges ZIP mit `present_file` an den Nutzer übergeben, niemals im
-   Repo committen.
+5. Fertiges ZIP samt SHA256-Sidecar wie neuer beauftragt versionieren und mit
+   `present_file` übergeben. Neuerer Vertrag: `docs-notes/RELEASE-PAKETREGELN.md`.
 
 ## Umgebung & Werkzeuge
 

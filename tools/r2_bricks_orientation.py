@@ -55,6 +55,9 @@ def contact(mesh,plan,tick):
     """
     from r2_bricks_gcode import geometry_api,section,JOIN_MM
     Polygon,_,_,_,union=geometry_api()
+    if plan.get('support',{}).get('start_on_support'):
+        from r2_bricks_start_support import verify_contact
+        return verify_contact(mesh,plan,tick)
     z=plan['bounds'][0][2];caps=[]
     for i,tri in enumerate(mesh):
         if i%128==0:tick()
@@ -70,7 +73,7 @@ def contact(mesh,plan,tick):
     return base.area
 
 
-def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_moves=None,support_mode='OFF'):
+def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_moves=None,support_mode='OFF',seam_surfaces=()):
     """Select among eligible actual plans, not bounding boxes.
 
     Original mode retains .49 path bytes and admission rules. AUTO ranks by
@@ -85,6 +88,7 @@ def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_move
     geometry_api()  # dependency failures are not mistaken for an unsuitable pose
     if mode not in MODES:raise CatalogError('Bricks: unbekannte Druckausrichtung')
     if len(mesh)>MAX_TRIANGLES:raise CatalogError('Bricks: Mesh-Budget ueberschritten')
+    from shapely.errors import ShapelyError
     original_bounds=bounds(mesh)
     modes=tuple(ROTATIONS) if mode=='AUTO' else (mode,)
     best=None;score=None;attempts=[];used=0;complete=True
@@ -98,11 +102,16 @@ def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_move
             if high[2]-low[2]+.4>max_z:
                 raise CatalogError('Bricks: Quelle samt Z-Hop ueber Z-Grenze')
             pack_rectangles([footprint_size(bb,nozzle)],bed)
-            work=len(mesh)*(math.ceil((high[2]-low[2])/layer_h)+2*len({round(p[2],8) for t in transformed for p in t}))
+            work=(len(mesh)+len(seam_surfaces))*(math.ceil((high[2]-low[2])/layer_h)+4*len({round(p[2],8) for t in transformed for p in t}))
             if mode=='AUTO' and used+work>MAX_SEARCH_WORK:
                 complete=False;record['reason']='Suchbudget erreicht';continue
             used+=work
-            p=plan(transformed,layer_h,nozzle,tick,**({'support_mode':support_mode} if support_mode!='OFF' else {}))
+            options={'support_mode':support_mode} if support_mode!='OFF' else {}
+            if seam_surfaces:options['seam_surfaces']=seam_surfaces if name=='ORIGINAL' else rotate(seam_surfaces,matrix,tick)
+            p=plan(transformed,layer_h,nozzle,tick,**options)
+            pack_rectangles([footprint_size(p['bounds'],nozzle)],bed)
+            if p['height']+.4>max_z:
+                raise CatalogError('Bricks: Quelle samt Startstuetze und Z-Hop ueber Z-Grenze')
             bridge=max(l['bridge_mm'] for l in p['layers'])
             bridge_layers=sum(bool(l['bridge_mm']) for l in p['layers'])
             if material!='PLA' and bridge:
@@ -117,11 +126,15 @@ def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_move
             rank=(bool(p.get('support',{}).get('used')),bridge,bridge_layers,-(area or 0),p['height'],
                   (high[0]-low[0])*(high[1]-low[1]),index)
             if score is None or rank<score:best=(p,name,matrix);score=rank
-        except (CatalogError,ValueError) as error:
-            if mode!='AUTO':raise
+        except (CatalogError,ValueError,ShapelyError) as error:
+            if isinstance(error,ShapelyError):
+                error=CatalogError('Bricks: GEOS konnte diesen Geometriekandidaten nicht verlaesslich auswerten')
+            if mode!='AUTO':raise error
             # Only fixed local categories, no arbitrary exception/asset text.
             record['reason']='Geometrie/Supports/Detail oder Druckraum nicht geeignet'
             record['detail']=str(error)[:512]
+            evidence=getattr(error,'bricks_geometry_evidence',None)
+            if evidence is not None:record['geometry_evidence']=evidence
     if best is None:raise OrientationError(attempts)
     p,name,matrix=best
     receipt=dict(requested=mode,selected=name,matrix=[list(row) for row in matrix],

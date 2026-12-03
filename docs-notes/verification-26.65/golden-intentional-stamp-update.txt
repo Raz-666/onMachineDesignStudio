@@ -1,0 +1,14 @@
+[meta] .r2pending-a_j_9a99.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-us5746td.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-td0zahzb.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-cu1rryv2.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-73qra7o9.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-tko23mm8.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-ppytz3cc.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-p_oc1wn9.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-ui5lrr4e.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-f37d61gr.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-g73fmsk3.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-_jcmu7lc.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-l5dnya29.r2tmp: thumbnail + time + filament added
+Updated 23 intentional golden references; now rerun without --update.

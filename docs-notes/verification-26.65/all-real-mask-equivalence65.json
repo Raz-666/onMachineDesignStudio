@@ -1,0 +1,67 @@
+[
+  {
+    "input_sha256": [
+      "1aa19e6c5c1322d42524ef97b4fa0a15a316536022e533d13fa42118b287a925",
+      "a05b4b0abbc45b064aa49f94e80d435a6568226b9fff1ccfd4ec84849dcc65ad"
+    ],
+    "area_reference": 521.0526105977755,
+    "area_component_result": 521.0526105977755,
+    "symmetric_difference_area": 0.0,
+    "symmetric_difference_empty": true,
+    "equals_predicate": false,
+    "hausdorff_distance_mm": 1.7854948437181752e-15,
+    "reference_seconds": 0.22617964500022936
+  },
+  {
+    "input_sha256": [
+      "c87389bae2a1583e69ed5a114135c45d0c384af952fe44dc45be008807cfb6c2",
+      "f809f9d55193a53f0170dc2057783c37be480ae51374afdce2e7114aec9f9352"
+    ],
+    "area_reference": 521.0526105977755,
+    "area_component_result": 521.0526105977755,
+    "symmetric_difference_area": 0.0,
+    "symmetric_difference_empty": true,
+    "equals_predicate": true,
+    "hausdorff_distance_mm": 0.0,
+    "reference_seconds": 0.40180464800050686
+  },
+  {
+    "input_sha256": [
+      "e59ccb7925ad49b40064238696ae191d4cb356e49569cb554072ae06a0b89dfd",
+      "930997f2ada84d86554c768348e1a0d69c3dd876b095c8eceb179063c3ee41d5"
+    ],
+    "area_reference": 521.0526105977755,
+    "area_component_result": 521.0526105977754,
+    "symmetric_difference_area": 0.0,
+    "symmetric_difference_empty": true,
+    "equals_predicate": false,
+    "hausdorff_distance_mm": 2.5121479338940403e-15,
+    "reference_seconds": 0.6681195359997218
+  },
+  {
+    "input_sha256": [
+      "68ed439368506483695906a3d9a05c83f39f530c34254f77d0c7005de41affaa",
+      "7778d81f52bceb88b506ff0be14b5adbfeea525e7896511acf851e4adaf85e69"
+    ],
+    "area_reference": 521.0526105977755,
+    "area_component_result": 521.0526105977754,
+    "symmetric_difference_area": 0.0,
+    "symmetric_difference_empty": true,
+    "equals_predicate": true,
+    "hausdorff_distance_mm": 0.0,
+    "reference_seconds": 1.0635062680003102
+  },
+  {
+    "input_sha256": [
+      "6692fd3f423398d5cd56d6e504591fe1c0e268217b0ddf36a5613604f58dc1a1",
+      "b5f02af3631ec2cb2da64f2f548c27ff0e8bd514b08e99721f2148403f60d524"
+    ],
+    "area_reference": 521.0526105977755,
+    "area_component_result": 521.0526105977755,
+    "symmetric_difference_area": 0.0,
+    "symmetric_difference_empty": true,
+    "equals_predicate": true,
+    "hausdorff_distance_mm": 0.0,
+    "reference_seconds": 1.5495573809994312
+  }
+]

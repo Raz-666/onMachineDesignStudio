@@ -1,0 +1,21 @@
+import sys
+sys.path[:0]=['tools']
+from verify_bricks_sets import LocalLibrary
+from lego_rebrickable_ldraw_catalog import part_mesh
+from r2_bricks_mesh_seams import repair,surfaces
+from r2_bricks_vertex_seams import repair as corner
+from r2_bricks_edge_strips import strips
+from r2_bricks_orientation import rotate,ROTATIONS
+from r2_bricks_support import deposited
+import r2_bricks_gcode as g
+for part in ['32123b','42195']:
+ raw,_=part_mesh(LocalLibrary('.cache/ldraw-current54','.cache/ldraw-unofficial55'),dict(part_num=part));m,r=repair(raw);m,v=corner(m,original=raw);ss,s=strips(m)
+ for pose in ['Y_POS','Y_NEG']:
+  try:g._plan(rotate(m,ROTATIONS[pose]),.2,.4,lambda:None,permit_support=True,seam_surfaces=rotate(surfaces(r)+ss,ROTATIONS[pose]))
+  except Exception as e:
+   tb=e.__traceback__
+   while tb:
+    d=tb.tb_frame.f_locals
+    if tb.tb_frame.f_code.co_name=='_plan' and 'center'in d:
+     shape,center=d['shape'],d['center'];ink=deposited(d.get('walls',[])+d.get('fill',[]),d['width']);print(part,pose,e,'z',d.get('sample_z'),'holes',sum(len(p.interiors)for p in g.polygons(shape)),sum(len(p.interiors)for p in g.polygons(center)),sum(len(p.interiors)for p in g.polygons(ink)),'outside',ink.difference(shape.buffer(g.JOIN_MM)).area,'missing_boundary',shape.boundary.difference(ink.buffer(g.JOIN_MM)).length,'lost_all',shape.difference(ink).area,flush=True)
+    tb=tb.tb_next

@@ -1,0 +1,12 @@
+...........[bump] macros/01_state.cfg: R2-2026-11-26.35 -> R2-2026-11-26.36
+[bump] tools/r2_postproc.py: R2-2026-11-26.35 -> R2-2026-11-26.36
+[bump] tools/r2_postproc_next.py: R2-2026-11-26.35 -> R2-2026-11-26.36
+[bump] web/index.html: release R2-2026-11-26.36, engine R285
+[bump] MANUAL.md: R2-2026-11-26.36
+[bump] docs/TOOLS_INVENTORY.md: R2-2026-11-26.36
+[meta] .r2pending-7ye6xzog.r2tmp: thumbnail + time + filament added
+..
+----------------------------------------------------------------------
+Ran 13 tests in 2.104s
+
+OK

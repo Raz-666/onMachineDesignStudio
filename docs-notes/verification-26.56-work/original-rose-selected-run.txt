@@ -1,0 +1,1 @@
+PASS: 6 actual source objects, 15870 source segments, 12502 support segments, no source midpoints outside 0.002mm tolerance; NOT A COMPLETE SET
