@@ -112,3 +112,20 @@ weiter offen: PA, Temperatur, Retraktion und andere direkte Kalibrierdrucke
 sind durch diesen Smooth-Pfad NICHT automatisch migriert. Auch alle übrigen
 MASTER-Aufgaben und ALLE Original-Botanicals bleiben Auftrag. Vollständig
 fertig/freigegebene Originalsets weiterhin **0**.
+
+## Testfixture-Nachträge
+
+Der historische R54-Rechnerfall in der großen Makrosuite erbte den Zustand
+`printing` vom vorigen Meshfall. Ergebnisübernahme ist nun absichtlich idle-only;
+der alte Rechenfall erhält deshalb explizit idle in beiden Statusquellen und
+stellt danach den vorherigen Fixturezustand wieder her. Die neue echte
+SD-Suite prüft zusätzlich, dass Ergebnisübernahme während Pause wirklich
+verweigert wird. Kein Entfernen des Produktionsschutzes, um Altassertionen
+künstlich grün zu machen. Initial- und Nachlauf bleiben getrennt belegt.
+
+Ein vollständiger 19-Linien-Default wurde zusätzlich als echte generierte Datei
+mit dem gepinnten Klipper-Reader bis `complete` abgespielt: 331 dispatchte Moves,
+korrektes Cleanup, erfolgreicher Ergebnissnapshot. Ein erster Durchlauf traf
+unter gleichzeitiger PDF-/Inventar-/Gatelast das ursprüngliche 5s-Testtreiber-
+Joinlimit. Dieselbe unveränderte Datei wurde mit einem begrenzten 30s-Join
+erneut geprüft. Das ändert weder Produktionszeitlimits noch SD-/Cancel-Logik.

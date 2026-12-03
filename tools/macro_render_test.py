@@ -2530,7 +2530,12 @@ tests.append(('R54 smooth cal: restores old smooth at end',
     'SMOOTH_TIME={sv.ov_pa_smooth' in _b54s and 'RESTORE_GCODE_STATE NAME=SM_CAL' in _b54s, 'restore'))
 save_vars.update(smooth_test_start=0.004, smooth_test_step=0.001)
 _b54r = get_body('macros/12_maintenance.cfg', 'PA_SMOOTH_RESULT')
-out = render(_b54r, {'SEG':'4'})
+# .67: result application is now intentionally idle-only. This historic
+# calculator test must not inherit the preceding mesh test's printing mode.
+_r54_result_mode = state_vars['mode']
+state_vars['mode'] = 'idle'
+out = render(_b54r, {'SEG':'4'}, ps_state='idle')
+state_vars['mode'] = _r54_result_mode
 tests.append(('R54 PA_SMOOTH_RESULT seg4 -> 0.007',
     'SAVE_VARIABLE VARIABLE=ov_pa_smooth VALUE=0.007' in out and 'SAVE_VARIABLE VARIABLE=ov_pa_smooth_on VALUE=True' in out, out[:300]))
 
