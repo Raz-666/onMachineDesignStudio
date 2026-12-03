@@ -348,13 +348,13 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
     if not basket or any(type(r.get('quantity')) is not int or r['quantity']<1 for r in basket):
         raise CatalogError('Bricks: leere/ungueltige Teileliste')
     if sum(r['quantity'] for r in basket)>MAX_INSTANCES:raise BatchCapacityError('Bricks: maximal 32 Originalteil-Instanzen je interner Charge')
-    rows=deepcopy(basket);plans=[];instances=[]
+    rows=deepcopy(basket);plans=[];instances=[];raw_sources={}
     if any(not re.fullmatch(r'[0-9]{1,6}',str(r.get('color',''))) for r in rows):
         raise CatalogError('Bricks: ungueltige Quell-Farb-ID')
     for index,row in enumerate(rows):
         tick();mesh,source=part_mesh(http,row['data'],tick)
         from r2_bricks_mesh_seams import repair,surfaces
-        original_mesh=mesh
+        original_mesh=mesh;raw_sources[index]=original_mesh
         mesh,row['source_mesh_seams']=repair(mesh,tick)
         from r2_bricks_vertex_seams import repair as repair_corners
         mesh,row['source_vertex_seams']=repair_corners(mesh,tick,original=original_mesh)
@@ -367,11 +367,6 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
         try:
             p,pose=choose(mesh,layer_h,nozzle,bed,max_z,material,orientation,tick,
                           max_moves=MAX_MOVES,support_mode=support_mode,seam_surfaces=surfaces(row['source_mesh_seams'])+edge_patches)
-            if p['source_seams'].get('exact_internal_source_interfaces'):
-                # Analytic fixtures prove the operation, not the original
-                # part's solid. The real-source oracle is still unresolved;
-                # do not silently publish an experimental source admission.
-                raise CatalogError('Bricks: internes Quellinterface ohne unabhaengigen Volumennachweis - keine Druckausgabe')
         except CatalogError as error:
             # Diagnostic JSON only, never commands or live LCD error text.
             # Bind all source hashes while bounding the human-readable sample.
@@ -515,6 +510,16 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
                 instances=[dict(row=e['item']['row'],part=rows[e['item']['row']]['id'],color=color,copy=e['item']['copy'],name=e['name'],placement=e['pos'],
                     source_to_bed=source_to_bed(rows[e['item']['row']]['print_orientation']['matrix'],
                                               e['plan']['bounds'],e['pos'],BRIM_MM+nozzle*1.08)) for e in entries],layers=len(heights),filament_plan=dict(initial='RB_'+color,changes=changes,manual_prime_required=bool(changes),auto_unload=False,auto_purge=False)))
+        if any(row['source_seams'].get('exact_internal_source_interfaces') for row in rows):
+            # The new interface path remains fail-closed: audit ORIGINAL seam
+            # certificates and the ACTUAL staged bytes with an independent
+            # source-cell algorithm, before publication, not a plan counter.
+            from r2_bricks_source_check import verify_plate
+            for record,(tmp,path) in zip(manifest['plates'],pending):
+                proof=verify_plate(tmp,record,rows,raw_sources,tick)
+                if not isinstance(proof,dict) or proof.get('whole_centerlines_inside') is not True or proof.get('actual_gcode_read') is not True or proof.get('outside_segments')!=0 or not proof.get('checked_body_centerline_segments'):
+                    raise CatalogError('Bricks: internes Quellinterface ohne unabhaengigen Volumennachweis - keine Druckausgabe')
+                record['independent_original_source_check']=proof
         tick()
         # Serialize only publication, never source/network/slicing. All files
         # stay hidden until the complete version is committed in one rename.
