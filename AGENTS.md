@@ -1,3 +1,17 @@
+## 26.68 – konkrete Bricks-Implementierung, weiterhin null Set-Freigaben
+
+Exakte interne Quellkanten-Interfaces als separater, streng belegter 2D-Union-
+Rueckfallpfad; keine neue Schliesskante/Koordinate/Mesh-Aenderung. Stuetzhilfen:
+Loch-Schnittmengen anhand kompletter vorhandener Innenringe zerlegen, native
+Paar-/Ergebnis-/Gesamtbudgets unveraendert, Randkontakte erhalten. 35 neue
+Tests lokal und Shapely1.8 bestanden. Gesamtnachlauf/PDFs beim Eintrag noch in
+Arbeit; Endstand im Releasebericht. 66792 erreicht echte Planung/G-Code,
+ABER unabhaengiger Rohquell-Mittelpunktpruefer fehlgeschlagen: keine Ausgabe
+als gepruefte Druckvorlage! 53451/60474/61252 weiter blockiert. ALLE Original-
+Botanicals und uebrige offenen Aufgaben bleiben Auftrag, 0 fertige Sets.
+Details: docs-notes/BRICKS-QUELLSCHNITTE-26.68.md. .67-main-Neubau bytegleich
+bestaetigt, Arbeitsstand erhalten, kein Reset. Keine Hardwarefreigabe.
+
 ## 26.67: Smooth als echter SD-Druck
 
 Lokaler Abschluss: 42 Gates schließlich grün / 477 unittest, Makro 2078/2078,

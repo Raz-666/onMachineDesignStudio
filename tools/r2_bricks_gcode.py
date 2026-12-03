@@ -96,7 +96,17 @@ def section(mesh,z,tick=lambda:None,join=JOIN_MM,seams=None,phase='section'):
     if not edges:return Polygon()
     if seams is not None:
         from r2_bricks_seams import stitch
-        corrected=stitch(points,directed,seams)
+        try:corrected=stitch(points,directed,seams)
+        except CatalogError as error:
+            # A free seam still fails. Only an already source-covered exact
+            # internal primitive interface may instead resolve as a 2-D union.
+            if 'budget' in str(error).lower():raise
+            from r2_bricks_interfaces import resolve
+            resolved_interface=resolve(points,directed,seams,join)
+            if resolved_interface is None:raise
+            result,interfaces=resolved_interface
+            seams.add_interfaces(z,phase,interfaces)
+            return result
         if corrected:
             from r2_bricks_sections import oriented_union
             corrected_points,corrected_edges,corrections=corrected
