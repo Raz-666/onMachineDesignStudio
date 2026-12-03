@@ -1,0 +1,17 @@
+test_one_long_several_short_actual_rims (__main__.EdgePortions.test_one_long_several_short_actual_rims) ... ok
+test_outside_bound_ambiguous_and_closed_neighbours (__main__.EdgePortions.test_outside_bound_ambiguous_and_closed_neighbours) ... ok
+test_real_missing_cap_stays_missing (__main__.EdgePortions.test_real_missing_cap_stays_missing) ... ok
+test_whole_pair_receipt_and_no_source_mutation (__main__.EdgePortions.test_whole_pair_receipt_and_no_source_mutation) ... ok
+test_work_receipt_budget_and_cancel (__main__.EdgePortions.test_work_receipt_budget_and_cancel) ... ok
+test_actual_build_contains_every_source_correction_receipt_no_autostart (__main__.Integration.test_actual_build_contains_every_source_correction_receipt_no_autostart) ... ok
+test_exact_swept_edge_wedge_not_endpoint_disks_or_general_dilation (__main__.Integration.test_exact_swept_edge_wedge_not_endpoint_disks_or_general_dilation) ... ok
+test_geos_failure_is_local_candidate_failure_not_job_traceback (__main__.Integration.test_geos_failure_is_local_candidate_failure_not_job_traceback) ... ok
+test_ambiguous_nonplanar_and_large_gap_do_not_guess (__main__.VertexEdge.test_ambiguous_nonplanar_and_large_gap_do_not_guess) ... ok
+test_cumulative_original_bound_budget_and_cancel (__main__.VertexEdge.test_cumulative_original_bound_budget_and_cancel) ... ok
+test_no_general_surface_simplification_or_closed_vertex_weld (__main__.VertexEdge.test_no_general_surface_simplification_or_closed_vertex_weld) ... ok
+test_only_unique_coplanar_open_rim_corner_moves (__main__.VertexEdge.test_only_unique_coplanar_open_rim_corner_moves) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.185s
+
+OK

@@ -123,6 +123,13 @@ def main(toc_seiten=None):
     kb.add_toc(toc_seiten or TOC_STD)
 
     # ---------------------------------------------------------------- Kapitel 1
+    kb.story += H1('26.66: Smooth-Linien ohne fehlenden Rueckzugsausgleich')
+    kb.story += P('Der direkte PA-Smooth-Test gleicht den 2mm-Rueckzug der Vorlinie nach der Leerfahrt und '
+                  'vor der naechsten Messlinie aus. Die erste Linie ist bereits geprimt; kein doppelter '
+                  'Ausgleich. Im alten 19-Linien-Default fehlten 18 solche Ausgleiche. Messgeometrie, '
+                  'PA-/Smooth-Werte, Testfeeds und letzter Rueckzug bleiben unveraendert. '
+                  'Weiter offen: allgemeiner SD-/Brim-/Live-Regler-Umbau aller Kalibriermuster. '
+                  'Offline-Makrorender und Extrusionsbilanz sind keine reale Druckabnahme.')
     kb.story += H1('26.45: Achsen-Diagnose ohne Auto-Korrektur')
     kb.story += P('Maintenance > Achsen-Diagnose: Soll und Ist erfassen ohne Bewegung oder automatisches Speichern. CALIBRATE_STEPS zeigt Abweichung und konfigurierte rotation_distance, keinen Korrekturvorschlag. Kein M92; XYZ nicht per Messdruck trimmen. Riemen/Pulley oder Spindel-Hardware pruefen. FLOW-SD bleibt unveraendert, weitere Muster weiterhin offen.')
     kb.story += H1('26.44: FLOW-Startfenster reserviert')

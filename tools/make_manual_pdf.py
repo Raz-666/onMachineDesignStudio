@@ -2884,6 +2884,12 @@ chapter('C','Appendix C: First start &amp; updates',
 
 chapter('R','Current release: offline corrections',
   P('Version ' + _R2VER + ': source and tests reconciled; physical printer acceptance remains separate.'),
+  H2('26.66 Smooth calibration: balance each line retraction'),
+  P('The legacy direct Smooth macro now restores the preceding two millimetre retraction after travel '
+    'and before the next measuring stroke. The first stroke is already primed and receives no extra recovery. '
+    'Measuring geometry, PA/Smooth values, test feeds and the final retract remain unchanged. '
+    'This does not complete the general calibration Virtual-SD, brim or live-control migration, '
+    'and is not a hardware acceptance claim.'),
   H2('26.65 Exact disjoint-component support intersections'),
   P('Previously rejected large MultiPolygon intersections may now use a conservative spatial index over existing '
     'disjoint polygon components. Each candidate pair is intersected exactly, under unchanged native per-pair '

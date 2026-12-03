@@ -1,3 +1,12 @@
+## 26.66: PA-Smooth-Retraktion vor jeder Messlinie ausgleichen
+
+Der direkte Smooth-Test gleicht den 2-mm-Rueckzug der vorigen Linie jetzt
+nach der Leerfahrt und VOR der naechsten Messlinie aus. Die erste Linie ist
+bereits geprimt und bekommt keinen doppelten Ausgleich. Unveraendert bleiben
+Messgeometrie, PA-/Smooth-Werte, Testfeeds und der letzte Rueckzug.
+Das ist KEIN fertiggestellter allgemeiner SD-Kalibrierungsumbau und keine
+Hardwareabnahme. ALLE Botanicals und uebrige offene Aufgaben bleiben Auftrag.
+
 ## 26.65: Exakte komponentenweise Stuetzmasken-Schnitte
 
 Bisher am globalen Overlay-Budget abgelehnte MultiPolygon-Schnitte werden

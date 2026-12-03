@@ -1,0 +1,14 @@
+test_calibration_pdf_source_matches_macro_contracts (__main__.CalibrationGuardTests.test_calibration_pdf_source_matches_macro_contracts) ... ok
+test_extruder_cal_blocks_printing_cold_and_invalid_measured (__main__.CalibrationGuardTests.test_extruder_cal_blocks_printing_cold_and_invalid_measured) ... ok
+test_extruder_cal_mutation_allows_negative_distance (__main__.CalibrationGuardTests.test_extruder_cal_mutation_allows_negative_distance) ... ok
+test_layer_pause_clears_both_flags_when_coincident (__main__.CalibrationGuardTests.test_layer_pause_clears_both_flags_when_coincident) ... ok
+test_retract_tower_does_not_persist_invalid_inputs (__main__.CalibrationGuardTests.test_retract_tower_does_not_persist_invalid_inputs) ... ok
+test_g28_restores_entry_mode_not_stale_saved_mode (__main__.G28AndProbeGuardTests.test_g28_restores_entry_mode_not_stale_saved_mode) ... ok
+test_homing_guard_unlocks_without_removed_led_layer (__main__.G28AndProbeGuardTests.test_homing_guard_unlocks_without_removed_led_layer) ... ok
+test_old_g28_saved_mode_read_mutation_is_caught (__main__.G28AndProbeGuardTests.test_old_g28_saved_mode_read_mutation_is_caught) ... ok
+test_z_tilt_probes_without_led_traffic (__main__.G28AndProbeGuardTests.test_z_tilt_probes_without_led_traffic) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 1.122s
+
+OK
