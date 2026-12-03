@@ -1,0 +1,34 @@
+{
+  "actual_rejected_support_mask_replay": true,
+  "symmetric_difference_empty": false,
+  "symmetric_difference_area_mm2": 4.380176776841438e-16,
+  "symmetric_difference_length_mm": 1.3504506903961662,
+  "symmetric_difference_type": "MultiPolygon",
+  "equals": false,
+  "hausdorff_distance_mm": 2.5121479338940403e-15,
+  "input_wkb_unchanged": true,
+  "input_coordinate_counts": [
+    2801,
+    859
+  ],
+  "result_coordinate_count": 3787,
+  "receipt": {
+    "overlay_calls": 34,
+    "coordinate_pair_work": 5582743,
+    "stored_coordinates": 0,
+    "max_pair_coordinates": 2000000,
+    "max_overlay_work": 50000000,
+    "max_result_coordinates": 65536,
+    "max_stored_coordinates": 250000,
+    "partitioned_intersections": 1,
+    "component_index_queries": 9,
+    "component_candidate_pairs": 9,
+    "max_components": 4096,
+    "max_component_queries": 32768,
+    "max_component_pairs": 32768,
+    "geometry_simplified": false,
+    "fragments_deleted": false,
+    "factored_hole_intersections": 1
+  },
+  "physical_approval": false
+}

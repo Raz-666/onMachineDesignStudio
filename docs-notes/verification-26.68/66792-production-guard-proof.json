@@ -1,0 +1,207 @@
+{
+  "part": "66792",
+  "color": 19,
+  "quantity": 1,
+  "real_original_source_build": true,
+  "expected_status": "BLOCKED",
+  "actual_status": "BLOCKED",
+  "actual_gcode": false,
+  "partial_gcode_published": false,
+  "no_gcode_files_in_output": true,
+  "report": {
+    "schema": "r2-bricks-job-check/1",
+    "status": "BLOCKED",
+    "actual_gcode": false,
+    "complete": false,
+    "autostart": false,
+    "request_sha256": "43adc8cc2826bd58a7ecb81ca5eb8cdf60e6f278e2c1d6f8d8c7707b9d664268",
+    "requested_parts": [
+      {
+        "id": "66792",
+        "color": "19",
+        "quantity": 1,
+        "data": {
+          "part_num": "66792",
+          "color_id": 19,
+          "color_rgb": "E4CD9E",
+          "color_is_trans": false,
+          "contributions": {
+            "set:6614217-1": 1
+          }
+        }
+      }
+    ],
+    "settings": {
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "nozzle": 0.4,
+      "layer_h": 0.2,
+      "material": "PLA",
+      "max_z": 250.0,
+      "max_velocity": 120.0,
+      "max_accel": 1500.0,
+      "filament": 1.75,
+      "orientation": "AUTO",
+      "support_mode": "MODEL",
+      "color_mode": "MANUAL"
+    },
+    "checked_rows": 1,
+    "blocked_rows": 1,
+    "failures": [
+      {
+        "row": 0,
+        "part": "66792",
+        "color": "19",
+        "quantity": 1,
+        "category": "Quelle oder Druckbarkeit nicht freigegeben",
+        "error_type": "CatalogError",
+        "detail": "Bricks: internes Quellinterface ohne unabhaengigen Volumennachweis - keine Druckausgabe",
+        "source": {
+          "part_num": "66792",
+          "ldraw": "66792.dat",
+          "dependency_count": 32,
+          "dependencies_sha256": "26e3f3fbd5ea07e495e24f9951209b4789d6716dc3f85dde5c6e807517350281",
+          "dependencies": {
+            "p/1-16chrd.dat": {
+              "sha256": "e429dd760eb6f0cf460a74e6ebf52c023bedbdea82de7801efa1694b5a1a82e8",
+              "url": "https://library.ldraw.org/library/official/p/1-16chrd.dat"
+            },
+            "p/1-16cyli.dat": {
+              "sha256": "b60f031d9dfd0995c1741992a5695ee3789419886e8189dead961d05f75f7bfc",
+              "url": "https://library.ldraw.org/library/official/p/1-16cyli.dat"
+            },
+            "p/1-16edge.dat": {
+              "sha256": "42fc4d69af1281b71cb2eb9546e99e8bca2fc231d05a0379e71d4e1c9a60c95c",
+              "url": "https://library.ldraw.org/library/official/p/1-16edge.dat"
+            },
+            "p/1-4chrd.dat": {
+              "sha256": "ccba3a97b5cc358754e476b78b4ce61cce5f404cd15e37471b73df3e81784aec",
+              "url": "https://library.ldraw.org/library/official/p/1-4chrd.dat"
+            },
+            "p/1-4cyli.dat": {
+              "sha256": "5a7168952a5a3570327873b9a5802fa7b3be40967ab78c03b6a2bfd4419a1f10",
+              "url": "https://library.ldraw.org/library/official/p/1-4cyli.dat"
+            },
+            "p/1-4edge.dat": {
+              "sha256": "9ce2de7e67bbac575d52cfdc771b9d00856efc9b88002d97db8e665e50f4d467",
+              "url": "https://library.ldraw.org/library/official/p/1-4edge.dat"
+            },
+            "p/1-8chrd.dat": {
+              "sha256": "7694157b725563188a6efd69b3f558b00533b375b8a4e82f469497a03e471e74",
+              "url": "https://library.ldraw.org/library/official/p/1-8chrd.dat"
+            },
+            "p/1-8edge.dat": {
+              "sha256": "50436a0bce461198c342dccbccb658a1bffae13e44b7c48689b158c946c2c2ab",
+              "url": "https://library.ldraw.org/library/official/p/1-8edge.dat"
+            },
+            "p/3-4cyli.dat": {
+              "sha256": "4a54732476cf4eaad2c9f7b40a3cef24db025132004328e4e84c0666cd217533",
+              "url": "https://library.ldraw.org/library/official/p/3-4cyli.dat"
+            },
+            "p/3-4cylo.dat": {
+              "sha256": "b7ff6f92e06cea3815be42f757f17cd28350f2a4ff18dd1a11de0db3626ec44b",
+              "url": "https://library.ldraw.org/library/official/p/3-4cylo.dat"
+            },
+            "p/3-4edge.dat": {
+              "sha256": "d7f5aff979bc227b601abbb8e0226d6055d08eafb5faaf507b3055f712cd4c04",
+              "url": "https://library.ldraw.org/library/official/p/3-4edge.dat"
+            },
+            "p/3-4ring3.dat": {
+              "sha256": "540acda3cc2567820cbba2ea67320bab8c80a99cc94d974cf70b58c1c32573cd",
+              "url": "https://library.ldraw.org/library/official/p/3-4ring3.dat"
+            },
+            "p/3-4stud4.dat": {
+              "sha256": "07a1e91dc4b6624fa88f269a74c42e4265784702bf4871412439ea98fc2adb48",
+              "url": "https://library.ldraw.org/library/official/p/3-4stud4.dat"
+            },
+            "p/4-4cyli.dat": {
+              "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+              "url": "https://library.ldraw.org/library/official/p/4-4cyli.dat"
+            },
+            "p/4-4disc.dat": {
+              "sha256": "a00b5547776f61a7389d303616987c76b3c4de86ad8ec32f22857e1bd5e5e40f",
+              "url": "https://library.ldraw.org/library/official/p/4-4disc.dat"
+            },
+            "p/4-4edge.dat": {
+              "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+              "url": "https://library.ldraw.org/library/official/p/4-4edge.dat"
+            },
+            "p/4-4ring3.dat": {
+              "sha256": "1f2835ac308154edc2d6f479d8e742a55be981f6167b20bfa100c195bc0731dd",
+              "url": "https://library.ldraw.org/library/official/p/4-4ring3.dat"
+            },
+            "p/box2-7.dat": {
+              "sha256": "e0474c5ad7fb9ff77b67883a5b1e327d028e3eb4e59921a626b4215632dd9f00",
+              "url": "https://library.ldraw.org/library/official/p/box2-7.dat"
+            },
+            "p/empty.dat": {
+              "sha256": "192c9b9ee2e425cfbc9e9b12ff61ee0f05ae1cb0c12dc37d5590adb6abb65128",
+              "url": "https://library.ldraw.org/library/official/p/empty.dat"
+            },
+            "p/rect.dat": {
+              "sha256": "ffeb2dd3d9b83c38841f18f1f74800fbba9e90c5fb6badfff2a795f08a96cb71",
+              "url": "https://library.ldraw.org/library/official/p/rect.dat"
+            },
+            "p/rect2p.dat": {
+              "sha256": "faac2b36241a9de0c0108471e59c45734df6c79813332d9cacf97f6391886acc",
+              "url": "https://library.ldraw.org/library/official/p/rect2p.dat"
+            },
+            "p/rect3.dat": {
+              "sha256": "07ac46908b6668d993b6de0fb001a34cd996542106b80ebc7de63317d8dde865",
+              "url": "https://library.ldraw.org/library/official/p/rect3.dat"
+            },
+            "p/recte3.dat": {
+              "sha256": "e7f5ccbb040191aaa4cd469a25b086299cba4a3eaa8d3b0fbf71240e3de0359a",
+              "url": "https://library.ldraw.org/library/official/p/recte3.dat"
+            },
+            "p/stud.dat": {
+              "sha256": "db037d518d7c08bcdc1f0e7497f4f98e97d99850531dd62d602965520f3bf8f4",
+              "url": "https://library.ldraw.org/library/official/p/stud.dat"
+            },
+            "p/stud4.dat": {
+              "sha256": "871cdcab26e7f5113488a24c453d6fabda75b275b06de592e0bfaad4292c12a3",
+              "url": "https://library.ldraw.org/library/official/p/stud4.dat"
+            },
+            "p/stug-1x4.dat": {
+              "sha256": "e88852b15ca37121e12f7052a234e4a90dc99a8c6d22d45e041f47103c2fb71c",
+              "url": "https://library.ldraw.org/library/official/p/stug-1x4.dat"
+            },
+            "p/stug-2x1.dat": {
+              "sha256": "03d08cea230e892e1b6cbfe523c19b568a834c5888aac5c789d1fb8d6ee93d96",
+              "url": "https://library.ldraw.org/library/official/p/stug-2x1.dat"
+            },
+            "p/stug4-1x3.dat": {
+              "sha256": "29afffc8e5e9f4cd96a8e4d3031b9bea98416c344214e2969b22a0edc01f7980",
+              "url": "https://library.ldraw.org/library/official/p/stug4-1x3.dat"
+            },
+            "parts/66792.dat": {
+              "sha256": "2bfda120073194de070598a835df7f7be3e75722bde40c9449cbcdcdf33cf141",
+              "url": "https://library.ldraw.org/library/official/parts/66792.dat"
+            },
+            "parts/68869.dat": {
+              "sha256": "fa8b244f01ff2468b57ad830bb983df7516844b3f1912cfdc7f7745ebbd0dc01",
+              "url": "https://library.ldraw.org/library/official/parts/68869.dat"
+            },
+            "parts/s/79387s01.dat": {
+              "sha256": "fe440206e8adaff21946d64c19ef5cd967af16b085569e53e3c9f3e0fe59a854",
+              "url": "https://library.ldraw.org/library/official/parts/s/79387s01.dat"
+            },
+            "parts/s/79387s02.dat": {
+              "sha256": "b72e652d104ac66d7d4cf25a1acc491a5110580876a003645f74179006bfda0e",
+              "url": "https://library.ldraw.org/library/official/parts/s/79387s02.dat"
+            }
+          },
+          "dependencies_truncated": false
+        },
+        "pose_attempts": [],
+        "geometry_evidence": null
+      }
+    ],
+    "partial_gcode_published": false,
+    "physical_print_verified": false
+  }
+}

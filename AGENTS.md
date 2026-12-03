@@ -4,8 +4,9 @@ Exakte interne Quellkanten-Interfaces als separater, streng belegter 2D-Union-
 Rueckfallpfad; keine neue Schliesskante/Koordinate/Mesh-Aenderung. Stuetzhilfen:
 Loch-Schnittmengen anhand kompletter vorhandener Innenringe zerlegen, native
 Paar-/Ergebnis-/Gesamtbudgets unveraendert, Randkontakte erhalten. 36 neue
-Tests lokal und Shapely1.8 bestanden. Gesamtnachlauf/PDFs beim Eintrag noch in
-Arbeit; Endstand im Releasebericht. 66792 erreicht echte Planung/G-Code,
+Tests lokal und Shapely1.8 bestanden. 44 Gates / 513 unittest schliesslich
+gruen, Makro 2078/2078, Golden23/Gen481/Audit82, 28 PDFs .68. 23 betroffene
+Suiten nach der Ausgabesperre nochmals bestanden; Details im Releasebericht. 66792 erreicht echte Planung/G-Code,
 ABER unabhaengiger Rohquell-Mittelpunktpruefer fehlgeschlagen: keine Ausgabe
 als gepruefte Druckvorlage! Neue Interface-Kandidaten bleiben deshalb
 auch im Produktionsbuilder ausdruecklich ohne Teil-G-Code gesperrt. 53451/60474/61252 weiter blockiert. ALLE Original-

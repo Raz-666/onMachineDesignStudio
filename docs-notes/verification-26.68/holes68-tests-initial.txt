@@ -1,0 +1,64 @@
+.FEE....../home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/shapely/decorators.py:184: DeprecationWarning: The 'resolution' argument is deprecated. Use 'quad_segs' instead
+  result = func(*args, **kwargs)
+.....
+======================================================================
+ERROR: test_exact_direct_intersection_and_input_bytes_unchanged (__main__.HoleOverlays.test_exact_direct_intersection_and_input_bytes_unchanged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release68_bricks_hole_overlays.py", line 21, in test_exact_direct_intersection_and_input_bytes_unchanged
+    result,guard=self.factored(a,b)
+                 ^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release68_bricks_hole_overlays.py", line 16, in factored
+    with patch.object(budget,'MAX_PAIR_COORDINATES',150):result=guard.apply('intersection',a,b)
+                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/r2_bricks_overlay_budget.py", line 41, in apply
+    return self._native(method,left,right)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/r2_bricks_overlay_budget.py", line 48, in _native
+    factored=self._factor_holes(left,right)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/r2_bricks_overlay_budget.py", line 82, in _factor_holes
+    result=self._native('difference',result,Polygon(hole))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/r2_bricks_overlay_budget.py", line 50, in _native
+    raise CatalogError('Bricks: Stuetzmasken-Overlay-Arbeitsbudget ueberschritten')
+r2_catalog.CatalogError: Bricks: Stuetzmasken-Overlay-Arbeitsbudget ueberschritten
+
+======================================================================
+ERROR: test_existing_component_partition_can_factor_a_heavy_member (__main__.HoleOverlays.test_existing_component_partition_can_factor_a_heavy_member)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release68_bricks_hole_overlays.py", line 42, in test_existing_component_partition_can_factor_a_heavy_member
+    result,guard=self.factored(a,perforated())
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release68_bricks_hole_overlays.py", line 16, in factored
+    with patch.object(budget,'MAX_PAIR_COORDINATES',150):result=guard.apply('intersection',a,b)
+                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/r2_bricks_overlay_budget.py", line 40, in apply
+    return self._partition(left,right,a+b)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/r2_bricks_overlay_budget.py", line 127, in _partition
+    result=self._native('intersection',shape,bb[index])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/r2_bricks_overlay_budget.py", line 48, in _native
+    factored=self._factor_holes(left,right)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/r2_bricks_overlay_budget.py", line 82, in _factor_holes
+    result=self._native('difference',result,Polygon(hole))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/r2_bricks_overlay_budget.py", line 50, in _native
+    raise CatalogError('Bricks: Stuetzmasken-Overlay-Arbeitsbudget ueberschritten')
+r2_catalog.CatalogError: Bricks: Stuetzmasken-Overlay-Arbeitsbudget ueberschritten
+
+======================================================================
+FAIL: test_empty_result_and_hole_boundary_contacts (__main__.HoleOverlays.test_empty_result_and_hole_boundary_contacts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release68_bricks_hole_overlays.py", line 50, in test_empty_result_and_hole_boundary_contacts
+    self.assertTrue(result.equals(a.intersection(b)))
+AssertionError: False is not true
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.078s
+
+FAILED (failures=1, errors=2)
