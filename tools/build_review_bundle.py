@@ -42,12 +42,13 @@ def source_paths(root):
     for path in sorted(candidates):
         if path.startswith('releases/') or path.startswith('.git/'):
             continue
-        # Release-ZIPs are build artifacts, not review source: a large ZIP at
-        # the repo root would blow the archive size limit. Exclude the same
-        # pattern build_release_zip.py produces.
+        # Root delivery archives are build artifacts, not review source.
+        # This includes the separate original-inventory print jobs as well as
+        # UPDATEs and historical Bricks checkpoints. Keep their checksum
+        # sidecars and actual sources, not nested copies of binary deliveries.
+        # Nested source/test fixtures are unaffected; the size cap stays fixed.
         if (PurePosixPath(path).parent.as_posix() == '.'
-                and PurePosixPath(path).name.startswith('klipper-e3-r2d2-UPDATE-')
-                and PurePosixPath(path).name.endswith('.zip')):
+                and PurePosixPath(path).suffix.lower() == '.zip'):
             continue
         p = PurePosixPath(path)
         if p.is_absolute() or '..' in p.parts or '\\' in path:
