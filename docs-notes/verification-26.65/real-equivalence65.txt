@@ -1,0 +1,4 @@
+3031 corner 6428 584 0
+strips 0
+3031 PASS ORIGINAL
+PASS all 5 actual component-fallback mask comparisons
