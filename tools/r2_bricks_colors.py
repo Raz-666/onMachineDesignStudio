@@ -109,7 +109,7 @@ def separate(http,row,mesh,plan,tick=lambda:None,filament=1.75):
         touched.update(c[2] for c in nearest)
         return nearest[0][1]
     for layer in plan['layers']:
-        tick();z=plan['bounds'][0][2]+layer['z']-h/2
+        tick();z=layer.get('sample_z_mm',plan['bounds'][0][2]+layer['z']-h/2)
         for kind in ('walls','fill'):
             result=[]
             for path in layer[kind]:

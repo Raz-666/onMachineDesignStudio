@@ -1,0 +1,24 @@
+{
+  "starting_head": "9cc3896d505f9e2b77036fb764d170e3bb0933c0",
+  "restored_head": "41eb10d09bc6b7f2a1a6f3bf26135eb6474a743b",
+  "stash": "8129859c963ea9a67832d251456fd24e6ba3af68",
+  "tracked_patch_already_saved": "docs-notes/recovery-26.54/workspace-before-sync.patch.gz",
+  "tracked_patch_uncompressed_sha256": "3d879a28e81648d1322fa6544a5baaf4b445e6551f8893234ff6bb4e1ab7869d",
+  "untracked_preserved": [
+    {
+      "original": "AUFGABEN_ABGLEICH_BERICHT.md",
+      "preserved": "docs-notes/recovery-26.54/unique-untracked/AUFGABEN_ABGLEICH_BERICHT.md.gz",
+      "sha256": "4ef0b3bc17486f33b194f007a633d1e427a18f11fb92cf272ff23ae73284798f"
+    },
+    {
+      "original": "tools/test_release_regressions.py",
+      "preserved": "docs-notes/recovery-26.54/unique-untracked/tools/test_release_regressions.py.txt",
+      "sha256": "b20bf3e1bf5131458dd2413ce8f37ece5ae80f00c721858416b126b7f3c9f598"
+    }
+  ],
+  "unchanged_untracked_already_in_head": [
+    "docs-notes/RELEASE-26.30-VERIFICATION.md",
+    "klipper-e3-r2d2-UPDATE-R2-2026-11-26.29.zip",
+    "klipper-e3-r2d2-UPDATE-R2-2026-11-26.30.zip"
+  ]
+}

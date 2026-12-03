@@ -237,12 +237,16 @@ def _plan(mesh,layer_h,nozzle,tick,permit_support=False,seam_surfaces=()):
     from r2_bricks_seams import SeamLog
     seams=SeamLog(tick)
     validate_caps(mesh,tick,seams,seam_surfaces)
+    from r2_bricks_sampling import sample_plane
+    sample_events=sorted({p[2] for p in points});sample_adjustments=[]
     width=nozzle*1.08;layers=[];previous=Polygon();moves=0
     for n in range(count):
-        tick();shape=section(mesh,lo[2]+(n+.5)*h,tick,seams=seams,phase='layer')
+        tick();nominal=lo[2]+(n+.5)*h;sample_z=sample_plane(nominal,sample_events)
+        if sample_z!=nominal:sample_adjustments.append(dict(source_layer=n+1,nominal_z_mm=nominal,sample_z_mm=sample_z))
+        shape=section(mesh,sample_z,tick,seams=seams,phase='layer')
         if shape.is_empty:
             if not permit_support:raise CatalogError('Bricks: leere/abgehobene Quellschicht')
-            layers.append(dict(z=(n+1)*h,walls=[],fill=[],bridge_mm=0.,holes=[],_shape=shape,_needs_support=False))
+            layers.append(dict(z=(n+1)*h,sample_z_mm=sample_z,walls=[],fill=[],bridge_mm=0.,holes=[],_shape=shape,_needs_support=False))
             previous=shape
             continue
         # No buffer(0), hole filling, voxel replacement or model scaling.
@@ -269,11 +273,11 @@ def _plan(mesh,layer_h,nozzle,tick,permit_support=False,seam_surfaces=()):
         # Coverage sanity: no entire component/hole may disappear in offsets.
         if sum(len(p.interiors) for p in polygons(center))<sum(len(p.interiors) for p in polygons(shape)):
             raise CatalogError('Bricks: Loch/Detail geht beim Bahnversatz verloren')
-        layers.append(dict(z=(n+1)*h,walls=walls,fill=fill,bridge_mm=bridge,
+        layers.append(dict(z=(n+1)*h,sample_z_mm=sample_z,walls=walls,fill=fill,bridge_mm=bridge,
                            holes=[list(r.coords) for p in polygons(shape) for r in p.interiors]))
         if permit_support:layers[-1].update(_shape=shape,_needs_support=needs_support)
         previous=shape
-    return dict(layers=layers,bounds=[lo,hi],height=height,layer_h=h,width=width,moves=moves,source_seams=seams.receipt())
+    return dict(layers=layers,bounds=[lo,hi],height=height,layer_h=h,width=width,moves=moves,source_seams=dict(**seams.receipt(),layer_sample_rule='half_open_upper_at_arithmetic_source_event',layer_sample_adjustments=sample_adjustments))
 
 
 def footprint_size(bb,nozzle):
@@ -410,6 +414,8 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
                 a('; Requested source color ID: '+color+' - load before starting this plate')
                 if any(e['plan'].get('support',{}).get('used') for e in entries):
                     a('; Experimental PLA supports: detach after cooling; removal/fit not physically verified')
+                if any(e['plan'].get('support',{}).get('downward_removal') for e in entries):
+                    a('; Stuetz-Abzugsnachweis DOWN setzt geloesten Bettkontakt und getrennten Brim voraus; keine physische Freigabe')
                 a(pp.TAG)
                 actual_h=entries[0]['plan']['layer_h']
                 type_suffix=',SUPPORT' if any(e['plan'].get('support',{}).get('used') for e in entries) else ''

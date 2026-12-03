@@ -2,7 +2,8 @@
 
 No new source material is invented. Existing source beads, not ideal source
 masks, must support each on-model start across exactly one empty layer.
-Trapped 2-D cavities are rejected. Lateral accessibility is a geometric check,
+Trapped cavities need either lateral access or a proved whole-support downward
+extraction corridor after bed release. Accessibility is a geometric check,
 not a physical removal/strength certification or a general tree generator.
 """
 from r2_catalog import CatalogError
@@ -35,7 +36,9 @@ def _attach(plan,tick,expanded):
     clear=[]
     for j in range(len(layers)):
         tick()
-        obstacle=union(shapes[max(0,j-1):min(len(shapes),j+2)]).buffer(gap,join_style=2)
+        # Buffer each layer separately, exactly like the subsequent bead
+        # clearance check: miter-buffer(union) is not monotonically equivalent.
+        obstacle=union([shape.buffer(gap,join_style=2) for shape in shapes[max(0,j-1):min(len(shapes),j+2)]])
         clear.append(footprint.difference(obstacle))
     for n,layer in enumerate(layers):
         tick()
@@ -61,7 +64,7 @@ def _attach(plan,tick,expanded):
     model_ink=[]
     for layer in layers:
         tick();model_ink.append(deposited(layer['walls']+layer['fill'],width))
-    coverage=[];extra=0;model_bases=[];pruned=[]
+    coverage=[];extra=0;model_bases=[];pruned=[];axial_needed=False
     for n,(mask,layer) in enumerate(zip(masks,layers)):
         tick();previous=coverage[n-1] if n else Polygon()
         base=model_ink[n-2] if n>=2 else Polygon()
@@ -75,13 +78,13 @@ def _attach(plan,tick,expanded):
                 else:keep.append(piece)
             mask=union(keep)
         if not mask.is_empty:
-            # An isolated cavity cannot acquire a fictional removal route.
-            # Obstacles are widened by the nozzle width/XY gap; every mask
-            # component needs connection to exterior air at its own height.
+            # Prefer lateral access. If any mask is enclosed here, the WHOLE
+            # actually printed support needs a downward sweep proof below.
+            # No mask fragment is silently dropped to manufacture access.
             free=exterior.difference(shapes[n].buffer(gap,join_style=2))
             reachable=union([piece for piece in polygons(free) if piece.boundary.intersects(exterior.boundary)])
             if mask.difference(reachable.buffer(JOIN_MM)).area>1e-6:
-                raise CatalogError('Bricks: eingeschlossene Modellstuetze ohne seitlichen Zugang')
+                axial_needed=True
             walls,fill=paths_for(mask,width,bool(n%2));ink=deposited(walls+fill,width)
             if ink.difference(mask.buffer(JOIN_MM*2)).area>1e-5:
                 raise CatalogError('Bricks: Modellstuetzbahn verlaesst freigegebene Flaeche')
@@ -101,6 +104,10 @@ def _attach(plan,tick,expanded):
         layer['support_walls']=walls;layer['support_fill']=fill;layer['support_on_model']=on_model
         coverage.append(ink);extra+=sum(len(p)-1 for p in walls+fill)
         if extra+plan['moves']>MAX_MOVES:raise CatalogError('Bricks: Modellstuetz-/Bahnbudget ueberschritten')
+    removal=None
+    if axial_needed:
+        from r2_bricks_removal import downward
+        removal=downward(model_ink,coverage,tick,source_masks=shapes)
     for n,layer in enumerate(layers):
         tick();previous=shapes[n-1] if n else Polygon();head=coverage[n-2] if n>=2 else Polygon()
         layer['bridge_mm']=supported(layer['walls']+layer['fill'],previous.union(head),h,first=n==0)
@@ -117,5 +124,5 @@ def _attach(plan,tick,expanded):
     plan['support']=dict(mode='MODEL',used=True,xy_gap_mm=gap,z_gap_mm=h,requests=requests,moves=extra,
                          dense=True,model_base_layers=model_bases,side_access_checked=True,
                          physical_removal_verified=False,bounds_within_source_xy=not expanded,allowed_xy_margin_mm=margin,
-                         pruned_unprintable_components=pruned)
+                         pruned_unprintable_components=pruned,downward_removal=removal)
     return plan

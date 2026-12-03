@@ -1,3 +1,14 @@
+## Bricks-Arbeitsstand 26.58 – 74 weitere Originalexemplare rückgeprüft
+
+MODEL-Stützen zusätzlich mit nachgewiesenem Gesamt-Abzugsweg nach unten nach
+Bett-/Brimfreigabe; Druckabstände unverändert. Abstandsflächenkonstruktion und
+arithmetische Schnitt-Ereignisse korrigiert, Farbprüfung auf gleicher Ebene.
+59443 × 69 und 87580 × 5 in den vier Original-Inventarpositionen tatsächlich
+als G-Code erzeugt und gegen rohe Originaldreiecke rückgeprüft. **Gesamtauftrag
+weiter offen:** Narzissen/Tulpen/Rosen noch 8/12/13 Positionen gesperrt, kein
+vollständiger Satz fertig. Kein installierbares Update, Version bleibt 26.54.
+Details: `docs-notes/BRICKS-ARBEITSSTAND-26.58.md`.
+
 ## Bricks-Arbeitsstand 26.57 – Originalanschlüsse statt pauschaler Sperre
 
 Eindeutige lange/kurze Quellkantenabschnitte und enge koplanare Eckanschlüsse

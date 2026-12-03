@@ -1,0 +1,67 @@
+[
+  {
+    "tool": "test_release40_catalogues.py",
+    "exit": 0,
+    "seconds": 0.681
+  },
+  {
+    "tool": "test_release47_bricks.py",
+    "exit": 0,
+    "seconds": 0.253
+  },
+  {
+    "tool": "test_release48_textures.py",
+    "exit": 0,
+    "seconds": 0.29
+  },
+  {
+    "tool": "test_release49_bricks_gcode.py",
+    "exit": 0,
+    "seconds": 1.466
+  },
+  {
+    "tool": "test_release50_bricks_orientation.py",
+    "exit": 0,
+    "seconds": 4.956
+  },
+  {
+    "tool": "test_release51_bricks_support.py",
+    "exit": 0,
+    "seconds": 1.356
+  },
+  {
+    "tool": "test_release52_bricks_whole_job.py",
+    "exit": 0,
+    "seconds": 3.8
+  },
+  {
+    "tool": "test_release53_bricks_printing.py",
+    "exit": 0,
+    "seconds": 2.138
+  },
+  {
+    "tool": "test_release54_bricks_boundaries.py",
+    "exit": 0,
+    "seconds": 0.673
+  },
+  {
+    "tool": "test_release55_bricks_foundation.py",
+    "exit": 0,
+    "seconds": 0.968
+  },
+  {
+    "tool": "test_release56_bricks_seams.py",
+    "exit": 0,
+    "seconds": 0.428
+  },
+  {
+    "tool": "test_release57_bricks_junctions.py",
+    "exit": 0,
+    "seconds": 0.318
+  },
+  {
+    "tool": "test_release58_bricks_removal.py",
+    "exit": 0,
+    "seconds": 1.223
+  }
+]

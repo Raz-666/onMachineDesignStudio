@@ -1,0 +1,122 @@
+{
+  "40460-1-proof.json": {
+    "bytes": 142416,
+    "sha256": "782e8fb1d5192cd43779e3dacb6a5fcf76920f17e3c0222438e8bfd407a0395a"
+  },
+  "40461-1-proof.json": {
+    "bytes": 122540,
+    "sha256": "300dc7a869b528e6865ef6017dc6677b2f1b0268b2a44ae8462a500896c50541"
+  },
+  "40646-1-proof.json": {
+    "bytes": 93341,
+    "sha256": "da9e4dcbe75764e1606c297c5c845dc03f209c97465300d8feb4188b254e1e11"
+  },
+  "README.md": {
+    "bytes": 2757,
+    "sha256": "5d27b1de4b9c6e9d15181a090e14facc4afb598cb2fcc6aeb8b3adedb1f3302b"
+  },
+  "complete-set-replay.py.txt": {
+    "bytes": 1549,
+    "sha256": "76220e5cb8d9b74cba3beef4ef1ac9bcee47c5d28dea541c5627eeda8391607c"
+  },
+  "complete-set-run.txt": {
+    "bytes": 421,
+    "sha256": "5f5ed2e12d85530fb28421334564ee7511cc315c68b78d86c98875751de6a344"
+  },
+  "environment.json": {
+    "bytes": 255,
+    "sha256": "9b5eef3f3270ec7b9bfaef77c0232f80d5697b344d1776004055707b46cbf4be"
+  },
+  "original-other-selected-proof.json": {
+    "bytes": 197619,
+    "sha256": "be8f6738d14ab01cdfab075bdff86a215789a5314729168ab5924d195718edde"
+  },
+  "original-other-selected-proof.py.txt": {
+    "bytes": 3674,
+    "sha256": "a7f34a99f458f6fdfaee5d54e7b72a73e6c08bdfa849a6e3846237e4a1bf66c0"
+  },
+  "original-other-selected-run.txt": {
+    "bytes": 146,
+    "sha256": "23294042d0f00ed1a84754352b502e72fa0d4fb2223898af2ccd85f6760539a3"
+  },
+  "original-shaft-proof.json": {
+    "bytes": 196588,
+    "sha256": "4c344d96da6a93d4a1d67722d77034e765801eca35c1ad8299818773a2bbe4cc"
+  },
+  "original-shaft-proof.py.txt": {
+    "bytes": 3522,
+    "sha256": "1e4d40ee563950e5cf0eb64b11c9d4a327441c98e63c9d78591111730674c65f"
+  },
+  "original-shaft-run.txt": {
+    "bytes": 148,
+    "sha256": "d87852db128c6d3d0e0b620c45412575c96c43b1bac03b527acbfacadfa34ff9"
+  },
+  "set-summary.json": {
+    "bytes": 1015,
+    "sha256": "b010c99abf17e8024ee46dde6f4a4458b7856b2840dd2278f9bc969d5f3e7293"
+  },
+  "shapely18-test53.txt": {
+    "bytes": 4079,
+    "sha256": "be5c46f765b1fc6bd4f61f09a99c80cc3631da7196ea5321a735ebc836e81956"
+  },
+  "shapely18-test58.txt": {
+    "bytes": 2082,
+    "sha256": "ac5fe4b3bc8ca0f478818fdd7aa61c480af0809e1d21de3a7edd1c1003ab5947"
+  },
+  "test-results.json": {
+    "bytes": 1202,
+    "sha256": "68ac11a887801197e3c68134a19f6db0180483480ccf8556c4e9d4d4c8958acc"
+  },
+  "test_release40_catalogues.py.txt": {
+    "bytes": 4788,
+    "sha256": "745f84bc46cb895a11530b06bdd640332709e2a300b5affadf54f6ac914657ed"
+  },
+  "test_release47_bricks.py.txt": {
+    "bytes": 2295,
+    "sha256": "e39ced6b877a9810426204c7adf6e908f064e05819cd2c40916356c3b96f4b56"
+  },
+  "test_release48_textures.py.txt": {
+    "bytes": 2706,
+    "sha256": "76e1516efe6ad48829bd63c6cae7f317c71f69e75d66bf56f07645f0bf18acba"
+  },
+  "test_release49_bricks_gcode.py.txt": {
+    "bytes": 3254,
+    "sha256": "251f303cf4aeab55765006782c7ff6102b1f9ec421b9045d2176878e871f60bc"
+  },
+  "test_release50_bricks_orientation.py.txt": {
+    "bytes": 2332,
+    "sha256": "9ac6eb0dfd0f316516d95ebaf35dedac91ae9c0a3022462d3309d0ba0e33fe67"
+  },
+  "test_release51_bricks_support.py.txt": {
+    "bytes": 1912,
+    "sha256": "1303807e0a253ee97570b004a7062f49f1787f09e259936d5db68eeeae18940e"
+  },
+  "test_release52_bricks_whole_job.py.txt": {
+    "bytes": 3513,
+    "sha256": "f594f8fc7f96c4a6f73c590d4cbc0d6654087680d1443dbf74ce22ed4f02339d"
+  },
+  "test_release53_bricks_printing.py.txt": {
+    "bytes": 4079,
+    "sha256": "98ac2447f45412a42ef848ce385e2c69d01a28891331be69642d0c05653434c4"
+  },
+  "test_release54_bricks_boundaries.py.txt": {
+    "bytes": 3360,
+    "sha256": "de80ce156a10288a1aa3b5647b46b64a4fc9156f3377675f885116595990c065"
+  },
+  "test_release55_bricks_foundation.py.txt": {
+    "bytes": 1913,
+    "sha256": "f58cdb3259ece78d0936e3e22fa8891f2787cfb48fc944b42776e2dd4ebee296"
+  },
+  "test_release56_bricks_seams.py.txt": {
+    "bytes": 2082,
+    "sha256": "74777118dd18cff84511793a79c131d24953e38712c13b12d97ba045c8fdcbc1"
+  },
+  "test_release57_bricks_junctions.py.txt": {
+    "bytes": 1704,
+    "sha256": "dff91d469571e524bc704ba6c19b37588e97ef4d6329b546ef754add17469f44"
+  },
+  "test_release58_bricks_removal.py.txt": {
+    "bytes": 2295,
+    "sha256": "f621c4e46d25814a42d0d6edc15a011330d5bc34896413ce6daedabea8ad7cc2"
+  }
+}

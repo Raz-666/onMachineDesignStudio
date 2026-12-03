@@ -101,7 +101,7 @@ def covered_horizontal_faces(faces,touched,assets,fixed,base,plan,tick):
         masks=[]
         for n,layer in enumerate(plan['layers']):
             if n%128==0:tick()
-            z=plan['bounds'][0][2]+layer['z']-h/2
+            z=layer.get('sample_z_mm',plan['bounds'][0][2]+layer['z']-h/2)
             if abs(z-a[2])>h/2+1e-7:continue
             token=(n,key)
             if token not in cache:

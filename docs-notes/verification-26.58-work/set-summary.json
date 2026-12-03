@@ -1,0 +1,57 @@
+[
+  {
+    "set": "40460-1",
+    "positions": 21,
+    "instances": 120,
+    "status": "BLOCKED",
+    "blocked_before": 14,
+    "blocked_now": 13,
+    "newly_admitted": [
+      [
+        "87580",
+        "0"
+      ]
+    ],
+    "newly_admitted_instances": 2,
+    "newly_blocked": [],
+    "partial_gcode_published": false
+  },
+  {
+    "set": "40461-1",
+    "positions": 19,
+    "instances": 111,
+    "status": "BLOCKED",
+    "blocked_before": 14,
+    "blocked_now": 12,
+    "newly_admitted": [
+      [
+        "59443",
+        "27"
+      ],
+      [
+        "87580",
+        "191"
+      ]
+    ],
+    "newly_admitted_instances": 12,
+    "newly_blocked": [],
+    "partial_gcode_published": false
+  },
+  {
+    "set": "40646-1",
+    "positions": 16,
+    "instances": 216,
+    "status": "BLOCKED",
+    "blocked_before": 9,
+    "blocked_now": 8,
+    "newly_admitted": [
+      [
+        "59443",
+        "2"
+      ]
+    ],
+    "newly_admitted_instances": 60,
+    "newly_blocked": [],
+    "partial_gcode_published": false
+  }
+]
