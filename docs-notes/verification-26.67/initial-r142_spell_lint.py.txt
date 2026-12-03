@@ -1,0 +1,9 @@
+R142 SPELL LINT: 2067 user-facing strings, 8 suspects
+  10_live_tuning.cfg:526             kalib            -> kalb,kali,kalif       | Kalib SD: PA/Smooth sind eingefrorene Messwerte - keine Live-Aenderung
+  10_live_tuning.cfg:548             kalib            -> kalb,kali,kalif       | Kalib SD: PA/Smooth sind eingefrorene Messwerte - keine Live-Aenderung
+  10_live_tuning.cfg:598             kalib            -> kalb,kali,kalif       | Kalib SD: PA/Smooth sind eingefrorene Messwerte - keine Live-Aenderung
+  12_maintenance.cfg:2894            kalib            -> kalb,kali,kalif       | Kalib SD: eingefrorene Testwerte, frisches Bettmesh, L1 maximal 50 Pro
+  12_maintenance.cfg:3193            linie            -> line,linin            | Smooth Linie {n} T{t}
+  12_maintenance.cfg:3225            drucken          -> drunken               | Erst Smooth SD vollstaendig drucken - gueltige beste Linie waehlen
+  12_maintenance.cfg:3225            beste            -> baste,best,bested     | Erst Smooth SD vollstaendig drucken - gueltige beste Linie waehlen
+  12_maintenance.cfg:3225            linie            -> line,linin            | Erst Smooth SD vollstaendig drucken - gueltige beste Linie waehlen

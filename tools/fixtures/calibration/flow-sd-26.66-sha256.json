@@ -1,0 +1,18 @@
+{
+  "source_commit": "330ce179964ade925448b9aae16c867147308166",
+  "cases": [
+    {
+      "explicit": {},
+      "sha256": "2c5680492958101e75c75fe03be5e1a8ec09d855a9069f467d37e323b89447de",
+      "bytes": 6332
+    },
+    {
+      "explicit": {
+        "size": 20,
+        "flow": 125
+      },
+      "sha256": "c229742d1e6aaae01e0e6078d89cf4b6e2c1b5bd8b7f5e16b685b0e56c3c8a0c",
+      "bytes": 6379
+    }
+  ]
+}

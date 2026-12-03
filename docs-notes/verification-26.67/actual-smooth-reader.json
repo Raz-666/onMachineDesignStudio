@@ -1,0 +1,89 @@
+{
+  "file": "releases/actual67/Smooth/Smooth-V0001a-Lines--N19.gcode",
+  "bytes": 20904,
+  "sha256": "645c9cfc0580696cde900d9ee0d6c8488b640c940a0dea65468ec6e141d6eab3",
+  "source_commit": "d1fa2150855c1e0c799796e1324318f270a3adac",
+  "receipt": {
+    "base_layers": 1,
+    "body_sha256": "7f042bbda66bfd45845774ad5e5c9ead53966c378c5db1d5749ea159db1ea120",
+    "brim_mm": 2,
+    "first_layer_speed_factor_max": 0.5,
+    "hardware_acceptance": false,
+    "job": "f87a07773fa234380574b9200d6300231b9473c92526d6762f18ff617da70bec",
+    "layers": 2,
+    "measurement_layer": 2,
+    "measuring_geometry": "legacy XY/E/feed, raised by one adhesion layer",
+    "parameters": {
+      "accel": 3000.0,
+      "base_speed": 20.0,
+      "bed": 60.0,
+      "hotend": 210.0,
+      "layer": 0.2,
+      "length": 100.0,
+      "lines": 19,
+      "machine": {
+        "bed_max": 120,
+        "filament": 1.75,
+        "hotend_max": 285,
+        "max_accel": 5000,
+        "max_velocity": 300,
+        "nozzle": 0.4,
+        "x_max": 235,
+        "x_min": 0,
+        "y_max": 235,
+        "y_min": 0,
+        "z_max": 250
+      },
+      "pa": 0.05,
+      "provenance_json": "{\"accel\":\"legacy-default\",\"base_speed\":\"legacy-default\",\"bed\":\"legacy-default\",\"hotend\":\"legacy-default\",\"layer\":\"hardware\",\"length\":\"legacy-default\",\"lines\":\"legacy-default\",\"pa\":\"legacy-default\",\"spacing\":\"legacy-default\",\"speed\":\"legacy-default\",\"start\":\"legacy-default\",\"step\":\"legacy-default\"}",
+      "spacing": 2.5,
+      "speed": 100.0,
+      "start": 0.02,
+      "step": 0.01
+    },
+    "request": {
+      "explicit": {},
+      "machine": {
+        "bed_max": 120,
+        "filament": 1.75,
+        "hotend_max": 285,
+        "max_accel": 5000,
+        "max_velocity": 300,
+        "nozzle": 0.4,
+        "x_max": 235,
+        "x_min": 0,
+        "y_max": 235,
+        "y_min": 0,
+        "z_max": 250
+      },
+      "saved": {},
+      "schema": 3
+    },
+    "schema": "r2-smooth-sd/1",
+    "tool": "Smooth"
+  },
+  "actual_pinned_klipper_reader": true,
+  "hardware_print": false,
+  "final_print_stats": {
+    "state": "complete",
+    "filename": "Smooth/Smooth-V0001a-Lines--N19.gcode",
+    "current_layer": 2,
+    "total_layer": 2,
+    "total_duration": 0
+  },
+  "final_stage": "Fertig",
+  "actual_dispatched_moves": 331,
+  "last_measurement_line": 19,
+  "restored_pa": 0.077,
+  "restored_smooth_time": 0.06,
+  "heaters_off": true,
+  "fan_off": true,
+  "saved_result": {
+    "start": 0.02,
+    "step": 0.01,
+    "lines": 19,
+    "job": "f87a07773fa234380574b9200d6300231b9473c92526d6762f18ff617da70bec"
+  },
+  "fixture_worker_join_budget_seconds": 30,
+  "initial_attempt": "Original 5-second Rig.join expired under concurrent PDF/inventory/gate load, not a firmware failure. Same unmodified file replayed with bounded 30s test-only join."
+}

@@ -123,6 +123,16 @@ def main(toc_seiten=None):
     kb.add_toc(toc_seiten or TOC_STD)
 
     # ---------------------------------------------------------------- Kapitel 1
+    kb.story += H1('26.67: Smooth mit echtem SD-Streaming')
+    kb.story += P('Smooth im LCD: SD-Datei erstellen und danach getrennt SD Start, jeweils bestaetigen. '
+                  'Erste Schicht ist eine langsame geschlossene Haftbasis mit 2mm Kontaktbrim. '
+                  'Die Messlinien folgen auf L2 mit bisherigen XY-/E-/FAST-Werten. '
+                  'Hauptmenue Kalib SD Steuerung: echte Pause/Weiter/Abbruch, Z und Fan. '
+                  'Der gemeinsame on_error_gcode-Hook _FLOW_SD_ERROR ist Pflicht. '
+                  'Beste Linie wird aus dem erfolgreich gedruckten Snapshot berechnet. '
+                  'Normaler Live-PA/Smooth bleibt im Test gesperrt. Der alte Konsolen-Direktaufruf bleibt. '
+                  'Andere Kalibriermuster sind nicht automatisch umgestellt. Keine Hardwareabnahme. '
+                  'Details: docs-notes/SMOOTH-SD-26.67.md.')
     kb.story += H1('26.66: Smooth-Linien ohne fehlenden Rueckzugsausgleich')
     kb.story += P('Der direkte PA-Smooth-Test gleicht den 2mm-Rueckzug der Vorlinie nach der Leerfahrt und '
                   'vor der naechsten Messlinie aus. Die erste Linie ist bereits geprimt; kein doppelter '

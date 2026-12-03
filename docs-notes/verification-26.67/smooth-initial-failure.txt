@@ -1,0 +1,95 @@
+test_all_normal_pa_controls_cannot_override_test_or_persist_new_values (__main__.ActualStream.test_all_normal_pa_controls_cannot_override_test_or_persist_new_values) ... ok
+test_cancel_in_heat_and_base_and_measurements_leaves_no_success_result (__main__.ActualStream.test_cancel_in_heat_and_base_and_measurements_leaves_no_success_result) ... ok
+test_lcd_two_confirmations_bound_to_same_smooth_file (__main__.ActualStream.test_lcd_two_confirmations_bound_to_same_smooth_file) ... ok
+test_old_firmware_missing_first_helper_fails_before_any_heat_or_motion (__main__.ActualStream.test_old_firmware_missing_first_helper_fails_before_any_heat_or_motion) ... ok
+test_pre_begin_reader_window_does_not_inject_legacy_start (__main__.ActualStream.test_pre_begin_reader_window_does_not_inject_legacy_start) ... ok
+test_real_measurement_pause_live_z_fan_resume_then_cancel_has_no_tail (__main__.ActualStream.test_real_measurement_pause_live_z_fan_resume_then_cancel_has_no_tail) ... ok
+test_real_reader_success_cleanup_result_snapshot_and_no_stale_setting_math (__main__.ActualStream.test_real_reader_success_cleanup_result_snapshot_and_no_stale_setting_math) ... ERROR
+test_actual_producer_to_existing_fifo_never_autostarts_or_replays (__main__.GeometryAndQueue.test_actual_producer_to_existing_fifo_never_autostarts_or_replays) ... ok
+test_atomic_versions_and_cancel_never_overwrite_or_select (__main__.GeometryAndQueue.test_atomic_versions_and_cancel_never_overwrite_or_select) ... ok
+test_every_measurement_has_balanced_recovery_after_travel (__main__.GeometryAndQueue.test_every_measurement_has_balanced_recovery_after_travel) ... ok
+test_first_layer_is_slow_and_measurements_have_nominal_full_base_support (__main__.GeometryAndQueue.test_first_layer_is_slow_and_measurements_have_nominal_full_base_support) ... FAIL
+test_invalid_inputs_fail_closed_no_clamping_or_strings (__main__.GeometryAndQueue.test_invalid_inputs_fail_closed_no_clamping_or_strings) ... ok
+test_measurements_match_real_legacy_render_except_documented_base_z (__main__.GeometryAndQueue.test_measurements_match_real_legacy_render_except_documented_base_z) ... ERROR
+test_seal_rejects_changed_body_or_manifest (__main__.GeometryAndQueue.test_seal_rejects_changed_body_or_manifest) ... ok
+
+======================================================================
+ERROR: test_real_reader_success_cleanup_result_snapshot_and_no_stale_setting_math (__main__.ActualStream.test_real_reader_success_cleanup_result_snapshot_and_no_stale_setting_math)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release67_smooth_sd.py", line 161, in test_real_reader_success_cleanup_result_snapshot_and_no_stale_setting_math
+    r.cmd('SMOOTH_SD_RESULT SEG=4');self.assertAlmostEqual(.05,sv['ov_pa_smooth'])
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 217, in cmd
+    def cmd(self,text):self.g.run_script(text)
+                       ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 241, in run_script
+    self._process_commands(script.split('\n'), need_ack=False)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 169, in <lambda>
+    self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 151, in <lambda>
+    self.register(name,lambda c,n=name:self.render(n,c),extended=not self.g.is_traditional_gcode(name))
+                                       ^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 178, in render
+    self.g.run_script_from_command(output)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 238, in run_script_from_command
+    self._process_commands(script.split('\n'), need_ack=False)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 169, in <lambda>
+    self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 151, in <lambda>
+    self.register(name,lambda c,n=name:self.render(n,c),extended=not self.g.is_traditional_gcode(name))
+                                       ^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 178, in render
+    self.g.run_script_from_command(output)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 238, in run_script_from_command
+    self._process_commands(script.split('\n'), need_ack=False)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 169, in <lambda>
+    self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 151, in <lambda>
+    self.register(name,lambda c,n=name:self.render(n,c),extended=not self.g.is_traditional_gcode(name))
+                                       ^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 178, in render
+    self.g.run_script_from_command(output)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 238, in run_script_from_command
+    self._process_commands(script.split('\n'), need_ack=False)
+  File "/home/user/onMachineDesignStudio/analyse/klipper-referenz/gcode.py", line 223, in _process_commands
+    handler(gcmd)
+  File "/home/user/onMachineDesignStudio/tools/test_release43_flow_sd.py", line 133, in cmd_default
+    if gcmd.get_command():raise self.error('Unmodelled command '+gcmd.get_command())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+flow_reference_gcode.CommandError: Unmodelled command M117 [
+
+======================================================================
+ERROR: test_measurements_match_real_legacy_render_except_documented_base_z (__main__.GeometryAndQueue.test_measurements_match_real_legacy_render_except_documented_base_z)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release67_smooth_sd.py", line 61, in test_measurements_match_real_legacy_render_except_documented_base_z
+    legacy=[tuple(map(float,m))for text in output if (m:=re.fullmatch(r'G1 X([0-9.]+) E([0-9.]+) F([0-9.]+)',text))][1:]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release67_smooth_sd.py", line 61, in <listcomp>
+    legacy=[tuple(map(float,m))for text in output if (m:=re.fullmatch(r'G1 X([0-9.]+) E([0-9.]+) F([0-9.]+)',text))][1:]
+                  ^^^^^^^^^^^^
+TypeError: 're.Match' object is not iterable
+
+======================================================================
+FAIL: test_first_layer_is_slow_and_measurements_have_nominal_full_base_support (__main__.GeometryAndQueue.test_first_layer_is_slow_and_measurements_have_nominal_full_base_support)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release67_smooth_sd.py", line 86, in test_first_layer_is_slow_and_measurements_have_nominal_full_base_support
+    self.assertEqual(1,len(getattr(support,'geoms',[support]))) # contacting brim, no detached islands
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 3
+
+----------------------------------------------------------------------
+Ran 14 tests in 6.684s
+
+FAILED (failures=1, errors=2)

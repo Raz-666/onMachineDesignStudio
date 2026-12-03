@@ -1,0 +1,21 @@
+.........
+----------------------------------------------------------------------
+Ran 9 tests in 0.889s
+
+OK
+[zip] /tmp/tmple0pytoi/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip (8 files, source b7d489410e4be3326969287bb7d5fef3c8534268)
+[sha256] /tmp/tmple0pytoi/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256
+[zip] /tmp/tmptmkv6b51/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip (8 files, source b7d489410e4be3326969287bb7d5fef3c8534268)
+[sha256] /tmp/tmptmkv6b51/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256
+[zip] /tmp/tmprrz9p3vp/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip (8 files, source b7d489410e4be3326969287bb7d5fef3c8534268)
+[sha256] /tmp/tmprrz9p3vp/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256
+[zip] /tmp/tmpedey9yhp/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip (8 files, source b7d489410e4be3326969287bb7d5fef3c8534268)
+[sha256] /tmp/tmpedey9yhp/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256
+[zip] /tmp/tmpfkael3bq/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip (9 files, source edf2380310378dc19adb8d5c5f0ea883f5f8ddf3)
+[sha256] /tmp/tmpfkael3bq/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256
+[zip] /tmp/tmptan2ddfs/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip (8 files, source 3cc64152394b8eecfad16cbd160bc8f7a8c948d5)
+[sha256] /tmp/tmptan2ddfs/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256
+[zip] /tmp/tmptz696goz/one/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip (8 files, source 3cc64152394b8eecfad16cbd160bc8f7a8c948d5)
+[sha256] /tmp/tmptz696goz/one/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256
+[zip] /tmp/tmptz696goz/two/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip (8 files, source 3cc64152394b8eecfad16cbd160bc8f7a8c948d5)
+[sha256] /tmp/tmptz696goz/two/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256

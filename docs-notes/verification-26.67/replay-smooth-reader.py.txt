@@ -1,0 +1,16 @@
+import sys,json,hashlib,subprocess
+from pathlib import Path
+sys.path.insert(0,'tools')
+import r2_smooth_sd as smooth
+import test_release43_flow_sd as upstream
+class FullDefaultRig(upstream.Rig):
+ def join(self):
+  self.thread.join(30)
+  if self.thread.is_alive():raise AssertionError('SD worker exceeded bounded 30s fixture budget')
+p=next(Path('releases/actual67/Smooth').glob('*.gcode'))
+r=FullDefaultRig(Path('releases/actual67').resolve());r.start(p.resolve());r.body();r.run()
+receipt,body=smooth.verify(p.read_bytes())
+result=dict(file=str(p),bytes=p.stat().st_size,sha256=hashlib.sha256(p.read_bytes()).hexdigest(),source_commit=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),receipt=receipt,actual_pinned_klipper_reader=True,hardware_print=False,final_print_stats=r.stats.__dict__,final_stage=r.f['stage'],actual_dispatched_moves=len(r.moves),last_measurement_line=r.f['test_line'],restored_pa=r.p['extruder']['pressure_advance'],restored_smooth_time=r.p['extruder']['smooth_time'],heaters_off=r.p['extruder']['target']==r.p['heater_bed']['target']==0,fan_off=r.p['fan']['speed']==0,saved_result=r.p['save_variables']['variables']['smooth_sd_result'],fixture_worker_join_budget_seconds=30,initial_attempt='Original 5-second Rig.join expired under concurrent PDF/inventory/gate load, not a firmware failure. Same unmodified file replayed with bounded 30s test-only join.')
+assert r.stats.state=='complete'and r.f['test_line']==19
+Path('releases/actual67/smooth-reader-proof-current.json').write_text(json.dumps(result,indent=2)+'\n')
+print('Default Smooth actual pinned reader:',r.stats.state,len(r.moves),'moves, source',result['source_commit'])

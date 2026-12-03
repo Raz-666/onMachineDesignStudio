@@ -1,0 +1,35 @@
+test_both_engines_register_prime_freeze_and_dispatch_same_channel (__main__.MacroTests.test_both_engines_register_prime_freeze_and_dispatch_same_channel) ... ok
+test_first_click_only_arms_second_uses_same_snapshot (__main__.MacroTests.test_first_click_only_arms_second_uses_same_snapshot) ... ok
+test_missing_capability_only_requests_hello_not_generation (__main__.MacroTests.test_missing_capability_only_requests_hello_not_generation) ... ok
+test_missing_hardware_busy_pending_and_non_numeric_refused (__main__.MacroTests.test_missing_hardware_busy_pending_and_non_numeric_refused) ... ok
+test_new_lcd_action_never_calls_direct_body_or_print_start (__main__.MacroTests.test_new_lcd_action_never_calls_direct_body_or_print_start) ... ok
+test_real_parser_macro_to_disk_to_queue_to_actual_bundle (__main__.MacroTests.test_real_parser_macro_to_disk_to_queue_to_actual_bundle) ... ok
+test_unlock_requires_consumed_request_and_empty_idle_global_queue (__main__.MacroTests.test_unlock_requires_consumed_request_and_empty_idle_global_queue) ... ok
+test_ack_after_enqueue_and_retry_does_not_rebuild (__main__.QueueTests.test_ack_after_enqueue_and_retry_does_not_rebuild) ... ok
+test_bundle_payload_is_verified_and_deterministic (__main__.QueueTests.test_bundle_payload_is_verified_and_deterministic) ... ok
+test_cancel_at_every_prepublication_safepoint_leaves_no_bundle (__main__.QueueTests.test_cancel_at_every_prepublication_safepoint_leaves_no_bundle) ... ok
+test_concurrent_writers_get_distinct_versions_even_with_other_parameters (__main__.QueueTests.test_concurrent_writers_get_distinct_versions_even_with_other_parameters) ... ok
+test_every_layer_and_brim_survives_actual_bundle (__main__.QueueTests.test_every_layer_and_brim_survives_actual_bundle) ... ok
+test_hardlink_failure_no_fallback_overwrite (__main__.QueueTests.test_hardlink_failure_no_fallback_overwrite) ... ok
+test_invalid_requests_fail_once_without_enqueue (__main__.QueueTests.test_invalid_requests_fail_once_without_enqueue) ... ok
+test_klipper_restart_hello_recovery_does_not_replay_old_plan (__main__.QueueTests.test_klipper_restart_hello_recovery_does_not_replay_old_plan) ... ok
+test_lcd_validation_categories_explain_no_file_without_raw_errors (__main__.QueueTests.test_lcd_validation_categories_explain_no_file_without_raw_errors) ... ok
+test_missing_new_macro_blocks_generation_until_handshake_and_boot_ack (__main__.QueueTests.test_missing_new_macro_blocks_generation_until_handshake_and_boot_ack) ... ok
+test_prime_and_repeat_never_replay_generation (__main__.QueueTests.test_prime_and_repeat_never_replay_generation) ... ok
+test_real_adapter_false_return_does_not_fake_handshake_or_ack (__main__.QueueTests.test_real_adapter_false_return_does_not_fake_handshake_or_ack) ... ok
+test_rejected_queue_releases_pending_without_retry (__main__.QueueTests.test_rejected_queue_releases_pending_without_retry) ... ok
+test_request_frozen_before_worker_execution (__main__.QueueTests.test_request_frozen_before_worker_execution) ... ok
+test_successful_publication_survives_presentation_failure (__main__.QueueTests.test_successful_publication_survives_presentation_failure) ... ok
+test_symlink_output_refused (__main__.QueueTests.test_symlink_output_refused) ... ok
+test_unsupported_filesystem_error_does_not_leak_gcode (__main__.QueueTests.test_unsupported_filesystem_error_does_not_leak_gcode) ... ok
+test_versions_preserve_all_old_bytes_and_use_tool_first_names (__main__.QueueTests.test_versions_preserve_all_old_bytes_and_use_tool_first_names) ... ok
+test_negative_mutation_cannot_bypass_actual_idle_or_ram_gate (__main__.WorkerIntegrationTests.test_negative_mutation_cannot_bypass_actual_idle_or_ram_gate) ... ok
+test_real_worker_stop_cancels_publication_and_registry (__main__.WorkerIntegrationTests.test_real_worker_stop_cancels_publication_and_registry) ... [queue] FlowPlan cancelled (STOP)
+ok
+test_real_worker_waits_for_idle_then_validates_bundle (__main__.WorkerIntegrationTests.test_real_worker_waits_for_idle_then_validates_bundle) ... ok
+test_real_worker_waits_for_ram_headroom (__main__.WorkerIntegrationTests.test_real_worker_waits_for_ram_headroom) ... ok
+
+----------------------------------------------------------------------
+Ran 29 tests in 5.570s
+
+OK
