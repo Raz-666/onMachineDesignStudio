@@ -1,0 +1,10 @@
+{
+  "file": "Bricks-26.59-ARBEITSSTAND.zip",
+  "bytes": 665621,
+  "sha256": "29561ca08a8aed5488919187d025f8a4f5c7d4ab190e1b48f04c36dae2df5531",
+  "source_commit": "b702b8e716741fb1976d97efa00303883a17b679",
+  "base_commit": "f4055443dd91735891785ce57ade0053a85fdf7c",
+  "source_files": 195,
+  "installable_update": false,
+  "complete_set": false
+}
