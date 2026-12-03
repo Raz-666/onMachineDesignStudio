@@ -48,8 +48,15 @@ class SeamLog:
         return result
 
 
-def stitch(points,directed,log):
+def stitch(points,directed,log,*,allow_partial=False,gap_limit=None):
     from shapely.geometry import LineString
+    if gap_limit is None:gap_limit=MAX_GAP_MM
+    if not math.isfinite(gap_limit) or not 0<gap_limit<=MAX_GAP_MM:
+        raise CatalogError('Bricks: ungueltige eingeschraenkte Nahtgrenze')
+    if allow_partial:
+        scale=max((abs(v)for p in points for v in p),default=1.)
+        if gap_limit>64*math.ulp(max(1.,scale)):
+            raise CatalogError('Bricks: partielle Naht nur fuer reine Rechenenden')
     balance=[0]*len(points)
     for a,b in directed:balance[a]+=1;balance[b]-=1
     bad=[i for i,v in enumerate(balance) if v]
@@ -62,13 +69,13 @@ def stitch(points,directed,log):
             log.work('pair')
             if balance[a]==balance[b]:continue
             gap=math.dist(points[a],points[b])
-            if 1e-12<gap<=MAX_GAP_MM:
+            if (0 if allow_partial else 1e-12)<gap<=gap_limit:
                 candidates[a].append(b);candidates[b].append(a)
-    if any(len(v)!=1 for v in candidates.values()):
+    if any(len(v)>1 or(not v and not allow_partial) for v in candidates.values()):
         raise CatalogError('Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm')
     updated=list(points);mapping={};corrections=[];original_edges={tuple(sorted(e)) for e in directed}
     for end in bad:
-        if balance[end]!=-1:continue
+        if balance[end]!=-1 or not candidates[end]:continue
         start=candidates[end][0]
         if candidates[start]!=[end]:raise CatalogError('Bricks: nicht gegenseitig eindeutige Naht')
         if tuple(sorted((end,start))) in original_edges:
@@ -77,6 +84,7 @@ def stitch(points,directed,log):
         updated[end]=mid;mapping[start]=end
         corrections.append(dict(from_mm=list(a),to_mm=list(b),joined_mm=list(mid),gap_mm=gap,
                                 endpoint_shift_mm=max(math.dist(a,mid),math.dist(b,mid))))
+    if not corrections:return None
     edges=[(mapping.get(a,a),mapping.get(b,b)) for a,b in directed]
     old=[LineString([points[a],points[b]]) for a,b in directed]
     new=[LineString([updated[a],updated[b]]) for a,b in edges]

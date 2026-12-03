@@ -65,6 +65,9 @@ def lines(shape):
 def section(mesh,z,tick=lambda:None,join=JOIN_MM,seams=None,phase='section'):
     if type(join) not in (int,float) or not 0<join<=JOIN_MM:
         raise CatalogError('Bricks: ungueltige Schnitt-Join-Toleranz')
+    if seams is not None and getattr(seams,'local_material_cells',False):
+        from r2_bricks_material_cells import section as material_cells
+        return material_cells(mesh,z,tick,seams,phase)
     Polygon,LineString,MultiPolygon,box,union=geometry_api()
     points=[];grid=defaultdict(list);edges=set();adj=defaultdict(list);directed=[];duplicate=False
     def node(p):
@@ -226,26 +229,55 @@ def validate_caps(mesh,tick,seams=None,seam_surfaces=()):
                                 stage='source_cap',z_mm=z,geometry=remaining)
 
 
-def plan(mesh,layer_h,nozzle,tick=lambda:None,support_mode='OFF',seam_surfaces=()):
+def plan(mesh,layer_h,nozzle,tick=lambda:None,support_mode='OFF',seam_surfaces=(),source_retry_work_budget=None):
     from r2_bricks_support import MODES,attach
+    from shapely.errors import ShapelyError
     if support_mode not in MODES:raise CatalogError('Bricks: unbekannter Stuetzmodus')
-    result=_plan(mesh,layer_h,nozzle,tick,permit_support=support_mode!='OFF',seam_surfaces=seam_surfaces)
-    if support_mode=='MODEL':
-        from r2_bricks_support_model import attach as model_support
-        from r2_bricks_start_support import prepare
-        lifted=prepare(mesh,result,tick)
-        result=model_support(result,tick)
-        if lifted:result['support'].update(start_on_support=True,source_z_lift_mm=3*result['layer_h'])
-        return result
-    return attach(result,tick) if support_mode=='BED' else result
+    extra=0
+    try:
+        try:
+            result=_plan(mesh,layer_h,nozzle,tick,permit_support=support_mode!='OFF',seam_surfaces=seam_surfaces)
+        except CatalogError as legacy:
+            # A different source interpretation is NOT a retry for inadequate
+            # width, missing supports, a rejected crossing or exhausted budgets.
+            prefixes=('Bricks: offene Naht ohne eindeutig',
+                      'Bricks: fehlende Quellflaeche am Z-Ereignis',
+                      'Bricks: null-dicke Quellkante ausserhalb',
+                      'Bricks: abgeleitete Kontur ohne Quellkante')
+            if not str(legacy).startswith(prefixes):raise
+            points=[p for tri in mesh for p in tri]
+            height=max(p[2]for p in points)-min(p[2]for p in points)
+            reserve=(len(mesh)+len(seam_surfaces))*(math.ceil(height/layer_h)+4*len({round(p[2],8)for p in points}))
+            # Reserve BOTH complete source passes, even if the first failed
+            # early. No per-part or six-axis search budget is increased/reset.
+            if 2*reserve>MAX_WORK or(source_retry_work_budget is not None and reserve>source_retry_work_budget):
+                raise CatalogError('Bricks: Quellzellen-Wiederholungsbudget ueberschritten') from None
+            extra=reserve
+            result=_plan(mesh,layer_h,nozzle,tick,permit_support=support_mode!='OFF',seam_surfaces=seam_surfaces,local_material_cells=True)
+            result['source_seams']['local_material_cells']=dict(
+                algorithm='bounded_local_source_boundary_incidence_v1',retry_source_work=extra,
+                legacy_source_failure=str(legacy),independent_actual_bytes_required=True)
+        if support_mode=='MODEL':
+            from r2_bricks_support_model import attach as model_support
+            from r2_bricks_start_support import prepare
+            lifted=prepare(mesh,result,tick)
+            result=model_support(result,tick)
+            if lifted:result['support'].update(start_on_support=True,source_z_lift_mm=3*result['layer_h'])
+            return result
+        return attach(result,tick) if support_mode=='BED' else result
+    except (CatalogError,ValueError,ShapelyError) as error:
+        if extra:error.bricks_extra_source_work=extra
+        raise
 
 
-def _plan(mesh,layer_h,nozzle,tick,permit_support=False,seam_surfaces=()):
+def _plan(mesh,layer_h,nozzle,tick,permit_support=False,seam_surfaces=(),local_material_cells=False):
     Polygon,LineString,MultiPolygon,box,union=geometry_api()
     if not mesh or any(len(t)!=3 for t in mesh) or len(mesh)>MAX_TRIANGLES or len(seam_surfaces)>MAX_TRIANGLES:raise CatalogError('Bricks: Mesh-Budget ueberschritten')
     points=[p for tri in mesh for p in tri]
     if any(len(p)!=3 or any(not math.isfinite(v) or abs(v)>10000 for v in p) for p in points):
         raise CatalogError('Bricks: ungueltige Quellkoordinaten')
+    if local_material_cells and len({tuple(sorted(map(tuple,tri)))for tri in mesh})!=len(mesh):
+        raise CatalogError('Bricks: doppelte Quellflaeche nicht durch Quellzellen freigegeben')
     lo=[min(p[i] for p in points) for i in range(3)];hi=[max(p[i] for p in points) for i in range(3)]
     height=hi[2]-lo[2];count=int(math.ceil(height/layer_h-1e-7))
     if not 1<=count<=MAX_LAYERS or (len(mesh)+len(seam_surfaces))*(count+4*len({round(p[2],8) for p in points}))>MAX_WORK:raise CatalogError('Bricks: Schicht-/Arbeitsbudget ueberschritten')
@@ -253,6 +285,7 @@ def _plan(mesh,layer_h,nozzle,tick,permit_support=False,seam_surfaces=()):
     if h<.08:raise CatalogError('Bricks: Quellteil unter Mindestschichthoehe')
     from r2_bricks_seams import SeamLog
     seams=SeamLog(tick)
+    seams.local_material_cells=local_material_cells
     validate_caps(mesh,tick,seams,seam_surfaces)
     from r2_bricks_sampling import sample_plane
     sample_events=sorted({p[2] for p in points});sample_adjustments=[]
@@ -510,7 +543,7 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
                 instances=[dict(row=e['item']['row'],part=rows[e['item']['row']]['id'],color=color,copy=e['item']['copy'],name=e['name'],placement=e['pos'],
                     source_to_bed=source_to_bed(rows[e['item']['row']]['print_orientation']['matrix'],
                                               e['plan']['bounds'],e['pos'],BRIM_MM+nozzle*1.08)) for e in entries],layers=len(heights),filament_plan=dict(initial='RB_'+color,changes=changes,manual_prime_required=bool(changes),auto_unload=False,auto_purge=False)))
-        if any(row['source_seams'].get('exact_internal_source_interfaces') or row['source_mesh_seams']['limit_mm']>.01 for row in rows):
+        if any(row['source_seams'].get('exact_internal_source_interfaces') or row['source_seams'].get('local_material_cells') or row['source_mesh_seams']['limit_mm']>.01 for row in rows):
             # The new interface path remains fail-closed: audit ORIGINAL seam
             # certificates and the ACTUAL staged bytes with an independent
             # source-cell algorithm, before publication, not a plan counter.

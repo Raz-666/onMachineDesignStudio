@@ -1,3 +1,34 @@
+## Weitere Quellarbeit – 24866 im regulären Pfad gelöst
+
+Original 24866 Farbe25 x4 nun regulärer G-Code mit unabhängiger staged Sperre
+und erneuter Dateiprüfung: 8908 ganze Bauteilmittellinien /24 Felder /0 außerhalb
+ohne Toleranz. Derselbe reale Auftrag auch mit Shapely1.8 vollständig bestanden.
+Lokaler Quellrand-Zellen-Rückfall korrigiert fälschlich gefüllte zentrale Öffnung;
+kein Originaldreieck hinzugefügt/gelöscht, keine freie Außenkante entfernt.
+Alten Pfad zuerst; kein Retry bei Breite/Support/Budget/neuer Kreuzung. Beide
+vollständigen Quellpässe vorab gegen 8m reserviert; zusätzliche Arbeit auch bei
+Fehler gegen AUTO6/16m gebucht. Vor Veröffentlichung zwingende unabhängige
+Originalreferenz für jede tatsächliche Bauteilbahn aller betroffenen Platten.
+
+Ecknaht-Audit jetzt eigenständig gegen Originalkanten/-nachbarn/-bewegung,
+keine Produktions-Reparatur/kein Produktionsindex aufgerufen. Gemeinsames 2m-
+Auditbudget nicht zurückgesetzt. 24866 maximale kumulierte Bewegung .001464927mm,
+weiter .01mm. 53451-Sonderfreigabe NICHT übertragen; dort weiterhin höchstens
+.0065mm kumuliert. 26 neue Tests aktuell+Shapely1.8; 27 finale Nachlaufsuiten /
+387 unittest PASS. Erstfehler (fehlender Ecknachweis, Duplikat-Regressionsfall,
+synthetische Work-Zähler-Annahme) getrennt erhalten, nicht als Erstlauf-PASS.
+
+Frischer kompletter Lily-Neubau mit neuem Code: 46 Originale /15 Platten,
+151813 ganze Bauteilmittellinien /0 außerhalb; alle 15 G-Code-Dateihashes gleich
+zum gelieferten .69-Auftrag (NICHT main-UPDATE-ZIP-Vergleich!).
+Finaler vollständiger Orchid-Versuch 15 Positionen /39 Exemplare: noch 2
+Sperren 32607,93061; kein Gesamt-/Teil-G-Code aus dem gesperrten Auftrag.
+Kein neues fertiges Set oder physischer Druck-/Passungs-/Montagenachweis.
+Details BRICKS-QUELLZELLEN-NACH-26.69.md / verification-26.69-cells.
+PR64/152bf6a inzwischen CI erfolgreich, nicht automatisch neue Änderungen grün.
+Historische .69-Archive unverändert an bce9a47 gebunden; kein neuer Checkpoint
+oder behaupteter main-Bytegleichstand. Alle übrigen Botanicals/Systemaufgaben offen.
+
 ## Nachlauf 26.69 – Original 30093 gelöst, Orchid noch drei Sperren
 
 30093 Farbe288 x1 nun tatsächlich als G-Code erzeugt: unabhängige Prüfung

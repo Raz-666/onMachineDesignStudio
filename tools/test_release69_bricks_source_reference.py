@@ -282,7 +282,7 @@ class ActualSourceByteGate(unittest.TestCase):
         result=self.verify(self.text.replace('X1 Y1','X-1 Y1').replace('X2 Y1','X-1 Y2'))
         self.assertEqual(result['outside_segments'],0)
 
-    def test_unimplemented_corner_certificate_stays_blocked(self):
+    def test_malformed_corner_certificate_stays_blocked(self):
         self.parts[0]['source_vertex_seams']={'corrections':[{}]}
         with self.assertRaisesRegex(CatalogError,'Ecknaht'):self.verify()
 

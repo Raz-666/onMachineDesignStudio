@@ -1,8 +1,9 @@
 """Independent original-source audit of staged ACTUAL Bricks G-code.
 
-For the new embedded-interface path only. No producer mesh repair, section,
-interface resolver, orientation helper or planner is called. Authenticate the
-numerical edge-pair certificate against ORIGINAL triangles, reconstruct the
+For source-interface/material-cell paths and authorized seams. No producer
+mesh/corner repair, section, interface resolver, orientation helper or planner
+is called. Authenticate numerical edge-pair and corner certificates against
+ORIGINAL triangles, reconstruct the
 reference with a different local-material-side algorithm, then read every
 emitted body segment and require its WHOLE centerline inside that reference.
 Failure/interrupt escapes before atomic publication. Not a bead-sweep, fit,
@@ -119,9 +120,15 @@ def verify_plate(path,plate,parts,raw_sources,tick=lambda:None):
     for row in {item['row']for item in objects.values()}:
         tick();part=parts[row]
         if row not in raw_sources:raise CatalogError('Bricks: Originalmesh fuer Referenz fehlt')
-        if part.get('source_vertex_seams',{}).get('corrections'):
-            raise CatalogError('Bricks: Ecknaht-Referenznachweis noch nicht implementiert')
         mesh,audits[row]=audit_mesh(raw_sources[row],part['source_mesh_seams'],tick,part_num=part.get('id'))
+        corners=part.get('source_vertex_seams',{})
+        if corners.get('corrections') or corners.get('affected_triangles'):
+            from r2_bricks_corner_audit import audit as audit_corners
+            mesh,corner_proof=audit_corners(raw_sources[row],mesh,corners,tick,
+                part_num=part.get('id'),work=audits[row]['work'],budget=MAX_AUDIT_WORK)
+            audits[row]['corner_audit']=corner_proof
+            audits[row]['work']=corner_proof['work']
+            audits[row]['max_original_vertex_shift_mm']=corner_proof['max_original_vertex_shift_mm']
         matrix=part['print_orientation']['matrix']
         if len(matrix)!=3 or any(len(v)!=3 for v in matrix):raise CatalogError('Bricks: ungueltige Referenzrotation')
         # Independently require a rigid proper rotation, not a supplied scale.
