@@ -1,0 +1,15 @@
+test_release40_catalogues.py 0
+test_release47_bricks.py 0
+test_release48_textures.py 0
+test_release49_bricks_gcode.py 0
+test_release50_bricks_orientation.py 0
+test_release51_bricks_support.py 0
+test_release52_bricks_whole_job.py 0
+test_release53_bricks_printing.py 0
+test_release54_bricks_boundaries.py 0
+test_release55_bricks_foundation.py 0
+test_release56_bricks_seams.py 0
+test_release57_bricks_junctions.py 0
+test_release58_bricks_removal.py 0
+test_release59_bricks_evidence.py 0
+test_release60_bricks_hatch.py 0

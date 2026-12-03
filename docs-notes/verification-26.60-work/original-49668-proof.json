@@ -1,0 +1,867 @@
+{
+  "actual_gcode": true,
+  "complete_set": false,
+  "physical_print": false,
+  "selected_inventory": "40460-1 (ONLY 49668, all its actual quantities/colors)",
+  "quantity_check": {
+    "requested_instances": 8,
+    "generated_instances": 8,
+    "requested_rows": 1,
+    "generated_rows": 1,
+    "exact": true
+  },
+  "parts": [
+    {
+      "id": "49668",
+      "color": "4",
+      "quantity": 8,
+      "data": {
+        "part_num": "49668",
+        "color_id": 4,
+        "color_rgb": "C91A09",
+        "color_is_trans": false,
+        "contributions": {
+          "set:40460-1": 8
+        }
+      },
+      "source_mesh_seams": {
+        "used": false,
+        "coordinate_system": "source_print_mm",
+        "limit_mm": 0.01,
+        "matching": "mutually_unique_opposite_boundary_edges",
+        "source_files_modified": false,
+        "triangles_added": 0,
+        "triangles_deleted": 0,
+        "triangle_order_preserved": true,
+        "max_vertex_shift_mm": 0.0,
+        "candidate_tests": 29,
+        "matched_edge_pairs": [],
+        "vertex_corrections": [],
+        "affected_triangles": []
+      },
+      "source_vertex_seams": {
+        "matching": "mutually_unique_coplanar_open_rim_corner_edge",
+        "limit_mm": 0.01,
+        "source_files_modified": false,
+        "triangles_added": 0,
+        "triangles_deleted": 0,
+        "triangle_order_preserved": true,
+        "cumulative_original_shift_checked": true,
+        "max_original_vertex_shift_mm": 0.0,
+        "corrections": [],
+        "affected_triangles": [],
+        "candidate_tests": 5600
+      },
+      "source_edge_seams": {
+        "matching": "mutually_unique_open_rim_source_edge_portions",
+        "limit_mm": 0.01,
+        "source_files_modified": false,
+        "source_triangles_modified": false,
+        "candidate_tests": 8443,
+        "corrections": []
+      },
+      "print_orientation": {
+        "requested": "AUTO",
+        "selected": "Z_NEG",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            -1,
+            0
+          ],
+          [
+            0,
+            0,
+            -1
+          ]
+        ],
+        "original_bounds_mm": [
+          [
+            -4.0,
+            -12.0,
+            -3.2
+          ],
+          [
+            4.0,
+            4.0,
+            1.6
+          ]
+        ],
+        "search_complete": true,
+        "tested_candidates": 6,
+        "estimated_triangle_section_tests": 230850,
+        "attempts": [
+          {
+            "pose": "ORIGINAL",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt"
+          },
+          {
+            "pose": "Z_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "eligible": true,
+            "bridge_max_mm": 1.1740503786369296,
+            "bridge_layers": 5,
+            "support_used": true,
+            "contact_area_mm2": 17.634413260800002,
+            "height_mm": 4.800000000000001,
+            "bounds_mm": [
+              [
+                -4.0,
+                -4.0,
+                -1.6
+              ],
+              [
+                4.0,
+                12.0,
+                3.2
+              ]
+            ]
+          },
+          {
+            "pose": "X_POS",
+            "matrix": [
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "X_NEG",
+            "matrix": [
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "Y_POS",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "Y_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          }
+        ],
+        "scaled": false,
+        "reflected": false
+      },
+      "geometry": {
+        "part_num": "49668",
+        "ldraw": "49668.dat",
+        "dependencies": {
+          "parts/49668.dat": {
+            "sha256": "49d912d06cd0952073243191d85f9957ee7b04f05cde40de7c69ed92297ae639",
+            "url": "https://library.ldraw.org/library/official/parts/49668.dat",
+            "library": "official",
+            "notices": [
+              "Author: Bernd Broich [bbroich]",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "parts/s/49668s01.dat": {
+            "sha256": "07c5831e3968c2606a527a046ea62c5e98cf5d2ced33db4d96216915cd9be961",
+            "url": "https://library.ldraw.org/library/official/parts/s/49668s01.dat",
+            "library": "official",
+            "notices": [
+              "Author: Philippe Hurbain [Philo]",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/rect3.dat": {
+            "sha256": "07ac46908b6668d993b6de0fb001a34cd996542106b80ebc7de63317d8dde865",
+            "url": "https://library.ldraw.org/library/official/p/rect3.dat",
+            "library": "official",
+            "notices": [
+              "Author: Mark Kennedy [mkennedy]",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/stud.dat": {
+            "sha256": "db037d518d7c08bcdc1f0e7497f4f98e97d99850531dd62d602965520f3bf8f4",
+            "url": "https://library.ldraw.org/library/official/p/stud.dat",
+            "library": "official",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/4-4edge.dat": {
+            "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+            "url": "https://library.ldraw.org/library/official/p/4-4edge.dat",
+            "library": "official",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/4-4cyli.dat": {
+            "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+            "url": "https://library.ldraw.org/library/official/p/4-4cyli.dat",
+            "library": "official",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/4-4disc.dat": {
+            "sha256": "a00b5547776f61a7389d303616987c76b3c4de86ad8ec32f22857e1bd5e5e40f",
+            "url": "https://library.ldraw.org/library/official/p/4-4disc.dat",
+            "library": "official",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/box4-1.dat": {
+            "sha256": "2ed58df5da841827dfc5f9ac11c0bd7ffd8a455e46f166638e635f61a014b44d",
+            "url": "https://library.ldraw.org/library/official/p/box4-1.dat",
+            "library": "official",
+            "notices": [
+              "Author: Tore Eriksson [Tore_Eriksson]",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/box5.dat": {
+            "sha256": "ccb7b8a1d36692335b10ea6aa196849afcad4b15331683ed8112a10b50977318",
+            "url": "https://library.ldraw.org/library/official/p/box5.dat",
+            "library": "official",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/rect1.dat": {
+            "sha256": "48fdcd3181587b4bdc89d356a5aee21268688f3f2fcdd4d6f5c1a3d49b1a1ceb",
+            "url": "https://library.ldraw.org/library/official/p/rect1.dat",
+            "library": "official",
+            "notices": [
+              "Author: Chris Dee [cwdee]",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          }
+        },
+        "unofficial_dependencies": [],
+        "scale_mm_per_ldu": 0.4,
+        "watertight_verified": false,
+        "assembly_verified": false,
+        "face_color_runs": [
+          {
+            "start": 0,
+            "count": 225,
+            "ldraw_color": "16"
+          }
+        ],
+        "fixed_face_palette": {},
+        "palette_source": null,
+        "texture_mapping_present": false,
+        "texture_mapping_supported": true,
+        "texture_faces": [],
+        "bfc_orientation_applied": true,
+        "bfc_reversed_triangles": 40,
+        "double_sided_source_triangles": 0
+      },
+      "source_seams": {
+        "used": false,
+        "limit_mm": 0.01,
+        "coordinate_system": "oriented_source_mm",
+        "source_mesh_vertices_moved": false,
+        "source_triangles_modified": false,
+        "matching": "mutually_unique_opposite_directed_ends",
+        "pairs_joined": 0,
+        "max_gap_mm": 0.0,
+        "max_endpoint_shift_mm": 0.0,
+        "pair_tests": 0,
+        "cross_tests": 0,
+        "corrections": [],
+        "layer_sample_rule": "half_open_upper_at_arithmetic_source_event",
+        "layer_sample_adjustments": [
+          {
+            "source_layer": 16,
+            "nominal_z_mm": 1.5000000000000004,
+            "sample_z_mm": 1.5000000000000002
+          }
+        ]
+      },
+      "support": {
+        "mode": "MODEL",
+        "used": true,
+        "xy_gap_mm": 0.43200000000000005,
+        "z_gap_mm": 0.20000000000000004,
+        "requests": [
+          {
+            "part_layer": 9,
+            "support_last_layer": 7,
+            "z_gap_mm": 0.20000000000000004,
+            "area_mm2": 43.88797962436783
+          },
+          {
+            "part_layer": 10,
+            "support_last_layer": 8,
+            "z_gap_mm": 0.20000000000000004,
+            "area_mm2": 4.739900802572815
+          },
+          {
+            "part_layer": 11,
+            "support_last_layer": 9,
+            "z_gap_mm": 0.20000000000000004,
+            "area_mm2": 3.5908442067279642
+          },
+          {
+            "part_layer": 12,
+            "support_last_layer": 10,
+            "z_gap_mm": 0.20000000000000004,
+            "area_mm2": 4.42938103196004
+          },
+          {
+            "part_layer": 13,
+            "support_last_layer": 11,
+            "z_gap_mm": 0.20000000000000004,
+            "area_mm2": 4.725078808378282
+          }
+        ],
+        "moves": 2108,
+        "dense": true,
+        "model_base_layers": [],
+        "side_access_checked": true,
+        "physical_removal_verified": false,
+        "bounds_within_source_xy": true,
+        "allowed_xy_margin_mm": 0.0,
+        "pruned_unprintable_components": [],
+        "downward_removal": null,
+        "source_hatch_changes": [
+          {
+            "layer": 10,
+            "angle_deg": 30,
+            "old_paths": 16,
+            "new_paths": 26
+          }
+        ]
+      },
+      "slice": {
+        "layers": 24,
+        "layer_h": 0.20000000000000004,
+        "bounds_mm": [
+          [
+            -4.0,
+            -4.0,
+            -1.6
+          ],
+          [
+            4.0,
+            12.0,
+            3.2
+          ]
+        ],
+        "bridge_max_mm": 1.1740503786369296
+      }
+    }
+  ],
+  "plates": [
+    {
+      "file": "V0001_Bricks_C4_P0001.gcode",
+      "requested_color": "4",
+      "filament_change": "Load requested part color before starting this plate",
+      "instances": [
+        {
+          "row": 0,
+          "part": "49668",
+          "color": "4",
+          "copy": 1,
+          "name": "BRICK_1",
+          "placement": {
+            "index": 0,
+            "x": 6.0,
+            "y": 6.0,
+            "width": 11.864,
+            "height": 19.864,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "translation_mm": [
+              11.932,
+              11.932,
+              1.6
+            ],
+            "scale": 1
+          },
+          "row_copy": 1
+        },
+        {
+          "row": 0,
+          "part": "49668",
+          "color": "4",
+          "copy": 2,
+          "name": "BRICK_2",
+          "placement": {
+            "index": 1,
+            "x": 6.0,
+            "y": 27.864,
+            "width": 11.864,
+            "height": 19.864,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "translation_mm": [
+              11.932,
+              33.796,
+              1.6
+            ],
+            "scale": 1
+          },
+          "row_copy": 2
+        },
+        {
+          "row": 0,
+          "part": "49668",
+          "color": "4",
+          "copy": 3,
+          "name": "BRICK_3",
+          "placement": {
+            "index": 2,
+            "x": 6.0,
+            "y": 49.728,
+            "width": 11.864,
+            "height": 19.864,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "translation_mm": [
+              11.932,
+              55.660000000000004,
+              1.6
+            ],
+            "scale": 1
+          },
+          "row_copy": 3
+        },
+        {
+          "row": 0,
+          "part": "49668",
+          "color": "4",
+          "copy": 4,
+          "name": "BRICK_4",
+          "placement": {
+            "index": 3,
+            "x": 6.0,
+            "y": 71.592,
+            "width": 11.864,
+            "height": 19.864,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "translation_mm": [
+              11.932,
+              77.524,
+              1.6
+            ],
+            "scale": 1
+          },
+          "row_copy": 4
+        },
+        {
+          "row": 0,
+          "part": "49668",
+          "color": "4",
+          "copy": 5,
+          "name": "BRICK_5",
+          "placement": {
+            "index": 4,
+            "x": 6.0,
+            "y": 93.456,
+            "width": 11.864,
+            "height": 19.864,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "translation_mm": [
+              11.932,
+              99.388,
+              1.6
+            ],
+            "scale": 1
+          },
+          "row_copy": 5
+        },
+        {
+          "row": 0,
+          "part": "49668",
+          "color": "4",
+          "copy": 6,
+          "name": "BRICK_6",
+          "placement": {
+            "index": 5,
+            "x": 6.0,
+            "y": 115.32000000000001,
+            "width": 11.864,
+            "height": 19.864,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "translation_mm": [
+              11.932,
+              121.25200000000001,
+              1.6
+            ],
+            "scale": 1
+          },
+          "row_copy": 6
+        },
+        {
+          "row": 0,
+          "part": "49668",
+          "color": "4",
+          "copy": 7,
+          "name": "BRICK_7",
+          "placement": {
+            "index": 6,
+            "x": 6.0,
+            "y": 137.184,
+            "width": 11.864,
+            "height": 19.864,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "translation_mm": [
+              11.932,
+              143.11599999999999,
+              1.6
+            ],
+            "scale": 1
+          },
+          "row_copy": 7
+        },
+        {
+          "row": 0,
+          "part": "49668",
+          "color": "4",
+          "copy": 8,
+          "name": "BRICK_8",
+          "placement": {
+            "index": 7,
+            "x": 6.0,
+            "y": 159.048,
+            "width": 11.864,
+            "height": 19.864,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "translation_mm": [
+              11.932,
+              164.98,
+              1.6
+            ],
+            "scale": 1
+          },
+          "row_copy": 8
+        }
+      ],
+      "layers": 24,
+      "filament_plan": {
+        "initial": "RB_4",
+        "changes": [],
+        "manual_prime_required": false,
+        "auto_unload": false,
+        "auto_purge": false
+      },
+      "gcode_sha256": "5ef08244ee74a6c56ad9fc6ebcf24d3a93741c2a98fe1364d3a7883edc38a9e3",
+      "extrusion_check": {
+        "objects": 8,
+        "extrusion_segments": 30040,
+        "exact": true,
+        "manual_color_changes": 0
+      }
+    }
+  ],
+  "sources": {
+    "parts/49668.dat": {
+      "sha256": "49d912d06cd0952073243191d85f9957ee7b04f05cde40de7c69ed92297ae639",
+      "bytes": 1540
+    },
+    "parts/s/49668s01.dat": {
+      "sha256": "07c5831e3968c2606a527a046ea62c5e98cf5d2ced33db4d96216915cd9be961",
+      "bytes": 13285
+    },
+    "p/rect3.dat": {
+      "sha256": "07ac46908b6668d993b6de0fb001a34cd996542106b80ebc7de63317d8dde865",
+      "bytes": 605
+    },
+    "p/stud.dat": {
+      "sha256": "db037d518d7c08bcdc1f0e7497f4f98e97d99850531dd62d602965520f3bf8f4",
+      "bytes": 698
+    },
+    "p/4-4edge.dat": {
+      "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+      "bytes": 1084
+    },
+    "p/4-4cyli.dat": {
+      "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+      "bytes": 2687
+    },
+    "p/4-4disc.dat": {
+      "sha256": "a00b5547776f61a7389d303616987c76b3c4de86ad8ec32f22857e1bd5e5e40f",
+      "bytes": 1137
+    },
+    "p/box4-1.dat": {
+      "sha256": "2ed58df5da841827dfc5f9ac11c0bd7ffd8a455e46f166638e635f61a014b44d",
+      "bytes": 973
+    },
+    "p/box5.dat": {
+      "sha256": "ccb7b8a1d36692335b10ea6aa196849afcad4b15331683ed8112a10b50977318",
+      "bytes": 963
+    },
+    "p/rect1.dat": {
+      "sha256": "48fdcd3181587b4bdc89d356a5aee21268688f3f2fcdd4d6f5c1a3d49b1a1ceb",
+      "bytes": 556
+    }
+  },
+  "independent_actual_source_segments": 10440,
+  "independent_support_segments": 16864,
+  "independent_objects": 8,
+  "independent_source_midpoints_outside_tolerance": 0,
+  "source_check_tolerance_mm": 0.002,
+  "independent_algorithm": "raw_original_triangle_cut_directed_winding_or_boundary_distance_no_mesh_or_section_repairs"
+}

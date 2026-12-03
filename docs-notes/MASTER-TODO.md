@@ -1,3 +1,15 @@
+## Bricks-Arbeitsstand 26.60 – acht weitere Originale 49668 rückgeprüft
+
+MODEL-Füllrichtung bei ankerlosen Füllbahnen begrenzt innerhalb desselben
+Originalkerns neu wählen, freie Wände weiterhin ablehnen. Tatsächliche
+Quell-Beads aktualisieren, alle Stützstarts und ggf. Gesamt-Abzug endgültig
+neu prüfen. 49668 rot × 8 aus dem Rosen-Inventar wirklich als G-Code erzeugt:
+10.440 Quellsegmente rückgeprüft, null getestete Mittelpunkte außerhalb 0,002 mm.
+251 Tests (15 Suiten) und zusätzliche Shapely-1.8-Gegenproben bestanden.
+**Gesamtauftrag bleibt offen:** Narzissen/Tulpen/Rosen noch 8/12/12 Positionen
+gesperrt; keine neuen Sperren. Kein Installationsupdate, Version bleibt 26.54.
+Details: `BRICKS-ARBEITSSTAND-26.60.md`.
+
 ## Bricks-Arbeitsstand 26.59 – Stützstarts und konkrete Original-Fehlerstellen
 
 Neue Stützstarts nach echten Bahnen statt allein neuer Beadfläche erkannt;
