@@ -1,0 +1,1 @@
+{"version":"2026-11-26.67","main_ref":"c942fa8fdf7936ef30d2f12eeff33b70e96d911e","source_ref":"26b9f8182a353d23b9f043e06616a89f488b8d11","byte_identical":true,"method":"separate build --ref origin/main and cmp against immutable branch ZIP","build_log":"releases/main67-build.txt"}

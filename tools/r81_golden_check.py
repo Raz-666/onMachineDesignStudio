@@ -10,6 +10,10 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.68): exact embedded primitive interfaces
+and factored support-hole intersections live in separate Bricks modules.
+23/23 old references reproduced before the version-only re-freeze.
+
 RE-FREEZE HISTORY (R2-2026-11-26.67): Smooth SD is an explicitly sealed
 calibration producer, excluded from ordinary engine transformations. Legacy
 geometry pipeline unchanged, 23/23 reproduced before version-only re-freeze.
@@ -624,19 +628,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': '036c8f68dbddf728046d81aacad422be',
- 'mr02': '00d100b084b0d01d3e23aed90a65d6a0',
- 'mr03': '61916cd524a53f4fdad38f6b9ba0f004',
- 'mr04': '415e6f46999c1bf56fba70243958e15e',
- 'mr05': 'ce485d21e239db5e7565c74fa1837531',
- 'mr06': 'a762322162831c40cec992e10c7982f0',
- 'mr07': 'd42e5457503db42ed2676739a1f32a2f',
- 'mr08': '8316393ddc159e32d88f766b5e6d09b6',
- 'mr09': '6fb28c5f16f564418c6481b2a5490d62',
- 'mr10': '9cbf5884fe8c4cc49aa34d868060c6c1',
- 'mr11': '51b7c2c6de91a4932973b9c928cbddeb',
- 'mr12': 'ad41b1f892b44e9e3b1ece6f9a134a12',
- 'mr13': 'd65c48219c46a4446d2102efa70421d4',
+REF_MD5 = {'mr01': '26c0928294413c0f90ec2fcb802360f7',
+ 'mr02': 'c9561fe3f41ac8e87215a8b1852569c2',
+ 'mr03': '6913f86a7f9dfc9e02385a0e0f9893d6',
+ 'mr04': '7bdbcfe49bb290f3efe2791474b468ee',
+ 'mr05': '96c1cffeef7ceb79554eb3df4ccf9550',
+ 'mr06': '9a8b7de87925281fd40487a0c293e82f',
+ 'mr07': 'dc8ebe1fb984239570d83cdd35473c51',
+ 'mr08': '90303634eee1506bde1b9f29d515082b',
+ 'mr09': '3d85613458c7e77efb53111fcd3981de',
+ 'mr10': '0633136d54eaf079125589f5f17556ec',
+ 'mr11': 'b914073659830fbe32b8cd9e3aa01b2c',
+ 'mr12': '7a8aed1b7c1ac45afdd043abe981d9d9',
+ 'mr13': 'e89ee4215569e1cd101fec8f10ae9cff',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

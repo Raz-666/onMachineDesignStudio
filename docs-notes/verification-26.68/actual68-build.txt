@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/releases/actual68.py", line 47, in <module>
+    assert w>0 or boundary.distance(pt)<=.002,(item['part'],localz,pt,w,boundary.distance(pt))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('66792', 1.7, <POINT (-7.413 10.863)>, 0, 0.2160449351626026)

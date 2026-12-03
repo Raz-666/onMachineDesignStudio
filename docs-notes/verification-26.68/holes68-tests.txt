@@ -1,0 +1,7 @@
+........../home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/shapely/decorators.py:184: DeprecationWarning: The 'resolution' argument is deprecated. Use 'quad_segs' instead
+  result = func(*args, **kwargs)
+.....
+----------------------------------------------------------------------
+Ran 15 tests in 0.094s
+
+OK

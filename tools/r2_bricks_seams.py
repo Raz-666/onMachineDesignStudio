@@ -18,7 +18,7 @@ MAX_SEAMS=8192
 
 class SeamLog:
     def __init__(self,tick=lambda:None):
-        self.tick=tick;self.pairs=0;self.crosses=0;self.records=[]
+        self.tick=tick;self.pairs=0;self.crosses=0;self.records=[];self.interfaces=[]
     def work(self,kind):
         name='pairs' if kind=='pair' else 'crosses';value=getattr(self,name)+1;setattr(self,name,value)
         if value>(MAX_PAIR_TESTS if kind=='pair' else MAX_CROSS_TESTS):
@@ -27,6 +27,10 @@ class SeamLog:
     def add(self,z,phase,corrections):
         if len(self.records)+len(corrections)>MAX_SEAMS:raise CatalogError('Bricks: Nahtkorrektur-Nachweisbudget ueberschritten')
         for r in corrections:self.records.append(dict(z_mm=z,phase=phase,**r))
+    def add_interfaces(self,z,phase,interfaces):
+        if len(self.interfaces)+len(interfaces)>MAX_SEAMS:
+            raise CatalogError('Bricks: Quellschnitt-Interface-Nachweisbudget ueberschritten')
+        for r in interfaces:self.interfaces.append(dict(z_mm=z,phase=phase,**r))
     def envelope(self,start):
         from shapely.geometry import Polygon
         from shapely.ops import unary_union
@@ -34,12 +38,14 @@ class SeamLog:
         # disks alone miss long narrow wedges, a gap-radius dilation invents area.
         return unary_union([Polygon(t) for r in self.records[start:] for t in r.get('swept_triangles_mm',[])])
     def receipt(self):
-        return dict(used=bool(self.records),limit_mm=MAX_GAP_MM,coordinate_system='oriented_source_mm',
+        result=dict(used=bool(self.records),limit_mm=MAX_GAP_MM,coordinate_system='oriented_source_mm',
                     source_mesh_vertices_moved=False,source_triangles_modified=False,
                     matching='mutually_unique_opposite_directed_ends',
                     pairs_joined=len(self.records),max_gap_mm=max((r['gap_mm'] for r in self.records),default=0.),
                     max_endpoint_shift_mm=max((r['endpoint_shift_mm'] for r in self.records),default=0.),
                     pair_tests=self.pairs,cross_tests=self.crosses,corrections=self.records)
+        if self.interfaces:result['exact_internal_source_interfaces']=self.interfaces
+        return result
 
 
 def stitch(points,directed,log):

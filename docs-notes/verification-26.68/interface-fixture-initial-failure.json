@@ -1,0 +1,9 @@
+{
+  "provenance": "Transcribed from observed tool result. The temporary log file was overwritten by the successful rerun; this is not the original raw log.",
+  "suite": "test_release68_bricks_interfaces.py",
+  "tests": 20,
+  "errors": 1,
+  "test": "test_real_triangle_cutter_uses_fallback_and_separate_receipt",
+  "error": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm",
+  "cause": "The fixture straddled two collinear source segments. The intentionally conservative algorithm requires both ends strictly inside ONE existing source segment. The fixture was corrected to exercise that contract; the admission rule was not widened."
+}

@@ -25,7 +25,7 @@ def coordinates(shape):
 class SupportOverlays:
     def __init__(self,tick=lambda:None):
         self.tick=tick;self.work=0;self.calls=0;self.stored=0;self.sizes={}
-        self.partitions=0;self.queries=0;self.pairs=0
+        self.partitions=0;self.queries=0;self.pairs=0;self.hole_partitions=0
 
     def apply(self,method,left,right):
         self.tick()
@@ -44,12 +44,53 @@ class SupportOverlays:
         self.tick()
         cost=max(1,coordinates(left))*max(1,coordinates(right))
         if cost>MAX_PAIR_COORDINATES:
+            if method=='intersection':
+                factored=self._factor_holes(left,right)
+                if factored is not None:return factored
             raise CatalogError('Bricks: Stuetzmasken-Overlay-Arbeitsbudget ueberschritten')
         self._charge(cost)
         self.calls+=1
         result=getattr(left,method)(right)
         if coordinates(result)>MAX_RESULT_COORDINATES:
             raise CatalogError('Bricks: Stuetzmasken-Overlay-Knotenbudget ueberschritten')
+        return result
+
+    def _factor_holes(self,left,right):
+        """A & (outer - holes) == (A & outer) - hole1 - hole2 ...
+
+        Factor ONLY actual complete interior rings of a valid input support
+        polygon, never split/simplify a ring or the original source model.
+        Each native overlay still has the original pair/result/work bounds.
+        Intermediate hole-free areas are private calculation operands, never
+        emitted support masks. A failed subtraction rejects the whole candidate.
+        """
+        from shapely.geometry import Polygon,LineString
+        choices=[(shape,other)for shape,other in ((left,right),(right,left))
+                 if shape.geom_type=='Polygon' and len(shape.interiors)]
+        if not choices:return None
+        polygon,other=min(choices,key=lambda pair:len(pair[0].exterior.coords)/coordinates(pair[0]))
+        size=coordinates(polygon)+coordinates(other)
+        if size>MAX_STORED_COORDINATES:
+            raise CatalogError('Bricks: Stuetzmasken-Index-Knotenbudget ueberschritten')
+        if not polygon.is_valid or not other.is_valid:
+            raise CatalogError('Bricks: ungueltige Stuetzmasken-Komponenten')
+        self.tick();self._charge(size);self.hole_partitions+=1
+        result=self._native('intersection',other,Polygon(polygon.exterior))
+        for hole in polygon.interiors:
+            self.tick()
+            if result.is_empty:break
+            # Closed-set intersection retains hole boundaries, including a
+            # line/point-only contact whose area subtraction would erase it.
+            contacts=self._native('intersection',result,LineString(hole.coords))
+            result=self._native('difference',result,Polygon(hole))
+            if not contacts.is_empty:
+                self.tick()
+                # Prepared containment is an indexed predicate, not an
+                # arrangement-producing overlay. Charge its bounded inputs;
+                # an actual union still pays the unchanged native pair cost.
+                from shapely.prepared import prep
+                self._charge(coordinates(result)+coordinates(contacts))
+                if not prep(result).covers(contacts):result=self._native('union',result,contacts)
         return result
 
     def _charge(self,work):
@@ -117,10 +158,12 @@ class SupportOverlays:
         return mask
 
     def receipt(self):
-        return dict(overlay_calls=self.calls,coordinate_pair_work=self.work,stored_coordinates=self.stored,
+        result=dict(overlay_calls=self.calls,coordinate_pair_work=self.work,stored_coordinates=self.stored,
                     max_pair_coordinates=MAX_PAIR_COORDINATES,max_overlay_work=MAX_OVERLAY_WORK,
                     max_result_coordinates=MAX_RESULT_COORDINATES,max_stored_coordinates=MAX_STORED_COORDINATES,
                     partitioned_intersections=self.partitions,component_index_queries=self.queries,
                     component_candidate_pairs=self.pairs,max_components=MAX_COMPONENTS,
                     max_component_queries=MAX_COMPONENT_QUERIES,max_component_pairs=MAX_COMPONENT_PAIRS,
                     geometry_simplified=False,fragments_deleted=False)
+        if self.hole_partitions:result['factored_hole_intersections']=self.hole_partitions
+        return result

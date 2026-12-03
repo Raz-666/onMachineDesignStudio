@@ -1,0 +1,197 @@
+{
+  "gates": 44,
+  "all_exit_zero": true,
+  "unittest_cases": 513,
+  "macro_passed": 2078,
+  "macro_total": 2078,
+  "golden_cases": 23,
+  "generator_sweep": 481,
+  "audit_cases": 82,
+  "pdf_builders": 28,
+  "pdf_stamps": 28,
+  "new_tests": 36,
+  "first_full_unittest_cases": 512,
+  "post_guard_suites": 23,
+  "final_results": [
+    {
+      "suite": "test_release36_names.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release40_catalogues.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release47_bricks.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release48_textures.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release49_bricks_gcode.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release50_bricks_orientation.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release51_bricks_support.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release52_bricks_whole_job.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release53_bricks_printing.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release54_bricks_boundaries.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release55_bricks_foundation.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release56_bricks_seams.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release57_bricks_junctions.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release58_bricks_removal.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release59_bricks_evidence.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release60_bricks_hatch.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release61_bricks_wall_anchors.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release62_bricks_support_anchors.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release63_botanicals_scope.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release63_bricks_edge_index.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release64_bricks_overlay_budget.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release64_package.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release65_bricks_component_overlays.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release65_host_fixture.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release66_smooth_retraction.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release67_smooth_sd.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release68_bricks_hole_overlays.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release68_bricks_interfaces.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_calibration_and_pause_guards.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release39_calibration_feedback.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release41_flow_plan.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release42_flow_queue.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_release43_flow_sd.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "test_override_flow_regressions.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "config_validator.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "macro_render_test.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "r81_golden_check.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "r165_doc_check.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "r166_template_check.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "r142_spell_lint.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "r197_gen_sweep.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "r232_preset_audit.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "r91_simulate.py",
+      "exit_code": 0
+    },
+    {
+      "suite": "audit_sweep.py",
+      "exit_code": 0
+    }
+  ],
+  "complete_original_sets_approved": 0,
+  "actual_66792_raw_source_check": "FAILED",
+  "actual_66792_production_guard": "PASS_EXPECTED_BLOCKED_NO_GCODE",
+  "actual_support_mask_replay_exact_equality": false
+}

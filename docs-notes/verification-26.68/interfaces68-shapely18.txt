@@ -1,0 +1,7 @@
+..................../home/user/onMachineDesignStudio/tools/r2_bricks_edge_index.py:24: ShapelyDeprecationWarning: STRtree will be changed in 2.0.0 and will not be compatible with versions < 2.
+  self.tree=STRtree(self.shapes)
+.
+----------------------------------------------------------------------
+Ran 21 tests in 0.158s
+
+OK

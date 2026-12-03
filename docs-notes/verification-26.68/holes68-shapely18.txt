@@ -1,0 +1,7 @@
+.../home/user/onMachineDesignStudio/tools/r2_bricks_overlay_budget.py:119: ShapelyDeprecationWarning: STRtree will be changed in 2.0.0 and will not be compatible with versions < 2.
+  tree=STRtree(bb);lookup={id(shape):n for n,shape in enumerate(bb)}
+............
+----------------------------------------------------------------------
+Ran 15 tests in 0.204s
+
+OK
