@@ -40,7 +40,7 @@ def _model_start(paths,previous,base,h,n):
 
 def _attach(plan,tick,expanded):
     from r2_bricks_gcode import geometry_api,polygons,supported,MAX_MOVES,JOIN_MM
-    from r2_bricks_support import paths_for,deposited,XY_GAP_MM,MAX_SUPPORT_AREA_MM2,MAX_SUPPORT_LAYER_UPDATES
+    from r2_bricks_support import deposited,XY_GAP_MM,MAX_SUPPORT_AREA_MM2,MAX_SUPPORT_LAYER_UPDATES
     Polygon,_,_,box,union=geometry_api()
     layers=plan['layers'];h=plan['layer_h'];width=plan['width'];gap=max(width,XY_GAP_MM)
     if h>.24+1e-9:raise CatalogError('Bricks: Modellstuetzen brauchen hoechstens 0.24mm Schichten')
@@ -82,11 +82,12 @@ def _attach(plan,tick,expanded):
     model_ink=[]
     for layer in layers:
         tick();model_ink.append(deposited(layer['walls']+layer['fill'],width))
-    coverage=[];extra=0;model_bases=[];pruned=[];axial_needed=False
+    from r2_bricks_support_hatch import paths as support_paths,start as support_start
+    coverage=[];extra=0;model_bases=[];pruned=[];axial_needed=False;support_changes=[]
     for n,(mask,layer) in enumerate(zip(masks,layers)):
         tick();previous=coverage[n-1] if n else Polygon()
         base=model_ink[n-2] if n>=2 else Polygon()
-        walls=[];fill=[];ink=Polygon();on_model=False;support_bridge=0.
+        walls=[];fill=[];ink=Polygon();on_model=False;support_bridge=0.;ordered=False
         if not mask.is_empty:
             keep=[]
             for piece in polygons(mask):
@@ -103,7 +104,10 @@ def _attach(plan,tick,expanded):
             reachable=union([piece for piece in polygons(free) if piece.boundary.intersects(exterior.boundary)])
             if mask.difference(reachable.buffer(JOIN_MM)).area>1e-6:
                 axial_needed=True
-            walls,fill=paths_for(mask,width,bool(n%2));ink=deposited(walls+fill,width)
+            walls,fill,on_model,support_bridge,ordered,change=support_paths(
+                mask,width,bool(n%2),previous,base,h,n,tick,_model_start)
+            ink=deposited(walls+fill,width)
+            if change is not None:support_changes.append(dict(layer=n+1,**change))
             if ink.difference(mask.buffer(JOIN_MM*2)).area>1e-5:
                 raise CatalogError('Bricks: Modellstuetzbahn verlaesst freigegebene Flaeche')
             # Current AND adjacent source layers must be empty around supports;
@@ -113,11 +117,10 @@ def _attach(plan,tick,expanded):
                     raise CatalogError('Bricks: Modellstuetze verletzt Seiten-/Trennschichtabstand')
             if any(p.area<4*width**2 for p in polygons(mask)):
                 raise CatalogError('Bricks: Modellstuetz-Auflage zu klein')
-            on_model,support_bridge=_model_start(walls+fill,previous,base,h,n)
             if on_model:
                 fresh=ink.difference(previous.buffer(h+JOIN_MM))
                 model_bases.append(dict(layer=n+1,source_last_layer=n-1,z_gap_mm=h,area_mm2=fresh.area))
-        layer['support_walls']=walls;layer['support_fill']=fill;layer['support_on_model']=on_model;layer['support_bridge_mm']=support_bridge
+        layer['support_walls']=walls;layer['support_fill']=fill;layer['support_on_model']=on_model;layer['support_bridge_mm']=support_bridge;layer['support_wall_anchors']=ordered
         coverage.append(ink);extra+=sum(len(p)-1 for p in walls+fill)
         if extra+plan['moves']>MAX_MOVES:raise CatalogError('Bricks: Modellstuetz-/Bahnbudget ueberschritten')
     # Retry a rejected source hatch only within its unchanged original core.
@@ -150,11 +153,11 @@ def _attach(plan,tick,expanded):
         # never retain a start justified only by the superseded hatch.
         model_bases=[]
         for n,layer in enumerate(layers):
-            tick();paths=layer['support_walls']+layer['support_fill']
+            tick()
             previous=coverage[n-1] if n else Polygon()
             base=model_ink[n-2] if n>=2 else Polygon()
-            on_model,bridge=_model_start(paths,previous,base,h,n)
-            layer['support_on_model']=on_model;layer['support_bridge_mm']=bridge
+            on_model,bridge,ordered=support_start(layer['support_walls'],layer['support_fill'],previous,base,h,n,width,_model_start)
+            layer['support_on_model']=on_model;layer['support_bridge_mm']=bridge;layer['support_wall_anchors']=ordered
             if on_model:
                 fresh=coverage[n].difference(previous.buffer(h+JOIN_MM))
                 model_bases.append(dict(layer=n+1,source_last_layer=n-1,z_gap_mm=h,area_mm2=fresh.area))
@@ -174,5 +177,6 @@ def _attach(plan,tick,expanded):
     plan['support']=dict(mode='MODEL',used=bool(extra),xy_gap_mm=gap,z_gap_mm=h,requests=requests,moves=extra,
                          dense=True,model_base_layers=model_bases,side_access_checked=True,
                          physical_removal_verified=False,bounds_within_source_xy=not expanded,allowed_xy_margin_mm=margin,
-                         pruned_unprintable_components=pruned,downward_removal=removal,source_hatch_changes=hatch_changes)
+                         pruned_unprintable_components=pruned,downward_removal=removal,source_hatch_changes=hatch_changes,
+                         support_hatch_changes=support_changes,support_wall_anchor_layers=[i+1 for i,l in enumerate(layers) if l['support_wall_anchors']])
     return plan
