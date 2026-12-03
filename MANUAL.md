@@ -1,5 +1,15 @@
 # R2-D2 Macro System — The User Manual
 
+> **Aktueller Software- und Druckpaketstand:**
+> Das Software-UPDATE enthält die Quellzellen-/Ecknaht-Prüfung für Original24866,
+> getrennte Stützmasken-Union für Original30093 und die Review-Packer-Korrektur.
+> Micro Orchid bleibt bei Original32607 und93061 gesperrt; kein Teil-Druckpaket.
+> Das separat gelieferte vollständige Micro-Peace-Lily-Druckpaket bleibt
+> unverändert und braucht eine **physisch montierte 0,3-mm-Düse**.
+> Die 15 G-Code-Dateien wurden mit aktuellem Code erneut erzeugt und sind
+> bytegleich. Keine physische Passungs-/Montageabnahme, keine vollständige
+> Botanicals-Gesamtfreigabe. Paketdetails: `docs/RELEASE_R2-2026-11-26.70_REPORT.md`.
+
 > **26.69: vollständige Micro-Peace-Lily-Druckdateien (6614217-1).**
 > Alle 16 Originalpositionen / 46 Exemplare auf 15 Druckdateien, PLA und
 > **tatsächlich montierte 0,3-mm-Düse**. Düse physisch wechseln und den
@@ -41,7 +51,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.69`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.70`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.

@@ -1,3 +1,23 @@
+## Vollständiges Software-UPDATE 26.70 – Commit und ZIP
+
+Neues vollständiges versioniertes Software-UPDATE aus zuvor committetem
+Quell-Freeze, danach separater ZIP-/SHA256-Commit. .69-Archive unverändert;
+.70 enthält auch bc98ed2,152bf6a,fe13c66. Beide Legacy-Engines gegenüber
+fe13c66 nur Release-Stempel, 23 Goldens davor/danach PASS. 28 PDFs neu gebaut.
+Vollständiger Nachlauf 48 Programme: zwei Erstfehler separat erhalten
+(Review-Reproduzierbarkeit während Quelldateiänderungen; historische
+Handbuchklammer), Wiederholungen ohne Testabschwächung bestanden. Final
+48/48 PASS, 600 unittest-Fälle, 2078 Makrochecks. Endgültige Resultate
+und SHA256-Belege: docs-notes/verification-26.70; Releasebeschreibung:
+docs/RELEASE_R2-2026-11-26.70_REPORT.md. ZIP gegen genaue committed Dateien,
+Blobs, Modi, CRC, Sidecar und r199 prüfen; keine Cache-/Arbeitsbereichsbytes.
+
+Orchid32607/93061 weiterhin gesperrt, auch im neuen separat authentifizierten
+Quellfeld-Replay; keine Dreiecke ergänzt, keine Toleranz erweitert, kein
+Teilsatz freigegeben. Vollständige Lily unverändert als separates .69-Paket,
+0,3-mm-Düse physisch erforderlich. Keine physische oder Gesamtfreigabe.
+CI laufend heißt nicht grün; kein automatischer Merge.
+
 ## Weitere Quellarbeit – 24866 im regulären Pfad gelöst
 
 Original 24866 Farbe25 x4 nun regulärer G-Code mit unabhängiger staged Sperre
