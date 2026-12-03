@@ -9,6 +9,9 @@ MAX_PAIR_COORDINATES=2000000
 MAX_OVERLAY_WORK=50000000
 MAX_RESULT_COORDINATES=65536
 MAX_STORED_COORDINATES=250000
+MAX_COMPONENTS=4096
+MAX_COMPONENT_QUERIES=32768
+MAX_COMPONENT_PAIRS=32768
 
 
 def coordinates(shape):
@@ -22,15 +25,85 @@ def coordinates(shape):
 class SupportOverlays:
     def __init__(self,tick=lambda:None):
         self.tick=tick;self.work=0;self.calls=0;self.stored=0;self.sizes={}
+        self.partitions=0;self.queries=0;self.pairs=0
 
     def apply(self,method,left,right):
         self.tick()
         if method not in ('intersection','union'):raise ValueError('Unsupported support overlay')
         a,b=coordinates(left),coordinates(right);cost=max(1,a)*max(1,b)
         if cost>MAX_PAIR_COORDINATES or self.work+cost>MAX_OVERLAY_WORK:
+            # Only partition an otherwise rejected intersection of valid,
+            # already-disjoint polygon components. Never split/simplify a ring
+            # or relax the native per-pair or cumulative work limits.
+            kinds=(left.geom_type,right.geom_type)
+            if method=='intersection' and 'MultiPolygon' in kinds and all(k in ('Polygon','MultiPolygon')for k in kinds):
+                return self._partition(left,right,a+b)
+        return self._native(method,left,right)
+
+    def _native(self,method,left,right):
+        self.tick()
+        cost=max(1,coordinates(left))*max(1,coordinates(right))
+        if cost>MAX_PAIR_COORDINATES:
             raise CatalogError('Bricks: Stuetzmasken-Overlay-Arbeitsbudget ueberschritten')
-        self.work+=cost;self.calls+=1
+        self._charge(cost)
+        self.calls+=1
         result=getattr(left,method)(right)
+        if coordinates(result)>MAX_RESULT_COORDINATES:
+            raise CatalogError('Bricks: Stuetzmasken-Overlay-Knotenbudget ueberschritten')
+        return result
+
+    def _charge(self,work):
+        if self.work+work>MAX_OVERLAY_WORK:
+            raise CatalogError('Bricks: Stuetzmasken-Overlay-Arbeitsbudget ueberschritten')
+        self.work+=work
+
+    def _partition(self,left,right,input_size):
+        import operator
+        from shapely.geometry import Polygon
+        from shapely.strtree import STRtree
+        from shapely.ops import unary_union
+        self.tick();self._charge(input_size)
+        if input_size>MAX_STORED_COORDINATES:
+            raise CatalogError('Bricks: Stuetzmasken-Index-Knotenbudget ueberschritten')
+        aa=list(left.geoms)if left.geom_type=='MultiPolygon'else[left]
+        bb=list(right.geoms)if right.geom_type=='MultiPolygon'else[right]
+        if max(len(aa),len(bb))>MAX_COMPONENTS:
+            raise CatalogError('Bricks: Stuetzmasken-Komponentenbudget ueberschritten')
+        if not left.is_valid or not right.is_valid:
+            raise CatalogError('Bricks: ungueltige Stuetzmasken-Komponenten')
+        # Valid MultiPolygon interiors do not overlap. Their pairwise exact
+        # intersections also have disjoint interiors, so reassembly cannot
+        # create an all-overlapping mask arrangement. Include boundary-only
+        # contacts: STRtree's envelope query is conservative, no area filter.
+        tree=STRtree(bb);lookup={id(shape):n for n,shape in enumerate(bb)}
+        parts=[];size=0;self.partitions+=1
+        for shape in aa:
+            self.tick();self.queries+=1;self._charge(1)
+            if self.queries>MAX_COMPONENT_QUERIES:
+                raise CatalogError('Bricks: Stuetzmasken-Indexabfragebudget ueberschritten')
+            selected=set()
+            for found in tree.query(shape):
+                self.tick()
+                try:index=operator.index(found)
+                except TypeError:
+                    if id(found)not in lookup:raise CatalogError('Bricks: unbekanntes Stuetzmasken-Indexergebnis')
+                    index=lookup[id(found)]
+                if not 0<=index<len(bb):raise CatalogError('Bricks: ungueltiges Stuetzmasken-Indexergebnis')
+                selected.add(index)
+            for index in sorted(selected):
+                self.pairs+=1
+                if self.pairs>MAX_COMPONENT_PAIRS:
+                    raise CatalogError('Bricks: Stuetzmasken-Komponentenpaarbudget ueberschritten')
+                result=self._native('intersection',shape,bb[index])
+                if not result.is_empty:
+                    size+=coordinates(result)
+                    if size>MAX_RESULT_COORDINATES:
+                        raise CatalogError('Bricks: Stuetzmasken-Overlay-Knotenbudget ueberschritten')
+                    parts.append(result)
+        self.tick();self._charge(size)
+        if not parts:return Polygon()
+        self.calls+=1
+        result=unary_union(parts) # exact set union; no buffer/precision grid
         if coordinates(result)>MAX_RESULT_COORDINATES:
             raise CatalogError('Bricks: Stuetzmasken-Overlay-Knotenbudget ueberschritten')
         return result
@@ -47,4 +120,7 @@ class SupportOverlays:
         return dict(overlay_calls=self.calls,coordinate_pair_work=self.work,stored_coordinates=self.stored,
                     max_pair_coordinates=MAX_PAIR_COORDINATES,max_overlay_work=MAX_OVERLAY_WORK,
                     max_result_coordinates=MAX_RESULT_COORDINATES,max_stored_coordinates=MAX_STORED_COORDINATES,
+                    partitioned_intersections=self.partitions,component_index_queries=self.queries,
+                    component_candidate_pairs=self.pairs,max_components=MAX_COMPONENTS,
+                    max_component_queries=MAX_COMPONENT_QUERIES,max_component_pairs=MAX_COMPONENT_PAIRS,
                     geometry_simplified=False,fragments_deleted=False)

@@ -61,6 +61,7 @@ jobs:
           python3 tools/test_release63_bricks_edge_index.py
           python3 tools/test_release64_bricks_overlay_budget.py
           python3 tools/test_release64_package.py
+          python3 tools/test_release65_bricks_component_overlays.py
           python3 tools/test_release38_originals_and_sources.py
           python3 tools/test_release43_flow_sd.py
           python3 tools/test_release42_flow_queue.py
