@@ -136,10 +136,14 @@ def _attach(plan,tick,expanded):
                 raise CatalogError('Bricks: Modellstuetz-/Bahnbudget ueberschritten')
             plan['moves']+=delta;layer['fill']=fill
             model_ink[n]=deposited(layer['walls']+fill,width)
-            hatch_changes.append(dict(layer=n+1,angle_deg=angle,old_paths=len(old),new_paths=len(fill)))
+            selection=angle if isinstance(angle,dict) else dict(angle_deg=angle)
+            hatch_changes.append(dict(layer=n+1,old_paths=len(old),new_paths=len(fill),**selection))
         layer['bridge_mm']=bridge
-        layer['on_support']=bool(layer['_needs_support'])
-        if layer['on_support'] and head.is_empty:raise CatalogError('Bricks: kein extrudierter Modellstuetzkopf')
+        # The final wall/fill proof above already used only REAL head ink.
+        # An empty head can no longer be necessary after a successful retry:
+        # previous source / already printed walls supplied all actual anchors.
+        # Never preserve an obsolete pre-support demand as fictional contact.
+        layer['on_support']=bool(layer['_needs_support']) and not head.is_empty
     if hatch_changes:
         # A source hatch may have been a real support BASE for a later layer.
         # Reprove EVERY support start against the FINAL actual source beads,
@@ -167,7 +171,7 @@ def _attach(plan,tick,expanded):
         plan['bounds'][0][0]=min(lo[0],support_bounds[0]);plan['bounds'][0][1]=min(lo[1],support_bounds[1])
         plan['bounds'][1][0]=max(hi[0],support_bounds[2]);plan['bounds'][1][1]=max(hi[1],support_bounds[3])
     plan['moves']+=extra
-    plan['support']=dict(mode='MODEL',used=True,xy_gap_mm=gap,z_gap_mm=h,requests=requests,moves=extra,
+    plan['support']=dict(mode='MODEL',used=bool(extra),xy_gap_mm=gap,z_gap_mm=h,requests=requests,moves=extra,
                          dense=True,model_base_layers=model_bases,side_access_checked=True,
                          physical_removal_verified=False,bounds_within_source_xy=not expanded,allowed_xy_margin_mm=margin,
                          pruned_unprintable_components=pruned,downward_removal=removal,source_hatch_changes=hatch_changes)

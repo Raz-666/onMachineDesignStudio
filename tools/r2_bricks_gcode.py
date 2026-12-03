@@ -154,15 +154,18 @@ def hatch(region,width,vertical=False):
     return paths
 
 
-def supported(paths,previous,height,first=False):
-    """Every unsupported extrusion span needs two previous-layer anchors.
+def supported(paths,previous,height,first=False,same_layer=None):
+    """Every unsupported extrusion span needs two real, already printed anchors.
 
     <=45 degree outward stepping allowed. Longer free spans are real bridges,
     capped at 15mm, never guessed support columns. Caller selects safest axis.
+    Optional same_layer is ACTUAL material already printed by the caller, not
+    a planned future path. It gets no 45-degree/height expansion.
     """
     if first:return 0.
     Polygon,LineString,MultiPolygon,box,union=geometry_api()
     substrate=previous.buffer(height+JOIN_MM)
+    if same_layer is not None:substrate=substrate.union(same_layer)
     worst=0.
     for path in paths:
         line=LineString(path)

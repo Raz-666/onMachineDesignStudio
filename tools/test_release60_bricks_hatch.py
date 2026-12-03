@@ -46,7 +46,7 @@ class AnchoredHatch(unittest.TestCase):
 
     def test_no_candidate_silently_deletes_bad_paths(self):
         shape,width,walls,_,old,_,substrate=fixture()
-        with patch.object(hatches,'ANGLES',(0,90)):
+        with patch.object(hatches,'ANGLES',(0,90)),patch('r2_bricks_hatch_tails.MAX_TAIL_WIDTHS',0):
             with self.assertRaises(CatalogError):hatches.anchored(shape,walls,old,substrate,.2,width)
         self.assertTrue(old)
 

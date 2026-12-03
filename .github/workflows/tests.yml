@@ -50,6 +50,7 @@ jobs:
           python3 tools/test_release58_bricks_removal.py
           python3 tools/test_release59_bricks_evidence.py
           python3 tools/test_release60_bricks_hatch.py
+          python3 tools/test_release61_bricks_wall_anchors.py
           python3 tools/test_release38_originals_and_sources.py
           python3 tools/test_release43_flow_sd.py
           python3 tools/test_release42_flow_queue.py
