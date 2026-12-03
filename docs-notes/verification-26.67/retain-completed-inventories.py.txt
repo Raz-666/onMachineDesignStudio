@@ -1,0 +1,16 @@
+from pathlib import Path
+import json,collections,shutil,hashlib
+inv=Path('docs-notes/verification-26.67-inventory');inv.mkdir(exist_ok=True)
+scope=json.loads(Path('docs-notes/verification-26.65-postpackage/botanicals-scope.json').read_text())
+for row in scope['sets']:
+ if row['status']!='NOT_VERIFIED':continue
+ p=Path('releases/postfreeze66-proofs')/(row['set_num']+'-proof.json')
+ if not p.exists():continue
+ result=json.loads(p.read_text());target=inv/p.name
+ if target.exists():assert target.read_bytes()==p.read_bytes()
+ else:shutil.copyfile(p,target)
+ row.update(status=result['status'],proof='verification-26.67-inventory/'+p.name,actual_gcode=result['actual_gcode'],blocked_rows=result.get('report',{}).get('blocked_rows',0),verifier_code_commit='1e36aded2ce247432999ffc7cc0d09c8ba975e5a')
+scope['status_counts']=dict(collections.Counter(r['status']for r in scope['sets']))
+(inv/'botanicals-scope.json').write_text(json.dumps(scope,indent=2)+'\n')
+(inv/'SHA256.json').write_text(json.dumps({p.name:hashlib.sha256(p.read_bytes()).hexdigest()for p in sorted(inv.iterdir())if p.is_file()and p.name!='SHA256.json'},indent=2)+'\n')
+print(scope['status_counts'])

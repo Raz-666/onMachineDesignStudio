@@ -1,5 +1,15 @@
 ## 26.67: Smooth als echter SD-Druck
 
+Lokaler Abschluss: 42 Gates schließlich grün / 477 unittest, Makro 2078/2078,
+Golden 23/23, Gen Sweep 481/481, Audit 82/0 FAIL, alle 28 PDFs .67.
+20 neue Smooth-Tests plus Shapely1.8; echter Default19-Reader complete/331Moves.
+Initialfehler und Nachläufe erhalten, kein erfundener fehlerfreier Erstlauf.
+.66 nach PR61 bei zwei grünen CI-Läufen gemergt, main-Neubau bytegleich.
+Inventar-Freeze: 25 BLOCKED, 23 NOT_VERIFIED, 13 MISSING_INVENTORY; 0 Freigaben.
+Weitere Ergebnisse bis main-Vergleich getrennt sichern, ZIP nicht überschreiben.
+C39-09..12 global und Register #67 bleiben offen. Details verification-26.67.
+
+
 Smooth-LCD startet jetzt eine separat erzeugte, bestaetigte Virtual-SD-Datei:
 Haftbasis mit 2mm Brim auf L1 (maximal halber Testfeed), unveraenderte Messlinien
 auf L2. Echte Pause/Weiter/Abbruch sowie Z/Fan im Hauptmenue Kalib SD Steuerung.

@@ -44,3 +44,18 @@ Gepinnte Upstream-Datei-/Blob-/Hashreferenzen: `verification-26.39/upstream-sour
 sind essenziell und bleiben ausdrücklich offen, nicht auf Hardwaretests
 abgeschoben. Diese Offline-Umbauten als Nächstes bearbeiten; danach echte
 Druck-/Abbruch-/Babysteppingabnahme am Zielgerät.
+
+## Eingrenzter Implementierungsnachtrag 26.67 (kein globaler Abschluss)
+
+Smooth hat jetzt einen separaten ausführbaren Virtual-SD-LCD-Weg über die
+bestehende globale FIFO. Langsame geschlossene Haftbasis mit 2mm Kontaktbrim
+auf L1, frühere Messlinien auf L2, frisches Bettmesh, echter SD-Status,
+Pause/Weiter/bestätigter Abbruch sowie wirksames Z/Fan während der Messphase.
+Ergebnisübernahme benutzt den erfolgreich abgeschlossenen Snapshot. Direkter
+Konsolenaufruf bleibt Altpfad. Details und echte gepinnte Reader-/Canceltests:
+`SMOOTH-SD-26.67.md`, `verification-26.67/`.
+
+Damit haben C39-09..12 neben FLOW einen zweiten eng begrenzten implementierten
+Pfad. **ALLE Kalibriermuster zusammen bleiben offen**, insbesondere PA,
+Temperatur, Retract und andere direkte Muster. Keine Hardware-/Haftungsabnahme.
+B39-ALL und übrige MASTER-Aufträge bleiben ebenfalls offen; 0 ganze Originalsets.
