@@ -1,0 +1,22 @@
+27262 X 15 Bricks: Detail kleiner als druckbare Linienbreite
+/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/shapely/constructive.py:245: RuntimeWarning: divide by zero encountered in buffer
+  return lib.buffer(
+/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/shapely/constructive.py:245: RuntimeWarning: invalid value encountered in buffer
+  return lib.buffer(
+27262 X -15 Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt
+27262 X 30 Bricks: Detail kleiner als druckbare Linienbreite
+27262 X -30 Bricks: Detail kleiner als druckbare Linienbreite
+27262 X 45 Bricks: Detail kleiner als druckbare Linienbreite
+27262 X -45 Bricks: Loch/Detail geht beim Bahnversatz verloren
+27262 Y 15 Bricks: Detail kleiner als druckbare Linienbreite
+27262 Y -15 Bricks: Detail kleiner als druckbare Linienbreite
+27262 Y 30 Bricks: Detail kleiner als druckbare Linienbreite
+27262 Y -30 Bricks: Detail kleiner als druckbare Linienbreite
+27262 Y 45 Bricks: Detail kleiner als druckbare Linienbreite
+27262 Y -45 Bricks: Detail kleiner als druckbare Linienbreite
+27262 Z 15 Bricks: fehlende Quellflaeche am Z-Ereignis - keine erfundene Deck-/Bodenschicht
+27262 Z -15 Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt
+27262 Z 30 Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt
+27262 Z -30 Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt
+27262 Z 45 Bricks: gekruemmte freie Bahn braucht Supports
+27262 Z -45 Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt

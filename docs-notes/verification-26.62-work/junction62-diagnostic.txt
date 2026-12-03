@@ -1,0 +1,29 @@
+11476 MOVED 0 0.0
+15362 MOVED 0 0.0
+16770 MOVED 0 0.0
+22961 MOVED 0 0.0
+24855 MOVED 0 0.0
+24866 MOVED 0 0.0
+2586 MOVED 12 0.00014248283160528093
+2586 Counter({'Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm': 5, 'Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung': 1})
+27262 MOVED 2 2.566893821555146e-07
+27262 Counter({'Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt': 2, 'Bricks: gekruemmte freie Bahn braucht Supports': 2, 'Bricks: Detail kleiner als druckbare Linienbreite': 2})
+27940 MOVED 0 0.0
+32016 MOVED 10 0.0003063953395219841
+32016 Counter({'Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm': 2, 'Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung': 2, 'Bricks: fehlende Quellflaeche am Z-Ereignis - keine erfundene Deck-/Bodenschicht': 2})
+32123b MOVED 0 0.0
+42135 MOVED 8 0.00033743202768397374
+42135 Counter({'Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm': 5, 'Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung': 1})
+42195 MOVED 0 0.0
+47456 MOVED 0 0.0
+47458 MOVED 0 0.0
+53923 MOVED 4 0.000400000000000178
+53923 Counter({'Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm': 4, 'Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur': 2})
+57906 MOVED 0 0.0
+67329 MOVED 0 0.0
+67811 MOVED 12 0.0022355633662758615
+67811 Counter({'Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm': 4, 'Bricks: null-dicke Quellkante ausserhalb belegten Materials': 1, 'Suchbudget erreicht': 1})
+85984 MOVED 0 0.0
+90202 MOVED 0 0.0
+93604 MOVED 0 0.0
+99207 MOVED 0 0.0

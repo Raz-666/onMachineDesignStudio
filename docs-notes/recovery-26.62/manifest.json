@@ -1,0 +1,10 @@
+{
+  "code_commit": "bf52b89d3d2a251c2ffd54d1a923c6e61ba92324",
+  "complete_set": false,
+  "newly_admitted_original_positions": 0,
+  "files": {
+    "tools/r2_bricks_support_hatch.py": "24dcefb97f0028d2c79cd7a61f12d7cd5f03c956b0f529ab3a950d021740ae01",
+    "tools/r2_bricks_support_model.py": "a100254e21344401a1ede1fd4b0dfb7dcc6c36b2e3111cf3d7dec038d659fb9d",
+    "tools/test_release62_bricks_support_anchors.py": "2320d8020df7eaa3f61b88cc64b97874853fb587d223c54e11aada5719adbf0c"
+  }
+}

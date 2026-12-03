@@ -1,0 +1,18 @@
+import sys,math
+sys.path[:0]=['tools']
+from verify_bricks_sets import LocalLibrary
+from lego_rebrickable_ldraw_catalog import part_mesh
+from r2_bricks_mesh_seams import repair,surfaces
+from r2_bricks_vertex_seams import repair as corner
+from r2_bricks_edge_strips import strips
+from r2_bricks_orientation import rotate,choose
+for part in sys.argv[1:] or ['27262']:
+ raw,_=part_mesh(LocalLibrary('.cache/ldraw-current54','.cache/ldraw-unofficial55'),dict(part_num=part));m,r=repair(raw);m,v=corner(m,original=raw);ss,s=strips(m);patch=surfaces(r)+ss
+ for axis in ['X','Y','Z']:
+  for angle in [15,-15,30,-30,45,-45]:
+   c=math.cos(math.radians(angle));s=math.sin(math.radians(angle))
+   matrix={'X':((1,0,0),(0,c,-s),(0,s,c)),'Y':((c,0,s),(0,1,0),(-s,0,c)),'Z':((c,-s,0),(s,c,0),(0,0,1))}[axis]
+   try:
+    p,pose=choose(rotate(m,matrix),.2,.4,[0,0,220,220],250,'PLA','ORIGINAL',support_mode='MODEL',seam_surfaces=rotate(patch,matrix))
+    print(part,axis,angle,'PASS',len(p['layers']),p['support'].get('support_hatch_changes'),flush=True)
+   except Exception as e:print(part,axis,angle,str(e),flush=True)

@@ -1,3 +1,16 @@
+## Bricks-Arbeitsstand 26.62 – Stützanker geprüft, keine neue Originalfreigabe
+
+Stützwände zuerst unabhängig belegen, nur deren echte bereits gedruckte Beads
+als Füllanker zulassen; unveränderte Luft-/Seitenabstände und Endreproof auf
+endgültigen Modellbasen. Gezielte begrenzte Stützfüllungssuche mit Manifestbeleg.
+279 Tests (17 Suiten), sechs Shapely-1.8-Gegenproben und zehn bisher zugelassene
+Originalexemplare erneut rückgeprüft; letztere sind KEINE neuen Zulassungen.
+Alle 56 Positionen / 447 Exemplare nochmals angefordert, 256 Quellhashes identisch.
+Weiterhin 7/12/11 gesperrt, keine neuen Sperren und keine neuen Freigaben.
+Erfolglose Rand-/Raster-/Reihenfolgeexperimente entfernt; numerische zusätzliche
+Reparaturkandidaten nicht integriert. Kein vollständiges Set, kein Installer,
+Version bleibt 26.54. Details: `BRICKS-ARBEITSSTAND-26.62.md`.
+
 ## Bricks-Arbeitsstand 26.61 – zehn weitere Originale rückgeprüft
 
 Bereits gedruckte, zuvor unabhängig belegte Quellwände als reale Füllanker
