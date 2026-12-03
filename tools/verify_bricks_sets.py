@@ -11,7 +11,7 @@ import csv
 import hashlib
 import json
 from pathlib import Path
-from r2_catalog import CatalogError,identifier
+from r2_catalog import CatalogError,identifier,atomic
 import r2_bricks_gcode as g
 from r2_bricks_job import BricksJobError
 
@@ -88,7 +88,7 @@ def verify(set_nums,inventories,colors,part_files,library,output,settings,revisi
     out=Path(output)
     if out.exists():raise CatalogError('Verification output exists - use a NEW directory')
     set_nums=[identifier(s) for s in set_nums]
-    if not 1<=len(set_nums)<=64 or len(set_nums)!=len(set(set_nums)):raise CatalogError('Invalid set selection')
+    if not 1<=len(set_nums)<=256 or len(set_nums)!=len(set(set_nums)):raise CatalogError('Invalid set selection')
     selected,rows,inputs=read_inventories(inventories,colors,part_files,set_nums)
     out.mkdir(parents=True);proofs=[]
     for s in set_nums:
@@ -113,13 +113,45 @@ def verify(set_nums,inventories,colors,part_files,library,output,settings,revisi
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ('inventories','colors','library','output'):p.add_argument('--'+name,required=True)
-    p.add_argument('--inventory-parts',nargs='+',required=True);p.add_argument('--sets',nargs='+',required=True)
+    p.add_argument('--inventory-parts',nargs='+',required=True)
+    selection=p.add_mutually_exclusive_group(required=True)
+    selection.add_argument('--sets',nargs='+')
+    selection.add_argument('--all-botanicals',action='store_true')
+    p.add_argument('--sets-csv');p.add_argument('--themes-csv')
+    p.add_argument('--scope-only',action='store_true')
     p.add_argument('--library-revision',default='unspecified');p.add_argument('--unofficial-library')
     a=p.parse_args()
+    scope=None
+    if a.all_botanicals:
+        if not a.sets_csv or not a.themes_csv:p.error('--all-botanicals needs --sets-csv and --themes-csv')
+        from r2_botanicals_scope import discover
+        scope=discover(a.sets_csv,a.themes_csv)
+        a.sets=[row['set_num']for row in scope['sets']]
+        _,rows,_=read_inventories(a.inventories,a.colors,a.inventory_parts,a.sets)
+        for row in scope['sets']:
+            basket=rows[row['set_num']]
+            row.update(requested_rows=len(basket),requested_instances=sum(r['quantity']for r in basket),
+                       status='NOT_VERIFIED' if basket else 'MISSING_INVENTORY')
+        scope['sets_with_inventory']=sum(bool(rows[s])for s in a.sets)
+        if a.scope_only:
+            out=Path(a.output)
+            if out.exists():raise CatalogError('Scope output exists - use a NEW path')
+            atomic(out,(json.dumps(scope,indent=2)+'\n').encode())
+            print(scope['set_count'],'sets,',scope['sets_with_inventory'],'with inventory, 0 verified')
+            return 2
+    elif a.scope_only:p.error('--scope-only requires --all-botanicals')
     # Developer reference envelope, NOT a printer configuration/test Go.
     settings=dict(bed=[0,0,220,220],nozzle=.4,layer_h=.2,material='PLA',max_z=250.,max_velocity=120.,max_accel=1500.,
                   filament=1.75,orientation='AUTO',support_mode='MODEL',color_mode='MANUAL')
     results=verify(a.sets,a.inventories,a.colors,a.inventory_parts,a.library,a.output,settings,a.library_revision,a.unofficial_library)
+    if scope is not None:
+        by_id={r['set_num']:r for r in results}
+        for row in scope['sets']:
+            result=by_id[row['set_num']]
+            row.update(status=result['status'],actual_gcode=result['actual_gcode'])
+        scope['fully_verified_sets']=0 # G-code generation alone is NOT full source/assembly/physical approval.
+        scope['gcode_generated_sets']=sum(r['status']=='GENERATED'for r in results)
+        atomic(Path(a.output)/'botanicals-scope.json',(json.dumps(scope,indent=2)+'\n').encode())
     return 0 if all(r['status']=='GENERATED' for r in results) else 2
 
 
