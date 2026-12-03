@@ -88,6 +88,7 @@ def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_move
     geometry_api()  # dependency failures are not mistaken for an unsuitable pose
     if mode not in MODES:raise CatalogError('Bricks: unbekannte Druckausrichtung')
     if len(mesh)>MAX_TRIANGLES:raise CatalogError('Bricks: Mesh-Budget ueberschritten')
+    from shapely.errors import ShapelyError
     original_bounds=bounds(mesh)
     modes=tuple(ROTATIONS) if mode=='AUTO' else (mode,)
     best=None;score=None;attempts=[];used=0;complete=True
@@ -125,8 +126,10 @@ def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_move
             rank=(bool(p.get('support',{}).get('used')),bridge,bridge_layers,-(area or 0),p['height'],
                   (high[0]-low[0])*(high[1]-low[1]),index)
             if score is None or rank<score:best=(p,name,matrix);score=rank
-        except (CatalogError,ValueError) as error:
-            if mode!='AUTO':raise
+        except (CatalogError,ValueError,ShapelyError) as error:
+            if isinstance(error,ShapelyError):
+                error=CatalogError('Bricks: GEOS konnte diesen Geometriekandidaten nicht verlaesslich auswerten')
+            if mode!='AUTO':raise error
             # Only fixed local categories, no arbitrary exception/asset text.
             record['reason']='Geometrie/Supports/Detail oder Druckraum nicht geeignet'
             record['detail']=str(error)[:512]

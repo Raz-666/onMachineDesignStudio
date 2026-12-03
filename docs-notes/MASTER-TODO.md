@@ -1,3 +1,12 @@
+## Bricks-Arbeitsstand 26.57 – Originalanschlüsse statt pauschaler Sperre
+
+Eindeutige lange/kurze Quellkantenabschnitte und enge koplanare Eckanschlüsse
+numerisch zugeordnet (max. 0,01 mm, vollständig protokolliert). 3941 × 2 rot
+und 3942c × 4 orange jetzt tatsächlich als G-Code erzeugt und gegen unveränderte
+Originaldreiecke rückgeprüft. **Gesamtauftrag nicht fertig:** vollständige Sets
+40646-1 / 40461-1 / 40460-1 noch 9 / 14 / 14 Positionen gesperrt. Kein neues
+installierbares Update, Produktversion bleibt 26.54. Details: `BRICKS-ARBEITSSTAND-26.57.md`.
+
 ## Bricks-Arbeitsstand 26.56 – Gesamtauftrag weiter offen
 
 Freigegebene eindeutige numerische Nähte bis 0,01 mm mit Einzelnachweis,

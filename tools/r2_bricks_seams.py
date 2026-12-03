@@ -28,9 +28,11 @@ class SeamLog:
         if len(self.records)+len(corrections)>MAX_SEAMS:raise CatalogError('Bricks: Nahtkorrektur-Nachweisbudget ueberschritten')
         for r in corrections:self.records.append(dict(z_mm=z,phase=phase,**r))
     def envelope(self,start):
-        from shapely.geometry import LineString
+        from shapely.geometry import Polygon
         from shapely.ops import unary_union
-        return unary_union([LineString([r['from_mm'],r['to_mm']]).buffer(r['gap_mm']+1e-9) for r in self.records[start:] if 'from_mm' in r])
+        # Only the exact area swept by the two incident source edges. Endpoint
+        # disks alone miss long narrow wedges, a gap-radius dilation invents area.
+        return unary_union([Polygon(t) for r in self.records[start:] for t in r.get('swept_triangles_mm',[])])
     def receipt(self):
         return dict(used=bool(self.records),limit_mm=MAX_GAP_MM,coordinate_system='oriented_source_mm',
                     source_mesh_vertices_moved=False,source_triangles_modified=False,
@@ -84,4 +86,12 @@ def stitch(points,directed,log):
             if set(edges[i])&set(edges[j]):continue # the intended joined incidence
             if new[i].intersects(new[j]) and not old[i].intersects(old[j]):
                 raise CatalogError('Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung')
+    swept=[]
+    for i in changed:
+        a,b=directed[i];c,d=edges[i]
+        aa,bb=points[a],points[b];cc,dd=updated[c],updated[d]
+        for tri in ([aa,bb,dd],[aa,dd,cc]):
+            if abs(sum(p[0]*q[1]-q[0]*p[1] for p,q in zip(tri,tri[1:]+tri[:1])))>1e-18:
+                swept.append([list(p) for p in tri])
+    corrections[0]['swept_triangles_mm']=swept
     return updated,edges,corrections

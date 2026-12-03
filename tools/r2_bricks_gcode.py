@@ -328,14 +328,19 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
     for index,row in enumerate(rows):
         tick();mesh,source=part_mesh(http,row['data'],tick)
         from r2_bricks_mesh_seams import repair,surfaces
+        original_mesh=mesh
         mesh,row['source_mesh_seams']=repair(mesh,tick)
+        from r2_bricks_vertex_seams import repair as repair_corners
+        mesh,row['source_vertex_seams']=repair_corners(mesh,tick,original=original_mesh)
+        from r2_bricks_edge_strips import strips
+        edge_patches,row['source_edge_seams']=strips(mesh,tick)
         decorated=bool(source.get('texture_mapping_present') or source.get('fixed_face_palette')
                        or any(run.get('ldraw_color')!='16' for run in source.get('face_color_runs',[])))
         if decorated and color_mode!='MANUAL':
             raise CatalogError('Bricks: mehrfarbige Flaechen brauchen echte Farbseparation - kein einfarbiger Ersatz')
         try:
             p,pose=choose(mesh,layer_h,nozzle,bed,max_z,material,orientation,tick,
-                          max_moves=MAX_MOVES,support_mode=support_mode,seam_surfaces=surfaces(row['source_mesh_seams']))
+                          max_moves=MAX_MOVES,support_mode=support_mode,seam_surfaces=surfaces(row['source_mesh_seams'])+edge_patches)
         except CatalogError as error:
             # Diagnostic JSON only, never commands or live LCD error text.
             # Bind all source hashes while bounding the human-readable sample.
