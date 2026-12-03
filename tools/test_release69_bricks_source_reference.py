@@ -180,6 +180,66 @@ class OriginalSeamCertificate(unittest.TestCase):
         with self.assertRaises(InterruptedError):checker.audit_mesh(raw,receipt,lambda:(_ for _ in()).throw(InterruptedError()))
 
 
+class AuthorizedHornSeams(unittest.TestCase):
+    def test_only_53451_can_use_user_approved_gap(self):
+        from r2_bricks_mesh_seams import repair
+        raw=split_face(.012)
+        for part in (None,'fixture','53451a','60474'):
+            _,receipt=repair(raw,part_num=part)
+            self.assertEqual(receipt['limit_mm'],.01);self.assertFalse(receipt['used'])
+        fixed,receipt=repair(raw,part_num='53451')
+        self.assertTrue(receipt['used']);self.assertEqual(receipt['limit_mm'],.013)
+        self.assertLessEqual(receipt['max_vertex_shift_mm'],.0065)
+        self.assertEqual(checker.audit_mesh(raw,receipt,part_num='53451')[0],fixed)
+
+    def test_authorized_hard_gap_limit_not_exceeded(self):
+        from r2_bricks_mesh_seams import repair
+        raw=split_face(.013001);fixed,receipt=repair(raw,part_num='53451')
+        self.assertFalse(receipt['used']);self.assertEqual(fixed,raw)
+
+    def test_independent_audit_rejects_exception_for_any_other_part(self):
+        from r2_bricks_mesh_seams import repair
+        raw=split_face(.012);_,receipt=repair(raw,part_num='53451')
+        for part in (None,'fixture','60474','53451a'):
+            with self.assertRaises(CatalogError):checker.audit_mesh(raw,receipt,part_num=part)
+
+    def test_smaller_point_shift_bound_is_explicitly_preserved(self):
+        from r2_bricks_mesh_seams import repair
+        raw=split_face(.0128);fixed,receipt=repair(raw,part_num='53451')
+        for old,new in zip(raw,fixed):
+            for a,b in zip(old,new):self.assertLessEqual(math.dist(a,b),.0065)
+        self.assertEqual(len(raw),len(fixed));self.assertEqual(receipt['triangles_deleted'],0)
+
+    def test_tampered_exception_target_cannot_pass_audit(self):
+        from r2_bricks_mesh_seams import repair
+        raw=split_face(.012);_,receipt=repair(raw,part_num='53451')
+        receipt['vertex_corrections'][0]['to_mm'][0]+=.001
+        with self.assertRaises(CatalogError):checker.audit_mesh(raw,receipt,part_num='53451')
+
+    def test_sorted_endpoint_index_matches_exhaustive_pair_uniqueness(self):
+        from r2_bricks_mesh_seams import repair
+        from collections import Counter
+        for gap in (.0001,.004,.009,.012):
+            raw=split_face(gap);fixed,receipt=repair(raw,part_num='53451')
+            balance=Counter()
+            for tri in raw:
+                for a,b in zip(tri,tri[1:]+tri[:1]):
+                    a,b=tuple(a),tuple(b)
+                    if a!=b:balance[tuple(sorted((a,b)))]+=1 if a<b else -1
+            edges=[(a,b)if v==1 else(b,a)for(a,b),v in balance.items()if abs(v)==1]
+            for record in receipt['matched_edge_pairs']:
+                a,b,c,d=map(tuple,record['edges'])
+                matches=[(e,f)for e,f in edges if(e,f)!=(a,b)and math.dist(a,f)<=.013 and math.dist(b,e)<=.013]
+                self.assertEqual(matches,[(c,d)])
+            self.assertEqual(checker.audit_mesh(raw,receipt,part_num='53451')[0],fixed)
+
+    def test_global_section_seam_limit_is_still_001(self):
+        import r2_bricks_seams as seams
+        import r2_bricks_edge_strips as strips
+        self.assertEqual(seams.MAX_GAP_MM,.01)
+        self.assertEqual(strips.MAX_GAP_MM,.01)
+
+
 class ActualSourceByteGate(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
@@ -242,6 +302,24 @@ class ActualSourceByteGate(unittest.TestCase):
             files=g.build(source(self.raw),basket(),self.temp.name,**settings())
         manifest=json.loads(Path(files[-1]).read_text());proof=manifest['plates'][0]['independent_original_source_check']
         self.assertTrue(proof['whole_centerlines_inside']);self.assertGreater(proof['checked_body_centerline_segments'],1)
+
+    def test_whole_job_rebinds_local_proof_rows_after_multiple_batches(self):
+        import r2_bricks_gcode as g
+        import r2_bricks_orientation as orientation
+        real_choose=orientation.choose
+        def interfaces(*args,**kwargs):
+            plan,receipt=real_choose(*args,**kwargs);plan['source_seams']['exact_internal_source_interfaces']=[{'fixture':True}]
+            return plan,receipt
+        request=basket(32,color=4)+basket(1,color=2)
+        with patch.object(orientation,'choose',side_effect=interfaces):
+            files=g.build(source(self.raw),request,self.temp.name,**settings())
+        manifest=json.loads(Path(files[-1]).read_text())
+        self.assertEqual(manifest['quantity_check']['generated_instances'],33)
+        for plate in manifest['plates']:
+            rows={item['row']for item in plate['instances']};proof=plate['independent_original_source_check']
+            self.assertEqual({int(row)for row in proof['mesh_audits']},rows)
+            self.assertEqual({field['row']for field in proof['source_fields']},rows)
+        self.assertIn(1,{field['row']for p in manifest['plates']for field in p['independent_original_source_check']['source_fields']})
 
     def test_missing_reference_proof_still_cannot_publish_any_gcode(self):
         import r2_bricks_gcode as g

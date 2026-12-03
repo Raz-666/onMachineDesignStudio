@@ -355,7 +355,7 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
         tick();mesh,source=part_mesh(http,row['data'],tick)
         from r2_bricks_mesh_seams import repair,surfaces
         original_mesh=mesh;raw_sources[index]=original_mesh
-        mesh,row['source_mesh_seams']=repair(mesh,tick)
+        mesh,row['source_mesh_seams']=repair(mesh,tick,part_num=row['id'])
         from r2_bricks_vertex_seams import repair as repair_corners
         mesh,row['source_vertex_seams']=repair_corners(mesh,tick,original=original_mesh)
         from r2_bricks_edge_strips import strips
@@ -510,7 +510,7 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
                 instances=[dict(row=e['item']['row'],part=rows[e['item']['row']]['id'],color=color,copy=e['item']['copy'],name=e['name'],placement=e['pos'],
                     source_to_bed=source_to_bed(rows[e['item']['row']]['print_orientation']['matrix'],
                                               e['plan']['bounds'],e['pos'],BRIM_MM+nozzle*1.08)) for e in entries],layers=len(heights),filament_plan=dict(initial='RB_'+color,changes=changes,manual_prime_required=bool(changes),auto_unload=False,auto_purge=False)))
-        if any(row['source_seams'].get('exact_internal_source_interfaces') for row in rows):
+        if any(row['source_seams'].get('exact_internal_source_interfaces') or row['source_mesh_seams']['limit_mm']>.01 for row in rows):
             # The new interface path remains fail-closed: audit ORIGINAL seam
             # certificates and the ACTUAL staged bytes with an independent
             # source-cell algorithm, before publication, not a plan counter.

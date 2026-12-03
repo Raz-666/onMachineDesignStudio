@@ -15,7 +15,10 @@ MAX_TESTS=2000000
 MAX_CORRECTIONS=4096
 
 
-def repair(mesh,tick=lambda:None):
+def repair(mesh,tick=lambda:None,part_num=None):
+    # Explicit user approval: ONLY 53451, no global seam-gate expansion.
+    gap_limit=.013 if part_num=='53451' else MAX_GAP_MM
+    shift_limit=.0065 if part_num=='53451' else MAX_GAP_MM
     vertices=[];index={};triangles=[];work=0
     def test():
         nonlocal work
@@ -39,11 +42,11 @@ def repair(mesh,tick=lambda:None):
             if a!=b:balance[tuple(sorted((a,b)))]+=1 if a<b else -1
     boundary=[(a,b) if count==1 else (b,a) for (a,b),count in balance.items() if abs(count)==1]
     cells=defaultdict(list)
-    for i,(a,b) in enumerate(boundary):cells[tuple(math.floor(v/MAX_GAP_MM) for v in vertices[b])].append(i)
+    for i,(a,b) in enumerate(boundary):cells[tuple(math.floor(v/gap_limit) for v in vertices[b])].append(i)
     candidates=[[] for _ in boundary]
     for i,(a,b) in enumerate(boundary):
         if i%128==0:tick()
-        cell=tuple(math.floor(v/MAX_GAP_MM) for v in vertices[a])
+        cell=tuple(math.floor(v/gap_limit) for v in vertices[a])
         for dx in (-1,0,1):
             for dy in (-1,0,1):
                 for dz in (-1,0,1):
@@ -51,7 +54,7 @@ def repair(mesh,tick=lambda:None):
                         test()
                         if i==j:continue
                         c,d=boundary[j]
-                        if math.dist(vertices[a],vertices[d])<=MAX_GAP_MM and math.dist(vertices[b],vertices[c])<=MAX_GAP_MM:
+                        if math.dist(vertices[a],vertices[d])<=gap_limit and math.dist(vertices[b],vertices[c])<=gap_limit:
                             candidates[i].append(j)
     parent=list(range(len(vertices)));matches=[]
     def find(i):
@@ -76,12 +79,12 @@ def repair(mesh,tick=lambda:None):
         for n,a in enumerate(group):
             for b in group[:n]:
                 test()
-                if math.dist(vertices[a],vertices[b])>MAX_GAP_MM:
+                if math.dist(vertices[a],vertices[b])>gap_limit:
                     raise CatalogError('Bricks: mehrdeutige transitive 3D-Naht ueber 0.01mm')
         target=tuple(sum(vertices[i][k] for i in group)/len(group) for k in range(3))
         for i in group:
             shift=math.dist(vertices[i],target)
-            if shift>MAX_GAP_MM:raise CatalogError('Bricks: 3D-Nahtverschiebung ueber 0.01mm')
+            if shift>shift_limit:raise CatalogError('Bricks: 3D-Nahtverschiebung ueber autorisierter Punktgrenze')
             if shift>1e-12:moved[i]=dict(vertex=i,from_mm=list(vertices[i]),to_mm=list(target),shift_mm=shift)
             coordinates[i]=target
     if len(moved)>MAX_CORRECTIONS:raise CatalogError('Bricks: 3D-Nahtnachweisbudget ueberschritten')
@@ -95,12 +98,12 @@ def repair(mesh,tick=lambda:None):
             return (u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])
         for a,b in zip(old,new):
             shift=math.dist(a,b);max_actual_shift=max(max_actual_shift,shift)
-            if shift>MAX_GAP_MM:raise CatalogError('Bricks: tatsaechliche Quellpunktverschiebung ueber 0.01mm')
+            if shift>shift_limit:raise CatalogError('Bricks: tatsaechliche Quellpunktverschiebung ueber autorisierter Punktgrenze')
         a,b=normal(old),normal(new)
         if sum(v*v for v in a)>1e-22 and sum(x*y for x,y in zip(a,b))<=0:
             raise CatalogError('Bricks: 3D-Naht wuerde Quellflaeche loeschen oder umdrehen')
         affected.append(dict(triangle=n,vertices=ids));result.append(new)
-    return result,dict(used=bool(moved),coordinate_system='source_print_mm',limit_mm=MAX_GAP_MM,
+    return result,dict(used=bool(moved),coordinate_system='source_print_mm',limit_mm=gap_limit,
         matching='mutually_unique_opposite_boundary_edges',source_files_modified=False,
         triangles_added=0,triangles_deleted=0,triangle_order_preserved=True,
         max_vertex_shift_mm=max_actual_shift,

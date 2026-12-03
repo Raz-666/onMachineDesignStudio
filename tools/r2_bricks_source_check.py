@@ -8,7 +8,7 @@ emitted body segment and require its WHOLE centerline inside that reference.
 Failure/interrupt escapes before atomic publication. Not a bead-sweep, fit,
 support removal, assembly or physical print certificate.
 """
-import math,re
+import math,re,bisect
 from collections import Counter,defaultdict
 from r2_catalog import CatalogError
 from r2_bricks_source_field import field
@@ -21,10 +21,13 @@ MAX_FIELDS=800
 MAX_TOTAL_FIELD_WORK=16000000
 
 
-def audit_mesh(raw,receipt,tick=lambda:None):
+def audit_mesh(raw,receipt,tick=lambda:None,part_num=None):
     """Rebuild ONLY a mutually unique opposite open-edge certificate."""
     from r2_bricks_source_field import MAX_TRIANGLES
     if len(raw)>MAX_TRIANGLES:raise CatalogError('Bricks: Referenz-Meshbudget ueberschritten')
+    gap_limit=.013 if part_num=='53451' else MAX_GAP_MM
+    shift_limit=.0065 if part_num=='53451' else MAX_GAP_MM
+    if receipt.get('limit_mm',gap_limit)!=gap_limit:raise CatalogError('Bricks: nicht autorisierte Referenz-Nahtgrenze')
     vertices=[];ids={};balance=Counter();work=0
     def charge():
         nonlocal work
@@ -43,6 +46,10 @@ def audit_mesh(raw,receipt,tick=lambda:None):
             if a!=b:balance[tuple(sorted((a,b)))]+=1 if a<b else -1
     boundary=[(a,b)if count==1 else(b,a)for(a,b),count in balance.items()if abs(count)==1]
     boundary_set=set(boundary);parent=list(range(len(vertices)))
+    # Independent one-axis endpoint range index. Exact 3-D distance tests
+    # below are unchanged; this only skips provably impossible candidates.
+    by_end=sorted((b[0],i)for i,(a,b)in enumerate(boundary))
+    end_x=[x for x,i in by_end]
     def root(i):
         while parent[i]!=i:parent[i]=parent[parent[i]];i=parent[i]
         return i
@@ -56,10 +63,12 @@ def audit_mesh(raw,receipt,tick=lambda:None):
         seen.add(pair)
         for edge,opposite in [((a,b),(c,d)),((c,d),(a,b))]:
             matches=[]
-            for e,f in boundary:
-                charge()
+            lo=math.nextafter(edge[0][0]-gap_limit,-math.inf)
+            hi=math.nextafter(edge[0][0]+gap_limit,math.inf)
+            for n in range(bisect.bisect_left(end_x,lo),bisect.bisect_right(end_x,hi)):
+                charge();e,f=boundary[by_end[n][1]]
                 if (e,f)==edge:continue
-                if math.dist(edge[0],f)<=MAX_GAP_MM and math.dist(edge[1],e)<=MAX_GAP_MM:matches.append((e,f))
+                if math.dist(edge[0],f)<=gap_limit and math.dist(edge[1],e)<=gap_limit:matches.append((e,f))
             if matches!=[opposite]:raise CatalogError('Bricks: Nahtzertifikat nicht gegenseitig eindeutig')
         for p,q in ((a,d),(b,c)):
             x,y=root(ids[p]),root(ids[q])
@@ -72,10 +81,10 @@ def audit_mesh(raw,receipt,tick=lambda:None):
         for i,p in enumerate(group):
             for q in group[:i]:
                 charge()
-                if math.dist(p,q)>MAX_GAP_MM:raise CatalogError('Bricks: transitive Referenznaht ueber 0.01mm')
+                if math.dist(p,q)>gap_limit:raise CatalogError('Bricks: transitive Referenznaht ueber 0.01mm')
         target=tuple(sum(p[k]for p in group)/len(group)for k in range(3))
         for p in group:
-            if math.dist(p,target)>MAX_GAP_MM:raise CatalogError('Bricks: Referenzpunktverschiebung ueber 0.01mm')
+            if math.dist(p,target)>shift_limit:raise CatalogError('Bricks: Referenzpunktverschiebung ueber 0.01mm')
             if math.dist(p,target)>1e-12:expected[p]=target
     provided={}
     for record in receipt.get('vertex_corrections',[]):
@@ -94,7 +103,7 @@ def audit_mesh(raw,receipt,tick=lambda:None):
             raise CatalogError('Bricks: Referenznaht loescht oder invertiert Quellflaeche')
     return result,dict(audited_edge_pairs=len(seen),audited_vertex_corrections=len(provided),
                        max_original_vertex_shift_mm=max((math.dist(p,q)for p,q in provided.items()),default=0.),
-                       limit_mm=MAX_GAP_MM,source_files_modified=False,triangles_added=0,triangles_deleted=0,work=work)
+                       limit_mm=gap_limit,source_files_modified=False,triangles_added=0,triangles_deleted=0,work=work)
 
 
 def verify_plate(path,plate,parts,raw_sources,tick=lambda:None):
@@ -112,7 +121,7 @@ def verify_plate(path,plate,parts,raw_sources,tick=lambda:None):
         if row not in raw_sources:raise CatalogError('Bricks: Originalmesh fuer Referenz fehlt')
         if part.get('source_vertex_seams',{}).get('corrections'):
             raise CatalogError('Bricks: Ecknaht-Referenznachweis noch nicht implementiert')
-        mesh,audits[row]=audit_mesh(raw_sources[row],part['source_mesh_seams'],tick)
+        mesh,audits[row]=audit_mesh(raw_sources[row],part['source_mesh_seams'],tick,part_num=part.get('id'))
         matrix=part['print_orientation']['matrix']
         if len(matrix)!=3 or any(len(v)!=3 for v in matrix):raise CatalogError('Bricks: ungueltige Referenzrotation')
         # Independently require a rigid proper rotation, not a supplied scale.
