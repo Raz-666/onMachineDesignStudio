@@ -2884,6 +2884,14 @@ chapter('C','Appendix C: First start &amp; updates',
 
 chapter('R','Current release: offline corrections',
   P('Version ' + _R2VER + ': source and tests reconciled; physical printer acceptance remains separate.'),
+  H2('26.67 Smooth: real Virtual-SD calibration'),
+  P('The Smooth LCD entry now queues a separately confirmed SD file: one slow solid adhesion layer with '
+    'a contacting 2mm brim, followed by the original XY/E/feed measuring strokes on layer two. '
+    'Creation does not heat, select or start a file. The existing FLOW error hook is mandatory. '
+    'The top-level Kalib SD controls provide real Pause/Resume/Cancel, bounded Z adjustment and fan. '
+    'Completed-result math uses the successful file snapshot, not subsequently edited menu values. '
+    'The legacy direct console macro remains, and other calibration tools are NOT all migrated. '
+    'See docs-notes/SMOOTH-SD-26.67.md. No physical adhesion or printer acceptance claim.'),
   H2('26.66 Smooth calibration: balance each line retraction'),
   P('The legacy direct Smooth macro now restores the preceding two millimetre retraction after travel '
     'and before the next measuring stroke. The first stroke is already primed and receives no extra recovery. '

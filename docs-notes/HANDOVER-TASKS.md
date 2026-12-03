@@ -1,3 +1,14 @@
+## 26.67: Smooth als echter SD-Druck
+
+Smooth-LCD startet jetzt eine separat erzeugte, bestaetigte Virtual-SD-Datei:
+Haftbasis mit 2mm Brim auf L1 (maximal halber Testfeed), unveraenderte Messlinien
+auf L2. Echte Pause/Weiter/Abbruch sowie Z/Fan im Hauptmenue Kalib SD Steuerung.
+Gemeinsamer Fehlerhook `_FLOW_SD_ERROR` im eigenen virtual_sdcard bleibt Pflicht.
+Ergebnis rechnet mit dem erfolgreich abgeschlossenen Snapshot, nicht spaeteren
+Menueaenderungen. Kein Autostart und keine Hardwareabnahme. Allgemeiner Umbau
+von PA/Temperatur/Retract/weiteren Kalibriermustern und ALLE Botanicals offen.
+Details: `docs-notes/SMOOTH-SD-26.67.md`. Vollstaendig freigegebene Originalsets: 0.
+
 ## 26.66 – konkreter PA-Smooth-Fehler behoben, Gesamtauftrag offen
 
 Nach jeder Leerfahrt zur naechsten Smooth-Messlinie jetzt 2mm Rueckzug

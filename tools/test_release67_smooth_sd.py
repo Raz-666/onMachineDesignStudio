@@ -7,6 +7,7 @@ Independent legacy XY/E/feed, nominal bead coverage, and cancel oracles.
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 import json
+import hashlib
 import math
 from pathlib import Path
 import re
@@ -125,6 +126,13 @@ class GeometryAndQueue(unittest.TestCase):
         with tempfile.TemporaryDirectory()as d:
             (Path(d)/'Smooth').symlink_to(Path(d)/'outside')
             with self.assertRaises(service.FlowPlanError):smooth.publish(d,spec,req)
+
+    def test_shared_start_refactor_preserves_frozen_flow_files_byte_for_byte(self):
+        fixtures=json.loads((ROOT/'tools/fixtures/calibration/flow-sd-26.66-sha256.json').read_text())
+        for case in fixtures['cases']:
+            spec,req=flow.parse_print_request(reference.raw_request(**case['explicit']))
+            raw=flow.build(spec,req)
+            self.assertEqual(case['bytes'],len(raw));self.assertEqual(case['sha256'],hashlib.sha256(raw).hexdigest())
 
     def test_seal_rejects_changed_body_or_manifest(self):
         _,_,raw=spec_and_body(lines=3)

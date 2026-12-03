@@ -32,6 +32,11 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 
 **Version:** this manual describes the current release, `R2-2026-11-26.67`. Current-release notes supersede historical filename/UI
 
+> **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
+> langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
+> Fehlerhook `_FLOW_SD_ERROR` bleibt Pflicht. Erfolgreicher Snapshot fuer Ergebnisse.
+> Siehe `docs-notes/SMOOTH-SD-26.67.md`. Andere Kalibrierungen/ALLE Botanicals offen.
+
 > **26.66 Smooth:** 2mm Rueckzug der Vorlinie nach der Leerfahrt ausgleichen,
 > bevor die naechste Messlinie extrudiert wird; erste Linie nicht doppelt primen.
 > Messwerte/Geometrie/Feeds unveraendert. SD-/Brim-Gesamtumbau weiter offen.
