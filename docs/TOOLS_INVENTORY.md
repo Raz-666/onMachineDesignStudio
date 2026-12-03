@@ -3,7 +3,7 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-26.66 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-26.67 (R285). Auto-checked against reality by
 
 > **26.66 Smooth:** 2mm Rueckzug der Vorlinie nach der Leerfahrt ausgleichen,
 > bevor die naechste Messlinie extrudiert wird; erste Linie nicht doppelt primen.

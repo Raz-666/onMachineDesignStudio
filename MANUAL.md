@@ -30,7 +30,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.66`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.67`. Current-release notes supersede historical filename/UI
 
 > **26.66 Smooth:** 2mm Rueckzug der Vorlinie nach der Leerfahrt ausgleichen,
 > bevor die naechste Messlinie extrudiert wird; erste Linie nicht doppelt primen.

@@ -44,6 +44,26 @@ def parse_print_request(raw):
     return spec,original
 
 
+def start_lines(m,job,hotend,bed,accel,flow,speed,layers,tool='Flow'):
+    # Numeric-only tokens. Runtime firmware checks current hardware against
+    # this snapshot before it saves state or changes targets.
+    args=dict(HOT=hotend,BED=bed,ACCEL=accel,FLOW=flow,
+              SPEED=speed,LAYERS=layers,NOZZLE=m.nozzle,FILAMENT=m.filament,
+              XMIN=m.x_min,XMAX=m.x_max,YMIN=m.y_min,YMAX=m.y_max,ZMAX=m.z_max,
+              HOTMAX=m.hotend_max,BEDMAX=m.bed_max,VMAX=m.max_velocity,AMAX=m.max_accel)
+    tool_arg='' if tool=='Flow' else ' TOOL='+tool
+    lines=['_FLOW_SD_BEGIN JOB='+job+' '+ ' '.join(k+'='+format(v,'.9g') for k,v in args.items())+tool_arg,
+           'G90','M83','G92 E0','M99220 S100','M99221 S100',
+           '_ACCEL_SET VALUE='+format(accel,'.9g'),
+           'SET_PRESSURE_ADVANCE_BASE ADVANCE=0 SMOOTH_TIME=0.04','M99106 S0',
+           '_FLOW_SD_HEAT STAGE=bed',
+           '_FLOW_SD_STAGE NAME=Homing','_FLOW_SD_HOME',
+           '_FLOW_SD_STAGE NAME=Mesh','_FLOW_SD_MESH',
+           '_FLOW_SD_HEAT STAGE=hotend',
+           '_FLOW_SD_STAGE NAME=Druck', '_FLOW_SD_MOVE Z=%g F=300'%min(5.,m.z_max)]
+    return lines
+
+
 def build(spec, request_json, tick=lambda:None):
     """Create and independently read back the complete bounded SD artifact."""
     m=spec.machine
@@ -55,21 +75,7 @@ def build(spec, request_json, tick=lambda:None):
                  prime='outer touching brim rings prime before measurement wall',
                  hardware_acceptance=False)
     job=hashlib.sha256(canonical(receipt).encode()).hexdigest()
-    # Numeric-only tokens. Runtime firmware checks current hardware against
-    # this snapshot before it saves state or changes targets.
-    args=dict(HOT=spec.hotend,BED=spec.bed,ACCEL=spec.accel,FLOW=spec.flow,
-              SPEED=spec.speed,LAYERS=spec.layers,NOZZLE=m.nozzle,FILAMENT=m.filament,
-              XMIN=m.x_min,XMAX=m.x_max,YMIN=m.y_min,YMAX=m.y_max,ZMAX=m.z_max,
-              HOTMAX=m.hotend_max,BEDMAX=m.bed_max,VMAX=m.max_velocity,AMAX=m.max_accel)
-    lines=['_FLOW_SD_BEGIN JOB='+job+' '+ ' '.join(k+'='+format(v,'.9g') for k,v in args.items()),
-           'G90','M83','G92 E0','M99220 S100','M99221 S100',
-           '_ACCEL_SET VALUE='+format(spec.accel,'.9g'),
-           'SET_PRESSURE_ADVANCE_BASE ADVANCE=0 SMOOTH_TIME=0.04','M99106 S0',
-           '_FLOW_SD_HEAT STAGE=bed',
-           '_FLOW_SD_STAGE NAME=Homing','_FLOW_SD_HOME',
-           '_FLOW_SD_STAGE NAME=Mesh','_FLOW_SD_MESH',
-           '_FLOW_SD_HEAT STAGE=hotend',
-           '_FLOW_SD_STAGE NAME=Druck', '_FLOW_SD_MOVE Z=%g F=300'%min(5.,m.z_max)]
+    lines=start_lines(m,job,spec.hotend,spec.bed,spec.accel,spec.flow,spec.speed,spec.layers)
     z=min(5.,m.z_max);layer=0
     for segment in plan(spec):
         tick()

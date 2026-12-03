@@ -268,14 +268,16 @@ def poll(state, values, directory, enqueue, push, tick=lambda:None):
         # Schema 2 is an explicitly requested executable FLOW job; schema 1
         # remains the unchanged comments-only preflight compatibility contract.
         from r2_flow_sd import is_print_request, parse_print_request, run as run_print
+        from r2_smooth_sd import is_request as is_smooth, parse_request as parse_smooth, run as run_smooth
+        smooth = is_smooth(raw)
         printing = is_print_request(raw)
-        spec,request_json = parse_print_request(raw) if printing else parse_request(raw)
+        spec,request_json = parse_smooth(raw) if smooth else (parse_print_request(raw) if printing else parse_request(raw))
         try:
             _ui(push,'Wartet in globaler Queue',True)
         except Exception:
             pass
-        accepted = enqueue('FlowSD' if printing else 'FlowPlan','flow-plan:'+str(nonce),
-                           lambda:(run_print if printing else run)(spec,request_json,directory,push,tick),ram_min=60)
+        accepted = enqueue('SmoothSD' if smooth else ('FlowSD' if printing else 'FlowPlan'),'flow-plan:'+str(nonce),
+                           lambda:(run_smooth if smooth else (run_print if printing else run))(spec,request_json,directory,push,tick),ram_min=60)
         if not accepted:
             _ui(push,'Queue hat Plan abgelehnt')
     except Exception as exc:
