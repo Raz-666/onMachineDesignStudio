@@ -65,6 +65,8 @@ und nur ueber kein xyz keine abw soll ist nicht nach trimmen fifo datei immer
 neu drucker globale weiter auf gerade qty voxels druck ohne freie optionale
 modelle startet direkt als noch der bitte warten jede manuell sauber primen
 dann purgen
+# .67 reviewed German LCD words: calibration abbreviation, line, print, best.
+kalib linie drucken beste
 '''.split())
 
 WORD_RE = re.compile(r"[A-Za-z][A-Za-z'-]{2,}")

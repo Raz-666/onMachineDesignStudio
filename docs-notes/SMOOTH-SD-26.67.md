@@ -129,3 +129,12 @@ korrektes Cleanup, erfolgreicher Ergebnissnapshot. Ein erster Durchlauf traf
 unter gleichzeitiger PDF-/Inventar-/Gatelast das ursprüngliche 5s-Testtreiber-
 Joinlimit. Dieselbe unveränderte Datei wurde mit einem begrenzten 30s-Join
 erneut geprüft. Das ändert weder Produktionszeitlimits noch SD-/Cancel-Logik.
+
+Die erste vollständige Gesamtbatterie meldete außerdem fehlende geplante
+Menüinventar-Einträge für die drei neuen Pfade, einen fehlenden Null-Default
+im Smooth-Wertlabel beim Rendern mit Minimalstatus, vier echte deutsche Wörter
+im englischen Spellchecker und den noch veralteten Web-Menüexport. Diese Punkte
+sind explizit korrigiert: drei benannte zulässige Ergänzungen ohne Menüverlust,
+renderbarer Default, eng begrenztes geprüftes Sprachvokabular und neu generiertes
+JSON samt HTML-Fallback. Gen-Sweep danach 481/481; keine Tests ausgeschaltet.
+Die neue SD-Suite besteht außerdem unverändert unter Shapely 1.8 (19 Tests).

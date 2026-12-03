@@ -1,14 +1,14 @@
 {
  "generator": "menu_json_export.py (.136j R211)",
  "source": "lcd_menues.cfg",
- "sections": 2618,
+ "sections": 2621,
  "counts": {
   "list": 354,
-  "command": 1609,
+  "command": 1612,
   "vsdlist": 1,
   "input": 654
  },
- "sha256": "160a2da42a9fa3f0",
+ "sha256": "67630b28fd852dde",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -26274,7 +26274,7 @@
         "id": "__main __maint __flow __sdstart",
         "type": "command",
         "name": "SD Start (2x)",
-        "enable": "{printer['gcode_macro _FLOW_SD'].ready and not printer['gcode_macro _FLOW_SD'].active}",
+        "enable": "{printer['gcode_macro _FLOW_SD'].ready and printer['gcode_macro _FLOW_SD'].file.startswith('Flow/') and not printer['gcode_macro _FLOW_SD'].active}",
         "gcode": [
          "FLOW_SD_START CONFIRM=1"
         ],
@@ -26679,9 +26679,28 @@
          {
           "id": "__main __maint __pa __sm __go",
           "type": "command",
-          "name": "Start test (heats!)",
+          "name": "> SD-Datei erstellen",
           "gcode": [
-           "CALIBRATE_PA_SMOOTH"
+           "SMOOTH_PRINT_CREATE CONFIRM=1"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __maint __pa __sm __sdstart",
+          "type": "command",
+          "name": "SD Start (2x)",
+          "enable": "{printer['gcode_macro _FLOW_SD'].ready and printer['gcode_macro _FLOW_SD'].file.startswith('Smooth/') and not printer['gcode_macro _FLOW_SD'].active}",
+          "gcode": [
+           "FLOW_SD_START CONFIRM=1"
+          ],
+          "children": []
+         },
+         {
+          "id": "__main __maint __pa __sm __sdstatus",
+          "type": "command",
+          "name": "{printer['gcode_macro _FLOW_PLAN_UI'].status[:20]}",
+          "gcode": [
+           "RESPOND MSG=\"Smooth: Haftbasis L1 langsam und 2mm Brim, Messlinien auf L2. Erstellen und Start getrennt. Datei: {printer['gcode_macro _FLOW_SD'].file}. Gemeinsame SD-Steuerung im Hauptmenue.\""
           ],
           "children": []
          },
@@ -26694,7 +26713,7 @@
           "input_max": "19",
           "input_step": "1",
           "gcode": [
-           "PA_SMOOTH_RESULT SEG={menu.input|round|int}"
+           "SMOOTH_SD_RESULT SEG={menu.input|round|int}"
           ],
           "children": []
          }
@@ -27906,7 +27925,7 @@
    {
     "id": "__main __flowprint",
     "type": "list",
-    "name": "FLOW SD Steuerung",
+    "name": "Kalib SD Steuerung",
     "enable": "{printer['gcode_macro _FLOW_SD'].active}",
     "children": [
      {
@@ -27930,7 +27949,7 @@
      {
       "id": "__main __flowprint __values",
       "type": "command",
-      "name": "F{printer['gcode_macro _FLOW_SD'].flow|int}% V{printer['gcode_macro _FLOW_SD'].speed|int}",
+      "name": "{printer['gcode_macro _FLOW_SD'].tool} V{printer['gcode_macro _FLOW_SD'].speed|int}",
       "gcode": [
        "RESPOND MSG=\"FLOW fix: {printer['gcode_macro _FLOW_SD'].flow}%, {printer['gcode_macro _FLOW_SD'].speed}mm/s, Bett {printer['gcode_macro _FLOW_SD'].bed}C, Duese {printer['gcode_macro _FLOW_SD'].hot}C. L1 50 Prozent.\""
       ],
@@ -28000,6 +28019,16 @@
       "name": "{'NOCHMAL Abbruch' if printer['gcode_macro _FLOW_SD'].cancel_arm else 'Abbruch (2x)'}",
       "gcode": [
        "_FLOW_SD_CANCEL"
+      ],
+      "children": []
+     },
+     {
+      "id": "__main __flowprint __smoothvalue",
+      "type": "command",
+      "name": "Linie {printer['gcode_macro _FLOW_SD'].test_line|default(0)} T{printer['gcode_macro _FLOW_SD'].test_value|default(0)|round(3)}",
+      "enable": "{printer['gcode_macro _FLOW_SD'].tool == 'Smooth'}",
+      "gcode": [
+       "RESPOND MSG=\"Smooth Linie {printer['gcode_macro _FLOW_SD'].test_line}, Zeit {printer['gcode_macro _FLOW_SD'].test_value}. Messgeschwindigkeit und PA/Smooth waehrend des Tests nicht veraendern.\""
       ],
       "children": []
      }
