@@ -137,4 +137,6 @@ im englischen Spellchecker und den noch veralteten Web-Menüexport. Diese Punkte
 sind explizit korrigiert: drei benannte zulässige Ergänzungen ohne Menüverlust,
 renderbarer Default, eng begrenztes geprüftes Sprachvokabular und neu generiertes
 JSON samt HTML-Fallback. Gen-Sweep danach 481/481; keine Tests ausgeschaltet.
-Die neue SD-Suite besteht außerdem unverändert unter Shapely 1.8 (19 Tests).
+Die neue SD-Suite wird außerdem unter Shapely 1.8 gegengeprüft.
+Der Ergebnissnapshot wird erst NACH fehlerfreiem Cleanup gespeichert; eine
+explizite Fehler-Injektion beim Restore darf keinen Erfolgssnapshot hinterlassen.

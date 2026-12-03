@@ -232,6 +232,14 @@ class ActualStream(unittest.TestCase):
                 self.assertEqual(0,r.p['extruder']['target']);self.assertEqual(0,r.p['heater_bed']['target'])
                 if r.sd.current_file is not None:r.sd.current_file.close();r.sd.current_file=None
 
+    def test_cleanup_failure_does_not_commit_success_result(self):
+        r=self.r;r.body()
+        def broken(c):raise r.g.error('simulated restore failure')
+        r.register('RESTORE_GCODE_STATE',broken,extended=True)
+        r.run()
+        self.assertFalse(r.p['save_variables']['variables']['smooth_sd_result'])
+        self.assertEqual('error',r.stats.state);self.assertEqual(0,r.p['extruder']['target'])
+
     def test_mesh_error_cannot_publish_success_or_resume_measurement_tail(self):
         r=self.r;r.run();r.heat()
         def broken(c):raise r.g.error('simulated probe failure')
