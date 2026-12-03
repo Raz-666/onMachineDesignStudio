@@ -1,0 +1,1511 @@
+{
+  "actual_gcode": true,
+  "complete_set": false,
+  "physical_print": false,
+  "selected_inventory": "10344-1 3031 x1 color71; only this original inventory position, not a complete set",
+  "quantity_check": {
+    "requested_instances": 1,
+    "generated_instances": 1,
+    "requested_rows": 1,
+    "generated_rows": 1,
+    "exact": true
+  },
+  "parts": [
+    {
+      "id": "3031",
+      "color": "71",
+      "quantity": 1,
+      "data": {
+        "part_num": "3031",
+        "color_id": 71,
+        "color_rgb": "A0A5A9",
+        "color_is_trans": false,
+        "contributions": {
+          "set:10344-1": 1
+        }
+      },
+      "source_mesh_seams": {
+        "used": false,
+        "coordinate_system": "source_print_mm",
+        "limit_mm": 0.01,
+        "matching": "mutually_unique_opposite_boundary_edges",
+        "source_files_modified": false,
+        "triangles_added": 0,
+        "triangles_deleted": 0,
+        "triangle_order_preserved": true,
+        "max_vertex_shift_mm": 0.0,
+        "candidate_tests": 684,
+        "matched_edge_pairs": [
+          {
+            "edges": [
+              [
+                1.6970399999999999,
+                9.697040000000001,
+                -3.2
+              ],
+              [
+                2.21736,
+                8.91848,
+                -3.2
+              ],
+              [
+                2.21736,
+                8.91848,
+                -3.2
+              ],
+              [
+                1.6970400000000003,
+                9.697040000000001,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                0.91848,
+                10.21736,
+                -3.2
+              ],
+              [
+                1.6970399999999999,
+                9.697040000000001,
+                -3.2
+              ],
+              [
+                1.6970400000000003,
+                9.697040000000001,
+                -3.2
+              ],
+              [
+                0.91848,
+                10.21736,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -1.6970399999999999,
+                9.697040000000001,
+                -3.2
+              ],
+              [
+                -0.91848,
+                10.21736,
+                -3.2
+              ],
+              [
+                -0.91848,
+                10.21736,
+                -3.2
+              ],
+              [
+                -1.6970400000000003,
+                9.697040000000001,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -2.21736,
+                8.91848,
+                -3.2
+              ],
+              [
+                -1.6970399999999999,
+                9.697040000000001,
+                -3.2
+              ],
+              [
+                -1.6970400000000003,
+                9.697040000000001,
+                -3.2
+              ],
+              [
+                -2.21736,
+                8.91848,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -1.6970399999999999,
+                6.302960000000001,
+                -3.2
+              ],
+              [
+                -2.21736,
+                7.081520000000001,
+                -3.2
+              ],
+              [
+                -2.21736,
+                7.081520000000001,
+                -3.2
+              ],
+              [
+                -1.6970400000000003,
+                6.302960000000001,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -0.91848,
+                5.782640000000001,
+                -3.2
+              ],
+              [
+                -1.6970399999999999,
+                6.302960000000001,
+                -3.2
+              ],
+              [
+                -1.6970400000000003,
+                6.302960000000001,
+                -3.2
+              ],
+              [
+                -0.91848,
+                5.782640000000001,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                1.6970399999999999,
+                6.302960000000001,
+                -3.2
+              ],
+              [
+                0.91848,
+                5.782640000000001,
+                -3.2
+              ],
+              [
+                0.91848,
+                5.782640000000001,
+                -3.2
+              ],
+              [
+                1.6970400000000003,
+                6.302960000000001,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                2.21736,
+                7.081520000000001,
+                -3.2
+              ],
+              [
+                1.6970399999999999,
+                6.302960000000001,
+                -3.2
+              ],
+              [
+                1.6970400000000003,
+                6.302960000000001,
+                -3.2
+              ],
+              [
+                2.21736,
+                7.081520000000001,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                9.697040000000001,
+                1.6970399999999999,
+                -3.2
+              ],
+              [
+                10.21736,
+                0.91848,
+                -3.2
+              ],
+              [
+                10.21736,
+                0.91848,
+                -3.2
+              ],
+              [
+                9.697040000000001,
+                1.6970400000000003,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                8.91848,
+                2.21736,
+                -3.2
+              ],
+              [
+                9.697040000000001,
+                1.6970399999999999,
+                -3.2
+              ],
+              [
+                9.697040000000001,
+                1.6970400000000003,
+                -3.2
+              ],
+              [
+                8.91848,
+                2.21736,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                6.302960000000001,
+                1.6970399999999999,
+                -3.2
+              ],
+              [
+                7.081520000000001,
+                2.21736,
+                -3.2
+              ],
+              [
+                7.081520000000001,
+                2.21736,
+                -3.2
+              ],
+              [
+                6.302960000000001,
+                1.6970400000000003,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                5.782640000000001,
+                0.91848,
+                -3.2
+              ],
+              [
+                6.302960000000001,
+                1.6970399999999999,
+                -3.2
+              ],
+              [
+                6.302960000000001,
+                1.6970400000000003,
+                -3.2
+              ],
+              [
+                5.782640000000001,
+                0.91848,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                6.302960000000001,
+                -1.6970399999999999,
+                -3.2
+              ],
+              [
+                5.782640000000001,
+                -0.91848,
+                -3.2
+              ],
+              [
+                5.782640000000001,
+                -0.91848,
+                -3.2
+              ],
+              [
+                6.302960000000001,
+                -1.6970400000000003,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                7.081520000000001,
+                -2.21736,
+                -3.2
+              ],
+              [
+                6.302960000000001,
+                -1.6970399999999999,
+                -3.2
+              ],
+              [
+                6.302960000000001,
+                -1.6970400000000003,
+                -3.2
+              ],
+              [
+                7.081520000000001,
+                -2.21736,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                9.697040000000001,
+                -1.6970399999999999,
+                -3.2
+              ],
+              [
+                8.91848,
+                -2.21736,
+                -3.2
+              ],
+              [
+                8.91848,
+                -2.21736,
+                -3.2
+              ],
+              [
+                9.697040000000001,
+                -1.6970400000000003,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                10.21736,
+                -0.91848,
+                -3.2
+              ],
+              [
+                9.697040000000001,
+                -1.6970399999999999,
+                -3.2
+              ],
+              [
+                9.697040000000001,
+                -1.6970400000000003,
+                -3.2
+              ],
+              [
+                10.21736,
+                -0.91848,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                1.6970399999999999,
+                1.6970399999999999,
+                -3.2
+              ],
+              [
+                2.21736,
+                0.91848,
+                -3.2
+              ],
+              [
+                2.21736,
+                0.91848,
+                -3.2
+              ],
+              [
+                1.6970400000000003,
+                1.6970400000000003,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                0.91848,
+                2.21736,
+                -3.2
+              ],
+              [
+                1.6970399999999999,
+                1.6970399999999999,
+                -3.2
+              ],
+              [
+                1.6970400000000003,
+                1.6970400000000003,
+                -3.2
+              ],
+              [
+                0.91848,
+                2.21736,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -1.6970399999999999,
+                1.6970399999999999,
+                -3.2
+              ],
+              [
+                -0.91848,
+                2.21736,
+                -3.2
+              ],
+              [
+                -0.91848,
+                2.21736,
+                -3.2
+              ],
+              [
+                -1.6970400000000003,
+                1.6970400000000003,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -2.21736,
+                0.91848,
+                -3.2
+              ],
+              [
+                -1.6970399999999999,
+                1.6970399999999999,
+                -3.2
+              ],
+              [
+                -1.6970400000000003,
+                1.6970400000000003,
+                -3.2
+              ],
+              [
+                -2.21736,
+                0.91848,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -1.6970399999999999,
+                -1.6970399999999999,
+                -3.2
+              ],
+              [
+                -2.21736,
+                -0.91848,
+                -3.2
+              ],
+              [
+                -2.21736,
+                -0.91848,
+                -3.2
+              ],
+              [
+                -1.6970400000000003,
+                -1.6970400000000003,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -0.91848,
+                -2.21736,
+                -3.2
+              ],
+              [
+                -1.6970399999999999,
+                -1.6970399999999999,
+                -3.2
+              ],
+              [
+                -1.6970400000000003,
+                -1.6970400000000003,
+                -3.2
+              ],
+              [
+                -0.91848,
+                -2.21736,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                1.6970399999999999,
+                -1.6970399999999999,
+                -3.2
+              ],
+              [
+                0.91848,
+                -2.21736,
+                -3.2
+              ],
+              [
+                0.91848,
+                -2.21736,
+                -3.2
+              ],
+              [
+                1.6970400000000003,
+                -1.6970400000000003,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                2.21736,
+                -0.91848,
+                -3.2
+              ],
+              [
+                1.6970399999999999,
+                -1.6970399999999999,
+                -3.2
+              ],
+              [
+                1.6970400000000003,
+                -1.6970400000000003,
+                -3.2
+              ],
+              [
+                2.21736,
+                -0.91848,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -6.302960000000001,
+                1.6970399999999999,
+                -3.2
+              ],
+              [
+                -5.782640000000001,
+                0.91848,
+                -3.2
+              ],
+              [
+                -5.782640000000001,
+                0.91848,
+                -3.2
+              ],
+              [
+                -6.302960000000001,
+                1.6970400000000003,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -7.081520000000001,
+                2.21736,
+                -3.2
+              ],
+              [
+                -6.302960000000001,
+                1.6970399999999999,
+                -3.2
+              ],
+              [
+                -6.302960000000001,
+                1.6970400000000003,
+                -3.2
+              ],
+              [
+                -7.081520000000001,
+                2.21736,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -9.697040000000001,
+                1.6970399999999999,
+                -3.2
+              ],
+              [
+                -8.91848,
+                2.21736,
+                -3.2
+              ],
+              [
+                -8.91848,
+                2.21736,
+                -3.2
+              ],
+              [
+                -9.697040000000001,
+                1.6970400000000003,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -10.21736,
+                0.91848,
+                -3.2
+              ],
+              [
+                -9.697040000000001,
+                1.6970399999999999,
+                -3.2
+              ],
+              [
+                -9.697040000000001,
+                1.6970400000000003,
+                -3.2
+              ],
+              [
+                -10.21736,
+                0.91848,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -9.697040000000001,
+                -1.6970399999999999,
+                -3.2
+              ],
+              [
+                -10.21736,
+                -0.91848,
+                -3.2
+              ],
+              [
+                -10.21736,
+                -0.91848,
+                -3.2
+              ],
+              [
+                -9.697040000000001,
+                -1.6970400000000003,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -8.91848,
+                -2.21736,
+                -3.2
+              ],
+              [
+                -9.697040000000001,
+                -1.6970399999999999,
+                -3.2
+              ],
+              [
+                -9.697040000000001,
+                -1.6970400000000003,
+                -3.2
+              ],
+              [
+                -8.91848,
+                -2.21736,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -6.302960000000001,
+                -1.6970399999999999,
+                -3.2
+              ],
+              [
+                -7.081520000000001,
+                -2.21736,
+                -3.2
+              ],
+              [
+                -7.081520000000001,
+                -2.21736,
+                -3.2
+              ],
+              [
+                -6.302960000000001,
+                -1.6970400000000003,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -5.782640000000001,
+                -0.91848,
+                -3.2
+              ],
+              [
+                -6.302960000000001,
+                -1.6970399999999999,
+                -3.2
+              ],
+              [
+                -6.302960000000001,
+                -1.6970400000000003,
+                -3.2
+              ],
+              [
+                -5.782640000000001,
+                -0.91848,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                1.6970399999999999,
+                -6.302960000000001,
+                -3.2
+              ],
+              [
+                2.21736,
+                -7.081520000000001,
+                -3.2
+              ],
+              [
+                2.21736,
+                -7.081520000000001,
+                -3.2
+              ],
+              [
+                1.6970400000000003,
+                -6.302960000000001,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                0.91848,
+                -5.782640000000001,
+                -3.2
+              ],
+              [
+                1.6970399999999999,
+                -6.302960000000001,
+                -3.2
+              ],
+              [
+                1.6970400000000003,
+                -6.302960000000001,
+                -3.2
+              ],
+              [
+                0.91848,
+                -5.782640000000001,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -1.6970399999999999,
+                -6.302960000000001,
+                -3.2
+              ],
+              [
+                -0.91848,
+                -5.782640000000001,
+                -3.2
+              ],
+              [
+                -0.91848,
+                -5.782640000000001,
+                -3.2
+              ],
+              [
+                -1.6970400000000003,
+                -6.302960000000001,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -2.21736,
+                -7.081520000000001,
+                -3.2
+              ],
+              [
+                -1.6970399999999999,
+                -6.302960000000001,
+                -3.2
+              ],
+              [
+                -1.6970400000000003,
+                -6.302960000000001,
+                -3.2
+              ],
+              [
+                -2.21736,
+                -7.081520000000001,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -1.6970399999999999,
+                -9.697040000000001,
+                -3.2
+              ],
+              [
+                -2.21736,
+                -8.91848,
+                -3.2
+              ],
+              [
+                -2.21736,
+                -8.91848,
+                -3.2
+              ],
+              [
+                -1.6970400000000003,
+                -9.697040000000001,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                -0.91848,
+                -10.21736,
+                -3.2
+              ],
+              [
+                -1.6970399999999999,
+                -9.697040000000001,
+                -3.2
+              ],
+              [
+                -1.6970400000000003,
+                -9.697040000000001,
+                -3.2
+              ],
+              [
+                -0.91848,
+                -10.21736,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                1.6970399999999999,
+                -9.697040000000001,
+                -3.2
+              ],
+              [
+                0.91848,
+                -10.21736,
+                -3.2
+              ],
+              [
+                0.91848,
+                -10.21736,
+                -3.2
+              ],
+              [
+                1.6970400000000003,
+                -9.697040000000001,
+                -3.2
+              ]
+            ]
+          },
+          {
+            "edges": [
+              [
+                2.21736,
+                -8.91848,
+                -3.2
+              ],
+              [
+                1.6970399999999999,
+                -9.697040000000001,
+                -3.2
+              ],
+              [
+                1.6970400000000003,
+                -9.697040000000001,
+                -3.2
+              ],
+              [
+                2.21736,
+                -8.91848,
+                -3.2
+              ]
+            ]
+          }
+        ],
+        "vertex_corrections": [],
+        "affected_triangles": []
+      },
+      "source_vertex_seams": {
+        "matching": "mutually_unique_coplanar_open_rim_corner_edge",
+        "limit_mm": 0.01,
+        "source_files_modified": false,
+        "triangles_added": 0,
+        "triangles_deleted": 0,
+        "triangle_order_preserved": true,
+        "cumulative_original_shift_checked": true,
+        "max_original_vertex_shift_mm": 0.0,
+        "corrections": [],
+        "affected_triangles": [],
+        "candidate_tests": 6428,
+        "indexed_source_edges": 2802,
+        "index_queries": 584
+      },
+      "source_edge_seams": {
+        "matching": "mutually_unique_open_rim_source_edge_portions",
+        "limit_mm": 0.01,
+        "source_files_modified": false,
+        "source_triangles_modified": false,
+        "candidate_tests": 9616,
+        "indexed_source_edges": 2802,
+        "index_queries": 624,
+        "corrections": []
+      },
+      "print_orientation": {
+        "requested": "AUTO",
+        "selected": "ORIGINAL",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "original_bounds_mm": [
+          [
+            -16.0,
+            -16.0,
+            -3.2
+          ],
+          [
+            16.0,
+            16.0,
+            1.6
+          ]
+        ],
+        "search_complete": true,
+        "tested_candidates": 6,
+        "estimated_triangle_section_tests": 3734040,
+        "attempts": [
+          {
+            "pose": "ORIGINAL",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "eligible": true,
+            "bridge_max_mm": 0.1630503843912674,
+            "bridge_layers": 1,
+            "support_used": true,
+            "contact_area_mm2": 318.00089282559986,
+            "height_mm": 4.800000000000001,
+            "bounds_mm": [
+              [
+                -16.0,
+                -16.0,
+                -3.2
+              ],
+              [
+                16.0,
+                16.0,
+                1.6
+              ]
+            ]
+          },
+          {
+            "pose": "Z_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: Stuetzmasken-Overlay-Arbeitsbudget ueberschritten"
+          },
+          {
+            "pose": "X_POS",
+            "matrix": [
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "X_NEG",
+            "matrix": [
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                -1,
+                0,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "Y_POS",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          },
+          {
+            "pose": "Y_NEG",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ],
+            "eligible": false,
+            "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+            "detail": "Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm"
+          }
+        ],
+        "scaled": false,
+        "reflected": false
+      },
+      "geometry": {
+        "part_num": "3031",
+        "ldraw": "3031.dat",
+        "dependencies": {
+          "parts/3031.dat": {
+            "sha256": "d6fc73e3b142b6323d76ce52adb3b6442c8a1e34d8fdfc53df924c518da7cde7",
+            "url": "https://library.ldraw.org/library/official/parts/3031.dat",
+            "library": "official",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/stud4.dat": {
+            "sha256": "871cdcab26e7f5113488a24c453d6fabda75b275b06de592e0bfaad4292c12a3",
+            "url": "https://library.ldraw.org/library/official/p/stud4.dat",
+            "library": "official",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/4-4edge.dat": {
+            "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+            "url": "https://library.ldraw.org/library/official/p/4-4edge.dat",
+            "library": "official",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/4-4cyli.dat": {
+            "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+            "url": "https://library.ldraw.org/library/official/p/4-4cyli.dat",
+            "library": "official",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/4-4ring3.dat": {
+            "sha256": "1f2835ac308154edc2d6f479d8e742a55be981f6167b20bfa100c195bc0731dd",
+            "url": "https://library.ldraw.org/library/official/p/4-4ring3.dat",
+            "library": "official",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/box5.dat": {
+            "sha256": "ccb7b8a1d36692335b10ea6aa196849afcad4b15331683ed8112a10b50977318",
+            "url": "https://library.ldraw.org/library/official/p/box5.dat",
+            "library": "official",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/stud.dat": {
+            "sha256": "db037d518d7c08bcdc1f0e7497f4f98e97d99850531dd62d602965520f3bf8f4",
+            "url": "https://library.ldraw.org/library/official/p/stud.dat",
+            "library": "official",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          },
+          "p/4-4disc.dat": {
+            "sha256": "a00b5547776f61a7389d303616987c76b3c4de86ad8ec32f22857e1bd5e5e40f",
+            "url": "https://library.ldraw.org/library/official/p/4-4disc.dat",
+            "library": "official",
+            "notices": [
+              "Author: James Jessiman",
+              "!LICENSE Licensed under CC BY 4.0 : see CAreadme.txt"
+            ]
+          }
+        },
+        "unofficial_dependencies": [],
+        "scale_mm_per_ldu": 0.4,
+        "watertight_verified": false,
+        "assembly_verified": false,
+        "face_color_runs": [
+          {
+            "start": 0,
+            "count": 1660,
+            "ldraw_color": "16"
+          }
+        ],
+        "fixed_face_palette": {},
+        "palette_source": null,
+        "texture_mapping_present": false,
+        "texture_mapping_supported": true,
+        "texture_faces": [],
+        "bfc_orientation_applied": true,
+        "bfc_reversed_triangles": 1098,
+        "double_sided_source_triangles": 0
+      },
+      "source_seams": {
+        "used": false,
+        "limit_mm": 0.01,
+        "coordinate_system": "oriented_source_mm",
+        "source_mesh_vertices_moved": false,
+        "source_triangles_modified": false,
+        "matching": "mutually_unique_opposite_directed_ends",
+        "pairs_joined": 0,
+        "max_gap_mm": 0.0,
+        "max_endpoint_shift_mm": 0.0,
+        "pair_tests": 0,
+        "cross_tests": 0,
+        "corrections": [],
+        "layer_sample_rule": "half_open_upper_at_arithmetic_source_event",
+        "layer_sample_adjustments": []
+      },
+      "support": {
+        "mode": "MODEL",
+        "used": true,
+        "xy_gap_mm": 0.43200000000000005,
+        "z_gap_mm": 0.20000000000000004,
+        "requests": [
+          {
+            "part_layer": 9,
+            "support_last_layer": 7,
+            "z_gap_mm": 0.20000000000000004,
+            "area_mm2": 521.0526105977755
+          }
+        ],
+        "moves": 25134,
+        "dense": true,
+        "model_base_layers": [],
+        "side_access_checked": true,
+        "physical_removal_verified": false,
+        "bounds_within_source_xy": true,
+        "allowed_xy_margin_mm": 0.0,
+        "pruned_unprintable_components": [],
+        "downward_removal": {
+          "direction": "DOWN",
+          "whole_support_checked": true,
+          "clearance_mm": 0.1,
+          "after_bed_release": true,
+          "requires_brim_release": true,
+          "printed_layers_checked": 7,
+          "summed_bead_area_mm2": 3234.6192995267484,
+          "source_layer_tests": 28,
+          "physical_removal_verified": false
+        },
+        "source_hatch_changes": [],
+        "support_overlay_budget": {
+          "overlay_calls": 154,
+          "coordinate_pair_work": 18283169,
+          "stored_coordinates": 25328,
+          "max_pair_coordinates": 2000000,
+          "max_overlay_work": 50000000,
+          "max_result_coordinates": 65536,
+          "max_stored_coordinates": 250000,
+          "partitioned_intersections": 5,
+          "component_index_queries": 50,
+          "component_candidate_pairs": 140,
+          "max_components": 4096,
+          "max_component_queries": 32768,
+          "max_component_pairs": 32768,
+          "geometry_simplified": false,
+          "fragments_deleted": false
+        },
+        "support_hatch_changes": [],
+        "support_wall_anchor_layers": []
+      },
+      "slice": {
+        "layers": 24,
+        "layer_h": 0.20000000000000004,
+        "bounds_mm": [
+          [
+            -16.0,
+            -16.0,
+            -3.2
+          ],
+          [
+            16.0,
+            16.0,
+            1.6
+          ]
+        ],
+        "bridge_max_mm": 0.1630503843912674
+      }
+    }
+  ],
+  "plates": [
+    {
+      "file": "V0001_Bricks_C71_P0001.gcode",
+      "requested_color": "71",
+      "filament_change": "Load requested part color before starting this plate",
+      "instances": [
+        {
+          "row": 0,
+          "part": "3031",
+          "color": "71",
+          "copy": 1,
+          "name": "BRICK_1",
+          "placement": {
+            "index": 0,
+            "x": 6.0,
+            "y": 6.0,
+            "width": 35.864,
+            "height": 35.864,
+            "rotated": false
+          },
+          "source_to_bed": {
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "translation_mm": [
+              23.932000000000002,
+              23.932000000000002,
+              3.2
+            ],
+            "scale": 1
+          },
+          "row_copy": 1
+        }
+      ],
+      "layers": 24,
+      "filament_plan": {
+        "initial": "RB_71",
+        "changes": [],
+        "manual_prime_required": false,
+        "auto_unload": false,
+        "auto_purge": false
+      },
+      "gcode_sha256": "105ee9c05f65e278ebd264f373691c0d56dbb5e8220d23dfa8305f308841296a",
+      "extrusion_check": {
+        "objects": 1,
+        "extrusion_segments": 36808,
+        "exact": true,
+        "manual_color_changes": 0
+      }
+    }
+  ],
+  "sources": {
+    "parts/3031.dat": {
+      "sha256": "d6fc73e3b142b6323d76ce52adb3b6442c8a1e34d8fdfc53df924c518da7cde7",
+      "bytes": 2048
+    },
+    "p/stud4.dat": {
+      "sha256": "871cdcab26e7f5113488a24c453d6fabda75b275b06de592e0bfaad4292c12a3",
+      "bytes": 935
+    },
+    "p/4-4edge.dat": {
+      "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+      "bytes": 1084
+    },
+    "p/4-4cyli.dat": {
+      "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+      "bytes": 2687
+    },
+    "p/4-4ring3.dat": {
+      "sha256": "1f2835ac308154edc2d6f479d8e742a55be981f6167b20bfa100c195bc0731dd",
+      "bytes": 1628
+    },
+    "p/box5.dat": {
+      "sha256": "ccb7b8a1d36692335b10ea6aa196849afcad4b15331683ed8112a10b50977318",
+      "bytes": 963
+    },
+    "p/stud.dat": {
+      "sha256": "db037d518d7c08bcdc1f0e7497f4f98e97d99850531dd62d602965520f3bf8f4",
+      "bytes": 698
+    },
+    "p/4-4disc.dat": {
+      "sha256": "a00b5547776f61a7389d303616987c76b3c4de86ad8ec32f22857e1bd5e5e40f",
+      "bytes": 1137
+    }
+  },
+  "independent_actual_source_segments": 11536,
+  "independent_support_segments": 25068,
+  "independent_objects": 1,
+  "independent_source_midpoints_outside_tolerance": 0,
+  "source_check_tolerance_mm": 0.002,
+  "independent_algorithm": "raw_original_triangle_cut_directed_winding_or_boundary_distance_no_mesh_or_section_repairs"
+}

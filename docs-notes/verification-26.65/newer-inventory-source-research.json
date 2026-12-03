@@ -1,0 +1,17 @@
+{
+  "existing_snapshot": "Zeka3535/LEGO-Part-Catalog@5a2a3610276326d8e140764b339048a2f3ed5f59",
+  "existing_snapshot_commit_date": "2026-03-07T08:29:48Z",
+  "newer_candidate": "https://github.com/bkfunk/brickdata/releases/tag/rebrickable-2026-06-01",
+  "asset_names": [
+    "sets.csv.gz",
+    "inventories.csv.gz",
+    "themes.csv.gz",
+    "inventory_parts.csv.gz"
+  ],
+  "download_attempt": "gh release download rebrickable-2026-06-01 --repo bkfunk/brickdata",
+  "download_succeeded": false,
+  "error": "GitHub release-asset redirect failed with EOF in this environment",
+  "inventory_contents_verified": false,
+  "existing_inputs_not_replaced": true,
+  "missing_inventories_not_invented": true
+}

@@ -1,0 +1,11 @@
+{
+  "branch": "arena/c9270225-onmachinedesignstudio",
+  "head": "abf05c2830b2b7c360e8d2f650012b0647a27aae",
+  "remote_head": "abf05c2830b2b7c360e8d2f650012b0647a27aae",
+  "previous_checkpoint_retained": "e10c526",
+  "previous_package_commit_retained": "508d019",
+  "tracked_update64_preserved": true,
+  "reset_detected": false,
+  "frozen_verifier_source": "1e36aded2ce247432999ffc7cc0d09c8ba975e5a",
+  "hardware_contact": false
+}
