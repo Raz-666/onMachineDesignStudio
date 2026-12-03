@@ -1,3 +1,19 @@
+## 26.63 – ALLE Botanicals; null vollständige Freigaben
+
+Verbindlicher Umfang: ALLE Botanicals, nicht nur drei Inventare. Snapshot plus
+beibehaltene Referenzen: 61 Einträge, 48 direkte Inventare, 2.883 Positionen /
+21.039 Exemplare. Keine aktuelle Live-Katalog-Vollständigkeitszusage.
+4 vollständige BLOCKED-Nachweise (3 alt + 1 neu), 2 neue Läufe Signal 9 und
+unvollständig, 13 ohne direktes Inventar, 42 noch nicht vollständig geprüft.
+Kein Nullteile-/Bundle-/Teilsatz-PASS. Vollständig fertig/freigegeben: 0.
+Konservativer räumlicher Nahtindex; bei 39 echten Originalteilen exakt gleiche
+korrigierte Dreiecke/Nahtstreifen, erheblich weniger sinnlose Kantenvergleiche.
+299 Tests / 19 Suiten, daraus KEINE neue Originalfreigabe ableiten.
+Code e518e8e / c43936b gepusht. Version bleibt 26.54. ZIP zusätzlich über
+GitHub-Prerelease verlinken. Andere offene A38-/C39-/MASTER-Aufgaben bleiben
+unerledigte Implementierungsarbeit, nicht nur Hardwareabnahme.
+Details: `BRICKS-ARBEITSSTAND-26.63.md`.
+
 ## Bricks-Arbeitsstand 26.62 – Stützanker geprüft, keine neue Originalfreigabe
 
 Stützwände zuerst unabhängig belegen, nur deren echte bereits gedruckte Beads
