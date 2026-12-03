@@ -25,6 +25,7 @@ def coordinates(shape):
 class SupportOverlays:
     def __init__(self,tick=lambda:None):
         self.tick=tick;self.work=0;self.calls=0;self.stored=0;self.sizes={}
+        self.offset_fallbacks=[]
         self.partitions=0;self.queries=0;self.pairs=0;self.hole_partitions=0;self.disjoint_unions=0
 
     def apply(self,method,left,right):
@@ -206,4 +207,7 @@ class SupportOverlays:
                     geometry_simplified=False,fragments_deleted=False)
         if self.hole_partitions:result['factored_hole_intersections']=self.hole_partitions
         if self.disjoint_unions:result['disjoint_polygon_unions']=self.disjoint_unions
+        if self.offset_fallbacks:
+            result['factored_inward_offsets']=len(self.offset_fallbacks)
+            result['inward_offset_fallbacks']=self.offset_fallbacks
         return result

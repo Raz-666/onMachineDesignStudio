@@ -37,10 +37,10 @@ def start(walls,fill,previous,base,h,n,width,plain):
     return False,bridge,True
 
 
-def paths(mask,width,vertical,previous,base,h,n,tick,plain):
+def paths(mask,width,vertical,previous,base,h,n,tick,plain,*,overlays=None):
     from r2_bricks_support import paths_for
     from r2_bricks_hatch import anchored
-    walls,fill=paths_for(mask,width,vertical)
+    walls,fill=paths_for(mask,width,vertical,overlays=overlays)
     try:
         on_model,bridge,ordered=start(walls,fill,previous,base,h,n,width,plain)
         return walls,fill,on_model,bridge,ordered,None

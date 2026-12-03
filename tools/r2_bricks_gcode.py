@@ -543,7 +543,7 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
                 instances=[dict(row=e['item']['row'],part=rows[e['item']['row']]['id'],color=color,copy=e['item']['copy'],name=e['name'],placement=e['pos'],
                     source_to_bed=source_to_bed(rows[e['item']['row']]['print_orientation']['matrix'],
                                               e['plan']['bounds'],e['pos'],BRIM_MM+nozzle*1.08)) for e in entries],layers=len(heights),filament_plan=dict(initial='RB_'+color,changes=changes,manual_prime_required=bool(changes),auto_unload=False,auto_purge=False)))
-        if any(row['source_seams'].get('exact_internal_source_interfaces') or row['source_seams'].get('local_material_cells') or row['source_mesh_seams']['limit_mm']>.01 for row in rows):
+        if any(row['source_seams'].get('exact_internal_source_interfaces') or row['source_seams'].get('local_material_cells') or row['source_mesh_seams']['limit_mm']>.01 or row.get('support',{}).get('support_overlay_budget',{}).get('factored_inward_offsets') for row in rows):
             # The new interface path remains fail-closed: audit ORIGINAL seam
             # certificates and the ACTUAL staged bytes with an independent
             # source-cell algorithm, before publication, not a plan counter.
