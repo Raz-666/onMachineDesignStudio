@@ -1,3 +1,18 @@
+## 26.66 – konkreter PA-Smooth-Fehler behoben, Gesamtauftrag offen
+
+Nach jeder Leerfahrt zur naechsten Smooth-Messlinie jetzt 2mm Rueckzug
+wieder ausgleichen; erste Linie nicht doppelt primen. E-Bilanz mit bewusstem
+Altfehler-Gegenversuch in 6 Regressionstests, CI ergaenzt. Kein fertiger
+allgemeiner Kalibrierungs-SD-/Brim-/Live-Regler-Umbau; C39-09..12 offen.
+ALLE Original-Botanicals weiter Auftrag, vollstaendig fertig/freigegeben 0.
+Eingefrorene Inventarqueue laeuft weiter; eingefrorener Zwischenstand:
+61 Eintraege, 18 BLOCKED, 30 NOT_VERIFIED, 13 MISSING_INVENTORY.
+26.65-main-Neubau hat dieselben bisherigen Dateibytes/-modi, aber 9 spaetere
+Belegdokumente zusaetzlich: NICHT bytegleich, historische ZIP unveraendert.
+Ab jetzt erst alle Quelldokumente einfrieren, dann nur ZIP/Sidecar committen;
+spaetere Inventarbelege bis zum main-Vergleich getrennt unter releases/ sichern.
+Details: docs-notes/KALIBRIERUNG-26.66.md; keine Hardwareabnahme.
+
 ## 26.65 – Originalplatte 3031 und gesicherte Arbeitsstand-Kontinuität
 
 Exakte native Schnitte vorhandener disjunkter Stützmasken-Komponenten, keine

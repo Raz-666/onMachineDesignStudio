@@ -1,0 +1,23 @@
+{
+  "branch_archive": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.65.zip",
+  "main_archive": "releases/main65/klipper-e3-r2d2-UPDATE-R2-2026-11-26.65.zip",
+  "main_source": "11fac58",
+  "crc_branch": null,
+  "crc_main": null,
+  "added": [
+    "klipper-e3-r2d2/docs-notes/verification-26.65-postpackage/40725-1-proof.json",
+    "klipper-e3-r2d2/docs-notes/verification-26.65-postpackage/README.md",
+    "klipper-e3-r2d2/docs-notes/verification-26.65-postpackage/REDROSE-1-proof.json",
+    "klipper-e3-r2d2/docs-notes/verification-26.65-postpackage/SHA256.json",
+    "klipper-e3-r2d2/docs-notes/verification-26.65-postpackage/botanicals-scope.json",
+    "klipper-e3-r2d2/docs-notes/verification-26.65-postpackage/persist-completed-proofs.py.txt",
+    "klipper-e3-r2d2/docs-notes/verification-26.65/SHA256.json",
+    "klipper-e3-r2d2/docs-notes/verification-26.65/package-build.txt",
+    "klipper-e3-r2d2/docs-notes/verification-26.65/package-validation.json"
+  ],
+  "removed": [],
+  "changed_bytes": [],
+  "changed_modes": [],
+  "byte_identical": false,
+  "published_archive_unchanged": true
+}
