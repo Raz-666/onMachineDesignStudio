@@ -10,6 +10,12 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.72): invalid support-mask native inset fix
+is isolated in Bricks modules. Both legacy engines only change release stamps;
+all23 .71 frozen bytes/summaries reproduced with only POSTPROC_RELEASE reset
+in memory before the intentional stamp-only re-freeze. Initial stale-stamp
+failure and both before/after logs preserved in verification-26.72.
+
 RE-FREEZE HISTORY (R2-2026-11-26.71): exact mesh-seam certificate fix is
 in separate Bricks modules. Both legacy engines only change release stamps;
 all 23 .70 references reproduced before re-freeze.
@@ -640,19 +646,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': 'f8bd7895ebc842d5108d2f4d370fee02',
- 'mr02': 'c673aa8d84e0830de12c29d029c870f1',
- 'mr03': '5966542dcbfcff68a000b50bc61195a0',
- 'mr04': 'f07fb537128c37c510b0a61c2bd0a41c',
- 'mr05': 'a700a7f36b343aa0bb9908dad3d01552',
- 'mr06': '379df9deb5586129e880fa69a07d319a',
- 'mr07': '0626ae3b8d7defa506511d6d3f4292ac',
- 'mr08': '9908be8370c7b7a9566d938d5c744b3a',
- 'mr09': '4acab5bb00ac993b2f95a58d14c89f01',
- 'mr10': '279b5b0d30a675689b3ff44c01d8eb95',
- 'mr11': 'de836d930f6c2a8298c174965cc0d2f4',
- 'mr12': 'fe6786e2de7ccf9847c7136abe0d1b99',
- 'mr13': 'c24b9b766d5ff747b245e2ff3a1dd7c9',
+REF_MD5 = {'mr01': 'e8d7e86c2cd54c92df01f21b58620659',
+ 'mr02': '780e731c07aca16d85627273ab4d20b4',
+ 'mr03': '2f2db3c4ee8fbb99f1f056e3784024ef',
+ 'mr04': 'ade36cf092390e722b64858c610932a0',
+ 'mr05': 'c06cbb9914cb9197deb9d17e22a6edcc',
+ 'mr06': 'e773c995f20b9c1ee45cd99556939876',
+ 'mr07': '6faee5286f3071a2329ad119b9be384b',
+ 'mr08': '67ad430498a629e9e81173e25263b59a',
+ 'mr09': '71edf304660646501ee181e3f8685fdc',
+ 'mr10': 'b1d6483e3e24fa80177c19d7ecffd70e',
+ 'mr11': 'fb66cb29520eb460cc3acdea3305fdfe',
+ 'mr12': 'dbd6d33b6abadc65c02c59c57a9d56d5',
+ 'mr13': '77256e42eaa534e4036cb5e1514ece7c',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

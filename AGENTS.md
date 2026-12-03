@@ -1,3 +1,36 @@
+## Nach .71 – ungültige native Stützoffsets / vollständiges .72-UPDATE
+
+Fix43b322b: echte30093-Stützmaske unter Shapely1.8 hat falsche negative
+Innenkontur außerhalb der Originalmaske. Nur bei verletztem exaktem Einschluss
+beide Inset-Abstände aus ganzen Außenringen minus erweiterten ganzen Löchern
+neu berechnen; keine Beschneidung/Maskenänderung/Simplifizierung/Toleranzerhöhung.
+Alle bestehenden Stütz-/Quell-/Entfernungschecks bleiben. Gemeinsames50m-Budget,
+auch verworfene native Versuche gezählt. Fallback im Manifest; verpflichtender
+unabhängiger staged-Byte-Quellcheck vor Veröffentlichung, fail-closed bei Abbruch.
+
+13 neue Tests aktuell+1.8 PASS; gespeicherter echter Fall mit .71 reproduzierbar
+FAIL. 29 gezielte Programme/408 unittest PASS. Reale30093-Produktion aktuell
+UND1.8 PASS19384 ganze Körperlinien/224 Originalfelder/0 außerhalb; nicht nur
+Operandenprobe. 1.8 ein echter Ersatzoffset,22651194/50000000 Arbeit. Vorherige
+.71-Sperre ist historischer Befund, mit dem Fix nicht mehr aktueller Status.
+
+Frischer kompletter Lily-Nachlauf46 Objekte/15 Dateien/151921 Körperlinien/
+0 außerhalb; alle15 exakt bytegleich zum gelieferten separaten .71-Druckauftrag.
+Kein unnötiges neues Lily-ZIP. Orchid15 Positionen/39 Exemplare weiterhin
+BLOCKED32607/93061, keine Teilmenge als Set. Physische .3mm-Düse notwendig;
+keine physische Druck-/Passungs-/Montageabnahme. Alle übrigen Aufgaben offen.
+Vollständiges .72-Software-ZIP aus committetem Quell-Freeze, danach separater
+ZIP-/SHA256-Commit; historische .69/.70/.71 unverändert. 28PDF-Stempel geprüft,
+beide Legacy-Engines nur Release-Stempel. Tests/Endstand siehe
+`docs-notes/verification-26.72/` und `docs/RELEASE_R2-2026-11-26.72_REPORT.md`.
+Vollständiger Nachlauf50 Programme/621 unittest/2078 Makrochecks:49/50 zuerst
+PASS, alter Golden-Stempel zunächst FAIL erhalten;23 alte Referenzen nur mit
+in-memory-Stempelrücksetzung exakt reproduziert, danach23/23 Stamp-Refreeze
+PASS. Zusammen alle50 Programme erfolgreich. 1.8 zusätzlich25 Programme/405
+unittest PASS;24866x4 erneut beide Engines8908 Körperlinien/0 außerhalb.
+.71 Archiv-CI47224867040 und Fix-CI47228833698 SUCCESS. Finale Review3/3,
+Dokumentchecks3/3 und Goldens23/23 PASS; Archiv-CI separat verfolgen, kein Automerge.
+
 ## Vollständiges .71-UPDATE und frischer vollständiger Lily-Druckauftrag
 
 Geometrie-Fix e0e4b59: jede echte Nahtbewegung protokollieren und unabhängig

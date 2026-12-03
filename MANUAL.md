@@ -5,14 +5,17 @@
 > protokolliert und unabhängig exakt rekonstruiert.
 > Das Software-UPDATE enthält die Quellzellen-/Ecknaht-Prüfung für Original24866,
 > getrennte Stützmasken-Union für Original30093 und die Review-Packer-Korrektur.
+> Neu in .72: ungültige native Stütz-Innenkonturen werden begrenzt aus ganzen
+> Außenringen minus erweiterten Originallöchern neu berechnet. Die reale30093-
+> Produktion besteht damit auch unter Shapely1.8; kein Aufweichen der Guards.
 > Micro Orchid bleibt bei Original32607 und93061 gesperrt; kein Teil-Druckpaket.
 > Das ältere Micro-Peace-Lily-Druckpaket bleibt unverändert. Ein neuer
-> vollständiger Druckauftrag wird separat versioniert geliefert; beide
+> vollständiger .71-Druckauftrag wurde separat versioniert geliefert; beide
 > brauchen eine **physisch montierte 0,3-mm-Düse**.
 > Die 15 G-Code-Dateien wurden mit aktuellem Code vollständig neu erzeugt
 > und unabhängig geprüft; sie sind nicht bytegleich zum älteren Druckpaket.
 > Keine physische Passungs-/Montageabnahme, keine vollständige
-> Botanicals-Gesamtfreigabe. Paketdetails: `docs/RELEASE_R2-2026-11-26.71_REPORT.md`.
+> Botanicals-Gesamtfreigabe. Paketdetails: `docs/RELEASE_R2-2026-11-26.72_REPORT.md`.
 
 > **Vollständige Micro-Peace-Lily-Druckdateien (6614217-1).**
 > Alle 16 Originalpositionen / 46 Exemplare auf 15 Druckdateien, PLA und
@@ -55,7 +58,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.71`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.72`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
