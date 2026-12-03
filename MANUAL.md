@@ -30,7 +30,11 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.64`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.65`. Current-release notes supersede historical filename/UI
+
+> **26.65:** Exakte Schnitte vorhandener disjunkter Stuetzmasken-Komponenten
+> statt globalem Paarprodukt. Gleiche Einzel-/Gesamtbudgets, keine Geometrie-
+> vereinfachung oder geloeschten Kontaktlinien. Keine komplette Setfreigabe.
 
 > **26.64 Paket-/Planerstand:** Wieder ein vollstaendiges Update-Paket statt
 > Bricks-Differenzcheckpoints. Stuetzmasken mit begrenzter Overlay-Komplexitaet;

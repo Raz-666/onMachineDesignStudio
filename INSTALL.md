@@ -1,3 +1,12 @@
+## 26.65: Exakte komponentenweise Stuetzmasken-Schnitte
+
+Bisher am globalen Overlay-Budget abgelehnte MultiPolygon-Schnitte werden
+ueber ihre vorhandenen disjunkten Komponenten exakt ausgewertet. Konservative
+Raumabfrage, unveraenderte native Paar-/Gesamtbudgets, begrenzte Wiedervereinigung;
+keine Konturteilung, Glaettung, geloeschten Fragmente oder vergroesserte Nahttoleranz.
+Kleine bisher zulaessige Operationen behalten ihren bisherigen Auswertungspfad.
+Das ist keine komplette Botanicals-Freigabe; alle Originalsets bleiben Auftrag.
+
 ## 26.64: Vollstaendiges Update-Paket und begrenzte Stuetzmasken
 
 Normales vollstaendiges `klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip`

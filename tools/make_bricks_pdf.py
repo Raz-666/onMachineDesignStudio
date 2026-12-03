@@ -502,6 +502,12 @@ def build_pdf(out_pdf):
             titel='Bricks-Quellkatalog, RC und historische native Generatoren',
         )
         st = doc.story
+        st += H1('26.65: Exakte Schnitte disjunkter Maskenkomponenten')
+        st += P('Vorhandene disjunkte Polygonkomponenten werden konservativ raeumlich abgefragt und exakt '
+                'paarweise geschnitten. Unveraenderte native Paar- und Gesamtbudgets, begrenzte exakte '
+                'Wiedervereinigung inklusive Punkt- und Linienkontakten. Keine Quellkonturen gespalten, '
+                'geglaettet, vergroessert oder geloescht. Kleine bisher zulaessige Operationen behalten '
+                'ihren bisherigen Pfad. Kein vollstaendiger Botanicals-Satz freigegeben.')
         st += H1('26.64: Vollstaendiges Paket, begrenzte Stuetzmasken')
         st += P('Normales vollstaendiges Update mit klipper-e3-r2d2/-Wurzel statt Bricks-Differenzcheckpoint. '
                 'Stuetzmasken-Overlays werden vor teuren Schnitten auf Koordinaten-, Arbeits- und Speicherbudget '

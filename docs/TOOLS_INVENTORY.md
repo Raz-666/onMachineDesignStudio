@@ -3,7 +3,11 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-26.64 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-26.65 (R285). Auto-checked against reality by
+
+> **26.65:** Exakte Schnitte vorhandener disjunkter Stuetzmasken-Komponenten
+> statt globalem Paarprodukt. Gleiche Einzel-/Gesamtbudgets, keine Geometrie-
+> vereinfachung oder geloeschten Kontaktlinien. Keine komplette Setfreigabe.
 
 > **26.64 Paket-/Planerstand:** Wieder ein vollstaendiges Update-Paket statt
 > Bricks-Differenzcheckpoints. Stuetzmasken mit begrenzter Overlay-Komplexitaet;
