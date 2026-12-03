@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Full immutable product ZIP, correct prefix/stamps and no nested archives."""
+import hashlib
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+import build_release_zip as builder
+
+
+class FullPackage(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
+        self.root=Path(self.temp.name);self.repo=self.root/'repo';self.repo.mkdir()
+        self.git('init','-q');self.git('config','user.name','Package Test');self.git('config','user.email','package@example.invalid')
+        self.files={
+            'macros/01_state.cfg':"variable_version: 'R2-2026-11-26.64'\n",
+            'tools/r2_postproc.py':"POSTPROC_RELEASE = 'R2-2026-11-26.64'\n",
+            'tools/r2_postproc_next.py':"POSTPROC_RELEASE = 'R2-2026-11-26.64'\n",
+            'setup.sh':'#!/bin/sh\ntrue\n','update.sh':'#!/bin/sh\ntrue\n',
+            'menus/lcd_menues.cfg':'UNCHANGED PRODUCT FILE\n',
+            'assets/audio/readme.txt':'keep existing audio assets\n',
+            'MANUAL.pdf':'tracked PDF fixture\n',
+            'analyse/private.txt':'not in release\n','old.zip':'not nested\n',
+            '.cache/source.dat':'not shipped\n','.config/catalog-secrets-test.json':'not shipped\n',
+            'old.zip.sha256':'not shipped\n','.env':'not shipped\n',
+        }
+        for name,content in self.files.items():self.put(name,content)
+        (self.repo/'update.sh').chmod(0o755)
+        self.git('add','.');self.git('commit','-qm','Full product fixture')
+        self.head=self.git('rev-parse','HEAD').strip()
+
+    def git(self,*args):return subprocess.check_output(['git','-C',str(self.repo),*args],text=True)
+    def put(self,name,content):
+        p=self.repo/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(content)
+    def build(self,where='release',ref='HEAD'):
+        with patch.object(builder,'REPO',str(self.repo)):
+            return Path(builder.build_zip('2026-11-26.64',ref,self.root/where))
+
+    def test_full_product_not_just_changed_files_and_correct_root(self):
+        self.put('new.txt','new product');self.git('add','new.txt');self.git('commit','-qm','Tiny change')
+        path=self.build()
+        with zipfile.ZipFile(path)as z:
+            self.assertIsNone(z.testzip());self.assertTrue(all(n.startswith('klipper-e3-r2d2/')for n in z.namelist()))
+            for name in ['menus/lcd_menues.cfg','assets/audio/readme.txt','setup.sh','update.sh','MANUAL.pdf','new.txt']:
+                self.assertEqual(z.read(builder.PREFIX+name),(self.repo/name).read_bytes())
+            self.assertTrue(z.getinfo(builder.PREFIX+'update.sh').external_attr>>16 & 0o111)
+
+    def test_dirty_worktree_and_untracked_files_cannot_leak_into_zip(self):
+        self.put('setup.sh','BROKEN DIRTY SETUP');self.put('untracked.gcode','not a product source')
+        with zipfile.ZipFile(self.build())as z:
+            self.assertEqual(z.read(builder.PREFIX+'setup.sh'),self.files['setup.sh'].encode())
+            self.assertNotIn(builder.PREFIX+'untracked.gcode',z.namelist())
+
+    def test_analyse_archives_caches_secrets_and_sidecars_are_excluded(self):
+        with zipfile.ZipFile(self.build())as z:
+            for n in z.namelist():
+                self.assertNotIn('/analyse/',n);self.assertNotIn('/.cache/',n);self.assertNotIn('/.config/',n)
+                self.assertFalse(n.endswith(('.zip','.zip.sha256','/.env')))
+
+    def test_all_three_committed_stamps_must_match_filename(self):
+        self.put('tools/r2_postproc_next.py',"POSTPROC_RELEASE = 'R2-2026-11-26.54'\n")
+        self.git('add','.');self.git('commit','-qm','Bad version')
+        with self.assertRaisesRegex(ValueError,'version'):self.build()
+        self.assertFalse((self.root/'release').exists())
+
+    def test_existing_archive_and_checksum_are_never_overwritten(self):
+        path=self.build();before=path.read_bytes()
+        with self.assertRaises(FileExistsError):self.build()
+        self.assertEqual(path.read_bytes(),before)
+        path.unlink()
+        with self.assertRaises(FileExistsError):self.build()
+
+    def test_checksum_sidecar_matches_full_archive(self):
+        path=self.build();sidecar=Path(str(path)+'.sha256')
+        self.assertEqual(sidecar.read_text(),hashlib.sha256(path.read_bytes()).hexdigest()+'  '+path.name+'\n')
+
+    def test_rebuild_same_reference_is_byte_identical_and_old_ref_is_not_head(self):
+        first=self.build('one',self.head)
+        self.put('later.txt','not in older commit');self.git('add','.');self.git('commit','-qm','Later source')
+        second=self.build('two',self.head)
+        self.assertEqual(first.read_bytes(),second.read_bytes())
+        with zipfile.ZipFile(second)as z:self.assertNotIn(builder.PREFIX+'later.txt',z.namelist())
+
+    def test_symlink_is_rejected_instead_of_following_arbitrary_worktree_path(self):
+        (self.repo/'linked.txt').symlink_to('/etc/passwd')
+        self.git('add','linked.txt');self.git('commit','-qm','Symlink fixture')
+        with self.assertRaisesRegex(ValueError,'type'):self.build()
+        self.assertFalse(list((self.root/'release').glob('*.zip')))
+        self.assertFalse(list((self.root/'release').glob('.release-*')))
+
+
+if __name__=='__main__':unittest.main()

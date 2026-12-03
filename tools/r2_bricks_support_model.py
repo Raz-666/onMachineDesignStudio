@@ -48,6 +48,8 @@ def _attach(plan,tick,expanded):
     lo,hi=plan['bounds'];margin=width if expanded else 0.
     footprint=box(lo[0]-margin,lo[1]-margin,hi[0]+margin,hi[1]+margin)
     exterior=footprint.buffer(2*width,join_style=2)
+    from r2_bricks_overlay_budget import SupportOverlays
+    overlay=SupportOverlays(tick)
     masks=[Polygon() for _ in layers];requests=[];updates=0
     # The first and last actual empty model layer around every support bead
     # are reserved before printing, not merely annotated in a manifest.
@@ -68,10 +70,10 @@ def _attach(plan,tick,expanded):
         for j in range(top,-1,-1):
             tick();updates+=1
             if updates>MAX_SUPPORT_LAYER_UPDATES:raise CatalogError('Bricks: Modellstuetz-Arbeitsbudget ueberschritten')
-            live=live.intersection(clear[j])
+            live=overlay.apply('intersection',live,clear[j])
             if j==top:top_area=live.area
             if live.is_empty:break
-            masks[j]=masks[j].union(live)
+            masks[j]=overlay.store(j,overlay.apply('union',masks[j],live))
             if masks[j].area>MAX_SUPPORT_AREA_MM2:raise CatalogError('Bricks: Modellstuetzflaechen-Budget ueberschritten')
         if top_area<=1e-8:raise CatalogError('Bricks: kein freier Modellstuetzkopf')
         requests.append(dict(part_layer=n+1,support_last_layer=top+1,z_gap_mm=h,area_mm2=top_area))
@@ -178,5 +180,6 @@ def _attach(plan,tick,expanded):
                          dense=True,model_base_layers=model_bases,side_access_checked=True,
                          physical_removal_verified=False,bounds_within_source_xy=not expanded,allowed_xy_margin_mm=margin,
                          pruned_unprintable_components=pruned,downward_removal=removal,source_hatch_changes=hatch_changes,
+                         support_overlay_budget=overlay.receipt(),
                          support_hatch_changes=support_changes,support_wall_anchor_layers=[i+1 for i,l in enumerate(layers) if l['support_wall_anchors']])
     return plan
