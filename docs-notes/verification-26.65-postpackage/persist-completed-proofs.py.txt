@@ -1,0 +1,37 @@
+"""Retain completed frozen-verifier proofs outside ignored scratch directories.
+Never modifies source, Git index, branches, existing immutable proofs or ZIPs.
+"""
+import collections,json,os,sys,time,hashlib
+from pathlib import Path
+out=Path('docs-notes/verification-26.65-postpackage');out.mkdir(exist_ok=True)
+base=Path('docs-notes/verification-26.65')
+def retain():
+ found={}
+ for root in ['releases/set-proof65','releases/set-proof65-regression']:
+  for p in Path(root).glob('*/*-proof.json'):found[p.parent.name]=p
+ for s,p in sorted(found.items()):
+  target=out/p.name
+  if (base/p.name).exists()or target.exists():continue
+  raw=p.read_bytes();result=json.loads(raw)
+  if result.get('status')not in ('BLOCKED','GENERATED','MISSING_INVENTORY'):continue
+  with target.open('xb')as f:f.write(raw)
+  print('Retained complete proof',s,result['status'],flush=True)
+ scope=json.loads((base/'botanicals-scope.json').read_text())
+ for row in scope['sets']:
+  p=out/(row['set_num']+'-proof.json')
+  if p.exists():
+   r=json.loads(p.read_text());row.update(status=r['status'],proof='verification-26.65-postpackage/'+p.name,actual_gcode=r['actual_gcode'],blocked_rows=r.get('report',{}).get('blocked_rows',0),verifier_code_commit=json.loads((base/'frozen-verifier-source.json').read_text())['commit'])
+ scope['status_counts']=dict(collections.Counter(r['status']for r in scope['sets']))
+ data=(json.dumps(scope,indent=2)+'\n').encode();target=out/'botanicals-scope.json'
+ if not target.exists()or target.read_bytes()!=data:
+  temp=out/'.scope.pending';temp.write_bytes(data);temp.replace(target)
+ files={p.name:hashlib.sha256(p.read_bytes()).hexdigest()for p in sorted(out.iterdir())if p.is_file()and p.name not in ('SHA256.json','.scope.pending')}
+ target=out/'SHA256.json';data=(json.dumps(files,indent=2)+'\n').encode()
+ if not target.exists()or target.read_bytes()!=data:
+  temp=out/'.hashes.pending';temp.write_bytes(data);temp.replace(target)
+retain()
+if '--watch'in sys.argv:
+ while True:
+  try:os.kill(47162,0)
+  except ProcessLookupError:retain();break
+  time.sleep(30);retain()
