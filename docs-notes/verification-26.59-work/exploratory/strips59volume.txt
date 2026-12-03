@@ -1,0 +1,6 @@
+2586 Counter({'Bricks: null-dicke Quellkante ausserhalb belegten Materials': 3, 'Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm': 2, 'Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung': 1})
+42195 Counter({'Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm': 4, 'Bricks: Loch/Detail geht beim Bahnversatz verloren': 2})
+15362 Counter({'Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm': 6})
+53923 Counter({'Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm': 4, 'Bricks: offene/ungueltige Quellschnittkanten - keine Reparatur': 2})
+85984 Counter({'Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm': 5, 'Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung': 1})
+90202 Counter({'Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm': 6})

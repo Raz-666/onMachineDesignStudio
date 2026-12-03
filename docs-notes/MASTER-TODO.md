@@ -1,3 +1,14 @@
+## Bricks-Arbeitsstand 26.59 – Stützstarts und konkrete Original-Fehlerstellen
+
+Neue Stützstarts nach echten Bahnen statt allein neuer Beadfläche erkannt;
+Zwei-Anker-Stützbrücken behalten das PLA-Brücken-Kühlprofil. Leere
+Vorgängerschicht liefert auch bei Shapely-2-NaN-Abständen keine Anker.
+Begrenzte numerische Fehlerstellen für Quellkappen/Linienbreite/Offset bis in
+atomare Originalsatzberichte erhalten. 239 Tests (14 Suiten) und zusätzliche
+Shapely-1.8-Gegenproben bestanden. **Kein neues Originalteil freigegeben,
+kein vollständiger Satz fertig.** Kein Installationsupdate, Version 26.54.
+Details: `BRICKS-ARBEITSSTAND-26.59.md`.
+
 ## Bricks-Arbeitsstand 26.58 – 74 weitere Originalexemplare rückgeprüft
 
 MODEL-Stützen zusätzlich mit nachgewiesenem Gesamt-Abzugsweg nach unten nach

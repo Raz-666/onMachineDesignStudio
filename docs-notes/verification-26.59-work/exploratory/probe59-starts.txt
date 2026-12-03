@@ -1,0 +1,8 @@
+1941 Counter({'Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt': 2, 'Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung': 2, 'Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm': 1, 'Suchbudget erreicht': 1})
+49668 Counter({'Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm': 4, 'Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt': 2})
+27262 Counter({'Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt': 3, 'Bricks: Detail kleiner als druckbare Linienbreite': 2, 'Bricks: gekruemmte freie Bahn braucht Supports': 1})
+/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/shapely/constructive.py:245: RuntimeWarning: divide by zero encountered in buffer
+  return lib.buffer(
+/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/shapely/constructive.py:245: RuntimeWarning: invalid value encountered in buffer
+  return lib.buffer(
+4733 Counter({'Bricks: ungueltige Schnittflaeche': 3, 'Bricks: gekruemmte freie Bahn braucht Supports': 2, 'Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt': 1})

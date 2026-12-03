@@ -1,0 +1,11 @@
+{
+  "python": "3.11.2 (main, Apr  8 2026, 01:58:00) [GCC 12.2.0]",
+  "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+  "shapely": "2.2.0",
+  "geos": "3.14.1",
+  "pillow": "13.0.0",
+  "alternate_shapely": "1.8.5.post1",
+  "hardware_contacted": false,
+  "live_inventory_refetched": false,
+  "code_commit": "610e22871a9cba3ed1e3e736b16b533b5bdfc8f6"
+}

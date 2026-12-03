@@ -1,0 +1,12 @@
+groups 16 moved 20 max 0.00022627416998023553
+/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/shapely/constructive.py:245: RuntimeWarning: divide by zero encountered in buffer
+  return lib.buffer(
+/home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/shapely/constructive.py:245: RuntimeWarning: invalid value encountered in buffer
+  return lib.buffer(
+32123b Counter({'Bricks: gekruemmte freie Bahn braucht Supports': 4, 'Bricks: Loch/Detail geht beim Bahnversatz verloren': 2})
+groups 0 moved 0 max 0.0
+42195 Counter({'Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm': 4, 'Bricks: Loch/Detail geht beim Bahnversatz verloren': 2})
+groups 26 moved 12 max 0.00014248283160528093
+2586 Counter({'Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm': 5, 'Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung': 1})
+groups 0 moved 0 max 0.0
+1941 Counter({'Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt': 2, 'Bricks: Nahtkorrektur erzeugt neue fremde Kantenkreuzung': 2, 'Bricks: offene Naht ohne eindeutig beidseitiges Gegenstueck bis 0.01mm': 1, 'Suchbudget erreicht': 1})
