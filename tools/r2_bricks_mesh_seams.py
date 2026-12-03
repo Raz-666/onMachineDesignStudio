@@ -85,7 +85,11 @@ def repair(mesh,tick=lambda:None,part_num=None):
         for i in group:
             shift=math.dist(vertices[i],target)
             if shift>shift_limit:raise CatalogError('Bricks: 3D-Nahtverschiebung ueber autorisierter Punktgrenze')
-            if shift>1e-12:moved[i]=dict(vertex=i,from_mm=list(vertices[i]),to_mm=list(target),shift_mm=shift)
+            # Record EVERY actual coordinate change, even arithmetic-only.
+            # A threshold here let a triangle with another moved vertex use
+            # this target while a neighbour retained the original point; the
+            # independent certificate also could not reconstruct those bytes.
+            if shift>0:moved[i]=dict(vertex=i,from_mm=list(vertices[i]),to_mm=list(target),shift_mm=shift)
             coordinates[i]=target
     if len(moved)>MAX_CORRECTIONS:raise CatalogError('Bricks: 3D-Nahtnachweisbudget ueberschritten')
     affected=[];result=[];max_actual_shift=0.

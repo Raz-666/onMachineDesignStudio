@@ -1,3 +1,19 @@
+## Nach .70 – bitgenaue Nahtbeleg-/Mesh-Identität
+
+3D-Nahtreparatur protokolliert jetzt jede echte positive Punktbewegung, auch
+unter1e-12mm. Vorher konnten Nachbardreiecke bei identischem Originalpunkt
+verschiedene Koordinaten bekommen; unabhängige Rekonstruktion wich bei93061
+an28 und30093 an21 Dreiecksvertices um bis8.88e-16mm ab. Jetzt fünf echte
+Originale bitgenau Producer=Referenz, keine nicht protokollierten Bewegungen.
+Keine Toleranz-/Geometrie-/Budgeterweiterung; Kleinstmoves zählen gegen die
+unveränderte4096-Nachweisgrenze. Unabhängiger Audit bleibt separat.
+8 neue Tests aktuell+Shapely1.8 PASS (vorher6/8 FAIL erhalten), CI integriert;
+28 gezielte Nachlaufprogramme /395 unittest PASS. Noch KEIN neues fertiges
+Orchid-Set: isolierte Quellproben32607/93061 weiterhin gesperrt. Reale volle
+Inventarnachläufe/weiteres versioniertes ZIP separat; .70-Archive unverändert.
+Details BRICKS-NAHTIDENTITAET-NACH-26.70.md / verification-26.70-mesh.
+Archivcommit dd83f1e (.70) CI inzwischen erfolgreich, kein automatischer Merge.
+
 ## Vollständiges Software-UPDATE 26.70 – Commit und ZIP
 
 Neues vollständiges versioniertes Software-UPDATE aus zuvor committetem

@@ -86,7 +86,10 @@ def audit_mesh(raw,receipt,tick=lambda:None,part_num=None):
         target=tuple(sum(p[k]for p in group)/len(group)for k in range(3))
         for p in group:
             if math.dist(p,target)>shift_limit:raise CatalogError('Bricks: Referenzpunktverschiebung ueber 0.01mm')
-            if math.dist(p,target)>1e-12:expected[p]=target
+            # Arithmetic-only changes are still real source-coordinate moves.
+            # An omitted subthreshold move must not authenticate a different
+            # mesh from the one the producer actually slices.
+            if math.dist(p,target)>0:expected[p]=target
     provided={}
     for record in receipt.get('vertex_corrections',[]):
         p,q=tuple(record['from_mm']),tuple(record['to_mm'])
