@@ -1,3 +1,22 @@
+## Nachlauf 26.69 – Original 30093 gelöst, Orchid noch drei Sperren
+
+30093 Farbe288 x1 nun tatsächlich als G-Code erzeugt: unabhängige Prüfung
+19384 ganze Bauteilmittellinien / 224 Felder / 0 außerhalb ohne Toleranz.
+Exakte Disjunktheitsprüfung zweier vollständiger Stützpolygone statt unnötiger
+nativer Union, unveränderte Einzelringe/WKB und alle Ressourcen-/Geometriegrenzen.
+13 neue Tests + Shapely1.8, 26 Nachlaufsuiten erfolgreich. Vollständige Orchid
+15 Positionen /39 Exemplare: noch 24866,32607,93061 BLOCKED, kein Teil-G-Code.
+Kein neues fertiges Set oder physischer Nachweis. Keine Übertragung 53451-Freigabe.
+Details BRICKS-FORTSCHRITT-NACH-26.69.md / verification-26.69-followup.
+
+CI64-Erstfehler lokal nachgestellt: Review-Packer enthielt Druck-ZIP und lief
+über festen 128MiB-Deckel. bc98ed2 schließt root-ZIP-Lieferarchive aus, nicht
+Quellen/Prüfsummen/Nested-Fixtures; 3 Packer-Tests PASS. .69-Archive bleiben
+unverändert an bce9a47 gebunden, enthalten die spätere Packer-Korrektur NICHT.
+Späteren main-Neubau deshalb NICHT bytegleich nennen; kein neues Checkpoint-ZIP.
+Weitere reine Probe gemischter Nähte/Interfaces nicht erfolgreich, NICHT produktiv.
+Alle übrigen Botanicals und anderen offenen Aufgaben bleiben Auftrag.
+
 ## 26.69 – erstes vollständiges Originalinventar als Druckdateien
 
 Micro Peace Lily 6614217-1: 16 Positionen / 46 Originalexemplare / 15 Dateien,

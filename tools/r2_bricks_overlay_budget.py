@@ -25,7 +25,7 @@ def coordinates(shape):
 class SupportOverlays:
     def __init__(self,tick=lambda:None):
         self.tick=tick;self.work=0;self.calls=0;self.stored=0;self.sizes={}
-        self.partitions=0;self.queries=0;self.pairs=0;self.hole_partitions=0
+        self.partitions=0;self.queries=0;self.pairs=0;self.hole_partitions=0;self.disjoint_unions=0
 
     def apply(self,method,left,right):
         self.tick()
@@ -38,7 +38,46 @@ class SupportOverlays:
             kinds=(left.geom_type,right.geom_type)
             if method=='intersection' and 'MultiPolygon' in kinds and all(k in ('Polygon','MultiPolygon')for k in kinds):
                 return self._partition(left,right,a+b)
+            if method=='union' and all(k in ('Polygon','MultiPolygon')for k in kinds):
+                separate=self._disjoint_union(left,right,a+b)
+                if separate is not None:return separate
         return self._native(method,left,right)
+
+    def _disjoint_union(self,left,right,input_size):
+        """Reassemble proven disjoint polygons, without a native arrangement.
+
+        A prepared exact predicate must prove the WHOLE input geometries are
+        disjoint, including their boundaries. Envelope separation alone is
+        insufficient (a polygon may sit inside the other's hole). Touching or
+        overlapping inputs still pay the unchanged native pair/work limits.
+        No ring is split, simplified, snapped, filled or discarded.
+        """
+        from shapely.geometry import MultiPolygon
+        from shapely.prepared import prep
+        self.tick()
+        if input_size>MAX_STORED_COORDINATES:
+            raise CatalogError('Bricks: Stuetzmasken-Index-Knotenbudget ueberschritten')
+        self._charge(input_size)
+        if not left.is_valid or not right.is_valid:
+            raise CatalogError('Bricks: ungueltige Stuetzmasken-Komponenten')
+        # As with factored-hole containment, this is an indexed predicate,
+        # not a quadratic native arrangement. Charge its bounded input once.
+        if not prep(left).disjoint(right):return None
+        if input_size>MAX_RESULT_COORDINATES:
+            raise CatalogError('Bricks: Stuetzmasken-Overlay-Knotenbudget ueberschritten')
+        parts=[]
+        for shape in (left,right):
+            for polygon in (shape.geoms if shape.geom_type=='MultiPolygon' else (shape,)):
+                self.tick()
+                if not polygon.is_empty:parts.append(polygon)
+                if len(parts)>MAX_COMPONENTS:
+                    raise CatalogError('Bricks: Stuetzmasken-Komponentenbudget ueberschritten')
+        self._charge(input_size);self.tick()
+        result=MultiPolygon(parts)
+        if coordinates(result)>MAX_RESULT_COORDINATES or not result.is_valid:
+            raise CatalogError('Bricks: ungueltige oder zu grosse Stuetzmasken-Vereinigung')
+        self.disjoint_unions+=1
+        return result
 
     def _native(self,method,left,right):
         self.tick()
@@ -166,4 +205,5 @@ class SupportOverlays:
                     max_component_queries=MAX_COMPONENT_QUERIES,max_component_pairs=MAX_COMPONENT_PAIRS,
                     geometry_simplified=False,fragments_deleted=False)
         if self.hole_partitions:result['factored_hole_intersections']=self.hole_partitions
+        if self.disjoint_unions:result['disjoint_polygon_unions']=self.disjoint_unions
         return result
