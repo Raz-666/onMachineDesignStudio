@@ -81,3 +81,15 @@ Alle 28 PDFs auf 26.65 neu gebaut und Stempel aus jedem PDF extrahiert.
 Normales vollständiges UPDATE-Paket mit Paketwurzel und SHA256-Sidecar,
 kein Differenzcheckpoint. 26.64 und frühere Archive/Audio unverändert erhalten.
 Kein Druckerkontakt/-start, kein verfrühter grüner CI-/Merge-/main-Neubau-Anspruch.
+
+## Abgeschlossener lokaler Nachlauf
+
+Makro-Volltest nach isolierter Fixture **2078/2078 bestanden**. Insgesamt
+**34 lokale Suiten/Gates mit Exit 0, 345 unittest-Fälle**, Golden 23/23,
+Audit 82 Dateien / 0 FAIL. Die ursprünglichen beiden Fehler bleiben sichtbar.
+Bambus 10344-1 vollständig erneut: **24 statt 25** gesperrte Positionen,
+Originalplatte 3031 nun zugelassen; kein neuer Altbestands-Blocker in den
+abgeschlossenen Gegenproben. Weiterhin kein komplettes Originalset freigegeben.
+Der Scope benennt für jeden Eintrag den letzten abgeschlossenen Bericht;
+spätere Warteschlangenergebnisse dürfen nur als nachträgliche Belege ergänzt
+werden, niemals diese unveränderliche ZIP still ersetzen.

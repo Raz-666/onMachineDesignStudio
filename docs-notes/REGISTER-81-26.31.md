@@ -79,7 +79,7 @@ Entscheidung. Kombinationen benennen bewusst den noch offenen Teil.
 | 64 | STATE-Variablen | V: 317 deklariert, Validator ohne Fehler; `range_armed` vorhanden. |
 | 65 | Belt-Kalibrierung | V/F: Makro-Guards korrigiert/getestet; reales Bewegungsmodell bleibt Feld. |
 | 66 | R111-Klassifizierer | V: aktuelle Suite erfolgreich; alter Befund vier Fehler ist nicht der aktuelle Stand. |
-| 67 | Vollständige Testhygiene | **O**: erste Gesamtbatterie und isolierte Nachprüfungen im Releasebericht; nicht aus einzelnen grünen Suiten einen grünen Gesamtstand ableiten. |
+| 67 | Vollständige Testhygiene | **O**: .65 isoliert R76s gesunde Host-Fixture von echter Runner-Last/Swap, ohne die echte Überlastwarnung abzuschwächen; Makronachlauf 2078/2078, Initialfehler erhalten. Weiter offen: erste Gesamtbatterie und isolierte Nachprüfungen im Releasebericht; nicht aus einzelnen grünen Suiten einen grünen Gesamtstand ableiten. |
 | 68 | OBJ-Einstieg/Datensicherheit | V/F: Exporttests; .31 repariert echten SD-Browser-Guard, der bisher nur `.stl.gcode`, nicht `.obj.gcode` blockierte. |
 | 69 | Fortlaufende ZIP/Commit/Link | V: .30 bleibt unverändert; .31 wird separat gebaut, geprüft, committed und gepusht. Keine ZIPs in ZIPs. |
 | 70 | Vollständiges Paket | V: 28 PDFs und Paketstruktur via ZIP-Gates; Abschlussgate im Releasebericht. |
