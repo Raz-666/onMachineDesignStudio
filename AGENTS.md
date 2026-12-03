@@ -471,8 +471,8 @@ was vorlag; alles mit Datei im selben Ordner ist byte-geprüft.
 4. **Danach** `git fetch origin main` und das finale ZIP aus `origin/main`
    neu bauen (`git archive`), r199-Check, `releases/` ablegen +
    `sha256sum` in `.sha256` schreiben + im PR-Kommentar nachreichen.
-5. Fertiges ZIP mit `present_file` an den Nutzer übergeben, niemals im
-   Repo committen.
+5. Fertiges ZIP samt SHA256-Sidecar wie neuer beauftragt versionieren und mit
+   `present_file` übergeben. Neuerer Vertrag: `docs-notes/RELEASE-PAKETREGELN.md`.
 
 ## Umgebung & Werkzeuge
 

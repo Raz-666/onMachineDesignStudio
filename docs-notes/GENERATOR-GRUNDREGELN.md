@@ -1,3 +1,13 @@
+## 26.64: ZIPs nach dem verbindlichen Update-Paketvertrag
+
+Keine weiteren Bricks-Differenzcheckpoints als Ersatz für das Update-Paket.
+Vollständiger committeter Produktstand unter `klipper-e3-r2d2/`, fortlaufender
+normaler UPDATE-Dateiname, konsistente Stempel/PDFs, keine verschachtelten ZIPs,
+kein `analyse/`/Cache/Geheimnisse, serielle Gates/r199/CRC, SHA256-Sidecar,
+Commit/Push/PR und Merge nur grün, danach Neubau aus origin/main.
+Bestehende ZIPs/Audio unverändert erhalten. Paket korrekt heißt nicht, dass alle
+Botanicals fertig wären. Details: `RELEASE-PAKETREGELN.md`.
+
 ## 26.52: Ganze Originalteilelisten als atomarer G-Code-Auftrag
 
 32 Exemplare sind nur noch interne Chargengrenze. Gesamte bestaetigte Liste

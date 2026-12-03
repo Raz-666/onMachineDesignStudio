@@ -11,7 +11,6 @@ Existing archives and checksum sidecars are never overwritten.
 """
 import argparse
 import hashlib
-import io
 import tarfile
 import tempfile
 import fnmatch
@@ -169,7 +168,7 @@ def build_zip(version,ref='HEAD',output_dir=None):
     fd,temp=tempfile.mkstemp(prefix='.release-',suffix='.zip',dir=root);os.close(fd)
     try:
         # Stream git archive to avoid a second RAM-sized copy of audio/assets.
-        process=subprocess.Popen(['git','archive','--format=tar',revision],cwd=REPO,stdout=subprocess.PIPE)
+        process=subprocess.Popen(['git','archive','--format=tar',revision,'--',*sorted(selected)],cwd=REPO,stdout=subprocess.PIPE)
         seen=set()
         try:
             with tarfile.open(fileobj=process.stdout,mode='r|') as archive,zipfile.ZipFile(temp,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as zf:
