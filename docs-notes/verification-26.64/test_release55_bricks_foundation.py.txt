@@ -1,0 +1,17 @@
+test_contact_skin_is_only_a_tolerance_band_not_filled_polygon (__main__.EventCaps.test_contact_skin_is_only_a_tolerance_band_not_filled_polygon) ... ok
+test_diagnostic_join_cannot_widen_source_tolerance (__main__.EventCaps.test_diagnostic_join_cannot_widen_source_tolerance) ... ok
+test_missing_real_flat_cap_and_inverted_mesh_still_fail (__main__.EventCaps.test_missing_real_flat_cap_and_inverted_mesh_still_fail) ... ok
+test_tangent_event_contacts_are_not_missing_caps (__main__.EventCaps.test_tangent_event_contacts_are_not_missing_caps) ... ok
+test_actual_gcode_quantities_coordinates_brim_interface_and_atomic_failure (__main__.Foundations.test_actual_gcode_quantities_coordinates_brim_interface_and_atomic_failure) ... ok
+test_actual_separated_heads_source_unchanged_and_rigid_z_lift (__main__.Foundations.test_actual_separated_heads_source_unchanged_and_rigid_z_lift) ... ok
+test_contact_flags_alone_are_not_a_safety_proof (__main__.Foundations.test_contact_flags_alone_are_not_a_safety_proof) ... ok
+test_flat_source_keeps_no_foundation_and_bed_mode_not_silently_extended (__main__.Foundations.test_flat_source_keeps_no_foundation_and_bed_mode_not_silently_extended) ... ok
+test_real_height_limit_includes_support_lift_and_stop_escapes (__main__.Foundations.test_real_height_limit_includes_support_lift_and_stop_escapes) ... ok
+test_local_unofficial_directory_confined_and_optional (__main__.SourceTiers.test_local_unofficial_directory_confined_and_optional) ... ok
+test_official_first_unofficial_exact_id_and_source_hash_preserved (__main__.SourceTiers.test_official_first_unofficial_exact_id_and_source_hash_preserved) ... ok
+test_unofficial_source_texmap_uses_unofficial_image_not_official_namesake (__main__.SourceTiers.test_unofficial_source_texmap_uses_unofficial_image_not_official_namesake) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 1.171s
+
+OK

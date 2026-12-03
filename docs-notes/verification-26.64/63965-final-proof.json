@@ -1,0 +1,312 @@
+{
+  "part": "63965",
+  "pose": {
+    "requested": "AUTO",
+    "selected": "Y_POS",
+    "matrix": [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        -1
+      ],
+      [
+        0,
+        1,
+        0
+      ]
+    ],
+    "original_bounds_mm": [
+      [
+        -2.4000000000000004,
+        -2.4000000000000004,
+        -7.2
+      ],
+      [
+        2.4000000000000004,
+        2.4000000000000004,
+        41.0
+      ]
+    ],
+    "search_complete": true,
+    "tested_candidates": 6,
+    "estimated_triangle_section_tests": 198464,
+    "attempts": [
+      {
+        "pose": "ORIGINAL",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "eligible": false,
+        "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+        "detail": "Bricks: Stuetzmasken-Overlay-Arbeitsbudget ueberschritten"
+      },
+      {
+        "pose": "Z_NEG",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            -1,
+            0
+          ],
+          [
+            0,
+            0,
+            -1
+          ]
+        ],
+        "eligible": false,
+        "reason": "Geometrie/Supports/Detail oder Druckraum nicht geeignet",
+        "detail": "Bricks: Stuetzmasken-Overlay-Arbeitsbudget ueberschritten"
+      },
+      {
+        "pose": "X_POS",
+        "matrix": [
+          [
+            0,
+            0,
+            -1
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "eligible": true,
+        "bridge_max_mm": 0.03180000000000016,
+        "bridge_layers": 2,
+        "support_used": true,
+        "contact_area_mm2": 68.16780346208529,
+        "height_mm": 5.4,
+        "bounds_mm": [
+          [
+            -41.0,
+            -2.4000000000000004,
+            -2.4000000000000004
+          ],
+          [
+            7.2,
+            2.4000000000000004,
+            2.4000000000000004
+          ]
+        ]
+      },
+      {
+        "pose": "X_NEG",
+        "matrix": [
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            -1,
+            0,
+            0
+          ]
+        ],
+        "eligible": true,
+        "bridge_max_mm": 0.03180000000000016,
+        "bridge_layers": 2,
+        "support_used": true,
+        "contact_area_mm2": 68.1678034620852,
+        "height_mm": 5.4,
+        "bounds_mm": [
+          [
+            -7.2,
+            -2.4000000000000004,
+            -2.4000000000000004
+          ],
+          [
+            41.0,
+            2.4000000000000004,
+            2.4000000000000004
+          ]
+        ]
+      },
+      {
+        "pose": "Y_POS",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            -1
+          ],
+          [
+            0,
+            1,
+            0
+          ]
+        ],
+        "eligible": true,
+        "bridge_max_mm": 0.03180000000000016,
+        "bridge_layers": 2,
+        "support_used": true,
+        "contact_area_mm2": 79.5180853698782,
+        "height_mm": 5.4,
+        "bounds_mm": [
+          [
+            -2.4000000000000004,
+            -41.0,
+            -2.4000000000000004
+          ],
+          [
+            2.4000000000000004,
+            7.2,
+            2.4000000000000004
+          ]
+        ]
+      },
+      {
+        "pose": "Y_NEG",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            -1,
+            0
+          ]
+        ],
+        "eligible": true,
+        "bridge_max_mm": 0.03180000000000016,
+        "bridge_layers": 2,
+        "support_used": true,
+        "contact_area_mm2": 79.5180853698782,
+        "height_mm": 5.4,
+        "bounds_mm": [
+          [
+            -2.4000000000000004,
+            -7.2,
+            -2.4000000000000004
+          ],
+          [
+            2.4000000000000004,
+            41.0,
+            2.4000000000000004
+          ]
+        ]
+      }
+    ],
+    "scaled": false,
+    "reflected": false
+  },
+  "moves": 1510,
+  "source_seams": {
+    "used": false,
+    "limit_mm": 0.01,
+    "coordinate_system": "oriented_source_mm",
+    "source_mesh_vertices_moved": false,
+    "source_triangles_modified": false,
+    "matching": "mutually_unique_opposite_directed_ends",
+    "pairs_joined": 0,
+    "max_gap_mm": 0.0,
+    "max_endpoint_shift_mm": 0.0,
+    "pair_tests": 0,
+    "cross_tests": 0,
+    "corrections": [],
+    "layer_sample_rule": "half_open_upper_at_arithmetic_source_event",
+    "layer_sample_adjustments": []
+  },
+  "support": {
+    "mode": "MODEL",
+    "used": true,
+    "xy_gap_mm": 0.43200000000000005,
+    "z_gap_mm": 0.20000000000000004,
+    "requests": [
+      {
+        "part_layer": 4,
+        "support_last_layer": 2,
+        "z_gap_mm": 0.20000000000000004,
+        "area_mm2": 7.224837130091984
+      },
+      {
+        "part_layer": 5,
+        "support_last_layer": 3,
+        "z_gap_mm": 0.20000000000000004,
+        "area_mm2": 4.568762721125722
+      },
+      {
+        "part_layer": 8,
+        "support_last_layer": 6,
+        "z_gap_mm": 0.20000000000000004,
+        "area_mm2": 82.89864880946122
+      }
+    ],
+    "moves": 403,
+    "dense": true,
+    "model_base_layers": [],
+    "side_access_checked": true,
+    "physical_removal_verified": false,
+    "bounds_within_source_xy": true,
+    "allowed_xy_margin_mm": 0.0,
+    "pruned_unprintable_components": [],
+    "downward_removal": null,
+    "source_hatch_changes": [],
+    "support_overlay_budget": {
+      "overlay_calls": 22,
+      "coordinate_pair_work": 2498,
+      "stored_coordinates": 127,
+      "max_pair_coordinates": 2000000,
+      "max_overlay_work": 50000000,
+      "max_result_coordinates": 65536,
+      "max_stored_coordinates": 250000,
+      "geometry_simplified": false,
+      "fragments_deleted": false
+    },
+    "support_hatch_changes": [],
+    "support_wall_anchor_layers": [],
+    "start_on_support": true,
+    "source_z_lift_mm": 0.6000000000000001
+  },
+  "peak_rss_kib": 78876,
+  "actual_gcode": false,
+  "complete_set": false
+}

@@ -1,3 +1,15 @@
+## 26.64 – vollständiges Update-Paket; ALLE Originalsets weiter offen
+
+Normaler UPDATE-Paketprozess wiederhergestellt, keine weiteren Diffcheckpoints
+als Ersatz. Versionen/alle 28 PDFs konsistent, unveränderlicher Git-Snapshot,
+CRC/SHA256-Sidecar. Native Stützmasken-Overlays begrenzt, keine Quellvereinfachung.
+32 lokale Suiten/Gates; Makro 2078/2078, Golden 23/23, Audit 82/0 FAIL.
+Drei alte Inventare unverändert 7/12/11 gesperrt; Feldblumen jetzt vollständiger
+Bericht mit 10/20 gesperrten Positionen statt Signal 9. ALLE Botanicals bleiben
+Auftrag; vollständig fertig/freigegeben weiterhin 0. Andere offene MASTER-/
+A38-/C39-Aufgaben bleiben Implementierungsarbeit, keine bloße Hardwareabnahme.
+Details: `BRICKS-PAKETSTAND-26.64.md` und Paketregeln dort.
+
 ## 26.63 – ALLE Botanicals; null vollständige Freigaben
 
 Verbindlicher Umfang: ALLE Botanicals, nicht nur drei Inventare. Snapshot plus

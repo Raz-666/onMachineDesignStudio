@@ -55,6 +55,16 @@ class OverlayBudget(unittest.TestCase):
         self.assertEqual(budget.coordinates(Point(0,0)),1)
         self.assertEqual(budget.coordinates(GeometryCollection([a,Point(8,8)])),11)
 
+    def test_zero_area_contacts_survive_exact_overlay_accounting(self):
+        guard=budget.SupportOverlays();a=box(0,0,1,1)
+        for b,kind in [(box(1,0,2,1),'LineString'),(box(1,1,2,2),'Point')]:
+            result=guard.apply('intersection',a,b)
+            self.assertEqual(result.geom_type,kind)
+            self.assertEqual(result.area,0)
+            self.assertTrue(result.equals_exact(a.intersection(b),0))
+            self.assertIs(guard.store(0,result),result)
+        self.assertEqual(guard.calls,2)
+
     def test_cancel_and_unknown_operation_are_not_translated_to_success(self):
         def stop():raise InterruptedError()
         a=box(0,0,1,1)
