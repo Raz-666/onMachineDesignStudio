@@ -171,7 +171,9 @@ def supported(paths,previous,height,first=False):
             coords=list(gap.coords)
             if gap.length>math.dist(coords[0],coords[-1])+.02:
                 raise CatalogError('Bricks: gekruemmte freie Bahn braucht Supports')
-            if any(substrate.distance(__point(p))>JOIN_MM*2 for p in (coords[0],coords[-1])):
+            # GEOS returns NaN for distance(empty, point) in Shapely 2;
+            # NaN > tolerance is false and cannot establish an anchor.
+            if substrate.is_empty or any(substrate.distance(__point(p))>JOIN_MM*2 for p in (coords[0],coords[-1])):
                 raise CatalogError('Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt')
             if gap.length>MAX_BRIDGE_MM:raise CatalogError('Bricks: Bruecke ueber 15mm - Supports noch nicht erzeugt')
             worst=max(worst,gap.length)
@@ -206,7 +208,9 @@ def validate_caps(mesh,tick,seams=None,seam_surfaces=()):
         if seams is not None:closing=closing.union(seams.envelope(checkpoint))
         remaining=change.difference(closing)
         if remaining.area>1e-6:
-            raise CatalogError('Bricks: fehlende Quellflaeche am Z-Ereignis - keine erfundene Deck-/Bodenschicht')
+            from r2_bricks_diagnostics import GeometryError
+            raise GeometryError('Bricks: fehlende Quellflaeche am Z-Ereignis - keine erfundene Deck-/Bodenschicht',
+                                stage='source_cap',z_mm=z,geometry=remaining)
 
 
 def plan(mesh,layer_h,nozzle,tick=lambda:None,support_mode='OFF',seam_surfaces=()):
@@ -252,7 +256,10 @@ def _plan(mesh,layer_h,nozzle,tick,permit_support=False,seam_surfaces=()):
         # No buffer(0), hole filling, voxel replacement or model scaling.
         center=shape.buffer(-width/2,join_style=2)
         if center.is_empty or any(center.intersection(p).is_empty for p in polygons(shape)):
-            raise CatalogError('Bricks: Detail kleiner als druckbare Linienbreite')
+            from r2_bricks_diagnostics import GeometryError
+            lost=union([p for p in polygons(shape) if center.intersection(p).is_empty])
+            raise GeometryError('Bricks: Detail kleiner als druckbare Linienbreite',
+                                stage='line_width',z_mm=sample_z,geometry=lost,line_width_mm=width)
         walls=[]
         for p in polygons(center):
             walls.append(list(p.exterior.coords))
@@ -272,7 +279,9 @@ def _plan(mesh,layer_h,nozzle,tick,permit_support=False,seam_surfaces=()):
         if moves>MAX_MOVES:raise CatalogError('Bricks: Bahnbudget ueberschritten')
         # Coverage sanity: no entire component/hole may disappear in offsets.
         if sum(len(p.interiors) for p in polygons(center))<sum(len(p.interiors) for p in polygons(shape)):
-            raise CatalogError('Bricks: Loch/Detail geht beim Bahnversatz verloren')
+            from r2_bricks_diagnostics import GeometryError
+            raise GeometryError('Bricks: Loch/Detail geht beim Bahnversatz verloren',
+                                stage='offset_topology',z_mm=sample_z,geometry=shape,line_width_mm=width)
         layers.append(dict(z=(n+1)*h,sample_z_mm=sample_z,walls=walls,fill=fill,bridge_mm=bridge,
                            holes=[list(r.coords) for p in polygons(shape) for r in p.interiors]))
         if permit_support:layers[-1].update(_shape=shape,_needs_support=needs_support)
@@ -453,7 +462,7 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
                         if layer.get('support_walls') or layer.get('support_fill'):
                             change_color('RB_'+color)
                             a(pp._apply_type_lines('SUPPORT'))
-                            if layer.get('support_on_model'):a('M106 S255')
+                            if layer.get('support_on_model') or layer.get('support_bridge_mm'):a('M106 S255')
                             for vertices in layer['support_walls']+layer['support_fill']:
                                 tick();emit(pen,[transform(v) for v in vertices],p['layer_h'],p['width'],1200,pp)
                         for key,normal_kind in [('walls','WALL-OUTER'),('fill','INFILL-SOLID')]:

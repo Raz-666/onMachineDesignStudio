@@ -133,6 +133,8 @@ def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_move
             # Only fixed local categories, no arbitrary exception/asset text.
             record['reason']='Geometrie/Supports/Detail oder Druckraum nicht geeignet'
             record['detail']=str(error)[:512]
+            evidence=getattr(error,'bricks_geometry_evidence',None)
+            if evidence is not None:record['geometry_evidence']=evidence
     if best is None:raise OrientationError(attempts)
     p,name,matrix=best
     receipt=dict(requested=mode,selected=name,matrix=[list(row) for row in matrix],

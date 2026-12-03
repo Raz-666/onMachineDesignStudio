@@ -20,6 +20,24 @@ def attach(plan,tick=lambda:None):
         except CatalogError:raise first
 
 
+def _model_start(paths,previous,base,h,n):
+    """Return (needs_model_base, bridge_mm) after checking every real path.
+
+    Bead area outside the previous layer's 45-degree envelope alone is not
+    a new start: a straight, two-anchor bridge can already be supported.
+    Combined coverage is still checked first, including every bridge limit.
+    """
+    from r2_bricks_gcode import supported
+    supported(paths,previous.union(base),h,first=n==0)
+    if not n:return False,0.
+    try:bridge=supported(paths,previous,h)
+    except CatalogError:
+        if n<2 or base.is_empty:
+            raise CatalogError('Bricks: Modellstuetzstart ohne extrudierten Untergrund')
+        return True,0.
+    return False,bridge
+
+
 def _attach(plan,tick,expanded):
     from r2_bricks_gcode import geometry_api,polygons,supported,MAX_MOVES,JOIN_MM
     from r2_bricks_support import paths_for,deposited,XY_GAP_MM,MAX_SUPPORT_AREA_MM2,MAX_SUPPORT_LAYER_UPDATES
@@ -68,7 +86,7 @@ def _attach(plan,tick,expanded):
     for n,(mask,layer) in enumerate(zip(masks,layers)):
         tick();previous=coverage[n-1] if n else Polygon()
         base=model_ink[n-2] if n>=2 else Polygon()
-        walls=[];fill=[];ink=Polygon();on_model=False
+        walls=[];fill=[];ink=Polygon();on_model=False;support_bridge=0.
         if not mask.is_empty:
             keep=[]
             for piece in polygons(mask):
@@ -95,13 +113,11 @@ def _attach(plan,tick,expanded):
                     raise CatalogError('Bricks: Modellstuetze verletzt Seiten-/Trennschichtabstand')
             if any(p.area<4*width**2 for p in polygons(mask)):
                 raise CatalogError('Bricks: Modellstuetz-Auflage zu klein')
-            supported(walls+fill,previous.union(base),h,first=n==0)
-            fresh=ink.difference(previous.buffer(h+JOIN_MM)) if n else Polygon()
-            on_model=not fresh.is_empty and fresh.area>1e-5
+            on_model,support_bridge=_model_start(walls+fill,previous,base,h,n)
             if on_model:
-                if n<2 or base.is_empty:raise CatalogError('Bricks: Modellstuetzstart ohne extrudierten Untergrund')
+                fresh=ink.difference(previous.buffer(h+JOIN_MM))
                 model_bases.append(dict(layer=n+1,source_last_layer=n-1,z_gap_mm=h,area_mm2=fresh.area))
-        layer['support_walls']=walls;layer['support_fill']=fill;layer['support_on_model']=on_model
+        layer['support_walls']=walls;layer['support_fill']=fill;layer['support_on_model']=on_model;layer['support_bridge_mm']=support_bridge
         coverage.append(ink);extra+=sum(len(p)-1 for p in walls+fill)
         if extra+plan['moves']>MAX_MOVES:raise CatalogError('Bricks: Modellstuetz-/Bahnbudget ueberschritten')
     removal=None
