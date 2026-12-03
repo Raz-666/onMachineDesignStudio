@@ -30,7 +30,12 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.54`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.64`. Current-release notes supersede historical filename/UI
+
+> **26.64 Paket-/Planerstand:** Wieder ein vollstaendiges Update-Paket statt
+> Bricks-Differenzcheckpoints. Stuetzmasken mit begrenzter Overlay-Komplexitaet;
+> keine Flaechen geloescht oder Geometrie geglaettet. ALLE Botanicals bleiben
+> Auftrag; weiterhin kein vollstaendiger Satz freigegeben. Kein Druckstart.
 
 > **26.54 Originalprüfung:** Berechnete Farbgrenzen statt verlorener kleiner
 > Farbinseln; konkrete Drucklagen-/Quellhash-Diagnosen. Drei vollständige reale

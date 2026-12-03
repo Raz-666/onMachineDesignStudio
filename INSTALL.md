@@ -1,3 +1,14 @@
+## 26.64: Vollstaendiges Update-Paket und begrenzte Stuetzmasken
+
+Normales vollstaendiges `klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip`
+mit `klipper-e3-r2d2/`-Wurzel, durchgaengigen Versionsstempeln und
+SHA256-Sidecar, keine Differenz-Checkpoint-ZIP. Fremde Bibliotheken, Caches,
+`analyse/` und verschachtelte ZIPs ausgeschlossen; alte ZIPs/Audio erhalten.
+Native Stuetzmasken-Overlays werden vor teuren Operationen auf Komplexitaet
+begrenzt. Ein abgelehnter Kandidat ist kein abgeschnittener Erfolg.
+**ALLE Botanicals bleiben Auftrag; kein vollstaendiges Set freigegeben.**
+Weitere offene Aufgaben bleiben Implementierungsarbeit. Kein Druckstart.
+
 # UPDATE an existing installation (30 seconds, .50+)
 
 You are already running the R2 system and got a new ZIP? This is ALL —

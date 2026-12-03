@@ -3,7 +3,12 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-26.54 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-26.64 (R285). Auto-checked against reality by
+
+> **26.64 Paket-/Planerstand:** Wieder ein vollstaendiges Update-Paket statt
+> Bricks-Differenzcheckpoints. Stuetzmasken mit begrenzter Overlay-Komplexitaet;
+> keine Flaechen geloescht oder Geometrie geglaettet. ALLE Botanicals bleiben
+> Auftrag; weiterhin kein vollstaendiger Satz freigegeben. Kein Druckstart.
 
 > **26.54 Originalprüfung:** Berechnete Farbgrenzen statt verlorener kleiner
 > Farbinseln; konkrete Drucklagen-/Quellhash-Diagnosen. Drei vollständige reale

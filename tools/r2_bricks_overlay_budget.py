@@ -12,8 +12,11 @@ MAX_STORED_COORDINATES=250000
 
 
 def coordinates(shape):
-    from r2_bricks_gcode import polygons
-    return sum(len(p.exterior.coords)+sum(len(r.coords)for r in p.interiors)for p in polygons(shape))
+    if shape.is_empty:return 0
+    if shape.geom_type=='Polygon':return len(shape.exterior.coords)+sum(len(r.coords)for r in shape.interiors)
+    if shape.geom_type in ('Point','LineString','LinearRing'):return len(shape.coords)
+    if hasattr(shape,'geoms'):return sum(coordinates(g)for g in shape.geoms)
+    raise CatalogError('Bricks: unbekannte Stuetzmasken-Knotengeometrie')
 
 
 class SupportOverlays:

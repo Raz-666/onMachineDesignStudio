@@ -502,6 +502,12 @@ def build_pdf(out_pdf):
             titel='Bricks-Quellkatalog, RC und historische native Generatoren',
         )
         st = doc.story
+        st += H1('26.64: Vollstaendiges Paket, begrenzte Stuetzmasken')
+        st += P('Normales vollstaendiges Update mit klipper-e3-r2d2/-Wurzel statt Bricks-Differenzcheckpoint. '
+                'Stuetzmasken-Overlays werden vor teuren Schnitten auf Koordinaten-, Arbeits- und Speicherbudget '
+                'geprueft. Keine Glaettung, geloeschten Fragmente oder gelockerte Originalgeometrie. '
+                'Ein unbrauchbarer Kandidat darf die weitere starre Lagensuche nicht durch Speicherexplosion beenden. '
+                'ALLE Botanicals bleiben Auftrag; kein vollstaendiger Originalsatz freigegeben. Kein Druckstart.')
         st += H1('26.54: Berechnete Farbgrenzen und reale Komplettlisten-Pruefung')
         st += P('Kleine gleichpalettige Farbinseln werden nicht mehr zwischen gleichfarbigen '
                 'Abtastpunkten uebersehen: berechnete Dreiecks-/Haut-/PNG-Texelgrenzen und '

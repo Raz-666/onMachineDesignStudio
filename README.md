@@ -1,3 +1,14 @@
+## 26.64: Vollstaendiges Update-Paket und begrenzte Stuetzmasken
+
+Normales vollstaendiges `klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip`
+mit `klipper-e3-r2d2/`-Wurzel, durchgaengigen Versionsstempeln und
+SHA256-Sidecar, keine Differenz-Checkpoint-ZIP. Fremde Bibliotheken, Caches,
+`analyse/` und verschachtelte ZIPs ausgeschlossen; alte ZIPs/Audio erhalten.
+Native Stuetzmasken-Overlays werden vor teuren Operationen auf Komplexitaet
+begrenzt. Ein abgelehnter Kandidat ist kein abgeschnittener Erfolg.
+**ALLE Botanicals bleiben Auftrag; kein vollstaendiges Set freigegeben.**
+Weitere offene Aufgaben bleiben Implementierungsarbeit. Kein Druckstart.
+
 ## 26.50: Drucklage fuer echten Original-Bricks-G-Code
 
 In der Teileliste gibt es jetzt **Lage: Original / Auto 6 Lagen / feste Achslage**.

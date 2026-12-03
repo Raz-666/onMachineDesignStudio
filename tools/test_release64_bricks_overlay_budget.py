@@ -3,7 +3,7 @@
 from copy import deepcopy
 import unittest
 from unittest.mock import patch
-from shapely.geometry import box,Polygon,MultiPolygon
+from shapely.geometry import box,Polygon,MultiPolygon,LineString,Point,GeometryCollection
 from r2_catalog import CatalogError
 import r2_bricks_overlay_budget as budget
 
@@ -49,6 +49,11 @@ class OverlayBudget(unittest.TestCase):
         self.assertEqual(budget.coordinates(a),10)
         self.assertEqual(budget.coordinates(a.union(box(8,8,9,9))),15)
         self.assertEqual(budget.coordinates(Polygon()),0)
+        # A zero-area contact is counted for resource accounting, never
+        # promoted into a printable material polygon by this helper.
+        self.assertEqual(budget.coordinates(LineString([(0,0),(1,0)])),2)
+        self.assertEqual(budget.coordinates(Point(0,0)),1)
+        self.assertEqual(budget.coordinates(GeometryCollection([a,Point(8,8)])),11)
 
     def test_cancel_and_unknown_operation_are_not_translated_to_success(self):
         def stop():raise InterruptedError()
