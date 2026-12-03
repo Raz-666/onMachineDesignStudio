@@ -1,0 +1,37 @@
+"""Copy completed reports, compare exact original requests/hashes and summarize."""
+import hashlib,json,shutil
+from pathlib import Path
+out=Path(__file__).parent
+raw=Path('releases/set-proof61-final')
+rows=[];sources={};evidence_stages={}
+for setid in ('40646-1','40461-1','40460-1'):
+    path=raw/(setid+'-proof.json')
+    now=json.loads(path.read_text())
+    old=json.loads((Path('docs-notes/verification-26.60-work')/path.name).read_text())
+    assert now['requested']==old['requested']
+    assert now['status']=='BLOCKED' and not now['actual_gcode']
+    assert not now['report']['partial_gcode_published'] and not now['report']['autostart']
+    def blocked(data):
+        return {(f['part'],f['color']) for f in data['report']['failures']}
+    before=blocked(old);after=blocked(now)
+    for name,meta in now['sources'].items():
+        assert old['sources'][name]['sha256']==meta['sha256'],name
+        if name in sources:assert sources[name]==meta['sha256'],name
+        sources[name]=meta['sha256']
+    for failure in now['report']['failures']:
+        for attempt in failure.get('pose_attempts',[]):
+            if 'geometry_evidence' in attempt:
+                stage=attempt['geometry_evidence']['stage']
+                evidence_stages[stage]=evidence_stages.get(stage,0)+1
+    rows.append(dict(set=setid,positions=now['requested_rows'],instances=now['requested_instances'],
+                     status=now['status'],blocked_before=len(before),blocked_now=len(after),
+                     newly_admitted=sorted(before-after),newly_blocked=sorted(after-before),
+                     newly_admitted_instances=sum(row['quantity'] for row in now['requested']
+                         if (str(row['id']),str(row['color'])) in before-after),
+                     partial_gcode_published=False))
+    shutil.copyfile(path,out/path.name)
+(out/'set-summary.json').write_text(json.dumps(rows,indent=2)+'\n')
+(out/'source-comparison.json').write_text(json.dumps(dict(unique_source_files=len(sources),mismatches=0,
+    sha256=sources,geometry_evidence_pose_counts=evidence_stages),indent=2,sort_keys=True)+'\n')
+for row in rows:print(row)
+print('unique sources:',len(sources),'geometry evidence pose counts:',evidence_stages)

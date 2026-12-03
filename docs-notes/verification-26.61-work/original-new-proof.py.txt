@@ -1,0 +1,52 @@
+import sys,json,hashlib
+from pathlib import Path
+sys.path[:0]=['tools']
+from verify_bricks_sets import LocalLibrary
+from lego_rebrickable_ldraw_catalog import part_mesh
+from test_release49_bricks_gcode import settings,extrusion
+from r2_bricks_orientation import rotate
+from shapely.geometry import Point,MultiLineString
+import r2_bricks_gcode as g
+rows=[]
+for setid,part in [('40646-1','1941'),('40460-1','4733')]:
+ source=json.loads(Path('docs-notes/verification-26.60-work/'+setid+'-proof.json').read_text())
+ rows.extend(r for r in source['requested'] if r['id']==part)
+http=LocalLibrary('.cache/ldraw-current54','.cache/ldraw-unofficial55');files=g.build(http,rows,'releases/actual61/originals-1941-4733',**settings(),orientation='AUTO',support_mode='MODEL',color_mode='MANUAL')
+m=json.loads(Path(files[-1]).read_text());assert m['quantity_check']['generated_instances']==sum(r['quantity'] for r in rows)
+meshes={r['id']:part_mesh(http,r['data'])[0] for r in rows};cache={};rotated={};body=0;support=0;objects=set()
+for plate,path in zip(m['plates'],files[:-1]):
+ entries={e['name']:e for e in plate['instances']};h=m['parts'][0]['print_orientation'] # receipt only; actual h in layer metadata
+ text=Path(path).read_text();import re
+ height=float(re.search(r'LAYER_HEIGHT=([0-9.]+)',text)[1])
+ for move in extrusion(text):
+  if move['kind']=='BRIM':continue
+  if move['kind']=='SUPPORT':support+=1;continue
+  body+=1;item=entries[move['obj']];objects.add((path,move['obj']));pose=item['source_to_bed'];matrix=tuple(tuple(r) for r in pose['matrix']);shift=pose['translation_mm']
+  localz=round(move['z']-height/2-shift[2],8);token=(item['part'],matrix,localz)
+  if token not in cache:
+   rotation=(item['part'],matrix)
+   if rotation not in rotated:rotated[rotation]=rotate(meshes[item['part']],matrix)
+   edges=[]
+   for tri in rotated[rotation]:
+    cuts=[]
+    for a,b in zip(tri,tri[1:]+tri[:1]):
+     if a[2]<=localz<b[2] or b[2]<=localz<a[2]:
+      t=(localz-a[2])/(b[2]-a[2]);cuts.append((a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])))
+    if len(cuts)!=2:continue
+    u=[tri[1][i]-tri[0][i] for i in range(3)];v=[tri[2][i]-tri[0][i] for i in range(3)]
+    nx=u[1]*v[2]-u[2]*v[1];ny=u[2]*v[0]-u[0]*v[2];a,b=cuts
+    if (b[0]-a[0])*(-ny)+(b[1]-a[1])*nx<0:a,b=b,a
+    edges.append((a,b))
+   cache[token]=(edges,MultiLineString(edges))
+  pt=Point([(move['a'][i]+move['b'][i])/2-shift[i] for i in (0,1)])
+  edges,boundary=cache[token];x,y=pt.x,pt.y;w=0
+  for (ax,ay),(bx,by) in edges:
+   side=(bx-ax)*(y-ay)-(x-ax)*(by-ay)
+   if ay<=y<by and side>0:w+=1
+   elif by<=y<ay and side<0:w-=1
+  assert w>0 or boundary.distance(pt)<=.002,(item['part'],localz,pt,w,boundary.distance(pt))
+assert len(objects)==sum(r['quantity'] for r in rows) and support and body
+out=Path('docs-notes/verification-26.61-work');out.mkdir(exist_ok=True)
+proof=dict(actual_gcode=True,complete_set=False,physical_print=False,selected_inventory='40646-1 1941 x8 color71 / 40460-1 4733 x2 color27; ONLY these new original inventory positions, not complete sets',quantity_check=m['quantity_check'],parts=m['parts'],plates=m['plates'],sources=http.loaded,independent_actual_source_segments=body,independent_support_segments=support,independent_objects=len(objects),independent_source_midpoints_outside_tolerance=0,source_check_tolerance_mm=.002,independent_algorithm='raw_original_triangle_cut_directed_winding_or_boundary_distance_no_mesh_or_section_repairs')
+(out/'original-new-proof.json').write_text(json.dumps(proof,indent=2)+'\n')
+print('PASS:',len(objects),'actual source objects,',body,'source segments,',support,'support segments, no source midpoints outside 0.002mm tolerance; NOT A COMPLETE SET',flush=True)

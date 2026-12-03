@@ -1,3 +1,17 @@
+## Bricks-Arbeitsstand 26.61 – zehn weitere Originale rückgeprüft
+
+Bereits gedruckte, zuvor unabhängig belegte Quellwände als reale Füllanker
+nutzen, ohne Höhenpuffer. Nur ankerlose Füllenden innerhalb derselben Original-
+kontur begrenzt verlängern; voller Beadsweep, Löcher, Grenzen und Pfaderhalt
+geprüft. Alte Stützanforderung nach erfolgreicher Endprüfung nicht als fiktiven
+Kopfkontakt behalten; alle endgültigen Modellbasen/Entnahmewege neu prüfen.
+1941 hellgrau × 8 und 4733 lime × 2 wirklich als G-Code erzeugt/rückgeprüft:
+47.568 Quellsegmente, null getestete Mittelpunkte außerhalb 0,002 mm.
+265 Tests (16 Suiten) und zusätzliche Shapely-1.8-Gegenproben bestanden.
+**Gesamtauftrag bleibt offen:** Narzissen/Tulpen/Rosen noch 7/12/11 Positionen
+gesperrt; keine neuen Sperren. Kein Installationsupdate, Version bleibt 26.54.
+Details: `BRICKS-ARBEITSSTAND-26.61.md`.
+
 ## Bricks-Arbeitsstand 26.60 – acht weitere Originale 49668 rückgeprüft
 
 MODEL-Füllrichtung bei ankerlosen Füllbahnen begrenzt innerhalb desselben
