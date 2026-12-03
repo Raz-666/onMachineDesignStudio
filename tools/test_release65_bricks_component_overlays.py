@@ -89,6 +89,14 @@ class ComponentOverlays(unittest.TestCase):
             if len(calls)>10:raise InterruptedError()
         with self.assertRaises(InterruptedError):self.limited(budget.SupportOverlays(stop),grid(100),grid(100,.25))
 
+    def test_dense_crossing_components_cannot_turn_partitioning_into_unbounded_work(self):
+        a=MultiPolygon([box(i*2,0,i*2+1,80)for i in range(40)])
+        b=MultiPolygon([box(0,i*2,80,i*2+1)for i in range(40)])
+        guard=budget.SupportOverlays()
+        with patch.object(budget,'MAX_COMPONENT_PAIRS',50):
+            with self.assertRaisesRegex(CatalogError,'Komponentenpaarbudget'):self.limited(guard,a,b)
+        self.assertEqual(guard.pairs,51);self.assertEqual(guard.calls,50)
+
     def test_real_support_fixture_still_preserves_mesh_and_clearance(self):
         from test_release53_bricks_printing import balcony
         import r2_bricks_gcode as g
