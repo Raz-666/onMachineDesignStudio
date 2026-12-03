@@ -54,10 +54,15 @@ def strips(mesh,tick=lambda:None):
         jlo,jhi=(1-s0,1-s1) if reversed_j else (s1,s0)
         k=len(pairs);pairs.append((i,j,lo,hi,jlo,jhi,p,q,pp,qq))
         intervals[i].append((lo,hi,k));intervals[j].append((jlo,jhi,k))
+    from r2_bricks_edge_index import EdgeIndex
+    index=EdgeIndex(edges,tick)
     for i,is_open in enumerate(open_flags):
         if i%128==0:tick()
         if not is_open:continue
-        for j in range(len(edges)):
+        a,b=edges[i]
+        bounds=(min(a[0],b[0])-MAX_GAP_MM,min(a[1],b[1])-MAX_GAP_MM,
+                max(a[0],b[0])+MAX_GAP_MM,max(a[1],b[1])+MAX_GAP_MM)
+        for j in index.bounds(bounds):
             if i==j or (open_flags[j] and j>=i):continue
             work+=1
             if work>MAX_TESTS:raise CatalogError('Bricks: Randstreifen-Arbeitsbudget ueberschritten')
@@ -86,4 +91,4 @@ def strips(mesh,tick=lambda:None):
         patches.extend([[p,q,qq],[p,qq,pp]])
     return patches,dict(matching='mutually_unique_open_rim_source_edge_portions',limit_mm=MAX_GAP_MM,
                         source_files_modified=False,source_triangles_modified=False,
-                        candidate_tests=work,corrections=records)
+                        candidate_tests=work,indexed_source_edges=len(edges),index_queries=index.queries,corrections=records)

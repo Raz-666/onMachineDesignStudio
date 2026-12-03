@@ -26,13 +26,16 @@ def repair(mesh,tick=lambda:None,original=None):
     def sub(a,b):return tuple(x-y for x,y in zip(a,b))
     def dot(a,b):return sum(x*y for x,y in zip(a,b))
     def cross(a,b):return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
+    from r2_bricks_edge_index import EdgeIndex
+    source_edges=list(balance);index=EdgeIndex(source_edges,tick)
     choices={};reverse=defaultdict(list);work=0
     for p,ns in neighbors.items():
         if len(ns)!=2 or p in ambiguous_vertices:continue
         l,r=sorted(ns);normal=cross(sub(l,p),sub(r,p));nn=math.sqrt(dot(normal,normal))
         if nn<1e-12:continue
         normal=tuple(v/nn for v in normal);possible=[]
-        for a,b in balance:
+        for edge_number in index.nearby(p,MAX_GAP_MM):
+            a,b=source_edges[edge_number]
             work+=1
             if work>MAX_TESTS:raise CatalogError('Bricks: Ecknaht-Arbeitsbudget ueberschritten')
             if work%128==0:tick()
@@ -83,4 +86,4 @@ def repair(mesh,tick=lambda:None,original=None):
     return result,dict(matching='mutually_unique_coplanar_open_rim_corner_edge',limit_mm=MAX_GAP_MM,
                        source_files_modified=False,triangles_added=0,triangles_deleted=0,
                        triangle_order_preserved=True,cumulative_original_shift_checked=original is not None,
-                       max_original_vertex_shift_mm=max_original_shift if original is not None else None,corrections=records,affected_triangles=affected,candidate_tests=work)
+                       max_original_vertex_shift_mm=max_original_shift if original is not None else None,corrections=records,affected_triangles=affected,candidate_tests=work,indexed_source_edges=len(source_edges),index_queries=index.queries)
