@@ -1,0 +1,14 @@
+{
+  "tools/r2_postproc.py": {
+    "only_release_stamp_changed": true,
+    "baseline": "e0e4b59",
+    "old": "R2-2026-11-26.70",
+    "new": "R2-2026-11-26.71"
+  },
+  "tools/r2_postproc_next.py": {
+    "only_release_stamp_changed": true,
+    "baseline": "e0e4b59",
+    "old": "R2-2026-11-26.70",
+    "new": "R2-2026-11-26.71"
+  }
+}

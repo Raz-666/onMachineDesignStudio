@@ -1,4 +1,4 @@
-# Nach .70: jedes tatsächlich veränderte Mesh-Koordinatenbit belegen
+# Nach .70: jedes tatsächlich veränderte Mesh-Koordinate belegen
 
 ## Konkreter Fehler und eng begrenzte Korrektur
 
@@ -29,7 +29,7 @@ Ausnahme. Weder Originaldateien noch Dreiecksanzahl/-reihenfolge verändert.
 Neue Tests `test_release72_bricks_mesh_identity.py`: **8/8 aktuell und8/8
 mit Shapely1.8**. Vor Korrektur6/8 FAIL; Erstlog erhalten. Prüfen komplette
 Koordinatenabbildung, einen dritten Nur-Kleinmove-Nachbarn, Rundungs-only-
-Paare, unabhängige bitgenaue Rekonstruktion, fehlende/gefälschte Kleinstmoves,
+Paare, unabhängige exakte numerische Rekonstruktion, fehlende/gefälschte Kleinstmoves,
 unveränderte Grenzen, Budget und Abbruch. Neue Suite in CI aufgenommen.
 
 Finaler gezielter Nachlauf **28 Prüfprogramme /395 unittest-Testfälle PASS**.

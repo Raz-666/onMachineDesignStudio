@@ -1,0 +1,18 @@
+[
+  {
+    "script": "actual72-flower-production.py",
+    "exit_code": 0
+  },
+  {
+    "script": "set72-final-orchid.py",
+    "exit_code": 0
+  },
+  {
+    "script": "set72-lily.py",
+    "exit_code": 0
+  },
+  {
+    "script": "check-set72-lily.py",
+    "exit_code": 0
+  }
+]

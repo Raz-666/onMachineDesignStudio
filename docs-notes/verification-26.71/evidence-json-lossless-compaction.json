@@ -1,0 +1,32 @@
+[
+  {
+    "file": "actual72-flower-production-proof.json",
+    "before_bytes": 107095,
+    "after_bytes": 44726,
+    "decoded_json_equal": true
+  },
+  {
+    "file": "actual72-flower-production-shapely18-proof.json",
+    "before_bytes": 107096,
+    "after_bytes": 44727,
+    "decoded_json_equal": true
+  },
+  {
+    "file": "actual72-stem-proof.json",
+    "before_bytes": 585934,
+    "after_bytes": 220031,
+    "decoded_json_equal": true
+  },
+  {
+    "file": "set72-lily-independent-check.json",
+    "before_bytes": 206759,
+    "after_bytes": 113695,
+    "decoded_json_equal": true
+  },
+  {
+    "file": "6614217-1-generated-proof.json",
+    "before_bytes": 3802013,
+    "after_bytes": 1306090,
+    "decoded_json_equal": true
+  }
+]

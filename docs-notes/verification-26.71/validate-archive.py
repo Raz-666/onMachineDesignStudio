@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Validate an immutable release against committed product blobs, not worktree bytes.
+Usage: python validate-archive.py SOURCE_COMMIT ZIP_PATH OUTPUT_JSON
+The packer's product_path is the documented inclusion policy only; independent
+ZIP enumeration, Git blob object hashes, modes, CRC and sidecar are checked here.
+"""
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from build_release_zip import product_path
+
+ref, filename, output = sys.argv[1:]
+revision = subprocess.check_output(['git', 'rev-parse', '--verify', ref + '^{commit}'], cwd=ROOT, text=True).strip()
+algorithm = subprocess.check_output(['git', 'rev-parse', '--show-object-format'], cwd=ROOT, text=True).strip()
+assert algorithm in ('sha1', 'sha256')
+entries = subprocess.check_output(['git', 'ls-tree', '-r', '-z', revision], cwd=ROOT).decode().split('\0')
+expected = {}
+for entry in filter(None, entries):
+    meta, name = entry.split('\t', 1)
+    mode, kind, blob = meta.split()
+    if product_path(name):
+        assert kind == 'blob'
+        expected['klipper-e3-r2d2/' + name] = (int(mode, 8), blob)
+path = Path(filename)
+with zipfile.ZipFile(path) as z:
+    assert z.testzip() is None, 'CRC mismatch'
+    assert len(z.namelist()) == len(set(z.namelist())), 'duplicate paths'
+    assert set(z.namelist()) == set(expected), 'committed product file list mismatch'
+    for info in z.infolist():
+        data = z.read(info)
+        mode, blob = expected[info.filename]
+        assert info.external_attr >> 16 == mode, ('mode', info.filename)
+        raw = b'blob ' + str(len(data)).encode() + b'\0' + data
+        assert hashlib.new(algorithm, raw).hexdigest() == blob, ('blob', info.filename)
+sha = hashlib.sha256(path.read_bytes()).hexdigest()
+assert path.with_name(path.name + '.sha256').read_text() == sha + '  ' + path.name + '\n'
+old = {
+    'klipper-e3-r2d2-UPDATE-R2-2026-11-26.70.zip': 'cec23f6cba0698d5affeef63a3c05f3ee7ba151793b3db55e9931e6a7c1ae936',
+    'klipper-e3-r2d2-UPDATE-R2-2026-11-26.69.zip': '22c2c4e79d773f9f208c0844a485d2b81df0e67f5eebde013e91eb26531e3336',
+    'micro-peace-lily-6614217-1-26.69-nozzle-0.3mm.zip': '53ea7f1309f9c6b006ee3fdb2dfc7ec5e11cf3056d1847f0f7ddc6f618ee4c36',
+}
+for name, digest in old.items():
+    assert hashlib.sha256((ROOT / name).read_bytes()).hexdigest() == digest, ('historical archive changed', name)
+result = dict(source_ref=revision, zip=path.name, bytes=path.stat().st_size,
+              files=len(expected), crc=True, git_blobs_exact=True,
+              git_modes_exact=True, no_duplicate_paths=True, sidecar_matches=True,
+              sha256=sha, historical_69_70_archives_unchanged=True,
+              complete_original_inventory_gcode_sets=1,
+              physical_assembled_sets_verified=0, all_botanicals_complete=False)
+Path(output).write_text(json.dumps(result, indent=2) + '\n')
+print(json.dumps(result, indent=2))

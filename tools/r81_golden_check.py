@@ -10,6 +10,10 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.71): exact mesh-seam certificate fix is
+in separate Bricks modules. Both legacy engines only change release stamps;
+all 23 .70 references reproduced before re-freeze.
+
 RE-FREEZE HISTORY (R2-2026-11-26.70): bounded Bricks material-cell and
 corner/source audit changes are separate modules. Both legacy engines only
 change release stamps; all 23 .69 references reproduced before re-freeze.
@@ -636,19 +640,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': '75f54bc2e9400635a10cbf47fca16fc8',
- 'mr02': '3672d5954a5b174b0be4afe2dec00be0',
- 'mr03': '87e84b56cb69e378604fe27fe1a7743f',
- 'mr04': 'f0fb2ec32172cc8266ad64695b82004b',
- 'mr05': 'fa8940e99ef5c33e0d8ad9d6c61a03e4',
- 'mr06': 'ac2b6107c0fd669318605b0c54346e78',
- 'mr07': 'a61f4195cac00efc832bd71f7ab472f0',
- 'mr08': '25bd0e774894be43b08d0e9d99682db1',
- 'mr09': 'a81535d7d4a8d13583777049664f54b1',
- 'mr10': '090e43a8a53ccb02a7d1ad183df82461',
- 'mr11': 'b67568e374cbc447b69c63557e21bc22',
- 'mr12': '6596ae22690fc55e39c5762d2469f7c6',
- 'mr13': '5ee3406a9572f0d43d47c4e30e0c3578',
+REF_MD5 = {'mr01': 'f8bd7895ebc842d5108d2f4d370fee02',
+ 'mr02': 'c673aa8d84e0830de12c29d029c870f1',
+ 'mr03': '5966542dcbfcff68a000b50bc61195a0',
+ 'mr04': 'f07fb537128c37c510b0a61c2bd0a41c',
+ 'mr05': 'a700a7f36b343aa0bb9908dad3d01552',
+ 'mr06': '379df9deb5586129e880fa69a07d319a',
+ 'mr07': '0626ae3b8d7defa506511d6d3f4292ac',
+ 'mr08': '9908be8370c7b7a9566d938d5c744b3a',
+ 'mr09': '4acab5bb00ac993b2f95a58d14c89f01',
+ 'mr10': '279b5b0d30a675689b3ff44c01d8eb95',
+ 'mr11': 'de836d930f6c2a8298c174965cc0d2f4',
+ 'mr12': 'fe6786e2de7ccf9847c7136abe0d1b99',
+ 'mr13': 'c24b9b766d5ff747b245e2ff3a1dd7c9',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

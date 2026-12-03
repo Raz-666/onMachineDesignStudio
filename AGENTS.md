@@ -1,10 +1,38 @@
-## Nach .70 – bitgenaue Nahtbeleg-/Mesh-Identität
+## Vollständiges .71-UPDATE und frischer vollständiger Lily-Druckauftrag
+
+Geometrie-Fix e0e4b59: jede echte Nahtbewegung protokollieren und unabhängig
+numerisch exakt rekonstruieren, auch Rundung; keine Toleranz-/Budgetänderung.
+49 vollständige lokale Prüfprogramme /608 unittest /2078 Makrochecks PASS,
+23 Goldens davor/danach,28 PDFs mit tatsächlichen Titelseiten+Hashes geprüft.
+Aus vorherigem Quell-Freeze vollständiges .71-Software-ZIP plus separates
+vollständiges .71-Lily-Druck-ZIP bauen; ZIPs+Sidecars separat committen.
+Alte .69/.70-Archive unverändert, keine behauptete main-Archivbytegleichheit.
+
+Frischer kompletter Lily-Auftrag46 Originalobjekte /15 G-Codes /151921 ganze
+Bauteilmittellinien /0 außerhalb unabhängig an finalen Bytes geprüft;256794
+Stütz- und28669 Brimsegmente separat. NICHT gleich den alten .69-Dateien:
+alle15 Versionsheader neu,6 Dateien mit zusätzlichen Änderungen. Eigener
+neuer vollständiger .71-Druckauftrag; .3-mm-Düse physisch montiert erforderlich.
+Kein physischer Druck-/Passungs-/Montagebeleg. Orchid15 Positionen /39
+Exemplare unverändert2 Sperren32607/93061, kein Teil-G-Code.
+
+24866x4 echte Produktion aktuell+Shapely1.8 PASS8908 ganze Körperlinien /0
+außerhalb.30093x1 aktuell PASS19384 /224 Felder /0 außerhalb. **Unter
+Shapely1.8 ist vollständige30093-Produktion gesperrt**, mit alten .70- und
+neuen Modulen gleicher Überhang-Guard, keine G-Code-Ausgabe. Frühere13 Union-
+Tests/Operanden-Replays sind KEIN voller1.8-Produktionsbeleg. Nicht alle
+Kompatibilitätsaufträge PASS. Eigene Fehlläufe und Baseline getrennt belegt.
+Details docs/RELEASE_R2-2026-11-26.71_REPORT.md, verification-26.71 und
+BOTANICALS-DRUCKPAKET-26.71.md. Neue CI separat beobachten, kein Automerge.
+Alle übrigen Botanicals/System-/Kalibrierungs-/Hardwareaufgaben weiter offen.
+
+## Nach .70 – exakte numerische Nahtbeleg-/Mesh-Identität
 
 3D-Nahtreparatur protokolliert jetzt jede echte positive Punktbewegung, auch
 unter1e-12mm. Vorher konnten Nachbardreiecke bei identischem Originalpunkt
 verschiedene Koordinaten bekommen; unabhängige Rekonstruktion wich bei93061
 an28 und30093 an21 Dreiecksvertices um bis8.88e-16mm ab. Jetzt fünf echte
-Originale bitgenau Producer=Referenz, keine nicht protokollierten Bewegungen.
+Originale numerisch exakt Producer=Referenz, keine nicht protokollierten Bewegungen.
 Keine Toleranz-/Geometrie-/Budgeterweiterung; Kleinstmoves zählen gegen die
 unveränderte4096-Nachweisgrenze. Unabhängiger Audit bleibt separat.
 8 neue Tests aktuell+Shapely1.8 PASS (vorher6/8 FAIL erhalten), CI integriert;
