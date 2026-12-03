@@ -94,6 +94,54 @@ class OriginalSourceFields(unittest.TestCase):
         with self.assertRaises(InterruptedError):reference.field(prism(box(0,0,4,4)),.5,cancel)
 
 
+class ExactSourceChains(unittest.TestCase):
+    def fixture(self):
+        from test_release68_bricks_interfaces import fixture
+        points,edges=fixture();points.append((0.,0.));edges=[(0,8),(8,1)]+edges[1:]
+        return points,edges
+
+    def test_existing_collinear_chain_is_same_geometry_not_a_new_closing_edge(self):
+        from r2_bricks_interfaces import resolve
+        from r2_bricks_seams import SeamLog
+        p,e=self.fixture();before=copy.deepcopy((p,e))
+        shape,records=resolve(p,e,SeamLog(),1e-7)
+        self.assertEqual(shape.area,10);self.assertEqual((p,e),before)
+        self.assertTrue(records[0]['source_edge_chain_mm'])
+        self.assertEqual(records[0]['new_closing_edges'],0)
+
+    def test_near_collinear_corner_not_straightened(self):
+        from r2_bricks_interfaces import resolve
+        from r2_bricks_seams import SeamLog
+        p,e=self.fixture();p[8]=(0.,1e-12)
+        self.assertIsNone(resolve(p,e,SeamLog(),1e-7))
+
+    def test_missing_interval_not_invented_between_disconnected_source_segments(self):
+        from r2_bricks_interfaces import resolve
+        from r2_bricks_seams import SeamLog
+        p,e=self.fixture();p.append((.001,0.));e[1]=(9,1)
+        self.assertIsNone(resolve(p,e,SeamLog(),1e-7))
+
+    def test_branch_at_intermediate_source_vertex_is_not_guessed(self):
+        from r2_bricks_interfaces import resolve
+        from r2_bricks_seams import SeamLog
+        p,e=self.fixture();p.extend([(0.,1.),(1.,1.),(1.,0.)]);e.extend([(8,9),(9,10),(10,11),(11,8)])
+        self.assertIsNone(resolve(p,e,SeamLog(),1e-7))
+
+    def test_chain_construction_obeys_shared_work_budget(self):
+        from r2_bricks_interfaces import _collinear_chains
+        from r2_bricks_seams import SeamLog
+        p,e=self.fixture()
+        with patch('r2_bricks_seams.MAX_PAIR_TESTS',0):
+            with self.assertRaisesRegex(CatalogError,'budget'):_collinear_chains(p,e,SeamLog())
+
+    def test_chain_construction_cancellation_escapes(self):
+        from r2_bricks_interfaces import _collinear_chains
+        from r2_bricks_seams import SeamLog
+        p,e=self.fixture();log=SeamLog(lambda:(_ for _ in()).throw(InterruptedError()))
+        log.pairs=127
+        with self.assertRaises(InterruptedError):_collinear_chains(p,e,log)
+
+
 class OriginalSeamCertificate(unittest.TestCase):
     def fixture(self):
         from r2_bricks_mesh_seams import repair
