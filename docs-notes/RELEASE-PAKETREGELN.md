@@ -39,3 +39,20 @@ Werkzeug:
 # nach grünem Merge und git fetch origin main:
 .venv/bin/python tools/build_release_zip.py 2026-11-26.NN --ref origin/main --output-dir releases
 ```
+
+## Präzisierung ab 26.66: Branch-/main-Paket wirklich bytegleich halten
+
+Alle Produkt-/Handbuch-/Prüfberichtänderungen VOR dem Quell-Freeze committen.
+Danach darf der Paketcommit ausschließlich die ZIP und deren Sidecar hinzufügen
+(beide werden vom nächsten Vollpaket ausgeschlossen). Nachträgliche Buildlogs,
+Paketprüfprotokolle und neue Inventarbelege vor dem Merge NICHT als neue
+Produktdateien auf denselben Release-Stand committen; lokal unter releases/
+behalten und im PR kommentieren. Nach grünem Merge main fetchen, getrennt neu
+bauen und Bytegleichheit nachweisen. So enthält der main-Neubau keine erst
+nach dem Quell-Freeze eingefügten Dokumente.
+
+Bei .65 hinzugekommene neun Belegdokumente wurden beim main-Neubau ausdrücklich
+als zusätzliche Einträge festgestellt, keine bestehenden Produktbytes geändert.
+Die veröffentlichte .65-ZIP wurde NICHT heimlich ersetzt, um Gleichheit zu
+behaupten. Dieses Problem wird nicht durch Datenverlust oder Überschreiben
+historischer ZIPs kaschiert. Spätere Inventararbeit erhält getrennte Belege.
