@@ -1,3 +1,22 @@
+## 26.69 – erstes vollständiges Originalinventar als Druckdateien
+
+Micro Peace Lily 6614217-1: 16 Positionen / 46 Originalexemplare / 15 Dateien,
+0,3-mm-Düse (Nutzer kann sie einsetzen), PLA, Originalfarben. Alle finalen
+Dateien erneut gelesen: 151813 ganze Bauteilmittellinien ohne Abstandstoleranz
+innerhalb unabhängig rekonstruierter Originalreferenz, alle Quellen-/Datei-
+hashes und Mengen/Farben/IDs geprüft. KEINE physische Passungs-/Montageabnahme.
+Noch kein behaupteter real zusammengebauter Satz; ALLE übrigen Botanicals und
+anderen Aufgaben weiter Auftrag. Vollständiges Druck-ZIP zusätzlich zum normalen
+UPDATE-ZIP erstellen, kein Diffcheckpoint. .68-main-Neubau bytegleich, kein Reset.
+
+Nur 53451: explizite Nutzerfreigabe gegenüberliegende Naht <=0,013mm, tatsächliche
+Punktverschiebung <=0,0065mm, gegenseitig eindeutig/protokolliert. Alle anderen
+Teile/Schnittnähte/Randstreifen bleiben <=0,01mm. Referenz prüft echte staged
+Dateibytes vor atomarer Ausgabe, keine Aufweichung von Breite/Support/Budgets.
+Exakte unverzweigte Quellketten erlaubt, keine angenähert geraden Kanten oder
+Lücken begradigen. Kind-Chargen-Belege auf finale Zeilenindizes umgebunden.
+Prüf-/Paketendstand im .69-Releasebericht; Details BOTANICALS-DRUCKPAKET-26.69.md.
+
 ## 26.68 – konkrete Bricks-Implementierung, weiterhin null Set-Freigaben
 
 Exakte interne Quellkanten-Interfaces als separater, streng belegter 2D-Union-

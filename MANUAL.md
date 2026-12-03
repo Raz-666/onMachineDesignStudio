@@ -1,5 +1,16 @@
 # R2-D2 Macro System — The User Manual
 
+> **26.69: vollständige Micro-Peace-Lily-Druckdateien (6614217-1).**
+> Alle 16 Originalpositionen / 46 Exemplare auf 15 Druckdateien, PLA und
+> **tatsächlich montierte 0,3-mm-Düse**. Düse physisch wechseln und den
+> passenden Klipper-/Filamentzustand vor dem Druck prüfen; diese Dateien nicht
+> als unverändertes 0,4-mm-Profil starten. Kein Autostart. Stückliste, Farben,
+> Druckplan und Grenzen: `docs-notes/BOTANICALS-DRUCKPAKET-26.69.md`.
+> Alle finalen Bauteilmittellinien unabhängig gegen Originalquellen geprüft;
+> reale Steckpassung, Stützenentfernung und Zusammenbau noch nicht abgenommen.
+> Alle übrigen Botanicals und offenen Systemaufgaben bleiben Auftrag.
+
+
 Axis diagnosis (26.45): Maintenance > Achsen-Diagnose replaces the unsafe
 legacy Steps Cal. path. Reference entry never moves an axis or schedules a
 save. CALIBRATE_STEPS reports deviation and configured rotation_distance only.
@@ -30,7 +41,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.68`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.69`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
