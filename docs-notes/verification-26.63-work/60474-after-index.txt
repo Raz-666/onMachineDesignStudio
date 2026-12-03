@@ -1,0 +1,3 @@
+60474 corner 12872 736 0
+strips 272
+60474 Counter({'Suchbudget erreicht': 3, 'Bricks: Detail kleiner als druckbare Linienbreite': 2, 'Bricks: Schicht-/Arbeitsbudget ueberschritten': 1})

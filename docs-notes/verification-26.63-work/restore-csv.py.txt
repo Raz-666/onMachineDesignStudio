@@ -1,0 +1,13 @@
+import json,subprocess,base64,hashlib
+from pathlib import Path
+out=Path('.cache/inventory63');out.mkdir(parents=True,exist_ok=True)
+audit=json.load(open('docs-notes/verification-26.54/catalogue-inventory-audit.json'))
+items=audit['inputs']+[dict(file=r['name'],git_blob=r['sha'])for r in map(json.loads,open('releases/data63-files.json')) if r['name']in ['sets.csv','themes.csv']]
+for item in items:
+ p=out/item['file']
+ if not p.exists():
+  data=json.loads(subprocess.check_output(['gh','api','repos/Zeka3535/LEGO-Part-Catalog/git/blobs/'+item['git_blob']]))
+  raw=base64.b64decode(data['content']);assert hashlib.sha1(('blob '+str(len(raw))+'\0').encode()+raw).hexdigest()==item['git_blob']
+  p.write_bytes(raw)
+ if 'sha256'in item:assert hashlib.sha256(p.read_bytes()).hexdigest()==item['sha256']
+ print(item['file'],p.stat().st_size,'VERIFIED',flush=True)
