@@ -56,7 +56,11 @@ zusätzliche unabhängige Rohquell-Mittelpunktprüfer hat jedoch **nicht bestand
 Er meldet bei Quell-Z 1,7 mm einen Mittelpunkt mit Winding 0 und Abstand
 etwa 0,216 mm zur Rohschnittkante. Ob dies an den sich überlappenden offenen
 Quellprimitiven oder an der abgeleiteten Kontur liegt, ist noch zu klären.
-Dieser Befund wird nicht als bestanden umgedeutet. Die lokale G-Code-Datei wird
+Dieser Befund wird nicht als bestanden umgedeutet. Solche neuen Interface-
+Kandidaten sind deshalb in der Produktionsausgabe ausdrücklich gesperrt; der
+zusätzliche Regressionstest verlangt einen Fehlerbericht ohne irgendeine
+G-Code-Teilausgabe. Nur die isolierte Entwicklerplanung bleibt untersuchbar.
+Die vor dieser zusätzlichen Sperre erzeugte lokale G-Code-Datei wird
 nicht als geprüfte Druckvorlage veröffentlicht. Keine Bauteil-, Passungs-,
 Stützenentfernungs-, Hardware- oder vollständige Set-Freigabe.
 
@@ -68,7 +72,7 @@ Sie ergaben keine neue bestandene Bahnplanung. Keine dieser Untersuchungen
 
 ## Prüfbelege
 
-35 neue synthetische Regressionstests: 20 für exakte Quellinterfaces und 15
+36 neue synthetische Regressionstests: 21 für exakte Quellinterfaces und 15
 für die Stütz-Lochzerlegung, jeweils zusätzlich mit Shapely 1.8 geprüft.
 Analytische Sollflächen, unveränderte Eingabebytes, Löcher, Randkontakte,
 Mehrdeutigkeit, fehlende Quellkante, Budgetfehler und Abbruch sind enthalten.
@@ -77,3 +81,15 @@ als solche erhalten; siehe `verification-26.68/` und den Releasebericht.
 
 Das Vollpaket bleibt ein normaler versionierter UPDATE-Snapshot. Die
 Paketprüfung ist ausdrücklich keine Druckfreigabe der Botanicals.
+
+### Numerischer Vergleich der echten Stützmaske
+
+Die unveränderten WKB-Eingaben einer tatsächlich zuvor abgewiesenen
+Stütz-Schnittmenge wurden zusätzlich gegen den direkten nativen GEOS-Schnitt
+verglichen. Die mathematische Mengenzerlegung ist exakt; die numerische
+Reihenfolge ist jedoch nicht byte- oder topologiegleich zum Direktaufruf:
+`equals=False`, symmetrische Differenz nicht leer, Differenzfläche etwa
+4,38e-16 Quadratmillimeter und Hausdorff-Abstand etwa 2,51e-15 Millimeter.
+Diese Werte bleiben unverändert im JSON-Beleg erhalten. Kein Runden, kein
+Puffern und kein Umdeuten in einen leeren Unterschied. Die Eingabebytes sind
+unverändert. Auch dieser Vergleich ist keine physische Druckfreigabe.

@@ -367,6 +367,11 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
         try:
             p,pose=choose(mesh,layer_h,nozzle,bed,max_z,material,orientation,tick,
                           max_moves=MAX_MOVES,support_mode=support_mode,seam_surfaces=surfaces(row['source_mesh_seams'])+edge_patches)
+            if p['source_seams'].get('exact_internal_source_interfaces'):
+                # Analytic fixtures prove the operation, not the original
+                # part's solid. The real-source oracle is still unresolved;
+                # do not silently publish an experimental source admission.
+                raise CatalogError('Bricks: internes Quellinterface ohne unabhaengigen Volumennachweis - keine Druckausgabe')
         except CatalogError as error:
             # Diagnostic JSON only, never commands or live LCD error text.
             # Bind all source hashes while bounding the human-readable sample.

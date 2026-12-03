@@ -40,6 +40,27 @@ class EmbeddedSourceInterfaces(unittest.TestCase):
         self.assertTrue(log.interfaces)
         self.assertFalse(log.records)
 
+    def test_unverified_real_source_interfaces_cannot_publish_gcode(self):
+        import tempfile,json
+        from pathlib import Path
+        import r2_bricks_orientation as orientation
+        from r2_bricks_gcode import build
+        from r2_bricks_job import BricksJobError
+        from test_release49_bricks_gcode import source,prism,basket,settings
+        real_choose=orientation.choose
+        def unverified(*args,**kwargs):
+            plan,receipt=real_choose(*args,**kwargs)
+            plan['source_seams']['exact_internal_source_interfaces']=[{'unverified':True}]
+            return plan,receipt
+        with tempfile.TemporaryDirectory() as output,patch.object(orientation,'choose',side_effect=unverified):
+            with self.assertRaises(BricksJobError) as error:
+                build(source(prism(box(0,0,8,8))),basket(),output,**settings())
+            report=json.loads(Path(error.exception.report).read_text())
+            self.assertFalse(report['partial_gcode_published'])
+            self.assertFalse(report['actual_gcode'])
+            self.assertIn('Volumennachweis',report['failures'][0]['detail'])
+            self.assertEqual(list(Path(output).rglob('*.gcode')),[])
+
     def test_original_numerical_seam_rejects_this_non_numeric_interface(self):
         p,e=fixture()
         with self.assertRaises(CatalogError):stitch(p,e,SeamLog())
