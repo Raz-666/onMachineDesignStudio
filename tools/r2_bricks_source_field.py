@@ -109,6 +109,9 @@ def field(mesh,z,tick=lambda:None):
   for ring in(face.exterior,*face.interiors):
    for a,b in zip(ring.coords,ring.coords[1:]):
     if sign(a,b)<=0:raise CatalogError('Bricks: Referenzgrenze ohne positive Quellkante')
- if not result.covers(noded):raise CatalogError('Bricks: freie Quellkante ausserhalb bewiesenen Materials')
+ if not result.covers(noded):
+  from r2_bricks_diagnostics import SourceTraceError
+  raise SourceTraceError('Bricks: freie Quellkante ausserhalb bewiesenen Materials',
+      stage='independent_source_free_trace',z_mm=z,phase='independent-source',trace=noded,material=result)
  return result,dict(segments=len(segments),faces=len(faces.geoms),arithmetic=arithmetic,work=work,cuts=cuts.length,dangles=dangles.length,eps=eps)
 

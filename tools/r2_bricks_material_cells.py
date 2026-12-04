@@ -78,7 +78,10 @@ def section(mesh,z,tick,log,phase):
         if any(incidence(a,b)<=0 for a,b in boundary(orient(face,1.))):
             raise CatalogError('Bricks: lokale Kontur ohne positive Quellkante')
     # Internal traces may remain internal; no free/outside trace is discarded.
-    if not result.covers(noded):raise CatalogError('Bricks: freie Kante ausserhalb lokaler Quellzellen')
+    if not result.covers(noded):
+        from r2_bricks_diagnostics import SourceTraceError
+        raise SourceTraceError('Bricks: freie Kante ausserhalb lokaler Quellzellen',
+            stage='source_cell_free_trace',z_mm=z,phase=phase,trace=noded,material=result)
     if not result.is_valid:raise CatalogError('Bricks: ungueltige lokale Materialflaeche')
     if corrections:log.add(z,phase,corrections)
     return result
