@@ -100,7 +100,16 @@ Vor dem letzten Quell-Freeze: ganzer Makrolauf 2078/2078 gruen,
 17/17 Rechner-Tests unter beiden Shapely-Versionen gruen. Die alten vier
 Fehler sowie der unabhaengige vollstaendige Nachlauf sind erhalten.
 
-Abschliessende Testergebnisse, Quell-CI und das reproduzierbare komplette ZIP
-werden nach erfolgreichem Abschluss ergaenzt. Keine vorweggenommene Freigabe.
+Final: 17/17 Rechner-, 13/13 Z-, 14/14 Motion-, 14/14 Cleanup-, 13/13 Stopp-
+und 13/13 Temperaturtests unter Shapely 2.2.0 und 1.8.5.post1
+erfolgreich: 84 Testmethoden je Umgebung. Alle acht lokalen Workflow-Schritte
+exit 0: 2078/2078 Makrochecks, 23/23 Goldens, R197 481/481, 82 Auditdateien
+und 224 Megatestlaeufe/237 Dateien ohne Fehler. GitHub-Quell-CI 47423461549
+auf 0645365 completed/success, PR-64-Mergebaum identisch zum Quellbaum.
+Alle 28 PDFs neu gebaut, Stempel/Hashes geprueft. Vollstaendiges ZIP mit
+3433 Dateien aus genau diesem Quellcommit: exakte Git-Blobs/Modi/CRC/
+Sidecar und zwei komplette Bauten bytegleich. Historische Archive .69 bis
+.82 unveraendert. Paket-/Belegcommit folgt separat; Quell-CI-Erfolg bezeichnet
+nicht den spaeteren selbstreferentiellen Paket-/Belegstand. Keine Gesamtfreigabe.
 MASTER/A38/C39/Botanicals und 32607/93061 bleiben offen. Keine physische Druck-,
 Haftungs-, Passungs-, Montage-, Kraft-/Frequenzsensor- oder Hardwarefreigabe.
