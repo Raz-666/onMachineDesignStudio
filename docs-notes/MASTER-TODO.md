@@ -1,3 +1,13 @@
+## 26.78: gemeinsamer Temperaturschutz fuer sechs SD-Kalibrierungen
+
+Live-Temperatursperre und Pruefung vor positiver Extrusion gelten jetzt auch
+fuer Flow/Smooth/PA/Retract, nicht nur Temp/Iron. S0 bricht ab, native fremde
+Ziele und ungueltiger Temperaturstatus duerfen keinen falsch beschrifteten
+Messdruck fortsetzen. Z/Fan und Heiz-/Kuehlgates bleiben bedienbar, normale
+Legacy-Drucke unveraendert. Keine Messgeometrie oder Toleranz geaendert.
+Details: `docs-notes/CALIBRATION-HEAT-26.78.md`. Pruefbelege separat nach Abschluss.
+Keine physische Druckabnahme; MASTER/A38/C39/Botanicals und 32607/93061 offen.
+
 ## 26.77: Ironing-Karten als echter SD-Druck
 
 Ironing im LCD erzeugt eingefrorene, versionierte SD-Dateien ueber die globale

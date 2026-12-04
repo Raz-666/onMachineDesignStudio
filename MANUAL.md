@@ -63,7 +63,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.77`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.78`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -3119,6 +3119,19 @@ Flow is percent of a full line, speed absolute mm/s; transfer to the slicer
 separately, not a relative feature-speed percentage. No result after cancel,
 heating/probe/restore error. Legacy console IRONING_CAL/IRONING_RESULT stays
 separate. Setup/limits: `docs-notes/IRON-SD-26.77.md`. No physical approval.
+
+### Shared SD calibration temperature safety
+
+Flow/Smooth/PA/Retract/Temp/Iron freeze their heater targets. M104/M109/M140/
+M190 cannot replace test targets; S0 in any of these commands cancels the whole
+calibration. Live hotend/bed fields do not write overrides during an active test,
+including pause. Positive extrusion requires targets within 0.5C of the frozen
+values, hotend actual within 3C, and can_extrude=true. Nonfinite status fails
+closed. Native target changes cause an SD error before positive extrusion, not
+an automatically relabelled measurement. Z/fan, pause/resume/cancel and Temp
+cooling gates remain usable. Normal/legacy prints with inactive SD state are
+unchanged. Setup and limits: `docs-notes/CALIBRATION-HEAT-26.78.md`.
+No physical heat-transfer or hardware-stop-time certification.
 
 ### 10.12 The per-material recipe
 

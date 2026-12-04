@@ -123,6 +123,13 @@ def main(toc_seiten=None):
     kb.add_toc(toc_seiten or TOC_STD)
 
     # ---------------------------------------------------------------- Kapitel 1
+    kb.story += H1('Einheitlicher Temperaturschutz fuer sechs SD-Kalibrierungen')
+    kb.story += P('Flow/Smooth/PA/Retract/Temp/Iron: keine Live-Aenderung der eingefrorenen Heizziele, '
+                  'auch nicht in Pause. M104/M109/M140/M190 mit S0 brechen den gesamten Test ab. '
+                  'Vor positiver Extrusion: Ziele innerhalb 0,5C, Hotend-Ist innerhalb 3C, can_extrude wahr. '
+                  'Nichtendlicher Status wird abgelehnt. Z/Fan und Temp-Abkuehlgates bleiben bedienbar. '
+                  'Normale Legacy-Drucke ohne aktiven SD-Kalibrierzustand unveraendert. '
+                  'Einrichtung: docs-notes/CALIBRATION-HEAT-26.78.md. Keine physische Hardwareabnahme.')
     kb.story += H1('26.76: Temperatur-Tower als SD-Druck')
     kb.story += P('Temp Tower: SD erstellen und separat SD Start, jeweils zweimal bestaetigen. '
                   'Globale FIFO, eingefrorene Temperatur-/Bewegungswerte, kein Autostart. '

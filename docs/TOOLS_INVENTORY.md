@@ -3,7 +3,7 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-30.77 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-30.78 (R285). Auto-checked against reality by
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -434,3 +434,11 @@ support and contacting brim; original measuring stripe, not full-card ironing.
 `IRON_SD_RESULT` reports completed snapshot values only, never applies overrides.
 Tests: `tools/test_release79_iron_sd.py`; setup: `docs-notes/IRON-SD-26.77.md`.
 No hardware/adhesion/assembly acceptance.
+
+## Shared SD calibration thermal regression
+
+`tools/test_release80_calibration_heat.py` exercises all six generated SD tools
+through pinned real Klipper dispatch/VirtualSD/PauseResume with simulated devices.
+Common live-temperature lock, S0 cancel and fail-closed positive-extrusion window;
+no geometry or native non-calibration temperature policy change. See
+`docs-notes/CALIBRATION-HEAT-26.78.md`. No hardware acceptance.

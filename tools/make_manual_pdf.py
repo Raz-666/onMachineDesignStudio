@@ -2153,6 +2153,13 @@ chapter('10','Calibration — the ladder to good prints',
   CENT(d_calib_ladder()),CAP("Calibration dependencies: baseline heater stability and later material-specific retuning are separate"),
   P("Verify mechanical prerequisites first; choose material temperature before flow and PA. "
     "This diagram is a dependency guide, not a universal once-only order. Recheck PID stability after significant temperature/fan changes."),
+  H2('Shared SD calibration temperature safety'),
+  P('Flow/Smooth/PA/Retract/Temp/Iron freeze their heater targets. M104/M109/M140/M190 cannot '
+    'replace them; S0 cancels the entire calibration. Live temperature fields do not write overrides, '
+    'including pause. Positive extrusion requires heater targets within 0.5C of the frozen values, '
+    'hotend actual within 3C, and can_extrude=true. Nonfinite status fails closed. Z/fan and Temp '
+    'cooling gates remain usable. Normal/legacy prints with inactive SD state are unchanged. '
+    'Setup: docs-notes/CALIBRATION-HEAT-26.78.md. No hardware acceptance.'),
   H2('26.39 calibration repair - important limits'),
   P('Several legacy direct calibration macros are NOT Virtual-SD print jobs. Reliable live cancellation, '
     'babystepping and fan control remain open for those paths. Do not equate visible menu/status with '
@@ -2227,9 +2234,11 @@ chapter('10','Calibration — the ladder to good prints',
     "bridge on its own lower tower — inspect both sags from the side. Every parameter live: Live Tuning > "
     "Features > BRIDGE (speed percent), fan, flow. Every tower and bridge is an exclude object."),
   H2('10.11 Ironing card (Maintenance > Ironing Cal.)'),
-  P("CARDS cards (1–6, sizes auto-fit), each on BASE base layers — ironing starts on layer BASE+1 (like a real "
-    "top surface). Each card = one flow/speed pair (F10/S20 to F20/S40; cards 4–6 via console F4/S4 to F6/S6). "
-    "Best = ironing speed + flow overrides ON."),
+  P("SD erstellen twice, then separately SD Start twice. Frozen shared FIFO, no autostart. "
+    "CARDS 1–6, dense bases printed layer-major, contacting 2mm brim, L1 half base feed, fresh mesh. "
+    "Legacy measuring stripe, NOT full-card ironing. Each card = frozen flow/absolute mm/s pair. "
+    "Best uses completed IRON_SD_RESULT CARD=n: report only, no overrides. Later edited fields do not "
+    "alter the result. Legacy console remains separate. docs-notes/IRON-SD-26.77.md. No physical approval."),
   H2('10.12 The per-material recipe'),
   P("1) temperature tower, 2) flow, 3) pressure advance, 4) PA smooth time, 5) retraction, 6) bridging, "
     "7) ironing card, <b>Save as preset</b> (a preset stores pa_smooth + unretract speed too). Print a small "
