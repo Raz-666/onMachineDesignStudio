@@ -63,7 +63,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.81`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.82`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -3172,6 +3172,19 @@ available in the valid running/paused state. Change the measurement by ending
 it properly, configuring and creating a fresh confirmed SD job. This is not a
 global console or pre-print override lock; do not force private/native aliases.
 Details and scope: `docs-notes/CALIBRATION-MOTION-26.81.md`.
+
+### All LCD babystep keys share the SD Z safety gate
+
+During active SD calibration or an outstanding stop/cleanup latch, the four
+legacy Live Tuning Z keys route through FLOW_SD_Z. Valid printing/paused phase,
+homed Z, maximum 0.05mm step and absolute resulting offset <=0.5mm are required;
+accepted moves use MOVE_SPEED=2. The +/-0.04mm keys work within those limits;
++/-0.12mm keys are rejected, never split or silently reduced. Use the dedicated
+Kalib SD +/-0.025mm keys for finer control. Initial heating/homing/mesh and
+failed cancel/restore cannot be bypassed through legacy Z keys. The existing
+Temp inter-block heat/cool pause exception remains. Invalid/nonfinite input is
+rejected with feedback. Normal non-calibration Z keys and fan are unchanged.
+No global native-console lock. Details: `docs-notes/CALIBRATION-Z-26.82.md`.
 
 ### 10.12 The per-material recipe
 

@@ -3,7 +3,7 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-30.81 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-30.82 (R285). Auto-checked against reality by
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -466,3 +466,13 @@ variants across six real pinned SD tools, paused/running/heat gates/fault latche
 state and preference immutability, normal non-calibration compatibility, LCD
 routing, and two exact historical negative witnesses. Devices simulated.
 `docs-notes/CALIBRATION-MOTION-26.81.md`; not global console access control.
+
+
+## Shared SD Z gate for dedicated and legacy LCD controls
+
+`tools/test_release84_calibration_z.py`: four historical BABYSTEP aliases route
+through FLOW_SD_Z during active calibration/either failure latch. Six native
+readers, bounded accepted Z on next dispatched extrusion, heat/phase/step/offset
+and fault-retry checks, historical negative witnesses and exact normal-body
+compatibility. Recording/status doubles for devices, no physical approval.
+`docs-notes/CALIBRATION-Z-26.82.md`; not a global native-console lock.

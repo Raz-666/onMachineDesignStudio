@@ -2160,6 +2160,13 @@ chapter('10','Calibration — the ladder to good prints',
     'hotend actual within 3C, and can_extrude=true. Nonfinite status fails closed. Z/fan and Temp '
     'cooling gates remain usable. Normal/legacy prints with inactive SD state are unchanged. '
     'Setup: docs-notes/CALIBRATION-HEAT-26.78.md. No hardware acceptance.'),
+  H2('All LCD Z keys share the SD phase and failure gate'),
+  P('The four legacy BABYSTEP keys route through FLOW_SD_Z during active SD calibration or either failure latch. '
+    'Valid print/pause phase, homed Z, max 0.05mm step and max 0.5mm absolute resulting offset are required; '
+    'accepted moves use 2mm/s. The +/-0.04mm keys work; +/-0.12mm is rejected, not split or reduced. '
+    'Use Kalib SD +/-0.025mm for finer control. No legacy Z bypass during initial heat, homing, mesh or failed '
+    'cancel/restore. Existing Temp inter-block heat/cool pause exception stays. NaN/Inf invalid, feedback on '
+    'rejection. Normal Z keys/fan unchanged. docs-notes/CALIBRATION-Z-26.82.md. No physical acceptance.'),
   H2('Motion and flow live controls are frozen during SD calibration'),
   P('The ten global/live Speed, Accel, feature-accel-percent, Flow, velocity cap, minimum cruise ratio, '
     'square corner and historical Infill speed/accel setters reject changes before native limits or '

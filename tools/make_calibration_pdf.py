@@ -123,6 +123,14 @@ def main(toc_seiten=None):
     kb.add_toc(toc_seiten or TOC_STD)
 
     # ---------------------------------------------------------------- Kapitel 1
+    kb.story += H1('Auch alte LCD-Z-Tasten beachten die SD-Sperre')
+    kb.story += P('Alle vier BABYSTEP-Tasten delegieren bei aktiver SD-Kalibrierung oder Fehlersperre an FLOW_SD_Z. '
+                  'Nur erlaubte Druck/Pause-Phase, gehome-tes Z, maximal 0.05mm Schritt und 0.5mm Gesamtbetrag; '
+                  'Bewegung mit 2mm/s. Die +/-0.04mm-Tasten bleiben wirksam, +/-0.12mm wird bewusst abgewiesen, '
+                  'nicht zerlegt oder verkleinert. Fein: Kalib SD +/-0.025mm. Kein Z-Bypass bei initialem Heizen, '
+                  'Homing, Mesh oder fehlgeschlagenem Cancel/Restore. Bestehende Temp-Zwischenstufenpause erhalten. '
+                  'NaN/Inf unzulaessig, Ablehnung mit Rueckmeldung. Normale Z-Tasten/Fan unveraendert. '
+                  'docs-notes/CALIBRATION-Z-26.82.md. Keine physische Freigabe.')
     kb.story += H1('Bewegung und Flow auch vor Live-Nebenwirkungen einfrieren')
     kb.story += P('Zehn zentrale/historische Speed-/Accel-/Flow-/Velocity-/MCR-/SCV-/Infill-Setter sperren '
                   'bei aktiver Kalibrierung oder einer Fehlersperre vor nativen Limits und Live-/Praeferenzschreiben. '

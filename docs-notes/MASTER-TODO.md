@@ -1,3 +1,13 @@
+## 26.82: alte LCD-Z-Tasten beachten die gemeinsame SD-Sperre
+
+Vier BABYSTEP-Aliase delegieren bei active oder beiden Fehlersperren an
+FLOW_SD_Z: Messphase/nativer Druckstatus/gehome-tes Z, max 0.05mm pro Schritt,
+max 0.5mm Gesamtbetrag, MOVE_SPEED=2. Alte +/-0.12mm-Tasten im SD-Test bewusst
+abgewiesen statt still verkleinert; +/-0.04mm und dedizierte +/-0.025mm bleiben
+in erlaubter Phase wirksam. Heiz-/Fehlerphasen kein Z-Bypass, NaN/Inf abweisen.
+Normale Bodies unveraendert. Details: `CALIBRATION-Z-26.82.md`. Kein globaler
+C39-Abschluss, keine physische Freigabe; alle bisherigen Gesamtauftraege offen.
+
 ## 26.81: Live-Motion-/Flow-Setter vor allen Nebenwirkungen sperren
 
 Zehn zentrale/historische Setter fuer Speed/Accel/Velocity/MCR/SCV/Flow/Infill
