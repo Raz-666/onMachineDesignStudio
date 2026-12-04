@@ -33,6 +33,12 @@ Initialer Makrovolltest: 2076/2078; zwei Menue-Renderchecks scheiterten an
 fehlenden neuen test_line/test_value/test_speed im alten Referenzdrucker.
 Fixture um dieselben numerischen Nullwerte wie das reale Makro ergaenzt,
 keine Assertions entfernt oder abgeschwaecht. Abschliessender Volltest folgt.
+Erster Vollworkflow/Quell-CI 47343415835 scheiterte an stale eingebettetem Web-LCD:
+JSON war aktualisiert, der Exportaufruf hatte aber --embed web/index.html nicht
+angegeben. Explizit neu exportiert/eingebettet, Gleichheit und Flow-SD-Suite
+20/20 erneut erfolgreich. Erster .77-ZIP-Entwurf aus 2063616 nicht ausgeliefert;
+unter releases/iron77/rejected-2063616 unveraendert zur Diagnose erhalten.
+Finales ZIP wird aus dem korrigierten neuen Quellcommit gebaut.
 
 Vollworkflow, genaue CI-Revision und komplettes ZIP
 werden nach Abschluss separat angehaengt. Keine vorweggenommene Gesamtfreigabe.
