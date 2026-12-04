@@ -72,6 +72,18 @@ unveraendert mit eigenem Ref/Hash unter releases/belt83/initial-candidate/,
 wird nicht als fertige Freigabe ausgegeben. Endpaket entsteht zweimal neu
 vom korrigierten Quellcommit. Alle bis .82 gelieferten Archive unveraendert.
 
+Zweiter Quell-CI-Lauf 47419012426: Host-/Golden-/Generator-/Shell-Gates
+gruen, Fehler im folgenden STL/Makroblock. Im unabhaengig ausgefuehrten
+R135-Menueinventar-Gate ist die Ursache exakt reproduziert: alle 25 neuen
+Rechnerpfade waren noch nicht in der ausdruecklichen Planliste. Vorheriges
+Gate weist genau diese 25 Pfade ab; jetzt explizite literale Liste aller
+25 Pfade statt Wildcard/automatischem Akzeptieren. Kein alter Pfad entfernt,
+keine alte Golden-Datei umgeschrieben, kein Geometrie-/Drucklimit geaendert.
+Vorher/nachher-Orakel und exakter .82-Menuevergleich getrennt belegt. Auch
+der zweite ZIP-Kandidat aus 8e4392b ist unveraendert lokal bewahrt, nicht
+committet/geliefert. Endpaket wird erneut aus dem korrigierten Quellcommit
+gebaut. Keine Behauptung eines fehlerfreien ersten Komplettlaufs.
+
 Abschliessende Testergebnisse, Quell-CI und das reproduzierbare komplette ZIP
 werden nach erfolgreichem Abschluss ergaenzt. Keine vorweggenommene Freigabe.
 MASTER/A38/C39/Botanicals und 32607/93061 bleiben offen. Keine physische Druck-,
