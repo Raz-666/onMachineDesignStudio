@@ -2198,10 +2198,15 @@ chapter('10','Calibration — the ladder to good prints',
     "block via SET_HEATER_TEMPERATURE, fan percent, mesh + prime included). Best block = that temperature "
     "becomes the hotend override (L1+L2, ON)."),
   H2('10.7 Pressure advance (Maintenance > PA Cal.)'),
-  P("The Orca-style line test, generated on the printer — all parameters editable (temp/bed/start/step/lines/"
-    "len/slow/fast/accel/layer/spacing + velocity, cruise ratio, corner, retraction, flow — synced with "
-    "Pre-Print/Live). Mesh first; Best line = the PA override. <b>PA Smooth Cal.</b> (own submenu): smooth time "
-    "0.020–0.200 s in 0.010 steps, PA prefilled + editable — Best line = smooth override ON."),
+  P("PA SD: choose LINES or ANGLE, then SD erstellen (2x) and separately SD Start (2x). "
+    "The global FIFO freezes all measurement and hardware values without heating or moving. "
+    "At least one solid base layer, a 2mm contacting brim and L1 at half the slowest measuring feed. "
+    "Fresh mesh, actual SD pause/resume/cancel, Z and fan in Kalib SD Steuerung. "
+    "Measuring XY/E/feed stay unchanged. Unfitting ranges fail instead of silently losing lines. "
+    "Best line uses PA_SD_RESULT from the completed snapshot. BASE=0 is rejected for SD. "
+    "The old CALIBRATE_PA console macro is legacy, not an interactive SD job. "
+    "Update macros and watcher and configure _FLOW_SD_ERROR first. No hardware approval. "
+    "Details: docs-notes/PA-SD-26.74.md. Smooth has its own separately confirmed SD path."),
   H2('10.8 Flow (Maintenance > Flow Cal.)'),
   P("Print cube GENERATES the single-wall cube — SIZE/HEIGHT/LAYER/FLOW percent (FLOW percent baked into E, "
     "independent of the flow override), mesh + prime + your motion values included. Measure the wall, Wall: "

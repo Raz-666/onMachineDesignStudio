@@ -63,7 +63,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.73`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.74`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -3032,21 +3032,24 @@ retraction. Two ways:
 
 ### 10.7 Pressure advance (Maintenance > PA Cal.)
 
-The Orca-style line test, generated on the printer: all parameters editable
-(temp/bed/start/step/lines/len/slow/fast/accel/layer/spacing + velocity,
-cruise ratio, corner, retraction len/spd/unretract, flow — synced with
-Pre-Print/Live Tuning), mesh first. Read the best line → "Best line" sets the
-PA override. Babystepping stays available.
+**26.74 SD workflow:** choose LINES or ANGLE and the saved PA settings, then
+`SD erstellen (2x)` and separately `SD Start (2x)`. The shared global FIFO creates
+`PA/PA-V0001a-LINES--N10.gcode` (or ANGLE), never starts/heats/moves automatically.
+At least one solid base layer (default 3), a contacting 2mm brim, and first-layer
+extrusions at no more than half the slowest measuring feed. Fresh mesh before
+measurement. The original measuring XY/E/feed and the requested line count/range
+are preserved. An unfitting ANGLE range is rejected, never silently shortened.
+BASE=0 is rejected on this SD path. The old `CALIBRATE_PA` console macro remains
+legacy and is **not** an interactive SD print.
 
-**.136n — Pattern & base:** `PATTERN=LINES` (the classic line test) or
-`PATTERN=ANGLE` (a 5-stroke sawtooth that auto-fits the bed — for judging
-PA on corners and direction changes). **BASE 0–10 layers**: an optional
-solid base under the pattern (3 by default) so the test sits on real
-plastic — 0 prints directly on the bed for cold/quick runs. Every pattern
-prints inside a **2 mm frame** (also on the base) — the enclosure marks
-the test area, the nozzle never leaves it, and the frame walls make the
-corners readable. LCD: PA Cal. > Pattern (toggle) + Base (0–10); console:
-`CALIBRATE_PA PATTERN=ANGLE BASE=3`.
+Motion/flow/retract/smooth values are frozen at creation, using enabled overrides
+where selected. `Kalib SD Steuerung` in the main LCD menu provides real SD pause,
+resume, confirmed cancel, Z and fan. Homing/mesh stop at native command boundaries,
+not an instantaneous physical MCU stop. Configure the shared `_FLOW_SD_ERROR`
+virtual_sdcard error hook and update/restart both macros and watcher first.
+`Best line` uses `PA_SD_RESULT SEG=n` from the completed snapshot, not settings
+edited afterwards. No result is saved on cancel/probe/cleanup error. No hardware
+or adhesion approval. Full instructions: `docs-notes/PA-SD-26.74.md`.
 
 **PA Smooth Cal.** (own submenu): PA prefilled + editable, smooth time
 0.020–0.200 s in 0.010 steps (19 lines — the TOWER's test range; the

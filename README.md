@@ -1,3 +1,15 @@
+## 26.74: PA-Linien und Winkel als echter SD-Druck
+
+PA im LCD erzeugt jetzt separat bestaetigte SD-Dateien fuer LINES und ANGLE.
+Globale FIFO, mindestens eine geschlossene Haftbasisschicht, 2mm Kontaktbrim,
+L1 maximal halber Messfeed, frisches Mesh und echte Pause/Weiter/Abbruch/Z/Fan.
+Messkoordinaten, E-Rundung und Feeds sind gegen den bisherigen Makroausdruck
+geprueft. Unpassende Bereiche werden abgelehnt, nicht automatisch verkleinert.
+Resultate stammen aus dem vollstaendig beendeten Snapshot. Kein Autostart,
+keine Hardwareabnahme. Details: `docs-notes/PA-SD-26.74.md`.
+32607/93061 und der vollstaendige Botanicals-/MASTER-/A38-/C39-Auftrag bleiben
+offen. Dies ist ein Funktionsfortschritt, keine Gesamtfertigmeldung.
+
 ## 26.67: Smooth als echter SD-Druck
 
 Smooth-LCD startet jetzt eine separat erzeugte, bestaetigte Virtual-SD-Datei:

@@ -123,6 +123,14 @@ def main(toc_seiten=None):
     kb.add_toc(toc_seiten or TOC_STD)
 
     # ---------------------------------------------------------------- Kapitel 1
+    kb.story += H1('26.74: PA-Linien und Winkel als SD-Druck')
+    kb.story += P('PA im LCD: SD erstellen und danach getrennt SD Start, jeweils zweimal bestaetigen. '
+                  'LINES und ANGLE behalten Messkoordinaten, E-Rundung und Feeds. Mindestens eine Haftbasisschicht, '
+                  '2mm Kontaktbrim, L1 maximal halber langsamster Messfeed, frisches Mesh. '
+                  'Kein stilles Kuerzen eines unpassenden Bereichs. Echte Pause/Weiter/Abbruch sowie Z/Fan '
+                  'im Hauptmenue Kalib SD Steuerung. Beste Linie aus dem erfolgreich abgeschlossenen Snapshot '
+                  'mit PA_SD_RESULT SEG=n. Alte Konsolen-Direktmakros bleiben Legacy. '
+                  'Fehlerhook _FLOW_SD_ERROR ist Pflicht. Keine Hardwareabnahme. Details: docs-notes/PA-SD-26.74.md.')
     kb.story += H1('26.67: Smooth mit echtem SD-Streaming')
     kb.story += P('Smooth im LCD: SD-Datei erstellen und danach getrennt SD Start, jeweils bestaetigen. '
                   'Erste Schicht ist eine langsame geschlossene Haftbasis mit 2mm Kontaktbrim. '
@@ -423,11 +431,11 @@ def main(toc_seiten=None):
          'PA beschreibt, wie der Druck im Druckkopf beim Beschleunigen und '
          'Abbremsen fehlt oder sich staut. Das Werkzeug druckt eine lange '
          'Linie pro PA-Wert, jede ein Stück weiter.',
-         ['`CALIBRATE_PA` — Defaults aus dem Speicher: START 0, STEP 0,005, '
+         ['`PA_PRINT_CREATE` und getrennt `FLOW_SD_START CONFIRM=1` (zweimal), kein Autostart. Defaults aus dem Speicher: START 0, STEP 0,005, '
           'LINES 10 (0,005-Schritte sind fein genug für PLA; PETG braucht '
           '0,01), Länge 100 mm.',
           'Die Sektion mit der gleichmäßigsten Wandstärke gewinnt: '
-          '`PA_RESULT SEG=<n>` oder direkt `PA_RESULT VALUE=0,05`.',
+          '`PA_SD_RESULT SEG=<n>` aus dem abgeschlossenen SD-Snapshot oder direkt `PA_RESULT VALUE=0,05`.',
           'Danach `CALIBRATE_PA_SMOOTH` — die Glättungszeit (pa_smooth). '
           'Materialwerte: PLA 0,04 s, PETG 0,04 s, TPU 0,04 s.'],
          'PA ohne Flow-Kalibrierung ist wertlos: PA regelt gegen eine Raupe, '

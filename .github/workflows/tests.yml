@@ -80,6 +80,8 @@ jobs:
           python3 tools/test_release72_bricks_mesh_identity.py
           python3 tools/test_release73_bricks_support_offsets.py
           python3 tools/test_release74_review_capacity.py
+          python3 tools/test_release75_bricks_source_trace.py
+          python3 tools/test_release76_pa_sd.py
           python3 tools/test_release38_originals_and_sources.py
           python3 tools/test_release43_flow_sd.py
           python3 tools/test_release42_flow_queue.py

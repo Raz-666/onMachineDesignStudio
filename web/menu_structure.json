@@ -1,14 +1,14 @@
 {
  "generator": "menu_json_export.py (.136j R211)",
  "source": "lcd_menues.cfg",
- "sections": 2621,
+ "sections": 2623,
  "counts": {
   "list": 354,
-  "command": 1612,
+  "command": 1614,
   "vsdlist": 1,
   "input": 654
  },
- "sha256": "67630b28fd852dde",
+ "sha256": "3105ee757805a826",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -26441,7 +26441,7 @@
         "type": "input",
         "name": "Base: {menu.input|round(0)|int} layers",
         "input": "{printer['save_variables'].variables.pa_cal_base|default(3)}",
-        "input_min": "0",
+        "input_min": "1",
         "input_max": "10",
         "input_step": "1",
         "gcode": [
@@ -26578,9 +26578,28 @@
        {
         "id": "__main __maint __pa __go",
         "type": "command",
-        "name": "Start test (heats!)",
+        "name": "SD erstellen (2x)",
         "gcode": [
-         "CALIBRATE_PA"
+         "PA_PRINT_CREATE CONFIRM=1"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __pa __sdstart",
+        "type": "command",
+        "name": "SD Start (2x)",
+        "enable": "{printer['gcode_macro _FLOW_SD'].ready and printer['gcode_macro _FLOW_SD'].file.startswith('PA/') and not printer['gcode_macro _FLOW_SD'].active}",
+        "gcode": [
+         "FLOW_SD_START CONFIRM=1"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __pa __sdstatus",
+        "type": "command",
+        "name": "{printer['gcode_macro _FLOW_PLAN_UI'].status[:20]}",
+        "gcode": [
+         "RESPOND MSG=\"PA SD: LINES/ANGLE mit Haftbasis und 2mm Kontaktbrim. Kein Autostart. BASE mindestens 1, unpassender Bereich wird abgelehnt, nicht gekuerzt. Datei: {printer['gcode_macro _FLOW_SD'].file}\""
         ],
         "children": []
        },
@@ -26593,7 +26612,7 @@
         "input_max": "40",
         "input_step": "1",
         "gcode": [
-         "PA_RESULT SEG={menu.input|round|int}"
+         "PA_SD_RESULT SEG={menu.input|round|int}"
         ],
         "children": []
        },
@@ -28025,10 +28044,10 @@
      {
       "id": "__main __flowprint __smoothvalue",
       "type": "command",
-      "name": "Linie {printer['gcode_macro _FLOW_SD'].test_line|default(0)} T{printer['gcode_macro _FLOW_SD'].test_value|default(0)|round(3)}",
-      "enable": "{printer['gcode_macro _FLOW_SD'].tool == 'Smooth'}",
+      "name": "Linie {printer['gcode_macro _FLOW_SD'].test_line|default(0)} {'A' if printer['gcode_macro _FLOW_SD'].tool == 'PA' else 'T'}{printer['gcode_macro _FLOW_SD'].test_value|default(0)|round(3)}",
+      "enable": "{printer['gcode_macro _FLOW_SD'].tool in ('Smooth','PA')}",
       "gcode": [
-       "RESPOND MSG=\"Smooth Linie {printer['gcode_macro _FLOW_SD'].test_line}, Zeit {printer['gcode_macro _FLOW_SD'].test_value}. Messgeschwindigkeit und PA/Smooth waehrend des Tests nicht veraendern.\""
+       "RESPOND MSG=\"{printer['gcode_macro _FLOW_SD'].tool} Linie {printer['gcode_macro _FLOW_SD'].test_line}, Messwert {printer['gcode_macro _FLOW_SD'].test_value}. Messgeschwindigkeit und PA/Smooth waehrend des Tests nicht veraendern.\""
       ],
       "children": []
      }

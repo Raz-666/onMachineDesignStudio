@@ -17140,6 +17140,8 @@ _REMOVED135=sorted(set(_REMOVED135))
 # .67: explicit Smooth SD creation/start/status and measurement-value display.
 # Existing Smooth __go and __res paths retained with migrated actions.
 _ADDED135 += ['__main __maint __pa __sm __sdstart', '__main __maint __pa __sm __sdstatus', '__main __flowprint __smoothvalue']
+# .74: PA SD start and visible queue/file status; existing PA paths retained.
+_ADDED135 += ['__main __maint __pa __sdstart','__main __maint __pa __sdstatus']
 _ADDED135 = sorted(set(_ADDED135))
 tests.append(('R135 menu inventory: NOTHING lost - every vanished path is a '
               'documented merge/rename, every new one planned (golden = '
