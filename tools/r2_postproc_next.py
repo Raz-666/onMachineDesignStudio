@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.74'
+POSTPROC_RELEASE = 'R2-2026-11-30.75'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -10072,7 +10072,7 @@ def _is_data_file(path):
 def _is_flow_sd(path):
     try:
         with open(path, 'rb') as source:
-            return source.readline(64) in (b'; R2 FLOW SD schema=1\n', b'; R2 SMOOTH SD schema=1\n', b'; R2 PA SD schema=1\n')
+            return source.readline(64) in (b'; R2 FLOW SD schema=1\n', b'; R2 SMOOTH SD schema=1\n', b'; R2 PA SD schema=1\n', b'; R2 RETRACT SD schema=1\n')
     except OSError:
         return False
 

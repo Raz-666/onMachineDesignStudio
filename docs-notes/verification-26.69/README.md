@@ -5,7 +5,7 @@ Vollnachlauf: 544 Fälle; danach gezielte Ergänzungen und 24 Nachlaufsuiten.
 `first-full/` und `final-post/` bleiben getrennt. PDFs: 28 erfolgreiche Bauer;
 MANUAL nach der Anleitung für den Düsenwechsel zusätzlich erneut gebaut.
 
-`6614217-1-complete-original-inventory-proof.json` ist das vollständige Original-
+`6614217-1-complete-original-inventory-proof.json.gz` ist das vollständige Original-
 inventar mit ursprünglichen Farben/Mengen und unveränderten Quellenhashes.
 `set69-final-independent-check.json` ist die Nachprüfung aller finalen 15
 G-Code-Dateien. Die tatsächlichen Dateien und das finale Manifest stehen im
@@ -28,3 +28,7 @@ die eine vollständige .3-mm-Micro-Peace-Lily-Ausgabe.
 
 Keine reale Druck-, Passungs-, Stützenentfernungs- oder Montageabnahme.
 Andere Botanicals und offene Systemarbeit sind NICHT erledigt.
+
+Speicherform seit .75: der Original-Inventarbeleg ist verlustfrei gzip-komprimiert.
+Der SHA256-Eintrag im historischen proof-file-hashes.json bezieht sich unveraendert
+auf die dekomprimierten Originalbytes. Aktueller Verweis in current-botanicals-results.json.

@@ -1,0 +1,64 @@
+[
+  {
+    "options": {},
+    "file": "Retract-V0001a-Tower--N6.gcode",
+    "bytes": 130673,
+    "sha256": "64d454ee53f848c050dd5f5e6ddeee2ac0d66793c980f04e76af8e06a1a7436b",
+    "print_stats": "complete",
+    "layers": 150,
+    "measurement_blocks": 6,
+    "actual_dispatched_moves": 2463,
+    "result": {
+      "start": 0.5,
+      "step": 0.5,
+      "blocks": 6,
+      "job": "316e2102c35eb4bad3e76c706c7fa536e4501c47e28a404672b2e21028351e43"
+    },
+    "hardware_acceptance": false
+  },
+  {
+    "options": {
+      "blocks": 3,
+      "block": 1.1,
+      "layer": 0.16,
+      "speed": 37.33,
+      "retract_speed": 32.7
+    },
+    "file": "Retract-V0002a-Tower--N3.gcode",
+    "bytes": 21062,
+    "sha256": "7ee57d56e41615400221e7142b923f620ee100843b2e0773dd1616608ea99463",
+    "print_stats": "complete",
+    "layers": 18,
+    "measurement_blocks": 3,
+    "actual_dispatched_moves": 351,
+    "result": {
+      "start": 0.5,
+      "step": 0.5,
+      "blocks": 3,
+      "job": "2d2100720215b0c56983117c2b1310b1e781b387aab99194bd978283739b242e"
+    },
+    "hardware_acceptance": false
+  },
+  {
+    "options": {
+      "blocks": 2,
+      "block": 0.8,
+      "start": 0,
+      "step": 0
+    },
+    "file": "Retract-V0003a-Tower--N2.gcode",
+    "bytes": 12691,
+    "sha256": "53fb2f36aa92dc261e6ce72a67ee99649d1d4665a8b3e36990274fb5024a8c38",
+    "print_stats": "complete",
+    "layers": 8,
+    "measurement_blocks": 2,
+    "actual_dispatched_moves": 191,
+    "result": {
+      "start": 0.0,
+      "step": 0.0,
+      "blocks": 2,
+      "job": "c8b67e2c6d076aa402eb8f1252295483f15a1fbbcb4e7ebc28b9cd0bf58a80ef"
+    },
+    "hardware_acceptance": false
+  }
+]

@@ -1,3 +1,15 @@
+## 26.75: Retract Tower als echter SD-Druck
+
+Der Retract-LCD-Pfad erzeugt jetzt eingefrorene, versionierte SD-Dateien ueber
+die gemeinsame FIFO. Erstellen und Start jeweils zweimal bestaetigen, kein
+Autostart. Zwei Masten mit 2mm Kontaktbrim, erste Schicht halber Messfeed,
+frisches Mesh, Pause/Weiter/Abbruch/Z/Fan und Resultat aus abgeschlossenem
+Snapshot. Legacy-XY/E/Dezimalfeeds und manuelle Retractfolge sind geprueft.
+Details: `docs-notes/RETRACT-SD-26.75.md`. Historischer .69-Inventarbeleg
+verlustfrei gzip-komprimiert, Originalhash erhalten; alte ZIPs unveraendert.
+32607/93061 sowie MASTER/A38/C39/Botanicals bleiben global offen.
+Keine physische Druck-, Haftungs- oder Montagefreigabe.
+
 ## 26.74: PA-Linien und Winkel als echter SD-Druck
 
 PA im LCD erzeugt jetzt separat bestaetigte SD-Dateien fuer LINES und ANGLE.

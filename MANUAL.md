@@ -63,7 +63,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.74`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.75`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -3069,8 +3069,18 @@ GENERATED two-mast tower: the retract length rises block by block
 (slicer-style `G1 E-` retracts — the deliberate exception to the G10/G11
 generator rule: a retract TEST must send real retract moves). Params:
 START/STEP/BLOCK/BLOCKS/DIST (mast distance)/TOWER (mast size)/
-RETRACT_SPEED/LAYER/SPEED/TRAVEL_SPEED + temps; mesh + prime included.
-"Best" → the block's retract length becomes the retract override (ON).
+RETRACT_SPEED/LAYER/SPEED/TRAVEL_SPEED + temps.
+
+**26.75 SD workflow:** SD erstellen (2x), then separately SD Start (2x).
+`RETRACT_PRINT_CREATE` freezes the whole request in the shared FIFO; generation
+never heats, moves or starts a print. Two contacting 2 mm brims, first layer
+half speed, fresh mesh, guarded pause/resume/cancel/Z/fan in Kalib SD Steuerung.
+Legacy XY/E/decimal feeds and manual retract/travel/hop sequence remain, no
+extra base layer. Actual block height is int(BLOCK/LAYER)*LAYER as before.
+Best uses `RETRACT_SD_RESULT BLOCK=n` from a completed snapshot, not edited
+start/step fields. Flow/PA/smooth/motion settings are frozen and restored on
+cleanup; heaters off. Legacy console RETRACT_TOWER[_RESULT] remains available.
+Setup, ranges and limits: `docs-notes/RETRACT-SD-26.75.md`. No physical approval.
 
 ### 10.10 Bridging (Maintenance > Bridging)
 

@@ -1,0 +1,11 @@
+{
+  "original_path": "docs-notes/verification-26.69/6614217-1-complete-original-inventory-proof.json",
+  "gzip_path": "docs-notes/verification-26.69/6614217-1-complete-original-inventory-proof.json.gz",
+  "source_ref": "bf8af7cc796f86914d8e7a67995c58ec5a6cd9e7",
+  "uncompressed_bytes": 3524179,
+  "compressed_bytes": 200565,
+  "original_sha256": "938f52c0f236bf6e6d59d48d561a6d125ce66a8fe0a1c12d9d8729d98ad276b7",
+  "compressed_sha256": "50f8a9a39db87d4e39267b358cb9ea5f4bca096e7c60bef35de6bdadeb3add04",
+  "git_blob_byte_equal_after_decompression": true,
+  "budget_or_exclusion_changes": false
+}

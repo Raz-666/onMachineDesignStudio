@@ -1,14 +1,14 @@
 {
  "generator": "menu_json_export.py (.136j R211)",
  "source": "lcd_menues.cfg",
- "sections": 2623,
+ "sections": 2625,
  "counts": {
   "list": 354,
-  "command": 1614,
+  "command": 1616,
   "vsdlist": 1,
   "input": 654
  },
- "sha256": "3105ee757805a826",
+ "sha256": "ffcbfdf42dca6de0",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -26826,9 +26826,28 @@
        {
         "id": "__main __maint __rt __go",
         "type": "command",
-        "name": "Print tower",
+        "name": "SD erstellen (2x)",
         "gcode": [
-         "RETRACT_TOWER"
+         "RETRACT_PRINT_CREATE CONFIRM=1"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __rt __sdstart",
+        "type": "command",
+        "name": "SD Start (2x)",
+        "enable": "{printer['gcode_macro _FLOW_SD'].ready and printer['gcode_macro _FLOW_SD'].file.startswith('Retract/') and not printer['gcode_macro _FLOW_SD'].active}",
+        "gcode": [
+         "FLOW_SD_START CONFIRM=1"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __rt __sdstatus",
+        "type": "command",
+        "name": "{printer['gcode_macro _FLOW_PLAN_UI'].status[:20]}",
+        "gcode": [
+         "RESPOND MSG=\"Retract SD: zwei Masten, 2mm Kontaktbrim, L1 50 Prozent. Erstellung und Start getrennt, kein Autostart. Datei: {printer['gcode_macro _FLOW_SD'].file}\""
         ],
         "children": []
        },
@@ -26842,7 +26861,7 @@
         "input_step": "1",
         "gcode": [
          "SAVE_VARIABLE VARIABLE=rt_best VALUE={menu.input|round|int}",
-         "RETRACT_TOWER_RESULT BLOCK={menu.input|round|int}"
+         "RETRACT_SD_RESULT BLOCK={menu.input|round|int}"
         ],
         "children": []
        },
@@ -26851,7 +26870,7 @@
         "type": "command",
         "name": "How it works",
         "gcode": [
-         "RESPOND MSG=\"How it works: Two masts: retract length rises block by block (slicer-style G1 E- retracts) | Cleanest masts / least stringing wins -> 'Best' sets the retract override ON\""
+         "RESPOND MSG=\"Retract SD: Erstellen 2x, dann SD Start 2x. Zwei Masten, manuelle E-Retracts pro Block. Nach vollstaendigem Druck setzt Best den eingefrorenen Wert. Pause/Z/Luefter/Abbruch unter Kalib SD.\""
         ],
         "children": []
        }
@@ -28044,8 +28063,8 @@
      {
       "id": "__main __flowprint __smoothvalue",
       "type": "command",
-      "name": "Linie {printer['gcode_macro _FLOW_SD'].test_line|default(0)} {'A' if printer['gcode_macro _FLOW_SD'].tool == 'PA' else 'T'}{printer['gcode_macro _FLOW_SD'].test_value|default(0)|round(3)}",
-      "enable": "{printer['gcode_macro _FLOW_SD'].tool in ('Smooth','PA')}",
+      "name": "Linie {printer['gcode_macro _FLOW_SD'].test_line|default(0)} {'A' if printer['gcode_macro _FLOW_SD'].tool == 'PA' else ('R' if printer['gcode_macro _FLOW_SD'].tool == 'Retract' else 'T')}{printer['gcode_macro _FLOW_SD'].test_value|default(0)|round(3)}",
+      "enable": "{printer['gcode_macro _FLOW_SD'].tool in ('Smooth','PA','Retract')}",
       "gcode": [
        "RESPOND MSG=\"{printer['gcode_macro _FLOW_SD'].tool} Linie {printer['gcode_macro _FLOW_SD'].test_line}, Messwert {printer['gcode_macro _FLOW_SD'].test_value}. Messgeschwindigkeit und PA/Smooth waehrend des Tests nicht veraendern.\""
       ],

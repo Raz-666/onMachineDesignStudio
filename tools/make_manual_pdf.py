@@ -2213,7 +2213,12 @@ chapter('10','Calibration — the ladder to good prints',
     "value GO = suggested flow percent, Apply flow (override ON)."),
   H2('10.9 Retraction (Maintenance > Retract Tower)'),
   P("GENERATED two-mast tower, the retract length rises block by block with slicer-style G1 E- retracts. Params: "
-    "START/STEP/BLOCK/BLOCKS/DIST/TOWER/RETRACT_SPEED/LAYER/SPEED/TRAVEL_SPEED + temps. Best = retract override ON."),
+    "START/STEP/BLOCK/BLOCKS/DIST/TOWER/RETRACT_SPEED/LAYER/SPEED/TRAVEL_SPEED + temps. "
+    "Since .75: SD erstellen twice, then separately SD Start twice. Frozen shared FIFO, no autostart, "
+    "two contacting 2mm brims, L1 half feed, fresh mesh. Pause/resume/cancel/Z/fan under Kalib SD Steuerung. "
+    "Best uses completed RETRACT_SD_RESULT BLOCK=n, never edited fields. Manual retract sequence and "
+    "legacy XY/E/decimal feeds preserved; actual block height int(BLOCK/LAYER)*LAYER. No extra base layer. "
+    "Heaters off and motion/PA/smooth restored. Setup: docs-notes/RETRACT-SD-26.75.md. No hardware approval."),
   H2('10.10 Bridging (Maintenance > Bridging)'),
   P("GENERATED test: LEN (default 160 mm) + a SHORT span at 10–50 percent of it hanging clearly BELOW the long "
     "bridge on its own lower tower — inspect both sags from the side. Every parameter live: Live Tuning > "

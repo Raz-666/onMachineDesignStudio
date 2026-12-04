@@ -123,6 +123,14 @@ def main(toc_seiten=None):
     kb.add_toc(toc_seiten or TOC_STD)
 
     # ---------------------------------------------------------------- Kapitel 1
+    kb.story += H1('26.75: Retract Tower als SD-Druck')
+    kb.story += P('Retract Tower: SD erstellen und separat SD Start, jeweils zweimal bestaetigen. '
+                  'Gemeinsame FIFO, eingefrorene Parameter, kein Autostart. Zwei Masten mit je 2mm Kontaktbrim, '
+                  'erste Schicht halber Messfeed, keine zusaetzliche Basis und kein Messhoehenversatz. '
+                  'Legacy-XY/E/Dezimalfeeds und manuelle Retractfolge bleiben. Frisches Mesh, '
+                  'Pause/Weiter/Abbruch/Z/Fan unter Kalib SD Steuerung. Best nutzt RETRACT_SD_RESULT BLOCK=n '
+                  'aus dem abgeschlossenen Snapshot. Physische Druckabnahme offen. Einrichtung und Grenzen: '
+                  'docs-notes/RETRACT-SD-26.75.md.')
     kb.story += H1('26.74: PA-Linien und Winkel als SD-Druck')
     kb.story += P('PA im LCD: SD erstellen und danach getrennt SD Start, jeweils zweimal bestaetigen. '
                   'LINES und ANGLE behalten Messkoordinaten, E-Rundung und Feeds. Mindestens eine Haftbasisschicht, '
@@ -446,9 +454,9 @@ def main(toc_seiten=None):
         ('12', 'Retraktion', 'Maintenance > Retract Tower',
          'Zwei Masten, je Block eine andere Retraktionslänge; man sieht '
          'Fäden, Blobs und Stufen direkt übereinander.',
-         ['`RETRACT_TOWER` — Defaults: START 0,5 mm, STEP 0,5 mm, 6 Blöcke, '
+         ['`RETRACT_PRINT_CREATE`, dann separat `FLOW_SD_START CONFIRM=1` zweimal. Defaults: START 0,5 mm, STEP 0,5 mm, 6 Blöcke, '
           'Blockhöhe 5 mm, Mastabstand 40 mm.',
-          '`RETRACT_TOWER_RESULT BLOCK=<n>` übernimmt die Retraktionslänge '
+          '`RETRACT_SD_RESULT BLOCK=<n>` übernimmt aus dem abgeschlossenen Snapshot die Retraktionslänge '
           '(`retract_len`) des besten Blocks als Override; das Retract-Tempo '
           'bleibt separat einstellbar.',
           'Beurteilung: kein Faden <i>zwischen</i> den Masten und keine '
