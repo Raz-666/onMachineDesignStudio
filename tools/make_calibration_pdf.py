@@ -123,6 +123,14 @@ def main(toc_seiten=None):
     kb.add_toc(toc_seiten or TOC_STD)
 
     # ---------------------------------------------------------------- Kapitel 1
+    kb.story += H1('Bewegung und Flow auch vor Live-Nebenwirkungen einfrieren')
+    kb.story += P('Zehn zentrale/historische Speed-/Accel-/Flow-/Velocity-/MCR-/SCV-/Infill-Setter sperren '
+                  'bei aktiver Kalibrierung oder einer Fehlersperre vor nativen Limits und Live-/Praeferenzschreiben. '
+                  'Auch kombinierte VELOCITY/PERCENT-Aufrufe sind gesperrt. Die LCD-Regler nutzen dieselben Setter. '
+                  'Normale Nicht-Kalibrierdrucke bleiben unveraendert; nach sauberem Abschluss/Cancel sind die Regler '
+                  'wieder frei. Kalibrier-Z/Fan bleiben im gueltigen Druck/Pause verfuegbar. Andere Testwerte: Lauf '
+                  'beenden, neu konfigurieren und neue bestaetigte SD-Datei erstellen. Kein globaler Konsolen-/ '
+                  'Vor-Druck-Override-Lock; keine nativen Aliase erzwingen. docs-notes/CALIBRATION-MOTION-26.81.md.')
     kb.story += H1('Freigabe erst nach erfolgreicher Wiederherstellung')
     kb.story += P('cleanup_pending und active bleiben bis nach vollstaendigem bewegungslosem Restore gesetzt. '
                   'Bei G-Code-/PA-/Smooth-/Limit-Restore- oder CLEAR_PAUSE-Fehler bleibt Wiederherstellung verriegelt. '

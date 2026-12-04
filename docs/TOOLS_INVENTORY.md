@@ -3,7 +3,7 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-30.80 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-30.81 (R285). Auto-checked against reality by
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -458,3 +458,11 @@ and saved restore retry, release only after all motionless restore commands
 succeed, blocked resume/live controls/watchertick auto-retry. Exact historical
 .79 cleanup fixture proves the premature unlock. Pinned Klipper readers with
 simulated devices, no hardware acceptance. `docs-notes/CALIBRATION-CLEANUP-26.80.md`.
+
+## SD calibration motion/flow live setters
+
+`tools/test_release83_calibration_motion.py`: ten guarded setters/twelve command
+variants across six real pinned SD tools, paused/running/heat gates/fault latches,
+state and preference immutability, normal non-calibration compatibility, LCD
+routing, and two exact historical negative witnesses. Devices simulated.
+`docs-notes/CALIBRATION-MOTION-26.81.md`; not global console access control.

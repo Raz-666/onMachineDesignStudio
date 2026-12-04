@@ -10,6 +10,10 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-30.81): public motion/flow setter guards are
+macro-only. All 23 .80 fixtures passed before stamp bump, then 23/23 after
+intentional stamp-only re-freeze. No geometry/summary oracle relaxed.
+
 RE-FREEZE HISTORY (R2-2026-11-30.80): transactional cleanup is macro-only.
 All 23 .79 fixtures passed before release stamp bump, then 23/23 after
 intentional stamp-only re-freeze. No geometry/summary oracle relaxed.
@@ -674,19 +678,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': '96f0631cf98b63bf805ea8f853fca9f8',
- 'mr02': 'e3a886ea66b7ab221387ab3fde25ee24',
- 'mr03': '5d8ab72513d4f80b5b3bab65827c7c3f',
- 'mr04': '045c257212a438bfbd4abc2ea7fc85fa',
- 'mr05': 'ddd727196a5a7a834a7151bc6bf7006c',
- 'mr06': 'c3e32149787987f088bdefdcd4a8980d',
- 'mr07': '0d013941a940e4edcbc4ca76e8531068',
- 'mr08': '7a2980b5df889d3238f3a414b3c158bb',
- 'mr09': '3efc9550d5b0981a6a895f2a11354a5d',
- 'mr10': '2dcc57be1fcce8c87878493061fe6838',
- 'mr11': '62566b26f2fd60af60998b1cc65c584d',
- 'mr12': '50bf85fcf17020a7fe9f693ab206e847',
- 'mr13': '43e27554cb9d9de760cf0adf0f31779b',
+REF_MD5 = {'mr01': 'ba0f9a7de0bd390d5e170ceec689538f',
+ 'mr02': 'bf5bddf431b574a136b6c641825d7d06',
+ 'mr03': 'ad04aaf47eb3c764bec3dbc7a1e970e8',
+ 'mr04': '41e3b2560c709cdd5cfcf7ea6dd8e6b8',
+ 'mr05': '9b3c6b473a1a23379ffe555554897c8c',
+ 'mr06': '8f5ae9812ded96292cbf2f12deb0c60f',
+ 'mr07': '26d16412dc2a0945c330c5aa374ba0b8',
+ 'mr08': 'd624799b13c2d08c237672c2d533526d',
+ 'mr09': 'efe5d944378cf2814bc4b831dd9a886f',
+ 'mr10': 'b1ce19f0e9eb201515d2743b8a72544c',
+ 'mr11': '660cdc9df51afadf6172314c5e628e98',
+ 'mr12': 'f4c8d4adc27a47a2d93f00c921bb8068',
+ 'mr13': '1208214bbda16b97fa9d2a35dc895957',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

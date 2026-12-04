@@ -2160,6 +2160,15 @@ chapter('10','Calibration — the ladder to good prints',
     'hotend actual within 3C, and can_extrude=true. Nonfinite status fails closed. Z/fan and Temp '
     'cooling gates remain usable. Normal/legacy prints with inactive SD state are unchanged. '
     'Setup: docs-notes/CALIBRATION-HEAT-26.78.md. No hardware acceptance.'),
+  H2('Motion and flow live controls are frozen during SD calibration'),
+  P('The ten global/live Speed, Accel, feature-accel-percent, Flow, velocity cap, minimum cruise ratio, '
+    'square corner and historical Infill speed/accel setters reject changes before native limits or '
+    'live/saved preference writes when calibration is active or either failure latch is set. '
+    'Combined VELOCITY/PERCENT calls use the same guard. LCD rows call these setters. Normal '
+    'non-calibration prints keep existing behaviour; controls return after successful finish/cancel. '
+    'Calibration Z/fan remain available in valid print/pause. For different test values end the job '
+    'properly, configure and generate a fresh confirmed SD file. Not a global console/pre-print override lock; '
+    'never force native aliases. docs-notes/CALIBRATION-MOTION-26.81.md.'),
   H2('SD cleanup must finish before releasing controls'),
   P('Calibration stays active and cleanup_pending during motionless restore. If G-code state, PA/Smooth, '
     'motion limits or CLEAR_PAUSE fail, Wiederherstellung remains latched. No Resume/M24, live heat/PA/Smooth, '

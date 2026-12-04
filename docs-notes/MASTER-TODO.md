@@ -1,3 +1,14 @@
+## 26.81: Live-Motion-/Flow-Setter vor allen Nebenwirkungen sperren
+
+Zehn zentrale/historische Setter fuer Speed/Accel/Velocity/MCR/SCV/Flow/Infill
+beachten active, abort_pending und cleanup_pending, bevor sie native Limits
+oder Live-/Folgedruck-Einstellungen aendern. Zwei alte Umgehungen getrennt
+nachgewiesen: direkte native Limitveraenderung und Statusschreiben vor dem
+bereits gesperrten M220/M221. Normaldrucke, Z/Fan und interne Restore-Befehle
+bleiben unveraendert. Details: `docs-notes/CALIBRATION-MOTION-26.81.md`.
+Kein globaler Konsolen-/Vor-Druck-Override-Lock, keine Geometrie-/Toleranzaenderung.
+Keine physische Freigabe; MASTER/A38/C39/Botanicals und 32607/93061 bleiben offen.
+
 ## 26.80: Freigabe erst nach vollstaendig erfolgreichem SD-Cleanup
 
 Nach nativ bestaetigtem Cancel bleibt die Kalibrierung waehrend G-Code-/PA-/

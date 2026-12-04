@@ -88,6 +88,7 @@ jobs:
           python3 tools/test_release80_calibration_heat.py
           python3 tools/test_release81_calibration_stop.py
           python3 tools/test_release82_calibration_cleanup.py
+          python3 tools/test_release83_calibration_motion.py
           python3 tools/test_release38_originals_and_sources.py
           python3 tools/test_release43_flow_sd.py
           python3 tools/test_release42_flow_queue.py

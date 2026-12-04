@@ -63,7 +63,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.80`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.81`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -3158,6 +3158,20 @@ This recovery ends as cancelled, never a retroactively successful measurement.
 Do not clear latch variables or force private native aliases. Software success
 is not a physical MCU ACK or hardware safety certificate. Details and limits:
 `docs-notes/CALIBRATION-CLEANUP-26.80.md`.
+
+### SD calibration motion and flow controls are frozen before side effects
+
+The public global speed/accel/feature-accel-percent/flow controls, live velocity,
+accel, minimum cruise ratio, square corner and historical Infill speed/accel
+setters reject changes during active calibration or either failure latch.
+No native limit, live-state or saved-preference write from these ten setters.
+VELOCITY/PERCENT combined calls cannot bypass this guard. The LCD rows use the
+same setters. Normal non-calibration prints retain the existing behaviour;
+controls return after successful completion/cancel. Calibration Z/fan remain
+available in the valid running/paused state. Change the measurement by ending
+it properly, configuring and creating a fresh confirmed SD job. This is not a
+global console or pre-print override lock; do not force private/native aliases.
+Details and scope: `docs-notes/CALIBRATION-MOTION-26.81.md`.
 
 ### 10.12 The per-material recipe
 
