@@ -38,6 +38,16 @@ danach absichtlicher Stamp-Refreeze und 23/23 neu bestanden. Alle 28 PDFs
 neu gebaut, Stempel/Hashes gelesen. Neun alte Kalibrier-/Pausechecks gruen;
 Manualchecker samt vorhandener Hinweise erhalten, keine Volltextparitaet.
 
-Duale Matrix, vollstaendiger lokaler Workflow, Quell-CI und reproduzierbares
-komplettes ZIP werden erst nach erfolgreichem Abschluss ergaenzt.
-Keine vorweggenommene Freigabe; MASTER/A38/C39/Botanicals, 32607/93061 offen.
+Final: 13/13 neue Plan-, 13/13 Hook-, 17/17 Rechner-, 13/13 Z-, 14/14
+Motion-, 14/14 Cleanup-, 13/13 Stopp- und 13/13 Temperaturtests unter
+Shapely 2.2.0 und 1.8.5.post1: 110 Testmethoden je
+Umgebung. Alle acht lokalen Workflow-Schritte exit 0: Makros 2078/2078,
+Goldens 23/23, R197 481/481, 82 Auditdateien ohne Fehler und 224 Megatest-
+laeufe/237 Dateien/0 Fehler. GitHub-Quell-CI 47448065019 auf a048a44
+completed/success, PR-64-Mergebaum identisch zur Quelle. Komplettes ZIP mit
+3542 Dateien aus genau diesem Quellcommit: exakte Git-Blobs/Modi/CRC/
+Sidecar, zwei Bauten bytegleich. Historische Archive .69 bis .84 unveraendert.
+Backup/Stash des alten Workspaces bei Abschluss erneut hashgeprueft.
+Paket-/Belegcommit folgt separat; Quell-CI bezeichnet nicht den spaeteren
+selbstreferentiellen Paketstand. MASTER/A38/C39/Botanicals und 32607/93061
+bleiben offen, keine physische Hardwarefreigabe.
