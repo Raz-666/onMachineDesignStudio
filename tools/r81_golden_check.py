@@ -10,6 +10,10 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-26.73): review capacity and immutable release
+preflight fixes only. Both legacy engines change release stamps only; all23
+.72 frozen bytes/summaries passed before bump and23/23 after stamp re-freeze.
+
 RE-FREEZE HISTORY (R2-2026-11-26.72): invalid support-mask native inset fix
 is isolated in Bricks modules. Both legacy engines only change release stamps;
 all23 .71 frozen bytes/summaries reproduced with only POSTPROC_RELEASE reset
@@ -646,19 +650,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': 'e8d7e86c2cd54c92df01f21b58620659',
- 'mr02': '780e731c07aca16d85627273ab4d20b4',
- 'mr03': '2f2db3c4ee8fbb99f1f056e3784024ef',
- 'mr04': 'ade36cf092390e722b64858c610932a0',
- 'mr05': 'c06cbb9914cb9197deb9d17e22a6edcc',
- 'mr06': 'e773c995f20b9c1ee45cd99556939876',
- 'mr07': '6faee5286f3071a2329ad119b9be384b',
- 'mr08': '67ad430498a629e9e81173e25263b59a',
- 'mr09': '71edf304660646501ee181e3f8685fdc',
- 'mr10': 'b1d6483e3e24fa80177c19d7ecffd70e',
- 'mr11': 'fb66cb29520eb460cc3acdea3305fdfe',
- 'mr12': 'dbd6d33b6abadc65c02c59c57a9d56d5',
- 'mr13': '77256e42eaa534e4036cb5e1514ece7c',
+REF_MD5 = {'mr01': '74ee1ebe40f53a7df2e9cd9ab29e7a42',
+ 'mr02': 'd70ff265d1642a536e4c5549def34596',
+ 'mr03': '4f909b2b0e18f4aebdd3ec325baabb37',
+ 'mr04': '3efb27e67ace7c6bac2c4e2a89ace39b',
+ 'mr05': '383adee35c9792feef9c70b510e300d4',
+ 'mr06': '8e4918e56b7a5518b5f5e7e988559780',
+ 'mr07': '5fbfa3b0f28b7c4eeb8ea6d68d9e9b24',
+ 'mr08': 'f5363be30ad4bdfcec09da2119444d46',
+ 'mr09': 'd70874b7c7d75c1c801300e481afd481',
+ 'mr10': 'c283e21badfe2fc7298dfd3d0176dce8',
+ 'mr11': '3dfb2f0662059c044fd5eaeeeaf61cf3',
+ 'mr12': 'a87d74087703bff4fb1e661a4b702cb3',
+ 'mr13': 'f49ad508de02cf8d538518c97253552e',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

@@ -1,6 +1,11 @@
 # R2-D2 Macro System — The User Manual
 
 > **Aktueller Software- und Druckpaketstand:**
+> .73 korrigiert die Quell-Review-Paketpruefung: neue Belege zaehlen schon vor
+> dem Git-Freeze; die unveraenderte 128-MiB-Grenze umfasst auch das Manifest.
+> Vier grosse .72-JSON-Belege sind verlustfrei komprimiert, nicht entfernt.
+> Der Release-Bauer prueft zudem den tatsaechlichen committeten Quellstand.
+> Details: `docs/RELEASE_R2-2026-11-26.73_REPORT.md`.
 > Jede tatsächliche 3D-Nahtbewegung einschließlich Rundung wird vollständig
 > protokolliert und unabhängig exakt rekonstruiert.
 > Das Software-UPDATE enthält die Quellzellen-/Ecknaht-Prüfung für Original24866,
@@ -58,7 +63,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.72`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-26.73`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.

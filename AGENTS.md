@@ -1,3 +1,32 @@
+## Aktuell .73 – Abschluss der Software-Paketkorrektur nach .72
+
+CI47231499494 auf .72 scheiterte reproduzierbar am Review-Quellbudget,
+nicht an30093. Fix0bfa733 plus b296531: neue Belege/Docs/Fixtures schon vor
+Staging mitzaehlen; exaktes128MiB-Limit einschliesslich Manifest; Release-
+Bauer prueft angeforderten committeten Ref statt nur Arbeitsbaum. Keine
+Budgeterhoehung/Quellen- oder Fixture-Ausschluesse. Vier grosse .72-JSONs
+verlustfrei als .json.gz; dekomprimiert exakt originale Git-Blobs aus d0db95a.
+Originalhashliste erhalten, Regressionstests7/7; Pakettests jetzt11/11.
+CI zusaetzlich per workflow_dispatch explizit fuer aktuellen Branch startbar.
+
+Lokaler abweichender Altstand mit71 Dateien vor Wiederherstellung geprueft
+unter releases/recovery-before-72 gesichert, nicht auf anderen Branch gewechselt.
+.73 ist vollstaendiges Software-UPDATE aus eigenem Quell-Freeze; .72 und alle
+anderen alten Archive bleiben unveraendert. Lily-.71 bleibt dasselbe separate
+Druckpaket, keine neue Druckfreigabe/kein neuer Originalbibliothekslauf behauptet.
+30093-.72-Belege aktuell+1.8 PASS19384 ganze Koerperlinien/224 Felder/0 ausserhalb
+und24866x4 PASS8908 bleiben bytegenau erhalten. Orchid32607/93061 weiterhin
+BLOCKED; kein Ersatzteil, keine Toleranz- oder Geometrieaenderung. Physische
+.3mm-Duese erforderlich; keine physische Druck-/Passungs-/Montageabnahme.
+Alle uebrigen offenen Aufgaben bleiben offen; kein automatischer Merge.
+
+Beide Legacy-Engines nur Release-Stempel,23 Goldens vor/nach Stamp-Refreeze,
+28 tatsaechliche PDF-Titelseiten+Hashes auf .73 geprueft. Vollstaendige lokale Workflowwiederholung8/8 Schritte PASS, darunter2078
+Makrochecks/23 Goldens/481 Generatorchecks/82 Auditdateien und Megatest224
+Laeufe/237 Dateien/0 FAIL. Finale Paket-/Dokumentresultate siehe
+docs-notes/verification-26.73/ und
+`docs/RELEASE_R2-2026-11-26.73_REPORT.md`, nicht pauschal Erfolg annehmen.
+
 ## Nach .71 – ungültige native Stützoffsets / vollständiges .72-UPDATE
 
 Fix43b322b: echte30093-Stützmaske unter Shapely1.8 hat falsche negative
