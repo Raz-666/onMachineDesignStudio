@@ -1,3 +1,14 @@
+## 26.80: Freigabe erst nach vollstaendig erfolgreichem SD-Cleanup
+
+Nach nativ bestaetigtem Cancel bleibt die Kalibrierung waehrend G-Code-/PA-/
+Smooth-/Limit-Restore gesperrt. cleanup_pending und Wiederherstellung bleiben
+bei Ausnahme gesetzt; saved bleibt fuer Retry erhalten. Der Zustandswatcher
+wiederholt das nicht automatisch. Nach Ursachenbehebung Cancel erneut: erst
+vollstaendige bewegungslose Wiederherstellung gibt frei, nie nachtraeglicher
+Messerfolg. Details: `docs-notes/CALIBRATION-CLEANUP-26.80.md`; Belege separat.
+Keine Geometrie/Toleranz geaendert, keine physische Hardware-/Druckfreigabe.
+MASTER/A38/C39/Botanicals sowie 32607/93061 bleiben offen.
+
 ## 26.79: Heizer aus und Stopp-Sperre vor falliblem Cancel
 
 Alle sechs SD-Kalibrierungen schalten vor dem nativen Cancel aus und halten

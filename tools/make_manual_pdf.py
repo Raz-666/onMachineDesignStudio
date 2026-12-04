@@ -2160,6 +2160,13 @@ chapter('10','Calibration — the ladder to good prints',
     'hotend actual within 3C, and can_extrude=true. Nonfinite status fails closed. Z/fan and Temp '
     'cooling gates remain usable. Normal/legacy prints with inactive SD state are unchanged. '
     'Setup: docs-notes/CALIBRATION-HEAT-26.78.md. No hardware acceptance.'),
+  H2('SD cleanup must finish before releasing controls'),
+  P('Calibration stays active and cleanup_pending during motionless restore. If G-code state, PA/Smooth, '
+    'motion limits or CLEAR_PAUSE fail, Wiederherstellung remains latched. No Resume/M24, live heat/PA/Smooth, '
+    'Z or file-helper bypass, even with partially cleared active. The state watcher does not automatically retry '
+    'failed cleanup. Fix the cause, then retry Cancel: native cancel and the entire saved restore must succeed. '
+    'Recovery is cancelled, never retroactive measurement success. Do not reset latch variables or force '
+    'native aliases. Software return is no physical MCU ACK. docs-notes/CALIBRATION-CLEANUP-26.80.md.'),
   H2('Shared SD calibration stop failures'),
   P('Heaters off and stop latch BEFORE native cancel. If CANCEL_PRINT_BASE raises, Stopp angefordert '
     'remains latched; no shared resume/reheat/motion/success. Resume/M24 cannot clear the latch. '

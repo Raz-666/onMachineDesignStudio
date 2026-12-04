@@ -63,7 +63,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.79`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.80`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -3145,6 +3145,19 @@ Fix the cause before retrying Cancel; never force native aliases or clear latch
 variables by hand. Normal non-calibration print handling remains unchanged.
 Setup, recovery and limits: `docs-notes/CALIBRATION-STOP-26.79.md`.
 No hardware-stop-time or physical heater safety certification.
+
+### SD cleanup errors do not release calibration controls
+
+The calibration stays active and cleanup_pending during motionless restore.
+If G-code state, PA/Smooth, motion limits or CLEAR_PAUSE fail, the phase remains
+Wiederherstellung. Resume/M24, live heating and PA/Smooth, Z and file helpers
+cannot bypass this latch, even with a partially cleared active flag. The state
+watcher does not retry failed cleanup automatically. Fix the reported cause,
+then retry Cancel: native cancel and the entire saved restore must both succeed.
+This recovery ends as cancelled, never a retroactively successful measurement.
+Do not clear latch variables or force private native aliases. Software success
+is not a physical MCU ACK or hardware safety certificate. Details and limits:
+`docs-notes/CALIBRATION-CLEANUP-26.80.md`.
 
 ### 10.12 The per-material recipe
 

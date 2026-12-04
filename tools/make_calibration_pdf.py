@@ -123,6 +123,14 @@ def main(toc_seiten=None):
     kb.add_toc(toc_seiten or TOC_STD)
 
     # ---------------------------------------------------------------- Kapitel 1
+    kb.story += H1('Freigabe erst nach erfolgreicher Wiederherstellung')
+    kb.story += P('cleanup_pending und active bleiben bis nach vollstaendigem bewegungslosem Restore gesetzt. '
+                  'Bei G-Code-/PA-/Smooth-/Limit-Restore- oder CLEAR_PAUSE-Fehler bleibt Wiederherstellung verriegelt. '
+                  'Kein Weiter/M24, Live-Heizen/PA/Smooth, Z oder Dateihilfen; auch nicht bei partiell geloeschtem active. '
+                  'Der Zustandswatcher versucht gesperrten Cleanup nicht automatisch erneut. Ursache pruefen, dann Cancel '
+                  'erneut: nativer Cancel und der ganze gespeicherte Restore muessen gelingen. Retry ist Abgebrochen, '
+                  'nie nachtraeglicher Messerfolg. Keine Sperrvariablen/nativen Aliase erzwingen. Nur Softwarebestaetigung, '
+                  'keine physische MCU-Quittung. docs-notes/CALIBRATION-CLEANUP-26.80.md.')
     kb.story += H1('Kalibrier-Abbruch auch bei nativem Cancel-Fehler')
     kb.story += P('Heizer aus und Stopp-Sperre VOR CANCEL_PRINT_BASE. Bei Ausnahme bleibt Stopp angefordert '
                   'verriegelt: kein Weiter/M24, kein Wiederheizen, kein neuer Erfolg. Erst normale '

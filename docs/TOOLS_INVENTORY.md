@@ -3,7 +3,7 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-30.79 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-30.80 (R285). Auto-checked against reality by
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -450,3 +450,11 @@ all six generated SD tools, heaters off before fallible cancel, latched stop
 until normal software return, blocked resume/helpers and guarded M24 heat gates.
 Real pinned dispatch/VirtualSD/PauseResume, simulated devices and explicit
 negative mutations. `docs-notes/CALIBRATION-STOP-26.79.md`; no hardware certificate.
+
+## Transactional SD calibration cleanup
+
+`tools/test_release82_calibration_cleanup.py`: all-six cleanup fault injection
+and saved restore retry, release only after all motionless restore commands
+succeed, blocked resume/live controls/watchertick auto-retry. Exact historical
+.79 cleanup fixture proves the premature unlock. Pinned Klipper readers with
+simulated devices, no hardware acceptance. `docs-notes/CALIBRATION-CLEANUP-26.80.md`.

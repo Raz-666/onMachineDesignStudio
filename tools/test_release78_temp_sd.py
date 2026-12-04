@@ -50,6 +50,10 @@ class Rig(BaseRig):
         for _ in range(15):
             self.run()
             if not self.f['active']:return
+            # .80: error cleanup deliberately retains active + cleanup_pending.
+            # Stop driving the real worker at its terminal boundary; callers
+            # still assert error/results/latches rather than fabricating EOF.
+            if self.stats.state in ('error','cancelled') and self.sd.work_timer is None:return
             assert self.f['auto_wait']and not self.f['user_pause']
             self.heat()
         raise AssertionError('Temp SD exceeded bounded number of gates')
