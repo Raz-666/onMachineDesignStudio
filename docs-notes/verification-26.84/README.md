@@ -33,6 +33,14 @@ UND mit In-Memory-Altstempel gleich; danach absichtlicher Stamp-Refreeze und
 23/23 neu bestanden. Kein Geometrie-/Bauteiltoleranz-/Formelorakel geaendert.
 Alle 28 PDF-Builder erfolgreich, Release-Stempel und Hashes gelesen/geprueft.
 
-Abschliessende duale Matrix, kompletter lokaler Workflow, Quell-CI und
-reproduzierbares vollstaendiges ZIP folgen erst nach erfolgreichem Abschluss.
-Keine vorweggenommene Freigabe; MASTER/A38/C39/Botanicals, 32607/93061 offen.
+Final: 13/13 neue Hook-, 17/17 Rechner-, 13/13 Z-, 14/14 Motion-, 14/14
+Cleanup-, 13/13 Stopp- und 13/13 Temperaturtests unter Shapely 2.2.0
+und 1.8.5.post1: 97 Testmethoden je Umgebung. Alle acht lokalen
+Workflow-Schritte exit 0: Makros 2078/2078, Goldens 23/23, R197 481/481,
+82 Auditdateien ohne Fehler und 224 Megatestlaeufe/237 Dateien/0 Fehler.
+GitHub-Quell-CI 47431337987 auf a2f657f completed/success, PR-64-Mergebaum
+identisch zum Quellbaum. Komplettes ZIP mit 3485 Dateien aus exakt
+diesem Quellcommit: exakte Git-Blobs/Modi/CRC/Sidecar, zwei Bauten bytegleich.
+Historische Archive .69 bis .83 unveraendert. Paket-/Belegcommit folgt separat;
+Quell-CI-Erfolg bezeichnet nicht den spaeteren selbstreferentiellen Paketstand.
+MASTER/A38/C39/Botanicals und 32607/93061 bleiben offen, keine Hardwarefreigabe.
