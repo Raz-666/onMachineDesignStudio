@@ -17282,10 +17282,11 @@ tests.append(('R135 Z-Hop dedupe: Velocity carries exactly ONE toggle + ONE '
               and '[menu __main __preprint __pzh]' not in _lcd135
               and _lcd135.count('TOGGLE_OVERRIDE NAME=zh_on') <= 1, ''))
 tests.append(('R135 temp tower: the dead duplicate __go is now __gen - '
-              'Start tower AND Print tower both reachable',
+              'sliced-file Start AND confirmed standalone SD creation both reachable',
               _lcd135.count('[menu __main __maint __tt __go]') == 1
               and '[menu __main __maint __tt __gen]' in _lcd135
-              and 'TEMP_TOWER_GEN' in _lcd135
+              and 'TEMP_PRINT_CREATE CONFIRM=1' in _lcd135
+              and '[menu __main __maint __tt __sdstart]' in _lcd135
               and 'TEMP_TOWER_START' in _lcd135, ''))
 
 

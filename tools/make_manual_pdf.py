@@ -2194,7 +2194,7 @@ chapter('10','Calibration — the ladder to good prints',
     "Recalibrate after mechanical changes; the status line shows the active shapers."),
   H2('10.6 Temperature tower (Maintenance > Temp Tower)'),
   P("Per material, FIRST. Band control on a sliced tower (Start/End/Step/Band, Plan = calculate, works with "
-    "marked AND legacy files), separately from the .76 standalone SD tower: SD erstellen twice then SD Start twice, "
+    "marked AND legacy files), separately from the standalone SD tower: SD erstellen twice then SD Start twice, "
     "frozen global FIFO, no autostart. Contacting 2mm brim, L1 half speed/fan off, fresh mesh. "
     "Each block waits for heating AND cooling within 2C at Z+2 with balanced retract. "
     "Pause/resume/cancel/Z/fan under Kalib SD Steuerung; Best uses completed TEMP_SD_RESULT BLOCK=n, "

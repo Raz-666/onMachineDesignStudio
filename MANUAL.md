@@ -3023,7 +3023,7 @@ retraction. Two ways:
 - **Band control on a sliced tower:** Start/End/Step/Band adjustable, "Plan
   (calc)" shows the band plan, "Start tower" changes the hotend temp every
   BAND layers (works with marked AND legacy files), "Stop tower" ends it.
-- **Standalone SD tower (.76):** SD erstellen (2x), then separately SD Start
+- **Standalone SD tower:** SD erstellen (2x), then separately SD Start
   (2x), no autostart. `TEMP_PRINT_CREATE` freezes the whole request in the shared
   FIFO, never heats or moves during generation. Each block waits for heating
   AND cooling within 2C at Z+2; the SD reader is paused, not blocked by M109.

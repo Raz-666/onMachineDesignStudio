@@ -33,3 +33,11 @@ Temp-Erstellen explizit verlangt; genau zwei neue Start-/Statuspfade, keiner ent
 Vollworkflow, genaue CI-Revision und komplettes ZIP werden nach Abschluss
 separat angehaengt. Keine vorweggenommene Paket-/CI-/Gesamtfreigabe.
 32607/93061 BLOCKED, MASTER/A38/C39/Botanicals global weiter offen.
+
+Erster Vollworkflow: Schritte 1..5 erfolgreich, Schritt 6 mit 2076/2078
+Makrochecks: R135 erwartete noch den Legacy-Printaufruf statt des neuen
+bestaetigten Temp-SD-Producers; gezielt auf den neuen Aufruf plus eigenen
+SD-Startpfad migriert. R185 entdeckte die unerlaubte Versions-Era-Klammer
+(.76) im aktuellen MANUAL; Klammer entfernt und MANUAL-PDF erneut gebaut.
+R185 bleibt unveraendert streng. Unveroeffentlichtes ac0f1ad-ZIP bleibt
+in releases/temp76/rejected-ac0f1ad erhalten, nicht ausgeliefert.
