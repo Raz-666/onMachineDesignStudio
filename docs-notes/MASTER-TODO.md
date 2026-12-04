@@ -1,3 +1,15 @@
+## 26.83: gefuehrter bewegungsloser Riemenrechner (C39-08-Teilpfad)
+
+LCD: freie Laenge mm, bekannte Masse g/m inklusive Breite, optionales
+Hersteller-Soll N und drei extern gemessene Grundtoene Hz. Separates Rechnen
+zeigt Median, relative Spannweite, T~ sowie nur mit Soll fSoll~/Delta. Reines
+Saitenmodell, keine Sensorwerte erfunden, keine automatische Riemenkorrektur,
+keine Toleranzabnahme. Nur RAM, frische Messreihe nach Geometrie/Ergebnis-
+Editierung; alte Luftrechteck-/Skalierungsdiagnose unveraendert getrennt.
+Kein Universal-Soll und keine allgemeine 3-5mm-Daumenregel mehr im Kalibrier-
+PDF. Herstellerverfahren und reale Messabnahme weiterhin offen. Details:
+`BELT-TENSION-26.83.md`. Uebrige MASTER/A38/C39/Botanicals/32607/93061 offen.
+
 ## 26.82: alte LCD-Z-Tasten beachten die gemeinsame SD-Sperre
 
 Vier BABYSTEP-Aliase delegieren bei active oder beiden Fehlersperren an

@@ -1,6 +1,11 @@
 # R2-D2 Macro System — The User Manual
 
-> **Aktueller Software- und Druckpaketstand:**
+> **Aktuell .83:** bewegungsloser LCD-Riemenrechner aus bekannten Laengen-/
+> Massedaten und drei extern gemessenen Grundtoenen. Nur Saitenmodell-Naeherung,
+> keine automatische Spannungskorrektur oder Hardwareabnahme. Anleitung:
+> `docs-notes/BELT-TENSION-26.83.md`. Bisherige Druckpakete unveraendert.
+
+> **Historischer Software-/Druckpaketnachtrag .71-.73:**
 > .73 korrigiert die Quell-Review-Paketpruefung: neue Belege zaehlen schon vor
 > dem Git-Freeze; die unveraenderte 128-MiB-Grenze umfasst auch das Manifest.
 > Vier grosse .72-JSON-Belege sind verlustfrei komprimiert, nicht entfernt.
@@ -63,7 +68,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.82`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.83`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -5164,7 +5169,20 @@ existing CSV print/plot diagrams and the 5-shaper result table remain intact.
 Measuring needs resonance_tester, applying needs input_shaper. Without a sensor
 use the documented ringing test; the app does not invent sensor data. Riemen /
 Diagnose now explains that the old air rectangle measures NO tension and stored
-ratios are not applied to motion. A real guided tension workflow remains open.
+ratios are not applied to motion. Since .83, Maintenance > Riemen / Diagnose >
+Spannung aus Hz provides a separate motionless estimate: free span in mm, known
+mass per metre in g/m including belt width, optional manufacturer target in N,
+and three externally measured fundamental frequencies in Hz. LCD shows median,
+relative range, T~ and (only with a target) fSoll~/delta. T=mu*(2L*f)^2 in SI;
+it is an ideal-string approximation, not an integrated sensor or acceptance.
+Measure/adjust only on a stopped, cooled machine per manufacturer instructions.
+No universal tension, mass, deflection or pass tolerance is supplied. Values
+are RAM-only; editing invalidates the result, and geometry/F1 or an edit after
+a result starts a fresh sample series. Set geometry/target before F1/F2/F3, then
+calculate separately. Empty/NaN/Inf/unknown input cannot invent a result.
+The old air rectangle and scale diagnostics remain unchanged and separate.
+Details: `docs-notes/BELT-TENSION-26.83.md`. Real manufacturer/meter validation
+and the full C39-08 hardware workflow remain open.
 
 
 ## 26.40 source catalogues: Bricks and RC

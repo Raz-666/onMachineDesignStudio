@@ -59,3 +59,19 @@ Damit haben C39-09..12 neben FLOW einen zweiten eng begrenzten implementierten
 Pfad. **ALLE Kalibriermuster zusammen bleiben offen**, insbesondere PA,
 Temperatur, Retract und andere direkte Muster. Keine Hardware-/Haftungsabnahme.
 B39-ALL und übrige MASTER-Aufträge bleiben ebenfalls offen; 0 ganze Originalsets.
+
+
+## Eingrenzter Implementierungsnachtrag 26.83 zu C39-08
+
+Maintenance > Riemen / Diagnose > Spannung aus Hz hat einen separaten,
+bewegungslosen LCD-Rechenweg: freie Laenge mm, bekannte lineare Masse g/m fuer
+diese Breite, optionales Hersteller-Soll N und drei extern gemessene Grundtoene
+Hz. Median und relative Spannweite statt erfundener Spannung aus Luftbewegung.
+Nur ideale Saitenmodell-Naeherung, keine eingebauten Sensoren, keine pauschalen
+Sollwerte/Toleranzen und keine automatische Verstellung. Alle Zahlen nur RAM;
+frische Messreihen/Snapshotinvalidierung, explizites Rechnen, LCD-Ausgabe ohne
+Webzwang. Bisheriges CALIBRATE_BELT unveraendert getrennt. C39-08 damit V/O/F
+fuer diesen Rechner, nicht global abgeschlossen: echte Hersteller-/Riemendaten,
+Frequenz-/Kraftmessvergleich und reale Bedienabnahme bleiben offen. Details:
+`BELT-TENSION-26.83.md`, Belege `verification-26.83/`. Kein anderer C39-/MASTER-/
+A38-/Botanicals-Auftrag geschlossen, keine physische Druck-/Montagefreigabe.

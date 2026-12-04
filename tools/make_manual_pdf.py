@@ -2205,6 +2205,16 @@ chapter('10','Calibration — the ladder to good prints',
   P('Bridge towers are rotated 45 degrees into span direction, so edge strands anchor. Each tower '
     'has at least 2mm brim, layer 1 15mm/s vs normal 40mm/s or faster. This does not yet certify all '
     'other calibration first layers. Belt air motion is diagnostic only, not tension calibration.'),
+  H2('Belt frequency estimate - motionless LCD calculator (.83)'),
+  P('Maintenance > Riemen / Diagnose > Spannung aus Hz: enter known free span in mm, belt mass in g/m '
+    'including actual width, optional manufacturer target in N and three externally measured fundamental '
+    'frequencies in Hz. Calculate separately. LCD shows median, relative range and T~ from mu*(2L*f)^2 in SI; '
+    'with a known target also fSoll~/delta. Ideal-string approximation, not a sensor, pass grade or automatic '
+    'correction. No universal mass, tension or deflection value. Only measure/adjust on a stopped cooled '
+    'machine per manufacturer procedure. Values are RAM-only; geometry/F1 or any edit after a result '
+    'starts fresh samples, so set geometry/target before F1/F2/F3. Unknown/invalid data cannot yield a result. '
+    'Old air rectangle/scale diagnostics unchanged. Real meter/manufacturer validation remains open. '
+    'docs-notes/BELT-TENSION-26.83.md.'),
   H2('10.1 PID tuning (Maintenance > PID Tuning)'),
   P("First — everything temperature-dependent needs stable heaters. Hotend at print temp WITH the part fan "
     "percent it will actually run (own submenu), then bed. TUNE_PID HEATER=extruder TARGET=215 FAN=100 / TUNE_PID HEATER=heater_bed TARGET=60."),

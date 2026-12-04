@@ -3,7 +3,7 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-30.82 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-30.83 (R285). Auto-checked against reality by
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -476,3 +476,14 @@ readers, bounded accepted Z on next dispatched extrusion, heat/phase/step/offset
 and fault-retry checks, historical negative witnesses and exact normal-body
 compatibility. Recording/status doubles for devices, no physical approval.
 `docs-notes/CALIBRATION-Z-26.82.md`; not a global native-console lock.
+
+
+## Motionless LCD belt tension estimate
+
+`tools/test_release85_belt_tension.py`: known span/mass plus three externally
+measured fundamental frequencies, independent Decimal SI oracle, permutations,
+square scaling, wrong-unit/mean counter-mutations, atomic invalid-input rejection,
+fresh sample/result lifecycle, LCD-only entry and empty/20-column rendering.
+Native pinned dispatch, device/status doubles; no sensor or force measurement.
+RAM-only calculator cannot alter six SD calibration snapshots/preferences.
+`docs-notes/BELT-TENSION-26.83.md`. Real manufacturer/meter acceptance remains open.

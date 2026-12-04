@@ -51,7 +51,7 @@ os.makedirs(TMP, exist_ok=True)
 #    bestimmt. Damit sind Leiter und Materialweg (Kapitel 5) EINE Ordnung.
 LEITER = [
     ('1', 'Rahmen & Riemen', 'Maintenance > Tests / mechanisch',
-     'Sitz aller Achsen, Riemenspannung, Spiel', '0,5 mm'),
+     'Sitz aller Achsen, Riemenspannung, Spiel', 'Hersteller'),
     ('2', 'Z-Gantry synchron', 'Maintenance > Z Gantry Sync',
      'waagerechte X-Achse (Portal kippt nicht)', '0,2 mm'),
     ('3', 'Input Shaper', 'Maintenance > Resonanz / Shaper',
@@ -252,7 +252,12 @@ def main(toc_seiten=None):
     kb.story += P('Bridge ist separat geometrisch korrigiert: 45-Grad-Tuerme, jede Bahn beidseitig '
                   'verankert, >=2mm Brim je Turm, erste Schicht 15mm/s. Resonanzmenue/CSV-Diagramme '
                   'sind wieder sichtbar. Das alte Riemen-Luftrechteck misst keine Spannung und '
-                  'korrigiert keine Mechanik automatisch; ein echter gefuehrter Spannungsweg fehlt.')
+                  'korrigiert keine Mechanik automatisch. Seit .83 separat: Spannung aus Hz, ein bewegungsloser '
+                  'LCD-Rechner mit freier Laenge mm, bekannter Masse g/m fuer diese Breite, optionalem Hersteller-Soll N '
+                  'und drei extern gemessenen Grundtoenen Hz. Median/Spannweite und T~ nur als Saitenmodell-Naeherung; '
+                  'keine Sensoranbindung, kein Universal-Soll oder Automatik-OK. Nur RAM, frische Reihe nach '
+                  'Geometrie/Ergebnis-Editierung, separat rechnen. Nur gestoppt/abgekuehlt nach Hersteller messen. '
+                  'Echte Messabnahme bleibt offen. docs-notes/BELT-TENSION-26.83.md.')
     kb.story += H1('Warum eine Reihenfolge — das Fehlerbudget', '1')
     kb.story += P(
         'Eine Kalibrierung ist keine Sammlung von Einzelmaßnahmen, sondern eine '
@@ -314,8 +319,8 @@ def main(toc_seiten=None):
         ('1', 'Rahmen & Riemen', 'Maintenance > Tests',
          'Vor jeder Messung muss die Mechanik stimmig sein: Riemenspannung, '
          'Lager, Spiel in den Achsen, Sitz der Riemenscheiben.',
-         ['Riemen: Daumenprobe — er soll sich etwa 3–5 mm eindrücken lassen, '
-          'nicht durchhängen.',
+         ['Riemen nach Herstellerverfahren pruefen, keine universelle Daumen-Deflektion. '
+          'Spannung aus Hz benoetigt freie Laenge, lineare Masse und gemessenen Grundton; nur Naeherung.',
           'Achsen von Hand bewegen: kein Knacken, kein Kippen der X-Achse '
           'gegen die Y-Fahrt.',
           'Düsen-/Bett-Abstand an allen vier Ecken grob mit dem Auge prüfen — '
