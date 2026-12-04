@@ -2194,9 +2194,12 @@ chapter('10','Calibration — the ladder to good prints',
     "Recalibrate after mechanical changes; the status line shows the active shapers."),
   H2('10.6 Temperature tower (Maintenance > Temp Tower)'),
   P("Per material, FIRST. Band control on a sliced tower (Start/End/Step/Band, Plan = calculate, works with "
-    "marked AND legacy files) or the GENERATED standalone tower (blocks x BLOCK_HEIGHT, one temperature per "
-    "block via SET_HEATER_TEMPERATURE, fan percent, mesh + prime included). Best block = that temperature "
-    "becomes the hotend override (L1+L2, ON)."),
+    "marked AND legacy files), separately from the .76 standalone SD tower: SD erstellen twice then SD Start twice, "
+    "frozen global FIFO, no autostart. Contacting 2mm brim, L1 half speed/fan off, fresh mesh. "
+    "Each block waits for heating AND cooling within 2C at Z+2 with balanced retract. "
+    "Pause/resume/cancel/Z/fan under Kalib SD Steuerung; Best uses completed TEMP_SD_RESULT BLOCK=n, "
+    "not edited start/step fields. Legacy XY/E/decimal feeds preserved; actual block height int(BLOCK/LAYER)*LAYER. "
+    "Frozen temperature live controls; S0 aborts. Retract completion now checks real nested PrintStats info.current_layer. Setup: docs-notes/TEMP-SD-26.76.md. No physical approval."),
   H2('10.7 Pressure advance (Maintenance > PA Cal.)'),
   P("PA SD: choose LINES or ANGLE, then SD erstellen (2x) and separately SD Start (2x). "
     "The global FIFO freezes all measurement and hardware values without heating or moving. "

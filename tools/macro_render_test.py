@@ -17143,6 +17143,7 @@ _ADDED135 += ['__main __maint __pa __sm __sdstart', '__main __maint __pa __sm __
 # .74: PA SD start and visible queue/file status; existing PA paths retained.
 _ADDED135 += ['__main __maint __pa __sdstart','__main __maint __pa __sdstatus']
 _ADDED135 += ['__main __maint __rt __sdstart','__main __maint __rt __sdstatus']
+_ADDED135 += ['__main __maint __tt __sdstart','__main __maint __tt __sdstatus']
 _ADDED135 = sorted(set(_ADDED135))
 tests.append(('R135 menu inventory: NOTHING lost - every vanished path is a '
               'documented merge/rename, every new one planned (golden = '
@@ -17693,15 +17694,16 @@ tests.append(('R160 CABLE_TIE_GENERATE CONFIRM=1 armed: second press = '
 import re as _re160
 _rows160 = _re160.findall(r'gcode:\n    (?:[^\n]*menu\.exit[^\n]*\n    )?'
                    r'([A-Z_]+(?: INDEX=\d+| PRESET=\w+)? CONFIRM=1)', _lcd160)
-tests.append(('R160 LCD: 63 rows confirm (.75 adds explicit Retract SD creation) by DOUBLE PRESS (macro + CONFIRM=1), '
+tests.append(('R160 LCD: 64 rows confirm (.76 adds explicit Temp SD creation) by DOUBLE PRESS (macro + CONFIRM=1), '
     'console stays single-shot (R224: +Mirror +Rope/Basket/Chess presets; '
     'R240: +the 6 profile actions +queue stop; R259: +Toolchain; R267: '
     '+the 10 stencil image slots; R270: +the mold build; R273: +the '
     'blank mold build; R287/26.29: +Range Create)',
-    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG'))]) == 63
+    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG'))]) == 64
     and 'FLOW_PRINT_CREATE CONFIRM=1' in _lcd160 and 'FLOW_SD_START CONFIRM=1' in _lcd160
     and 'FLOW_PLAN_CREATE CONFIRM=1' in _lcd160
     and 'RETRACT_PRINT_CREATE CONFIRM=1' in _lcd160
+    and 'TEMP_PRINT_CREATE CONFIRM=1' in _lcd160
     and 'GEN_BOTANICALS CONFIRM=1' in _lcd160 and 'GEN_BLOCKS CONFIRM=1' in _lcd160
     and 'SET_LAYER_RANGE CONFIRM=1' in _lcd160
     and 'MOLD_CREATE CONFIRM=1' in _lcd160

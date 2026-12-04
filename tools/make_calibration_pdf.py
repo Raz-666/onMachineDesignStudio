@@ -123,6 +123,14 @@ def main(toc_seiten=None):
     kb.add_toc(toc_seiten or TOC_STD)
 
     # ---------------------------------------------------------------- Kapitel 1
+    kb.story += H1('26.76: Temperatur-Tower als SD-Druck')
+    kb.story += P('Temp Tower: SD erstellen und separat SD Start, jeweils zweimal bestaetigen. '
+                  'Globale FIFO, eingefrorene Temperatur-/Bewegungswerte, kein Autostart. '
+                  'Je Block Heizen UND Kuehlen innerhalb 2 Grad abwarten, abbrechbarer SD-Gate bei Z+2. '
+                  '2mm Kontaktbrim, L1 halber Messfeed und Fan aus, Legacy-XY/E/Dezimalfeeds. '
+                  'Pause/Weiter/Abbruch/Z/Fan unter Kalib SD Steuerung. Best nutzt den abgeschlossenen '
+                  'Snapshot mit TEMP_SD_RESULT BLOCK=n. S0 bricht ab, keine falschen Testtemperaturen. '
+                  'Retract-Abschluss prueft nun korrekt PrintStats info.current_layer. Einrichtung: docs-notes/TEMP-SD-26.76.md. Keine Hardwareabnahme.')
     kb.story += H1('26.75: Retract Tower als SD-Druck')
     kb.story += P('Retract Tower: SD erstellen und separat SD Start, jeweils zweimal bestaetigen. '
                   'Gemeinsame FIFO, eingefrorene Parameter, kein Autostart. Zwei Masten mit je 2mm Kontaktbrim, '
@@ -405,9 +413,9 @@ def main(toc_seiten=None):
         ('9', 'Temperatur', 'Maintenance > Temp Tower',
          'Fünf Temperaturblöcke übereinander. Man beurteilt Oberfläche, '
          'Schichtbindung, Brücken und Fäden.',
-         ['`TEMP_TOWER_GEN` — Defaults: START 220 °C, STEP −5 °C, 5 Blöcke, '
+         ['`TEMP_PRINT_CREATE`, danach getrennt `FLOW_SD_START CONFIRM=1` zweimal. Defaults: START 220 °C, STEP −5 °C, 5 Blöcke, '
           'Blockhöhe 10 mm, Lüfter 100 %.',
-          '`TEMP_TOWER_RESULT BLOCK=<n>` setzt die passende Temperatur als '
+          '`TEMP_SD_RESULT BLOCK=<n>` aus dem abgeschlossenen Snapshot setzt die passende Temperatur als '
           'Overwrite.',
           'Beurteilung: den kühlsten Block nehmen, der noch keine glänzenden '
           'Kanten (Unterextrusion) zeigt.'],

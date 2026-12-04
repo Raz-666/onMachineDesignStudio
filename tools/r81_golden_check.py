@@ -651,24 +651,25 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Re-frozen from the CURRENT module (26.11); r81 now 23/23 byte-identical
 # (md5 AND summaries). A stamp bump must ALWAYS be followed by a re-freeze
 # here - the goldens are version-stamp-sensitive by design.
+# 26.76: stamp-only re-freeze after reproducing all 23 old-version outputs.
 # 26.75: stamp-only re-freeze after 23/23 unchanged old-version outputs.
 # 26.48: stamp-only re-freeze; unchanged 23-case output proved before bump.
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': '2de3eb97fac45045c77a60590ec71795',
- 'mr02': '03b4660d11d930a892e90e0efe89068c',
- 'mr03': '91163faf06b22bbb6754e5c79b643707',
- 'mr04': '6949734fc67d07f922071dad50a1840c',
- 'mr05': 'eeef4828c43edfb9e2f7c4cc4a1de27d',
- 'mr06': 'ff2bf8f7fef9fab7ffee4d752695c3e5',
- 'mr07': '3537f16afa181755ee196d72108a9c88',
- 'mr08': '99e45c3337adf3b595e10ad70ba5c72f',
- 'mr09': '7f9c08888667a7c3debfa5540a688616',
- 'mr10': 'db2770416c2b770c6595ae3834558dcf',
- 'mr11': '093152b6128a1f44ba5d728717624e33',
- 'mr12': '5cce20de2745004c9910d3ca49297a7a',
- 'mr13': '9743afcdef20189434fd4f78e3355ff5',
+REF_MD5 = {'mr01': '1e3e4f2d79813e229e4c9bef054166bf',
+ 'mr02': '430b0e1d91cdbade3f8aacefea9fe55e',
+ 'mr03': '7096ba0852dfcfcb619d5c1ebd4d0bb5',
+ 'mr04': 'b0310c2d46f79fd732295d181a6e7701',
+ 'mr05': 'c84c9379c4ac2c2ba007baaefb3bb11f',
+ 'mr06': '07c75d7ee982c550ae8da9cf36b52153',
+ 'mr07': '0c3e840933a0c4ee13bd91c431589c7b',
+ 'mr08': 'fff41faa021f1fde955ee273838b23e5',
+ 'mr09': '308e427c3befcfa2f17ce2b0e6f1cb03',
+ 'mr10': '7a0b3025bfb89af0e75c112f08ed5c77',
+ 'mr11': 'c3d356de78c95f1ebaf9ad321ca14b29',
+ 'mr12': '4bbb5e84d6ecdc2bc0a2dcbd527a9228',
+ 'mr13': 'ced0b5dfa6dc9acdaff9786da592aba0',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

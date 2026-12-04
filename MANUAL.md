@@ -63,7 +63,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.75`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.76`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -3023,12 +3023,19 @@ retraction. Two ways:
 - **Band control on a sliced tower:** Start/End/Step/Band adjustable, "Plan
   (calc)" shows the band plan, "Start tower" changes the hotend temp every
   BAND layers (works with marked AND legacy files), "Stop tower" ends it.
-- **Generated standalone tower ("Print tower"):** no sliced file needed —
-  blocks × BLOCK_HEIGHT, one temperature per block. The TOWER steers the
-  hotend directly while it runs (SET_HEATER_TEMPERATURE — no interceptor
-  interferes, your overrides stay untouched); AFTER the tower, "Best"
-  optionally adopts the winning block as the hotend override (L1+L2, ON).
-  Fan %, mesh + prime included.
+- **Standalone SD tower (.76):** SD erstellen (2x), then separately SD Start
+  (2x), no autostart. `TEMP_PRINT_CREATE` freezes the whole request in the shared
+  FIFO, never heats or moves during generation. Each block waits for heating
+  AND cooling within 2C at Z+2; the SD reader is paused, not blocked by M109.
+  Cancel, user pause, Z/fan remain available in Kalib SD Steuerung. Legacy
+  hollow-square XY/E/decimal feeds, int(BLOCK/LAYER) layers per block, no extra
+  base layer. Contacting 2mm brim, L1 half speed/fan off, no prime debt.
+  Temperature/motion/PA/smooth/flow and min_extrude_temp are frozen. Best uses
+  `TEMP_SD_RESULT BLOCK=n` from the completed snapshot; later edited start/step
+  fields do not change the result. Temperature live fields and M104/M109/M140/
+  M190 cannot replace test values; S0 aborts the calibration. Legacy console
+  TEMP_TOWER_GEN/RESULT and sliced-file band control remain separate.
+  Setup/limits: `docs-notes/TEMP-SD-26.76.md`. No physical print approval.
 
 ### 10.7 Pressure advance (Maintenance > PA Cal.)
 

@@ -39,7 +39,8 @@ ENV=jinja2.Environment(variable_start_string='{',variable_end_string='}')
 
 def load(name):
     path=ROOT/'analyse/klipper-referenz'/(name+'.py')
-    hashes={'virtual_sdcard':'df21babd834915f06063d3bb6d27ee8d0cfe8dfc15b861409c151ebe7a7626d1',
+    hashes={'print_stats':'dee95b70bf02b671368a3b2a6b068582b45dcdab9c071f931e34e7854d1a33e1',
+            'virtual_sdcard':'df21babd834915f06063d3bb6d27ee8d0cfe8dfc15b861409c151ebe7a7626d1',
             'pause_resume':'366d623aadbf50575e8a4659683cf4fcecce833f414a75c54ad279facc8e1998',
             'gcode':overrides.REF_HASH}
     assert hashlib.sha256(path.read_bytes()).hexdigest()==hashes[name], 'reference hash mismatch'
@@ -66,6 +67,13 @@ class Stats:
     def note_cancel(self):self.state='cancelled'
     def note_complete(self):self.state='complete'
     def note_error(self,message):self.state='error';self.message=message
+    def get_status(self,eventtime):
+        # Match the pinned real PrintStats.get_status API, not our test-only
+        # counter attributes. Layer information is nested, NEVER top-level.
+        return dict(filename=self.filename,total_duration=self.total_duration,
+                    print_duration=0.,filament_used=0.,state=self.state,
+                    message=getattr(self,'message',''),
+                    info=dict(total_layer=self.total_layer,current_layer=self.current_layer))
 
 
 class Mutex:
@@ -167,7 +175,9 @@ class Rig:
     def f(self):return self.p['gcode_macro _FLOW_SD']
     def register(self,name,fn,extended=False):
         self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
-    def sync(self):self.p['virtual_sdcard']=obj(self.sd.get_status(0))
+    def sync(self):
+        self.p['virtual_sdcard']=obj(self.sd.get_status(0))
+        self.p['print_stats']=obj(self.stats.get_status(0))
     def render(self,name,gcmd=None,kind='gcode_macro'):
         self.sync();body=self.cfg.get(kind+' '+name,'gcode')
         cleaned='\n'.join(x.split('#',1)[0].split(';',1)[0] for x in body.splitlines())
@@ -222,8 +232,11 @@ class Rig:
             self.sd.work_handler(0)
         self.thread=threading.Thread(target=run);self.thread.start()
     def join(self):
-        self.thread.join(5)
-        if self.thread.is_alive():raise AssertionError('SD worker did not stop')
+        # Bounded test scheduling budget, NOT a hardware stop-time promise.
+        # Faithful status snapshots + concurrent PDF/CI load can exceed 5s;
+        # never abandon a live reader and let it race the next fixture.
+        self.thread.join(30)
+        if self.thread.is_alive():raise AssertionError('SD worker did not stop within 30 seconds')
     def run(self):self.work();self.join()
     def heat(self):
         self.p['heater_bed']['temperature']=self.f['bed'];self.p['extruder']['temperature']=self.f['hot'];self.p['extruder']['can_extrude']=True

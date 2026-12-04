@@ -1,14 +1,14 @@
 {
  "generator": "menu_json_export.py (.136j R211)",
  "source": "lcd_menues.cfg",
- "sections": 2625,
+ "sections": 2627,
  "counts": {
   "list": 354,
-  "command": 1616,
+  "command": 1618,
   "vsdlist": 1,
   "input": 654
  },
- "sha256": "ffcbfdf42dca6de0",
+ "sha256": "b75d3428bba0678d",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -26028,9 +26028,28 @@
        {
         "id": "__main __maint __tt __gen",
         "type": "command",
-        "name": "Print tower",
+        "name": "SD erstellen (2x)",
         "gcode": [
-         "TEMP_TOWER_GEN"
+         "TEMP_PRINT_CREATE CONFIRM=1"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __tt __sdstart",
+        "type": "command",
+        "name": "SD Start (2x)",
+        "enable": "{printer['gcode_macro _FLOW_SD'].ready and printer['gcode_macro _FLOW_SD'].file.startswith('Temp/') and not printer['gcode_macro _FLOW_SD'].active}",
+        "gcode": [
+         "FLOW_SD_START CONFIRM=1"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __tt __sdstatus",
+        "type": "command",
+        "name": "{printer['gcode_macro _FLOW_PLAN_UI'].status[:20]}",
+        "gcode": [
+         "RESPOND MSG=\"Temp SD: je Block Heizen UND Kuehlen abwarten, kein Autostart. Pause/Z/Fan/Abbruch unter Kalib SD. Datei: {printer['gcode_macro _FLOW_SD'].file}\""
         ],
         "children": []
        },
@@ -26044,7 +26063,7 @@
         "input_step": "1",
         "gcode": [
          "SAVE_VARIABLE VARIABLE=ttg_best VALUE={menu.input|round|int}",
-         "TEMP_TOWER_RESULT BLOCK={menu.input|round|int}"
+         "TEMP_SD_RESULT BLOCK={menu.input|round|int}"
         ],
         "children": []
        }
@@ -28063,8 +28082,8 @@
      {
       "id": "__main __flowprint __smoothvalue",
       "type": "command",
-      "name": "Linie {printer['gcode_macro _FLOW_SD'].test_line|default(0)} {'A' if printer['gcode_macro _FLOW_SD'].tool == 'PA' else ('R' if printer['gcode_macro _FLOW_SD'].tool == 'Retract' else 'T')}{printer['gcode_macro _FLOW_SD'].test_value|default(0)|round(3)}",
-      "enable": "{printer['gcode_macro _FLOW_SD'].tool in ('Smooth','PA','Retract')}",
+      "name": "Linie {printer['gcode_macro _FLOW_SD'].test_line|default(0)} {'A' if printer['gcode_macro _FLOW_SD'].tool == 'PA' else ('R' if printer['gcode_macro _FLOW_SD'].tool == 'Retract' else ('C' if printer['gcode_macro _FLOW_SD'].tool == 'Temp' else 'T'))}{printer['gcode_macro _FLOW_SD'].test_value|default(0)|round(3)}",
+      "enable": "{printer['gcode_macro _FLOW_SD'].tool in ('Smooth','PA','Retract','Temp')}",
       "gcode": [
        "RESPOND MSG=\"{printer['gcode_macro _FLOW_SD'].tool} Linie {printer['gcode_macro _FLOW_SD'].test_line}, Messwert {printer['gcode_macro _FLOW_SD'].test_value}. Messgeschwindigkeit und PA/Smooth waehrend des Tests nicht veraendern.\""
       ],

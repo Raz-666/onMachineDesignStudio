@@ -1,3 +1,13 @@
+## 26.76: Temperatur-Tower als echter SD-Druck
+
+Der eigenstaendige Temp-Tower nutzt jetzt die gemeinsame globale FIFO und
+getrennte Doppelklicks fuer SD-Erstellung und Druckstart. Eingefrorene
+Temperaturstufen, abbrechbare Heiz- UND Kuehlgates, 2mm Kontaktbrim, langsame
+erste Schicht, Pause/Weiter/Abbruch/Z/Fan und Resultat aus abgeschlossenem
+Snapshot. Legacy-XY/E/Dezimalfeeds und Blockhoehen bleiben erhalten.
+Details: `docs-notes/TEMP-SD-26.76.md`. Keine physische Druckabnahme;
+32607/93061 und MASTER/A38/C39/Botanicals bleiben global offen.
+
 ## 26.75: Retract Tower als echter SD-Druck
 
 Der Retract-LCD-Pfad erzeugt jetzt eingefrorene, versionierte SD-Dateien ueber
