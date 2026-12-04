@@ -8,7 +8,11 @@ name: tests
 # Original Bricks G-code additionally uses Shapely/GEOS for 2D offsets/holes.
 # On Debian/Pi use python3-shapely via apt; no runtime pip or auto installer.
 
-on: [push, pull_request]
+# Release validation can be explicitly started for the current branch/ref.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 
 # Frequent safety commits must not run obsolete megatests in parallel.
 concurrency:
