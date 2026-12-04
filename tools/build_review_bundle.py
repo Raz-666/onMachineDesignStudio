@@ -22,7 +22,9 @@ NOTICE = ('R2 REVIEW BUILD ONLY - NOT AN UPDATE PACKAGE\n'
           'See source/analyse/REVIEW-BUILD-V2.md.\n').encode()
 MANIFEST = 'MANIFEST.json'
 NOTICE_NAME = 'REVIEW_ONLY_DO_NOT_INSTALL.txt'
-NEW_PREFIXES = ('analyse/', 'backups/', 'tools/')
+# Include pending evidence/docs before git add, not only after the freeze.
+NEW_PREFIXES = ('analyse/', 'backups/', 'tools/', 'docs/', 'docs-notes/',
+                'testfixtures/', '.github/')
 MAX_FILES = 10000
 MAX_BYTES = 128 * 1024 * 1024
 
@@ -34,22 +36,20 @@ def git_output(root, *args):
     return subprocess.check_output(['git', '-C', str(root), *args])
 
 
+def review_source_path(path):
+    # Existing source scope is retained: no evidence/fixture/backup exclusions.
+    if path.startswith(('releases/', '.git/')): return False
+    p = PurePosixPath(path)
+    return not (p.parent.as_posix() == '.' and p.suffix.lower() == '.zip')
+
+
 def source_paths(root):
     tracked = set(git_output(root, 'ls-files', '-z').decode('utf8').split('\0')) - {''}
     other = set(git_output(root, 'ls-files', '--others', '--exclude-standard', '-z').decode('utf8').split('\0')) - {''}
     candidates = tracked | {p for p in other if p.startswith(NEW_PREFIXES)}
     paths = []
     for path in sorted(candidates):
-        if path.startswith('releases/') or path.startswith('.git/'):
-            continue
-        # Root delivery archives are build artifacts, not review source.
-        # This includes the separate original-inventory print jobs as well as
-        # UPDATEs and historical Bricks checkpoints. Keep their checksum
-        # sidecars and actual sources, not nested copies of binary deliveries.
-        # Nested source/test fixtures are unaffected; the size cap stays fixed.
-        if (PurePosixPath(path).parent.as_posix() == '.'
-                and PurePosixPath(path).suffix.lower() == '.zip'):
-            continue
+        if not review_source_path(path): continue
         p = PurePosixPath(path)
         if p.is_absolute() or '..' in p.parts or '\\' in path:
             raise ValueError('invalid source path')
@@ -68,6 +68,50 @@ def entry(name, data, executable=False):
     return info, data
 
 
+def _budget_for_sizes(sizes, revision):
+    if len(sizes) > MAX_FILES - 2: raise ValueError('too many source files')
+    source_bytes = sum(sizes.values())
+    sizes = {'source/' + name: size for name, size in sizes.items()}
+    sizes[NOTICE_NAME] = len(NOTICE)
+    manifest = {'format': 'r2-review-source/1', 'base_commit': revision,
+                'status': 'review only; incomplete; do not install',
+                'files': {name: {'sha256': '0' * 64, 'bytes': size}
+                          for name, size in sorted(sizes.items())}}
+    metadata = len((json.dumps(manifest, sort_keys=True, indent=2) + '\n').encode())
+    total = sum(sizes.values()) + metadata
+    if total > MAX_BYTES: raise ValueError('source exceeds review archive size limit (including manifest)')
+    return dict(source_bytes=source_bytes, manifest_bytes=metadata,
+                total_bytes=total, max_bytes=MAX_BYTES, files=len(sizes) + 1,
+                remaining_bytes=MAX_BYTES-total)
+
+
+def check_source_budget(root, paths=None, revision=None):
+    """Exact validator cap including manifest, also before new docs are staged.
+
+    Placeholder digests have the same length as actual SHA256 values; calculate
+    the exact JSON manifest size without writing an archive or reading payloads.
+    """
+    root = Path(root).resolve(strict=True)
+    if paths is None: paths = source_paths(root)
+    if revision is None: revision = git_output(root, 'rev-parse', 'HEAD').decode().strip()
+    return _budget_for_sizes({name: (root / name).stat().st_size for name in paths}, revision)
+
+
+def check_committed_budget(root, ref):
+    """Pre-publish guard for the actual immutable release ref, not worktree."""
+    revision = git_output(root, 'rev-parse', '--verify', ref + '^{commit}').decode().strip()
+    sizes = {}
+    for row in git_output(root, 'ls-tree', '-r', '-l', '-z', revision).decode().split('\0'):
+        if not row: continue
+        meta, name = row.split('\t', 1)
+        if not review_source_path(name): continue
+        mode, kind, _oid, size = meta.split()
+        if kind != 'blob' or mode not in ('100644', '100755'):
+            raise ValueError('Unsupported review source type: ' + name)
+        sizes[name] = int(size)
+    return _budget_for_sizes(sizes, revision)
+
+
 def build(root, output):
     root = Path(root).resolve(strict=True)
     output = Path(output).absolute()
@@ -76,6 +120,7 @@ def build(root, output):
     output.parent.mkdir(parents=True, exist_ok=True)
     paths = source_paths(root)
     revision = git_output(root, 'rev-parse', 'HEAD').decode().strip()
+    check_source_budget(root, paths, revision)
     content = {}
     total = 0
     if len(paths) > MAX_FILES - 2: raise ValueError('too many source files')
@@ -142,10 +187,14 @@ def validate(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('build', 'verify'))
-    parser.add_argument('archive')
+    parser.add_argument('command', choices=('build', 'verify', 'check'))
+    parser.add_argument('archive', nargs='?')
     args = parser.parse_args()
     try:
+        if args.command == 'check':
+            print(json.dumps(check_source_budget(ROOT), sort_keys=True))
+            return 0
+        if not args.archive: parser.error('archive is required for build/verify')
         doc = build(ROOT, args.archive) if args.command == 'build' else validate(args.archive)
         data = Path(args.archive).read_bytes()
         print(json.dumps({'archive': args.archive, 'sha256': sha(data), 'bytes': len(data),

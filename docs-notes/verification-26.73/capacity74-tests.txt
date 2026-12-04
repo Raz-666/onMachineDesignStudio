@@ -1,0 +1,12 @@
+test_exact_cap_is_accepted_not_rounded_or_expanded (__main__.Capacity.test_exact_cap_is_accepted_not_rounded_or_expanded) ... ok
+test_manifest_overflow_is_rejected_before_any_archive_is_written (__main__.Capacity.test_manifest_overflow_is_rejected_before_any_archive_is_written) ... ok
+test_original_file_count_and_symlink_guards_stay_active (__main__.Capacity.test_original_file_count_and_symlink_guards_stay_active) ... ok
+test_preflight_matches_every_actual_uncompressed_archive_byte (__main__.Capacity.test_preflight_matches_every_actual_uncompressed_archive_byte) ... ok
+test_unstaged_artifacts_caches_and_secrets_do_not_enter_review (__main__.Capacity.test_unstaged_artifacts_caches_and_secrets_do_not_enter_review) ... ok
+test_unstaged_evidence_docs_and_fixtures_count_before_freeze (__main__.Capacity.test_unstaged_evidence_docs_and_fixtures_count_before_freeze) ... ok
+test_all_compressed_evidence_has_exact_original_bytes (__main__.LosslessEvidence.test_all_compressed_evidence_has_exact_original_bytes) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.060s
+
+OK

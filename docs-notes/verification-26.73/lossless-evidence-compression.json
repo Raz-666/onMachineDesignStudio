@@ -1,0 +1,37 @@
+{
+  "original_commit": "d0db95ab50635675ec1bcaecc79c887c4b5827e9",
+  "records": [
+    {
+      "original_path": "docs-notes/verification-26.72/6614217-1-generated-proof.json",
+      "original_bytes": 1306090,
+      "original_sha256": "78daf9b851e4e61a1ba1c4c0c124193a7b6e9b7c838c9293c4021b414b547f45",
+      "compressed_path": "docs-notes/verification-26.72/6614217-1-generated-proof.json.gz",
+      "compressed_bytes": 164150,
+      "compressed_sha256": "d5897f08347b35114b610675df16985b3be60e88132c9b2a36a7194f85f74b55"
+    },
+    {
+      "original_path": "docs-notes/verification-26.72/actual73-stem-current-proof.json",
+      "original_bytes": 220031,
+      "original_sha256": "04493ad610154656c7852242fc25c379eae3cddf972e33561cfefd9ee663f356",
+      "compressed_path": "docs-notes/verification-26.72/actual73-stem-current-proof.json.gz",
+      "compressed_bytes": 28033,
+      "compressed_sha256": "08d27f7b41b481b4862075b09872b02105b615eff9fcf03b39c17f065db699b0"
+    },
+    {
+      "original_path": "docs-notes/verification-26.72/actual73-stem-shapely18-proof.json",
+      "original_bytes": 252966,
+      "original_sha256": "015e60486038ebfaac939da2581688dcc3f86142e6cac33e7df7669a1ba416f0",
+      "compressed_path": "docs-notes/verification-26.72/actual73-stem-shapely18-proof.json.gz",
+      "compressed_bytes": 30699,
+      "compressed_sha256": "984c31483e90e1f4a5f664d19d07ba4f44393e48a146ba7d2e669849852ae98c"
+    },
+    {
+      "original_path": "docs-notes/verification-26.72/set73-lily-independent-check.json",
+      "original_bytes": 113692,
+      "original_sha256": "1d68612c1ada176704f74342a1becc2527bbfbd421deaa50b55d21b7aa4f803b",
+      "compressed_path": "docs-notes/verification-26.72/set73-lily-independent-check.json.gz",
+      "compressed_bytes": 6303,
+      "compressed_sha256": "f73a914d8f23f28c9ac9ee49648eefc57905f7f0304d14c4917dc5ed78d38758"
+    }
+  ]
+}

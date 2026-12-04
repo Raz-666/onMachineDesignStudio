@@ -63,3 +63,12 @@ versionierter Archiv-/SHA256-Commit. Validator prüft CRC, exakte Git-Dateiliste
 Blobs, Modi, Sidecar und unveränderte historische .69/.70/.71-Archive. Das
 ZIP selbst und sein Hash sind wegen des Quell-Freeze-Zyklus nicht Bestandteil
 dieses eigenen Freeze-Belegs. Kein automatischer Merge; CI separat beobachten.
+
+## Speicherform ab .73 (keine Aenderung der urspruenglichen Belegbytes)
+
+Vier grosse JSON-Belege liegen jetzt als `.json.gz` vor. `gzip -dc DATEI.json.gz`
+liefert exakt die urspruenglichen JSON-Bytes aus d0db95a; keine Felder geloescht,
+keine Messwerte veraendert. Urspruengliche und komprimierte SHA256/Laengen unter
+`../verification-26.73/lossless-evidence-compression.json`; die urspruengliche
+SHA256SUMS-Datei ist dort separat erhalten. SHA256SUMS hier bindet die jetzigen
+Speicherdateien. Das ausgelieferte .72-ZIP bleibt unveraendert.
