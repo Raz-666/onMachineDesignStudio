@@ -32,21 +32,26 @@ Alle Heizer aus, MCR restauriert, Ergebnis report-only; keine Hardwareabnahme.
 Initialer Makrovolltest: 2076/2078; zwei Menue-Renderchecks scheiterten an
 fehlenden neuen test_line/test_value/test_speed im alten Referenzdrucker.
 Fixture um dieselben numerischen Nullwerte wie das reale Makro ergaenzt,
-keine Assertions entfernt oder abgeschwaecht. Abschliessender Volltest folgt.
+keine Assertions entfernt oder abgeschwaecht. Abschliessender Volltest unten erfolgreich belegt.
 Erster Vollworkflow/Quell-CI 47343415835 scheiterte an stale eingebettetem Web-LCD:
 JSON war aktualisiert, der Exportaufruf hatte aber --embed web/index.html nicht
 angegeben. Explizit neu exportiert/eingebettet, Gleichheit und Flow-SD-Suite
 20/20 erneut erfolgreich. Erster .77-ZIP-Entwurf aus 2063616 nicht ausgeliefert;
 unter releases/iron77/rejected-2063616 unveraendert zur Diagnose erhalten.
-Finales ZIP wird aus dem korrigierten neuen Quellcommit gebaut.
+Finales ZIP separat aus dem korrigierten neuen Quellcommit gebaut.
 Zweiter Vollworkflow/Quell-CI 47344171285: Hosttests und Legacy-Goldens gruen,
 R197-Generator/Web-Sweep 480/481. Derselbe neue Zahlenzustand fehlte auch in
 der separaten JavaScript-vs-Jinja-Referenzfixture; dort ebenfalls die echten
 Nulldefaults ergaenzt. Kein Labeltest entfernt, kein Renderfehler zugelassen.
 Auch der .77-Entwurf aus 0421ff0 wurde nicht ausgeliefert; unveraendert unter
-releases/iron77/rejected-0421ff0. Neuer vollstaendiger Nachlauf erforderlich.
+releases/iron77/rejected-0421ff0. Neuer vollstaendiger Nachlauf unten erfolgreich belegt.
 
-Vollworkflow, genaue CI-Revision und komplettes ZIP
-werden nach Abschluss separat angehaengt. Keine vorweggenommene Gesamtfreigabe.
+Final: alle 8 lokalen Vollworkflow-Schritte exit 0, 2078/2078 Makrochecks,
+23/23 Generator-Goldens, R197-Sweep 481/481 ohne Fehler. GitHub-CI 47345197556 completed/success auf 8c93667;
+PR-64-Mergebaum identisch zum Quellbaum. Alle 3138 ZIP-Dateien/Modi exakt aus
+diesem Commit, CRC/Sidecar korrekt, zwei komplette Bauten bytegleich.
+Historische Archive .69 bis .76 unveraendert. Paket-/Belegcommit separat nach
+dem Quellcommit; CI-Erfolg bezieht sich ausdruecklich auf 8c93667, nicht auf
+einen spaeteren selbstreferentiellen ZIP-/Belegstand. Keine Gesamtfreigabe.
 Keine physische Druck-/Haftungs-/Montageabnahme. MASTER/A38/C39/Botanicals und
 32607/93061 bleiben offen, ohne Quellersatz oder neue Toleranzen.
