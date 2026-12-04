@@ -30,8 +30,16 @@ Generator-Goldens bytegleich, danach bewusster Versionsstempel-Neufreeze und
 23/23 erneut erfolgreich. Exakte LCD-Bestaetigungsinventare: 64 Aktionen,
 Temp-Erstellen explizit verlangt; genau zwei neue Start-/Statuspfade, keiner entfernt.
 
-Vollworkflow, genaue CI-Revision und komplettes ZIP werden nach Abschluss
-separat angehaengt. Keine vorweggenommene Paket-/CI-/Gesamtfreigabe.
+Final: alle 8 Vollworkflow-Schritte exit 0, 2078/2078 Makrochecks,
+23/23 Generator-Goldens, 82 Auditdateien und 224 Megatestlaeufe/237 Dateien
+jeweils ohne Fehler. GitHub-CI 47334852690 completed/success auf d21cc79;
+PR-64-Mergebaum identisch zum Quellbaum. Alle 3093 ZIP-Dateien und Modi exakt
+aus diesem Commit, CRC/Sidecar korrekt, zwei Vollbauten bytegleich. Alte ZIPs
+.69 bis .75 unveraendert. Ein weiterer vollstaendiger Retract-Default mit
+korrektem Statusschema: 150 Layer/2463 Moves, complete, Ergebnis gespeichert.
+Flow-SD-Suite zusaetzlich 20/20 erfolgreich. Paket-/Belegcommit folgt erst nach
+dem Quellcommit; CI-Erfolg bezieht sich ausdruecklich auf d21cc79, nicht auf
+einen spaeteren selbstreferentiellen ZIP-/Belegstand.
 32607/93061 BLOCKED, MASTER/A38/C39/Botanicals global weiter offen.
 
 Erster Vollworkflow: Schritte 1..5 erfolgreich, Schritt 6 mit 2076/2078
