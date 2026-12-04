@@ -21,3 +21,10 @@ bezogen. Alte ZIPs werden nicht umgeschrieben.
 Vollworkflow, genaue CI-Revision und ZIP-Pruefung werden nach Abschluss
 separat hinzugefuegt. Keine vorweggenommene CI-/Paket-/Gesamtfreigabe.
 32607/93061 BLOCKED, MASTER/A38/C39/Botanicals global weiter offen.
+
+Erster Vollworkflow: Schritte 1..5 erfolgreich, Schritt 6 mit 2077/2078
+Makrochecks fehlgeschlagen: neuer bestaetigter Retract-Erstellen-Eintrag
+fehlte im historischen R160-Exaktzaehler (62 statt jetzt 63). Nur diesen
+Zaehler angepasst, zusaetzlich explizite Retract-Producermarke verlangt.
+Keine alte Zeile/Pruefung entfernt. Unveroeffentlichtes e943721-ZIP bleibt
+unter releases/retract75/rejected-e943721 erhalten und wird nicht geliefert.
