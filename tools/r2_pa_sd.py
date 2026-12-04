@@ -57,7 +57,7 @@ class PASpec:
                     width=(max(.2,m.nozzle),min(1.5,2*m.nozzle)),smooth=(.01,.2),flow=(50,300),
                     retract=(0,5),retract_speed=(1,100),velocity=(1,m.max_velocity),scv=(0,20),mcr=(0,1))
         for key,(low,high)in limits.items():number(getattr(self,key),key,low,high)
-        if round(self.length,1)!=self.length:raise ValueError('PA length requires legacy 0.1mm precision')
+        if round(self.length,1)!=self.length or int(self.accel)!=self.accel:raise ValueError('PA requires legacy length/accel precision')
         if self.pattern not in ('LINES','ANGLE')or int(self.lines)!=self.lines or int(self.base)!=self.base:
             raise ValueError('PA pattern/count invalid')
         if self.start+(self.lines-1)*self.step>.200000001 or max(self.fast,self.slow)>self.velocity:
@@ -145,7 +145,8 @@ def build(spec,request_json,tick=lambda:None):
     lines[0]=lines[0].replace('_FLOW_SD_BEGIN','_PA_SD_BEGIN',1)+' START=%g STEP=%g LINES=%d'%(spec.start,spec.step,spec.lines)
     # Keep FLOW/SMOOTH bytes untouched. Apply only PA's frozen motion settings.
     i=lines.index('_FLOW_SD_STAGE NAME=Druck')+1
-    lines[i:i]=['SET_VELOCITY_LIMIT VELOCITY=%g SQUARE_CORNER_VELOCITY=%g MINIMUM_CRUISE_RATIO=%g'%(spec.velocity,spec.scv,spec.mcr)]
+    lines[i:i]=['SET_VELOCITY_LIMIT VELOCITY=%g SQUARE_CORNER_VELOCITY=%g MINIMUM_CRUISE_RATIO=%g'%(spec.velocity,spec.scv,spec.mcr),
+                'M99221 S%g'%spec.flow]
     x0,y0,x1,y1=spec.base_bounds;w=spec.width;e=spec.e_per_mm
     travel=min(100,spec.velocity)*60;z=min(5.,m.z_max);pos=None
     def move(x=None,y=None,zval=None,extrusion=None,feed=travel):

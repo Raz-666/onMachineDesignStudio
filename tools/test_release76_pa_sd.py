@@ -106,7 +106,7 @@ class GeometryAndQueue(unittest.TestCase):
             dict(start=.19,lines=10),dict(step=0),dict(pattern='OTHER'),dict(pattern=1),
             dict(pattern='ANGLE',lines=10),dict(width=-1),dict(width=2),dict(layer=.7),
             dict(length=186),dict(length=61.234),dict(spacing=10,lines=40),dict(fast='100'),dict(fast=float('inf')),
-            dict(velocity=20,fast=100),dict(mcr=1.1),dict(scv=21),dict(retract=-1),dict(flow=301)]
+            dict(velocity=20,fast=100),dict(mcr=1.1),dict(accel=1234.5),dict(scv=21),dict(retract=-1),dict(flow=301)]
         for values in cases:
             with self.subTest(values=values),self.assertRaises(service.FlowPlanError):pa.parse_request(request(**values))
         self.assertFalse(pa.is_request('x'*8193))
@@ -170,7 +170,7 @@ class GeometryAndQueue(unittest.TestCase):
 class ActualStream(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name)
-        self.spec,req,_,_=artifact(lines=3,base=1,scv=7,mcr=.2)
+        self.spec,req,_,_=artifact(lines=3,base=1,scv=7,mcr=.2,flow=107)
         self.path,_=pa.publish(self.root,self.spec,req);self.r=Rig(self.root);self.r.start(self.path)
     def tearDown(self):
         if self.r.sd.current_file is not None:self.r.sd.current_file.close()
@@ -191,6 +191,7 @@ class ActualStream(unittest.TestCase):
         r.interrupt(lambda n,d:n=='G1'and float(d.get('E',0))>0 and r.f['test_line']==1,'PAUSE')
         self.assertEqual('paused',r.stats.state)
         self.assertEqual(.2,r.p['toolhead']['minimum_cruise_ratio']);self.assertEqual(7,r.p['toolhead']['square_corner_velocity'])
+        self.assertAlmostEqual(1.07,r.p['gcode_move']['extrude_factor'])
         r.cmd('FLOW_SD_Z DZ=0.025\nFLOW_SD_FAN PCT=75');z=r.p['gcode_move']['homing_origin']['z']
         self.assertAlmostEqual(.025,z);self.assertAlmostEqual(.75,r.p['fan']['speed'],places=2)
         r.cmd('RESUME');r.interrupt(lambda n,d:n=='G1'and float(d.get('E',0))>0 and r.f['test_line']==2,'CANCEL_PRINT\nCANCEL_PRINT')
