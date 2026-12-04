@@ -33,7 +33,17 @@ FIFO, Ergebnisformel, Heizgrenze oder Bauteiltoleranz geaendert. Gepinnte echte
 Klipper-Dispatch-/VirtualSD-/PauseResume-Implementierungen mit simulierten
 Geraeten und Statusplumbing; keine physischen Druckversuche.
 
-Abschliessende Testergebnisse, Quell-CI und das reproduzierbare komplette ZIP
-werden nach erfolgreichem Abschluss ergaenzt. Keine vorweggenommene Freigabe.
+Final: 14/14 Motion-, 14/14 Cleanup-, 13/13 Stopp- und 13/13 Temperaturtests
+unter Shapely 2.2.0 und 1.8.5.post1 erfolgreich. Alle acht lokalen
+Workflow-Schritte exit 0: 2078/2078 Makrochecks, 23/23 Goldens, R197 481/481,
+82 Auditdateien ohne Fehler, 224 Megatestlaeufe/237 Dateien ohne Fehler.
+GitHub-Quell-CI 47397964938 auf 169d42c completed/success, PR-64-Mergebaum
+identisch zum Quellbaum. Alle 28 PDFs neu gebaut, Stempel/Hashes geprueft.
+Alle zehn normalen Setter-Bodies nach Entfernen der aeusseren Kalibriersperre
+parsergenau gleich .80. Vollstaendiges ZIP mit 3300 Dateien aus genau
+diesem Quellcommit: exakte Git-Blobs/Modi/CRC/Sidecar, zwei komplette Bauten
+bytegleich. Historische Archive .69 bis .80 unveraendert. Paket-/Belegcommit
+folgt separat; Quell-CI-Erfolg ist keine Behauptung ueber einen spaeteren
+selbstreferentiellen Paket-/Belegstand. Keine Gesamtfreigabe.
 MASTER/A38/C39/Botanicals und 32607/93061 bleiben offen. Keine physische Druck-,
 Haftungs-, Passungs-, Montage-, Hardware-Heizschutz- oder MCU-Stoppzeitfreigabe.
