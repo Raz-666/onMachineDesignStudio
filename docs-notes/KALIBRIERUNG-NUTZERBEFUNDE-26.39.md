@@ -75,3 +75,14 @@ fuer diesen Rechner, nicht global abgeschlossen: echte Hersteller-/Riemendaten,
 Frequenz-/Kraftmessvergleich und reale Bedienabnahme bleiben offen. Details:
 `BELT-TENSION-26.83.md`, Belege `verification-26.83/`. Kein anderer C39-/MASTER-/
 A38-/Botanicals-Auftrag geschlossen, keine physische Druck-/Montagefreigabe.
+
+## 26.84: alte Tower-/Layer-Steuerung waehrend SD-Kalibrierung sperren
+
+TEMP_TOWER_START/STOP und LAYER_MARK duerfen weder Heizziele noch fremde
+Layer-/L2-/Pause-/Ende- oder Praeferenzwerte in die sechs SD-Kalibrierungen
+schreiben. Sperre vor allen Seiteneffekten bei active/beiden Fehlersperren
+und im nativen versionierten SD-Startfenster vor _BEGIN. Eigene SD-Stufen,
+Layerzaehler und Z/Fan bleiben getrennt wirksam, Normaldruck-Bodies identisch.
+Vorher eingeschaltetes altes tt_active bleibt bewusst fuer Normaldrucke
+bestehen (bei Bedarf dort Stop waehlen). Details: `CALIBRATION-TOWER-HOOKS-26.84.md`.
+Keine Hardwarefreigabe; MASTER/A38/C39/Botanicals und 32607/93061 offen.

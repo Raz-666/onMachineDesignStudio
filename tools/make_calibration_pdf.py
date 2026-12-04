@@ -161,6 +161,14 @@ def main(toc_seiten=None):
                   'Nichtendlicher Status wird abgelehnt. Z/Fan und Temp-Abkuehlgates bleiben bedienbar. '
                   'Normale Legacy-Drucke ohne aktiven SD-Kalibrierzustand unveraendert. '
                   'Einrichtung: docs-notes/CALIBRATION-HEAT-26.78.md. Keine physische Hardwareabnahme.')
+    kb.story += H1('26.84: alte Tower- und Layer-Steuerung getrennt')
+    kb.story += P('Waehrend der sechs SD-Kalibrierungen sind TEMP_TOWER_START, TEMP_TOWER_STOP '
+                  'und LAYER_MARK vor allen Nebenwirkungen gesperrt, auch bei Stopp-/Cleanupfehler '
+                  'und im nativen Startfenster vor BEGIN. Nur die eigenen SD-Stufen und Layer gelten. '
+                  'Z/Fan und Pause/Abbruch bleiben bedienbar. Altes tt_active wird bewusst nicht '
+                  'geloescht: fuer spaetere Normaldrucke bei Bedarf Stop tower waehlen. '
+                  'Kein Schutz gegen absichtliche rohe Heizbefehle, keine Hardwarefreigabe.')
+
     kb.story += H1('26.76: Temperatur-Tower als SD-Druck')
     kb.story += P('Temp Tower: SD erstellen und separat SD Start, jeweils zweimal bestaetigen. '
                   'Globale FIFO, eingefrorene Temperatur-/Bewegungswerte, kein Autostart. '

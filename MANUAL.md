@@ -1,5 +1,12 @@
 # R2-D2 Macro System — The User Manual
 
+> .84: Legacy TEMP_TOWER_START/STOP and LAYER_MARK are blocked during all six
+> SD calibrations, including stop/cleanup latches and the native pre-BEGIN
+> start window. Their own SD stages/layers remain operational. Ordinary-file
+> tower preferences are preserved, not silently disabled: use Stop tower
+> before later ordinary prints if the old tower controller is not wanted.
+> Details: `docs-notes/CALIBRATION-TOWER-HOOKS-26.84.md`. No hardware acceptance.
+
 > **Aktuell .83:** bewegungsloser LCD-Riemenrechner aus bekannten Laengen-/
 > Massedaten und drei extern gemessenen Grundtoenen. Nur Saitenmodell-Naeherung,
 > keine automatische Spannungskorrektur oder Hardwareabnahme. Anleitung:
@@ -68,7 +75,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.83`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.84`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
