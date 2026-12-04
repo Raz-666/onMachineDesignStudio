@@ -74,7 +74,7 @@ vom korrigierten Quellcommit. Alle bis .82 gelieferten Archive unveraendert.
 
 Zweiter Quell-CI-Lauf 47419012426: Host-/Golden-/Generator-/Shell-Gates
 gruen, Fehler im folgenden STL/Makroblock. Im unabhaengig ausgefuehrten
-R135-Menueinventar-Gate ist die Ursache exakt reproduziert: alle 25 neuen
+R135-Menueinventar-Gate ist ein konkreter Fehler exakt reproduziert: alle 25 neuen
 Rechnerpfade waren noch nicht in der ausdruecklichen Planliste. Vorheriges
 Gate weist genau diese 25 Pfade ab; jetzt explizite literale Liste aller
 25 Pfade statt Wildcard/automatischem Akzeptieren. Kein alter Pfad entfernt,
@@ -83,6 +83,22 @@ Vorher/nachher-Orakel und exakter .82-Menuevergleich getrennt belegt. Auch
 der zweite ZIP-Kandidat aus 8e4392b ist unveraendert lokal bewahrt, nicht
 committet/geliefert. Endpaket wird erneut aus dem korrigierten Quellcommit
 gebaut. Keine Behauptung eines fehlerfreien ersten Komplettlaufs.
+
+Der vollstaendige zweite lokale Makrolauf ergab 2074/2078, also vier
+konkrete Fehler, nicht nur das isoliert gepruefte Inventar. Neben R135:
+R67/R106 hatten noch keinen Pflichtstatus fuer _BELT_TENSION_UI im alten
+Mockdrucker; exakt die sechs Nullwerte und das leere Ergebnis aus der
+installierten Definition ergaenzt (auch Minimaldrucker erbt sie). Ein neues
+Eingabelabel war zu lang; Masse/Soll kurz beschriftet und maximale Eingabewerte
+jetzt auf <=16 statt nur <=20 Zeichen geprueft. Keine Beseitigung von Pruefungen,
+keine Dummy-Messwerte und kein ausgeblendeter neuer Menuepfad. Der dritte
+Quell-CI 47421971510 wurde fuer diesen Nachlauf vorzeitig abgeloest; sein
+ZIP-Kandidat ebenfalls unveraendert lokal bewahrt, nie geliefert. Jetzt vor
+neuem Freeze zusaetzlich den ganzen Makrolauf pruefen, nicht nur das Inventar.
+
+Vor dem letzten Quell-Freeze: ganzer Makrolauf 2078/2078 gruen,
+17/17 Rechner-Tests unter beiden Shapely-Versionen gruen. Die alten vier
+Fehler sowie der unabhaengige vollstaendige Nachlauf sind erhalten.
 
 Abschliessende Testergebnisse, Quell-CI und das reproduzierbare komplette ZIP
 werden nach erfolgreichem Abschluss ergaenzt. Keine vorweggenommene Freigabe.

@@ -191,7 +191,7 @@ class BeltCalculator(unittest.TestCase):
             sec=MENU+' __'+field;self.assertEqual('input',c.get(sec,'type'))
             self.assertIn('BELT_TENSION_SET '+key+'={menu.input}',c.get(sec,'gcode'))
             label=ENV.from_string(c.get(sec,'name')).render(printer=r.p,menu={'input':c.getfloat(sec,'input_max')})
-            self.assertLessEqual(len(label),20,(sec,label))
+            self.assertLessEqual(len(label),16,(sec,label))
         for title in ('span','mass','samples','compare','model'):
             self.assertTrue(c.has_section(MENU+' __guide __'+title))
         for values in ('SPAN=200 MASS=6 TARGET=15 F1=99 F2=100 F3=101','SPAN=2000 MASS=100 TARGET=0 F1=1000 F2=1000 F3=1000','SPAN=1 MASS=.01 TARGET=1000 F1=.1 F2=.1 F3=.1'):

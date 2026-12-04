@@ -8,7 +8,7 @@
   "vsdlist": 1,
   "input": 660
  },
- "sha256": "82591b7a98f19f59",
+ "sha256": "919c278d7d7e3c08",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -25393,7 +25393,7 @@
          {
           "id": "__main __maint __belt __tension __mass",
           "type": "input",
-          "name": "3 Masse g/m: {'%.2f' % menu.input}",
+          "name": "3 g/m: {'%.2f' % menu.input}",
           "input": "{printer['gcode_macro _BELT_TENSION_UI'].mass}",
           "input_min": "0",
           "input_max": "100",
@@ -25406,7 +25406,7 @@
          {
           "id": "__main __maint __belt __tension __target",
           "type": "input",
-          "name": "4 Soll N?: {'%.1f' % menu.input}",
+          "name": "4 Soll N: {'%.1f' % menu.input}",
           "input": "{printer['gcode_macro _BELT_TENSION_UI'].target}",
           "input_min": "0",
           "input_max": "1000",
