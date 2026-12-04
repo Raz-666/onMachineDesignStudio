@@ -18,8 +18,15 @@ historischen SHA256. Keine Erhoehung des Reviewlimits/keine neue Ausnahme.
 Historische proof-file-hashes bleiben auf die urspruenglichen Originalbytes
 bezogen. Alte ZIPs werden nicht umgeschrieben.
 
-Vollworkflow, genaue CI-Revision und ZIP-Pruefung werden nach Abschluss
-separat hinzugefuegt. Keine vorweggenommene CI-/Paket-/Gesamtfreigabe.
+Final: alle 8 Vollworkflow-Schritte exit 0, 2078/2078 Makrochecks,
+23/23 Generator-Goldens. GitHub-CI 47292958873 completed/success auf eeca84e;
+PR-64-Mergebaum identisch zum Quellbaum. 3053 ZIP-Dateien/Modi exakt aus diesem
+Commit, CRC und SHA256-Sidecar korrekt; zwei unabhaengige Vollbauten bytegleich.
+Alte ZIPs .69 bis .74 unveraendert. ZIP/Paketbelege werden erst nach dem
+Quellcommit angehaengt; kein selbstreferentieller ZIP-Inhalt und keine
+CI-Behauptung fuer einen spaeteren Paket-/Belegcommit.
+GitHub-Rohlog-Download scheiterte am umgeleiteten Host; keine solchen Rohlogs
+behauptet. Vollstaendige lokale Workflowlogs und GitHub-Stepmetadaten liegen vor.
 32607/93061 BLOCKED, MASTER/A38/C39/Botanicals global weiter offen.
 
 Erster Vollworkflow: Schritte 1..5 erfolgreich, Schritt 6 mit 2077/2078
