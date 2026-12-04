@@ -35,7 +35,18 @@ Produzenten bytegleich .81. Keine Geometrie, FIFO, Ergebnisformel, Heizgrenze
 oder Bauteiltoleranz geaendert. 23 Goldens mit altem In-Memory-Stempel gegen
 .81 belegt; nur Release-Stempel in beiden Legacy-Engines geaendert.
 
-Abschliessende Testergebnisse, Quell-CI und das reproduzierbare komplette ZIP
-werden nach erfolgreichem Abschluss ergaenzt. Keine vorweggenommene Freigabe.
+Final: 13/13 Z-, 14/14 Motion-, 14/14 Cleanup-, 13/13 Stopp- und 13/13
+Temperaturtests unter Shapely 2.2.0 und 1.8.5.post1 erfolgreich:
+67 Testmethoden je Umgebung. Alle acht lokalen Workflow-Schritte exit 0:
+2078/2078 Makrochecks, 23/23 Goldens, R197 481/481, 82 Auditdateien ohne
+Fehler, 224 Megatestlaeufe/237 Dateien ohne Fehler. GitHub-Quell-CI
+47405677000 auf 94ac57b completed/success, PR-64-Mergebaum identisch zum
+Quellbaum. Alle 28 PDFs neu gebaut, Stempel/Hashes geprueft. Vier normale
+Alias-Bodies nach Entfernen des aeusseren Guards parsergenau gleich .81.
+Vollstaendiges ZIP mit 3351 Dateien aus genau diesem Quellcommit:
+exakte Git-Blobs/Modi/CRC/Sidecar, zwei komplette Bauten bytegleich.
+Historische Archive .69 bis .81 unveraendert. Paket-/Belegcommit folgt
+separat; Quell-CI-Erfolg bezeichnet nicht den spaeteren selbstreferentiellen
+Paket-/Belegstand. Keine Gesamtfreigabe.
 MASTER/A38/C39/Botanicals und 32607/93061 bleiben offen. Keine physische Druck-,
 Haftungs-, Passungs-, Montage-, Hardware-Heizschutz- oder MCU-Stoppzeitfreigabe.
