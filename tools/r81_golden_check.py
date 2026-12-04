@@ -10,6 +10,10 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-30.85): legacy layer plan guards are macro-only.
+All 23 .84 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
 RE-FREEZE HISTORY (R2-2026-11-30.84): legacy tower/layer guards are macro-only.
 All 23 .83 fixtures passed before stamp bump and with in-memory old stamp;
 23/23 after intentional stamp-only re-freeze. No geometry/summary relaxation.
@@ -690,19 +694,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': 'd3d747a2c1b01e800e84429a645499b1',
- 'mr02': '84d5cb70f9b604a9b86f2e3b55bbb8b4',
- 'mr03': '30955ff844c4f3a2e0f3bd7d92254613',
- 'mr04': '6f4e55ca31fcda33c7a0c4118c872241',
- 'mr05': '68a6303a4af62fabf07e709d8d8e0e2b',
- 'mr06': '522293a2c528d123c276d80b645af0bc',
- 'mr07': 'f99badff65eece047360f3e58f5160fd',
- 'mr08': '0c0042f76c96fac032ac3d887f34de26',
- 'mr09': 'f70da6b083d24410a941849be8b27b9c',
- 'mr10': '5b9daab90cbde39e45c92628b3d8d4bd',
- 'mr11': '4d44fb784161a54c8572182b3daab39f',
- 'mr12': '439600903ebb3ef1d03fda01687b7715',
- 'mr13': '9a12c716683ab861c06f5eac97f1f8f5',
+REF_MD5 = {'mr01': '6a6783e665d30978a171359b8122bf98',
+ 'mr02': 'fc139a2a4f0c9a78a79d7b43f41fea66',
+ 'mr03': '603a8eef77080ff3bc8de08ce4c2f69c',
+ 'mr04': '0d414161198ffe1f95ed5df2160360ab',
+ 'mr05': '0647939338fc95416b4bb0fe1ecb278e',
+ 'mr06': '4ef051581775766f8a48be272bda4fe9',
+ 'mr07': '1f9e1a73b0c8464983b20c7ac3078980',
+ 'mr08': '4724bedfa0ee86b8db47438f6dc9941a',
+ 'mr09': 'cc7c296dcbb7bb932d1b3363aa60976f',
+ 'mr10': '7150e8bf385e6574f31281808c604f2f',
+ 'mr11': 'a409988bbda840e04de099ea6522fdd7',
+ 'mr12': 'ad5644a5e819a04d7782285b7161c6a8',
+ 'mr13': '4c72cee27ab328776b8749d92aae91ad',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

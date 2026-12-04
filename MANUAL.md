@@ -1,5 +1,11 @@
 # R2-D2 Macro System — The User Manual
 
+> .85: Old layer-pause/stop plans are rejected during all six SD calibrations,
+> including native pre-BEGIN and stop/cleanup latches. Use direct SD Pause /
+> Continue / Abort instead. No false future-layer promise or bare native cancel.
+> Existing ordinary-file plans are preserved: review them before later prints.
+> Details: `docs-notes/CALIBRATION-LAYER-PLANS-26.85.md`. No hardware acceptance.
+
 > .84: Legacy TEMP_TOWER_START/STOP and LAYER_MARK are blocked during all six
 > SD calibrations, including stop/cleanup latches and the native pre-BEGIN
 > start window. Their own SD stages/layers remain operational. Ordinary-file
@@ -75,7 +81,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.84`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.85`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.

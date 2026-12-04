@@ -1,3 +1,14 @@
+## 26.85: falsche Layer-Pause-/Ende-Vormerkungen im SD-Test sperren
+
+SET_STOP_AT_LAYER, PAUSE_NEXT_LAYER, PAUSE_AT_LAYER und interner _END_AT_LAYER
+pruefen active/beide Fehlersperren/natives versioniertes SD-Startfenster vor
+allen Parametern/Seiteneffekten. Keine wirkungslose Zusage oder Vormerkung fuer
+spaetere Drucke, kein nackter nativer Cancel am gemeinsamen Stopp vorbei.
+Direkte SD Pause/Weiter/Abbruch bleiben bedienbar. Vorhandene Normalplaene
+werden nicht geloescht; ausserhalb der Sperre alte Bodies unveraendert.
+Details: `CALIBRATION-LAYER-PLANS-26.85.md`. Keine Hardwarefreigabe;
+MASTER/A38/C39/Botanicals und 32607/93061 bleiben offen.
+
 ## 26.84: alte Tower-/Layer-Steuerung waehrend SD-Kalibrierung sperren
 
 TEMP_TOWER_START/STOP und LAYER_MARK duerfen weder Heizziele noch fremde

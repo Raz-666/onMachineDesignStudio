@@ -1,0 +1,11 @@
+{
+  "obsolete_local_head": "9cc3896d505f9e2b77036fb764d170e3bb0933c0",
+  "restored_pushed_ref": "b94a7bba1c961948cb91d4a00b863371e4e80bf5",
+  "current_branch": "arena/c9270225-onmachinedesignstudio",
+  "stash_ref": "8d2b0f439b7dea0ea36894a7eb00acbc3add34ce",
+  "backup": "releases/recovery-after84/worktree.tar.gz",
+  "backup_sha256": "093fb058ba7815d6b004e00980416d98e50cd8fd6affff14ec8416ed9769a116",
+  "files": 71,
+  "restoration": "stash obsolete tracked/untracked files, deepen shallow history by 100, fast-forward only",
+  "no_reset_or_stash_reapplication": true
+}

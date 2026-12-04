@@ -161,6 +161,14 @@ def main(toc_seiten=None):
                   'Nichtendlicher Status wird abgelehnt. Z/Fan und Temp-Abkuehlgates bleiben bedienbar. '
                   'Normale Legacy-Drucke ohne aktiven SD-Kalibrierzustand unveraendert. '
                   'Einrichtung: docs-notes/CALIBRATION-HEAT-26.78.md. Keine physische Hardwareabnahme.')
+    kb.story += H1('26.85: direkte SD-Steuerung statt alter Layerplaene')
+    kb.story += P('Im SD-Kalibrierdruck sind SET_STOP_AT_LAYER, PAUSE_NEXT_LAYER, PAUSE_AT_LAYER '
+                  'und der alte interne Layer-Ende-Helfer vor jedem Seiteneffekt gesperrt, '
+                  'auch im Startfenster und bei Stopp-/Cleanupfehler. Direkte SD Pause/Weiter/Abbruch '
+                  'verwenden. Keine Pause/Ende-Zusage, die der SD-Ablauf nicht ausfuehrt. Bestehende '
+                  'Normaldatei-Vormerkungen bleiben erhalten: vor spaeteren Normaldrucken kontrollieren. '
+                  'Keine Hardware- oder MCU-Stoppzeitfreigabe.')
+
     kb.story += H1('26.84: alte Tower- und Layer-Steuerung getrennt')
     kb.story += P('Waehrend der sechs SD-Kalibrierungen sind TEMP_TOWER_START, TEMP_TOWER_STOP '
                   'und LAYER_MARK vor allen Nebenwirkungen gesperrt, auch bei Stopp-/Cleanupfehler '

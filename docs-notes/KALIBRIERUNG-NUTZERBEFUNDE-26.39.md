@@ -86,3 +86,14 @@ Layerzaehler und Z/Fan bleiben getrennt wirksam, Normaldruck-Bodies identisch.
 Vorher eingeschaltetes altes tt_active bleibt bewusst fuer Normaldrucke
 bestehen (bei Bedarf dort Stop waehlen). Details: `CALIBRATION-TOWER-HOOKS-26.84.md`.
 Keine Hardwarefreigabe; MASTER/A38/C39/Botanicals und 32607/93061 offen.
+
+## 26.85: falsche Layer-Pause-/Ende-Vormerkungen im SD-Test sperren
+
+SET_STOP_AT_LAYER, PAUSE_NEXT_LAYER, PAUSE_AT_LAYER und interner _END_AT_LAYER
+pruefen active/beide Fehlersperren/natives versioniertes SD-Startfenster vor
+allen Parametern/Seiteneffekten. Keine wirkungslose Zusage oder Vormerkung fuer
+spaetere Drucke, kein nackter nativer Cancel am gemeinsamen Stopp vorbei.
+Direkte SD Pause/Weiter/Abbruch bleiben bedienbar. Vorhandene Normalplaene
+werden nicht geloescht; ausserhalb der Sperre alte Bodies unveraendert.
+Details: `CALIBRATION-LAYER-PLANS-26.85.md`. Keine Hardwarefreigabe;
+MASTER/A38/C39/Botanicals und 32607/93061 bleiben offen.

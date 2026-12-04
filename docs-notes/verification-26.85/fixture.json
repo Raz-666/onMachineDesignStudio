@@ -1,0 +1,23 @@
+{
+  "source_ref": "b94a7bba1c961948cb91d4a00b863371e4e80bf5",
+  "fixture": "testfixtures/calibration_layer_plans_26_84.cfg",
+  "sha256": "272f2642f10bba42c7a1338d27d911db00b1d48f668057ba0f50acb0c77d0462",
+  "macros": [
+    {
+      "name": "SET_STOP_AT_LAYER",
+      "body_sha256": "2a0f96f61412f4869e9aa281b0a324cceae4dddc660d17d7792e2c0d208d7d0f"
+    },
+    {
+      "name": "_END_AT_LAYER",
+      "body_sha256": "cfd5682f8e26f4501202fa1bc77d8818acdc1a7e06219e0eeeacbc62c75d8b80"
+    },
+    {
+      "name": "PAUSE_NEXT_LAYER",
+      "body_sha256": "8906b228be0981f81a75964da2584d5657c4b7103e32b24d2869f56a19bfc535"
+    },
+    {
+      "name": "PAUSE_AT_LAYER",
+      "body_sha256": "03d40aa947fe6bd620568eee02120d9bd23915d77585d71624e61eb203cbec59"
+    }
+  ]
+}
