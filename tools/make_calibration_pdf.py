@@ -475,15 +475,17 @@ def main(toc_seiten=None):
          'ca. 30–45 Minuten', ('DB-Vorgaben', 'PLA 0,75 · PETG 0,90 · '
                                'TPU 1,20 mm')),
         ('13', 'Ironing', 'Maintenance > Ironing Cal.',
-         'Karten mit unterschiedlichem Ironing-Flow und -Tempo auf einer '
-         'Deckfläche. Man sieht Banding, Glanz und Rillen.',
-         ['`IRONING_CAL` — Defaults: 3 Karten, 40 × 24 mm, Temp 200 °C, '
-          'Basislagen davor über START_LAYER.',
-          '`IRONING_RESULT CARD=<n>` zeigt das gespeicherte Kartentempo '
-          '(mm/s) und den Karten-Flow (%) der gewählten Karte an; es schreibt '
-          'keine automatische mm/s-zu-Prozent-Umrechnung in Overrides.',
-          'Wichtig: der am LCD angezeigte Flow ist der Wert, der <b>wirkt</b> '
-          '— es gibt keine zweite „echte" Zahl.'],
+         'Messstreifen mit unterschiedlichem Ironing-Flow und -Tempo auf dichten '
+         'Kartenbasen, ausdrücklich kein vollflächiges Bügelmuster.',
+         ['`IRON_PRINT_CREATE` — im LCD SD erstellen (2x), dann separat SD Start (2x). '
+          'Defaults: 3 Karten, 40 × 24 mm, 200 °C, Basislagen über START_LAYER.',
+          'Dichte Basen schichtweise, 2mm Kontaktbrim, L1 halber Basisfeed, frisches Mesh. '
+          'Pause/Weiter/Abbruch/Z/Fan unter Kalib SD Steuerung.',
+          '`IRON_SD_RESULT CARD=<n>` zeigt nach vollständigem SD-Erfolg eingefrorenen '
+          'Flow (% einer Vollinie) und Speed (absolut mm/s). Keine Overrides gesetzt. '
+          'Gesamtflow wirkt zusätzlich; Übertragung in den Slicer separat entscheiden.',
+          'Legacy-Konsole IRONING_CAL/IRONING_RESULT bleibt getrennt erhalten. '
+          'Keine physische Druckabnahme; Einrichtung: docs-notes/IRON-SD-26.77.md.'],
          'Ironing ist Optik: es lohnt erst, wenn Geometrie, Flow und '
          'Temperatur stimmen — sonst ironiert man Unebenheiten fest.',
          'ca. 20–30 Minuten', ('Typisch', 'Flow 15–20 %, ab 25 % wird '

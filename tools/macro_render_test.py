@@ -1914,7 +1914,7 @@ tests.append(('IRONING_CAL: extrusion lines', len(_re41c.findall(r'G1 X[\d.]+ E[
 # --- menu: file values + new submenus + order ---
 lcd41 = open('menus/lcd_menues.cfg').read()
 for e in ['File H:', 'File B:', 'File R:', '__maint __flow]', '__maint __tt]', '__maint __iron]',
-          'FLOW_CAL MEASURE=', 'TEMP_TOWER_START START=', 'IRONING_CAL TEMP=', 'Wall:', 'Plan (calc)']:
+          'FLOW_CAL MEASURE=', 'TEMP_TOWER_START START=', 'IRON_PRINT_CREATE CONFIRM=1', 'Wall:', 'Plan (calc)']:
     tests.append((f'R41 menu: {e[:34]}', e in lcd41, 'missing'))
 # R82: the maintenance menu follows the calibration ladder (per printer:
 # PID -> leveling -> mesh -> extruder steps -> input shaper; per material:
@@ -17144,6 +17144,7 @@ _ADDED135 += ['__main __maint __pa __sm __sdstart', '__main __maint __pa __sm __
 _ADDED135 += ['__main __maint __pa __sdstart','__main __maint __pa __sdstatus']
 _ADDED135 += ['__main __maint __rt __sdstart','__main __maint __rt __sdstatus']
 _ADDED135 += ['__main __maint __tt __sdstart','__main __maint __tt __sdstatus']
+_ADDED135 += ['__main __maint __iron __sdstart','__main __maint __iron __sdstatus','__main __flowprint __ironvalue']
 _ADDED135 = sorted(set(_ADDED135))
 tests.append(('R135 menu inventory: NOTHING lost - every vanished path is a '
               'documented merge/rename, every new one planned (golden = '
@@ -17695,16 +17696,17 @@ tests.append(('R160 CABLE_TIE_GENERATE CONFIRM=1 armed: second press = '
 import re as _re160
 _rows160 = _re160.findall(r'gcode:\n    (?:[^\n]*menu\.exit[^\n]*\n    )?'
                    r'([A-Z_]+(?: INDEX=\d+| PRESET=\w+)? CONFIRM=1)', _lcd160)
-tests.append(('R160 LCD: 64 rows confirm (.76 adds explicit Temp SD creation) by DOUBLE PRESS (macro + CONFIRM=1), '
+tests.append(('R160 LCD: 65 rows confirm (.77 adds explicit Iron SD creation) by DOUBLE PRESS (macro + CONFIRM=1), '
     'console stays single-shot (R224: +Mirror +Rope/Basket/Chess presets; '
     'R240: +the 6 profile actions +queue stop; R259: +Toolchain; R267: '
     '+the 10 stencil image slots; R270: +the mold build; R273: +the '
     'blank mold build; R287/26.29: +Range Create)',
-    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG'))]) == 64
+    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG'))]) == 65
     and 'FLOW_PRINT_CREATE CONFIRM=1' in _lcd160 and 'FLOW_SD_START CONFIRM=1' in _lcd160
     and 'FLOW_PLAN_CREATE CONFIRM=1' in _lcd160
     and 'RETRACT_PRINT_CREATE CONFIRM=1' in _lcd160
     and 'TEMP_PRINT_CREATE CONFIRM=1' in _lcd160
+    and 'IRON_PRINT_CREATE CONFIRM=1' in _lcd160
     and 'GEN_BOTANICALS CONFIRM=1' in _lcd160 and 'GEN_BLOCKS CONFIRM=1' in _lcd160
     and 'SET_LAYER_RANGE CONFIRM=1' in _lcd160
     and 'MOLD_CREATE CONFIRM=1' in _lcd160

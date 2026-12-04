@@ -10,6 +10,11 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-30.77): Iron SD is a separate sealed stream,
+recognized by the existing calibration bypass in both engines. All 23 previous
+.76 fixtures reproduced with only release stamp reset in memory; 23/23 after
+the intentional stamp re-freeze. No geometry or summary oracle relaxed.
+
 RE-FREEZE HISTORY (R2-2026-11-30.74): PA SD is a separate sealed stream,
 recognized by the existing calibration bypass in both engines. All 23 normal
 .73 generator fixtures passed unchanged before the version bump and 23/23
@@ -657,19 +662,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': '1e3e4f2d79813e229e4c9bef054166bf',
- 'mr02': '430b0e1d91cdbade3f8aacefea9fe55e',
- 'mr03': '7096ba0852dfcfcb619d5c1ebd4d0bb5',
- 'mr04': 'b0310c2d46f79fd732295d181a6e7701',
- 'mr05': 'c84c9379c4ac2c2ba007baaefb3bb11f',
- 'mr06': '07c75d7ee982c550ae8da9cf36b52153',
- 'mr07': '0c3e840933a0c4ee13bd91c431589c7b',
- 'mr08': 'fff41faa021f1fde955ee273838b23e5',
- 'mr09': '308e427c3befcfa2f17ce2b0e6f1cb03',
- 'mr10': '7a0b3025bfb89af0e75c112f08ed5c77',
- 'mr11': 'c3d356de78c95f1ebaf9ad321ca14b29',
- 'mr12': '4bbb5e84d6ecdc2bc0a2dcbd527a9228',
- 'mr13': 'ced0b5dfa6dc9acdaff9786da592aba0',
+REF_MD5 = {'mr01': 'ecfbc41e5651d50060f9dec1e316b4d4',
+ 'mr02': '20ccf7bdff05f70d054aacaaadc029d4',
+ 'mr03': 'b1b0ff07d09233798c459ef0e1eaef3b',
+ 'mr04': 'dbfdc0b405b6cb215a8e2ae7b1db34a6',
+ 'mr05': '262f7b59d85b14b592e25b4b88ecf6e8',
+ 'mr06': '21a8dc685dea22267e878daf75fc6d3a',
+ 'mr07': '4f1b71d5d2b64e5946718f0d472bf8f9',
+ 'mr08': '01e4dfe055eb7a3a812de43d967b84ed',
+ 'mr09': 'bbe9635a7abb14f27ca92a804f3776f3',
+ 'mr10': 'ee4e0b93208685cebeb701d60f478369',
+ 'mr11': '741e8535f50314c040df1e3d91001f48',
+ 'mr12': '3f00cf73668d285293707eef597a46f3',
+ 'mr13': '8575486e1fcd398d72697337363c8084',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

@@ -223,7 +223,7 @@ class Rig:
         # Device completion is the ONLY test scheduling boundary injected here.
         if self.trip and self.trip(name,d):
             self.trip=None;self.reached.set()
-            if not self.release.wait(5):raise AssertionError('test device release timed out')
+            if not self.release.wait(30):raise AssertionError('test device release timed out')
     def cmd(self,text):self.g.run_script(text)
     def start(self,path):self.cmd('BASE_SDCARD_PRINT_FILE FILENAME="'+str(path.relative_to(self.root))+'"')
     def work(self):
@@ -245,15 +245,18 @@ class Rig:
         self.run();assert self.f['heat_stage']=='bed';self.heat()
         self.run();assert self.f['heat_stage']=='hotend';self.heat()
     def interrupt(self,predicate,commands):
+        # Same bounded 30s scheduling budget as join: full template snapshots
+        # can exceed 5s before the requested device under concurrent CI load.
+        # This is not a firmware/MCU stop-time guarantee.
         self.trip=predicate;self.reached.clear();self.release.clear();self.work()
-        if not self.reached.wait(5):raise AssertionError('test never reached device')
+        if not self.reached.wait(30):raise AssertionError('test never reached device')
         errors=[]
         def external():
             try:self.cmd(commands)
             except BaseException as e:errors.append(e)
         t=threading.Thread(target=external);t.start()
-        if not self.mutex.waiting.wait(5):raise AssertionError('no pending external request')
-        self.release.set();t.join(5);self.join()
+        if not self.mutex.waiting.wait(30):raise AssertionError('no pending external request')
+        self.release.set();t.join(30);self.join()
         if t.is_alive():raise AssertionError('external command blocked')
         if errors:raise errors[0]
 

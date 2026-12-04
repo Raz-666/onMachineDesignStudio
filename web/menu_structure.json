@@ -1,14 +1,14 @@
 {
  "generator": "menu_json_export.py (.136j R211)",
  "source": "lcd_menues.cfg",
- "sections": 2627,
+ "sections": 2630,
  "counts": {
   "list": 354,
-  "command": 1618,
+  "command": 1621,
   "vsdlist": 1,
   "input": 654
  },
- "sha256": "b75d3428bba0678d",
+ "sha256": "e74d17a5a4aace48",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -27082,9 +27082,28 @@
        {
         "id": "__main __maint __iron __go",
         "type": "command",
-        "name": "Print cards",
+        "name": "SD erstellen (2x)",
         "gcode": [
-         "IRONING_CAL TEMP={printer['save_variables'].variables.iron_cal_temp|default(200)|int} CARDS={printer['save_variables'].variables.iron_cal_cards|default(3)|int} START_LAYER={printer['save_variables'].variables.iron_cal_sl|default(1)|int}"
+         "IRON_PRINT_CREATE CONFIRM=1"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __iron __sdstart",
+        "type": "command",
+        "name": "SD Start (2x)",
+        "enable": "{printer['gcode_macro _FLOW_SD'].ready and printer['gcode_macro _FLOW_SD'].file.startswith('Iron/') and not printer['gcode_macro _FLOW_SD'].active}",
+        "gcode": [
+         "FLOW_SD_START CONFIRM=1"
+        ],
+        "children": []
+       },
+       {
+        "id": "__main __maint __iron __sdstatus",
+        "type": "command",
+        "name": "{printer['gcode_macro _FLOW_PLAN_UI'].status[:20]}",
+        "gcode": [
+         "RESPOND MSG=\"Iron SD: dichte Basis, 2mm Kontaktbrim, Legacy-Messstreifen. Kein Autostart. Best zeigt Werte ohne Override. Datei: {printer['gcode_macro _FLOW_SD'].file}\""
         ],
         "children": []
        },
@@ -27098,7 +27117,7 @@
         "input_step": "1",
         "gcode": [
          "SAVE_VARIABLE VARIABLE=iron_best VALUE={menu.input|round|int}",
-         "IRONING_RESULT CARD={menu.input|round|int}"
+         "IRON_SD_RESULT CARD={menu.input|round|int}"
         ],
         "children": []
        },
@@ -27107,7 +27126,7 @@
         "type": "command",
         "name": "How it works",
         "gcode": [
-         "RESPOND MSG=\"How it works: CARDS cards (F10/S20 .. F20/S40 default), each on BASE base layers, ironing on top | Card 4-6 zones via console (F4/S4..), sizes auto-fit. Best shows recorded flow and speed - no overrides applied\""
+         "RESPOND MSG=\"Iron SD: Erstellen 2x, dann SD Start 2x. Dichte Basis fuer alle Karten schichtweise, danach Legacy-Messstreifen. Karten 4-6 via Konsole. Best zeigt abgeschlossenen Snapshot ohne Overrides. Pause/Z/Fan/Abbruch unter Kalib SD.\""
         ],
         "children": []
        }
@@ -28086,6 +28105,16 @@
       "enable": "{printer['gcode_macro _FLOW_SD'].tool in ('Smooth','PA','Retract','Temp')}",
       "gcode": [
        "RESPOND MSG=\"{printer['gcode_macro _FLOW_SD'].tool} Linie {printer['gcode_macro _FLOW_SD'].test_line}, Messwert {printer['gcode_macro _FLOW_SD'].test_value}. Messgeschwindigkeit und PA/Smooth waehrend des Tests nicht veraendern.\""
+      ],
+      "children": []
+     },
+     {
+      "id": "__main __flowprint __ironvalue",
+      "type": "command",
+      "name": "Karte {printer['gcode_macro _FLOW_SD'].test_line} F{printer['gcode_macro _FLOW_SD'].test_value|round(1)} S{printer['gcode_macro _FLOW_SD'].test_speed|round(1)}",
+      "enable": "{printer['gcode_macro _FLOW_SD'].tool == 'Iron'}",
+      "gcode": [
+       "RESPOND MSG=\"Iron Karte {printer['gcode_macro _FLOW_SD'].test_line}: {printer['gcode_macro _FLOW_SD'].test_value}% von Vollinie, {printer['gcode_macro _FLOW_SD'].test_speed}mm/s. Eingefroren, kein Live-PA/Smooth/Temperatur. Z/Fan bleiben bedienbar.\""
       ],
       "children": []
      }

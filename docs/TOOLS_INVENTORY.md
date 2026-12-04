@@ -3,7 +3,7 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-30.76 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-30.77 (R285). Auto-checked against reality by
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -425,3 +425,12 @@ refresh scheduling. `r2_catalog_cli.py`: private optional setup and data admin.
 contracts plus old A38-06 busy-yield cancellation regression.
 Not yet complete: original assemblies/physical fit, automatic slicing/layout,
 RC kit BOMs, standalone minifigure inventories and all older C39/A38 tasks.
+
+## Ironing SD producer
+
+`tools/r2_iron_sd.py`: global FIFO schema 7, frozen versioned Iron cards,
+separately confirmed start, shared guarded SD lifecycle. Dense layer-major
+support and contacting brim; original measuring stripe, not full-card ironing.
+`IRON_SD_RESULT` reports completed snapshot values only, never applies overrides.
+Tests: `tools/test_release79_iron_sd.py`; setup: `docs-notes/IRON-SD-26.77.md`.
+No hardware/adhesion/assembly acceptance.

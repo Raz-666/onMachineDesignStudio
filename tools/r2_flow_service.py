@@ -272,10 +272,12 @@ def poll(state, values, directory, enqueue, push, tick=lambda:None):
         from r2_pa_sd import is_request as is_pa, parse_request as parse_pa, run as run_pa
         from r2_retract_sd import is_request as is_retract, parse_request as parse_retract, run as run_retract
         from r2_temp_sd import is_request as is_temp, parse_request as parse_temp, run as run_temp
+        from r2_iron_sd import is_request as is_iron, parse_request as parse_iron, run as run_iron
         producer = run
         job_kind = 'FlowPlan'
         parser = parse_request
         for matches, candidate_parser, candidate_run, kind in (
+                (is_iron, parse_iron, run_iron, 'IronSD'),
                 (is_temp, parse_temp, run_temp, 'TempSD'),
                 (is_retract, parse_retract, run_retract, 'RetractSD'),
                 (is_pa, parse_pa, run_pa, 'PASD'),

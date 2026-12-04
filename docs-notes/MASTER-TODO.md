@@ -1,3 +1,14 @@
+## 26.77: Ironing-Karten als echter SD-Druck
+
+Ironing im LCD erzeugt eingefrorene, versionierte SD-Dateien ueber die globale
+FIFO. Erstellen und Start separat doppelt bestaetigt; Pause/Weiter/Abbruch/Z/
+Fan ueber Kalib SD Steuerung. Dichte schichtweise Basen, Kontaktbrims und
+ausgeglichene Retracts ersetzen die unsichere Legacy-Basisfolge. Das originale
+Messmuster bleibt ausdruecklich ein Streifen, keine vollflaechige Ironingkarte.
+Best zeigt abgeschlossene SD-Snapshotwerte, ohne Overrides zu setzen.
+Details: `docs-notes/IRON-SD-26.77.md`. Pruefbelege separat nach Abschluss.
+Keine physische Druckabnahme; MASTER/A38/C39/Botanicals und 32607/93061 offen.
+
 ## 26.76: Temperatur-Tower als echter SD-Druck
 
 Der eigenstaendige Temp-Tower nutzt jetzt die gemeinsame globale FIFO und

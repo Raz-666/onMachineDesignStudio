@@ -63,7 +63,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.76`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.77`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -3102,11 +3102,23 @@ Features > BRIDGE (speed %), fan, flow.
 
 ### 10.11 Ironing card (Maintenance > Ironing Cal.)
 
-CARDS cards (1–6, sizes auto-fit), each on BASE base layers — ironing starts
-on layer BASE+1 (BASE 4 = ironing only after 4 solid layers, like a real top
-surface). Each card = one flow%/speed pair (default F10/S20 … F20/S40; cards
-4–6 via console F4/S4…F6/S6). Mesh + prime included. "Best" → ironing speed +
-flow overrides ON.
+**SD workflow:** SD erstellen (2x), then separately SD Start (2x). The global
+FIFO freezes `IRON_PRINT_CREATE` requests; generation never heats/moves/starts.
+1–6 cards, 1–30 dense base layers printed layer-major, contacting 2mm brim,
+first layer half base feed, fresh mesh, balanced retracts/hops. Measuring
+starts at BASE+1. Each card = one frozen flow%/absolute speed pair (default
+F10/S20 … F20/S40; cards 4–6 via console F4/S4…F6/S6). Legacy adaptive layout,
+measuring XY/E/decimal feeds and rounded half-spacing remain unchanged.
+**The legacy pattern irons a measuring stripe, NOT the entire card.**
+
+Kalib SD Steuerung provides real SD pause/resume, confirmed cancel, Z/fan and
+card/flow/speed display. Temperatures/PA/smooth/motion/flow remain frozen.
+Best uses `IRON_SD_RESULT CARD=n` from the completed SD snapshot and **only
+reports values, no overrides applied**. Later edited fields do not alter it.
+Flow is percent of a full line, speed absolute mm/s; transfer to the slicer
+separately, not a relative feature-speed percentage. No result after cancel,
+heating/probe/restore error. Legacy console IRONING_CAL/IRONING_RESULT stays
+separate. Setup/limits: `docs-notes/IRON-SD-26.77.md`. No physical approval.
 
 ### 10.12 The per-material recipe
 
