@@ -964,7 +964,7 @@ else:
     # .45: the additional live object has exactly four scalar status fields.
     FIX['gcode_macro CALIBRATE_STEPS'] = {'axis': '-', 'deviation': 0.0, 'rotation': 0.0, 'valid': 0}
     # .42: preflight UI defaults are exported/queryable like other macro objects.
-    FIX['gcode_macro _FLOW_SD'] = {'ready': False, 'file': '', 'start_arm': '', 'active': False, 'stage': 'Idle', 'user_pause': False, 'auto_wait': False, 'heat_stage': '', 'heat_ticks': 0, 'cancel_arm': False, 'saved': {}, 'hot': 0.0, 'bed': 0.0, 'layers': 0, 'flow': 0.0, 'speed': 0.0}
+    FIX['gcode_macro _FLOW_SD'] = {'test_line': 0, 'test_value': 0.0, 'test_speed': 0.0, 'ready': False, 'file': '', 'start_arm': '', 'active': False, 'stage': 'Idle', 'user_pause': False, 'auto_wait': False, 'heat_stage': '', 'heat_ticks': 0, 'cancel_arm': False, 'saved': {}, 'hot': 0.0, 'bed': 0.0, 'layers': 0, 'flow': 0.0, 'speed': 0.0}
     FIX['gcode_macro _FLOW_PLAN_UI'] = {'service_ready': False, 'pending': False, 'status': 'Noch kein Plan', 'arm': {}, 'request_nonce': 0, 'ack_nonce': 0, 'version': 0, 'layers': 0, 'flow': 0.0, 'speed': 0.0, 'hotend': 0.0, 'bed': 0.0}
     # .40: actual macro object now queried by /live (export live_objects).
     # Include its shipped empty-page defaults, not a fake bypass in evaluator.

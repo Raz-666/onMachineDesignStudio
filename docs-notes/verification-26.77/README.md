@@ -39,6 +39,12 @@ angegeben. Explizit neu exportiert/eingebettet, Gleichheit und Flow-SD-Suite
 20/20 erneut erfolgreich. Erster .77-ZIP-Entwurf aus 2063616 nicht ausgeliefert;
 unter releases/iron77/rejected-2063616 unveraendert zur Diagnose erhalten.
 Finales ZIP wird aus dem korrigierten neuen Quellcommit gebaut.
+Zweiter Vollworkflow/Quell-CI 47344171285: Hosttests und Legacy-Goldens gruen,
+R197-Generator/Web-Sweep 480/481. Derselbe neue Zahlenzustand fehlte auch in
+der separaten JavaScript-vs-Jinja-Referenzfixture; dort ebenfalls die echten
+Nulldefaults ergaenzt. Kein Labeltest entfernt, kein Renderfehler zugelassen.
+Auch der .77-Entwurf aus 0421ff0 wurde nicht ausgeliefert; unveraendert unter
+releases/iron77/rejected-0421ff0. Neuer vollstaendiger Nachlauf erforderlich.
 
 Vollworkflow, genaue CI-Revision und komplettes ZIP
 werden nach Abschluss separat angehaengt. Keine vorweggenommene Gesamtfreigabe.
