@@ -167,7 +167,7 @@ class ThermalLifecycle(unittest.TestCase):
     def test_old_tool_filtered_live_guard_mutation_allows_flow_target_change(self):
         with rig(CASES[0])as r:
             sec='gcode_macro SET_LIVE_HOTEND_TEMP';text=r.cfg.get(sec,'gcode')
-            mutated=text.replace("printer['gcode_macro _FLOW_SD'].active %}","printer['gcode_macro _FLOW_SD'].active and printer['gcode_macro _FLOW_SD'].tool in ('Temp','Iron') %}",1)
+            mutated=text.replace(" %}"," and printer['gcode_macro _FLOW_SD'].tool in ('Temp','Iron') %}",1)
             self.assertNotEqual(text,mutated);r.cfg.set(sec,'gcode',mutated);r.cmd('SET_LIVE_HOTEND_TEMP T=240')
             self.assertEqual(240,r.p['extruder']['target']) # proves regression oracle would catch old code
 

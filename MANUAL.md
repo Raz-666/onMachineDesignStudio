@@ -63,7 +63,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.78`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.79`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -3132,6 +3132,19 @@ an automatically relabelled measurement. Z/fan, pause/resume/cancel and Temp
 cooling gates remain usable. Normal/legacy prints with inactive SD state are
 unchanged. Setup and limits: `docs-notes/CALIBRATION-HEAT-26.78.md`.
 No physical heat-transfer or hardware-stop-time certification.
+
+### Shared SD calibration stop failure handling
+
+Heaters are switched off and a stop latch set BEFORE native cancellation.
+If CANCEL_PRINT_BASE raises, the phase remains Stopp angefordert: no automatic
+resume, reheat, motion or successful result through the shared SD controls.
+Resume/M24 cannot clear the latch. M24 also respects unfinished calibration
+heat gates. Only normal native cancel return clears the latch and permits
+motionless cleanup; this is software confirmation, not a physical MCU stop ACK.
+Fix the cause before retrying Cancel; never force native aliases or clear latch
+variables by hand. Normal non-calibration print handling remains unchanged.
+Setup, recovery and limits: `docs-notes/CALIBRATION-STOP-26.79.md`.
+No hardware-stop-time or physical heater safety certification.
 
 ### 10.12 The per-material recipe
 

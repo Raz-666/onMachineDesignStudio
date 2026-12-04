@@ -2160,6 +2160,13 @@ chapter('10','Calibration — the ladder to good prints',
     'hotend actual within 3C, and can_extrude=true. Nonfinite status fails closed. Z/fan and Temp '
     'cooling gates remain usable. Normal/legacy prints with inactive SD state are unchanged. '
     'Setup: docs-notes/CALIBRATION-HEAT-26.78.md. No hardware acceptance.'),
+  H2('Shared SD calibration stop failures'),
+  P('Heaters off and stop latch BEFORE native cancel. If CANCEL_PRINT_BASE raises, Stopp angefordert '
+    'remains latched; no shared resume/reheat/motion/success. Resume/M24 cannot clear the latch. '
+    'M24 also respects unfinished calibration heat gates. Only normal cancel return permits '
+    'motionless cleanup: software confirmation, not a physical MCU stop ACK. Check the cause '
+    'before retrying Cancel; never force native aliases or reset latch variables by hand. '
+    'Normal non-calibration handling unchanged. docs-notes/CALIBRATION-STOP-26.79.md. No hardware certificate.'),
   H2('26.39 calibration repair - important limits'),
   P('Several legacy direct calibration macros are NOT Virtual-SD print jobs. Reliable live cancellation, '
     'babystepping and fan control remain open for those paths. Do not equate visible menu/status with '

@@ -3,7 +3,7 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-30.78 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-30.79 (R285). Auto-checked against reality by
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -442,3 +442,11 @@ through pinned real Klipper dispatch/VirtualSD/PauseResume with simulated device
 Common live-temperature lock, S0 cancel and fail-closed positive-extrusion window;
 no geometry or native non-calibration temperature policy change. See
 `docs-notes/CALIBRATION-HEAT-26.78.md`. No hardware acceptance.
+
+## Shared SD calibration stop latch
+
+`tools/test_release81_calibration_stop.py`: native-cancel failure injection for
+all six generated SD tools, heaters off before fallible cancel, latched stop
+until normal software return, blocked resume/helpers and guarded M24 heat gates.
+Real pinned dispatch/VirtualSD/PauseResume, simulated devices and explicit
+negative mutations. `docs-notes/CALIBRATION-STOP-26.79.md`; no hardware certificate.

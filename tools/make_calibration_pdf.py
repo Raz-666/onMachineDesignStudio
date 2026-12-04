@@ -123,6 +123,13 @@ def main(toc_seiten=None):
     kb.add_toc(toc_seiten or TOC_STD)
 
     # ---------------------------------------------------------------- Kapitel 1
+    kb.story += H1('Kalibrier-Abbruch auch bei nativem Cancel-Fehler')
+    kb.story += P('Heizer aus und Stopp-Sperre VOR CANCEL_PRINT_BASE. Bei Ausnahme bleibt Stopp angefordert '
+                  'verriegelt: kein Weiter/M24, kein Wiederheizen, kein neuer Erfolg. Erst normale '
+                  'Software-Rueckkehr des Cancel gibt bewegungslosen Cleanup frei; keine physische MCU-Quittung. '
+                  'Ursache pruefen, dann Cancel erneut versuchen. Keine Sperrvariablen oder nativen Aliase erzwingen. '
+                  'M24 respektiert auch normale Kalibrier-Heizgates. Details: docs-notes/CALIBRATION-STOP-26.79.md. '
+                  'Keine physische Druck- oder Heizschutz-Zertifizierung.')
     kb.story += H1('Einheitlicher Temperaturschutz fuer sechs SD-Kalibrierungen')
     kb.story += P('Flow/Smooth/PA/Retract/Temp/Iron: keine Live-Aenderung der eingefrorenen Heizziele, '
                   'auch nicht in Pause. M104/M109/M140/M190 mit S0 brechen den gesamten Test ab. '

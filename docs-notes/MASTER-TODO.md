@@ -1,3 +1,14 @@
+## 26.79: Heizer aus und Stopp-Sperre vor falliblem Cancel
+
+Alle sechs SD-Kalibrierungen schalten vor dem nativen Cancel aus und halten
+bei dessen Fehler einen gesperrten Stoppzustand. Weiter/M24 und Dateihilfen
+koennen ihn nicht aufheben. Erst erfolgreiche Software-Rueckkehr des Cancel
+loest die Sperre und gibt bewegungslosen Cleanup frei; keine MCU-Stoppquittung.
+M24 respektiert jetzt auch die normalen Heizgates der Kalibrierungen.
+Details: `docs-notes/CALIBRATION-STOP-26.79.md`. Belege separat nach Abschluss.
+Keine Messgeometrie oder Toleranz geaendert, keine physische Druckabnahme.
+MASTER/A38/C39/Botanicals sowie 32607/93061 bleiben offen.
+
 ## 26.78: gemeinsamer Temperaturschutz fuer sechs SD-Kalibrierungen
 
 Live-Temperatursperre und Pruefung vor positiver Extrusion gelten jetzt auch
