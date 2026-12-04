@@ -26,7 +26,15 @@ und Datei-Hashes geprueft. 23/23 vorherige .76-Generator-Goldens bytegleich
 bei ausschliesslich im Speicher zurueckgesetztem Versionsstempel, danach
 bewusster Stempel-Neufreeze und 23/23 erneut erfolgreich.
 
-Vollworkflow, genaue CI-Revision, Default-Reader-Belege und komplettes ZIP
+Drei vollstaendige Reader-Laeufe complete: Default 2 Layer/724 Moves,
+6 Karten/3 Basen 4 Layer/3007 Moves, Dezimalfall 3 Layer/284 Moves.
+Alle Heizer aus, MCR restauriert, Ergebnis report-only; keine Hardwareabnahme.
+Initialer Makrovolltest: 2076/2078; zwei Menue-Renderchecks scheiterten an
+fehlenden neuen test_line/test_value/test_speed im alten Referenzdrucker.
+Fixture um dieselben numerischen Nullwerte wie das reale Makro ergaenzt,
+keine Assertions entfernt oder abgeschwaecht. Abschliessender Volltest folgt.
+
+Vollworkflow, genaue CI-Revision und komplettes ZIP
 werden nach Abschluss separat angehaengt. Keine vorweggenommene Gesamtfreigabe.
 Keine physische Druck-/Haftungs-/Montageabnahme. MASTER/A38/C39/Botanicals und
 32607/93061 bleiben offen, ohne Quellersatz oder neue Toleranzen.
