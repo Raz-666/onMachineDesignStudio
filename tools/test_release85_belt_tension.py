@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Motionless LCD tension estimate, not a tension sensor or printer approval."""
 import configparser
+import hashlib
 from copy import deepcopy
 from decimal import Decimal,localcontext
 import itertools
 import json
-from pathlib import Path
 import subprocess
+from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 from test_release39_calibration_feedback import render
 from test_release43_flow_sd import ENV
 from test_release80_calibration_heat import CASES,rig,Rig
@@ -154,10 +156,34 @@ class BeltCalculator(unittest.TestCase):
             r.cfg.set(section,'gcode',body.replace(old,new,1));r.cmd('BELT_TENSION_SET SPAN=200 MASS=6 F1=50 F2=100 F3=200')
             self.assertNotAlmostEqual(independent(200,6,[50,100,200])['tension'],calc(r)['tension'])
 
+    def test_shipped_browser_evaluator_matches_lcd_for_empty_and_populated_snapshots(self):
+        html=(ROOT/'web/index.html').read_text();a='// ==== R201 live evaluator';b='// ==== end R201 live evaluator ===='
+        js=html[html.index(a):html.index(b)+len(b)]
+        c=configparser.RawConfigParser(interpolation=None);c.read(ROOT/'menus/lcd_menues.cfg');r=self.new()
+        for command in ('BELT_TENSION_RESET','BELT_TENSION_SET SPAN=200 MASS=6 TARGET=15 F1=99 F2=100 F3=101',
+                        'BELT_TENSION_SET SPAN=2000 MASS=100 TARGET=0 F1=1000 F2=1000 F3=1000',
+                        'BELT_TENSION_SET SPAN=1 MASS=.01 TARGET=1000 F1=.1 F2=.1 F3=.1'):
+            r.cmd(command);calc(r);rows=[];expected=[]
+            for sec in c.sections():
+                if not sec.startswith(MENU):continue
+                value=ui(r)[sec.rsplit(' __',1)[1]]if c.get(sec,'type')=='input'else None
+                name=c.get(sec,'name');enable=c.get(sec,'enable',fallback='{True}')
+                rows.append(dict(name=name,enable=enable,value=value))
+                ctx=dict(printer=r.p,menu={'input':value})
+                expected.append(dict(name=ENV.from_string(name).render(**ctx),enable=ENV.from_string(enable).render(**ctx)=='True'))
+            payload={'gcode_macro _BELT_TENSION_UI':deepcopy(ui(r))}
+            harness=js+'\nconst PR='+json.dumps(payload)+';const rows='+json.dumps(rows)+';console.log(JSON.stringify(rows.map(r=>({name:evalName(r.name,PR,r.value),enable:evalEnable(r.enable,PR)}))));'
+            got=subprocess.check_output(['node','-e',harness],text=True)
+            self.assertEqual(expected,json.loads(got),command)
+
     def test_legacy_calibrate_belt_body_is_unchanged_from_82(self):
-        old=configparser.RawConfigParser(interpolation=None);old.read_string(subprocess.check_output(['git','show','a63a612:macros/12_maintenance.cfg'],text=True))
-        new=configparser.RawConfigParser(interpolation=None);new.read(ROOT/'macros/12_maintenance.cfg')
-        self.assertEqual(old.get('gcode_macro CALIBRATE_BELT','gcode'),new.get('gcode_macro CALIBRATE_BELT','gcode'))
+        fixture=ROOT/'testfixtures/belt_diagnostic_26_82.cfg'
+        self.assertEqual('45bb787c8c723793e5601bfd62341565760709fe70534be243805a1954b14a1c',hashlib.sha256(fixture.read_bytes()).hexdigest())
+        # This regression must work in a shallow checkout, without any git call.
+        with patch('subprocess.check_output',side_effect=AssertionError('history access forbidden')):
+            old=configparser.RawConfigParser(interpolation=None);old.read(fixture)
+            new=configparser.RawConfigParser(interpolation=None);new.read(ROOT/'macros/12_maintenance.cfg')
+            self.assertEqual(old.get('gcode_macro CALIBRATE_BELT','gcode'),new.get('gcode_macro CALIBRATE_BELT','gcode'))
 
     def test_lcd_edits_route_through_validator_and_results_fit_20_columns(self):
         c=configparser.RawConfigParser(interpolation=None);c.read(ROOT/'menus/lcd_menues.cfg');r=self.new();setup(r);calc(r)

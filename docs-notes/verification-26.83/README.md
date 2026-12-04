@@ -7,7 +7,7 @@ wurden ausschliesslich synthetische Zahlen eingegeben, KEINE Sensorwerte
 am Drucker erhoben. Reine RAM-Operationen/RESPOND, keine Motor-/Heizerbefehle,
 keine SAVE_VARIABLE-/SAVE_CONFIG-, Offset-/Skalierungs-/Profilkorrekturen.
 
-Die neue Suite hat 16 Methoden: unabhaengiges Decimal-Orakel in SI,
+Die finale neue Suite hat 17 Methoden: unabhaengiges Decimal-Orakel in SI,
 Permutationen/Median/Spannweite, quadratische Skalierung und Rechengrenzen,
 fehlende Daten/Sollwerte, atomare Ablehnung von Text/NaN/Inf/Unbekanntem,
 frische Messreihen/Snapshotinvalidierung, erneut validierter RAM-Zustand,
@@ -44,6 +44,33 @@ bytegleich .82, CALIBRATE_BELT-Body parsergenau gleich .82. Keine Geometrie,
 FIFO, Heizgrenze, Kalibrier-Ergebnisformel oder Bauteiltoleranz geaendert.
 Beide Legacy-Engines nur Release-Stempel; 23 alte Goldens mit In-Memory-
 Altstempel gegen .82 unabhaengig bewiesen, dann intentionaler Stamp-Refreeze.
+
+Der erste Quell-CI-Lauf 47416625945 scheiterte im Hostblock. Detail-Logs
+waren am Netzwerk-Redirect nicht abrufbar; Annotationen allein nennen keinen
+spezifischen Testfehler. Im neuen Test fand sich eine Git-History-Abhaengigkeit,
+die ohne Git-History isoliert reproduzierbar scheitert. Jetzt exakte SHA-
+gepinnte .82-Fixture mit Provenienz statt git show im Test; positiv geprueft
+mit GIT_DIR=/dev/null und verbotenem subprocess.check_output. Kein Fetch der
+vollen Historie und keine abgeschwaechte historische Bodypruefung.
+
+Lokal passierte der erste Vollworkflow den Hostblock, scheiterte aber in R197
+an vier Web-Integrationschecks. Prozent-g-Formatierung war im Browser nicht
+unterstuetzt, leere Dict-Wahrheit und ungeschuetzte Sollzugriffe nicht auf
+beiden Oberflaechen gleich. Korrektur: drei bereits im Snapshot formatierte
+Anzeigestrings, explizite result-Laenge und default(0) fuer Sollzugriffe.
+Zahlen/Formel bleiben unveraendert. Neue 17. Methode prueft die ausgelieferte
+JavaScript-Auswertung gegen Jinja fuer ALLE neuen Namen/Enables mit leeren,
+normalen, fehlenden-Soll- und Grenz-Snapshots. Erster Browser-Gegenlauf fand
+noch NaN-Labels, danach explizite Laenge statt Dict-Wahrheit und 17/17 gruen.
+R197 bekommt den tatsaechlich neuen, begrenzten RAM-Status (sechs Zahlen plus
+Ergebnisdict); bisheriges 26-Objekte-Budget fuer die anderen Objekte bleibt
+unveraendert, genau ein benannter Rechnerstatus kommt dazu. Keine beliebigen
+Generatorobjekte oder groesseren Quelldaten im Livepoll.
+
+Erster ZIP-Kandidat aus 888a98a war noch NICHT geliefert/committet. Er liegt
+unveraendert mit eigenem Ref/Hash unter releases/belt83/initial-candidate/,
+wird nicht als fertige Freigabe ausgegeben. Endpaket entsteht zweimal neu
+vom korrigierten Quellcommit. Alle bis .82 gelieferten Archive unveraendert.
 
 Abschliessende Testergebnisse, Quell-CI und das reproduzierbare komplette ZIP
 werden nach erfolgreichem Abschluss ergaenzt. Keine vorweggenommene Freigabe.

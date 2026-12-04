@@ -15,7 +15,10 @@
       "spread": 2.0,
       "tension": 9.6,
       "target_frequency": 125.0,
-      "delta": -5.4
+      "delta": -5.4,
+      "tension_text": "9.6",
+      "target_text": "15",
+      "delta_text": "-5.4"
     },
     "sd_saved_snapshot_unchanged": true,
     "frozen_parameters_unchanged": true,
@@ -40,7 +43,10 @@
       "spread": 2.0,
       "tension": 9.6,
       "target_frequency": 125.0,
-      "delta": -5.4
+      "delta": -5.4,
+      "tension_text": "9.6",
+      "target_text": "15",
+      "delta_text": "-5.4"
     },
     "sd_saved_snapshot_unchanged": true,
     "frozen_parameters_unchanged": true,
@@ -65,7 +71,10 @@
       "spread": 2.0,
       "tension": 9.6,
       "target_frequency": 125.0,
-      "delta": -5.4
+      "delta": -5.4,
+      "tension_text": "9.6",
+      "target_text": "15",
+      "delta_text": "-5.4"
     },
     "sd_saved_snapshot_unchanged": true,
     "frozen_parameters_unchanged": true,
@@ -90,7 +99,10 @@
       "spread": 2.0,
       "tension": 9.6,
       "target_frequency": 125.0,
-      "delta": -5.4
+      "delta": -5.4,
+      "tension_text": "9.6",
+      "target_text": "15",
+      "delta_text": "-5.4"
     },
     "sd_saved_snapshot_unchanged": true,
     "frozen_parameters_unchanged": true,
@@ -115,7 +127,10 @@
       "spread": 2.0,
       "tension": 9.6,
       "target_frequency": 125.0,
-      "delta": -5.4
+      "delta": -5.4,
+      "tension_text": "9.6",
+      "target_text": "15",
+      "delta_text": "-5.4"
     },
     "sd_saved_snapshot_unchanged": true,
     "frozen_parameters_unchanged": true,
@@ -140,7 +155,10 @@
       "spread": 2.0,
       "tension": 9.6,
       "target_frequency": 125.0,
-      "delta": -5.4
+      "delta": -5.4,
+      "tension_text": "9.6",
+      "target_text": "15",
+      "delta_text": "-5.4"
     },
     "sd_saved_snapshot_unchanged": true,
     "frozen_parameters_unchanged": true,
@@ -165,7 +183,10 @@
       "spread": 2.0,
       "tension": 9.6,
       "target_frequency": 125.0,
-      "delta": -5.4
+      "delta": -5.4,
+      "tension_text": "9.6",
+      "target_text": "15",
+      "delta_text": "-5.4"
     },
     "sd_saved_snapshot_unchanged": true,
     "frozen_parameters_unchanged": true,
@@ -190,7 +211,10 @@
       "spread": 2.0,
       "tension": 9.6,
       "target_frequency": 125.0,
-      "delta": -5.4
+      "delta": -5.4,
+      "tension_text": "9.6",
+      "target_text": "15",
+      "delta_text": "-5.4"
     },
     "sd_saved_snapshot_unchanged": true,
     "frozen_parameters_unchanged": true,
@@ -215,7 +239,10 @@
       "spread": 2.0,
       "tension": 9.6,
       "target_frequency": 125.0,
-      "delta": -5.4
+      "delta": -5.4,
+      "tension_text": "9.6",
+      "target_text": "15",
+      "delta_text": "-5.4"
     },
     "sd_saved_snapshot_unchanged": true,
     "frozen_parameters_unchanged": true,
@@ -240,7 +267,10 @@
       "spread": 2.0,
       "tension": 9.6,
       "target_frequency": 125.0,
-      "delta": -5.4
+      "delta": -5.4,
+      "tension_text": "9.6",
+      "target_text": "15",
+      "delta_text": "-5.4"
     },
     "sd_saved_snapshot_unchanged": true,
     "frozen_parameters_unchanged": true,
@@ -265,7 +295,10 @@
       "spread": 2.0,
       "tension": 9.6,
       "target_frequency": 125.0,
-      "delta": -5.4
+      "delta": -5.4,
+      "tension_text": "9.6",
+      "target_text": "15",
+      "delta_text": "-5.4"
     },
     "sd_saved_snapshot_unchanged": true,
     "frozen_parameters_unchanged": true,
@@ -290,7 +323,10 @@
       "spread": 2.0,
       "tension": 9.6,
       "target_frequency": 125.0,
-      "delta": -5.4
+      "delta": -5.4,
+      "tension_text": "9.6",
+      "target_text": "15",
+      "delta_text": "-5.4"
     },
     "sd_saved_snapshot_unchanged": true,
     "frozen_parameters_unchanged": true,

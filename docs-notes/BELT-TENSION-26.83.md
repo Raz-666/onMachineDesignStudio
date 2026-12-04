@@ -105,7 +105,9 @@ Umrechnung, nicht dieselbe 1e9-Implementierungsformel.
 Recording-/Statusdoppelgaenger, unabhaengige Decimal-Rechnung, Permutationen,
 quadratische Skalierung, falsche Einheiten-/Mittelwert-Gegenmutationen,
 atomare Ablehnung, veraltete Snapshots, leere/20-Spalten-LCD-Templates und
-komplette LCD-Eingabefolge. Alle sechs laufenden SD-Kalibrierungen koennen
+komplette LCD-Eingabefolge sowie Browser-/Jinja-Paritaet mit leerem und
+berechnetem Snapshot. Alte Diagnosebody-Fixture ist SHA-gepinnt, der Test
+braucht keine Git-History. Alle sechs laufenden SD-Kalibrierungen koennen
 nach reiner Rechnerbedienung ohne Snapshot-/Praeferenzaenderung fertig werden.
 Keine reale Display-, Mikrofon-, Kraftmessungs-, Motor- oder Druckerabnahme.
 Abschlussbelege unter `verification-26.83/`.

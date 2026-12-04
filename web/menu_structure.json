@@ -8,7 +8,7 @@
   "vsdlist": 1,
   "input": 660
  },
- "sha256": "8f711acc4e24a796",
+ "sha256": "82591b7a98f19f59",
  "live_objects": [
   "bed_mesh",
   "configfile",
@@ -25476,7 +25476,7 @@
          {
           "id": "__main __maint __belt __tension __estimate",
           "type": "command",
-          "name": "T~ {'%.3g' % printer['gcode_macro _BELT_TENSION_UI'].result.tension if printer['gcode_macro _BELT_TENSION_UI'].result else '-'}N",
+          "name": "T~ {printer['gcode_macro _BELT_TENSION_UI'].result.tension_text|default('-') if printer['gcode_macro _BELT_TENSION_UI'].result|length > 0 else '-'}N",
           "enable": "{printer['gcode_macro _BELT_TENSION_UI'].result|length > 0}",
           "gcode": [
            "RESPOND MSG=\"Naeherung aus Eingabesnapshot, kein Messsensor, keine Toleranzabnahme. Bei anderer Achse/Geometrie neu messen.\""
@@ -25486,7 +25486,7 @@
          {
           "id": "__main __maint __belt __tension __median",
           "type": "command",
-          "name": "fMed {'%.1f' % printer['gcode_macro _BELT_TENSION_UI'].result.median if printer['gcode_macro _BELT_TENSION_UI'].result else '-'}Hz",
+          "name": "fMed {'%.1f' % printer['gcode_macro _BELT_TENSION_UI'].result.median if printer['gcode_macro _BELT_TENSION_UI'].result|length > 0 else '-'}Hz",
           "enable": "{printer['gcode_macro _BELT_TENSION_UI'].result|length > 0}",
           "gcode": [
            "RESPOND MSG=\"Naeherung aus Eingabesnapshot, kein Messsensor, keine Toleranzabnahme. Bei anderer Achse/Geometrie neu messen.\""
@@ -25496,7 +25496,7 @@
          {
           "id": "__main __maint __belt __tension __spread",
           "type": "command",
-          "name": "Streu {'%.1f' % printer['gcode_macro _BELT_TENSION_UI'].result.spread if printer['gcode_macro _BELT_TENSION_UI'].result else '-'}%",
+          "name": "Streu {'%.1f' % printer['gcode_macro _BELT_TENSION_UI'].result.spread if printer['gcode_macro _BELT_TENSION_UI'].result|length > 0 else '-'}%",
           "enable": "{printer['gcode_macro _BELT_TENSION_UI'].result|length > 0}",
           "gcode": [
            "RESPOND MSG=\"Naeherung aus Eingabesnapshot, kein Messsensor, keine Toleranzabnahme. Bei anderer Achse/Geometrie neu messen.\""
@@ -25506,8 +25506,8 @@
          {
           "id": "__main __maint __belt __tension __target_value",
           "type": "command",
-          "name": "Soll {'%.3g' % printer['gcode_macro _BELT_TENSION_UI'].result.target if printer['gcode_macro _BELT_TENSION_UI'].result else '-'}N",
-          "enable": "{printer['gcode_macro _BELT_TENSION_UI'].result|length > 0 and printer['gcode_macro _BELT_TENSION_UI'].result.target > 0}",
+          "name": "Soll {printer['gcode_macro _BELT_TENSION_UI'].result.target_text|default('-') if printer['gcode_macro _BELT_TENSION_UI'].result|length > 0 else '-'}N",
+          "enable": "{printer['gcode_macro _BELT_TENSION_UI'].result|length > 0 and printer['gcode_macro _BELT_TENSION_UI'].result.target|default(0) > 0}",
           "gcode": [
            "RESPOND MSG=\"Naeherung aus Eingabesnapshot, kein Messsensor, keine Toleranzabnahme. Bei anderer Achse/Geometrie neu messen.\""
           ],
@@ -25516,8 +25516,8 @@
          {
           "id": "__main __maint __belt __tension __target_frequency",
           "type": "command",
-          "name": "fSoll~ {'%.1f' % printer['gcode_macro _BELT_TENSION_UI'].result.target_frequency if printer['gcode_macro _BELT_TENSION_UI'].result else '-'}Hz",
-          "enable": "{printer['gcode_macro _BELT_TENSION_UI'].result|length > 0 and printer['gcode_macro _BELT_TENSION_UI'].result.target > 0}",
+          "name": "fSoll~ {'%.1f' % printer['gcode_macro _BELT_TENSION_UI'].result.target_frequency if printer['gcode_macro _BELT_TENSION_UI'].result|length > 0 else '-'}Hz",
+          "enable": "{printer['gcode_macro _BELT_TENSION_UI'].result|length > 0 and printer['gcode_macro _BELT_TENSION_UI'].result.target|default(0) > 0}",
           "gcode": [
            "RESPOND MSG=\"Naeherung aus Eingabesnapshot, kein Messsensor, keine Toleranzabnahme. Bei anderer Achse/Geometrie neu messen.\""
           ],
@@ -25526,8 +25526,8 @@
          {
           "id": "__main __maint __belt __tension __delta",
           "type": "command",
-          "name": "Delta~ {'%.3g' % printer['gcode_macro _BELT_TENSION_UI'].result.delta if printer['gcode_macro _BELT_TENSION_UI'].result else '-'}N",
-          "enable": "{printer['gcode_macro _BELT_TENSION_UI'].result|length > 0 and printer['gcode_macro _BELT_TENSION_UI'].result.target > 0}",
+          "name": "Delta~ {printer['gcode_macro _BELT_TENSION_UI'].result.delta_text|default('-') if printer['gcode_macro _BELT_TENSION_UI'].result|length > 0 else '-'}N",
+          "enable": "{printer['gcode_macro _BELT_TENSION_UI'].result|length > 0 and printer['gcode_macro _BELT_TENSION_UI'].result.target|default(0) > 0}",
           "gcode": [
            "RESPOND MSG=\"Naeherung aus Eingabesnapshot, kein Messsensor, keine Toleranzabnahme. Bei anderer Achse/Geometrie neu messen.\""
           ],
@@ -25537,7 +25537,7 @@
           "id": "__main __maint __belt __tension __no_target",
           "type": "command",
           "name": "Kein Hersteller-Soll",
-          "enable": "{printer['gcode_macro _BELT_TENSION_UI'].result|length > 0 and printer['gcode_macro _BELT_TENSION_UI'].result.target == 0}",
+          "enable": "{printer['gcode_macro _BELT_TENSION_UI'].result|length > 0 and printer['gcode_macro _BELT_TENSION_UI'].result.target|default(0) == 0}",
           "gcode": [
            "RESPOND MSG=\"Ohne Hersteller-Soll kein Zielvergleich. 0 bedeutet unbekannt, nicht 0N.\""
           ],

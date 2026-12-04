@@ -961,6 +961,8 @@ else:
         'input_shaper': {'shaper_type_x': 'mzv', 'shaper_freq_x': 38.2,
                          'shaper_type_y': 'ei', 'shaper_freq_y': 32.0},
     }
+    # .83: one bounded RAM calculator object, with shipped empty defaults.
+    FIX['gcode_macro _BELT_TENSION_UI'] = dict(span=0.0,mass=0.0,target=0.0,f1=0.0,f2=0.0,f3=0.0,result={})
     # .45: the additional live object has exactly four scalar status fields.
     FIX['gcode_macro CALIBRATE_STEPS'] = {'axis': '-', 'deviation': 0.0, 'rotation': 0.0, 'valid': 0}
     # .42: preflight UI defaults are exported/queryable like other macro objects.
@@ -1256,7 +1258,8 @@ check('T3b export: live_objects present - exactly the menu references '
       % len(_lo204),
       'gcode_macro _STATE' in _lo204 and 'save_variables' in _lo204
       and 'print_stats' in _lo204 and 'gcode_macro GEN_LABELS' not in _lo204
-      and len(_lo204) <= 26  # .46: bounded Frame list UI (count + eight short rows)
+      and 'gcode_macro _BELT_TENSION_UI' in _lo204
+      and len(set(_lo204) - {'gcode_macro _BELT_TENSION_UI'}) <= 26  # .83: exactly one additional bounded RAM object
       and set(_lo204) == set(mje.extract_live_objects(mje.parse_menu_cfg(
           os.path.join(REPO, 'menus', 'lcd_menues.cfg')))))
 

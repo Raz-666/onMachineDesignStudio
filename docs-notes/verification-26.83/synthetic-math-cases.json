@@ -23,7 +23,10 @@
       "spread": 0.0,
       "tension": 1.0,
       "target_frequency": 0.0,
-      "delta": 0.0
+      "delta": 0.0,
+      "tension_text": "1",
+      "target_text": "0",
+      "delta_text": "0"
     },
     "independent_decimal_si": {
       "tension": 1.0,
@@ -58,7 +61,10 @@
       "spread": 2.0,
       "tension": 9.6,
       "target_frequency": 125.0,
-      "delta": -5.4
+      "delta": -5.4,
+      "tension_text": "9.6",
+      "target_text": "15",
+      "delta_text": "-5.4"
     },
     "independent_decimal_si": {
       "tension": 9.6,
@@ -93,7 +99,10 @@
       "spread": 150.0,
       "tension": 9.6,
       "target_frequency": 0.0,
-      "delta": 0.0
+      "delta": 0.0,
+      "tension_text": "9.6",
+      "target_text": "0",
+      "delta_text": "0"
     },
     "independent_decimal_si": {
       "tension": 9.6,
@@ -128,7 +137,10 @@
       "spread": 0.0,
       "tension": 4.0000000000000006e-13,
       "target_frequency": 5000000.0,
-      "delta": -999.9999999999995
+      "delta": -999.9999999999995,
+      "tension_text": "4e-13",
+      "target_text": "1e+03",
+      "delta_text": "-1e+03"
     },
     "independent_decimal_si": {
       "tension": 4e-13,
@@ -163,7 +175,10 @@
       "spread": 0.0,
       "tension": 1600000.0,
       "target_frequency": 0.0,
-      "delta": 0.0
+      "delta": 0.0,
+      "tension_text": "1.6e+06",
+      "target_text": "0",
+      "delta_text": "0"
     },
     "independent_decimal_si": {
       "tension": 1600000.0,
@@ -198,7 +213,10 @@
       "spread": 264.6649260226284,
       "tension": 255.86899651399682,
       "target_frequency": 39.34339409312275,
-      "delta": 225.86899651399682
+      "delta": 225.86899651399682,
+      "tension_text": "256",
+      "target_text": "30",
+      "delta_text": "226"
     },
     "independent_decimal_si": {
       "tension": 255.8689965139968,
@@ -233,7 +251,10 @@
       "spread": 205.33188248095755,
       "tension": 0.4496442764000001,
       "target_frequency": 866.7841720414475,
-      "delta": -9.5503557236
+      "delta": -9.5503557236,
+      "tension_text": "0.45",
+      "target_text": "10",
+      "delta_text": "-9.55"
     },
     "independent_decimal_si": {
       "tension": 0.4496442764,
@@ -268,7 +289,10 @@
       "spread": 214.88577745025796,
       "tension": 14.885083403366398,
       "target_frequency": 136.22281198601638,
-      "delta": -0.1149165966336021
+      "delta": -0.1149165966336021,
+      "tension_text": "14.9",
+      "target_text": "15",
+      "delta_text": "-0.115"
     },
     "independent_decimal_si": {
       "tension": 14.8850834033664,
@@ -303,7 +327,10 @@
       "spread": 86.95543314972457,
       "tension": 794.9363551623168,
       "target_frequency": 44.79627281892022,
-      "delta": 784.9363551623168
+      "delta": 784.9363551623168,
+      "tension_text": "795",
+      "target_text": "10",
+      "delta_text": "785"
     },
     "independent_decimal_si": {
       "tension": 794.9363551623168,
@@ -338,7 +365,10 @@
       "spread": 241.25269978401727,
       "tension": 38.60412790837119,
       "target_frequency": 0.0,
-      "delta": 0.0
+      "delta": 0.0,
+      "tension_text": "38.6",
+      "target_text": "0",
+      "delta_text": "0"
     },
     "independent_decimal_si": {
       "tension": 38.6041279083712,
@@ -373,7 +403,10 @@
       "spread": 56.42988364972443,
       "tension": 2602.2793939074004,
       "target_frequency": 20.24599937042926,
-      "delta": 2592.2793939074004
+      "delta": 2592.2793939074004,
+      "tension_text": "2.6e+03",
+      "target_text": "10",
+      "delta_text": "2.59e+03"
     },
     "independent_decimal_si": {
       "tension": 2602.2793939074,
@@ -408,7 +441,10 @@
       "spread": 34.28347280334727,
       "tension": 3813.12876271022,
       "target_frequency": 61.926587433894525,
-      "delta": 3713.12876271022
+      "delta": 3713.12876271022,
+      "tension_text": "3.81e+03",
+      "target_text": "100",
+      "delta_text": "3.71e+03"
     },
     "independent_decimal_si": {
       "tension": 3813.1287627102206,
@@ -443,7 +479,10 @@
       "spread": 240.0,
       "tension": 175.07603633807997,
       "target_frequency": 82.16895912269405,
-      "delta": 145.07603633807997
+      "delta": 145.07603633807997,
+      "tension_text": "175",
+      "target_text": "30",
+      "delta_text": "145"
     },
     "independent_decimal_si": {
       "tension": 175.07603633808,
@@ -478,7 +517,10 @@
       "spread": 67.64325721671693,
       "tension": 3997.143868355352,
       "target_frequency": 23.218290792122144,
-      "delta": 3987.143868355352
+      "delta": 3987.143868355352,
+      "tension_text": "4e+03",
+      "target_text": "10",
+      "delta_text": "3.99e+03"
     },
     "independent_decimal_si": {
       "tension": 3997.143868355352,
@@ -513,7 +555,10 @@
       "spread": 103.00832661831856,
       "tension": 4.343176267776,
       "target_frequency": 978.475454820546,
-      "delta": -25.656823732223998
+      "delta": -25.656823732223998,
+      "tension_text": "4.34",
+      "target_text": "30",
+      "delta_text": "-25.7"
     },
     "independent_decimal_si": {
       "tension": 4.343176267776,
@@ -548,7 +593,10 @@
       "spread": 110.22670025188917,
       "tension": 219.082971969,
       "target_frequency": 268.21693470469717,
-      "delta": 119.082971969
+      "delta": 119.082971969,
+      "tension_text": "219",
+      "target_text": "100",
+      "delta_text": "119"
     },
     "independent_decimal_si": {
       "tension": 219.082971969,
@@ -583,7 +631,10 @@
       "spread": 126.57189721159104,
       "tension": 876.9451332843521,
       "target_frequency": 23.920658109671486,
-      "delta": 861.9451332843521
+      "delta": 861.9451332843521,
+      "tension_text": "877",
+      "target_text": "15",
+      "delta_text": "862"
     },
     "independent_decimal_si": {
       "tension": 876.945133284352,
@@ -618,7 +669,10 @@
       "spread": 140.1862464183381,
       "tension": 13.018122061056,
       "target_frequency": 0.0,
-      "delta": 0.0
+      "delta": 0.0,
+      "tension_text": "13",
+      "target_text": "0",
+      "delta_text": "0"
     },
     "independent_decimal_si": {
       "tension": 13.018122061056,
@@ -653,7 +707,10 @@
       "spread": 90.09511993382961,
       "tension": 3379.289537520001,
       "target_frequency": 26.30713723295267,
-      "delta": 3369.289537520001
+      "delta": 3369.289537520001,
+      "tension_text": "3.38e+03",
+      "target_text": "10",
+      "delta_text": "3.37e+03"
     },
     "independent_decimal_si": {
       "tension": 3379.28953752,
@@ -688,7 +745,10 @@
       "spread": 59.23613661402865,
       "tension": 377.3108885236712,
       "target_frequency": 76.78185488368595,
-      "delta": 347.3108885236712
+      "delta": 347.3108885236712,
+      "tension_text": "377",
+      "target_text": "30",
+      "delta_text": "347"
     },
     "independent_decimal_si": {
       "tension": 377.3108885236712,
@@ -723,7 +783,10 @@
       "spread": 50.3781512605042,
       "tension": 859.7752498809599,
       "target_frequency": 162.33586639242114,
-      "delta": 759.7752498809599
+      "delta": 759.7752498809599,
+      "tension_text": "860",
+      "target_text": "100",
+      "delta_text": "760"
     },
     "independent_decimal_si": {
       "tension": 859.77524988096,
@@ -758,7 +821,10 @@
       "spread": 58.34021469859621,
       "tension": 799.7702542493439,
       "target_frequency": 171.28585929340588,
-      "delta": 699.7702542493439
+      "delta": 699.7702542493439,
+      "tension_text": "800",
+      "target_text": "100",
+      "delta_text": "700"
     },
     "independent_decimal_si": {
       "tension": 799.770254249344,
@@ -793,7 +859,10 @@
       "spread": 42.823029981427446,
       "tension": 10.4543047386288,
       "target_frequency": 638.4680761058758,
-      "delta": -19.5456952613712
+      "delta": -19.5456952613712,
+      "tension_text": "10.5",
+      "target_text": "30",
+      "delta_text": "-19.5"
     },
     "independent_decimal_si": {
       "tension": 10.4543047386288,
@@ -828,7 +897,10 @@
       "spread": 348.4177215189874,
       "tension": 297.2841424574976,
       "target_frequency": 0.0,
-      "delta": 0.0
+      "delta": 0.0,
+      "tension_text": "297",
+      "target_text": "0",
+      "delta_text": "0"
     },
     "independent_decimal_si": {
       "tension": 297.2841424574976,
@@ -863,7 +935,10 @@
       "spread": 231.23689727463312,
       "tension": 467.24650646169596,
       "target_frequency": 36.25995240213359,
-      "delta": 437.24650646169596
+      "delta": 437.24650646169596,
+      "tension_text": "467",
+      "target_text": "30",
+      "delta_text": "437"
     },
     "independent_decimal_si": {
       "tension": 467.246506461696,
@@ -898,7 +973,10 @@
       "spread": 117.40918437285812,
       "tension": 647.3563668226656,
       "target_frequency": 94.22485159969841,
-      "delta": 617.3563668226656
+      "delta": 617.3563668226656,
+      "tension_text": "647",
+      "target_text": "30",
+      "delta_text": "617"
     },
     "independent_decimal_si": {
       "tension": 647.3563668226656,
@@ -933,7 +1011,10 @@
       "spread": 106.12356478950248,
       "tension": 309.41239276626396,
       "target_frequency": 207.95762504216805,
-      "delta": 209.41239276626396
+      "delta": 209.41239276626396,
+      "tension_text": "309",
+      "target_text": "100",
+      "delta_text": "209"
     },
     "independent_decimal_si": {
       "tension": 309.412392766264,
@@ -968,7 +1049,10 @@
       "spread": 103.70221327967806,
       "tension": 1216.96602101578,
       "target_frequency": 39.016453829047975,
-      "delta": 1186.96602101578
+      "delta": 1186.96602101578,
+      "tension_text": "1.22e+03",
+      "target_text": "30",
+      "delta_text": "1.19e+03"
     },
     "independent_decimal_si": {
       "tension": 1216.96602101578,
@@ -1003,7 +1087,10 @@
       "spread": 74.84536082474227,
       "tension": 78.50556355572,
       "target_frequency": 0.0,
-      "delta": 0.0
+      "delta": 0.0,
+      "tension_text": "78.5",
+      "target_text": "0",
+      "delta_text": "0"
     },
     "independent_decimal_si": {
       "tension": 78.50556355572,
@@ -1038,7 +1125,10 @@
       "spread": 102.82380396732789,
       "tension": 5985.47237139774,
       "target_frequency": 55.38620528396578,
-      "delta": 5885.47237139774
+      "delta": 5885.47237139774,
+      "tension_text": "5.99e+03",
+      "target_text": "100",
+      "delta_text": "5.89e+03"
     },
     "independent_decimal_si": {
       "tension": 5985.47237139774,

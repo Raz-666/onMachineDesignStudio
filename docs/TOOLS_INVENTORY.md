@@ -483,7 +483,8 @@ compatibility. Recording/status doubles for devices, no physical approval.
 `tools/test_release85_belt_tension.py`: known span/mass plus three externally
 measured fundamental frequencies, independent Decimal SI oracle, permutations,
 square scaling, wrong-unit/mean counter-mutations, atomic invalid-input rejection,
-fresh sample/result lifecycle, LCD-only entry and empty/20-column rendering.
+fresh sample/result lifecycle, LCD-only entry and empty/20-column rendering,
+shipped browser evaluator vs Jinja on empty/populated/extreme snapshots.
 Native pinned dispatch, device/status doubles; no sensor or force measurement.
 RAM-only calculator cannot alter six SD calibration snapshots/preferences.
 `docs-notes/BELT-TENSION-26.83.md`. Real manufacturer/meter acceptance remains open.
