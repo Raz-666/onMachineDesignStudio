@@ -166,8 +166,8 @@ class RetractToggle(unittest.TestCase):
                     fr=install(r);native=fault(r)
                     with self.assertRaises(r.g.error):r.cmd('M104 S0')
                     self.blocked(r,fr);self.assertFalse(any(results(r).values()))
-                    r.g.gcode_handlers[name]=native;r.cmd('CANCEL_PRINT');r.cmd('TOGGLE_OVERRIDE NAME=retract_len')
-                    self.assertEqual(.75,fr.retract_length);self.assertTrue(r.p['save_variables']['variables']['ov_retract_len_on']);self.assertFalse(r.f['active'])
+                    r.g.gcode_handlers[name]=native;r.cmd('CANCEL_PRINT');prior=r.p['save_variables']['variables']['ov_retract_len_on'];r.cmd('TOGGLE_OVERRIDE NAME=retract_len')
+                    self.assertEqual(.75,fr.retract_length);self.assertIs(r.p['save_variables']['variables']['ov_retract_len_on'],not prior);self.assertFalse(r.f['active'])
 
     def test_isolated_latches_guard_before_missing_context_bad_params_and_show_lcd_hint(self):
         for flag in ('active','abort_pending','cleanup_pending'):
