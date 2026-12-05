@@ -65,3 +65,20 @@ GitHub-Logdownload ist in dieser Sandbox nicht erreichbar; API-Annotationen
 und voller lokaler angehaltener Lauf second-source-* erhalten. Beide
 vorlaeufigen ZIP-Paare nur unter releases/drive90/unreleased-source-*/, nicht
 publiziert. Endgueltiger Quellstand startet alle acht lokalen Bloecke und CI neu.
+
+## Abschluss
+
+199 Schutzmethoden je Shapely 2.2.0/1.8.5.post1, alle exit 0; neue Suite auf
+endgueltiger Quelle in beiden Umgebungen erneut 18/18. Alle acht lokalen
+Workflowbloecke exit 0: Makros 2078/2078, Goldens 23/23, R197 481/481,
+82 Auditdateien/0 Fehler, 224 Megatestlaeufe/237 Dateien/0 Fehler.
+Quell-CI 47497415335 auf 56ad4c60839b9d0c0ae3d5d096c6dacf74391389 completed/success, PR-Mergebaum identisch.
+Alle acht vollen Workflowlogs aus Deltas byteidentisch rekonstruiert.
+Zwei komplette Review-only Archive byteidentisch, jeder Payloadbyte mit
+Quellen verglichen, Manifestwerte vollstaendig und Byteprognose exakt.
+Belegsnapshot vor Einfrieren der Abschlussmetadaten, kein Updatearchiv.
+
+Zwei komplette Produkt-ZIP-Bauten 3920 Dateien/75370216 Bytes
+byteidentisch; Git-Blobs/Modi/CRC/Sidecar geprueft, historische .69-.89 Archive
+unveraendert. SHA256 1b84d58e28bd08a333b1c897960f591fca7a7b02a68c6bd736d502d0c785fda4. Quell-CI bezeichnet den Quellcommit,
+nicht den spaeteren selbstreferentiellen Paket-/Belegstand. Keine Hardwarefreigabe.
