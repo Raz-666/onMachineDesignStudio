@@ -1,5 +1,13 @@
 # R2-D2 Macro System — The User Manual
 
+> .91: Retraction waits for the actual start decision. Opening/cancelling the
+> dialog no longer applies saved retract values. Marked/legacy starts share
+> checked native acceptance, independent configured unretract speed, and a
+> write-free preflight before start effects. No invented module defaults or
+> false RAM mirrors after refusal. This is not a global AS_SLICED/LIVE priority
+> or hardware acceptance: live remains current-only and later file/profile
+> commands may change it. Details: `docs-notes/RETRACTION-START-26.91.md`.
+
 > .90: Direct/Bowden profile changes are blocked during all six SD calibrations,
 > abort/cleanup latches and native pre-BEGIN. Only TYPE=DIRECT|BOWDEN accepted;
 > require native firmware_retraction and valid current extra. Native acceptance
@@ -95,7 +103,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.90`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.91`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -4364,7 +4372,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-479 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **301 public + 147 internal macros exist in total** (448 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+480 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **301 public + 148 internal macros exist in total** (449 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4541,7 +4549,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _RESUME_COMMON | UNRETRACT=-1.0 | shared resume path: XY at safe height first, refill the park retract, then Z down |
 | _V09_PAUSE |  | Version sentinel of 09_pause_filament.cfg |
 
-### Live tuning — 10_live_tuning.cfg (53)
+### Live tuning — 10_live_tuning.cfg (54)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **APPLY_TYPE** | TYPE='' | feature switch: sets current_type + applies the active overrides for THIS feature (speed % x clean global via M99220, absolute accel via M99204, ironing flow via M99221) — injected after every ;TYPE: by the post-processor |
@@ -4594,6 +4602,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _FEAT_TUNING_RESTORE |  | safety net - restore global PA + input shaper after a feature tuning left them on |
 | _LIVE_RESET |  | Reset all live tuning values to default (100%/off) |
 | _SET_PA | ADVANCE, SMOOTH_TIME | Set PA once - repeat values are swallowed |
+| _START_RETRACTION | CHECK='0', APPLY='' | Internal decided start retraction; CHECK=1 preflight, APPLY=0/1, native acceptance before RAM |
 | _SYNC_OV_ACCEL |  | Mirror the pre-print accel override into _STATE |
 | _SYNC_OV_FEAT |  | Refresh the _STATE override mirrors from save_variables |
 | _V10_LIVE |  | Version sentinel of 10_live_tuning.cfg |

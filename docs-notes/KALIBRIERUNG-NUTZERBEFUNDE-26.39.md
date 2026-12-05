@@ -1,3 +1,14 @@
+## 26.91: Retractwerte erst nach Startentscheidung nativ anwenden
+
+Kein gespeicherter Retract-Apply beim Dialogoeffnen/Abbruch. Gemeinsamer
+_START_RETRACTION fuer markierten und Legacy-Start, explizites APPLY statt
+altem Ignore-Flag, eigene konfigurierte Unretractgeschwindigkeit. Schreibfreier
+Preflight vor Startwirkungen, native Annahme vor vier Spiegeln; keine erfundenen
+Fallbacks oder synthetischen File-Captures. 20 native/SD-/Startkettenmethoden.
+Vertrag RETRACTION-START-26.91.md. LIVE bleibt RAM/current-only, generischer
+Save-vor-Apply und globale andere Parameterprioritaeten separat offen.
+MASTER/A38/C39/Botanicals insgesamt offen, keine physische Freigabe.
+
 ## 26.90: Direct-/Bowden-Preset nativ und waehrend SD geschuetzt
 
 SET_EXTRUDER_DRIVE: fruehe sechs SD-/Fehler-/Startfenstersperren, nur TYPE,

@@ -1282,7 +1282,10 @@ state_vars['mode']='printing'
 
 body = get_body('macros/08_print_start_stop.cfg', '_APPLY_OVERRIDES_CORE')
 out = render(body, {})
-tests.append(('OVERRIDE_CORE cfg defaults', 'ADVANCE=0.004' in out and 'RETRACT_LENGTH=0.75' in out and 'M221 S100' in out, out[:200]))
+tests.append(('OVERRIDE_CORE cfg defaults / .91 checked retraction routing',
+    'ADVANCE=0.004' in out and '_START_RETRACTION APPLY=1 CHECK=1' in out
+    and '_START_RETRACTION APPLY=1\n' in out and 'M221 S100' in out
+    and 'VARIABLE=ret_len' not in out, out[:200]))
 save_vars['ov_pa_on']=True; save_vars['ov_pa']=0.075
 out = render(body, {})
 save_vars['ov_pa_on']=False
@@ -1580,8 +1583,17 @@ state_vars['mode']='printing'
 body = get_body('macros/08_print_start_stop.cfg', '_RUN_PRINT_START')
 save_vars.update(ov_retract_len_on=True, ov_retract_len=1.2, ov_retract_speed_on=False)
 out = render(body, {'APPLY':'1'})
+# .91: execute the delegated template as well, without globally inventing
+# an optional firmware module in the minimal fixture.
+_start91_p = build_printer()
+_start91_p['firmware_retraction'] = M(dict(retract_length=.75,retract_speed=35.,unretract_speed=47.,unretract_extra_length=.08))
+_start91_out = render(get_body('macros/10_live_tuning.cfg','_START_RETRACTION'), {'APPLY':'1'}, extra={'printer':_start91_p})
 save_vars.update(ov_retract_len_on=False)
-tests.append(('RUN retract per-key (len ON, spd off)', 'RETRACT_LENGTH=1.2' in out and 'RETRACT_SPEED=35' in out, [l for l in out.split('\n') if 'RETRACT' in l][:1]))
+tests.append(('RUN retract per-key (len ON, spd off), .91 config/native independent unretract',
+    '_START_RETRACTION APPLY=1 CHECK=1' in out and '_START_RETRACTION APPLY=1\n' in out
+    and 'RETRACT_LENGTH=1.2' in _start91_out and 'RETRACT_SPEED=35.0' in _start91_out
+    and 'UNRETRACT_SPEED=47.0' in _start91_out
+    and _start91_out.index('SET_RETRACTION_BASE') < _start91_out.index('VARIABLE=ret_len'), _start91_out[:200]))
 save_vars.update(ov_pa_smooth_on=True, ov_pa_smooth=0.05)
 out = render(body, {'APPLY':'1'})
 save_vars.update(ov_pa_smooth_on=False)

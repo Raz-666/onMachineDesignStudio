@@ -161,6 +161,13 @@ def main(toc_seiten=None):
                   'Nichtendlicher Status wird abgelehnt. Z/Fan und Temp-Abkuehlgates bleiben bedienbar. '
                   'Normale Legacy-Drucke ohne aktiven SD-Kalibrierzustand unveraendert. '
                   'Einrichtung: docs-notes/CALIBRATION-HEAT-26.78.md. Keine physische Hardwareabnahme.')
+    kb.story += H1('26.91: Retract nach der Startentscheidung')
+    kb.story += P('Dialogoeffnen/Abbruch wendet keine gespeicherten Retractwerte mehr an. '
+                  'Markierter und Legacy-Start nutzen explizites APPLY mit schreibfreiem Preflight vor Startwirkungen. '
+                  'Eigener konfigurierter Unretract-Speed statt Retract-Speed, native Annahme vor vier RAM-Spiegeln. '
+                  'Keine erfundenen Werte ohne Modul. 20 neue native/SD-/Startkettenproben, keine Hardwarefreigabe. '
+                  'LIVE bleibt current-only, andere globale Prioritaeten und Save-Rollback nicht als geloest behauptet. '
+                  'Details: docs-notes/RETRACTION-START-26.91.md.')
     kb.story += H1('26.90: Direct-/Bowden-Preset absichern')
     kb.story += P('SET_EXTRUDER_DRIVE prueft dieselben sechs SD-/Fehler-/Startfenstersperren vor Writes. '
                   'Nur TYPE=DIRECT oder BOWDEN; natives Modul und gueltiges aktuelles Extra erforderlich. '
