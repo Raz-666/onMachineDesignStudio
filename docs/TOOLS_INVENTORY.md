@@ -3,7 +3,7 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-26.68 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-30.97 (R285). Auto-checked against reality by
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -232,7 +232,12 @@ reappears, one of these goes red instead of the user finding out mid-print.
 
 `testfixtures/` — small real-world g-code files the render harness needs
 (dialects, arc-fitted vases, marker-less files). `tools/r223_fixture.jpg`,
-`fonts_src/` — label font sources. None of it ships.
+`tools/fonts_src/` — original build-time label font sources. Not required on
+an installed Pi; complete source/update ZIPs retain them and the fixtures.
+Three TTF sources are losslessly XZ-packed with original/packed SHA256 and
+lengths in `packed-sources.json`; `make_label_fonts.py` validates and loads
+raw TTF or packed original bytes. Embedded runtime glyph tables are unchanged.
+See `docs-notes/RETRACT-PREFERENCES-26.92.md`.
 
 ---
 
@@ -425,3 +430,66 @@ refresh scheduling. `r2_catalog_cli.py`: private optional setup and data admin.
 contracts plus old A38-06 busy-yield cancellation regression.
 Not yet complete: original assemblies/physical fit, automatic slicing/layout,
 RC kit BOMs, standalone minifigure inventories and all older C39/A38 tasks.
+
+## Ironing SD producer
+
+`tools/r2_iron_sd.py`: global FIFO schema 7, frozen versioned Iron cards,
+separately confirmed start, shared guarded SD lifecycle. Dense layer-major
+support and contacting brim; original measuring stripe, not full-card ironing.
+`IRON_SD_RESULT` reports completed snapshot values only, never applies overrides.
+Tests: `tools/test_release79_iron_sd.py`; setup: `docs-notes/IRON-SD-26.77.md`.
+No hardware/adhesion/assembly acceptance.
+
+## Shared SD calibration thermal regression
+
+`tools/test_release80_calibration_heat.py` exercises all six generated SD tools
+through pinned real Klipper dispatch/VirtualSD/PauseResume with simulated devices.
+Common live-temperature lock, S0 cancel and fail-closed positive-extrusion window;
+no geometry or native non-calibration temperature policy change. See
+`docs-notes/CALIBRATION-HEAT-26.78.md`. No hardware acceptance.
+
+## Shared SD calibration stop latch
+
+`tools/test_release81_calibration_stop.py`: native-cancel failure injection for
+all six generated SD tools, heaters off before fallible cancel, latched stop
+until normal software return, blocked resume/helpers and guarded M24 heat gates.
+Real pinned dispatch/VirtualSD/PauseResume, simulated devices and explicit
+negative mutations. `docs-notes/CALIBRATION-STOP-26.79.md`; no hardware certificate.
+
+## Transactional SD calibration cleanup
+
+`tools/test_release82_calibration_cleanup.py`: all-six cleanup fault injection
+and saved restore retry, release only after all motionless restore commands
+succeed, blocked resume/live controls/watchertick auto-retry. Exact historical
+.79 cleanup fixture proves the premature unlock. Pinned Klipper readers with
+simulated devices, no hardware acceptance. `docs-notes/CALIBRATION-CLEANUP-26.80.md`.
+
+## SD calibration motion/flow live setters
+
+`tools/test_release83_calibration_motion.py`: ten guarded setters/twelve command
+variants across six real pinned SD tools, paused/running/heat gates/fault latches,
+state and preference immutability, normal non-calibration compatibility, LCD
+routing, and two exact historical negative witnesses. Devices simulated.
+`docs-notes/CALIBRATION-MOTION-26.81.md`; not global console access control.
+
+
+## Shared SD Z gate for dedicated and legacy LCD controls
+
+`tools/test_release84_calibration_z.py`: four historical BABYSTEP aliases route
+through FLOW_SD_Z during active calibration/either failure latch. Six native
+readers, bounded accepted Z on next dispatched extrusion, heat/phase/step/offset
+and fault-retry checks, historical negative witnesses and exact normal-body
+compatibility. Recording/status doubles for devices, no physical approval.
+`docs-notes/CALIBRATION-Z-26.82.md`; not a global native-console lock.
+
+
+## Motionless LCD belt tension estimate
+
+`tools/test_release85_belt_tension.py`: known span/mass plus three externally
+measured fundamental frequencies, independent Decimal SI oracle, permutations,
+square scaling, wrong-unit/mean counter-mutations, atomic invalid-input rejection,
+fresh sample/result lifecycle, LCD-only entry and empty/20-column rendering,
+shipped browser evaluator vs Jinja on empty/populated/extreme snapshots.
+Native pinned dispatch, device/status doubles; no sensor or force measurement.
+RAM-only calculator cannot alter six SD calibration snapshots/preferences.
+`docs-notes/BELT-TENSION-26.83.md`. Real manufacturer/meter acceptance remains open.

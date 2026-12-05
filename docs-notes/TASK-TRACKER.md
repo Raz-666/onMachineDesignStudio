@@ -1,3 +1,135 @@
+> Aktueller konsolidierter Status nach .96: [AKTUELLE-AUFGABEN.md](AKTUELLE-AUFGABEN.md).
+> Aeltere Staende unten sind Historie, keine erneute Offen-/Fertigmeldung.
+
+## .96: Retract-LIVE-Prioritaetsblock softwareseitig geschlossen
+
+Vier native Schluessel, RAM-Pins nur fuer explizite LIVE-Eingaben; schlagen
+Datei/gespeicherte Werte/Drive/Start auch AS_SLICED. Alle beteiligten Writer
+und echte Startketten integriert. Explizite schreibfreie Freigabe per Feld/
+ALL und fuenf LCD-/Webaktionen. Pins ueberleben normales Reset/Ende/Abbruch,
+nicht Klipper-Neustart. Roh-Captures und gewuenschte Savewerte bleiben getrennt.
+21 neue Methoden; Vertrag LIVE-PRIORITY-26.96.md. Kein nativer-/Save-Rollback.
+Andere globale Parameter/Profilvalidierung, MASTER/A38/C39/Botanicals/
+32607/93061 und physische Druck-/Pass-/Montagefreigaben bleiben offen.
+
+## .95: Materialauswahl/Presets umgehen die SD-Sperren nicht mehr
+
+SET_MATERIAL (auch APPLY_PRESET=0) und SAVE_MATERIAL_TEMPS vor allen Reads/
+Saves/PACE/Sync/Erfolg gesperrt: active/abort/cleanup, native printing/paused-
+Kalibrierprefixe inklusive pre-BEGIN. Alte entsperrte Inhalte/Reihenfolge und
+Defaults bleiben unveraendert; 23/1/11 Saves, kein nativer Apply/Reset.
+14 neue Methoden, Vertrag MATERIAL-PROFILES-26.95.md. .92/.93/.94 erhalten.
+Andere Writer/Materialprofilvalidierung, dauerhafte LIVE-/globale AS_SLICED-
+Prioritaet, MASTER/A38/C39/Botanicals/32607/93061 und Hardwarefreigaben offen.
+
+## .94: CLEAR_OVERRIDES umgeht die SD-Sperren nicht mehr
+
+Sperre vor allen 66 Saves/Feature-Sync/Erfolg, einschliesslich nativer
+printing/paused-Prefixe, pre-BEGIN und abort/cleanup. Kein FORCE-Bypass.
+Historische Zielliste/Reihenfolge unveraendert; falsche 1:1-Zusage entfernt.
+Kein nativer Reset, keine heimliche Erweiterung auf travel/andere Writer.
+14 neue Methoden, Vertrag CLEAR-OVERRIDES-26.94.md. .93/.92-Policies erhalten.
+Dauerhafte LIVE-/globale AS_SLICED-Prioritaet, weitere Writer und MASTER/
+A38/C39/Botanicals/32607/93061 sowie physische Freigaben bleiben offen.
+
+## 26.93: Retract-Praeferenzschalter abgesichert
+
+Drei TOGGLE_OVERRIDE-Namen: SD-/Fehler-/pre-BEGIN-Sperren vor jedem Save,
+Einschalten nur mit gueltigem eigenen Wert/Flag, OFF kann defekte Werte
+entschaerfen. Bleibt reine Praeferenz, keine native Wirkung oder falsche
+Current-ON-Zusage. 15 neue Methoden, Vertrag RETRACT-TOGGLE-26.93.md.
+.92-Werteditor Save-vor-Apply ist bereits behoben (RETRACT-PREFERENCES-26.92.md).
+Dauerhafte LIVE-/globale AS_SLICED-Prioritaet, weitere Praeferenzwriter und
+MASTER/A38/C39/Botanicals/32607/93061 sowie physische Freigaben bleiben offen.
+
+## 26.91: Retractwerte erst nach Startentscheidung nativ anwenden
+
+Kein gespeicherter Retract-Apply beim Dialogoeffnen/Abbruch. Gemeinsamer
+_START_RETRACTION fuer markierten und Legacy-Start, explizites APPLY statt
+altem Ignore-Flag, eigene konfigurierte Unretractgeschwindigkeit. Schreibfreier
+Preflight vor Startwirkungen, native Annahme vor vier Spiegeln; keine erfundenen
+Fallbacks oder synthetischen File-Captures. 20 native/SD-/Startkettenmethoden.
+Vertrag RETRACTION-START-26.91.md. LIVE bleibt RAM/current-only, generischer
+Save-vor-Apply und globale andere Parameterprioritaeten separat offen.
+MASTER/A38/C39/Botanicals insgesamt offen, keine physische Freigabe.
+
+## 26.90: Direct-/Bowden-Preset nativ und waehrend SD geschuetzt
+
+SET_EXTRUDER_DRIVE: fruehe sechs SD-/Fehler-/Startfenstersperren, nur TYPE,
+aktuelles Extra pruefen/erhalten, native Annahme vor RAM und Speicherung,
+fehlendes Modul ohne falsche Zusage. Bestehende Konstanten/Z-Hop-Policy;
+Caller-/AS_SLICED-/LIVE-Prioritaet offen, kein Geraete-/Save-Rollback.
+15 native/SD- plus 3 semantische Exportproben. Nur generierter Menue-JSON-
+Whitespace kompakt: alle Strukturen/Actions/Hashes/Quellen gleich, feste
+Reviewlimits, historische Archive/Belege unveraendert. Vertrag DRIVE-PROFILE-26.90.md.
+MASTER/A38/C39/Botanicals bleiben insgesamt offen, keine physische Freigabe.
+
+## 26.89: gespeicherte Retract-Anwendung und verlustfreie Reviewreserve
+
+_APPLY_OV_RETRACT: nur aktivierte gespeicherte Schluessel nativ, all-off echter
+No-op, Gesamtvalidierung vor Writes, native Annahme vor vier RAM-Spiegeln,
+SD-/Fehler-/Startfenster gesperrt. 18 neue native/SD-Methoden. Vorherige Saves
+und native Wirkung sind kein Rollback; Caller-/AS_SLICED-/LIVE-Prioritaet offen.
+Reviewmanifest nur whitespace-kompakt, selbes Schema/alle Dateien/Hashes,
+128 MiB und 10000 Dateien unveraendert, alte Manifeste lesbar. Vier neue
+Kapazitaetsproben, kein Beleg/Archiv geloescht. Vertrag APPLY-RETRACTION-26.89.md.
+MASTER/A38/C39/Botanicals bleiben insgesamt offen, keine physische Freigabe.
+
+## 26.88: SET_RETRACTION-Dateiinterceptor nativ repariert
+
+Extra wirklich weitergeben, ausgelassene native Werte erhalten, gespeicherte
+Overrides nur pro aktiviertem Schluessel. Roh-/effektive Werte vor Writes
+pruefen; native Annahme vor File-/RAM-Spiegeln, reine Abfrage ohne Reset.
+Gleiche sechs SD-/Fehler-/Startfenstersperren; 18 neue native/SD-Methoden.
+Vertrag `RETRACTION-INTERCEPTOR-26.88.md`. Live-/Profil-/Printstart-Prioritaet,
+_APPLY_OV_RETRACT und Gesamt-MASTER/A38/C39/Botanicals bleiben offen.
+Keine physische Freigabe. Logs verlustfrei gegen unveraendertes .87 komprimiert.
+
+## 26.87: separater Live-Retraction-Setter jetzt nativ geprueft
+
+SET_LIVE_RETRACTION: nur gelieferte Felder nativ, alle vier Werte vor Writes
+validiert, native Annahme vor RAM, Abfrage ohne Reset, fehlendes Modul ohne
+Ersatzwerte. Gleiche sechs SD-/Fehler-/Startfenster-Sperren wie beim .86-
+Extra-Setter. 20 neue native/SD-Testmethoden einschliesslich aller vier
+unveraenderten LCD-Eingaben und historischer Gegenbeispiele. Nur aktueller
+Firmware-/RAM-Zustand, KEINE persistente oder Printstart-Prioritaet; alte
+falsche Erfolgsaussage entfernt. Vertrag: `LIVE-RETRACTION-26.87.md`.
+Andere Override-/Datei-/Profilwege und MASTER/A38/C39/Botanicals/32607/93061
+bleiben offen; keine physische Freigabe.
+
+## 26.86: alter Extra-Unretract-Setter wirkt jetzt im nativen Handler
+
+SET_UNRETRACT_EXTRA nutzte den falschen nativen Parameternamen und meldete
+Erfolg trotz unveraendertem Firmwarewert. Korrekt UNRETRACT_EXTRA_LENGTH,
+endliche/atomare Eingabepruefung, fehlendes Modul klar abweisen, aktuelle
+Statusabfrage statt alter Praeferenz, nativer Aufruf vor Speichern/Spiegeln.
+SD-active/beide Fehlersperren/natives Startfenster blockieren den alten Setter.
+Echte gepinnte SET_RETRACTION/G10/G11-Handler offline geprueft, kein physischer
+Extrusionsbeweis. Anderer Live-Setter nicht pauschal abgenommen. Details:
+`UNRETRACT-EXTRA-26.86.md`. MASTER/A38/C39/Botanicals/32607/93061 offen.
+
+## 26.85: falsche Layer-Pause-/Ende-Vormerkungen im SD-Test sperren
+
+SET_STOP_AT_LAYER, PAUSE_NEXT_LAYER, PAUSE_AT_LAYER und interner _END_AT_LAYER
+pruefen active/beide Fehlersperren/natives versioniertes SD-Startfenster vor
+allen Parametern/Seiteneffekten. Keine wirkungslose Zusage oder Vormerkung fuer
+spaetere Drucke, kein nackter nativer Cancel am gemeinsamen Stopp vorbei.
+Direkte SD Pause/Weiter/Abbruch bleiben bedienbar. Vorhandene Normalplaene
+werden nicht geloescht; ausserhalb der Sperre alte Bodies unveraendert.
+Details: `CALIBRATION-LAYER-PLANS-26.85.md`. Keine Hardwarefreigabe;
+MASTER/A38/C39/Botanicals und 32607/93061 bleiben offen.
+
+## 26.84: alte Tower-/Layer-Steuerung waehrend SD-Kalibrierung sperren
+
+TEMP_TOWER_START/STOP und LAYER_MARK duerfen weder Heizziele noch fremde
+Layer-/L2-/Pause-/Ende- oder Praeferenzwerte in die sechs SD-Kalibrierungen
+schreiben. Sperre vor allen Seiteneffekten bei active/beiden Fehlersperren
+und im nativen versionierten SD-Startfenster vor _BEGIN. Eigene SD-Stufen,
+Layerzaehler und Z/Fan bleiben getrennt wirksam, Normaldruck-Bodies identisch.
+Vorher eingeschaltetes altes tt_active bleibt bewusst fuer Normaldrucke
+bestehen (bei Bedarf dort Stop waehlen). Details: `CALIBRATION-TOWER-HOOKS-26.84.md`.
+Keine Hardwarefreigabe; MASTER/A38/C39/Botanicals und 32607/93061 offen.
+
 ## Nutzerumfang 26.40: neue Kataloge OHNE Backlog-Reset
 
 Neue Anhänge erweitern den Auftrag, sie ersetzen keine alten Aufgaben.

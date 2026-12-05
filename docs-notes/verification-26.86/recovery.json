@@ -1,0 +1,10 @@
+{
+  "obsolete_local_head": "9cc3896d505f9e2b77036fb764d170e3bb0933c0",
+  "restored_ref": "6ecbe980060c3080155823f643d79717711d817f",
+  "stash_ref": "1e229e91d66503818cf0cbec5e31823325628359",
+  "backup": "releases/recovery-after85/worktree.tar.gz",
+  "backup_sha256": "2cf84f6d68726f7500e4ffb516234a1d4e0ad4aa564d1edff03265a9e37a8595",
+  "files": 71,
+  "fast_forward_only": true,
+  "no_reset_or_stash_reapplication": true
+}

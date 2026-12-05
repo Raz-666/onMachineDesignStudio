@@ -19,6 +19,7 @@ class FullPackage(unittest.TestCase):
             'macros/01_state.cfg':"variable_version: 'R2-2026-11-26.64'\n",
             'tools/r2_postproc.py':"POSTPROC_RELEASE = 'R2-2026-11-26.64'\n",
             'tools/r2_postproc_next.py':"POSTPROC_RELEASE = 'R2-2026-11-26.64'\n",
+            'web/index.html':'<span id="ver">R2-2026-11-26.64</span>\n',
             'setup.sh':'#!/bin/sh\ntrue\n','update.sh':'#!/bin/sh\ntrue\n',
             'menus/lcd_menues.cfg':'UNCHANGED PRODUCT FILE\n',
             'assets/audio/readme.txt':'keep existing audio assets\n',
@@ -72,6 +73,19 @@ class FullPackage(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'version'):self.build()
         self.assertFalse((self.root/'release').exists())
 
+    def test_committed_web_display_stamp_is_checked_not_the_clean_worktree(self):
+        self.put('web/index.html','<span id="ver">R2-2026-11-26.63</span>')
+        self.git('add','.');self.git('commit','-qm','Stale committed Web display')
+        self.put('web/index.html',self.files['web/index.html'])
+        with self.assertRaisesRegex(ValueError,'version.*web/index.html'):self.build()
+        self.assertFalse((self.root/'release').exists())
+
+    def test_missing_web_marker_rejects_before_creating_any_release_file(self):
+        self.put('web/index.html','<html>No release marker</html>')
+        self.git('add','.');self.git('commit','-qm','Missing committed Web display')
+        with self.assertRaisesRegex(ValueError,'version.*web/index.html'):self.build()
+        self.assertFalse((self.root/'release').exists())
+
     def test_existing_archive_and_checksum_are_never_overwritten(self):
         path=self.build();before=path.read_bytes()
         with self.assertRaises(FileExistsError):self.build()
@@ -89,6 +103,27 @@ class FullPackage(unittest.TestCase):
         second=self.build('two',self.head)
         self.assertEqual(first.read_bytes(),second.read_bytes())
         with zipfile.ZipFile(second)as z:self.assertNotIn(builder.PREFIX+'later.txt',z.namelist())
+
+    def test_committed_review_overflow_cannot_publish_even_with_small_clean_worktree(self):
+        import build_review_bundle as review
+        self.put('docs-notes/large-proof.json','entire committed evidence' * 80)
+        self.git('add','.');self.git('commit','-qm','Large committed review evidence')
+        # Worktree shrink must not hide the committed oversized source.
+        self.put('docs-notes/large-proof.json','tiny dirty copy')
+        with patch.object(review,'MAX_BYTES',1000):
+            with self.assertRaisesRegex(ValueError,'review archive size limit'):
+                self.build()
+        self.assertFalse((self.root/'release').exists())
+
+    def test_review_preflight_uses_requested_old_ref_not_current_head(self):
+        import build_review_bundle as review
+        old=review.check_committed_budget(self.repo,self.head)
+        self.put('docs-notes/later.json','new evidence' * 1000)
+        self.git('add','.');self.git('commit','-qm','Oversized newer source')
+        with patch.object(review,'MAX_BYTES',old['total_bytes']):
+            self.build(ref=self.head)
+            with self.assertRaisesRegex(ValueError,'review archive size limit'):
+                self.build(where='blocked',ref='HEAD')
 
     def test_symlink_is_rejected_instead_of_following_arbitrary_worktree_path(self):
         (self.repo/'linked.txt').symlink_to('/etc/passwd')

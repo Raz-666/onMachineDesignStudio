@@ -1,0 +1,45 @@
+{
+  "previous_ref": "fdd4142cc632a72dd87185e42205de52cbaa382f",
+  "sources": [
+    {
+      "file": "tools/r2_flow_sd.py",
+      "sha256": "1d03ded21e8b53359ef0d692bb15ae8c86757b694dcf91a1143c9bbf19b3c5a6",
+      "equal_83": true
+    },
+    {
+      "file": "tools/r2_smooth_sd.py",
+      "sha256": "fb8f2a7a51cf75daf10effa9eea3dca959781eeb6c0cf9c9cba87c985862cf82",
+      "equal_83": true
+    },
+    {
+      "file": "tools/r2_pa_sd.py",
+      "sha256": "15739575f484b9b2ab392072194ac1fde8eca51626d12606dd54d33cfb68528e",
+      "equal_83": true
+    },
+    {
+      "file": "tools/r2_retract_sd.py",
+      "sha256": "ea13a5ea54ba87a7bd978b80a9b80c38ade7b4a2aff00491096d8d63213ed122",
+      "equal_83": true
+    },
+    {
+      "file": "tools/r2_temp_sd.py",
+      "sha256": "fd5cb0d667586b67bcd6bbc7a4910786b0adc4eacae2848adf43eda6c1836de9",
+      "equal_83": true
+    },
+    {
+      "file": "tools/r2_iron_sd.py",
+      "sha256": "10ad31d298d51fbb42ea6f6738fc9b5f25b49c604baa84d841251a568c0baaee",
+      "equal_83": true
+    },
+    {
+      "file": "menus/lcd_menues.cfg",
+      "sha256": "29e8e116dd673b11aa8087975131fac21ff11b44731da7a2a687fde643b6fe79",
+      "equal_83": true
+    },
+    {
+      "file": "web/menu_structure.json",
+      "sha256": "afc481d1a4312be97eae263026894e7f3f8dff4efc1f547bd4e8faaf0e45bace",
+      "equal_83": true
+    }
+  ]
+}

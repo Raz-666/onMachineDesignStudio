@@ -1,0 +1,13 @@
+test_cancellation_still_escapes (__main__.ExactMeshCertificate.test_cancellation_still_escapes) ... ok
+test_forged_subthreshold_target_is_rejected (__main__.ExactMeshCertificate.test_forged_subthreshold_target_is_rejected) ... ok
+test_input_representation_and_order_are_preserved (__main__.ExactMeshCertificate.test_input_representation_and_order_are_preserved) ... ok
+test_mixed_large_and_tiny_moves_have_no_unlogged_coordinates (__main__.ExactMeshCertificate.test_mixed_large_and_tiny_moves_have_no_unlogged_coordinates) ... ok
+test_no_broad_weld_or_new_gap_allowance (__main__.ExactMeshCertificate.test_no_broad_weld_or_new_gap_allowance) ... ok
+test_omitted_tiny_move_cannot_authenticate (__main__.ExactMeshCertificate.test_omitted_tiny_move_cannot_authenticate) ... ok
+test_roundoff_only_pair_has_complete_certificate (__main__.ExactMeshCertificate.test_roundoff_only_pair_has_complete_certificate) ... ok
+test_small_moves_count_against_unchanged_certificate_budget (__main__.ExactMeshCertificate.test_small_moves_count_against_unchanged_certificate_budget) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.012s
+
+OK

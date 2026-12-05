@@ -1,0 +1,8 @@
+{
+  "upstream_commit": "e6c3e65fd583f2759f60dbec20a559e45d08fbd3",
+  "url": "https://github.com/Klipper3d/klipper/blob/e6c3e65fd583f2759f60dbec20a559e45d08fbd3/klippy/extras/firmware_retraction.py",
+  "file": "analyse/klipper-referenz/firmware_retraction.py",
+  "sha256": "87d9ad3fe69bf5e563b5e1a68fad6d9346b4e128d3eb08b233347d757e4d4010",
+  "license": "GPL-3.0-or-later",
+  "installed_firmware_proof": false
+}

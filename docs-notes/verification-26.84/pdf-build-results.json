@@ -1,0 +1,114 @@
+[
+  {
+    "script": "make_angles_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_bricks_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_cableties_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_cakesplit_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_calibration_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_colorpic_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_creative_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_displays_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_feature_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_frames_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_gaskets_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_generators_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_geometry_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_labels_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_lithophane_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_manual_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_mirror_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_molds_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_plotter_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_postproc_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_preprint_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_range_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_scale_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_stencil_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_stringart_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_texture_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_toolchain_pdf.py",
+    "exit_code": 0
+  },
+  {
+    "script": "make_twist_pdf.py",
+    "exit_code": 0
+  }
+]

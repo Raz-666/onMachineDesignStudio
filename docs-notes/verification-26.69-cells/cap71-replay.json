@@ -1,0 +1,87 @@
+{
+  "part_num": "24866",
+  "z_mm": -0.399999,
+  "source_files_unchanged": true,
+  "sources": {
+    "parts/24866.dat": {
+      "sha256": "242e680233c32e8a9ba6e0f974061bbc1622b69bd2d91c2192ee16cc093a3508",
+      "bytes": 6872
+    },
+    "p/stud2a.dat": {
+      "sha256": "61fbed54b085a30490045309778d1e2a6d95485e6558996b12674f848028d557",
+      "bytes": 866
+    },
+    "p/4-4edge.dat": {
+      "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+      "bytes": 1084
+    },
+    "p/4-4cyli.dat": {
+      "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+      "bytes": 2687
+    },
+    "p/4-4ring2.dat": {
+      "sha256": "6fb38804b1f5e9bee8c0b80caf1397b09454fc58b048dc19045b6f37c8762ab0",
+      "bytes": 1628
+    },
+    "p/4-4cylo.dat": {
+      "sha256": "d6ca97ee2e75918b3309a5c88aafcd2455b3a316f7cef8963517c19f1d86b38f",
+      "bytes": 383
+    },
+    "p/4-4ring1.dat": {
+      "sha256": "4ae21061a6d0c9c80c608decb750f16fe1d113d84e08ef2f6082bcbb0f55194c",
+      "bytes": 1641
+    },
+    "p/stud4.dat": {
+      "sha256": "871cdcab26e7f5113488a24c453d6fabda75b275b06de592e0bfaad4292c12a3",
+      "bytes": 935
+    },
+    "p/4-4ring3.dat": {
+      "sha256": "1f2835ac308154edc2d6f479d8e742a55be981f6167b20bfa100c195bc0731dd",
+      "bytes": 1628
+    },
+    "parts/s/24866s01.dat": {
+      "sha256": "6341a73739e8bf3ec9e4b718963a51f3598814077a034a42e7b757f8bf348184",
+      "bytes": 16215
+    }
+  },
+  "legacy_center_falsely_filled": true,
+  "legacy_area_mm2": 46.18844437450699,
+  "new_center_is_hole": true,
+  "new_area_mm2": 44.22906512330703,
+  "independent_area_mm2": 44.22906512330703,
+  "new_exact_set_equals_independent": true,
+  "no_new_triangles": true,
+  "independent_corner_audit": {
+    "audited_corner_corrections": 2,
+    "affected_triangles": [
+      659,
+      660,
+      661,
+      662,
+      725,
+      726,
+      789,
+      790,
+      791,
+      792,
+      855,
+      856
+    ],
+    "max_original_vertex_shift_mm": 0.0014649270109536351,
+    "limit_mm": 0.01,
+    "original_shift_limit_mm": 0.01,
+    "source_files_modified": false,
+    "triangles_added": 0,
+    "triangles_deleted": 0,
+    "work": 4475
+  },
+  "independent_field": {
+    "segments": 214,
+    "faces": 3,
+    "arithmetic": [],
+    "work": 2382,
+    "cuts": 0.0,
+    "dangles": 0.0,
+    "eps": 5.684341886080802e-14
+  }
+}

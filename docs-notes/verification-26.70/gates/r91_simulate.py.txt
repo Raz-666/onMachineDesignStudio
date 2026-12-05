@@ -1,0 +1,35 @@
+=== 1. vase mode (spiral, every layer is outer wall) ===
+PASS  vase: all but the first vertex scattered, E-line count identical  [2399/2400 shifted (1st stays)]
+PASS  vase: source untouched, new tool-first Texture file
+=== 2. other slicer spellings (OrcaSlicer / Bambu) ===
+PASS  spelling 'Outer wall' recognized  [shifted=11]
+PASS  spelling 'OUTER WALL' recognized  [shifted=11]
+PASS  spelling 'outer wall' recognized  [shifted=11]
+PASS  spelling 'Outer Wall' recognized  [shifted=11]
+PASS  unknown type names: clear refusal, no silent touch  [no outer wall found in 00_spell.gcode - the texture only works on file]
+=== 3. absolute E (M82) + retractions + E-only moves ===
+PASS  M82: 16 real moves shifted, 3 zero-restarts + 1st vertex skipped safely  [shifted=16/20]
+PASS  M82: travel lines stay travels at the exact same spot  [4 travels pinned]
+=== 4. CRLF line endings (Windows slicer) ===
+[r2_texture] R286: vase/single-wall - BUMPS direction forced IN (Haftung: displacement never over the wall edge)
+[r2_texture] R286: vase/single-wall - BUMPS direction forced IN (Haftung: displacement never over the wall edge)
+[r2_texture] R286: vase/single-wall - BUMPS direction forced IN (Haftung: displacement never over the wall edge)
+PASS  CRLF: parser tolerates \r, body byte-identical to LF twin (same shifts, same subdivision)  [shifted=130/258 (LF 130, body identical=True)]
+=== 5. part at the bed edge (clamping) ===
+PASS  bed edge: all x stay >= bed min (0.0), shifts clamped  [clamped=1, min x=0.000]
+=== 6. texture on a texture (idempotent chaining) ===
+PASS  chaining: _TX of _TX works, versions keep counting  [Texture-V12a-Frame-9x13-FLATx4.gcode -> Texture-V13a-Frame-9x13-FLATx4--TX.gcode]
+=== 7. version overflow past V99 ===
+PASS  folder-global numbers: 120 unique outputs, including V100 and beyond (no overwrite)  [n=120 last=Texture-V133a-ver.gcode, err=None]
+=== 8. degenerate files ===
+PASS  single outer vertex: clear refusal (nothing to texture)  [no outer wall found in 00_one.gcode - the texture only works]
+PASS  completely empty file: clear refusal  [no outer wall found in 00_empty.gcode - the texture only wor]
+PASS  E-only file (no XY): clear refusal  [no outer wall found in 00_eonly.gcode - the texture only wor]
+=== 9. big file performance (Pi-class budget) ===
+PASS  big 48000 outer pts: all but the first scattered, 400 layers, 2.3 MB in 1.1s  [gen=0.1s tex=1.1s]
+PASS  streaming: peak RSS < 80 MB although the file is 2 MB  [peak=39 MB]
+=== 10. output safety net ===
+PASS  header documents the run (mode + source)  [; R175 seamless: 44 ridges around (effective 10.0mm) x 1 rep]
+PASS  every G1 keeps its F value (speeds untouched)
+
+ALL R91 SIMULATIONS PASSED

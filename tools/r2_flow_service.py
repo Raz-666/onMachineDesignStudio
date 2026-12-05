@@ -269,15 +269,30 @@ def poll(state, values, directory, enqueue, push, tick=lambda:None):
         # remains the unchanged comments-only preflight compatibility contract.
         from r2_flow_sd import is_print_request, parse_print_request, run as run_print
         from r2_smooth_sd import is_request as is_smooth, parse_request as parse_smooth, run as run_smooth
-        smooth = is_smooth(raw)
-        printing = is_print_request(raw)
-        spec,request_json = parse_smooth(raw) if smooth else (parse_print_request(raw) if printing else parse_request(raw))
+        from r2_pa_sd import is_request as is_pa, parse_request as parse_pa, run as run_pa
+        from r2_retract_sd import is_request as is_retract, parse_request as parse_retract, run as run_retract
+        from r2_temp_sd import is_request as is_temp, parse_request as parse_temp, run as run_temp
+        from r2_iron_sd import is_request as is_iron, parse_request as parse_iron, run as run_iron
+        producer = run
+        job_kind = 'FlowPlan'
+        parser = parse_request
+        for matches, candidate_parser, candidate_run, kind in (
+                (is_iron, parse_iron, run_iron, 'IronSD'),
+                (is_temp, parse_temp, run_temp, 'TempSD'),
+                (is_retract, parse_retract, run_retract, 'RetractSD'),
+                (is_pa, parse_pa, run_pa, 'PASD'),
+                (is_smooth, parse_smooth, run_smooth, 'SmoothSD'),
+                (is_print_request, parse_print_request, run_print, 'FlowSD')):
+            if matches(raw):
+                parser, producer, job_kind = candidate_parser, candidate_run, kind
+                break
+        spec,request_json = parser(raw)
         try:
             _ui(push,'Wartet in globaler Queue',True)
         except Exception:
             pass
-        accepted = enqueue('SmoothSD' if smooth else ('FlowSD' if printing else 'FlowPlan'),'flow-plan:'+str(nonce),
-                           lambda:(run_smooth if smooth else (run_print if printing else run))(spec,request_json,directory,push,tick),ram_min=60)
+        accepted = enqueue(job_kind,'flow-plan:'+str(nonce),
+                           lambda:producer(spec,request_json,directory,push,tick),ram_min=60)
         if not accepted:
             _ui(push,'Queue hat Plan abgelehnt')
     except Exception as exc:

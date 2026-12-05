@@ -1,0 +1,22 @@
+{
+  "source_ref": "fdd4142",
+  "fixture": "testfixtures/calibration_tower_hooks_26_83.cfg",
+  "sha256": "611ad5e73bc8cad4d721db7c471da8f9f92cb05b54539ba6365b8e94e090d1f7",
+  "macros": [
+    {
+      "name": "TEMP_TOWER_START",
+      "file": "macros/12_maintenance.cfg",
+      "body_sha256": "b49d1a9fd99d645219e111332f5e41a5b3327139840c61c470b64d9265b754f4"
+    },
+    {
+      "name": "TEMP_TOWER_STOP",
+      "file": "macros/12_maintenance.cfg",
+      "body_sha256": "3d72c1ad91b3d58a2565bf8369054c62983cfd5ee83e37f2c86c75912ac55e7a"
+    },
+    {
+      "name": "LAYER_MARK",
+      "file": "macros/06_temp_controls.cfg",
+      "body_sha256": "91ffaa347dbd3b2fe26ba44064602c4ebd9194a0a9150ebfa3808eaf901a2e1a"
+    }
+  ]
+}

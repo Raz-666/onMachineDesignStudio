@@ -51,7 +51,8 @@ def printer(sv, nozzle=0.4):
 
 
 def render(t, sv, params=None, nozzle=0.4, menu=None):
-    return t.render(printer=printer(sv, nozzle), params=Obj(params or {}), menu=menu)
+    return t.render(printer=printer(sv, nozzle), params=Obj(params or {}), menu=menu,
+                    rawparams=' '.join(k+'='+str(v) for k,v in (params or {}).items()))
 
 
 def active_lines(text):
@@ -115,14 +116,15 @@ class RenderRegressionTests(unittest.TestCase):
                 with self.subTest(key=key, prior=prior):
                     sv = Obj({'ov_' + key + '_on': prior})
                     lines = active_lines(render(setter, sv, {'NAME': key, 'VALUE': '42'}))
+                    if key in ('retract_len', 'retract_speed', 'unretract_speed'):
+                        self.assertEqual(['_SET_OV_RETRACT NAME='+key+' VALUE=42'], lines)
+                        continue
                     value = 'SAVE_VARIABLE VARIABLE=ov_%s VALUE=42.0' % key
                     flag = 'SAVE_VARIABLE VARIABLE=ov_%s_on VALUE=True' % key
                     self.assertIn(value, lines)
                     self.assertIn(flag, lines)
                     self.assertLess(lines.index(value), lines.index(flag))
                     self.assertFalse(any('; SAVE_VARIABLE' in line for line in lines))
-                    if key in ('retract_len', 'retract_speed', 'unretract_speed'):
-                        self.assertLess(lines.index(flag), lines.index('_APPLY_OV_RETRACT'))
                     if key == 'accel': self.assertLess(lines.index(flag), lines.index('_SYNC_OV_ACCEL'))
 
     def test_feature_and_alias_setters_remain_distinct(self):
@@ -185,7 +187,9 @@ class RenderRegressionTests(unittest.TestCase):
             self.assertIsNotNone(target)
             self.assertEqual(expr, target['input'])
             help_node = find(doc['tree'], '__main __maint __iron __how')
-            self.assertTrue(any('no overrides applied' in line for line in help_node['gcode']))
+            # Match the shipped LCD contract, not the obsolete pre-SD wording.
+            help_body = section('menus/lcd_menues.cfg', '__main __maint __iron __how', 'menu').split('gcode:', 1)[1]
+            self.assertEqual(active_lines(help_body), help_node['gcode'])
         a, b = '// ==== R201 live evaluator', '// ==== end R201 live evaluator ===='
         js = html[html.index(a):html.index(b) + len(b)]
         js += '\nconst e=' + json.dumps(expr) + ';\n'
@@ -309,6 +313,10 @@ class ParserDispatchTests(unittest.TestCase):
             for prior in (False, True):
                 with self.subTest(key=key, prior=prior):
                     sv = Obj({'ov_' + key + '_on': prior})
+                    if key in ('retract_len', 'retract_speed', 'unretract_speed'):
+                        # Native-before-persist execution is covered by release94, not this stub.
+                        self.assertEqual(['_SET_OV_RETRACT NAME='+key+' VALUE=42'], active_lines(render(setter, sv, {'NAME': key, 'VALUE': '42'})))
+                        continue
                     d = self.dispatcher(sv)
                     d.execute(render(setter, sv, {'NAME': key, 'VALUE': '42'}))
                     self.assertEqual(42, sv['ov_' + key])

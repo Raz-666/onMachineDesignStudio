@@ -225,7 +225,8 @@ def export(cfg_path, out_path=None, page=None):
         'live_objects': extract_live_objects(sections),   # R204
         'tree': root,
     }
-    text = json.dumps(doc, ensure_ascii=False, indent=1)
+    # Whitespace only: keep every menu field, action, hash and ordering.
+    text = json.dumps(doc, ensure_ascii=False, separators=(',', ':'))
     if out_path:
         os.makedirs(os.path.dirname(out_path) or '.', exist_ok=True)
         with open(out_path, 'w') as f:
@@ -239,7 +240,7 @@ def export(cfg_path, out_path=None, page=None):
         # raw_decode finds the exact END of the old JSON - a regex would
         # stop at the first ';' inside a menu template string.
         block = 'const EMBEDDED_MENU_JSON = %s;' % json.dumps(
-            doc, ensure_ascii=False)
+            doc, ensure_ascii=False, separators=(',', ':'))
         marker = '/*EMBEDDED_MENU_JSON*/'
         pre = 'const EMBEDDED_MENU_JSON = '
         # R209 (.136h field log): the ORIGINAL template line was
@@ -252,8 +253,8 @@ def export(cfg_path, out_path=None, page=None):
         # so a broken page can never ship again.
         if marker in html:
             html = html.replace(marker + ' null', json.dumps(
-                doc, ensure_ascii=False), 1)
-            html = html.replace(marker, json.dumps(doc, ensure_ascii=False))
+                doc, ensure_ascii=False, separators=(',', ':')), 1)
+            html = html.replace(marker, json.dumps(doc, ensure_ascii=False, separators=(',', ':')))
         elif pre in html:
             i = html.index(pre) + len(pre)
             try:
@@ -265,7 +266,7 @@ def export(cfg_path, out_path=None, page=None):
                 k += 1
             if html[k:k + 5] == ' null':
                 j = k + 5            # eat the stray placeholder null
-            html = html[:i] + json.dumps(doc, ensure_ascii=False) + html[j:]
+            html = html[:i] + json.dumps(doc, ensure_ascii=False, separators=(',', ':')) + html[j:]
         else:
             raise SystemExit('%s: no %s placeholder' % (page, marker))
         with open(page, 'w') as f:

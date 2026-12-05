@@ -1,0 +1,12 @@
+{
+  "tools/r2_postproc.py": {
+    "old_release": "R2-2026-11-26.68",
+    "new_release": "R2-2026-11-26.69",
+    "only_release_stamp_changed": true
+  },
+  "tools/r2_postproc_next.py": {
+    "old_release": "R2-2026-11-26.68",
+    "new_release": "R2-2026-11-26.69",
+    "only_release_stamp_changed": true
+  }
+}

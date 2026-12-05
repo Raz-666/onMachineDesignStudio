@@ -1,0 +1,23 @@
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.481s
+
+OK
+[zip] /tmp/tmpzt4nuu1w/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip (8 files, source c043295467b7db98704b4faad48e5cd3111425cf)
+[sha256] /tmp/tmpzt4nuu1w/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256
+[zip] /tmp/tmpzdw1od9t/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip (8 files, source c043295467b7db98704b4faad48e5cd3111425cf)
+[sha256] /tmp/tmpzdw1od9t/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256
+[zip] /tmp/tmpeiuvh84b/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip (8 files, source c043295467b7db98704b4faad48e5cd3111425cf)
+[sha256] /tmp/tmpeiuvh84b/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256
+[zip] /tmp/tmp5nb9cj53/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip (8 files, source c043295467b7db98704b4faad48e5cd3111425cf)
+[sha256] /tmp/tmp5nb9cj53/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256
+[zip] /tmp/tmpx5cep3m2/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip (9 files, source b3794e31094e9d8c8eb56deba9ba03bb1d3cdfa9)
+[sha256] /tmp/tmpx5cep3m2/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256
+[zip] /tmp/tmph0d0m3uh/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip (8 files, source c043295467b7db98704b4faad48e5cd3111425cf)
+[sha256] /tmp/tmph0d0m3uh/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256
+[zip] /tmp/tmpze64usow/one/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip (8 files, source c043295467b7db98704b4faad48e5cd3111425cf)
+[sha256] /tmp/tmpze64usow/one/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256
+[zip] /tmp/tmpze64usow/two/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip (8 files, source c043295467b7db98704b4faad48e5cd3111425cf)
+[sha256] /tmp/tmpze64usow/two/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256
+[zip] /tmp/tmpq9qy0g7z/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip (8 files, source c043295467b7db98704b4faad48e5cd3111425cf)
+[sha256] /tmp/tmpq9qy0g7z/release/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256

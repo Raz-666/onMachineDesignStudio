@@ -1,0 +1,1142 @@
+[
+  {
+    "inputs": {
+      "span_mm": 100,
+      "mass_g_per_m": 10,
+      "frequencies_hz": [
+        50,
+        50,
+        50
+      ],
+      "target_n": 0
+    },
+    "result": {
+      "span": 100.0,
+      "mass": 10.0,
+      "f1": 50.0,
+      "f2": 50.0,
+      "f3": 50.0,
+      "target": 0.0,
+      "median": 50.0,
+      "minimum": 50.0,
+      "maximum": 50.0,
+      "spread": 0.0,
+      "tension": 1.0,
+      "target_frequency": 0.0,
+      "delta": 0.0,
+      "tension_text": "1",
+      "target_text": "0",
+      "delta_text": "0"
+    },
+    "independent_decimal_si": {
+      "tension": 1.0,
+      "median": 50.0,
+      "spread": 0.0,
+      "target_frequency": 0,
+      "delta": 0
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 200,
+      "mass_g_per_m": 6,
+      "frequencies_hz": [
+        99,
+        100,
+        101
+      ],
+      "target_n": 15
+    },
+    "result": {
+      "span": 200.0,
+      "mass": 6.0,
+      "f1": 99.0,
+      "f2": 100.0,
+      "f3": 101.0,
+      "target": 15.0,
+      "median": 100.0,
+      "minimum": 99.0,
+      "maximum": 101.0,
+      "spread": 2.0,
+      "tension": 9.6,
+      "target_frequency": 125.0,
+      "delta": -5.4,
+      "tension_text": "9.6",
+      "target_text": "15",
+      "delta_text": "-5.4"
+    },
+    "independent_decimal_si": {
+      "tension": 9.6,
+      "median": 100.0,
+      "spread": 2.0,
+      "target_frequency": 125.0,
+      "delta": -5.4
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 200,
+      "mass_g_per_m": 6,
+      "frequencies_hz": [
+        50,
+        100,
+        200
+      ],
+      "target_n": 0
+    },
+    "result": {
+      "span": 200.0,
+      "mass": 6.0,
+      "f1": 50.0,
+      "f2": 100.0,
+      "f3": 200.0,
+      "target": 0.0,
+      "median": 100.0,
+      "minimum": 50.0,
+      "maximum": 200.0,
+      "spread": 150.0,
+      "tension": 9.6,
+      "target_frequency": 0.0,
+      "delta": 0.0,
+      "tension_text": "9.6",
+      "target_text": "0",
+      "delta_text": "0"
+    },
+    "independent_decimal_si": {
+      "tension": 9.6,
+      "median": 100.0,
+      "spread": 150.0,
+      "target_frequency": 0,
+      "delta": 0
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 1,
+      "mass_g_per_m": 0.01,
+      "frequencies_hz": [
+        0.1,
+        0.1,
+        0.1
+      ],
+      "target_n": 1000
+    },
+    "result": {
+      "span": 1.0,
+      "mass": 0.01,
+      "f1": 0.1,
+      "f2": 0.1,
+      "f3": 0.1,
+      "target": 1000.0,
+      "median": 0.1,
+      "minimum": 0.1,
+      "maximum": 0.1,
+      "spread": 0.0,
+      "tension": 4.0000000000000006e-13,
+      "target_frequency": 5000000.0,
+      "delta": -999.9999999999995,
+      "tension_text": "4e-13",
+      "target_text": "1e+03",
+      "delta_text": "-1e+03"
+    },
+    "independent_decimal_si": {
+      "tension": 4e-13,
+      "median": 0.1,
+      "spread": 0.0,
+      "target_frequency": 5000000.0,
+      "delta": -999.9999999999995
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 2000,
+      "mass_g_per_m": 100,
+      "frequencies_hz": [
+        1000,
+        1000,
+        1000
+      ],
+      "target_n": 0
+    },
+    "result": {
+      "span": 2000.0,
+      "mass": 100.0,
+      "f1": 1000.0,
+      "f2": 1000.0,
+      "f3": 1000.0,
+      "target": 0.0,
+      "median": 1000.0,
+      "minimum": 1000.0,
+      "maximum": 1000.0,
+      "spread": 0.0,
+      "tension": 1600000.0,
+      "target_frequency": 0.0,
+      "delta": 0.0,
+      "tension_text": "1.6e+06",
+      "target_text": "0",
+      "delta_text": "0"
+    },
+    "independent_decimal_si": {
+      "tension": 1600000.0,
+      "median": 1000.0,
+      "spread": 0.0,
+      "target_frequency": 0,
+      "delta": 0
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 528,
+      "mass_g_per_m": 17.38,
+      "frequencies_hz": [
+        386.7,
+        82.6,
+        114.9
+      ],
+      "target_n": 30
+    },
+    "result": {
+      "span": 528.0,
+      "mass": 17.38,
+      "f1": 386.7,
+      "f2": 82.6,
+      "f3": 114.9,
+      "target": 30.0,
+      "median": 114.9,
+      "minimum": 82.6,
+      "maximum": 386.7,
+      "spread": 264.6649260226284,
+      "tension": 255.86899651399682,
+      "target_frequency": 39.34339409312275,
+      "delta": 225.86899651399682,
+      "tension_text": "256",
+      "target_text": "30",
+      "delta_text": "226"
+    },
+    "independent_decimal_si": {
+      "tension": 255.8689965139968,
+      "median": 114.9,
+      "spread": 264.6649260226284,
+      "target_frequency": 39.34339409312275,
+      "delta": 225.8689965139968
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 55,
+      "mass_g_per_m": 1.1,
+      "frequencies_hz": [
+        542.3,
+        183.8,
+        164.9
+      ],
+      "target_n": 10
+    },
+    "result": {
+      "span": 55.0,
+      "mass": 1.1,
+      "f1": 542.3,
+      "f2": 183.8,
+      "f3": 164.9,
+      "target": 10.0,
+      "median": 183.8,
+      "minimum": 164.9,
+      "maximum": 542.3,
+      "spread": 205.33188248095755,
+      "tension": 0.4496442764000001,
+      "target_frequency": 866.7841720414475,
+      "delta": -9.5503557236,
+      "tension_text": "0.45",
+      "target_text": "10",
+      "delta_text": "-9.55"
+    },
+    "independent_decimal_si": {
+      "tension": 0.4496442764,
+      "median": 183.8,
+      "spread": 205.33188248095757,
+      "target_frequency": 866.7841720414475,
+      "delta": -9.5503557236
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 336,
+      "mass_g_per_m": 1.79,
+      "frequencies_hz": [
+        54.7,
+        346.3,
+        135.7
+      ],
+      "target_n": 15
+    },
+    "result": {
+      "span": 336.0,
+      "mass": 1.79,
+      "f1": 54.7,
+      "f2": 346.3,
+      "f3": 135.7,
+      "target": 15.0,
+      "median": 135.7,
+      "minimum": 54.7,
+      "maximum": 346.3,
+      "spread": 214.88577745025796,
+      "tension": 14.885083403366398,
+      "target_frequency": 136.22281198601638,
+      "delta": -0.1149165966336021,
+      "tension_text": "14.9",
+      "target_text": "15",
+      "delta_text": "-0.115"
+    },
+    "independent_decimal_si": {
+      "tension": 14.8850834033664,
+      "median": 135.7,
+      "spread": 214.88577745025793,
+      "target_frequency": 136.22281198601638,
+      "delta": -0.1149165966336
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 328,
+      "mass_g_per_m": 11.58,
+      "frequencies_hz": [
+        175.6,
+        399.4,
+        522.9
+      ],
+      "target_n": 10
+    },
+    "result": {
+      "span": 328.0,
+      "mass": 11.58,
+      "f1": 175.6,
+      "f2": 399.4,
+      "f3": 522.9,
+      "target": 10.0,
+      "median": 399.4,
+      "minimum": 175.6,
+      "maximum": 522.9,
+      "spread": 86.95543314972457,
+      "tension": 794.9363551623168,
+      "target_frequency": 44.79627281892022,
+      "delta": 784.9363551623168,
+      "tension_text": "795",
+      "target_text": "10",
+      "delta_text": "785"
+    },
+    "independent_decimal_si": {
+      "tension": 794.9363551623168,
+      "median": 399.4,
+      "spread": 86.95543314972458,
+      "target_frequency": 44.79627281892022,
+      "delta": 784.9363551623168
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 476,
+      "mass_g_per_m": 19.87,
+      "frequencies_hz": [
+        146.6,
+        46.3,
+        34.9
+      ],
+      "target_n": 0
+    },
+    "result": {
+      "span": 476.0,
+      "mass": 19.87,
+      "f1": 146.6,
+      "f2": 46.3,
+      "f3": 34.9,
+      "target": 0.0,
+      "median": 46.3,
+      "minimum": 34.9,
+      "maximum": 146.6,
+      "spread": 241.25269978401727,
+      "tension": 38.60412790837119,
+      "target_frequency": 0.0,
+      "delta": 0.0,
+      "tension_text": "38.6",
+      "target_text": "0",
+      "delta_text": "0"
+    },
+    "independent_decimal_si": {
+      "tension": 38.6041279083712,
+      "median": 46.3,
+      "spread": 241.25269978401727,
+      "target_frequency": 0,
+      "delta": 0
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 795,
+      "mass_g_per_m": 9.65,
+      "frequencies_hz": [
+        296.0,
+        326.6,
+        480.3
+      ],
+      "target_n": 10
+    },
+    "result": {
+      "span": 795.0,
+      "mass": 9.65,
+      "f1": 296.0,
+      "f2": 326.6,
+      "f3": 480.3,
+      "target": 10.0,
+      "median": 326.6,
+      "minimum": 296.0,
+      "maximum": 480.3,
+      "spread": 56.42988364972443,
+      "tension": 2602.2793939074004,
+      "target_frequency": 20.24599937042926,
+      "delta": 2592.2793939074004,
+      "tension_text": "2.6e+03",
+      "target_text": "10",
+      "delta_text": "2.59e+03"
+    },
+    "independent_decimal_si": {
+      "tension": 2602.2793939074,
+      "median": 326.6,
+      "spread": 56.42988364972443,
+      "target_frequency": 20.24599937042926,
+      "delta": 2592.2793939074
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 583,
+      "mass_g_per_m": 19.18,
+      "frequencies_hz": [
+        269.8,
+        400.9,
+        382.4
+      ],
+      "target_n": 100
+    },
+    "result": {
+      "span": 583.0,
+      "mass": 19.18,
+      "f1": 269.8,
+      "f2": 400.9,
+      "f3": 382.4,
+      "target": 100.0,
+      "median": 382.4,
+      "minimum": 269.8,
+      "maximum": 400.9,
+      "spread": 34.28347280334727,
+      "tension": 3813.12876271022,
+      "target_frequency": 61.926587433894525,
+      "delta": 3713.12876271022,
+      "tension_text": "3.81e+03",
+      "target_text": "100",
+      "delta_text": "3.71e+03"
+    },
+    "independent_decimal_si": {
+      "tension": 3813.1287627102206,
+      "median": 382.4,
+      "spread": 34.28347280334728,
+      "target_frequency": 61.926587433894525,
+      "delta": 3713.1287627102206
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 349,
+      "mass_g_per_m": 9.12,
+      "frequencies_hz": [
+        198.5,
+        121.4,
+        597.8
+      ],
+      "target_n": 30
+    },
+    "result": {
+      "span": 349.0,
+      "mass": 9.12,
+      "f1": 198.5,
+      "f2": 121.4,
+      "f3": 597.8,
+      "target": 30.0,
+      "median": 198.5,
+      "minimum": 121.4,
+      "maximum": 597.8,
+      "spread": 240.0,
+      "tension": 175.07603633807997,
+      "target_frequency": 82.16895912269405,
+      "delta": 145.07603633807997,
+      "tension_text": "175",
+      "target_text": "30",
+      "delta_text": "145"
+    },
+    "independent_decimal_si": {
+      "tension": 175.07603633808,
+      "median": 198.5,
+      "spread": 240.0,
+      "target_frequency": 82.16895912269405,
+      "delta": 145.07603633808
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 663,
+      "mass_g_per_m": 10.55,
+      "frequencies_hz": [
+        464.2,
+        162.2,
+        476.2
+      ],
+      "target_n": 10
+    },
+    "result": {
+      "span": 663.0,
+      "mass": 10.55,
+      "f1": 464.2,
+      "f2": 162.2,
+      "f3": 476.2,
+      "target": 10.0,
+      "median": 464.2,
+      "minimum": 162.2,
+      "maximum": 476.2,
+      "spread": 67.64325721671693,
+      "tension": 3997.143868355352,
+      "target_frequency": 23.218290792122144,
+      "delta": 3987.143868355352,
+      "tension_text": "4e+03",
+      "target_text": "10",
+      "delta_text": "3.99e+03"
+    },
+    "independent_decimal_si": {
+      "tension": 3997.143868355352,
+      "median": 464.2,
+      "spread": 67.64325721671693,
+      "target_frequency": 23.218290792122144,
+      "delta": 3987.143868355352
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 32,
+      "mass_g_per_m": 7.65,
+      "frequencies_hz": [
+        372.3,
+        164.5,
+        548.0
+      ],
+      "target_n": 30
+    },
+    "result": {
+      "span": 32.0,
+      "mass": 7.65,
+      "f1": 372.3,
+      "f2": 164.5,
+      "f3": 548.0,
+      "target": 30.0,
+      "median": 372.3,
+      "minimum": 164.5,
+      "maximum": 548.0,
+      "spread": 103.00832661831856,
+      "tension": 4.343176267776,
+      "target_frequency": 978.475454820546,
+      "delta": -25.656823732223998,
+      "tension_text": "4.34",
+      "target_text": "30",
+      "delta_text": "-25.7"
+    },
+    "independent_decimal_si": {
+      "tension": 4.343176267776,
+      "median": 372.3,
+      "spread": 103.00832661831856,
+      "target_frequency": 978.4754548205461,
+      "delta": -25.656823732224
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 655,
+      "mass_g_per_m": 0.81,
+      "frequencies_hz": [
+        548.3,
+        110.7,
+        397.0
+      ],
+      "target_n": 100
+    },
+    "result": {
+      "span": 655.0,
+      "mass": 0.81,
+      "f1": 548.3,
+      "f2": 110.7,
+      "f3": 397.0,
+      "target": 100.0,
+      "median": 397.0,
+      "minimum": 110.7,
+      "maximum": 548.3,
+      "spread": 110.22670025188917,
+      "tension": 219.082971969,
+      "target_frequency": 268.21693470469717,
+      "delta": 119.082971969,
+      "tension_text": "219",
+      "target_text": "100",
+      "delta_text": "119"
+    },
+    "independent_decimal_si": {
+      "tension": 219.082971969,
+      "median": 397.0,
+      "spread": 110.22670025188917,
+      "target_frequency": 268.21693470469717,
+      "delta": 119.082971969
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 592,
+      "mass_g_per_m": 18.7,
+      "frequencies_hz": [
+        361.5,
+        130.0,
+        182.9
+      ],
+      "target_n": 15
+    },
+    "result": {
+      "span": 592.0,
+      "mass": 18.7,
+      "f1": 361.5,
+      "f2": 130.0,
+      "f3": 182.9,
+      "target": 15.0,
+      "median": 182.9,
+      "minimum": 130.0,
+      "maximum": 361.5,
+      "spread": 126.57189721159104,
+      "tension": 876.9451332843521,
+      "target_frequency": 23.920658109671486,
+      "delta": 861.9451332843521,
+      "tension_text": "877",
+      "target_text": "15",
+      "delta_text": "862"
+    },
+    "independent_decimal_si": {
+      "tension": 876.945133284352,
+      "median": 182.9,
+      "spread": 126.57189721159104,
+      "target_frequency": 23.920658109671486,
+      "delta": 861.945133284352
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 282,
+      "mass_g_per_m": 2.1,
+      "frequencies_hz": [
+        267.6,
+        71.9,
+        139.6
+      ],
+      "target_n": 0
+    },
+    "result": {
+      "span": 282.0,
+      "mass": 2.1,
+      "f1": 267.6,
+      "f2": 71.9,
+      "f3": 139.6,
+      "target": 0.0,
+      "median": 139.6,
+      "minimum": 71.9,
+      "maximum": 267.6,
+      "spread": 140.1862464183381,
+      "tension": 13.018122061056,
+      "target_frequency": 0.0,
+      "delta": 0.0,
+      "tension_text": "13",
+      "target_text": "0",
+      "delta_text": "0"
+    },
+    "independent_decimal_si": {
+      "tension": 13.018122061056,
+      "median": 139.6,
+      "spread": 140.1862464183381,
+      "target_frequency": 0,
+      "delta": 0
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 650,
+      "mass_g_per_m": 8.55,
+      "frequencies_hz": [
+        483.6,
+        501.7,
+        66.0
+      ],
+      "target_n": 10
+    },
+    "result": {
+      "span": 650.0,
+      "mass": 8.55,
+      "f1": 483.6,
+      "f2": 501.7,
+      "f3": 66.0,
+      "target": 10.0,
+      "median": 483.6,
+      "minimum": 66.0,
+      "maximum": 501.7,
+      "spread": 90.09511993382961,
+      "tension": 3379.289537520001,
+      "target_frequency": 26.30713723295267,
+      "delta": 3369.289537520001,
+      "tension_text": "3.38e+03",
+      "target_text": "10",
+      "delta_text": "3.37e+03"
+    },
+    "independent_decimal_si": {
+      "tension": 3379.28953752,
+      "median": 483.6,
+      "spread": 90.09511993382961,
+      "target_frequency": 26.30713723295267,
+      "delta": 3369.28953752
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 277,
+      "mass_g_per_m": 16.58,
+      "frequencies_hz": [
+        392.1,
+        230.8,
+        272.3
+      ],
+      "target_n": 30
+    },
+    "result": {
+      "span": 277.0,
+      "mass": 16.58,
+      "f1": 392.1,
+      "f2": 230.8,
+      "f3": 272.3,
+      "target": 30.0,
+      "median": 272.3,
+      "minimum": 230.8,
+      "maximum": 392.1,
+      "spread": 59.23613661402865,
+      "tension": 377.3108885236712,
+      "target_frequency": 76.78185488368595,
+      "delta": 347.3108885236712,
+      "tension_text": "377",
+      "target_text": "30",
+      "delta_text": "347"
+    },
+    "independent_decimal_si": {
+      "tension": 377.3108885236712,
+      "median": 272.3,
+      "spread": 59.236136614028645,
+      "target_frequency": 76.78185488368595,
+      "delta": 347.3108885236712
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 529,
+      "mass_g_per_m": 3.39,
+      "frequencies_hz": [
+        476.0,
+        289.0,
+        528.8
+      ],
+      "target_n": 100
+    },
+    "result": {
+      "span": 529.0,
+      "mass": 3.39,
+      "f1": 476.0,
+      "f2": 289.0,
+      "f3": 528.8,
+      "target": 100.0,
+      "median": 476.0,
+      "minimum": 289.0,
+      "maximum": 528.8,
+      "spread": 50.3781512605042,
+      "tension": 859.7752498809599,
+      "target_frequency": 162.33586639242114,
+      "delta": 759.7752498809599,
+      "tension_text": "860",
+      "target_text": "100",
+      "delta_text": "760"
+    },
+    "independent_decimal_si": {
+      "tension": 859.77524988096,
+      "median": 476.0,
+      "spread": 50.378151260504204,
+      "target_frequency": 162.33586639242114,
+      "delta": 759.77524988096
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 274,
+      "mass_g_per_m": 11.35,
+      "frequencies_hz": [
+        484.4,
+        536.1,
+        253.5
+      ],
+      "target_n": 100
+    },
+    "result": {
+      "span": 274.0,
+      "mass": 11.35,
+      "f1": 484.4,
+      "f2": 536.1,
+      "f3": 253.5,
+      "target": 100.0,
+      "median": 484.4,
+      "minimum": 253.5,
+      "maximum": 536.1,
+      "spread": 58.34021469859621,
+      "tension": 799.7702542493439,
+      "target_frequency": 171.28585929340588,
+      "delta": 699.7702542493439,
+      "tension_text": "800",
+      "target_text": "100",
+      "delta_text": "700"
+    },
+    "independent_decimal_si": {
+      "tension": 799.770254249344,
+      "median": 484.4,
+      "spread": 58.3402146985962,
+      "target_frequency": 171.28585929340588,
+      "delta": 699.770254249344
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 42,
+      "mass_g_per_m": 10.43,
+      "frequencies_hz": [
+        366.3,
+        376.9,
+        527.7
+      ],
+      "target_n": 30
+    },
+    "result": {
+      "span": 42.0,
+      "mass": 10.43,
+      "f1": 366.3,
+      "f2": 376.9,
+      "f3": 527.7,
+      "target": 30.0,
+      "median": 376.9,
+      "minimum": 366.3,
+      "maximum": 527.7,
+      "spread": 42.823029981427446,
+      "tension": 10.4543047386288,
+      "target_frequency": 638.4680761058758,
+      "delta": -19.5456952613712,
+      "tension_text": "10.5",
+      "target_text": "30",
+      "delta_text": "-19.5"
+    },
+    "independent_decimal_si": {
+      "tension": 10.4543047386288,
+      "median": 376.9,
+      "spread": 42.82302998142743,
+      "target_frequency": 638.4680761058758,
+      "delta": -19.5456952613712
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 773,
+      "mass_g_per_m": 13.84,
+      "frequencies_hz": [
+        94.8,
+        51.8,
+        382.1
+      ],
+      "target_n": 0
+    },
+    "result": {
+      "span": 773.0,
+      "mass": 13.84,
+      "f1": 94.8,
+      "f2": 51.8,
+      "f3": 382.1,
+      "target": 0.0,
+      "median": 94.8,
+      "minimum": 51.8,
+      "maximum": 382.1,
+      "spread": 348.4177215189874,
+      "tension": 297.2841424574976,
+      "target_frequency": 0.0,
+      "delta": 0.0,
+      "tension_text": "297",
+      "target_text": "0",
+      "delta_text": "0"
+    },
+    "independent_decimal_si": {
+      "tension": 297.2841424574976,
+      "median": 94.8,
+      "spread": 348.4177215189873,
+      "target_frequency": 0,
+      "delta": 0
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 624,
+      "mass_g_per_m": 14.65,
+      "frequencies_hz": [
+        389.3,
+        143.1,
+        58.4
+      ],
+      "target_n": 30
+    },
+    "result": {
+      "span": 624.0,
+      "mass": 14.65,
+      "f1": 389.3,
+      "f2": 143.1,
+      "f3": 58.4,
+      "target": 30.0,
+      "median": 143.1,
+      "minimum": 58.4,
+      "maximum": 389.3,
+      "spread": 231.23689727463312,
+      "tension": 467.24650646169596,
+      "target_frequency": 36.25995240213359,
+      "delta": 437.24650646169596,
+      "tension_text": "467",
+      "target_text": "30",
+      "delta_text": "437"
+    },
+    "independent_decimal_si": {
+      "tension": 467.246506461696,
+      "median": 143.1,
+      "spread": 231.23689727463312,
+      "target_frequency": 36.25995240213359,
+      "delta": 437.246506461696
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 293,
+      "mass_g_per_m": 9.84,
+      "frequencies_hz": [
+        586.3,
+        72.4,
+        437.7
+      ],
+      "target_n": 30
+    },
+    "result": {
+      "span": 293.0,
+      "mass": 9.84,
+      "f1": 586.3,
+      "f2": 72.4,
+      "f3": 437.7,
+      "target": 30.0,
+      "median": 437.7,
+      "minimum": 72.4,
+      "maximum": 586.3,
+      "spread": 117.40918437285812,
+      "tension": 647.3563668226656,
+      "target_frequency": 94.22485159969841,
+      "delta": 617.3563668226656,
+      "tension_text": "647",
+      "target_text": "30",
+      "delta_text": "617"
+    },
+    "independent_decimal_si": {
+      "tension": 647.3563668226656,
+      "median": 437.7,
+      "spread": 117.40918437285812,
+      "target_frequency": 94.22485159969841,
+      "delta": 617.3563668226656
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 709,
+      "mass_g_per_m": 1.15,
+      "frequencies_hz": [
+        365.8,
+        514.7,
+        126.5
+      ],
+      "target_n": 100
+    },
+    "result": {
+      "span": 709.0,
+      "mass": 1.15,
+      "f1": 365.8,
+      "f2": 514.7,
+      "f3": 126.5,
+      "target": 100.0,
+      "median": 365.8,
+      "minimum": 126.5,
+      "maximum": 514.7,
+      "spread": 106.12356478950248,
+      "tension": 309.41239276626396,
+      "target_frequency": 207.95762504216805,
+      "delta": 209.41239276626396,
+      "tension_text": "309",
+      "target_text": "100",
+      "delta_text": "209"
+    },
+    "independent_decimal_si": {
+      "tension": 309.412392766264,
+      "median": 365.8,
+      "spread": 106.12356478950247,
+      "target_frequency": 207.95762504216802,
+      "delta": 209.412392766264
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 731,
+      "mass_g_per_m": 9.22,
+      "frequencies_hz": [
+        320.4,
+        62.7,
+        248.5
+      ],
+      "target_n": 30
+    },
+    "result": {
+      "span": 731.0,
+      "mass": 9.22,
+      "f1": 320.4,
+      "f2": 62.7,
+      "f3": 248.5,
+      "target": 30.0,
+      "median": 248.5,
+      "minimum": 62.7,
+      "maximum": 320.4,
+      "spread": 103.70221327967806,
+      "tension": 1216.96602101578,
+      "target_frequency": 39.016453829047975,
+      "delta": 1186.96602101578,
+      "tension_text": "1.22e+03",
+      "target_text": "30",
+      "delta_text": "1.19e+03"
+    },
+    "independent_decimal_si": {
+      "tension": 1216.96602101578,
+      "median": 248.5,
+      "spread": 103.70221327967806,
+      "target_frequency": 39.016453829047975,
+      "delta": 1186.96602101578
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 343,
+      "mass_g_per_m": 7.88,
+      "frequencies_hz": [
+        145.5,
+        195.0,
+        86.1
+      ],
+      "target_n": 0
+    },
+    "result": {
+      "span": 343.0,
+      "mass": 7.88,
+      "f1": 145.5,
+      "f2": 195.0,
+      "f3": 86.1,
+      "target": 0.0,
+      "median": 145.5,
+      "minimum": 86.1,
+      "maximum": 195.0,
+      "spread": 74.84536082474227,
+      "tension": 78.50556355572,
+      "target_frequency": 0.0,
+      "delta": 0.0,
+      "tension_text": "78.5",
+      "target_text": "0",
+      "delta_text": "0"
+    },
+    "independent_decimal_si": {
+      "tension": 78.50556355572,
+      "median": 145.5,
+      "spread": 74.84536082474227,
+      "target_frequency": 0,
+      "delta": 0
+    },
+    "synthetic_not_measured": true
+  },
+  {
+    "inputs": {
+      "span_mm": 663,
+      "mass_g_per_m": 18.54,
+      "frequencies_hz": [
+        98.9,
+        428.5,
+        539.5
+      ],
+      "target_n": 100
+    },
+    "result": {
+      "span": 663.0,
+      "mass": 18.54,
+      "f1": 98.9,
+      "f2": 428.5,
+      "f3": 539.5,
+      "target": 100.0,
+      "median": 428.5,
+      "minimum": 98.9,
+      "maximum": 539.5,
+      "spread": 102.82380396732789,
+      "tension": 5985.47237139774,
+      "target_frequency": 55.38620528396578,
+      "delta": 5885.47237139774,
+      "tension_text": "5.99e+03",
+      "target_text": "100",
+      "delta_text": "5.89e+03"
+    },
+    "independent_decimal_si": {
+      "tension": 5985.47237139774,
+      "median": 428.5,
+      "spread": 102.82380396732789,
+      "target_frequency": 55.38620528396578,
+      "delta": 5885.47237139774
+    },
+    "synthetic_not_measured": true
+  }
+]

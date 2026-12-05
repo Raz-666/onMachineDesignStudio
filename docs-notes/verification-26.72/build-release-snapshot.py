@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Build the FULL versioned klipper-e3-r2d2 update from an immutable Git ref.
+
+Prepare stamps: python3 tools/build_release_zip.py 2026-11-26.64 --prepare
+Commit source/docs/PDF changes, then build:
+  python3 tools/build_release_zip.py 2026-11-26.64 --ref HEAD
+After green CI/approved merge rebuild from origin/main into releases/.
+No diff-only checkpoint, nested ZIP, analyse/, cache or untracked file.
+Existing archives and checksum sidecars are never overwritten.
+"""
+import argparse
+import hashlib
+import tarfile
+import tempfile
+import fnmatch
+import os
+import re
+import sys
+import zipfile
+import subprocess
+from pathlib import Path
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+PREFIX = 'klipper-e3-r2d2/'
+
+EXCLUDE_DIRS = {'.git', 'analyse', 'manual_work', '__pycache__', 'r2_backups', 'backups',
+                'testprotokolle', '.mypy_cache', '.ruff_cache',
+                '.pytest_cache', '.audio_cache', '.venv', 'uploads_ref', 'releases',
+                'node_modules', 'dist', 'build', '.cache', '.local', '.config'}
+EXCLUDE_FILES = ['*.zip', '*.zip.sha256', '*.log', '.env', '.env.*', '*catalog-secrets*.json']
+
+
+def bump_version(version):
+    new_ver = 'R2-%s' % version
+    errors = []
+    p = os.path.join(REPO, 'macros', '01_state.cfg')
+    s = Path(p).read_text(encoding='utf-8')
+    m = re.search(r"variable_version:\s*'([^']+)'", s)
+    if m:
+        old = m.group(1)
+        s = s.replace("variable_version: '%s'" % old,
+                      "variable_version: '%s'" % new_ver)
+        Path(p).write_text(s, encoding='utf-8')
+        print('[bump] macros/01_state.cfg: %s -> %s' % (old, new_ver))
+    else:
+        errors.append('variable_version not found in macros/01_state.cfg')
+
+    for pp in ('tools/r2_postproc.py', 'tools/r2_postproc_next.py'):
+        p = os.path.join(REPO, pp)
+        if not os.path.isfile(p):
+            continue
+        s = Path(p).read_text(encoding='utf-8')
+        m = re.search(r"POSTPROC_RELEASE\s*=\s*'([^']+)'", s)
+        if m:
+            old = m.group(1)
+            s = re.sub(r"POSTPROC_RELEASE\s*=\s*'[^']*'",
+                       "POSTPROC_RELEASE = '%s'" % new_ver, s)
+            Path(p).write_text(s, encoding='utf-8')
+            print('[bump] %s: %s -> %s' % (pp, old, new_ver))
+        else:
+            errors.append('POSTPROC_RELEASE not found in %s' % pp)
+
+    # The UI shows the release but exposes the engine ABI/build separately.
+    p = os.path.join(REPO, 'web', 'index.html')
+    s = Path(p).read_text(encoding='utf-8')
+    pp = Path(REPO, 'tools', 'r2_postproc.py').read_text(encoding='utf-8')
+    build = re.search(r"POSTPROC_BUILD\s*=\s*'([^']+)'", pp).group(1)
+    s, display_count = re.subn(r'(<span id="ver">)[^<]*(</span>)',
+                              lambda m: m[1] + new_ver + m[2], s)
+    s, api_count = re.subn(r"(evalEnable:evalEnable,ver:')[^']*('})",
+                          lambda m: m[1] + build + m[2], s)
+    if display_count != 1 or api_count != 1:
+        errors.append('web version markers missing or ambiguous')
+    else:
+        with open(p, 'w', encoding='utf-8') as f:
+            f.write(s)
+        print('[bump] web/index.html: release %s, engine %s' % (new_ver, build))
+
+    # 26.36: human-readable primary version headers must not stay on .31
+    # while macro/web/PDF stamps advance. Only the primary header is changed;
+    # historical release references and examples remain untouched.
+    for rel, pattern in (
+        ('MANUAL.md', r'(\*\*Version:\*\*[^\n]*?`)R2-[0-9-]+\.[0-9]+[a-z]*'),
+        ('docs/TOOLS_INVENTORY.md', r'(\*Stand: )R2-[0-9-]+\.[0-9]+[a-z]*'),
+    ):
+        p = os.path.join(REPO, rel)
+        if not os.path.isfile(p):
+            errors.append('primary document missing: ' + rel)
+            continue
+        with open(p, encoding='utf-8') as f:
+            text = f.read()
+        text, count = re.subn(pattern, lambda m: m[1] + new_ver, text, count=1)
+        if count != 1:
+            errors.append('primary version header missing: ' + rel)
+        else:
+            with open(p, 'w', encoding='utf-8') as f:
+                f.write(text)
+            print('[bump] %s: %s' % (rel, new_ver))
+
+    if errors:
+        for e in errors:
+            print('[ERROR] %s' % e)
+        return False
+    return True
+
+
+def run_gates():
+    print('\n=== Gates ===')
+    ok = True
+    r = subprocess.run([sys.executable, os.path.join(HERE, 'config_validator.py')],
+                       capture_output=True, text=True, cwd=REPO)
+    if r.returncode == 0:
+        print('[gate] config_validator: PASSED')
+    else:
+        print('[gate] config_validator: FAILED')
+        print((r.stdout or '')[-500:])
+        print((r.stderr or '')[-500:])
+        ok = False
+    for dirpath, dirs, files in os.walk(os.path.join(REPO, 'tools')):
+        dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS]
+        for fn in sorted(files):
+            if fn.endswith('.py'):
+                p = os.path.join(dirpath, fn)
+                try:
+                    compile(open(p, encoding='utf-8').read(), p, 'exec')
+                except SyntaxError as e:
+                    print('[gate] SYNTAX FAIL: %s: %s' % (p, e))
+                    ok = False
+    for fn in ('setup.sh', 'update.sh'):
+        p = os.path.join(REPO, fn)
+        r = subprocess.run(['bash', '-n', p], capture_output=True, text=True)
+        if r.returncode != 0:
+            print('[gate] bash -n %s: FAILED: %s' % (fn, r.stderr))
+            ok = False
+        else:
+            print('[gate] bash -n %s: OK' % fn)
+    return ok
+
+
+def product_path(rel):
+    parts=Path(rel).parts
+    return bool(parts) and not any(p in EXCLUDE_DIRS for p in parts[:-1]) and not any(
+        fnmatch.fnmatch(parts[-1],pat) for pat in EXCLUDE_FILES) and not parts[-1].endswith(('.r2bak','.r2tmp'))
+
+
+def build_zip(version,ref='HEAD',output_dir=None):
+    """All product files from git archive, never working-tree or diff bytes."""
+    revision=subprocess.check_output(['git','rev-parse','--verify',ref+'^{commit}'],cwd=REPO,text=True).strip()
+    expected='R2-'+version
+    for rel,pattern in [('macros/01_state.cfg',r"variable_version:\s*'([^']+)'"),
+                        ('tools/r2_postproc.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'"),
+                        ('tools/r2_postproc_next.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'")]:
+        raw=subprocess.check_output(['git','show',revision+':'+rel],cwd=REPO).decode('utf-8')
+        marker=re.search(pattern,raw)
+        if not marker or marker[1]!=expected:
+            raise ValueError('Committed version does not match filename: '+rel)
+    root=Path(REPO if output_dir is None else output_dir)
+    root.mkdir(parents=True,exist_ok=True)
+    destination=root/('klipper-e3-r2d2-UPDATE-R2-%s.zip'%version)
+    sidecar=destination.with_name(destination.name+'.sha256')
+    if destination.exists() or sidecar.exists():
+        raise FileExistsError('Never overwrite an existing release ZIP/checksum: '+str(destination))
+    entries=subprocess.check_output(['git','ls-tree','-r','-z',revision],cwd=REPO).decode().split('\0')
+    modes={}
+    for entry in filter(None,entries):
+        header,rel=entry.split('\t',1)
+        if product_path(rel):modes[rel]=int(header.split()[0],8)
+    selected=set(modes)
+    if not selected:raise ValueError('No product files in committed reference')
+    fd,temp=tempfile.mkstemp(prefix='.release-',suffix='.zip',dir=root);os.close(fd)
+    try:
+        # Stream git archive to avoid a second RAM-sized copy of audio/assets.
+        process=subprocess.Popen(['git','archive','--format=tar',revision,'--',*sorted(selected)],cwd=REPO,stdout=subprocess.PIPE)
+        seen=set()
+        try:
+            with tarfile.open(fileobj=process.stdout,mode='r|') as archive,zipfile.ZipFile(temp,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as zf:
+                for entry in archive:
+                    rel=entry.name
+                    if rel not in selected:continue
+                    if not entry.isfile():raise ValueError('Unsupported product file type: '+rel)
+                    info=zipfile.ZipInfo(PREFIX+rel,(1980,1,1,0,0,0))
+                    info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=modes[rel]<<16
+                    with archive.extractfile(entry) as stream,zf.open(info,'w') as target:
+                        while True:
+                            chunk=stream.read(1024*1024)
+                            if not chunk:break
+                            target.write(chunk)
+                    seen.add(rel)
+            if process.wait()!=0:raise ValueError('git archive failed')
+        finally:
+            if process.poll() is None:process.terminate();process.wait()
+            process.stdout.close()
+        if seen!=selected:raise ValueError('Incomplete committed product snapshot')
+        with zipfile.ZipFile(temp) as zf:
+            if zf.testzip() is not None:raise ValueError('Release ZIP CRC failed')
+        # Publish without replacing an existing artifact (including races).
+        os.link(temp,destination)
+        digest=hashlib.sha256()
+        with destination.open('rb') as stream:
+            for chunk in iter(lambda:stream.read(1024*1024),b''):digest.update(chunk)
+        with sidecar.open('x') as stream:stream.write(digest.hexdigest()+'  '+destination.name+'\n')
+        print('[zip] %s (%d files, source %s)'%(destination,len(seen),revision))
+        print('[sha256] '+str(sidecar))
+        return str(destination)
+    finally:
+        os.unlink(temp)
+
+
+def validate_zip(zip_path):
+    print('\n=== Validating ZIP ===')
+    r = subprocess.run([sys.executable, os.path.join(HERE, 'r199_zip_check.py'),
+                        '--zip', zip_path],
+                       capture_output=True, text=True, cwd=REPO)
+    print((r.stdout or '')[-1000:])
+    if r.returncode == 0:
+        print('[validate] r199_zip_check: PASSED')
+        return True
+    print('[validate] r199_zip_check: FAILED')
+    if r.stderr:
+        print(r.stderr[-500:])
+    return False
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('version')
+    parser.add_argument('--prepare',action='store_true',help='Update version stamps only; commit and rebuild PDFs before packaging')
+    parser.add_argument('--ref',default='HEAD',help='Committed source; use origin/main after the approved green merge')
+    parser.add_argument('--output-dir')
+    args=parser.parse_args()
+    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}\.\d+[a-z]*',args.version):parser.error('Invalid version format')
+    if args.prepare:
+        return 0 if bump_version(args.version) else 1
+    if not run_gates():return 1
+    path=build_zip(args.version,args.ref,args.output_dir)
+    return 0 if validate_zip(path) else 1
+
+
+if __name__ == '__main__':raise SystemExit(main())

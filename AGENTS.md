@@ -1,3 +1,198 @@
+## Aktuell .73 – Abschluss der Software-Paketkorrektur nach .72
+
+CI47231499494 auf .72 scheiterte reproduzierbar am Review-Quellbudget,
+nicht an30093. Fix0bfa733 plus b296531: neue Belege/Docs/Fixtures schon vor
+Staging mitzaehlen; exaktes128MiB-Limit einschliesslich Manifest; Release-
+Bauer prueft angeforderten committeten Ref statt nur Arbeitsbaum. Keine
+Budgeterhoehung/Quellen- oder Fixture-Ausschluesse. Vier grosse .72-JSONs
+verlustfrei als .json.gz; dekomprimiert exakt originale Git-Blobs aus d0db95a.
+Originalhashliste erhalten, Regressionstests7/7; Pakettests jetzt11/11.
+CI zusaetzlich per workflow_dispatch explizit fuer aktuellen Branch startbar.
+
+Lokaler abweichender Altstand mit71 Dateien vor Wiederherstellung geprueft
+unter releases/recovery-before-72 gesichert, nicht auf anderen Branch gewechselt.
+.73 ist vollstaendiges Software-UPDATE aus eigenem Quell-Freeze; .72 und alle
+anderen alten Archive bleiben unveraendert. Lily-.71 bleibt dasselbe separate
+Druckpaket, keine neue Druckfreigabe/kein neuer Originalbibliothekslauf behauptet.
+30093-.72-Belege aktuell+1.8 PASS19384 ganze Koerperlinien/224 Felder/0 ausserhalb
+und24866x4 PASS8908 bleiben bytegenau erhalten. Orchid32607/93061 weiterhin
+BLOCKED; kein Ersatzteil, keine Toleranz- oder Geometrieaenderung. Physische
+.3mm-Duese erforderlich; keine physische Druck-/Passungs-/Montageabnahme.
+Alle uebrigen offenen Aufgaben bleiben offen; kein automatischer Merge.
+
+Beide Legacy-Engines nur Release-Stempel,23 Goldens vor/nach Stamp-Refreeze,
+28 tatsaechliche PDF-Titelseiten+Hashes auf .73 geprueft. Vollstaendige lokale Workflowwiederholung8/8 Schritte PASS, darunter2078
+Makrochecks/23 Goldens/481 Generatorchecks/82 Auditdateien und Megatest224
+Laeufe/237 Dateien/0 FAIL. Finale Paket-/Dokumentresultate siehe
+docs-notes/verification-26.73/ und
+`docs/RELEASE_R2-2026-11-26.73_REPORT.md`, nicht pauschal Erfolg annehmen.
+
+## Nach .71 – ungültige native Stützoffsets / vollständiges .72-UPDATE
+
+Fix43b322b: echte30093-Stützmaske unter Shapely1.8 hat falsche negative
+Innenkontur außerhalb der Originalmaske. Nur bei verletztem exaktem Einschluss
+beide Inset-Abstände aus ganzen Außenringen minus erweiterten ganzen Löchern
+neu berechnen; keine Beschneidung/Maskenänderung/Simplifizierung/Toleranzerhöhung.
+Alle bestehenden Stütz-/Quell-/Entfernungschecks bleiben. Gemeinsames50m-Budget,
+auch verworfene native Versuche gezählt. Fallback im Manifest; verpflichtender
+unabhängiger staged-Byte-Quellcheck vor Veröffentlichung, fail-closed bei Abbruch.
+
+13 neue Tests aktuell+1.8 PASS; gespeicherter echter Fall mit .71 reproduzierbar
+FAIL. 29 gezielte Programme/408 unittest PASS. Reale30093-Produktion aktuell
+UND1.8 PASS19384 ganze Körperlinien/224 Originalfelder/0 außerhalb; nicht nur
+Operandenprobe. 1.8 ein echter Ersatzoffset,22651194/50000000 Arbeit. Vorherige
+.71-Sperre ist historischer Befund, mit dem Fix nicht mehr aktueller Status.
+
+Frischer kompletter Lily-Nachlauf46 Objekte/15 Dateien/151921 Körperlinien/
+0 außerhalb; alle15 exakt bytegleich zum gelieferten separaten .71-Druckauftrag.
+Kein unnötiges neues Lily-ZIP. Orchid15 Positionen/39 Exemplare weiterhin
+BLOCKED32607/93061, keine Teilmenge als Set. Physische .3mm-Düse notwendig;
+keine physische Druck-/Passungs-/Montageabnahme. Alle übrigen Aufgaben offen.
+Vollständiges .72-Software-ZIP aus committetem Quell-Freeze, danach separater
+ZIP-/SHA256-Commit; historische .69/.70/.71 unverändert. 28PDF-Stempel geprüft,
+beide Legacy-Engines nur Release-Stempel. Tests/Endstand siehe
+`docs-notes/verification-26.72/` und `docs/RELEASE_R2-2026-11-26.72_REPORT.md`.
+Vollständiger Nachlauf50 Programme/621 unittest/2078 Makrochecks:49/50 zuerst
+PASS, alter Golden-Stempel zunächst FAIL erhalten;23 alte Referenzen nur mit
+in-memory-Stempelrücksetzung exakt reproduziert, danach23/23 Stamp-Refreeze
+PASS. Zusammen alle50 Programme erfolgreich. 1.8 zusätzlich25 Programme/405
+unittest PASS;24866x4 erneut beide Engines8908 Körperlinien/0 außerhalb.
+.71 Archiv-CI47224867040 und Fix-CI47228833698 SUCCESS. Finale Review3/3,
+Dokumentchecks3/3 und Goldens23/23 PASS; Archiv-CI separat verfolgen, kein Automerge.
+
+## Vollständiges .71-UPDATE und frischer vollständiger Lily-Druckauftrag
+
+Geometrie-Fix e0e4b59: jede echte Nahtbewegung protokollieren und unabhängig
+numerisch exakt rekonstruieren, auch Rundung; keine Toleranz-/Budgetänderung.
+49 vollständige lokale Prüfprogramme /608 unittest /2078 Makrochecks PASS,
+23 Goldens davor/danach,28 PDFs mit tatsächlichen Titelseiten+Hashes geprüft.
+Aus vorherigem Quell-Freeze vollständiges .71-Software-ZIP plus separates
+vollständiges .71-Lily-Druck-ZIP bauen; ZIPs+Sidecars separat committen.
+Alte .69/.70-Archive unverändert, keine behauptete main-Archivbytegleichheit.
+
+Frischer kompletter Lily-Auftrag46 Originalobjekte /15 G-Codes /151921 ganze
+Bauteilmittellinien /0 außerhalb unabhängig an finalen Bytes geprüft;256794
+Stütz- und28669 Brimsegmente separat. NICHT gleich den alten .69-Dateien:
+alle15 Versionsheader neu,6 Dateien mit zusätzlichen Änderungen. Eigener
+neuer vollständiger .71-Druckauftrag; .3-mm-Düse physisch montiert erforderlich.
+Kein physischer Druck-/Passungs-/Montagebeleg. Orchid15 Positionen /39
+Exemplare unverändert2 Sperren32607/93061, kein Teil-G-Code.
+
+24866x4 echte Produktion aktuell+Shapely1.8 PASS8908 ganze Körperlinien /0
+außerhalb.30093x1 aktuell PASS19384 /224 Felder /0 außerhalb. **Unter
+Shapely1.8 ist vollständige30093-Produktion gesperrt**, mit alten .70- und
+neuen Modulen gleicher Überhang-Guard, keine G-Code-Ausgabe. Frühere13 Union-
+Tests/Operanden-Replays sind KEIN voller1.8-Produktionsbeleg. Nicht alle
+Kompatibilitätsaufträge PASS. Eigene Fehlläufe und Baseline getrennt belegt.
+Details docs/RELEASE_R2-2026-11-26.71_REPORT.md, verification-26.71 und
+BOTANICALS-DRUCKPAKET-26.71.md. Neue CI separat beobachten, kein Automerge.
+Alle übrigen Botanicals/System-/Kalibrierungs-/Hardwareaufgaben weiter offen.
+
+## Nach .70 – exakte numerische Nahtbeleg-/Mesh-Identität
+
+3D-Nahtreparatur protokolliert jetzt jede echte positive Punktbewegung, auch
+unter1e-12mm. Vorher konnten Nachbardreiecke bei identischem Originalpunkt
+verschiedene Koordinaten bekommen; unabhängige Rekonstruktion wich bei93061
+an28 und30093 an21 Dreiecksvertices um bis8.88e-16mm ab. Jetzt fünf echte
+Originale numerisch exakt Producer=Referenz, keine nicht protokollierten Bewegungen.
+Keine Toleranz-/Geometrie-/Budgeterweiterung; Kleinstmoves zählen gegen die
+unveränderte4096-Nachweisgrenze. Unabhängiger Audit bleibt separat.
+8 neue Tests aktuell+Shapely1.8 PASS (vorher6/8 FAIL erhalten), CI integriert;
+28 gezielte Nachlaufprogramme /395 unittest PASS. Noch KEIN neues fertiges
+Orchid-Set: isolierte Quellproben32607/93061 weiterhin gesperrt. Reale volle
+Inventarnachläufe/weiteres versioniertes ZIP separat; .70-Archive unverändert.
+Details BRICKS-NAHTIDENTITAET-NACH-26.70.md / verification-26.70-mesh.
+Archivcommit dd83f1e (.70) CI inzwischen erfolgreich, kein automatischer Merge.
+
+## Vollständiges Software-UPDATE 26.70 – Commit und ZIP
+
+Neues vollständiges versioniertes Software-UPDATE aus zuvor committetem
+Quell-Freeze, danach separater ZIP-/SHA256-Commit. .69-Archive unverändert;
+.70 enthält auch bc98ed2,152bf6a,fe13c66. Beide Legacy-Engines gegenüber
+fe13c66 nur Release-Stempel, 23 Goldens davor/danach PASS. 28 PDFs neu gebaut.
+Vollständiger Nachlauf 48 Programme: zwei Erstfehler separat erhalten
+(Review-Reproduzierbarkeit während Quelldateiänderungen; historische
+Handbuchklammer), Wiederholungen ohne Testabschwächung bestanden. Final
+48/48 PASS, 600 unittest-Fälle, 2078 Makrochecks. Endgültige Resultate
+und SHA256-Belege: docs-notes/verification-26.70; Releasebeschreibung:
+docs/RELEASE_R2-2026-11-26.70_REPORT.md. ZIP gegen genaue committed Dateien,
+Blobs, Modi, CRC, Sidecar und r199 prüfen; keine Cache-/Arbeitsbereichsbytes.
+
+Orchid32607/93061 weiterhin gesperrt, auch im neuen separat authentifizierten
+Quellfeld-Replay; keine Dreiecke ergänzt, keine Toleranz erweitert, kein
+Teilsatz freigegeben. Vollständige Lily unverändert als separates .69-Paket,
+0,3-mm-Düse physisch erforderlich. Keine physische oder Gesamtfreigabe.
+CI laufend heißt nicht grün; kein automatischer Merge.
+
+## Weitere Quellarbeit – 24866 im regulären Pfad gelöst
+
+Original 24866 Farbe25 x4 nun regulärer G-Code mit unabhängiger staged Sperre
+und erneuter Dateiprüfung: 8908 ganze Bauteilmittellinien /24 Felder /0 außerhalb
+ohne Toleranz. Derselbe reale Auftrag auch mit Shapely1.8 vollständig bestanden.
+Lokaler Quellrand-Zellen-Rückfall korrigiert fälschlich gefüllte zentrale Öffnung;
+kein Originaldreieck hinzugefügt/gelöscht, keine freie Außenkante entfernt.
+Alten Pfad zuerst; kein Retry bei Breite/Support/Budget/neuer Kreuzung. Beide
+vollständigen Quellpässe vorab gegen 8m reserviert; zusätzliche Arbeit auch bei
+Fehler gegen AUTO6/16m gebucht. Vor Veröffentlichung zwingende unabhängige
+Originalreferenz für jede tatsächliche Bauteilbahn aller betroffenen Platten.
+
+Ecknaht-Audit jetzt eigenständig gegen Originalkanten/-nachbarn/-bewegung,
+keine Produktions-Reparatur/kein Produktionsindex aufgerufen. Gemeinsames 2m-
+Auditbudget nicht zurückgesetzt. 24866 maximale kumulierte Bewegung .001464927mm,
+weiter .01mm. 53451-Sonderfreigabe NICHT übertragen; dort weiterhin höchstens
+.0065mm kumuliert. 26 neue Tests aktuell+Shapely1.8; 27 finale Nachlaufsuiten /
+387 unittest PASS. Erstfehler (fehlender Ecknachweis, Duplikat-Regressionsfall,
+synthetische Work-Zähler-Annahme) getrennt erhalten, nicht als Erstlauf-PASS.
+
+Frischer kompletter Lily-Neubau mit neuem Code: 46 Originale /15 Platten,
+151813 ganze Bauteilmittellinien /0 außerhalb; alle 15 G-Code-Dateihashes gleich
+zum gelieferten .69-Auftrag (NICHT main-UPDATE-ZIP-Vergleich!).
+Finaler vollständiger Orchid-Versuch 15 Positionen /39 Exemplare: noch 2
+Sperren 32607,93061; kein Gesamt-/Teil-G-Code aus dem gesperrten Auftrag.
+Kein neues fertiges Set oder physischer Druck-/Passungs-/Montagenachweis.
+Details BRICKS-QUELLZELLEN-NACH-26.69.md / verification-26.69-cells.
+PR64/152bf6a inzwischen CI erfolgreich, nicht automatisch neue Änderungen grün.
+Historische .69-Archive unverändert an bce9a47 gebunden; kein neuer Checkpoint
+oder behaupteter main-Bytegleichstand. Alle übrigen Botanicals/Systemaufgaben offen.
+
+## Nachlauf 26.69 – Original 30093 gelöst, Orchid noch drei Sperren
+
+30093 Farbe288 x1 nun tatsächlich als G-Code erzeugt: unabhängige Prüfung
+19384 ganze Bauteilmittellinien / 224 Felder / 0 außerhalb ohne Toleranz.
+Exakte Disjunktheitsprüfung zweier vollständiger Stützpolygone statt unnötiger
+nativer Union, unveränderte Einzelringe/WKB und alle Ressourcen-/Geometriegrenzen.
+13 neue Tests + Shapely1.8, 26 Nachlaufsuiten erfolgreich. Vollständige Orchid
+15 Positionen /39 Exemplare: noch 24866,32607,93061 BLOCKED, kein Teil-G-Code.
+Kein neues fertiges Set oder physischer Nachweis. Keine Übertragung 53451-Freigabe.
+Details BRICKS-FORTSCHRITT-NACH-26.69.md / verification-26.69-followup.
+
+CI64-Erstfehler lokal nachgestellt: Review-Packer enthielt Druck-ZIP und lief
+über festen 128MiB-Deckel. bc98ed2 schließt root-ZIP-Lieferarchive aus, nicht
+Quellen/Prüfsummen/Nested-Fixtures; 3 Packer-Tests PASS. .69-Archive bleiben
+unverändert an bce9a47 gebunden, enthalten die spätere Packer-Korrektur NICHT.
+Späteren main-Neubau deshalb NICHT bytegleich nennen; kein neues Checkpoint-ZIP.
+Weitere reine Probe gemischter Nähte/Interfaces nicht erfolgreich, NICHT produktiv.
+Alle übrigen Botanicals und anderen offenen Aufgaben bleiben Auftrag.
+
+## 26.69 – erstes vollständiges Originalinventar als Druckdateien
+
+Micro Peace Lily 6614217-1: 16 Positionen / 46 Originalexemplare / 15 Dateien,
+0,3-mm-Düse (Nutzer kann sie einsetzen), PLA, Originalfarben. Alle finalen
+Dateien erneut gelesen: 151813 ganze Bauteilmittellinien ohne Abstandstoleranz
+innerhalb unabhängig rekonstruierter Originalreferenz, alle Quellen-/Datei-
+hashes und Mengen/Farben/IDs geprüft. KEINE physische Passungs-/Montageabnahme.
+Noch kein behaupteter real zusammengebauter Satz; ALLE übrigen Botanicals und
+anderen Aufgaben weiter Auftrag. Vollständiges Druck-ZIP zusätzlich zum normalen
+UPDATE-ZIP erstellen, kein Diffcheckpoint. .68-main-Neubau bytegleich, kein Reset.
+
+Nur 53451: explizite Nutzerfreigabe gegenüberliegende Naht <=0,013mm, tatsächliche
+Punktverschiebung <=0,0065mm, gegenseitig eindeutig/protokolliert. Alle anderen
+Teile/Schnittnähte/Randstreifen bleiben <=0,01mm. Referenz prüft echte staged
+Dateibytes vor atomarer Ausgabe, keine Aufweichung von Breite/Support/Budgets.
+Exakte unverzweigte Quellketten erlaubt, keine angenähert geraden Kanten oder
+Lücken begradigen. Kind-Chargen-Belege auf finale Zeilenindizes umgebunden.
+Prüf-/Paketendstand im .69-Releasebericht; Details BOTANICALS-DRUCKPAKET-26.69.md.
+
 ## 26.68 – konkrete Bricks-Implementierung, weiterhin null Set-Freigaben
 
 Exakte interne Quellkanten-Interfaces als separater, streng belegter 2D-Union-

@@ -1,3 +1,204 @@
+> Aktueller konsolidierter Status nach .96: [AKTUELLE-AUFGABEN.md](AKTUELLE-AUFGABEN.md).
+> Aeltere Staende unten sind Historie, keine erneute Offen-/Fertigmeldung.
+
+## 26.91: Retractwerte erst nach Startentscheidung nativ anwenden
+
+Kein gespeicherter Retract-Apply beim Dialogoeffnen/Abbruch. Gemeinsamer
+_START_RETRACTION fuer markierten und Legacy-Start, explizites APPLY statt
+altem Ignore-Flag, eigene konfigurierte Unretractgeschwindigkeit. Schreibfreier
+Preflight vor Startwirkungen, native Annahme vor vier Spiegeln; keine erfundenen
+Fallbacks oder synthetischen File-Captures. 20 native/SD-/Startkettenmethoden.
+Vertrag RETRACTION-START-26.91.md. LIVE bleibt RAM/current-only, generischer
+Save-vor-Apply und globale andere Parameterprioritaeten separat offen.
+MASTER/A38/C39/Botanicals insgesamt offen, keine physische Freigabe.
+
+## 26.90: Direct-/Bowden-Preset nativ und waehrend SD geschuetzt
+
+SET_EXTRUDER_DRIVE: fruehe sechs SD-/Fehler-/Startfenstersperren, nur TYPE,
+aktuelles Extra pruefen/erhalten, native Annahme vor RAM und Speicherung,
+fehlendes Modul ohne falsche Zusage. Bestehende Konstanten/Z-Hop-Policy;
+Caller-/AS_SLICED-/LIVE-Prioritaet offen, kein Geraete-/Save-Rollback.
+15 native/SD- plus 3 semantische Exportproben. Nur generierter Menue-JSON-
+Whitespace kompakt: alle Strukturen/Actions/Hashes/Quellen gleich, feste
+Reviewlimits, historische Archive/Belege unveraendert. Vertrag DRIVE-PROFILE-26.90.md.
+MASTER/A38/C39/Botanicals bleiben insgesamt offen, keine physische Freigabe.
+
+## 26.89: gespeicherte Retract-Anwendung und verlustfreie Reviewreserve
+
+_APPLY_OV_RETRACT: nur aktivierte gespeicherte Schluessel nativ, all-off echter
+No-op, Gesamtvalidierung vor Writes, native Annahme vor vier RAM-Spiegeln,
+SD-/Fehler-/Startfenster gesperrt. 18 neue native/SD-Methoden. Vorherige Saves
+und native Wirkung sind kein Rollback; Caller-/AS_SLICED-/LIVE-Prioritaet offen.
+Reviewmanifest nur whitespace-kompakt, selbes Schema/alle Dateien/Hashes,
+128 MiB und 10000 Dateien unveraendert, alte Manifeste lesbar. Vier neue
+Kapazitaetsproben, kein Beleg/Archiv geloescht. Vertrag APPLY-RETRACTION-26.89.md.
+MASTER/A38/C39/Botanicals bleiben insgesamt offen, keine physische Freigabe.
+
+## 26.88: SET_RETRACTION-Dateiinterceptor nativ repariert
+
+Extra wirklich weitergeben, ausgelassene native Werte erhalten, gespeicherte
+Overrides nur pro aktiviertem Schluessel. Roh-/effektive Werte vor Writes
+pruefen; native Annahme vor File-/RAM-Spiegeln, reine Abfrage ohne Reset.
+Gleiche sechs SD-/Fehler-/Startfenstersperren; 18 neue native/SD-Methoden.
+Vertrag `RETRACTION-INTERCEPTOR-26.88.md`. Live-/Profil-/Printstart-Prioritaet,
+_APPLY_OV_RETRACT und Gesamt-MASTER/A38/C39/Botanicals bleiben offen.
+Keine physische Freigabe. Logs verlustfrei gegen unveraendertes .87 komprimiert.
+
+## 26.87: separater Live-Retraction-Setter jetzt nativ geprueft
+
+SET_LIVE_RETRACTION: nur gelieferte Felder nativ, alle vier Werte vor Writes
+validiert, native Annahme vor RAM, Abfrage ohne Reset, fehlendes Modul ohne
+Ersatzwerte. Gleiche sechs SD-/Fehler-/Startfenster-Sperren wie beim .86-
+Extra-Setter. 20 neue native/SD-Testmethoden einschliesslich aller vier
+unveraenderten LCD-Eingaben und historischer Gegenbeispiele. Nur aktueller
+Firmware-/RAM-Zustand, KEINE persistente oder Printstart-Prioritaet; alte
+falsche Erfolgsaussage entfernt. Vertrag: `LIVE-RETRACTION-26.87.md`.
+Andere Override-/Datei-/Profilwege und MASTER/A38/C39/Botanicals/32607/93061
+bleiben offen; keine physische Freigabe.
+
+## 26.86: alter Extra-Unretract-Setter wirkt jetzt im nativen Handler
+
+SET_UNRETRACT_EXTRA nutzte den falschen nativen Parameternamen und meldete
+Erfolg trotz unveraendertem Firmwarewert. Korrekt UNRETRACT_EXTRA_LENGTH,
+endliche/atomare Eingabepruefung, fehlendes Modul klar abweisen, aktuelle
+Statusabfrage statt alter Praeferenz, nativer Aufruf vor Speichern/Spiegeln.
+SD-active/beide Fehlersperren/natives Startfenster blockieren den alten Setter.
+Echte gepinnte SET_RETRACTION/G10/G11-Handler offline geprueft, kein physischer
+Extrusionsbeweis. Anderer Live-Setter nicht pauschal abgenommen. Details:
+`UNRETRACT-EXTRA-26.86.md`. MASTER/A38/C39/Botanicals/32607/93061 offen.
+
+## 26.85: falsche Layer-Pause-/Ende-Vormerkungen im SD-Test sperren
+
+SET_STOP_AT_LAYER, PAUSE_NEXT_LAYER, PAUSE_AT_LAYER und interner _END_AT_LAYER
+pruefen active/beide Fehlersperren/natives versioniertes SD-Startfenster vor
+allen Parametern/Seiteneffekten. Keine wirkungslose Zusage oder Vormerkung fuer
+spaetere Drucke, kein nackter nativer Cancel am gemeinsamen Stopp vorbei.
+Direkte SD Pause/Weiter/Abbruch bleiben bedienbar. Vorhandene Normalplaene
+werden nicht geloescht; ausserhalb der Sperre alte Bodies unveraendert.
+Details: `CALIBRATION-LAYER-PLANS-26.85.md`. Keine Hardwarefreigabe;
+MASTER/A38/C39/Botanicals und 32607/93061 bleiben offen.
+
+## 26.84: alte Tower-/Layer-Steuerung waehrend SD-Kalibrierung sperren
+
+TEMP_TOWER_START/STOP und LAYER_MARK duerfen weder Heizziele noch fremde
+Layer-/L2-/Pause-/Ende- oder Praeferenzwerte in die sechs SD-Kalibrierungen
+schreiben. Sperre vor allen Seiteneffekten bei active/beiden Fehlersperren
+und im nativen versionierten SD-Startfenster vor _BEGIN. Eigene SD-Stufen,
+Layerzaehler und Z/Fan bleiben getrennt wirksam, Normaldruck-Bodies identisch.
+Vorher eingeschaltetes altes tt_active bleibt bewusst fuer Normaldrucke
+bestehen (bei Bedarf dort Stop waehlen). Details: `CALIBRATION-TOWER-HOOKS-26.84.md`.
+Keine Hardwarefreigabe; MASTER/A38/C39/Botanicals und 32607/93061 offen.
+
+## 26.83: gefuehrter bewegungsloser Riemenrechner (C39-08-Teilpfad)
+
+LCD: freie Laenge mm, bekannte Masse g/m inklusive Breite, optionales
+Hersteller-Soll N und drei extern gemessene Grundtoene Hz. Separates Rechnen
+zeigt Median, relative Spannweite, T~ sowie nur mit Soll fSoll~/Delta. Reines
+Saitenmodell, keine Sensorwerte erfunden, keine automatische Riemenkorrektur,
+keine Toleranzabnahme. Nur RAM, frische Messreihe nach Geometrie/Ergebnis-
+Editierung; alte Luftrechteck-/Skalierungsdiagnose unveraendert getrennt.
+Kein Universal-Soll und keine allgemeine 3-5mm-Daumenregel mehr im Kalibrier-
+PDF. Herstellerverfahren und reale Messabnahme weiterhin offen. Details:
+`BELT-TENSION-26.83.md`. Uebrige MASTER/A38/C39/Botanicals/32607/93061 offen.
+
+## 26.82: alte LCD-Z-Tasten beachten die gemeinsame SD-Sperre
+
+Vier BABYSTEP-Aliase delegieren bei active oder beiden Fehlersperren an
+FLOW_SD_Z: Messphase/nativer Druckstatus/gehome-tes Z, max 0.05mm pro Schritt,
+max 0.5mm Gesamtbetrag, MOVE_SPEED=2. Alte +/-0.12mm-Tasten im SD-Test bewusst
+abgewiesen statt still verkleinert; +/-0.04mm und dedizierte +/-0.025mm bleiben
+in erlaubter Phase wirksam. Heiz-/Fehlerphasen kein Z-Bypass, NaN/Inf abweisen.
+Normale Bodies unveraendert. Details: `CALIBRATION-Z-26.82.md`. Kein globaler
+C39-Abschluss, keine physische Freigabe; alle bisherigen Gesamtauftraege offen.
+
+## 26.81: Live-Motion-/Flow-Setter vor allen Nebenwirkungen sperren
+
+Zehn zentrale/historische Setter fuer Speed/Accel/Velocity/MCR/SCV/Flow/Infill
+beachten active, abort_pending und cleanup_pending, bevor sie native Limits
+oder Live-/Folgedruck-Einstellungen aendern. Zwei alte Umgehungen getrennt
+nachgewiesen: direkte native Limitveraenderung und Statusschreiben vor dem
+bereits gesperrten M220/M221. Normaldrucke, Z/Fan und interne Restore-Befehle
+bleiben unveraendert. Details: `docs-notes/CALIBRATION-MOTION-26.81.md`.
+Kein globaler Konsolen-/Vor-Druck-Override-Lock, keine Geometrie-/Toleranzaenderung.
+Keine physische Freigabe; MASTER/A38/C39/Botanicals und 32607/93061 bleiben offen.
+
+## 26.80: Freigabe erst nach vollstaendig erfolgreichem SD-Cleanup
+
+Nach nativ bestaetigtem Cancel bleibt die Kalibrierung waehrend G-Code-/PA-/
+Smooth-/Limit-Restore gesperrt. cleanup_pending und Wiederherstellung bleiben
+bei Ausnahme gesetzt; saved bleibt fuer Retry erhalten. Der Zustandswatcher
+wiederholt das nicht automatisch. Nach Ursachenbehebung Cancel erneut: erst
+vollstaendige bewegungslose Wiederherstellung gibt frei, nie nachtraeglicher
+Messerfolg. Details: `docs-notes/CALIBRATION-CLEANUP-26.80.md`; Belege separat.
+Keine Geometrie/Toleranz geaendert, keine physische Hardware-/Druckfreigabe.
+MASTER/A38/C39/Botanicals sowie 32607/93061 bleiben offen.
+
+## 26.79: Heizer aus und Stopp-Sperre vor falliblem Cancel
+
+Alle sechs SD-Kalibrierungen schalten vor dem nativen Cancel aus und halten
+bei dessen Fehler einen gesperrten Stoppzustand. Weiter/M24 und Dateihilfen
+koennen ihn nicht aufheben. Erst erfolgreiche Software-Rueckkehr des Cancel
+loest die Sperre und gibt bewegungslosen Cleanup frei; keine MCU-Stoppquittung.
+M24 respektiert jetzt auch die normalen Heizgates der Kalibrierungen.
+Details: `docs-notes/CALIBRATION-STOP-26.79.md`. Belege separat nach Abschluss.
+Keine Messgeometrie oder Toleranz geaendert, keine physische Druckabnahme.
+MASTER/A38/C39/Botanicals sowie 32607/93061 bleiben offen.
+
+## 26.78: gemeinsamer Temperaturschutz fuer sechs SD-Kalibrierungen
+
+Live-Temperatursperre und Pruefung vor positiver Extrusion gelten jetzt auch
+fuer Flow/Smooth/PA/Retract, nicht nur Temp/Iron. S0 bricht ab, native fremde
+Ziele und ungueltiger Temperaturstatus duerfen keinen falsch beschrifteten
+Messdruck fortsetzen. Z/Fan und Heiz-/Kuehlgates bleiben bedienbar, normale
+Legacy-Drucke unveraendert. Keine Messgeometrie oder Toleranz geaendert.
+Details: `docs-notes/CALIBRATION-HEAT-26.78.md`. Pruefbelege separat nach Abschluss.
+Keine physische Druckabnahme; MASTER/A38/C39/Botanicals und 32607/93061 offen.
+
+## 26.77: Ironing-Karten als echter SD-Druck
+
+Ironing im LCD erzeugt eingefrorene, versionierte SD-Dateien ueber die globale
+FIFO. Erstellen und Start separat doppelt bestaetigt; Pause/Weiter/Abbruch/Z/
+Fan ueber Kalib SD Steuerung. Dichte schichtweise Basen, Kontaktbrims und
+ausgeglichene Retracts ersetzen die unsichere Legacy-Basisfolge. Das originale
+Messmuster bleibt ausdruecklich ein Streifen, keine vollflaechige Ironingkarte.
+Best zeigt abgeschlossene SD-Snapshotwerte, ohne Overrides zu setzen.
+Details: `docs-notes/IRON-SD-26.77.md`. Pruefbelege separat nach Abschluss.
+Keine physische Druckabnahme; MASTER/A38/C39/Botanicals und 32607/93061 offen.
+
+## 26.76: Temperatur-Tower als echter SD-Druck
+
+Der eigenstaendige Temp-Tower nutzt jetzt die gemeinsame globale FIFO und
+getrennte Doppelklicks fuer SD-Erstellung und Druckstart. Eingefrorene
+Temperaturstufen, abbrechbare Heiz- UND Kuehlgates, 2mm Kontaktbrim, langsame
+erste Schicht, Pause/Weiter/Abbruch/Z/Fan und Resultat aus abgeschlossenem
+Snapshot. Legacy-XY/E/Dezimalfeeds und Blockhoehen bleiben erhalten.
+Details: `docs-notes/TEMP-SD-26.76.md`. Keine physische Druckabnahme;
+32607/93061 und MASTER/A38/C39/Botanicals bleiben global offen.
+
+## 26.75: Retract Tower als echter SD-Druck
+
+Der Retract-LCD-Pfad erzeugt jetzt eingefrorene, versionierte SD-Dateien ueber
+die gemeinsame FIFO. Erstellen und Start jeweils zweimal bestaetigen, kein
+Autostart. Zwei Masten mit 2mm Kontaktbrim, erste Schicht halber Messfeed,
+frisches Mesh, Pause/Weiter/Abbruch/Z/Fan und Resultat aus abgeschlossenem
+Snapshot. Legacy-XY/E/Dezimalfeeds und manuelle Retractfolge sind geprueft.
+Details: `docs-notes/RETRACT-SD-26.75.md`. Historischer .69-Inventarbeleg
+verlustfrei gzip-komprimiert, Originalhash erhalten; alte ZIPs unveraendert.
+32607/93061 sowie MASTER/A38/C39/Botanicals bleiben global offen.
+Keine physische Druck-, Haftungs- oder Montagefreigabe.
+
+## 26.74: PA-Linien und Winkel als echter SD-Druck
+
+PA im LCD erzeugt jetzt separat bestaetigte SD-Dateien fuer LINES und ANGLE.
+Globale FIFO, mindestens eine geschlossene Haftbasisschicht, 2mm Kontaktbrim,
+L1 maximal halber Messfeed, frisches Mesh und echte Pause/Weiter/Abbruch/Z/Fan.
+Messkoordinaten, E-Rundung und Feeds sind gegen den bisherigen Makroausdruck
+geprueft. Unpassende Bereiche werden abgelehnt, nicht automatisch verkleinert.
+Resultate stammen aus dem vollstaendig beendeten Snapshot. Kein Autostart,
+keine Hardwareabnahme. Details: `docs-notes/PA-SD-26.74.md`.
+32607/93061 und der vollstaendige Botanicals-/MASTER-/A38-/C39-Auftrag bleiben
+offen. Dies ist ein Funktionsfortschritt, keine Gesamtfertigmeldung.
+
 ## 26.67: Smooth als echter SD-Druck
 
 Lokaler Abschluss: 42 Gates schließlich grün / 477 unittest, Makro 2078/2078,

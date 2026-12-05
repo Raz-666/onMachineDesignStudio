@@ -1,0 +1,156 @@
+{
+  "pinned_original_handlers": true,
+  "synthetic_recording_only": true,
+  "physical_extrusion_verified": false,
+  "cases": [
+    {
+      "case": "single_field",
+      "input": {
+        "LENGTH": 1.2
+      },
+      "before": {
+        "retract_length": 0.75,
+        "retract_speed": 35.0,
+        "unretract_extra_length": 0.08,
+        "unretract_speed": 40.0
+      },
+      "after": {
+        "retract_length": 1.2,
+        "retract_speed": 35.0,
+        "unretract_extra_length": 0.08,
+        "unretract_speed": 40.0
+      },
+      "native_calls": [
+        {
+          "RETRACT_LENGTH": "1.2"
+        }
+      ],
+      "emitted_relative_e_feed": [
+        {
+          "E": -1.2,
+          "F": 2100.0
+        },
+        {
+          "E": 1.28,
+          "F": 2400.0
+        }
+      ]
+    },
+    {
+      "case": "single_field",
+      "input": {
+        "SPEED": 25.0
+      },
+      "before": {
+        "retract_length": 0.75,
+        "retract_speed": 35.0,
+        "unretract_extra_length": 0.08,
+        "unretract_speed": 40.0
+      },
+      "after": {
+        "retract_length": 0.75,
+        "retract_speed": 25.0,
+        "unretract_extra_length": 0.08,
+        "unretract_speed": 40.0
+      },
+      "native_calls": [
+        {
+          "RETRACT_SPEED": "25.0"
+        }
+      ],
+      "emitted_relative_e_feed": [
+        {
+          "E": -0.75,
+          "F": 1500.0
+        },
+        {
+          "E": 0.83,
+          "F": 2400.0
+        }
+      ]
+    },
+    {
+      "case": "single_field",
+      "input": {
+        "UNRETRACT_SPEED": 28.0
+      },
+      "before": {
+        "retract_length": 0.75,
+        "retract_speed": 35.0,
+        "unretract_extra_length": 0.08,
+        "unretract_speed": 40.0
+      },
+      "after": {
+        "retract_length": 0.75,
+        "retract_speed": 35.0,
+        "unretract_extra_length": 0.08,
+        "unretract_speed": 28.0
+      },
+      "native_calls": [
+        {
+          "UNRETRACT_SPEED": "28.0"
+        }
+      ],
+      "emitted_relative_e_feed": [
+        {
+          "E": -0.75,
+          "F": 2100.0
+        },
+        {
+          "E": 0.83,
+          "F": 1680.0
+        }
+      ]
+    },
+    {
+      "case": "single_field",
+      "input": {
+        "EXTRA": 0.05
+      },
+      "before": {
+        "retract_length": 0.75,
+        "retract_speed": 35.0,
+        "unretract_extra_length": 0.08,
+        "unretract_speed": 40.0
+      },
+      "after": {
+        "retract_length": 0.75,
+        "retract_speed": 35.0,
+        "unretract_extra_length": 0.05,
+        "unretract_speed": 40.0
+      },
+      "native_calls": [
+        {
+          "UNRETRACT_EXTRA_LENGTH": "0.05"
+        }
+      ],
+      "emitted_relative_e_feed": [
+        {
+          "E": -0.75,
+          "F": 2100.0
+        },
+        {
+          "E": 0.8,
+          "F": 2400.0
+        }
+      ]
+    },
+    {
+      "case": "historical_partial_effect_despite_error",
+      "native": {
+        "retract_length": 2.0,
+        "retract_speed": 35.0,
+        "unretract_extra_length": 0.08,
+        "unretract_speed": 40.0
+      },
+      "ram_speed": 0.0
+    },
+    {
+      "case": "read_only_query_preserves_retracted",
+      "is_retracted": true,
+      "messages": [
+        "Retraction aktuell: L0.75 S35.0 U40.0 X0.08 - nur Abfrage"
+      ]
+    }
+  ]
+}

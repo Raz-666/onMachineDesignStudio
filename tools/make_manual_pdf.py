@@ -2153,6 +2153,43 @@ chapter('10','Calibration — the ladder to good prints',
   CENT(d_calib_ladder()),CAP("Calibration dependencies: baseline heater stability and later material-specific retuning are separate"),
   P("Verify mechanical prerequisites first; choose material temperature before flow and PA. "
     "This diagram is a dependency guide, not a universal once-only order. Recheck PID stability after significant temperature/fan changes."),
+  H2('Shared SD calibration temperature safety'),
+  P('Flow/Smooth/PA/Retract/Temp/Iron freeze their heater targets. M104/M109/M140/M190 cannot '
+    'replace them; S0 cancels the entire calibration. Live temperature fields do not write overrides, '
+    'including pause. Positive extrusion requires heater targets within 0.5C of the frozen values, '
+    'hotend actual within 3C, and can_extrude=true. Nonfinite status fails closed. Z/fan and Temp '
+    'cooling gates remain usable. Normal/legacy prints with inactive SD state are unchanged. '
+    'Setup: docs-notes/CALIBRATION-HEAT-26.78.md. No hardware acceptance.'),
+  H2('All LCD Z keys share the SD phase and failure gate'),
+  P('The four legacy BABYSTEP keys route through FLOW_SD_Z during active SD calibration or either failure latch. '
+    'Valid print/pause phase, homed Z, max 0.05mm step and max 0.5mm absolute resulting offset are required; '
+    'accepted moves use 2mm/s. The +/-0.04mm keys work; +/-0.12mm is rejected, not split or reduced. '
+    'Use Kalib SD +/-0.025mm for finer control. No legacy Z bypass during initial heat, homing, mesh or failed '
+    'cancel/restore. Existing Temp inter-block heat/cool pause exception stays. NaN/Inf invalid, feedback on '
+    'rejection. Normal Z keys/fan unchanged. docs-notes/CALIBRATION-Z-26.82.md. No physical acceptance.'),
+  H2('Motion and flow live controls are frozen during SD calibration'),
+  P('The ten global/live Speed, Accel, feature-accel-percent, Flow, velocity cap, minimum cruise ratio, '
+    'square corner and historical Infill speed/accel setters reject changes before native limits or '
+    'live/saved preference writes when calibration is active or either failure latch is set. '
+    'Combined VELOCITY/PERCENT calls use the same guard. LCD rows call these setters. Normal '
+    'non-calibration prints keep existing behaviour; controls return after successful finish/cancel. '
+    'Calibration Z/fan remain available in valid print/pause. For different test values end the job '
+    'properly, configure and generate a fresh confirmed SD file. Not a global console/pre-print override lock; '
+    'never force native aliases. docs-notes/CALIBRATION-MOTION-26.81.md.'),
+  H2('SD cleanup must finish before releasing controls'),
+  P('Calibration stays active and cleanup_pending during motionless restore. If G-code state, PA/Smooth, '
+    'motion limits or CLEAR_PAUSE fail, Wiederherstellung remains latched. No Resume/M24, live heat/PA/Smooth, '
+    'Z or file-helper bypass, even with partially cleared active. The state watcher does not automatically retry '
+    'failed cleanup. Fix the cause, then retry Cancel: native cancel and the entire saved restore must succeed. '
+    'Recovery is cancelled, never retroactive measurement success. Do not reset latch variables or force '
+    'native aliases. Software return is no physical MCU ACK. docs-notes/CALIBRATION-CLEANUP-26.80.md.'),
+  H2('Shared SD calibration stop failures'),
+  P('Heaters off and stop latch BEFORE native cancel. If CANCEL_PRINT_BASE raises, Stopp angefordert '
+    'remains latched; no shared resume/reheat/motion/success. Resume/M24 cannot clear the latch. '
+    'M24 also respects unfinished calibration heat gates. Only normal cancel return permits '
+    'motionless cleanup: software confirmation, not a physical MCU stop ACK. Check the cause '
+    'before retrying Cancel; never force native aliases or reset latch variables by hand. '
+    'Normal non-calibration handling unchanged. docs-notes/CALIBRATION-STOP-26.79.md. No hardware certificate.'),
   H2('26.39 calibration repair - important limits'),
   P('Several legacy direct calibration macros are NOT Virtual-SD print jobs. Reliable live cancellation, '
     'babystepping and fan control remain open for those paths. Do not equate visible menu/status with '
@@ -2168,6 +2205,16 @@ chapter('10','Calibration — the ladder to good prints',
   P('Bridge towers are rotated 45 degrees into span direction, so edge strands anchor. Each tower '
     'has at least 2mm brim, layer 1 15mm/s vs normal 40mm/s or faster. This does not yet certify all '
     'other calibration first layers. Belt air motion is diagnostic only, not tension calibration.'),
+  H2('Belt frequency estimate - motionless LCD calculator (.83)'),
+  P('Maintenance > Riemen / Diagnose > Spannung aus Hz: enter known free span in mm, belt mass in g/m '
+    'including actual width, optional manufacturer target in N and three externally measured fundamental '
+    'frequencies in Hz. Calculate separately. LCD shows median, relative range and T~ from mu*(2L*f)^2 in SI; '
+    'with a known target also fSoll~/delta. Ideal-string approximation, not a sensor, pass grade or automatic '
+    'correction. No universal mass, tension or deflection value. Only measure/adjust on a stopped cooled '
+    'machine per manufacturer procedure. Values are RAM-only; geometry/F1 or any edit after a result '
+    'starts fresh samples, so set geometry/target before F1/F2/F3. Unknown/invalid data cannot yield a result. '
+    'Old air rectangle/scale diagnostics unchanged. Real meter/manufacturer validation remains open. '
+    'docs-notes/BELT-TENSION-26.83.md.'),
   H2('10.1 PID tuning (Maintenance > PID Tuning)'),
   P("First — everything temperature-dependent needs stable heaters. Hotend at print temp WITH the part fan "
     "percent it will actually run (own submenu), then bed. TUNE_PID HEATER=extruder TARGET=215 FAN=100 / TUNE_PID HEATER=heater_bed TARGET=60."),
@@ -2194,29 +2241,44 @@ chapter('10','Calibration — the ladder to good prints',
     "Recalibrate after mechanical changes; the status line shows the active shapers."),
   H2('10.6 Temperature tower (Maintenance > Temp Tower)'),
   P("Per material, FIRST. Band control on a sliced tower (Start/End/Step/Band, Plan = calculate, works with "
-    "marked AND legacy files) or the GENERATED standalone tower (blocks x BLOCK_HEIGHT, one temperature per "
-    "block via SET_HEATER_TEMPERATURE, fan percent, mesh + prime included). Best block = that temperature "
-    "becomes the hotend override (L1+L2, ON)."),
+    "marked AND legacy files), separately from the standalone SD tower: SD erstellen twice then SD Start twice, "
+    "frozen global FIFO, no autostart. Contacting 2mm brim, L1 half speed/fan off, fresh mesh. "
+    "Each block waits for heating AND cooling within 2C at Z+2 with balanced retract. "
+    "Pause/resume/cancel/Z/fan under Kalib SD Steuerung; Best uses completed TEMP_SD_RESULT BLOCK=n, "
+    "not edited start/step fields. Legacy XY/E/decimal feeds preserved; actual block height int(BLOCK/LAYER)*LAYER. "
+    "Frozen temperature live controls; S0 aborts. Retract completion now checks real nested PrintStats info.current_layer. Setup: docs-notes/TEMP-SD-26.76.md. No physical approval."),
   H2('10.7 Pressure advance (Maintenance > PA Cal.)'),
-  P("The Orca-style line test, generated on the printer — all parameters editable (temp/bed/start/step/lines/"
-    "len/slow/fast/accel/layer/spacing + velocity, cruise ratio, corner, retraction, flow — synced with "
-    "Pre-Print/Live). Mesh first; Best line = the PA override. <b>PA Smooth Cal.</b> (own submenu): smooth time "
-    "0.020–0.200 s in 0.010 steps, PA prefilled + editable — Best line = smooth override ON."),
+  P("PA SD: choose LINES or ANGLE, then SD erstellen (2x) and separately SD Start (2x). "
+    "The global FIFO freezes all measurement and hardware values without heating or moving. "
+    "At least one solid base layer, a 2mm contacting brim and L1 at half the slowest measuring feed. "
+    "Fresh mesh, actual SD pause/resume/cancel, Z and fan in Kalib SD Steuerung. "
+    "Measuring XY/E/feed stay unchanged. Unfitting ranges fail instead of silently losing lines. "
+    "Best line uses PA_SD_RESULT from the completed snapshot. BASE=0 is rejected for SD. "
+    "The old CALIBRATE_PA console macro is legacy, not an interactive SD job. "
+    "Update macros and watcher and configure _FLOW_SD_ERROR first. No hardware approval. "
+    "Details: docs-notes/PA-SD-26.74.md. Smooth has its own separately confirmed SD path."),
   H2('10.8 Flow (Maintenance > Flow Cal.)'),
   P("Print cube GENERATES the single-wall cube — SIZE/HEIGHT/LAYER/FLOW percent (FLOW percent baked into E, "
     "independent of the flow override), mesh + prime + your motion values included. Measure the wall, Wall: "
     "value GO = suggested flow percent, Apply flow (override ON)."),
   H2('10.9 Retraction (Maintenance > Retract Tower)'),
   P("GENERATED two-mast tower, the retract length rises block by block with slicer-style G1 E- retracts. Params: "
-    "START/STEP/BLOCK/BLOCKS/DIST/TOWER/RETRACT_SPEED/LAYER/SPEED/TRAVEL_SPEED + temps. Best = retract override ON."),
+    "START/STEP/BLOCK/BLOCKS/DIST/TOWER/RETRACT_SPEED/LAYER/SPEED/TRAVEL_SPEED + temps. "
+    "Since .75: SD erstellen twice, then separately SD Start twice. Frozen shared FIFO, no autostart, "
+    "two contacting 2mm brims, L1 half feed, fresh mesh. Pause/resume/cancel/Z/fan under Kalib SD Steuerung. "
+    "Best uses completed RETRACT_SD_RESULT BLOCK=n, never edited fields. Manual retract sequence and "
+    "legacy XY/E/decimal feeds preserved; actual block height int(BLOCK/LAYER)*LAYER. No extra base layer. "
+    "Heaters off and motion/PA/smooth restored. Setup: docs-notes/RETRACT-SD-26.75.md. No hardware approval."),
   H2('10.10 Bridging (Maintenance > Bridging)'),
   P("GENERATED test: LEN (default 160 mm) + a SHORT span at 10–50 percent of it hanging clearly BELOW the long "
     "bridge on its own lower tower — inspect both sags from the side. Every parameter live: Live Tuning > "
     "Features > BRIDGE (speed percent), fan, flow. Every tower and bridge is an exclude object."),
   H2('10.11 Ironing card (Maintenance > Ironing Cal.)'),
-  P("CARDS cards (1–6, sizes auto-fit), each on BASE base layers — ironing starts on layer BASE+1 (like a real "
-    "top surface). Each card = one flow/speed pair (F10/S20 to F20/S40; cards 4–6 via console F4/S4 to F6/S6). "
-    "Best = ironing speed + flow overrides ON."),
+  P("SD erstellen twice, then separately SD Start twice. Frozen shared FIFO, no autostart. "
+    "CARDS 1–6, dense bases printed layer-major, contacting 2mm brim, L1 half base feed, fresh mesh. "
+    "Legacy measuring stripe, NOT full-card ironing. Each card = frozen flow/absolute mm/s pair. "
+    "Best uses completed IRON_SD_RESULT CARD=n: report only, no overrides. Later edited fields do not "
+    "alter the result. Legacy console remains separate. docs-notes/IRON-SD-26.77.md. No physical approval."),
   H2('10.12 The per-material recipe'),
   P("1) temperature tower, 2) flow, 3) pressure advance, 4) PA smooth time, 5) retraction, 6) bridging, "
     "7) ironing card, <b>Save as preset</b> (a preset stores pa_smooth + unretract speed too). Print a small "

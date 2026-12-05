@@ -1,0 +1,12 @@
+[
+  {
+    "file": "tools/r2_postproc.py",
+    "only_release_stamp_changed": true,
+    "baseline": "d0db95ab50635675ec1bcaecc79c887c4b5827e9"
+  },
+  {
+    "file": "tools/r2_postproc_next.py",
+    "only_release_stamp_changed": true,
+    "baseline": "d0db95ab50635675ec1bcaecc79c887c4b5827e9"
+  }
+]

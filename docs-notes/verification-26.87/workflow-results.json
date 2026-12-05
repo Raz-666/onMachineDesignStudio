@@ -1,0 +1,53 @@
+{
+  "source_ref": "035a9d22d7b4585f9d8c90c4b9b7dda2812670ea",
+  "steps": [
+    {
+      "name": "Full source review capacity (including evidence and manifest)",
+      "exit_code": 0,
+      "seconds": 0.127,
+      "log": "workflow-01.txt.gz"
+    },
+    {
+      "name": "Host voice and imported generator contracts",
+      "exit_code": 0,
+      "seconds": 581.727,
+      "log": "workflow-02.txt.gz"
+    },
+    {
+      "name": "Legacy audit and golden contracts",
+      "exit_code": 0,
+      "seconds": 20.028,
+      "log": "workflow-03.txt.gz"
+    },
+    {
+      "name": "Generator and host integration sweep",
+      "exit_code": 0,
+      "seconds": 43.298,
+      "log": "workflow-04.txt.gz"
+    },
+    {
+      "name": "Shell syntax (setup.sh + update.sh)",
+      "exit_code": 0,
+      "seconds": 0.007,
+      "log": "workflow-05.txt.gz"
+    },
+    {
+      "name": "STL numeric geometry and extrusion regressions (offline)",
+      "exit_code": 0,
+      "seconds": 469.295,
+      "log": "workflow-06.txt.gz"
+    },
+    {
+      "name": "Streaming simulations (watcher RSS stays flat)",
+      "exit_code": 0,
+      "seconds": 4.302,
+      "log": "workflow-07.txt.gz"
+    },
+    {
+      "name": "Megatest (101 generator runs at parameter extremes)",
+      "exit_code": 0,
+      "seconds": 223.45,
+      "log": "workflow-08.txt.gz"
+    }
+  ]
+}

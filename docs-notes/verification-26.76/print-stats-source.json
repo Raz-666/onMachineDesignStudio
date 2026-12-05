@@ -1,0 +1,9 @@
+{
+  "repository": "https://github.com/Klipper3d/klipper",
+  "commit": "e6c3e65fd583f2759f60dbec20a559e45d08fbd3",
+  "path": "klippy/extras/print_stats.py",
+  "local": "analyse/klipper-referenz/print_stats.py",
+  "sha256": "dee95b70bf02b671368a3b2a6b068582b45dcdab9c071f931e34e7854d1a33e1",
+  "license": "GPLv3, original header preserved",
+  "installed_firmware_version_asserted": false
+}

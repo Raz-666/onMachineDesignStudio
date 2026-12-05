@@ -1,0 +1,10 @@
+[
+  {
+    "script": "actual72-stem",
+    "exit_code": 0
+  },
+  {
+    "script": "actual72-stem-shapely18",
+    "exit_code": 1
+  }
+]
