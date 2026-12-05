@@ -65,3 +65,16 @@ fehlgeschlagene Workflow-02-Text bleibt als workflow-02.txt.xz erhalten,
 GitHub-Fehllauf 47506597601 als komprimierte API-Antwort. Endgueltige acht
 Workflow-Deltas und Quell-CI beziehen sich ausschliesslich auf die korrigierte
 Quelle. Andere benoetigte Makros/Produzenten bleiben unveraendert.
+
+## Abschluss
+
+236 Methoden je Shapely 2.2.0/1.8.5.post1 gruen (davon 14 neue Setter- und
+3 Fontmethoden). Acht vollstaendige Workflowbloecke exit 0, einschliesslich
+der 17 generischen Override-/Flow-Regressionen, 2078/2078 Makros, 23/23 Goldens,
+481 Sweeppruefungen, 82 Auditdateien/0 Fehler, 224 Megatestlaeufe/237 Dateien/0 Fehler.
+Quell-CI 47507237725 auf 608b2133f284dc81610aa4fd744df75f64d2508e completed/success.
+Zwei komplette Review-only Archive bytegleich, jede Quelldatei gegen Nutzlast
+verglichen, exakte Byteprognose; Snapshot vor Beleg-Metadatenfreeze.
+Zwei komplette Produkt-ZIPs 4017 Dateien/75422301 Bytes bytegleich,
+Blobs/Modi/CRC/Sidecar und alle historischen getrackten Archive geprueft.
+SHA256 8659e7c58c04c5017994043f7c518b6a953eb25cd0505300aff45834161375cf. Keine globale oder physische Gesamtfreigabe.
