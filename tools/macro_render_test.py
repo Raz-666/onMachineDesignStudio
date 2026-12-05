@@ -2744,6 +2744,13 @@ _b58c = get_body('macros/07_start_confirm.cfg', 'CLEAR_OVERRIDES')
 tests.append(('R59 CLEAR_OVERRIDES generic feature loop',
     'ovf_{c|lower}_on VALUE=False' in _b58c and "'brim'" in _b58c and "'skirt'" in _b58c
     and 'ov_ironing_flow_on VALUE=False' in _b58c and 'ov_pa_smooth_on VALUE=False' in _b58c, 'keys'))
+out = render(_b58c, {'FORCE':1})
+tests.append(('CLEAR_OVERRIDES rejects force/unknown parameters before preference writes',
+    'SAVE_VARIABLE' not in out and 'ohne Parameter erforderlich' in out, out[:160]))
+out = render(_b58c)
+tests.append(('CLEAR_OVERRIDES clears saved flags without a false native 1:1 promise',
+    'ov_retract_len_on VALUE=False' in out and 'native Werte bleiben bestehen' in out
+    and 'file prints 1:1' not in out, out[:160]))
 # Postproc: TYPE-Injektion + erweiterte _FILE_INFO auf echter User-Datei
 import subprocess as _sp58, tempfile as _tf58, shutil as _sh58, os as _os58, sys as _sys58
 if _updir and _os58.path.isdir(_updir):

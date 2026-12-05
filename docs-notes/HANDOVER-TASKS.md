@@ -1,3 +1,13 @@
+## .94: CLEAR_OVERRIDES umgeht die SD-Sperren nicht mehr
+
+Sperre vor allen 66 Saves/Feature-Sync/Erfolg, einschliesslich nativer
+printing/paused-Prefixe, pre-BEGIN und abort/cleanup. Kein FORCE-Bypass.
+Historische Zielliste/Reihenfolge unveraendert; falsche 1:1-Zusage entfernt.
+Kein nativer Reset, keine heimliche Erweiterung auf travel/andere Writer.
+14 neue Methoden, Vertrag CLEAR-OVERRIDES-26.94.md. .93/.92-Policies erhalten.
+Dauerhafte LIVE-/globale AS_SLICED-Prioritaet, weitere Writer und MASTER/
+A38/C39/Botanicals/32607/93061 sowie physische Freigaben bleiben offen.
+
 ## 26.93: Retract-Praeferenzschalter abgesichert
 
 Drei TOGGLE_OVERRIDE-Namen: SD-/Fehler-/pre-BEGIN-Sperren vor jedem Save,
