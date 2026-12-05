@@ -55,3 +55,13 @@ Erster lokaler Workflow nach Block 1/teilweise Block 2 kontrolliert angehalten,
 Ausgaben first-source-* voll erhalten; nachfolgender exakter Quellstand startet
 alle acht Bloecke neu. Vorlaeufige ZIPs von 2f0ba09 bleiben ausschliesslich
 unter releases/drive90/unreleased-source-2f0ba09, nicht ausgeliefert.
+
+GitHub-CI 47496029823 (.1ed800a) verweigerte Block 2: die neue Exportprobe
+wollte Vergleichscode per git show aus .89 laden, Actions verwendet bewusst
+einen Shallow-Checkout. Referenzexporter nun SHA-fixiert unter testfixtures/,
+LCD-Quelle gegen .89-SHA geprueft; keinerlei Git-Historie mehr zur Testlaufzeit
+noetig. Keine fetch-depth-Ausweitung oder abgeschwaechte Inhaltspruefung.
+GitHub-Logdownload ist in dieser Sandbox nicht erreichbar; API-Annotationen
+und voller lokaler angehaltener Lauf second-source-* erhalten. Beide
+vorlaeufigen ZIP-Paare nur unter releases/drive90/unreleased-source-*/, nicht
+publiziert. Endgueltiger Quellstand startet alle acht lokalen Bloecke und CI neu.

@@ -6,7 +6,6 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 from test_release88_unretract_extra import Rig,install as native_install,status
@@ -122,7 +121,7 @@ class DriveProfile(unittest.TestCase):
             self.assertEqual('BOWDEN',r.p['save_variables']['variables']['ov_drive']);self.assertEqual(.75,fr.retract_length)
 
     def test_actual_lcd_toggle_is_unchanged_and_both_directions_use_guarded_command(self):
-        text=(ROOT/'menus/lcd_menues.cfg').read_bytes();old=subprocess.check_output(['git','show','5e847d8:menus/lcd_menues.cfg']);self.assertEqual(old,text)
+        text=(ROOT/'menus/lcd_menues.cfg').read_bytes();self.assertEqual('29e8e116dd673b11aa8087975131fac21ff11b44731da7a2a687fde643b6fe79',hashlib.sha256(text).hexdigest())
         actions=[n['gcode']for n in menu.parse_menu_cfg(ROOT/'menus/lcd_menues.cfg')if 'SET_EXTRUDER_DRIVE'in n.get('gcode','')]
         self.assertEqual(1,len(actions))
         with tempfile.TemporaryDirectory()as d:
@@ -199,7 +198,7 @@ class DriveProfile(unittest.TestCase):
 class CompactMenu(unittest.TestCase):
     def test_same_full_document_order_and_all_actions_as_old_exporter(self):
         with tempfile.TemporaryDirectory()as d:
-            p=Path(d)/'old.py';p.write_bytes(subprocess.check_output(['git','show','5e847d8:tools/menu_json_export.py']))
+            p=ROOT/'testfixtures/menu_json_export_26_89.py';self.assertEqual('cfb43c71a6d03f520318334bc1dcfd1fd72de7736b5eb36f6b7a355c909bb545',hashlib.sha256(p.read_bytes()).hexdigest())
             spec=importlib.util.spec_from_file_location('old_menu',p);old=importlib.util.module_from_spec(spec);spec.loader.exec_module(old)
             cfg=ROOT/'menus/lcd_menues.cfg';a=Path(d)/'old.json';b=Path(d)/'new.json'
             self.assertEqual(old.export(cfg,a),menu.export(cfg,b));self.assertEqual(json.loads(a.read_text()),json.loads(b.read_text()))
