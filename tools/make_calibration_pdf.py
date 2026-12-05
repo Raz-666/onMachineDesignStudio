@@ -161,6 +161,13 @@ def main(toc_seiten=None):
                   'Nichtendlicher Status wird abgelehnt. Z/Fan und Temp-Abkuehlgates bleiben bedienbar. '
                   'Normale Legacy-Drucke ohne aktiven SD-Kalibrierzustand unveraendert. '
                   'Einrichtung: docs-notes/CALIBRATION-HEAT-26.78.md. Keine physische Hardwareabnahme.')
+    kb.story += H1('26.90: Direct-/Bowden-Preset absichern')
+    kb.story += P('SET_EXTRUDER_DRIVE prueft dieselben sechs SD-/Fehler-/Startfenstersperren vor Writes. '
+                  'Nur TYPE=DIRECT oder BOWDEN; natives Modul und gueltiges aktuelles Extra erforderlich. '
+                  'Bestehende Presets, Extra erhalten, erst native Annahme, dann RAM und Speicherung. '
+                  'Direct schaltet Z-Hop aus, Bowden laesst es stehen. Kein Rollback bei spaeterem Save-/Geraetefehler. '
+                  '15 native/SD- und drei Exportproben; keine physische Freigabe oder globale Start-/LIVE-Prioritaetsabnahme. '
+                  'Details: docs-notes/DRIVE-PROFILE-26.90.md.')
     kb.story += H1('26.89: gespeicherte Retractwerte anwenden')
     kb.story += P('_APPLY_OV_RETRACT wendet nur aktivierte gespeicherte Schluessel an. Alle aus: '
                   'wirklicher No-op ohne Retract-Reset. Effektive Werte vor Writes pruefen, erst native Annahme, dann vier RAM-Spiegel. '

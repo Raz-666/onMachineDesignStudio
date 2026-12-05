@@ -1,3 +1,14 @@
+## 26.90: Direct-/Bowden-Preset nativ und waehrend SD geschuetzt
+
+SET_EXTRUDER_DRIVE: fruehe sechs SD-/Fehler-/Startfenstersperren, nur TYPE,
+aktuelles Extra pruefen/erhalten, native Annahme vor RAM und Speicherung,
+fehlendes Modul ohne falsche Zusage. Bestehende Konstanten/Z-Hop-Policy;
+Caller-/AS_SLICED-/LIVE-Prioritaet offen, kein Geraete-/Save-Rollback.
+15 native/SD- plus 3 semantische Exportproben. Nur generierter Menue-JSON-
+Whitespace kompakt: alle Strukturen/Actions/Hashes/Quellen gleich, feste
+Reviewlimits, historische Archive/Belege unveraendert. Vertrag DRIVE-PROFILE-26.90.md.
+MASTER/A38/C39/Botanicals bleiben insgesamt offen, keine physische Freigabe.
+
 ## 26.89: gespeicherte Retract-Anwendung und verlustfreie Reviewreserve
 
 _APPLY_OV_RETRACT: nur aktivierte gespeicherte Schluessel nativ, all-off echter

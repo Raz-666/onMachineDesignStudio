@@ -1,5 +1,12 @@
 # R2-D2 Macro System — The User Manual
 
+> .90: Direct/Bowden profile changes are blocked during all six SD calibrations,
+> abort/cleanup latches and native pre-BEGIN. Only TYPE=DIRECT|BOWDEN accepted;
+> require native firmware_retraction and valid current extra. Native acceptance
+> precedes RAM and saved preferences. Direct still turns z-hop off; Bowden keeps
+> it unchanged. No cross-device/storage rollback or global AS_SLICED/LIVE/start
+> priority acceptance. Details: `docs-notes/DRIVE-PROFILE-26.90.md`.
+
 > .86: Legacy SET_UNRETRACT_EXTRA now passes the actual Klipper parameter,
 > validates input and optional firmware_retraction before writes, and queries
 > current native status rather than an old preference. SD calibration locks
@@ -88,7 +95,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.89`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.90`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
