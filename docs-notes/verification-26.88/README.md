@@ -32,3 +32,16 @@ bewahrt; nur Fast-forward auf gepushtes .87, kein Reset/Stash-Anwenden.
 Live-/Profil-/Datei-/Printstart-Prioritaet und _APPLY_OV_RETRACT bleiben eigene
 Arbeit. MASTER/A38/C39/Botanicals/32607/93061 insgesamt weiter offen.
 Keine physische Druck-/Passungs-/Montage-/Heiz-/Motor-/Hardwarefreigabe.
+
+## Erste Gesamtpruefung: echte fehlende Testvoraussetzung
+
+Initiale Quelle 9975008: Konsolen-Erfolgspfad ohne optionales firmware_retraction
+zaehlte 1020 berechtigte Ablehnungen als Erfolgschatter. Produkt-Guard NICHT
+stummgeschaltet. Nur positive Konsolen-/Matrixfaelle erhalten expliziten nativen
+Status; Minimal-Kontext sonst weiter ohne Modul. Derselbe Test prueft jetzt
+sichtbare Ablehnung ohne native/RAM/Praeferenz-Writes in quiet UND verbose.
+10/10 Konsolentests nach Korrektur. Voller erster Fehlerlog unveraendert .xz;
+Gesamtworkflow/Quell-CI werden auf neuem Commit komplett wiederholt. Noch nicht
+veroeffentlichter ZIP-Kandidat aus 9975008 samt Sidecar/beiden Bauten unter
+releases/intercept88/unreleased-source-9975008 unveraendert aufbewahrt, SHA in
+unreleased-candidate.json. Kein veroeffentlichtes/historisches Archiv ersetzt.

@@ -72,3 +72,11 @@ Tar/Manifest/Patch/Stash bewahrt und nur zum gepushten .87 fast-forwarded.
 MASTER/A38/C39/Botanicals bleiben insgesamt offen, 32607/93061 blockiert.
 Bestehende .3-mm-Duese und nur 53451-Sondernahtzugabe unveraendert. Keine
 physische Druck-/Haftungs-/Passungs-/Montage-/Heiz-/Motor-/Hardwarefreigabe.
+
+Die erste Gesamtpruefung fand einen unpassenden positiven Konsolenfixture ohne
+optionales firmware_retraction (1020 sichtbare Ablehnungen, keine Erfolgs-
+Echos). Nur positive Faelle um den Status ergaenzt, Minimal-Kontext nicht global
+veraendert, Sicherheitsausgabe nicht entfernt. Quiet/verbose pruefen zusaetzlich
+die schreibfreie sichtbare Ablehnung ohne Modul. Unveroeffentlichten ersten ZIP-
+Kandidaten aus 9975008 bytegenau gesondert bewahrt, nichts ueberschrieben;
+komplette Gesamtpruefung und Quell-CI auf korrigiertem Quellcommit wiederholt.

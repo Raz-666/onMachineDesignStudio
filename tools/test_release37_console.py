@@ -133,6 +133,8 @@ class ConsoleTests(unittest.TestCase):
                         for fan in ({}, {'f_fan_live_on': True, 'f_fan_live': 80}, {'f_fan_hold': 40}):
                             with self.subTest(name=name, ignore=ignore, layer=layer, mode=mode, fan=fan):
                                 p = context(ignore_overrides=ignore, layer=layer, mode=mode, **fan)
+                                if name == 'SET_RETRACTION':
+                                    p['firmware_retraction'] = obj(dict(retract_length=.75, retract_speed=35., unretract_speed=40., unretract_extra_length=.08))
                                 q = deepcopy(p); q['gcode_macro _STATE']['console_verbose'] = True
                                 self.assertEqual(physical(render(name, params, p)), physical(render(name, params, q)))
         for s in ('0', '1', '255', '300'):
@@ -144,6 +146,9 @@ class ConsoleTests(unittest.TestCase):
         commands = {False: [], True: []}
         for verbose in (False, True):
             p = context(verbose)
+            # Positive firmware-retraction path only: minimal context elsewhere
+            # deliberately remains without this optional module.
+            p['firmware_retraction'] = obj(dict(retract_length=.75, retract_speed=35., unretract_speed=40., unretract_extra_length=.08))
             # 51 objects x 20 layers, not a real timing/MCU certification.
             for i in range(1020):
                 for name, params in (('M106', {'S': str(100 + i % 100)}),
@@ -196,6 +201,16 @@ class ConsoleTests(unittest.TestCase):
             self.assertTrue(any(l.startswith('RESPOND ') for l in render(name, params, context(layer=2 if name == 'M221' else 1))), name)
         p = context(start_pending='as_legacy')
         self.assertTrue(any('waiting only up to' in l for l in render('M109', {'S': '230'}, p)))
+
+        # Safety refusals remain visible even in quiet mode. Never silence a
+        # missing-module diagnosis to satisfy the successful-hot-path count.
+        for verbose in (False, True):
+            p = context(verbose)
+            self.assertNotIn('firmware_retraction', p)
+            lines = render('SET_RETRACTION', {'RETRACT_LENGTH': '1.2'}, p)
+            self.assertTrue(any(l.startswith('RESPOND ') and 'firmware_retraction' in l for l in lines))
+            self.assertTrue(any(l.startswith('M117 ') for l in lines))
+            self.assertFalse(any(l.startswith(('SET_RETRACTION_BASE', 'SET_GCODE_VARIABLE', 'SAVE_VARIABLE')) for l in lines))
 
     def test_smooth_only_redirect_and_heater_shutdown(self):
         p = context()
