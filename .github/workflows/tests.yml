@@ -93,6 +93,7 @@ jobs:
           python3 tools/test_release85_belt_tension.py
           python3 tools/test_release86_calibration_tower_hooks.py
           python3 tools/test_release87_calibration_layer_plans.py
+          python3 tools/test_release88_unretract_extra.py
           python3 tools/test_release38_originals_and_sources.py
           python3 tools/test_release43_flow_sd.py
           python3 tools/test_release42_flow_queue.py

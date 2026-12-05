@@ -161,6 +161,14 @@ def main(toc_seiten=None):
                   'Nichtendlicher Status wird abgelehnt. Z/Fan und Temp-Abkuehlgates bleiben bedienbar. '
                   'Normale Legacy-Drucke ohne aktiven SD-Kalibrierzustand unveraendert. '
                   'Einrichtung: docs-notes/CALIBRATION-HEAT-26.78.md. Keine physische Hardwareabnahme.')
+    kb.story += H1('26.86: Extra-Unretract wirklich an Klipper uebergeben')
+    kb.story += P('Der alte SET_UNRETRACT_EXTRA nutzt jetzt den richtigen nativen Parameter. '
+                  'Abfrage zeigt den aktuellen Firmwarewert statt einer alten Praeferenz. '
+                  'Text/NaN/Inf/falsche Schluessel und fehlendes firmware_retraction aendern nichts. '
+                  'Waehrend SD-Kalibrierung gesperrt. Nativer Aufruf vor Speichern: ein spaeterer '
+                  'Schreibfehler ist keine Transaktion und kein automatischer Rollback. '
+                  'Andere Live-Retractwege nicht pauschal abgenommen, keine physische Extrusionsfreigabe.')
+
     kb.story += H1('26.85: direkte SD-Steuerung statt alter Layerplaene')
     kb.story += P('Im SD-Kalibrierdruck sind SET_STOP_AT_LAYER, PAUSE_NEXT_LAYER, PAUSE_AT_LAYER '
                   'und der alte interne Layer-Ende-Helfer vor jedem Seiteneffekt gesperrt, '

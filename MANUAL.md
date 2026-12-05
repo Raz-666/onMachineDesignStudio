@@ -1,5 +1,12 @@
 # R2-D2 Macro System — The User Manual
 
+> .86: Legacy SET_UNRETRACT_EXTRA now passes the actual Klipper parameter,
+> validates input and optional firmware_retraction before writes, and queries
+> current native status rather than an old preference. SD calibration locks
+> reject changes. Native setting happens before persistence: a later disk
+> failure is NOT a device/disk transaction or rollback. Details:
+> `docs-notes/UNRETRACT-EXTRA-26.86.md`. Separate live setter not globally audited.
+
 > .85: Old layer-pause/stop plans are rejected during all six SD calibrations,
 > including native pre-BEGIN and stop/cleanup latches. Use direct SD Pause /
 > Continue / Abort instead. No false future-layer promise or bare native cancel.
@@ -81,7 +88,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.85`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.86`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.

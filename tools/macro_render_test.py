@@ -11187,9 +11187,18 @@ tests.append(('R111 SET_FEAT_SHAPER_OFF: STATE=1 arms the switch',
 save_vars['ovf_shaper_off_on'] = False
 
 body = get_body('macros/10_live_tuning.cfg', 'SET_UNRETRACT_EXTRA')
-out = render(body, {'EXTRA': '0.05'})
-tests.append(('R111 SET_UNRETRACT_EXTRA: 0.05 -> SET_RETRACTION_BASE',
-    'SET_RETRACTION_BASE UNDO_EXTRA_RETRACT_LENGTH=0.05' in out, out.strip()[:90]))
+# .86: the positive case explicitly has the optional status object. Keep
+# build_printer's absent-firmware case intact (R146 and compatibility gates).
+_extra86 = build_printer()
+_extra86['firmware_retraction'] = M(dict(retract_length=.75, retract_speed=35.,
+                                      unretract_speed=35., unretract_extra_length=0.))
+out = render(body, {'EXTRA': '0.05'}, extra={'printer': _extra86})
+_absent86 = render(body, {'EXTRA': '0.05'})
+tests.append(('R111 SET_UNRETRACT_EXTRA: actual native key, absent firmware refuses without saving',
+    'SET_RETRACTION_BASE UNRETRACT_EXTRA_LENGTH=0.05' in out
+    and 'UNDO_EXTRA_RETRACT_LENGTH' not in out
+    and 'firmware_retraction fehlt' in _absent86
+    and 'SAVE_VARIABLE' not in _absent86 and 'SET_RETRACTION_BASE' not in _absent86, out.strip()[:90]))
 
 body = get_body('macros/10_live_tuning.cfg', '_FEAT_TUNING_RESTORE')
 state_vars['pa_feat_active'] = True

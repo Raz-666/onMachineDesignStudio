@@ -97,3 +97,14 @@ Direkte SD Pause/Weiter/Abbruch bleiben bedienbar. Vorhandene Normalplaene
 werden nicht geloescht; ausserhalb der Sperre alte Bodies unveraendert.
 Details: `CALIBRATION-LAYER-PLANS-26.85.md`. Keine Hardwarefreigabe;
 MASTER/A38/C39/Botanicals und 32607/93061 bleiben offen.
+
+## 26.86: alter Extra-Unretract-Setter wirkt jetzt im nativen Handler
+
+SET_UNRETRACT_EXTRA nutzte den falschen nativen Parameternamen und meldete
+Erfolg trotz unveraendertem Firmwarewert. Korrekt UNRETRACT_EXTRA_LENGTH,
+endliche/atomare Eingabepruefung, fehlendes Modul klar abweisen, aktuelle
+Statusabfrage statt alter Praeferenz, nativer Aufruf vor Speichern/Spiegeln.
+SD-active/beide Fehlersperren/natives Startfenster blockieren den alten Setter.
+Echte gepinnte SET_RETRACTION/G10/G11-Handler offline geprueft, kein physischer
+Extrusionsbeweis. Anderer Live-Setter nicht pauschal abgenommen. Details:
+`UNRETRACT-EXTRA-26.86.md`. MASTER/A38/C39/Botanicals/32607/93061 offen.
