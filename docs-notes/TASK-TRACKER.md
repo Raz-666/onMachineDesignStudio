@@ -1,3 +1,13 @@
+## 26.88: SET_RETRACTION-Dateiinterceptor nativ repariert
+
+Extra wirklich weitergeben, ausgelassene native Werte erhalten, gespeicherte
+Overrides nur pro aktiviertem Schluessel. Roh-/effektive Werte vor Writes
+pruefen; native Annahme vor File-/RAM-Spiegeln, reine Abfrage ohne Reset.
+Gleiche sechs SD-/Fehler-/Startfenstersperren; 18 neue native/SD-Methoden.
+Vertrag `RETRACTION-INTERCEPTOR-26.88.md`. Live-/Profil-/Printstart-Prioritaet,
+_APPLY_OV_RETRACT und Gesamt-MASTER/A38/C39/Botanicals bleiben offen.
+Keine physische Freigabe. Logs verlustfrei gegen unveraendertes .87 komprimiert.
+
 ## 26.87: separater Live-Retraction-Setter jetzt nativ geprueft
 
 SET_LIVE_RETRACTION: nur gelieferte Felder nativ, alle vier Werte vor Writes

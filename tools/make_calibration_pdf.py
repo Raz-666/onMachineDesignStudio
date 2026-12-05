@@ -161,6 +161,12 @@ def main(toc_seiten=None):
                   'Nichtendlicher Status wird abgelehnt. Z/Fan und Temp-Abkuehlgates bleiben bedienbar. '
                   'Normale Legacy-Drucke ohne aktiven SD-Kalibrierzustand unveraendert. '
                   'Einrichtung: docs-notes/CALIBRATION-HEAT-26.78.md. Keine physische Hardwareabnahme.')
+    kb.story += H1('26.88: Dateiinterceptor SET_RETRACTION')
+    kb.story += P('Alle vier nativen Schluessel inklusive Extra erreichen Klipper. Nur gelieferte oder '
+                  'pro Schluessel aktivierte gespeicherte Overrides gehen nativ; sonst aktuelle Werte erhalten. '
+                  'Roh- und effektive Anfrage vor Writes validieren. Native Annahme vor File-/RAM-Spiegeln. '
+                  'Kein Speichern, ohne Parameter nur echte Abfrage ohne Retract-Reset. SD-/Fehler-/Startfenster sperren. '
+                  '18 neue native/SD-Offlineproben. Live-/Profil-/Printstart-Prioritaet bleibt separat offen; keine physische Freigabe.')
     kb.story += H1('26.87: separater Live-Retraction-Setter')
     kb.story += P('SET_LIVE_RETRACTION aendert nur gelieferte native Felder. Alle Werte vor Writes pruefen: '
                   'endlich, Laenge/Extra mindestens 0, beide Geschwindigkeiten mindestens 1, Summe endlich. '

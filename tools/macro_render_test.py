@@ -1604,12 +1604,18 @@ state_vars['layer']=2
 
 body = get_body('macros/10_live_tuning.cfg', 'SET_RETRACTION')
 state_vars['mode']='printing'
-out = render(body, {'RETRACT_LENGTH':'0.8', 'RETRACT_SPEED':'40'})
+_intercept88_printer = build_printer()
+_intercept88_printer['firmware_retraction'] = M(dict(retract_length=.75,retract_speed=35.,unretract_speed=40.,unretract_extra_length=.08))
+out = render(body, {'RETRACT_LENGTH':'0.8', 'RETRACT_SPEED':'40'}, extra={'printer':_intercept88_printer})
 tests.append(('SET_RETRACTION captures file values', 'VARIABLE=file_retract_len VALUE=0.8' in out and 'VARIABLE=file_retract_speed VALUE=40' in out and 'SET_RETRACTION_BASE RETRACT_LENGTH=0.8' in out, out[:200]))
 save_vars.update(ov_retract_len_on=True, ov_retract_len=1.0, ov_retract_speed_on=True, ov_retract_speed=30)
-out = render(body, {'RETRACT_LENGTH':'0.8', 'RETRACT_SPEED':'40'})
+_intercept88_printer = build_printer()
+_intercept88_printer['firmware_retraction'] = M(dict(retract_length=.75,retract_speed=35.,unretract_speed=40.,unretract_extra_length=.08))
+out = render(body, {'RETRACT_LENGTH':'0.8', 'RETRACT_SPEED':'40'}, extra={'printer':_intercept88_printer})
 save_vars.update(ov_retract_len_on=False, ov_retract_speed_on=False)
-tests.append(('SET_RETRACTION redirected when ON', 'YOUR: len 1.0 / retract 30' in out and 'SET_RETRACTION_BASE RETRACT_LENGTH=1.0' in out, out[:200]))
+tests.append(('SET_RETRACTION redirected per enabled key without resetting omitted unretract',
+    'SET_RETRACTION_BASE RETRACT_LENGTH=1.0 RETRACT_SPEED=30.0' in out
+    and 'UNRETRACT_SPEED=' not in out and 'VARIABLE=ret_unret VALUE=40.0' in out, out[:200]))
 state_vars['mode']='idle'
 
 body = get_body('macros/10_live_tuning.cfg', 'SET_PRESSURE_ADVANCE')

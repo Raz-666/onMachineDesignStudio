@@ -88,7 +88,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.87`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.88`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -2695,6 +2695,21 @@ pre-BEGIN printing window for the six versioned calibration file families,
 the setter only explains the lock on console/LCD. Normal non-calibration
 idle/printing/paused edits remain available. No physical extrusion approval.
 Details and offline evidence: docs-notes/LIVE-RETRACTION-26.87.md.
+
+SET_RETRACTION (file interceptor) accepts all four native keys, including
+UNRETRACT_EXTRA_LENGTH. In printing/paused, unless ignore_overrides is set,
+the three enabled saved retract overrides apply per key, including an enabled
+key omitted from a nonempty request. Other omitted keys keep actual native
+values; unretract speed is NOT copied from retract speed. Both the original
+request and effective overrides are fully validated before writes using the
+same native minima/finite-sum rules above. After native acceptance only supplied
+length/speed file hints are captured (requested, not substituted values), then
+all four current RAM mirrors. No preference writes. No arguments only query
+actual status without applying overrides/resetting the retract flag. Missing
+module/status and SD/abort/cleanup/pre-BEGIN guards refuse without writes.
+An exception after native effect is not rollback. This does not implement
+persistent LIVE priority or accept the separate print-start/profile paths.
+Contract: docs-notes/RETRACTION-INTERCEPTOR-26.88.md.
 
 **Where does a value come from?** `PARAM_SOURCES` (LCD: Live Tuning >
 Sources) prints the full provenance for every parameter: **file | your
