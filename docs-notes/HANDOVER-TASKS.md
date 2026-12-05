@@ -1,3 +1,13 @@
+## 26.93: Retract-Praeferenzschalter abgesichert
+
+Drei TOGGLE_OVERRIDE-Namen: SD-/Fehler-/pre-BEGIN-Sperren vor jedem Save,
+Einschalten nur mit gueltigem eigenen Wert/Flag, OFF kann defekte Werte
+entschaerfen. Bleibt reine Praeferenz, keine native Wirkung oder falsche
+Current-ON-Zusage. 15 neue Methoden, Vertrag RETRACT-TOGGLE-26.93.md.
+.92-Werteditor Save-vor-Apply ist bereits behoben (RETRACT-PREFERENCES-26.92.md).
+Dauerhafte LIVE-/globale AS_SLICED-Prioritaet, weitere Praeferenzwriter und
+MASTER/A38/C39/Botanicals/32607/93061 sowie physische Freigaben bleiben offen.
+
 ## 26.91: Retractwerte erst nach Startentscheidung nativ anwenden
 
 Kein gespeicherter Retract-Apply beim Dialogoeffnen/Abbruch. Gemeinsamer

@@ -1,5 +1,13 @@
 # R2-D2 Macro System — The User Manual
 
+> .93: Retract preference ON/OFF switches are locked during all six SD
+> calibrations, pending cleanup/abort and native pre-BEGIN. Enabling rejects
+> invalid stored values; disabling can disarm corrupt values outside the lock.
+> This toggles only the saved preference, NOT current firmware retraction.
+> No module/defaults are invented, no persistent LIVE priority lock is added.
+> Details: `docs-notes/RETRACT-TOGGLE-26.93.md`.
+
+
 > .92: Generic SET_OVERRIDE_VALUE edits for retract_len/retract_speed/
 > unretract_speed now check the SD lock, complete effective native values and
 > parameters before any preference write. Native acceptance precedes RAM,
@@ -113,7 +121,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.92`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.93`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
