@@ -41,6 +41,17 @@ Fuenf strukturierte native Handlerfaelle zusaetzlich ausgefuehrt: 0/.05/3,
 Altfehler und SAVE-Ausnahme/aktuelle Abfrage, nur synthetische Recordings.
 Alle 28 PDFs neu gebaut, Stempel/Hashes gelesen und gesichert.
 
-Duale Matrix, vollstaendiger lokaler Workflow, Quell-CI und
-reproduzierbares komplettes ZIP folgen erst nach erfolgreichem Abschluss.
-Keine vorweggenommene Freigabe; MASTER/A38/C39/Botanicals, 32607/93061 offen.
+Final: 15/15 neue native Extra-, 13/13 Plan-, 13/13 Hook-, 17/17 Rechner-,
+13/13 Z-, 14/14 Motion-, 14/14 Cleanup-, 13/13 Stopp- und 13/13 Temperaturtests
+unter Shapely 2.2.0 und 1.8.5.post1: 125 Methoden je
+Umgebung. Alle acht lokalen Workflow-Schritte exit 0: Makros 2078/2078,
+Goldens 23/23, R197 481/481, 82 Auditdateien/0 Fehler und 224 Megatestlaeufe/
+237 Dateien/0 Fehler. GitHub-Quell-CI 47456972142 auf e1171d0 completed/
+success, PR-64-Mergebaum identisch zur Quelle. ZIP mit 3604 Dateien
+exakt aus diesem Quellcommit: Git-Blobs/Modi/CRC/Sidecar, zwei Bauten bytegleich.
+Historische Archive .69 bis .85 unveraendert. Backup/Stash erneut geprueft.
+Native Offlineproben laufen im Repository/CI; analyse-Referenzen wie bisher
+nicht Teil des Produkt-Installationspakets und kein Runtimeimport. Paket-/
+Belegcommit folgt separat; Quell-CI bezeichnet nicht den selbstreferentiellen
+spaeteren Paketstand. MASTER/A38/C39/Botanicals und 32607/93061 bleiben offen,
+keine physische Hardwarefreigabe.
