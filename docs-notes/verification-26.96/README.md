@@ -21,17 +21,13 @@ historische ZIPs unveraendert; zwei volle Reviewarchive/all-source Vergleich.
 Abschluss: alle acht lokalen Bloecke exit 0, exakte Quell-CI completed/success, 2085/2085 Makros, 23/23 Goldens, 28 PDFs. Siehe summary.json und SHA256SUMS. Quell-CI gilt nicht
 fuer den spaeteren reinen Paket-/Belegcommit.
 
-q.py und SHA-fixierte Wrapper verwenden vorhandene .94/.95-Pruefprogramme,
-statt sie erneut zu kopieren. Ausgefuehrter Quellhash/Anpassungen in reuse-*.
-Neue Belege vollstaendig im Shared-Container: evidence.py list/restore kann
-jeden urspruenglichen XZ-Blob bytegleich inkl. Original-SHA rekonstruieren.
-restore-log.py liest darin acht unverkuerzte Workflow-Deltas mit Base-/Voll-SHA.
-LZMA-Archiver vom Testprozess isoliert, RSS-Limit unveraendert. Alte fuenf .91..94-
-Belege ebenfalls verlustfrei, siehe older-evidence-preservation und fuenf
-*.delta.xz-Deskriptoren neben ihren Originalpfaden. Alte SHA-Ledger unveraendert;
-Original-XZ mit tools/restore_evidence_delta.py wiederherstellen. Original-
-Komprimat UND alle rohen Bytes vor Ersatz direkt gegen Git verglichen.
-Keine Grenzerhoehung/Dateifilteraenderung/Produktkuerzung oder ZIP-Loeschung.
+q.py nutzt SHA-fixierte .94/.95-Runner; Anpassungen stehen in reuse-*.
+evidence.py list/restore rekonstruiert alle Original-XZ bytegleich mit SHA;
+restore-log.py die acht unverkuerzten Workflow-Deltas. RSS-Limit unveraendert.
+Die fuenf .91..94-Belege: older-evidence-preservation und *.delta.xz;
+tools/restore_evidence_delta.py rekonstruiert Original-XZ fuer die alten,
+unveraenderten SHA-Ledger. Komprimat und Rohbytes wurden gegen Git verglichen.
+Keine Grenz-/Filteraenderung, Produktkuerzung oder historische ZIP-Loeschung.
 
 Globale andere Prioritaeten/Profilvalidierung, MASTER/A38/C39/Botanicals/
 32607/93061 und physische Druck-/Pass-/Montageabnahmen bleiben offen.
