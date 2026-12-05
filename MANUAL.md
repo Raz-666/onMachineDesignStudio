@@ -1,5 +1,15 @@
 # R2-D2 Macro System — The User Manual
 
+> .92: Generic SET_OVERRIDE_VALUE edits for retract_len/retract_speed/
+> unretract_speed now check the SD lock, complete effective native values and
+> parameters before any preference write. Native acceptance precedes RAM,
+> value save, then ON save; no success on native/storage failure. Disk writes
+> are not transactional and native aftereffects are not rolled back. Missing
+> firmware_retraction cannot store or arm these edits. Non-retract setters
+> unchanged; LIVE still current-only. Build-time font sources use lossless,
+> hash-checked XZ, not replacement outlines. Details:
+> `docs-notes/RETRACT-PREFERENCES-26.92.md`.
+
 > .91: Retraction waits for the actual start decision. Opening/cancelling the
 > dialog no longer applies saved retract values. Marked/legacy starts share
 > checked native acceptance, independent configured unretract speed, and a
@@ -103,7 +113,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.91`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.92`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.

@@ -3,7 +3,7 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-30.91 (R285). Auto-checked against reality by
+*Stand: R2-2026-11-30.92 (R285). Auto-checked against reality by
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -232,7 +232,12 @@ reappears, one of these goes red instead of the user finding out mid-print.
 
 `testfixtures/` — small real-world g-code files the render harness needs
 (dialects, arc-fitted vases, marker-less files). `tools/r223_fixture.jpg`,
-`fonts_src/` — label font sources. None of it ships.
+`tools/fonts_src/` — original build-time label font sources. Not required on
+an installed Pi; complete source/update ZIPs retain them and the fixtures.
+Three TTF sources are losslessly XZ-packed with original/packed SHA256 and
+lengths in `packed-sources.json`; `make_label_fonts.py` validates and loads
+raw TTF or packed original bytes. Embedded runtime glyph tables are unchanged.
+See `docs-notes/RETRACT-PREFERENCES-26.92.md`.
 
 ---
 
