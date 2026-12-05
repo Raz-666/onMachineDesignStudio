@@ -17203,6 +17203,8 @@ _ADDED135 += ['__main __maint __tt __sdstart','__main __maint __tt __sdstatus']
 _ADDED135 += ['__main __maint __iron __sdstart','__main __maint __iron __sdstatus','__main __flowprint __ironvalue']
 # .83: exactly 25 planned RAM-only belt calculator rows. Old golden unchanged.
 _ADDED135 += ['__main __maint __belt __tension', '__main __maint __belt __tension __calculate', '__main __maint __belt __tension __delta', '__main __maint __belt __tension __estimate', '__main __maint __belt __tension __f1', '__main __maint __belt __tension __f2', '__main __maint __belt __tension __f3', '__main __maint __belt __tension __guide', '__main __maint __belt __tension __guide __compare', '__main __maint __belt __tension __guide __mass', '__main __maint __belt __tension __guide __model', '__main __maint __belt __tension __guide __safe', '__main __maint __belt __tension __guide __samples', '__main __maint __belt __tension __guide __span', '__main __maint __belt __tension __mass', '__main __maint __belt __tension __median', '__main __maint __belt __tension __new', '__main __maint __belt __tension __no_target', '__main __maint __belt __tension __reset', '__main __maint __belt __tension __span', '__main __maint __belt __tension __spread', '__main __maint __belt __tension __target', '__main __maint __belt __tension __target_frequency', '__main __maint __belt __tension __target_value', '__main __maint __belt __tension __warning']
+# .96: exactly five explicit per-key/ALL LIVE priority release actions.
+_ADDED135 += ['__main __live __lmo __lrm __free_'+k for k in ('len','spd','unret','extra','all')]
 _ADDED135 = sorted(set(_ADDED135))
 tests.append(('R135 menu inventory: NOTHING lost - every vanished path is a '
               'documented merge/rename, every new one planned (golden = '
@@ -17241,7 +17243,8 @@ tests.append(('R175b Live Motion submenu: Velocity -> Extrusion (PA+smooth '
               _lmo135 == ['__vel', '__extr', '__lrm']
               and _kids135('__live __lmo __extr')[:2] == ['__lpa', '__lpasm']
               and _kids135('__live __lmo __lrm') == [
-                  '__lret', '__lretspd', '__lunret', '__lunretx']
+                  '__lret', '__lretspd', '__lunret', '__lunretx',
+                  '__free_len', '__free_spd', '__free_unret', '__free_extra', '__free_all']
               and _kids135('__live __zhop') == ['__lzh', '__lzhh'],
               str(_lmo135)))
 _pre135 = _kids135('__preprint')

@@ -35,3 +35,9 @@ Keine Grenzerhoehung/Dateifilteraenderung/Produktkuerzung oder ZIP-Loeschung.
 
 Globale andere Prioritaeten/Profilvalidierung, MASTER/A38/C39/Botanicals/
 32607/93061 und physische Druck-/Pass-/Montageabnahmen bleiben offen.
+
+Die neuen q/fidelity/finalize-Helfer liegen vollstaendig und verlustfrei als
+*-source.py.xz im Belegpool; SHA-gepruefte Loader bleiben am alten Aufrufpfad.
+Die strikten R135/R175b-Menueinventare erwarten jetzt genau die fuenf neuen
+Freigabeaktionen; alle bisherigen Eintraege bleiben unveraendert verpflichtend.
+Die vorherigen Kandidaten sind verworfen, nicht als bestanden qualifiziert.
