@@ -11,10 +11,11 @@ import lzma
 from pathlib import Path
 
 HERE=Path(__file__).resolve().parent
+from evidence import read
 
 def restore(number):
     name='workflow-%02d.txt'%number
-    data=json.loads(lzma.decompress((HERE/(name+'.delta.xz')).read_bytes()))
+    data=json.loads(lzma.decompress(read(name+'.delta.xz')))
     base=HERE.parent/'verification-26.87'/(name+'.gz')
     raw=base.read_bytes()
     assert hashlib.sha256(raw).hexdigest()==data['base_gzip_sha256']
