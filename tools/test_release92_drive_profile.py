@@ -5,6 +5,7 @@ import configparser
 import hashlib
 import importlib.util
 import json
+import re
 from pathlib import Path
 import tempfile
 import unittest
@@ -121,7 +122,10 @@ class DriveProfile(unittest.TestCase):
             self.assertEqual('BOWDEN',r.p['save_variables']['variables']['ov_drive']);self.assertEqual(.75,fr.retract_length)
 
     def test_actual_lcd_toggle_is_unchanged_and_both_directions_use_guarded_command(self):
-        text=(ROOT/'menus/lcd_menues.cfg').read_bytes();self.assertEqual('29e8e116dd673b11aa8087975131fac21ff11b44731da7a2a687fde643b6fe79',hashlib.sha256(text).hexdigest())
+        text=(ROOT/'menus/lcd_menues.cfg').read_bytes()
+        # .96 adds only explicit LIVE-release actions; ALL old menu bytes stay frozen.
+        text=re.sub(rb'\[menu __main __live __lmo __lrm __free_(?:len|spd|unret|extra|all)\]\n.*?(?=\[menu)',b'',text,flags=re.S)
+        self.assertEqual('29e8e116dd673b11aa8087975131fac21ff11b44731da7a2a687fde643b6fe79',hashlib.sha256(text).hexdigest())
         actions=[n['gcode']for n in menu.parse_menu_cfg(ROOT/'menus/lcd_menues.cfg')if 'SET_EXTRUDER_DRIVE'in n.get('gcode','')]
         self.assertEqual(1,len(actions))
         with tempfile.TemporaryDirectory()as d:

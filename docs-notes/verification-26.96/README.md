@@ -7,8 +7,8 @@ loescht die RAM-Pins nicht, Klipper-Neustart schon. Direkte *_BASE-Adminbefehle
 und globale andere Parameter sind keine hier behauptete Prioritaetsgrenze.
 
 21 neue Methoden, 300 je Umgebung geplant, 40 vollstaendige Duallogs. Alte
-.95-Datei-/LIVE-Fixtures reproduzieren die rote Matrix. Zwei alte Erwartungen
-bewusst an die neue Prioritaet angepasst, mit neuem Gegenbeispiel statt
+.95-Datei-/LIVE-Fixtures reproduzieren die rote Matrix. Drei alte Erwartungen
+bewusst angepasst (LIVE-Text, native Prioritaet, alter Menue-Gesamthash mit exakt fuenf neuen Releaseknoten), mit neuem Gegenbeispiel statt
 blosser Orakelneufassung. Vollstaendige Tests mit gepinnten echten Klipper-
 Handlern und simuliertem Motor/Heiz/UI-Transport, keine Hardwarefreigabe.
 Frueher Renderfehler durch Semikolon im Meldungstext korrigiert; fehlender

@@ -42,7 +42,7 @@ kein Pinverlust durch Heizgates/Pause/Abbruch-/Cleanupfehler. 21 neue Methoden
 mit echten gepinnten Klipper-Handlern und simuliertem Motor/Heiz/UI-Transport,
 16 Pinmasken, alte gespeicherte Masken, Mode/Ignore-Matrix, echte Startketten,
 G10/G11, Fehler vor/nach nativer Wirkung, Speicherfehler und Legacy-Gegenprobe.
-Zwei alte Erwartungen bewusst aktualisiert: ehrliche LIVE-Meldung und nach
+Drei alte Erwartungen bewusst aktualisiert (der alte Menuehash bleibt nach exakt fuenf neuen Releaseknoten weiterhin bytegeprueft): ehrliche LIVE-Meldung und nach
 Start nicht mehr durch Datei/Praeferenz ueberschriebenes LIVE. Alte .95-
 Quelle reproduziert die rote Matrix; keine Orakel-/Geometrieaufweichung.
 
