@@ -19,6 +19,7 @@ class FullPackage(unittest.TestCase):
             'macros/01_state.cfg':"variable_version: 'R2-2026-11-26.64'\n",
             'tools/r2_postproc.py':"POSTPROC_RELEASE = 'R2-2026-11-26.64'\n",
             'tools/r2_postproc_next.py':"POSTPROC_RELEASE = 'R2-2026-11-26.64'\n",
+            'web/index.html':'<span id="ver">R2-2026-11-26.64</span>\n',
             'setup.sh':'#!/bin/sh\ntrue\n','update.sh':'#!/bin/sh\ntrue\n',
             'menus/lcd_menues.cfg':'UNCHANGED PRODUCT FILE\n',
             'assets/audio/readme.txt':'keep existing audio assets\n',
@@ -70,6 +71,19 @@ class FullPackage(unittest.TestCase):
         self.put('tools/r2_postproc_next.py',"POSTPROC_RELEASE = 'R2-2026-11-26.54'\n")
         self.git('add','.');self.git('commit','-qm','Bad version')
         with self.assertRaisesRegex(ValueError,'version'):self.build()
+        self.assertFalse((self.root/'release').exists())
+
+    def test_committed_web_display_stamp_is_checked_not_the_clean_worktree(self):
+        self.put('web/index.html','<span id="ver">R2-2026-11-26.63</span>')
+        self.git('add','.');self.git('commit','-qm','Stale committed Web display')
+        self.put('web/index.html',self.files['web/index.html'])
+        with self.assertRaisesRegex(ValueError,'version.*web/index.html'):self.build()
+        self.assertFalse((self.root/'release').exists())
+
+    def test_missing_web_marker_rejects_before_creating_any_release_file(self):
+        self.put('web/index.html','<html>No release marker</html>')
+        self.git('add','.');self.git('commit','-qm','Missing committed Web display')
+        with self.assertRaisesRegex(ValueError,'version.*web/index.html'):self.build()
         self.assertFalse((self.root/'release').exists())
 
     def test_existing_archive_and_checksum_are_never_overwritten(self):

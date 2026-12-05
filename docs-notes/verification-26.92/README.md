@@ -38,3 +38,17 @@ zweimal unabhaengig und mit CRC/Blob/Modus/Sidecar-Pruefung. Abschlussergebnisse
 werden erst nach wirklich beendeten Pruefungen hinzugefuegt. LIVE bleibt
 current-only; globaler Prioritaetslock, fehlende Originalsaetze/Teile und
 physische Druck-/Pass-/Montageabnahme bleiben ausdruecklich offen.
+
+
+## Paket-Gate nachgeschaerft
+
+Beim Review des ersten Quellsnapshots 0c27ab7 fiel der noch auf .91 stehende
+committed Web-Anzeigestempel auf: die vorbereitete .92-Webdatei war nicht
+mitgestaged. Die zwei daraus gebauten Pakete wurden vor jeder Auslieferung
+in releases/persist92/rejected-source-0c27ab7 quarantiniert (keine historischen
+Veroeffentlichungen veraendert). Jetzt prueft build_release_zip.py auch den
+committed Web-Anzeigestempel, nicht nur die drei Macro-/Engine-Stempel.
+Zwei echte Repo-Tests verweigern einen veralteten committed Webstempel trotz
+korrektem Worktree sowie fehlenden Marker vor jeder Zieldateierzeugung.
+Alle lokalen Workflowbloecke und exakte Quell-CI starten auf dem korrigierten
+Commit neu; nur diese Quelle kommt in das ausgelieferte ZIP.

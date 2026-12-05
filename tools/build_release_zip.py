@@ -151,7 +151,8 @@ def build_zip(version,ref='HEAD',output_dir=None):
     expected='R2-'+version
     for rel,pattern in [('macros/01_state.cfg',r"variable_version:\s*'([^']+)'"),
                         ('tools/r2_postproc.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'"),
-                        ('tools/r2_postproc_next.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'")]:
+                        ('tools/r2_postproc_next.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'"),
+                        ('web/index.html',r'<span id="ver">([^<]+)</span>')]:
         raw=subprocess.check_output(['git','show',revision+':'+rel],cwd=REPO).decode('utf-8')
         marker=re.search(pattern,raw)
         if not marker or marker[1]!=expected:

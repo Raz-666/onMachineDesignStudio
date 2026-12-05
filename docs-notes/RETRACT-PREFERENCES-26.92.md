@@ -56,3 +56,7 @@ Drei Fonttests einschliesslich aller Charset-Raster und korrupten Archiven;
 zusaetzlich voller Roh-/Pack-Generatorvergleich und Git-Originalbytevergleich.
 Keine physische Druck-/Pass-/Montagefreigabe. MASTER/A38/C39/Botanicals und
 fehlende Originalteile 32607/93061 bleiben offen; keine erfundene Geometrie.
+
+Paket-Gate: alle vier committed Macro-/Engine-/Web-Anzeigestempel muessen zum
+ZIP-Namen passen. Ein korrekt vorbereiteter Worktree kaschiert keinen alten
+committed Webstempel. Zwei neue Repo-Regressionsfaelle pruefen diesen Gate.
