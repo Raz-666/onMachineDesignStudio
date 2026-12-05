@@ -1,5 +1,13 @@
 # R2-D2 Macro System — The User Manual
 
+> .95: SET_MATERIAL (including APPLY_PRESET=0) and SAVE_MATERIAL_TEMPS
+> now reject before all writes during SD calibration, pending abort/cleanup
+> and native printing/paused versioned pre-BEGIN prefixes. Outside the lock
+> their historical behavior is unchanged, including APPLY_PRESET default 1.
+> Preference editing is not a native reset or a global priority guarantee.
+> Details: `docs-notes/MATERIAL-PROFILES-26.95.md`. No hardware acceptance.
+
+
 > .94: CLEAR_OVERRIDES can no longer bypass the six SD calibration locks,
 > pending abort/cleanup or versioned printing/paused pre-BEGIN prefixes.
 > No FORCE parameter. Outside the lock the historical 66-write selection and
@@ -129,7 +137,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.94`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.95`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.

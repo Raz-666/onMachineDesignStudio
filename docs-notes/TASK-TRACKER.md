@@ -1,3 +1,13 @@
+## .95: Materialauswahl/Presets umgehen die SD-Sperren nicht mehr
+
+SET_MATERIAL (auch APPLY_PRESET=0) und SAVE_MATERIAL_TEMPS vor allen Reads/
+Saves/PACE/Sync/Erfolg gesperrt: active/abort/cleanup, native printing/paused-
+Kalibrierprefixe inklusive pre-BEGIN. Alte entsperrte Inhalte/Reihenfolge und
+Defaults bleiben unveraendert; 23/1/11 Saves, kein nativer Apply/Reset.
+14 neue Methoden, Vertrag MATERIAL-PROFILES-26.95.md. .92/.93/.94 erhalten.
+Andere Writer/Materialprofilvalidierung, dauerhafte LIVE-/globale AS_SLICED-
+Prioritaet, MASTER/A38/C39/Botanicals/32607/93061 und Hardwarefreigaben offen.
+
 ## .94: CLEAR_OVERRIDES umgeht die SD-Sperren nicht mehr
 
 Sperre vor allen 66 Saves/Feature-Sync/Erfolg, einschliesslich nativer

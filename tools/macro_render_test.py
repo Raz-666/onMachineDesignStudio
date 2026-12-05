@@ -2751,6 +2751,13 @@ out = render(_b58c)
 tests.append(('CLEAR_OVERRIDES clears saved flags without a false native 1:1 promise',
     'ov_retract_len_on VALUE=False' in out and 'native Werte bleiben bestehen' in out
     and 'file prints 1:1' not in out, out[:160]))
+for _material_writer in ('SET_MATERIAL', 'SAVE_MATERIAL_TEMPS'):
+    out = render(get_body('macros/05_materials.cfg', _material_writer),
+                 {'MATERIAL': 'PETG', 'FORCE': 1, 'APPLY_PRESET': 0},
+                 extra={'printer': {'gcode_macro _FLOW_SD': {'active': True}}})
+    tests.append((_material_writer + ' guards SD before missing context, preference writes and success',
+        'Material-Praeferenzen eingefroren' in out and 'SAVE_VARIABLE' not in out
+        and '_SYNC_OV_FEAT' not in out and 'NOTIFY' not in out, out[:160]))
 # Postproc: TYPE-Injektion + erweiterte _FILE_INFO auf echter User-Datei
 import subprocess as _sp58, tempfile as _tf58, shutil as _sh58, os as _os58, sys as _sys58
 if _updir and _os58.path.isdir(_updir):

@@ -102,6 +102,7 @@ jobs:
           python3 tools/test_release94_persist_retraction.py
           python3 tools/test_release95_retract_toggle.py
           python3 tools/test_release96_clear_overrides.py
+          python3 tools/test_release97_material_profiles.py
           python3 tools/test_packed_font_sources.py
           python3 tools/test_override_flow_regressions.py
           python3 tools/test_release38_originals_and_sources.py
