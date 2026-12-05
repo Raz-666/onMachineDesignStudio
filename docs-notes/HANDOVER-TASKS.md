@@ -1,3 +1,14 @@
+## .96: Retract-LIVE-Prioritaetsblock softwareseitig geschlossen
+
+Vier native Schluessel, RAM-Pins nur fuer explizite LIVE-Eingaben; schlagen
+Datei/gespeicherte Werte/Drive/Start auch AS_SLICED. Alle beteiligten Writer
+und echte Startketten integriert. Explizite schreibfreie Freigabe per Feld/
+ALL und fuenf LCD-/Webaktionen. Pins ueberleben normales Reset/Ende/Abbruch,
+nicht Klipper-Neustart. Roh-Captures und gewuenschte Savewerte bleiben getrennt.
+21 neue Methoden; Vertrag LIVE-PRIORITY-26.96.md. Kein nativer-/Save-Rollback.
+Andere globale Parameter/Profilvalidierung, MASTER/A38/C39/Botanicals/
+32607/93061 und physische Druck-/Pass-/Montagefreigaben bleiben offen.
+
 ## .95: Materialauswahl/Presets umgehen die SD-Sperren nicht mehr
 
 SET_MATERIAL (auch APPLY_PRESET=0) und SAVE_MATERIAL_TEMPS vor allen Reads/

@@ -1,5 +1,13 @@
 # R2-D2 Macro System — The User Manual
 
+> .96: Explicit LIVE retraction now wins per supplied key over later file,
+> saved, drive-preset and start values, including AS_SLICED. RAM pins survive
+> normal lifecycle resets, not Klipper restart. Release without a native reset:
+> RELEASE_LIVE_RETRACTION FIELD=ALL|LENGTH|SPEED|UNRETRACT_SPEED|EXTRA;
+> five matching LCD/Web actions are under Live > Retraction.
+> Details: `docs-notes/LIVE-PRIORITY-26.96.md`. No global/hardware acceptance.
+
+
 > .95: SET_MATERIAL (including APPLY_PRESET=0) and SAVE_MATERIAL_TEMPS
 > now reject before all writes during SD calibration, pending abort/cleanup
 > and native printing/paused versioned pre-BEGIN prefixes. Outside the lock
@@ -137,7 +145,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.95`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.96`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.

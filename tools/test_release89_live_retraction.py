@@ -63,7 +63,7 @@ class LiveRetraction(unittest.TestCase):
             self.mirrors(r,fr);self.assertEqual(saved,r.p['save_variables']);self.assertTrue(r.p['gcode_macro _STATE']['live_retract_on'])
             self.assertEqual('SET_RETRACTION_BASE',r.events[0][0])
             self.assertFalse(any(n=='SAVE_VARIABLE'for n,p in r.events))
-            self.assertTrue(any(n=='RESPOND'and 'RAM/current only' in p['MSG']for n,p in r.events))
+            self.assertTrue(any(n=='RESPOND'and 'LIVE priority per supplied key' in p['MSG']for n,p in r.events))
 
     def test_actual_native_g10_g11_emit_selected_lengths_feeds_and_restore_gcode_state(self):
         with tempfile.TemporaryDirectory()as d:

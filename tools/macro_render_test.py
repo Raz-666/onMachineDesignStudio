@@ -2758,6 +2758,14 @@ for _material_writer in ('SET_MATERIAL', 'SAVE_MATERIAL_TEMPS'):
     tests.append((_material_writer + ' guards SD before missing context, preference writes and success',
         'Material-Praeferenzen eingefroren' in out and 'SAVE_VARIABLE' not in out
         and '_SYNC_OV_FEAT' not in out and 'NOTIFY' not in out, out[:160]))
+out = render(get_body('macros/10_live_tuning.cfg', 'RELEASE_LIVE_RETRACTION'),
+             {'FIELD': 'ALL'}, extra={'printer': {'gcode_macro _FLOW_SD': {'active': True}}})
+tests.append(('LIVE retract release is write-free before missing context during SD',
+    'Retract eingefroren' in out and 'SET_GCODE_VARIABLE' not in out, out[:160]))
+_lp96 = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_RETRACTION')
+tests.append(('LIVE retract records per-key pins only after native acceptance',
+    _lp96.index('SET_RETRACTION_BASE') < _lp96.index('VARIABLE=live_retraction VALUE=')
+    and 'LIVE priority per supplied key' in _lp96, 'native before priority state'))
 # Postproc: TYPE-Injektion + erweiterte _FILE_INFO auf echter User-Datei
 import subprocess as _sp58, tempfile as _tf58, shutil as _sh58, os as _os58, sys as _sys58
 if _updir and _os58.path.isdir(_updir):

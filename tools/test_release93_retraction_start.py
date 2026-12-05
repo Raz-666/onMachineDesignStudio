@@ -150,12 +150,12 @@ class RetractionStart(unittest.TestCase):
                 self.assertEqual([-length,round(length+.08,5)],[float(m['E'])for m in r.moves[start:]]);self.assertEqual([speed*60,unret*60],[int(m['F'])for m in r.moves[start:]]);self.assertEqual(pos,r.p['gcode_move'])
 
         # Full decided normal start, then a real native/live/file stream.
-        # This exposes, rather than silently claiming, the remaining live lock gap.
+        # .96 closes the old live-lock gap; the raw file capture remains separate.
         for apply in (0,1):
             with tempfile.TemporaryDirectory()as d:
                 r=Rig(d);fr=setup(r);r.cmd('_RUN_PRINT_START APPLY='+str(apply))
                 r.cmd('SET_LIVE_RETRACTION LENGTH=1.5');self.assertEqual(1.5,fr.retract_length)
-                r.cmd('SET_RETRACTION RETRACT_LENGTH=0.4');self.assertEqual(1.2 if apply else .4,fr.retract_length)
+                r.cmd('SET_RETRACTION RETRACT_LENGTH=0.4');self.assertEqual(1.5,fr.retract_length) # .96 explicit LIVE wins in both decisions
                 self.assertEqual(.4,r.p['gcode_macro _STATE']['file_retract_len'])
 
     def test_internal_params_and_sd_preflight_refuse_before_missing_context(self):
