@@ -45,3 +45,27 @@ Gesamtworkflow/Quell-CI werden auf neuem Commit komplett wiederholt. Noch nicht
 veroeffentlichter ZIP-Kandidat aus 9975008 samt Sidecar/beiden Bauten unter
 releases/intercept88/unreleased-source-9975008 unveraendert aufbewahrt, SHA in
 unreleased-candidate.json. Kein veroeffentlichtes/historisches Archiv ersetzt.
+
+## Abschluss
+
+163 Schutztestmethoden je Shapely 2.2.0/1.8.5.post1, alle exit 0; Makroprodukt
+ueber den reinen Konsolenfixture-Fix bytegleich. Alle acht lokalen Workflow-
+bloecke exit 0: 2078/2078 Makros, 23/23 Goldens, R197 481/481, 82 Auditdateien/
+0 Fehler, 224 Megatestlaeufe/237 Dateien/0 Fehler. Alle acht vollen Logs aus
+verlustfreien Deltas byteidentisch rekonstruiert, kein Beleginhalt weggelassen.
+Quell-CI 47484830827 auf b5136b8b70ce877ee27a8dc0841d62294b482694 completed/success, PR-Mergebaum identisch.
+Zwei vollstaendige ZIP-Bauten 3781 Dateien/75119469 Bytes bytegleich,
+Git-Blobs/Modi/CRC/Sidecar geprueft; historische Archive .69 bis .87 unveraendert.
+ZIP-SHA256 48d37cc34f71fabdf8af15bd78032107900bcd1f3acbdd890a30a2f324434839. Der nicht freigegebene erste Kandidat bleibt bytegenau
+separat bewahrt, nicht mit dem finalen Paket verwechseln. Quell-CI bezeichnet
+nicht den spaeteren selbstreferentiellen Paket-/Belegcommit.
+
+Lokaler Logarchiver verursachte vor Isolation einen geerbten RSS-Hoechststand:
+frischer Kindprozess 15600 KiB, nach Codec im Elternprozess 83512 KiB. Deshalb
+zunaechst R91 82 MiB bei unveraenderter 80-MiB-Grenze; separat 39 MiB/PASS.
+Verlustfreies Fehlerlog separat bewahrt. Archiver in eigenen Prozess isoliert,
+gesamten Block 6 und Bloecke 7/8 auf unveraenderter Quelle erneut geprueft,
+1-5 bereits erfolgreich auf derselben Quelle. Keine Tests/Assertions/Grenzen
+geaendert. Die unabhaengige Quell-CI war bereits vollstaendig gruen.
+
+Orchestrierungs-Kurztranskripte lokal unter releases/intercept88/completion-transcripts; alle vollen Pruefausgaben hier verlustfrei erhalten.
