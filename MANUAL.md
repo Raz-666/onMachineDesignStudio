@@ -88,7 +88,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.86`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.87`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -2677,8 +2677,24 @@ Compat:  SET_INNER_WALL_SPEED / SET_INFILL_* remain feature-less (inner wall and
          infill print 1:1 - use the global factor)
 ```
 
-SET_LIVE_RETRACTION mirrors all four values in _STATE — the LCD shows LIVE
-values and changing one parameter never clobbers the others.
+SET_LIVE_RETRACTION changes only supplied native fields (LENGTH, SPEED,
+UNRETRACT_SPEED, EXTRA); omitted fields keep their current firmware values.
+All inputs are validated before any write: finite numbers, length/extra >= 0,
+speeds >= 1, no unknown keys, finite length + extra. These are native API
+minima, NOT machine-safe settings or new recommended ranges. Without parameters
+it only queries native state, preserving the retracted flag and RAM. Without
+firmware_retraction or a usable current status it refuses without defaults.
+After native acceptance it mirrors all four values in _STATE and sets the
+legacy RAM override mirrors/live flag; it never writes SAVE_VARIABLE.
+This is current native/RAM state ONLY: a file, saved profile or PRINT_START
+can change it. The flag/RAM mirrors do not implement persistent or print-start
+priority. An exception after a native effect cannot be rolled back by the
+macro; a subsequent query reads actual firmware state, not stale mirrors.
+During active/abort_pending/cleanup_pending SD calibration or the native
+pre-BEGIN printing window for the six versioned calibration file families,
+the setter only explains the lock on console/LCD. Normal non-calibration
+idle/printing/paused edits remain available. No physical extrusion approval.
+Details and offline evidence: docs-notes/LIVE-RETRACTION-26.87.md.
 
 **Where does a value come from?** `PARAM_SOURCES` (LCD: Live Tuning >
 Sources) prints the full provenance for every parameter: **file | your
@@ -4315,7 +4331,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-448 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **287 public + 130 internal macros exist in total** (417 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+479 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **301 public + 147 internal macros exist in total** (448 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4561,7 +4577,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **Z_TILT_INFO** |  | lists the probe points, horizontal move Z, retries + tolerance (console) |
 | _V11_GANTRY |  | Version sentinel of 11_gantry_sync.cfg |
 
-### Maintenance — 12_maintenance.cfg (89)
+### Maintenance — 12_maintenance.cfg (120)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **BED_SCREWS_CANCEL** |  | Bed screws - cancel |
@@ -4569,6 +4585,10 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **BED_SCREWS_NEXT** |  | Bed screws - show the next screw |
 | **BED_SCREWS_ROUND** |  | Bed screws - new round (re-measure all screws) |
 | **BED_SCREWS_START** |  | Bed screw calibration on the LCD (Mainsail flow) - start |
+| **BELT_TENSION_CALCULATE** |  | Estimate T=4*mu*L^2*f^2 from three measured fundamentals, no apply/save |
+| **BELT_TENSION_NEW** |  | Clear three samples/result, retain span/mass/manufacturer target in RAM |
+| **BELT_TENSION_RESET** |  | Clear all belt calculator RAM inputs/result, never firmware settings |
+| **BELT_TENSION_SET** |  | RAM-only belt inputs SPAN=mm MASS=g/m F1/F2/F3=Hz TARGET=N (0=unset) |
 | **BRIDGE_TEST** | OUT | build the bridging test file (long + short bridge) |
 | **CALIBRATE_BELT** | MODE='TEST', X=0, Y=0, REF=100, MARGIN=10, true | Belt-drive geometry calibration - safe motion test + linear stretch scale (audit P1-02) |
 | **CALIBRATE_EXTRUDER** | TEMP=210, MEASURED=0, STEP='' | extruder steps: mark 120 mm, extrude 100, enter the rest |
@@ -4594,11 +4614,15 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **HOST_CHECK** |  | Pi health check |
 | **IRONING_CAL** | F1=10, F2=15, F3=20, S1=20, S2=30, S3=40, TEMP=200, BED=60, LAYER=0.2, LEN=40, WID=24, ACCEL=3000 | 3-zone ironing test card |
 | **IRONING_RESULT** | CARD=0 | Show the completed card's flow (% of a full line) and speed (mm/s); does not apply overrides. |
+| **IRON_PRINT_CREATE** | CONFIRM=0 | Freeze a Iron SD snapshot via global FIFO, never auto-start |
+| **IRON_SD_RESULT** | CARD=0 | Report completed frozen card values only, never apply overrides |
 | **LEVEL_BED_SCREWS** |  | screw leveling with console report |
 | **LOAD_BED_MESH** | PROFILE='' | load a mesh profile (menu list) |
 | **LOAD_FILAMENT** |  | heat if cold + feed load_length mm |
 | **MESH_BY_INDEX** | INDEX=-1 | load a mesh by menu index |
+| **PA_PRINT_CREATE** | CONFIRM=0 | Freeze a PA SD snapshot via global FIFO, never auto-start |
 | **PA_RESULT** | SEG=0, VALUE=-1 | SEG=best line: PA computed + set live · VALUE=... skips the math |
+| **PA_SD_RESULT** | SEG=0 | Apply a completed PA SD snapshot, never later edited sweep values |
 | **PA_SMOOTH_RESULT** | SEG=n | line n → smooth = start+(n-1)·step, set live + override ON |
 | **PLOT_CAL** | OUT | Plotter: calibration test plot - offset, dot raster, line quality |
 | **PLOT_NAME_DEL_CHAR** |  | plot text file editor: delete char |
@@ -4607,6 +4631,8 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **PLOT_TUNE_RESET** |  | reset the plot start overrides to neutral |
 | **PLT_FRAME** |  | Plotter: drive the pen around the configured bed frame (verify the limits) |
 | **RESONANCE_DIAGRAM** | AXIS='BOTH', MODE='PRINT'/'PLOT' | CSV → printed/plotted diagram with the shaper table |
+| **RETRACT_PRINT_CREATE** | CONFIRM=0 | Freeze a Retract SD snapshot via global FIFO, never auto-start |
+| **RETRACT_SD_RESULT** | BLOCK=0 | Apply only a completed frozen SD block, never later edited fields |
 | **RETRACT_TOWER** | START=sv.rt_start | default(0.5, STEP=sv.rt_step |
 | **RETRACT_TOWER_RESULT** | BLOCK=0 | Retract tower calculator: BLOCK=n -> retract = start + (n-1)*step -> retract override ON |
 | **SAVE_MESH_AT_TEMP** |  | save the mesh as a bed-temp profile (e.g. r2_60C) |
@@ -4618,6 +4644,10 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **SET_PLOT_SPEED** | PCT=100 | live while plotting: pen speed % (M220) |
 | **SHAPER_MANUAL** | AXIS, TYPE, FREQ, ON | manual shaper without an accelerometer: apply type/frequency live + boot override, `TYPE=CONFIG` restores printer.cfg (damping included), `ON=0` override off |
 | **SHAPER_RESULT** | AXIS, TYPE, FREQ | shaper calculator: table show / apply the picked shaper + boot override |
+| **SMOOTH_PRINT_CREATE** | CONFIRM=0 | Freeze a Smooth SD snapshot via global FIFO, never auto-start |
+| **SMOOTH_SD_RESULT** | SEG=0 | Apply a line from the completed SD snapshot, not later edited tool fields |
+| **TEMP_PRINT_CREATE** | CONFIRM=0 | Freeze a Temp SD snapshot via global FIFO, never auto-start |
+| **TEMP_SD_RESULT** | BLOCK=0 | Apply only a completed frozen SD block, never later edited temperature fields |
 | **TEMP_TOWER_GEN** | START=sv.ttg_start | default(220, STEP=sv.ttg_step |
 | **TEMP_TOWER_RESULT** | BLOCK=0 | Temp tower calculator: BLOCK=n -> temperature = start + (n-1)*step -> temp override ON |
 | **TEMP_TOWER_START** | START=200, END=230, STEP=5, BAND=10 | temperature tower (marker + legacy files) |
@@ -4628,6 +4658,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **UNLOAD_MESH** |  | clear the mesh + level again next time |
 | _BED_SCREWS_SHOW | INDEX=ui.idx, MOVE=0 | Internal: separate screw/turn/direction LCD feedback; optional bounded nozzle positioning |
 | _BED_SCREWS_UI |  | holder object of the screw-leveling assistant (round, current screw, last measurement) |
+| _BELT_TENSION_UI |  | — |
 | _CAL_END |  | End a calibration like a print (heaters off, cooldown, idle) |
 | _FLOW_PLAN_UI |  | Internal FLOW preflight capability, acknowledgement and LCD status state |
 | _FLOW_SD |  | — |
@@ -4642,16 +4673,32 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _FLOW_SD_HOME |  | Guard native homing; old firmware missing FLOW hooks must not move |
 | _FLOW_SD_LAYER | N | — |
 | _FLOW_SD_MESH |  | Guard fresh native full mesh at the frozen bed target |
-| _FLOW_SD_MOVE |  | One guarded move per SD line, never a giant direct calibration body |
+| _FLOW_SD_MOVE | E=0 | One guarded move per SD line, never a giant direct calibration body |
 | _FLOW_SD_PAUSE |  | — |
 | _FLOW_SD_RESUME |  | — |
 | _FLOW_SD_STAGE | NAME | — |
+| _FLOW_SD_STOP | RESULT='Abgebrochen' | Heaters off and latched stop BEFORE fallible native cancel; clear only after ACK |
+| _IRON_SD_BEGIN | CARDS=0, BASE=0, TOOL='', LAYERS=0, MINEXTRUDE=-1, VMAX, JOB | Validate frozen card snapshot before shared heater/motion setup |
+| _IRON_SD_FINISH |  | — |
+| _IRON_SD_VALUE | N=0, FLOW=-1, SPEED=-1 | One guarded frozen flow/speed pair per measuring card |
 | _MESH_DEL_SLOT | INDEX=-1 | Delete mesh number n from the profile list (2-press, LCD slots) |
 | _NOZZLE_WIPE | PASSES=2, TEMP=180 | Heat + zigzag wipe on the front-left pad, ends parked HIGH |
+| _PA_SD_BEGIN | START=-1, STEP=-1, LINES=0, TOOL='', JOB | Validate PA range before entering the shared safe SD lifecycle |
+| _PA_SD_FINISH |  | — |
+| _PA_SD_VALUE | ADVANCE=-1, TIME=-1, N=0 | Apply only the next PA value from the frozen streamed measurement |
 | _PLOT_END |  | Plot file end: heaters off, speed back to 100 |
 | _PLOT_NAME_SET_CHAR | POS, CH | plot text file editor |
 | _PLOT_START | EXTRUDE=0 | Plot file start: home + optional heat, then the pen rules |
+| _RETRACT_SD_BEGIN | START=-1, STEP=-1, BLOCKS=0, TOOL='', JOB | Validate frozen Retract range before any shared heater/motion setup |
+| _RETRACT_SD_FINISH |  | — |
+| _RETRACT_SD_VALUE | LENGTH=-1, N=0 | One guarded frozen retract value per streamed measurement block |
 | _RUN_PID_TUNE | HEATER='extruder', TARGET=210, AUTOSAVE=1, FAN=printer['save_variables'].variables.pid_fan_percent | default(100 |
+| _SMOOTH_SD_BEGIN | START=-1, STEP=-1, LINES=0, TOOL='', JOB | Require new Smooth firmware before any heater or movement command |
+| _SMOOTH_SD_FINISH |  | — |
+| _SMOOTH_SD_VALUE | PA=-1, TIME=-1, N=0 | One guarded Smooth test value per streamed measurement line |
+| _TEMP_SD_BEGIN | START=-1, STEP=0, BLOCKS=0, LPB=0, TOOL='', LAYERS=0, HOT=-1, MINEXTRUDE=-1, JOB | Require new Temp firmware and the frozen hardware temperature floor |
+| _TEMP_SD_FINISH |  | — |
+| _TEMP_SD_VALUE | TEMP=-1, N=0 | One guarded frozen temperature per streamed block, before its heat/cool gate |
 | _V12_MAINT |  | Version sentinel of 12_maintenance.cfg |
 
 ### System — 13_system.cfg (15)

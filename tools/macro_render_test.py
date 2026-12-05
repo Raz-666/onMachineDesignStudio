@@ -1717,10 +1717,13 @@ tests.append(('PAUSE re-anchors Z high-water mark', 'VARIABLE=layer_z_max VALUE=
 
 body = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_RETRACTION')
 save_vars.update(ov_retract_len_on=True, ov_retract_len=2.0)
-out = render(body, {'LENGTH':'1.2', 'EXTRA':'0.05'})
-tests.append(('LIVE retraction: partial set + no override redirect',
+_live87_printer = build_printer()
+_live87_printer['firmware_retraction'] = M(dict(retract_length=.75,retract_speed=35.,unretract_speed=35.,unretract_extra_length=0.))
+out = render(body, {'LENGTH':'1.2', 'EXTRA':'0.05'}, extra={'printer':_live87_printer})
+tests.append(('LIVE retraction: only supplied native fields + complete RAM mirror, no override redirect',
     'SET_RETRACTION_BASE RETRACT_LENGTH=1.2' in out and 'UNRETRACT_EXTRA_LENGTH=0.05' in out
-    and 'RETRACT_SPEED=35.0' in out and 'VARIABLE=file_retract_len' not in out, out[:200]))
+    and 'RETRACT_SPEED=' not in out and 'VARIABLE=ret_spd VALUE=35.0' in out
+    and 'VARIABLE=file_retract_len' not in out, out[:200]))
 save_vars.update(ov_retract_len_on=False)
 
 lcd_txt2 = open('menus/lcd_menues.cfg').read()
@@ -1822,7 +1825,7 @@ for mac,par,needle in [('SET_LIVE_VELOCITY',{'VELOCITY':250},'SET_VELOCITY_LIMIT
 
 # --- retraction live mirror ---
 slr = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_RETRACTION')
-out = render(slr, {'LENGTH':1.2})
+out = render(slr, {'LENGTH':1.2}, extra={'printer':_live87_printer})
 tests.append(('SET_LIVE_RETRACTION mirrors all 4 values', 'VARIABLE=ret_len VALUE=1.2' in out and 'VARIABLE=ret_spd' in out
     and 'VARIABLE=ret_unret' in out and 'VARIABLE=ret_unretx' in out, [l for l in out.split('\n') if 'VARIABLE=ret_' in l][:4]))
 

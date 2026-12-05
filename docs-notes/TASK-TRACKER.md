@@ -1,3 +1,15 @@
+## 26.87: separater Live-Retraction-Setter jetzt nativ geprueft
+
+SET_LIVE_RETRACTION: nur gelieferte Felder nativ, alle vier Werte vor Writes
+validiert, native Annahme vor RAM, Abfrage ohne Reset, fehlendes Modul ohne
+Ersatzwerte. Gleiche sechs SD-/Fehler-/Startfenster-Sperren wie beim .86-
+Extra-Setter. 20 neue native/SD-Testmethoden einschliesslich aller vier
+unveraenderten LCD-Eingaben und historischer Gegenbeispiele. Nur aktueller
+Firmware-/RAM-Zustand, KEINE persistente oder Printstart-Prioritaet; alte
+falsche Erfolgsaussage entfernt. Vertrag: `LIVE-RETRACTION-26.87.md`.
+Andere Override-/Datei-/Profilwege und MASTER/A38/C39/Botanicals/32607/93061
+bleiben offen; keine physische Freigabe.
+
 ## 26.86: alter Extra-Unretract-Setter wirkt jetzt im nativen Handler
 
 SET_UNRETRACT_EXTRA nutzte den falschen nativen Parameternamen und meldete

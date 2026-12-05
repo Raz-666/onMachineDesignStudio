@@ -161,6 +161,14 @@ def main(toc_seiten=None):
                   'Nichtendlicher Status wird abgelehnt. Z/Fan und Temp-Abkuehlgates bleiben bedienbar. '
                   'Normale Legacy-Drucke ohne aktiven SD-Kalibrierzustand unveraendert. '
                   'Einrichtung: docs-notes/CALIBRATION-HEAT-26.78.md. Keine physische Hardwareabnahme.')
+    kb.story += H1('26.87: separater Live-Retraction-Setter')
+    kb.story += P('SET_LIVE_RETRACTION aendert nur gelieferte native Felder. Alle Werte vor Writes pruefen: '
+                  'endlich, Laenge/Extra mindestens 0, beide Geschwindigkeiten mindestens 1, Summe endlich. '
+                  'Native API-Grenzen sind keine sicheren Maschinenempfehlungen. Erst native Annahme, dann RAM. '
+                  'Ohne Parameter nur echte Statusabfrage ohne Retract-Reset; ohne Modul keine Ersatzwerte. '
+                  'Aktive SD-Kalibrierung, beide Fehlersperren und das native Startfenster sperren alle vier LCD-Eingaben. '
+                  'Nur aktuell/RAM: kein Speichern oder garantierter Vorrang gegen Datei, Profil oder PRINT_START. '
+                  'Ausnahme nach nativer Wirkung ist kein Rollback. 20 native/SD-Offlineproben, keine physische Freigabe.')
     kb.story += H1('26.86: Extra-Unretract wirklich an Klipper uebergeben')
     kb.story += P('Der alte SET_UNRETRACT_EXTRA nutzt jetzt den richtigen nativen Parameter. '
                   'Abfrage zeigt den aktuellen Firmwarewert statt einer alten Praeferenz. '
