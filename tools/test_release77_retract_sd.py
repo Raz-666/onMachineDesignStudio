@@ -189,7 +189,15 @@ class ActualStream(unittest.TestCase):
         self.assertAlmostEqual(.077,r.p['extruder']['pressure_advance']);self.assertAlmostEqual(.06,r.p['extruder']['smooth_time'])
         self.assertEqual(5,r.p['toolhead']['square_corner_velocity']);self.assertEqual(.37,r.p['toolhead']['minimum_cruise_ratio'])
         sv=r.p['save_variables']['variables'];sv.update(rt_start=5,rt_step=2,rt_nb=15)
+        # .92: this explicit result edit must not arm/store without native
+        # firmware_retraction. Only this positive path installs the actual
+        # pinned module; other minimal/no-module fixtures stay unchanged.
+        r.cmd('RETRACT_SD_RESULT BLOCK=2');self.assertNotIn('ov_retract_len',sv)
+        self.assertTrue(any(n=='RESPOND' and 'firmware_retraction fehlt' in p.get('MSG','') for n,p in r.events))
+        from test_release88_unretract_extra import install
+        fr=install(r)
         r.cmd('RETRACT_SD_RESULT BLOCK=2');self.assertEqual(1,sv['ov_retract_len']);self.assertTrue(sv['ov_retract_len_on'])
+        self.assertEqual((1.,35.,40.,.08),(fr.retract_length,fr.retract_speed,fr.unretract_speed,fr.unretract_extra_length))
 
     def test_pause_live_z_fan_frozen_motion_resume_cancel_no_tail_or_result(self):
         r=self.r;r.body();r.interrupt(lambda n,d:n=='G1'and float(d.get('E',0))>0 and r.f['test_line']==1,'PAUSE')

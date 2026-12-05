@@ -52,3 +52,16 @@ Zwei echte Repo-Tests verweigern einen veralteten committed Webstempel trotz
 korrektem Worktree sowie fehlenden Marker vor jeder Zieldateierzeugung.
 Alle lokalen Workflowbloecke und exakte Quell-CI starten auf dem korrigierten
 Commit neu; nur diese Quelle kommt in das ausgelieferte ZIP.
+
+
+Die erste vollstaendige .92-CI auf e4708d3 deckte ausserdem eine alte
+RETRACT_SD_RESULT-Positivprobe ohne firmware_retraction auf. Unter dem neuen
+Vertrag darf diese Probe nichts mehr speichern. Sie prueft nun explizit die
+schreibfreie Ablehnung und installiert nur fuer den danach geprueften
+Erfolgsfall die echten gepinnten FirmwareRetraction-Handler; keine globalen
+Fake-Defaults und keine abgeschwaechte Assertion. Native Laenge, beide
+Geschwindigkeiten und Extra werden am Ergebnis mitgeprueft. Der vollstaendige
+fehlgeschlagene Workflow-02-Text bleibt als workflow-02.txt.xz erhalten,
+GitHub-Fehllauf 47506597601 als komprimierte API-Antwort. Endgueltige acht
+Workflow-Deltas und Quell-CI beziehen sich ausschliesslich auf die korrigierte
+Quelle. Andere benoetigte Makros/Produzenten bleiben unveraendert.
