@@ -1,7 +1,7 @@
 # C39-13/A38-13 – Ergebnisse: erste konkrete Einstiegsmatrix nach .96
 
-Status: **Quellinventar umgesetzt, produktiver Gueltigkeitsvertrag offen.**
-Keine neue Kalibrier-/Heiz-/Bewegungsaenderung. Aktueller Gesamtstatus:
+Status: **Quellinventar umgesetzt; .97 schliesst nur den begrenzten Smooth-Kontextvertrag.**
+Andere fuenf Werkzeuge und Gesamt-M01 bleiben offen. Aktueller Gesamtstatus:
 [AKTUELLE-AUFGABEN.md](AKTUELLE-AUFGABEN.md).
 
 `python3 tools/audit_calibration_results.py` liest die echten Makrokoerper,
@@ -14,7 +14,7 @@ ab, statt ein vollstaendiges Inventar zu erfinden.
 | Werkzeug | Erzeugen / Begin | Ergebnis-Einstieg | Gespeicherte Grundlage / Wirkung |
 |---|---|---|---|
 | Flow | FLOW_PRINT_CREATE / _FLOW_SD_BEGIN | FLOW_CAL_APPLY | flow_cal_result aus manueller Wandmessung; kein SD-Sweep-Snapshot. Ruft SET_OVERRIDE_VALUE fuer Flow. |
-| Smooth | SMOOTH_PRINT_CREATE / _SMOOTH_SD_BEGIN | SMOOTH_SD_RESULT | smooth_sd_result: start, step, lines, job; delegiert an PA_SMOOTH_RESULT. |
+| Smooth | SMOOTH_PRINT_CREATE / _SMOOTH_SD_BEGIN | SMOOTH_SD_RESULT | smooth_sd_result: start, step, lines, job, schema/context/test und RAM-Zeuge; delegiert an PA_SMOOTH_RESULT. |
 | PA | PA_PRINT_CREATE / _PA_SD_BEGIN | PA_SD_RESULT | pa_sd_result: start, step, lines, job; delegiert an PA_RESULT. |
 | Retract | RETRACT_PRINT_CREATE / _RETRACT_SD_BEGIN | RETRACT_SD_RESULT | retract_sd_result: start, step, blocks, job; setzt gespeicherten Retract-Wunsch ueber SET_OVERRIDE_VALUE. .96-LIVE-Prioritaet bleibt hoeher. |
 | Temp | TEMP_PRINT_CREATE / _TEMP_SD_BEGIN | TEMP_SD_RESULT | temp_sd_result: start, step, blocks, lpb, job; setzt Hotend-first/after getrennt, keine behauptete Speichertransaktion. |
@@ -29,14 +29,14 @@ Vorhandene SD-/Cleanup-/Settertests bleiben massgeblich. Flow-Wandmessung ist
 ein anderer Resultattyp und darf nicht als sechster gleicher Sweep behandelt
 werden. PID/Probe/Resonanz sind wiederum eigene Mess-, keine SD-Druckjobs.
 
-Die sichtbaren Sweep-Resultat-Dictionaries speichern zwar Job und Sweepwerte,
+Vor .97 speicherten die sichtbaren Sweep-Resultat-Dictionaries Job und Sweepwerte,
 aber nicht den vollstaendigen Material-/Duesen-/Hardware-/Temperatur-/Luefter-
-kontext des damaligen Laufs. Das Inventar behauptet deshalb fuer KEIN Werkzeug
-aktuelle Kontextgueltigkeit. Ob Helfer/Legacy-Einstiege weitere Sicherungen
+kontext des damaligen Laufs. Das Inventar allein behauptet keine Kontextgueltigkeit. .97 belegt Smooth
+mit echten Dispatchtests; Grenzen und aktueller Vertrag: [SMOOTH-CONTEXT-26.97.md](SMOOTH-CONTEXT-26.97.md). Ob Helfer/Legacy-Einstiege weitere Sicherungen
 haben, muss mit realer Dispatch-Gegenprobe geprueft werden. Fehlende direkte
 Pruefung im Resultatmakro allein ist kein Beweis eines erreichbaren Bypasses.
 
-## Naechster Softwareabschluss M01 (noch NICHT umgesetzt)
+## Breiter Softwareabschluss M01 (nur Smooth-Teil in .97 umgesetzt)
 
 1. Typen trennen: manuelle Flowmessung, SD-Sweep, Hardwaremessung und
    informatives Ironing. Nicht pauschal alle Werte bei Menueedits loeschen.
@@ -52,5 +52,5 @@ Pruefung im Resultatmakro allein ist kein Beweis eines erreichbaren Bypasses.
 5. Gepinnte Dispatchtests, Fehler vor/nach Wirkung, LCD/Web/Handbuch/PDF und
    beide Umgebungen; erst dann begrenzten M01-Teilstatus aendern.
 
-Inventarisierung ist umgesetzt, M01/gesamte Profilhierarchie nicht. Spaeteres
+Inventarisierung und begrenzter Smooth-Vertrag sind umgesetzt, Gesamt-M01/Profilhierarchie nicht. Spaeteres
 Produktpaket braucht eigene Nummer, Vollregression und Voll-ZIP/SHA; .96 bleibt.

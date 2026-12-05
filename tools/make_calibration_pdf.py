@@ -594,6 +594,12 @@ def main(toc_seiten=None):
 
     ]
 
+    kb.story += P('Stand .97: Smooth SD-Ergebnisse sind nur mit passendem deklariertem Material-, '
+                  'Extruder- und Praeferenzkontext sowie RAM-Abschlusszeuge uebernehmbar. '
+                  'Nur ganze Liniennummern; nach Neustart, altem Datensatz oder wirksamer '
+                  'Fanaenderung neu messen. Normales Abkuehlen und Sweepeditor-Edits rechnen '
+                  'den alten Test nicht um. Keine physische Umbauerkennung; die anderen fuenf '
+                  'Werkzeuge sind damit nicht allgemein kontextgesichert.')
     for (nr, titel, pfad, was, ablauf, warum, dauer, extra) in schritte:
         kb.story += H2('%s&nbsp;&nbsp;%s' % (nr, titel))
         kb.story += TBL(['Feld', 'Wert'],
