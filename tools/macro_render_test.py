@@ -17316,7 +17316,10 @@ tests.append(('R135 temp tower: the dead duplicate __go is now __gen - '
 # --- R146 (.107): extruder drive profile + wide retraction ranges + activator markers + generator folders ---
 _drv146 = get_body('macros/10_live_tuning.cfg', 'SET_EXTRUDER_DRIVE')
 _p146fr = build_printer()
-_p146fr['firmware_retraction'] = M({'retract_length': 0.75, 'retract_speed': 35.0})
+# .90: positive fixture supplies the required actual native extra, never a
+# global optional-module default that would hide missing-module refusals.
+_p146fr['firmware_retraction'] = M({'retract_length': 0.75, 'retract_speed': 35.0,
+                                  'unretract_extra_length': 0.08})
 _r146a = render(_drv146, {'TYPE': 'BOWDEN'}, extra={'printer': _p146fr})
 _r146b = render(_drv146, {'TYPE': 'DIRECT'}, extra={'printer': _p146fr})
 _r146c = render(_drv146, {})
@@ -17333,7 +17336,9 @@ tests.append(('R146 SET_EXTRUDER_DRIVE BOWDEN: starting point 4.5mm @ 30mm/s, '
               and '_UI_SOUND NAME=r2_confirm' in _r146a
               and '_SOUND_LIB' not in _r146a
               and _r146a.count('SAVE_VARIABLE') == 7
-              and _r146a.count('_PACE') == 6, _r146a[:200]))
+              and _r146a.count('_PACE') == 6
+              and _r146a.index('SET_RETRACTION_BASE') < _r146a.index('SET_GCODE_VARIABLE') < _r146a.index('SAVE_VARIABLE')
+              and 'VARIABLE=ret_unretx VALUE=0.08' in _r146a, _r146a[:200]))
 tests.append(('R146 SET_EXTRUDER_DRIVE DIRECT: 0.6mm @ 40mm/s + z-hop OFF '
               '(a direct drive needs no hop), same pacing discipline',
               'SAVE_VARIABLE VARIABLE=ov_retract_len VALUE=0.6' in _r146b
@@ -17344,13 +17349,12 @@ tests.append(('R146 SET_EXTRUDER_DRIVE DIRECT: 0.6mm @ 40mm/s + z-hop OFF '
               and 'SET_RETRACTION_BASE RETRACT_LENGTH=0.6 RETRACT_SPEED=40 UNRETRACT_SPEED=40' in _r146b, _r146b[:200]))
 tests.append(('R146 SET_EXTRUDER_DRIVE guard: no/unknown TYPE -> usage '
               'message only, nothing written',
-              'SET_EXTRUDER_DRIVE TYPE=DIRECT or TYPE=BOWDEN' in _r146c
-              and 'SAVE_VARIABLE' not in _r146c, _r146c[:160]))
-tests.append(('R146 SET_EXTRUDER_DRIVE without [firmware_retraction]: the '
-              'values still save + the live apply is SKIPPED cleanly (no '
-              'unknown-command crash on a bare printer)',
-              'SAVE_VARIABLE VARIABLE=ov_retract_len VALUE=4.5' in _r146n
-              and 'SET_RETRACTION_BASE' not in _r146n, _r146n[:160]))
+              'ungueltig' in _r146c
+              and all(cmd not in _r146c for cmd in ('SAVE_VARIABLE','SET_RETRACTION_BASE','SET_GCODE_VARIABLE')), _r146c[:160]))
+tests.append(('R146/.90 SET_EXTRUDER_DRIVE without [firmware_retraction]: '
+              'explicit refusal, no saves/native/RAM or false success',
+              'firmware_retraction fehlt' in _r146n
+              and all(cmd not in _r146n for cmd in ('SAVE_VARIABLE','SET_RETRACTION_BASE','SET_GCODE_VARIABLE','_UI_SOUND')), _r146n[:160]))
 
 _lcd146 = open('menus/lcd_menues.cfg').read()
 tests.append(('R146 Velocity: Drive row at the top of Retraction (shows the '

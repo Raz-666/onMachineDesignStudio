@@ -46,3 +46,12 @@ historische .69-.89 ZIPs unveraendert. Abschlusszahlen stehen in summary.json.
 Native Referenzen wie bisher nur analyse/ in Repo/CI, nicht Installationspaket.
 MASTER/A38/C39/Botanicals/32607/93061 insgesamt offen, nur bestehende
 53451-Sondernahtzugabe/.3-mm-Duese, keine Hardware-/Druck-/Montagefreigabe.
+
+Vor Vollfreigabe wurden die alten R146-Renderproben an den ausdruecklich
+geaenderten Modulvertrag angepasst: nur lokales positives Fixture erhaelt
+aktuelles Extra; fehlendes Modul verlangt jetzt explizite Ablehnung statt
+Preference-only-Erfolg. Native-vor-RAM-vor-Save wird zusaetzlich geprueft.
+Erster lokaler Workflow nach Block 1/teilweise Block 2 kontrolliert angehalten,
+Ausgaben first-source-* voll erhalten; nachfolgender exakter Quellstand startet
+alle acht Bloecke neu. Vorlaeufige ZIPs von 2f0ba09 bleiben ausschliesslich
+unter releases/drive90/unreleased-source-2f0ba09, nicht ausgeliefert.
