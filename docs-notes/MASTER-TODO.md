@@ -1,3 +1,6 @@
+> Aktueller konsolidierter Status nach .96: [AKTUELLE-AUFGABEN.md](AKTUELLE-AUFGABEN.md).
+> Aeltere Staende unten sind Historie, keine erneute Offen-/Fertigmeldung.
+
 ## 26.91: Retractwerte erst nach Startentscheidung nativ anwenden
 
 Kein gespeicherter Retract-Apply beim Dialogoeffnen/Abbruch. Gemeinsamer

@@ -41,6 +41,7 @@ jobs:
 
       - name: Host voice and imported generator contracts
         run: |
+          python3 tools/test_task_consolidation.py
           python3 tools/test_audio_voice.py
           python3 tools/test_release34_integrations.py
           python3 tools/test_release35_geometry.py

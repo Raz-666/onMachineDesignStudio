@@ -1,3 +1,6 @@
+> Aktueller konsolidierter Status nach .96: [AKTUELLE-AUFGABEN.md](AKTUELLE-AUFGABEN.md).
+> Aeltere Staende unten sind Historie, keine erneute Offen-/Fertigmeldung.
+
 ## .96: Retract-LIVE-Prioritaetsblock softwareseitig geschlossen
 
 Vier native Schluessel, RAM-Pins nur fuer explizite LIVE-Eingaben; schlagen
