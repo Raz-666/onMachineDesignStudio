@@ -9,7 +9,7 @@ unveraendert; neue ehrliche Erfolgsmeldung ohne 1:1-Versprechen. Urspruenglich
 im Test falsch geschaetzte 68 Saves wurden anhand des Originalplans auf 66
 berichtigt; acht Speicherfehlerpunkte enthalten ausdruecklich den letzten Save.
 
-265 Methoden je Testumgebung geplant, davon 14 neue. Vollstaendige Logs in
+265 Methoden je Testumgebung bestanden, davon 14 neue. Vollstaendige Logs in
 36-Member-TAR/XZ samt Member-/Container-SHA, alle Bytes zurueckverglichen.
 Die neue Suite wird nach Quellfreeze nochmals in beiden Umgebungen geprueft.
 Acht vollstaendige lokale Workflowlogs verlustfrei gegen unveraenderte .87-
@@ -32,4 +32,9 @@ auf bestaetigtes 82652a1 wiederhergestellt. workspace-recovery-proof.json
 prueft Wiederherstellbarkeit erneut durch echte Basis+Patch-Rekonstruktion.
 
 Keine globale Alles-fertig-/AS_SLICED-/LIVE-Lock- oder Hardwarefreigabe.
-Abschlusswerte folgen erst nach wirklich beendeten Pruefungen.
+Abschluss: alle acht lokalen Workflowbloecke exit 0; exakt dieser Quellcommit
+hat completed/success auf GitHub, PR-Mergetree gleich. 265 Methoden je Umgebung,
+14 neue nochmals auf eingefrorener Quelle, 2081/2081 Makrochecks, 23/23 Goldens,
+28 PDFs samt Stempel/Hash. Zwei volle Quell-ZIPs bytegleich; Details in summary,
+archive-validation und SHA256SUMS. Paket-/Belegcommit folgt nach Quell-CI und
+ist nicht selbst der hier qualifizierte Quellcommit.
