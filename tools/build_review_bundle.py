@@ -68,6 +68,16 @@ def entry(name, data, executable=False):
     return info, data
 
 
+def manifest_bytes(manifest):
+    """Canonical compact JSON; same /1 schema and complete file/hash map.
+
+    Budget estimation and publication MUST use this identical encoding.
+    Whitespace is not evidence; every payload byte and metadata field stays.
+    The validator deliberately continues to accept earlier indented JSON.
+    """
+    return (json.dumps(manifest, sort_keys=True, separators=(',', ':')) + '\n').encode('utf-8')
+
+
 def _budget_for_sizes(sizes, revision):
     if len(sizes) > MAX_FILES - 2: raise ValueError('too many source files')
     source_bytes = sum(sizes.values())
@@ -77,7 +87,7 @@ def _budget_for_sizes(sizes, revision):
                 'status': 'review only; incomplete; do not install',
                 'files': {name: {'sha256': '0' * 64, 'bytes': size}
                           for name, size in sorted(sizes.items())}}
-    metadata = len((json.dumps(manifest, sort_keys=True, indent=2) + '\n').encode())
+    metadata = len(manifest_bytes(manifest))
     total = sum(sizes.values()) + metadata
     if total > MAX_BYTES: raise ValueError('source exceeds review archive size limit (including manifest)')
     return dict(source_bytes=source_bytes, manifest_bytes=metadata,
@@ -137,7 +147,7 @@ def build(root, output):
                 'status': 'review only; incomplete; do not install',
                 'files': {name: {'sha256': sha(data), 'bytes': len(data)}
                           for name, (data, _) in sorted(content.items())}}
-    manifest_data = (json.dumps(manifest, sort_keys=True, indent=2) + '\n').encode()
+    manifest_data = manifest_bytes(manifest)
     tmp = None
     try:
         fd, tmp = tempfile.mkstemp(prefix='.review-build-', suffix='.tmp', dir=output.parent)

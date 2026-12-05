@@ -84,6 +84,55 @@ class Capacity(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,'not a regular file'):bundle.check_source_budget(root)
 
 
+class CompactManifest(unittest.TestCase):
+    def test_canonical_encoding_preserves_schema_unicode_and_every_hash(self):
+        doc={'format':'r2-review-source/1','files':{'source/ß.cfg':{'bytes':3,'sha256':'f'*64}},'status':'review only; incomplete; do not install','base_commit':'1'*40}
+        encoded=bundle.manifest_bytes(doc)
+        self.assertEqual(doc,json.loads(encoded))
+        self.assertEqual(encoded,bundle.manifest_bytes(dict(reversed(list(doc.items())))))
+        self.assertEqual(b'\n',encoded[-1:]);self.assertNotIn(b'\n  ',encoded)
+        self.assertLess(len(encoded),len((json.dumps(doc,sort_keys=True,indent=2)+'\n').encode()))
+
+    def test_old_indented_manifest_remains_readable_without_changing_payload(self):
+        with tempfile.TemporaryDirectory()as tmp:
+            root=Path(tmp);fixture=Capacity().fixture(root,['tools/new.py'])
+            with patch.object(bundle,'git_output',side_effect=fixture):bundle.build(root,root/'new.zip')
+            with zipfile.ZipFile(root/'new.zip')as src,zipfile.ZipFile(root/'old.zip','w')as dst:
+                for info in src.infolist():
+                    raw=src.read(info)
+                    if info.filename==bundle.MANIFEST:raw=(json.dumps(json.loads(raw),sort_keys=True,indent=2)+'\n').encode()
+                    dst.writestr(info,raw)
+            self.assertEqual(bundle.validate(root/'new.zip'),bundle.validate(root/'old.zip'))
+
+    def test_only_whitespace_saves_capacity_no_file_or_safety_field_is_dropped(self):
+        with tempfile.TemporaryDirectory()as tmp:
+            root=Path(tmp);fixture=Capacity().fixture(root,['tools/new.py','docs-notes/proof.json','testfixtures/quelle.txt'])
+            with patch.object(bundle,'git_output',side_effect=fixture):
+                receipt=bundle.check_source_budget(root);doc=bundle.build(root,root/'review.zip')
+            expected={'source/tools/new.py','source/docs-notes/proof.json','source/testfixtures/quelle.txt',bundle.NOTICE_NAME}
+            self.assertEqual(expected,set(doc['files']))
+            old=(json.dumps(doc,sort_keys=True,indent=2)+'\n').encode()
+            with zipfile.ZipFile(root/'review.zip')as z:
+                raw=z.read(bundle.MANIFEST)
+                self.assertEqual(doc,json.loads(old));self.assertEqual(doc,json.loads(raw))
+                self.assertEqual(receipt['manifest_bytes'],len(raw))
+                self.assertEqual(receipt['total_bytes'],sum(i.file_size for i in z.infolist()))
+                for name,metadata in doc['files'].items():
+                    self.assertEqual(hashlib.sha256(z.read(name)).hexdigest(),metadata['sha256'])
+                    self.assertEqual(len(z.read(name)),metadata['bytes'])
+            self.assertEqual(bundle.MAX_BYTES,128*1024*1024);self.assertEqual(bundle.MAX_FILES,10000)
+
+    def test_compact_manifest_still_rejects_one_byte_over_its_exact_cap(self):
+        with tempfile.TemporaryDirectory()as tmp:
+            root=Path(tmp);fixture=Capacity().fixture(root,['tools/new.py'])
+            with patch.object(bundle,'git_output',side_effect=fixture):
+                total=bundle.check_source_budget(root)['total_bytes']
+                with patch.object(bundle,'MAX_BYTES',total-1):
+                    with self.assertRaisesRegex(ValueError,'including manifest'):bundle.build(root,root/'over.zip')
+                with patch.object(bundle,'MAX_BYTES',total):bundle.build(root,root/'exact.zip');bundle.validate(root/'exact.zip')
+            self.assertFalse((root/'over.zip').exists())
+
+
 class LosslessEvidence(unittest.TestCase):
     def test_all_compressed_evidence_has_exact_original_bytes(self):
         root=bundle.ROOT

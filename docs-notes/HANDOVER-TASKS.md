@@ -1,3 +1,14 @@
+## 26.89: gespeicherte Retract-Anwendung und verlustfreie Reviewreserve
+
+_APPLY_OV_RETRACT: nur aktivierte gespeicherte Schluessel nativ, all-off echter
+No-op, Gesamtvalidierung vor Writes, native Annahme vor vier RAM-Spiegeln,
+SD-/Fehler-/Startfenster gesperrt. 18 neue native/SD-Methoden. Vorherige Saves
+und native Wirkung sind kein Rollback; Caller-/AS_SLICED-/LIVE-Prioritaet offen.
+Reviewmanifest nur whitespace-kompakt, selbes Schema/alle Dateien/Hashes,
+128 MiB und 10000 Dateien unveraendert, alte Manifeste lesbar. Vier neue
+Kapazitaetsproben, kein Beleg/Archiv geloescht. Vertrag APPLY-RETRACTION-26.89.md.
+MASTER/A38/C39/Botanicals bleiben insgesamt offen, keine physische Freigabe.
+
 ## 26.88: SET_RETRACTION-Dateiinterceptor nativ repariert
 
 Extra wirklich weitergeben, ausgelassene native Werte erhalten, gespeicherte

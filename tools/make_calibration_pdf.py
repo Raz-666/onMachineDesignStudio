@@ -161,6 +161,12 @@ def main(toc_seiten=None):
                   'Nichtendlicher Status wird abgelehnt. Z/Fan und Temp-Abkuehlgates bleiben bedienbar. '
                   'Normale Legacy-Drucke ohne aktiven SD-Kalibrierzustand unveraendert. '
                   'Einrichtung: docs-notes/CALIBRATION-HEAT-26.78.md. Keine physische Hardwareabnahme.')
+    kb.story += H1('26.89: gespeicherte Retractwerte anwenden')
+    kb.story += P('_APPLY_OV_RETRACT wendet nur aktivierte gespeicherte Schluessel an. Alle aus: '
+                  'wirklicher No-op ohne Retract-Reset. Effektive Werte vor Writes pruefen, erst native Annahme, dann vier RAM-Spiegel. '
+                  'Extra bleibt aktuell nativ, kein Speichern oder erfundene Ersatzwerte. Gleiche sechs SD-/Fehler-/Startfenstersperren. '
+                  '18 neue native/SD-Offlineproben, keine physische Freigabe. Caller-/AS_SLICED-/LIVE-Prioritaet bleibt separat offen; '
+                  'ein vorheriger Save oder eine native Wirkung wird nicht zurueckgerollt.')
     kb.story += H1('26.88: Dateiinterceptor SET_RETRACTION')
     kb.story += P('Alle vier nativen Schluessel inklusive Extra erreichen Klipper. Nur gelieferte oder '
                   'pro Schluessel aktivierte gespeicherte Overrides gehen nativ; sonst aktuelle Werte erhalten. '

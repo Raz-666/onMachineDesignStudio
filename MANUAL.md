@@ -88,7 +88,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.88`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.89`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -2710,6 +2710,17 @@ module/status and SD/abort/cleanup/pre-BEGIN guards refuse without writes.
 An exception after native effect is not rollback. This does not implement
 persistent LIVE priority or accept the separate print-start/profile paths.
 Contract: docs-notes/RETRACTION-INTERCEPTOR-26.88.md.
+
+Internal _APPLY_OV_RETRACT now applies only enabled saved length/retract-speed/
+unretract-speed keys, preserving other actual native values including extra.
+All disabled: true no-op (no retract-state reset), even without optional status.
+All effective values/minima/finite sum are checked before native acceptance,
+then four ret_* mirrors, with no SAVE_VARIABLE or file/live-flag writes. Missing
+needed status/module is never replaced by defaults. The same SD/abort/cleanup/
+pre-BEGIN guards apply. This explicit internal helper keeps its existing caller
+policy: it is NOT a fix for AS_SLICED/start-decision ordering or LIVE priority.
+An upstream preference save or native effect cannot be rolled back by this
+macro. See docs-notes/APPLY-RETRACTION-26.89.md for the exact limits and evidence.
 
 **Where does a value come from?** `PARAM_SOURCES` (LCD: Live Tuning >
 Sources) prints the full provenance for every parameter: **file | your
