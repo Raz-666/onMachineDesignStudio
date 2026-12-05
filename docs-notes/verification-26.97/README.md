@@ -15,3 +15,7 @@ Historische ZIPs und bestehende Pruefsummen werden nicht ueberschrieben.
 Neue Fixture: drei unveraenderte .96-Makrokoerper, SHA-Fixierung im Test und
 fixture.json. Historische Gegenprobe akzeptiert falsches aktuelles Material;
 der heutige Vertrag lehnt es ohne Save/native/move/Erfolgswirkung ab.
+
+Abschluss: 340 Methoden je Umgebung, 44 vollstaendige Logs; alle acht lokalen
+Bloecke exit 0, exakte Quell-CI completed/success, 2085 Makros, 23 Goldens,
+28 PDFs. Zahlen/Hashes: summary.json und SHA256SUMS. Kein Gesamtabschluss.
