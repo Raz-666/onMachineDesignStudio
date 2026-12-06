@@ -1908,12 +1908,13 @@ out = render(wt41, {})
 tests.append(('Legacy detection resets layer_marks', 'VARIABLE=layer_marks VALUE=False' in out,
     [l for l in out.split('\n') if 'layer_marks' in l][:2]))
 
-# --- FLOW_CAL calculator ---
-fc = get_body('macros/12_maintenance.cfg', 'FLOW_CAL')
-out = render(fc, {'MEASURE':0.46,'TARGET':0.4})
-tests.append(('FLOW_CAL 0.46mm wall -> 87.0%', '87.0' in out and '-> 87.0%' in out, out[:200]))
-out = render(fc, {'MEASURE':0.5,'TARGET':0.4})
-tests.append(('FLOW_CAL implausible guard', 'implausible' not in out and '87' not in out, out[:150]))
+# --- FLOW_CAL calculator: .100 delegates to the guarded context helper ---
+from test_override_flow_regressions import render_flow as _render_flow100
+fc = env.from_string(get_body('macros/12_maintenance.cfg', '_FLOW_CAL_CONTEXT'))
+out = _render_flow100(fc, {}, {'MEASURE':0.46,'TARGET':0.4})
+tests.append(('FLOW_CAL 0.46mm wall -> 87.0%', 'SAVE_VARIABLE VARIABLE=flow_cal_result VALUE=87.0' in out and '-> 87.0%' in out, out[:200]))
+out = _render_flow100(fc, {}, {'MEASURE':0.5,'TARGET':0.4})
+tests.append(('FLOW_CAL plausible 0.5mm -> 80.0%', 'SAVE_VARIABLE VARIABLE=flow_cal_result VALUE=80.0' in out, out[:150]))
 
 # --- TEMP_TOWER_START + hook ---
 tts = get_body('macros/12_maintenance.cfg', 'TEMP_TOWER_START')

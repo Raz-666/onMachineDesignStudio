@@ -534,8 +534,8 @@ def main(toc_seiten=None):
          '<b>Raupe</b>, nicht den Motor.',
          ['`FLOW_TEST FLOW=100` erzeugt einen 4-Wand-Würfel mit 100 % — '
           'drucken, Wandstärke an möglichst vielen Stellen messen.',
-          '`FLOW_CAL MEASURE=<gemessen> TARGET=<Düsenbreite>` rechnet den '
-          'neuen Flow aus, `FLOW_CAL_APPLY ON` übernimmt ihn als Overwrite.',
+          '`FLOW_CAL MEASURE=<gemessen> TARGET=<Düsenbreite> BASE=<gedruckter Flow%>` rechnet den '
+          'neuen Flow manuell aus; `FLOW_CAL_APPLY` übernimmt nur bei gleichem deklariertem Kontext und RAM-Rechenzeugen. Kein Druckherkunftsnachweis (26.100).',
           'Beurteilung: der Mittelwert zählt, nicht die dickste Stelle; die '
           'Streuung ist dein Rauschmaß.'],
          'Flow und E-Schritte nicht doppelt korrigieren: die E-Schritte '
