@@ -28,3 +28,7 @@ macro-initial.txt.delta.xz, Schema wie Workflow06-Deskriptor gegen .87.
 Rekonstruktion des kompletten ersten Preflight-Logs:
 `python3 docs-notes/verification-26.101/restore-log.py macro-initial.txt NEW_OUTPUT`
 (neuer Zielpfad, bestehende Datei wird nicht ueberschrieben).
+
+Abschluss: 521 Methoden je Umgebung, 60 vollstaendige Logs; alle acht lokalen
+Bloecke exit 0, exakte Quell-CI completed/success, 2085 Makros, 23 Goldens,
+28 PDFs. Zahlen/Hashes: summary.json und SHA256SUMS. Kein Gesamtabschluss.
