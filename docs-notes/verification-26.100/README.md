@@ -15,3 +15,7 @@ mit jedem Byte verglichen. .99-Fixture reproduziert Materialwechsel und
 ungueltige Uebernahme waehrend SD-Aktivitaet. Zwei alte .80/.81-Gziplogs
 verlustfrei durch Deskriptoren ersetzt; Originalcontainer und historische
 SHA256SUMS unveraendert rekonstruierbar. Keine Archivloeschung/Budgetanhebung.
+
+Abschluss: 470 Methoden je Umgebung, 56 vollstaendige Logs; alle acht lokalen
+Bloecke exit 0, exakte Quell-CI completed/success, 2085 Makros, 23 Goldens,
+28 PDFs. Zahlen/Hashes: summary.json und SHA256SUMS. Kein Gesamtabschluss.
