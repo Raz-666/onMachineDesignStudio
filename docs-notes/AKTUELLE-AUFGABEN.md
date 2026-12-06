@@ -1,6 +1,6 @@
-# Aktuelle Aufgaben – konsolidierte Sicht mit .97-Teilabschluss
+# Aktuelle Aufgaben – konsolidierte Sicht mit .98-Teilabschluss
 
-Basis: Liefercommit `872601e`, Produktquelle `6213976`. Diese Sicht ordnet
+Basis: .97-Liefercommit `04663b6`, Produktquelle `27382a3`. Diese Sicht ordnet
 bestehende Auftraege ein, ersetzt/loescht keine Originalforderung. Historische
 Berichte/Checkboxen gelten fuer ihren damaligen Stand, nicht als heutige
 Vollabnahme. Keine neue Maschinen-/Config-/Klangfreigabe.
@@ -13,8 +13,8 @@ Nicht einzeln neu belegte Anforderungen bleiben offen.
 ## 1. Naechste Arbeit
 
 1. **C39-13/A38-13:** [Kalibrierungs-Ergebnismatrix](KALIBRIERUNG-ERGEBNISMATRIX.md):
-   Inventar umgesetzt; Smooth-Kontext in .97 begrenzt umgesetzt; die anderen
-   fuenf Werkzeuge und die volle M01-Matrix bleiben offen.
+   Inventar umgesetzt; Smooth-Kontext in .97 und PA-Kontext in .98 begrenzt umgesetzt; die anderen
+   vier Werkzeuge und die volle M01-Matrix bleiben offen.
 2. **REGISTER #20/A38-04..06:** verbleibende Naming-/Originalschutz-/PIC-/Queuepfade.
 3. **B39-ALL/U46-01:** alle Originalsets weiter; Orchid ohne Toleranzerweiterung.
 4. **A38-01/07..12/17..20:** Quellen-, Objekt-, Parser-, Geometrie-/Dokuvertraege
@@ -28,6 +28,7 @@ Nicht einzeln neu belegte Anforderungen bleiben offen.
 | .93 | Retract-Schalter: SD-/Fehler-/pre-BEGIN-Sperren, reine Praeferenz; RETRACT-TOGGLE-26.93.md. |
 | .94 | CLEAR_OVERRIDES: SD-/Fehlersperren, kein nativer Reset; CLEAR-OVERRIDES-26.94.md. |
 | .95 | Materialauswahl/-Save: SD-/Fehlersperren, NICHT globale Profilvalidierung; MATERIAL-PROFILES-26.95.md. |
+| .98 | PA-Ergebnis: deklarierter Kontext, RAM-Zeuge, Fan-/Smoothing-Latches; PA-CONTEXT-26.98.md. Kein Gesamt-M01-Abschluss. |
 | .97 | Smooth-Ergebnis: deklarierter Kontext, RAM-Zeuge, strikte Linienauswahl; SMOOTH-CONTEXT-26.97.md. Kein Gesamt-M01-Abschluss. |
 | .96 | Vier native Retract-LIVE-Pins schlagen Datei/Saved/Drive/Start auch AS_SLICED; explizite Feld/ALL-Freigabe; LIVE-PRIORITY-26.96.md. |
 
@@ -55,7 +56,7 @@ Vollstaendige Herkunft/Abnahmekriterien:
 | A38-10 | T/O/R | Rollen/Pattern/Support/Events/UNKNOWN mit realen versionierten Slicer-/Negativfaellen. |
 | A38-11 | O/R | Ground-Truth, kalibrierte Konfidenz/Metriken/Ablation/Fehlerbudget statt 100%-Claim. |
 | A38-12 | T/O/F | Pass-0..11-Erhalt/Schema/Truncation, Host/Pi-Ressourcen; Sidecar ist keine Live-Abnahme. |
-| A38-13 | T/O/F | Ganze Kalibrierungs-/Ergebnis-/Persistenzmatrix; .96 Retract-Prioritaet, .97 nur Smooth-Kontext. |
+| A38-13 | T/O/F | Ganze Kalibrierungs-/Ergebnis-/Persistenzmatrix; .96 Retract-Prioritaet, .97 Smooth-, .98 PA-Kontext. |
 | A38-14 | T/O/F | Maschinenbereiche/Probe/Park/Z/Dual-Z je Helfer; E1/E4 nur mit Test-Go. |
 | A38-15 | T/O/F | Poll/Save/Decoder/Queue-Raten, Pi-RAM/Timing/SD-Budget; keine MCU-Heilgarantie. |
 | A38-16 | T/O/F | LCD/Web/Display: Aktionen/Fehler/Bestaetigung/Ausfall/Neustart. |

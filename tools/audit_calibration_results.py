@@ -30,8 +30,8 @@ def inventory(root=ROOT):
     for tool, stem, create, begin, result, key in CASES:
         names = (create, begin, result)
         bodies = {n: config.get('gcode_macro ' + n, 'gcode') for n in names}
-        if tool == 'Smooth':
-            bodies[result] += '\n' + config.get('gcode_macro _SMOOTH_SD_CONTEXT', 'gcode')
+        if tool in ('Smooth', 'PA'):
+            bodies[result] += '\n' + config.get('gcode_macro _' + tool.upper() + '_SD_CONTEXT', 'gcode')
         producer = 'tools/r2_' + stem + '_sd.py'
         sources[producer] = hashlib.sha256((root / producer).read_bytes()).hexdigest()
         # Literal key names only: deliberately no template evaluation, imports

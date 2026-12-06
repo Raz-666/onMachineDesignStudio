@@ -106,6 +106,7 @@ jobs:
           python3 tools/test_release97_material_profiles.py
           python3 tools/test_release98_retraction_priority.py
           python3 tools/test_release99_smooth_context.py
+          python3 tools/test_release100_pa_context.py
           python3 tools/test_packed_font_sources.py
           python3 tools/test_override_flow_regressions.py
           python3 tools/test_release38_originals_and_sources.py

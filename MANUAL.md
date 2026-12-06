@@ -1,5 +1,13 @@
 # R2-D2 Macro System — The User Manual
 
+> **26.98 PA-Ergebnis-Kontext:** `PA_SD_RESULT SEG=<ganze Linie>` uebernimmt
+> nur einen im aktuellen Firmwarelauf abgeschlossenen Test mit passendem
+> deklariertem Material-/Extruder-/Temperatur-/Fan-/Smoothing-Kontext.
+> Wirkliche SD-Fanaenderung oder unterschiedliche Smoothing-Messlinien:
+> Ergebnis gesperrt, auch nach Rueckstellen. Abkuehlen/Sweepeditor bleiben
+> unschaedlich. Details und Grenzen: `docs-notes/PA-CONTEXT-26.98.md`.
+> .97-Smooth bleibt erhalten; die anderen vier Werkzeuge bleiben separat offen.
+
 > **26.97 Smooth-Ergebnis-Kontext:** `SMOOTH_SD_RESULT SEG=<ganze Linie>`
 > uebernimmt nur einen im aktuellen Firmwarelauf abgeschlossenen Test mit
 > passendem deklariertem Material-, Extruder- und Praeferenzkontext.
@@ -153,7 +161,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.97`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.98`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.

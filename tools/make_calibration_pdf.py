@@ -594,6 +594,13 @@ def main(toc_seiten=None):
 
     ]
 
+    kb.story += P('Stand .98: Auch PA SD-Ergebnisse benoetigen passenden deklarierten '
+                  'Material-, Extruder- und Praeferenzkontext sowie RAM-Abschlusszeuge. '
+                  'Wirksame SD-Fanaenderung oder unterschiedliche Smoothing-Messlinien '
+                  'sperren die Uebernahme. Neustart/Legacy-Daten: neu messen. '
+                  'Abkuehlen und Sweepeditor-Edits rechnen alte Ergebnisse nicht um. '
+                  'Nur ganze Liniennummern. .97-Smooth bleibt; vier andere Werkzeuge offen. '
+                  'Keine physische Umbauerkennung oder globale Profilvalidierung.')
     kb.story += P('Stand .97: Smooth SD-Ergebnisse sind nur mit passendem deklariertem Material-, '
                   'Extruder- und Praeferenzkontext sowie RAM-Abschlusszeuge uebernehmbar. '
                   'Nur ganze Liniennummern; nach Neustart, altem Datensatz oder wirksamer '

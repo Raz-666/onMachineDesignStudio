@@ -171,7 +171,12 @@ class ActualStream(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name)
         self.spec,req,_,_=artifact(lines=3,base=1,scv=7,mcr=.2,flow=107)
-        self.path,_=pa.publish(self.root,self.spec,req);self.r=Rig(self.root);self.r.start(self.path)
+        self.path,_=pa.publish(self.root,self.spec,req);self.r=Rig(self.root)
+        from test_release97_material_profiles import context
+        context(self.r)
+        self.r.p['save_variables']['variables']['material']='PLA'
+        self.r.p['configfile']['settings']['extruder']['rotation_distance']=33.5
+        self.r.start(self.path)
     def tearDown(self):
         if self.r.sd.current_file is not None:self.r.sd.current_file.close()
         self.tmp.cleanup()
