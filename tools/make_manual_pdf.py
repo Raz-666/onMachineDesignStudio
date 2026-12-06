@@ -2167,6 +2167,13 @@ chapter('10','Calibration — the ladder to good prints',
     'Use Kalib SD +/-0.025mm for finer control. No legacy Z bypass during initial heat, homing, mesh or failed '
     'cancel/restore. Existing Temp inter-block heat/cool pause exception stays. NaN/Inf invalid, feedback on '
     'rejection. Normal Z keys/fan unchanged. docs-notes/CALIBRATION-Z-26.82.md. No physical acceptance.'),
+  H2('26.102: Iron SD absolute report with declared context'),
+  P('IRON_SD_RESULT CARD=n reports frozen absolute test flow and speed only after complete success, '
+    'matching declared material/hardware/preferences and RAM completion witness. Old data, restart, '
+    'manual effective fan or per-card PA/Smooth/Flow changes: measure again. No automatic relative '
+    'feature conversion, no settings writes/heaters/motion/native retraction changes. .96 pins remain. '
+    'Legacy stripe strategy unchanged, not physical ironing acceptance. Global M01 remains open. '
+    'docs-notes/IRON-CONTEXT-26.102.md.'),
   H2('26.101: Temp SD result context and RAM completion witness'),
   P('TEMP_SD_RESULT BLOCK=n only after complete success with matching declared material, physical '
     'configuration including thermal limits, preferences and RAM completion witness. Restart, old data, '
@@ -2174,7 +2181,7 @@ chapter('10','Calibration — the ladder to good prints',
     'Planned L1 fan transition stays valid; cooldown and sweep edits do not recalculate the result. '
     'Only two saved hotend preferences change, no heaters/motion/native retraction and no global Best '
     'tail after partial failure. Writes are not transactional. .96 LIVE pins and .97-.100 remain; '
-    'Iron/global M01/physical acceptance stay open. docs-notes/TEMP-CONTEXT-26.101.md.'),
+    'Iron context bounded since .102; global M01/physical acceptance stay open. docs-notes/TEMP-CONTEXT-26.101.md.'),
   H2('26.100: manual wall-flow calculation context, not SD provenance'),
   P('FLOW_CAL MEASURE=0.5 TARGET=0.4 BASE=100 freezes the declared calculation context. '
     'BASE must be the flow actually printed, explicitly supplied for different SD Flow settings. '

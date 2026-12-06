@@ -219,6 +219,14 @@ def main(toc_seiten=None):
                   'geloescht: fuer spaetere Normaldrucke bei Bedarf Stop tower waehlen. '
                   'Kein Schutz gegen absichtliche rohe Heizbefehle, keine Hardwarefreigabe.')
 
+    kb.story += H1('26.102: Iron-SD nur absoluter Ergebnisbericht')
+    kb.story += P('IRON_SD_RESULT CARD=n: abgeschlossener Lauf, passender deklarierter Kontext '
+                  'und RAM-Zeuge. Veraltete Daten/Neustart/Fan-/Kartengrenz-Motionwechsel: neu messen. '
+                  'Nur eingefrorener absoluter Flow/Speed; keine automatische relative Feature-'
+                  'Umrechnung und keine Einstellungswrites. .96-Pins bleiben. Bisherige Messstreifen, '
+                  'keine physische Ironing-Abnahme und kein Gesamt-M01-Abschluss. '
+                  'docs-notes/IRON-CONTEXT-26.102.md.')
+
     kb.story += H1('26.101: Temp-SD-Ergebnis mit deklariertem Kontext')
     kb.story += P('TEMP_SD_RESULT BLOCK=n benoetigt abgeschlossenen Lauf, gleichen deklarierten '
                   'Material-/Hardware-/Thermal-/Praeferenzkontext und RAM-Abschlusszeugen. '
@@ -226,7 +234,7 @@ def main(toc_seiten=None):
                   'PA/Smooth/Flow an Blockgrenzen: neu messen. Geplante L1-Fanumstellung bleibt erlaubt. '
                   'Nur gespeicherte Hotend-first/after-Wuensche, keine Heizung und keine atomare '
                   'Speichertransaktion. Kein pauschaler Best-Text nach Teilfehler. .96-Pins bleiben. '
-                  'Iron/Gesamt-M01 und physische Abnahme offen. docs-notes/TEMP-CONTEXT-26.101.md.')
+                  'Iron-Kontext seit .102 begrenzt; Gesamt-M01 und physische Abnahme offen. docs-notes/TEMP-CONTEXT-26.101.md.')
 
     kb.story += H1('26.76: Temperatur-Tower als SD-Druck')
     kb.story += P('Temp Tower: SD erstellen und separat SD Start, jeweils zweimal bestaetigen. '

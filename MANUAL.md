@@ -1,12 +1,20 @@
 # R2-D2 Macro System — The User Manual
 
+> **26.102 Iron-SD-Ergebniskontext:** `IRON_SD_RESULT CARD=<ganze Karte>`
+> meldet nur absolute eingefrorene Flow-/Speed-Werte nach abgeschlossenem Lauf
+> mit passendem deklariertem Kontext und RAM-Zeugen. Veraltet/Neustart: neu messen.
+> KEINE automatische relative Feature-Umrechnung oder Einstellungswrites.
+> Fan-/Kartengrenz-Motion-Latches; .96-Pins/.97-.101 bleiben erhalten.
+> Gesamt-M01/physische Abnahme offen. `docs-notes/IRON-CONTEXT-26.102.md`.
+
+
 > **26.101 Temp-SD-Ergebniskontext:** `TEMP_SD_RESULT BLOCK=<ganzer Block>`
 > nur nach abgeschlossenem Lauf mit passendem deklariertem Material-/Hardware-/
 > Thermal-/Praeferenzkontext und RAM-Abschlusszeugen. Veraltete Daten/Neustart:
 > neu messen. Wirksame manuelle SD-Fanaenderung oder PA-/Smooth-/Flowwechsel
 > an Blockgrenzen sperren die Uebernahme. Geplante L1-Fanumstellung bleibt erlaubt.
 > Zwei gespeicherte Hotend-Wuensche, KEIN Heizen und KEIN Speicher-Rollback.
-> .96-LIVE-Pins/.97-.100 bleiben; Iron/Gesamt-M01/physische Abnahme offen.
+> .96-LIVE-Pins/.97-.100 bleiben; Iron-Kontext seit .102 begrenzt; Gesamt-M01/physische Abnahme offen.
 > Details: `docs-notes/TEMP-CONTEXT-26.101.md`.
 
 
@@ -190,7 +198,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.101`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.102`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.

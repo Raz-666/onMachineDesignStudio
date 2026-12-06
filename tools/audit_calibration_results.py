@@ -30,7 +30,7 @@ def inventory(root=ROOT):
     for tool, stem, create, begin, result, key in CASES:
         names = (create, begin, result)
         bodies = {n: config.get('gcode_macro ' + n, 'gcode') for n in names}
-        if tool in ('Smooth', 'PA', 'Retract', 'Temp'):
+        if tool in ('Smooth', 'PA', 'Retract', 'Temp', 'Iron'):
             bodies[result] += '\n' + config.get('gcode_macro _' + tool.upper() + '_SD_CONTEXT', 'gcode')
         if tool == 'Flow':
             bodies[result] += '\n' + config.get('gcode_macro _FLOW_CAL_CONTEXT', 'gcode')

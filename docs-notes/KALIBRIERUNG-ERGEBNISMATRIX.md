@@ -2,7 +2,7 @@
 
 Status: **Quellinventar umgesetzt; .97/.98/.99 schliessen begrenzte deklarierte Smooth-/PA-/Retract-Kontextvertraege.**
  .100 ergaenzt manuellen Flow-Rechenkontext, keinen SD-Sweep-Nachweis.
-.101 ergaenzt begrenzten Temp-SD-Kontext; Iron und Gesamt-M01 bleiben offen. Aktueller Gesamtstatus:
+.101 ergaenzt Temp-SD-Kontext, .102 begrenzten Iron-Berichtskontext; Gesamt-M01 bleibt offen. Aktueller Gesamtstatus:
 [AKTUELLE-AUFGABEN.md](AKTUELLE-AUFGABEN.md).
 
 `python3 tools/audit_calibration_results.py` liest die echten Makrokoerper,
@@ -19,7 +19,7 @@ ab, statt ein vollstaendiges Inventar zu erfinden.
 | PA | PA_PRINT_CREATE / _PA_SD_BEGIN | PA_SD_RESULT | pa_sd_result: start, step, lines, job, schema/context/test und RAM-Zeuge; delegiert an PA_RESULT. |
 | Retract | RETRACT_PRINT_CREATE / _RETRACT_SD_BEGIN | RETRACT_SD_RESULT | retract_sd_result: start, step, blocks, job, schema/context/test und RAM-Zeuge; setzt gespeicherten Retract-Wunsch ueber SET_OVERRIDE_VALUE. .96-LIVE-Prioritaet bleibt hoeher. |
 | Temp | TEMP_PRINT_CREATE / _TEMP_SD_BEGIN | TEMP_SD_RESULT | temp_sd_result: start, step, blocks, lpb, job, schema/context/test und RAM-Zeuge; setzt Hotend-first/after getrennt ohne Heizen, keine behauptete Speichertransaktion. |
-| Iron | IRON_PRINT_CREATE / _IRON_SD_BEGIN | IRON_SD_RESULT | iron_sd_result: cards, values, job; nur absolute Kartenwerte melden, NICHT automatisch relative Featurewerte anwenden. |
+| Iron | IRON_PRINT_CREATE / _IRON_SD_BEGIN | IRON_SD_RESULT | iron_sd_result: cards, values, job, schema/context/test und RAM-Zeuge; nur absolute Kartenwerte melden, NICHT automatisch relative Featurewerte anwenden. |
 
 ## Bisher belegter Vertrag und verbleibende Luecke
 
@@ -44,7 +44,9 @@ Flow-Teil/Grenzen: [FLOW-CONTEXT-26.100.md](FLOW-CONTEXT-26.100.md).
 
 Temp-Teil/Grenzen: [TEMP-CONTEXT-26.101.md](TEMP-CONTEXT-26.101.md).
 
-## Breiter Softwareabschluss M01 (deklarierte Smooth-/PA-/Retract-/Temp-Teile und manueller Flow-Rechenkontext umgesetzt)
+Iron-Teil/Grenzen: [IRON-CONTEXT-26.102.md](IRON-CONTEXT-26.102.md).
+
+## Breiter Softwareabschluss M01 (deklarierte Smooth-/PA-/Retract-/Temp-Teile und manueller Flow-Rechenkontext sowie Iron-Berichtskontext umgesetzt)
 
 1. Typen trennen: manuelle Flowmessung, SD-Sweep, Hardwaremessung und
    informatives Ironing. Nicht pauschal alle Werte bei Menueedits loeschen.
@@ -60,5 +62,5 @@ Temp-Teil/Grenzen: [TEMP-CONTEXT-26.101.md](TEMP-CONTEXT-26.101.md).
 5. Gepinnte Dispatchtests, Fehler vor/nach Wirkung, LCD/Web/Handbuch/PDF und
    beide Umgebungen; erst dann begrenzten M01-Teilstatus aendern.
 
-Inventarisierung und begrenzte Smooth-/PA-/Retract-/Temp-Vertraege und manueller Flow-Rechenkontext sind umgesetzt, Gesamt-M01/Profilhierarchie nicht. Spaeteres
+Inventarisierung und begrenzte Smooth-/PA-/Retract-/Temp-Vertraege und manueller Flow-Rechenkontext sowie Iron-Berichtskontext sind umgesetzt, Gesamt-M01/Profilhierarchie nicht. Spaeteres
 Produktpaket braucht eigene Nummer, Vollregression und Voll-ZIP/SHA; .96 bleibt.
