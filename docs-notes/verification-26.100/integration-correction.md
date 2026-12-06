@@ -21,3 +21,13 @@ Keine Produkt-/Geometrie-/Guardlockerung, keine Tests geloescht; 17 alte
 Override-/Flow-Tests zusaetzlich in beiden Abhaengigkeitsumgebungen.
 KALIBRIERUNG-PDF erklaert BASE und parameterloses FLOW_CAL_APPLY statt altem ON.
 Neue vollstaendige Qualifikation/Voll-ZIPs auf eigenem korrigiertem Quellcommit.
+
+Zweiter kompletter lokaler Lauf auf4311f49: Block2 inklusive17 alten Tests
+PASS; Block6 meldet2083/2085, beide Fehler sind der statische repositoryweite
+Klipper-Konventionscheck gegen doppelte geschweifte Klammern. Die neue
+RAM-Invalidierung verwendete VALUE="{{}}" (im Dispatch als leeres Dict
+ausgewertet); ersetzt durch das konforme VALUE="{ {} }" mit gleichem
+ausgewertetem Wert. Keine Checkerlockerung, alle2085 bleiben aktiv.
+Vollstaendiger Fehlermakrolog verlustfrei als first-workflow-06-failure.txt.delta.xz
+gegen die hashfixierte .87-Workflow06-Basis; Containerstruktur entspricht
+restore-log.py (abweichender Deskriptorname). Keine Logzeilen entfernt.
