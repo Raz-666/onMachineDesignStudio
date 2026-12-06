@@ -219,6 +219,15 @@ def main(toc_seiten=None):
                   'geloescht: fuer spaetere Normaldrucke bei Bedarf Stop tower waehlen. '
                   'Kein Schutz gegen absichtliche rohe Heizbefehle, keine Hardwarefreigabe.')
 
+    kb.story += H1('26.101: Temp-SD-Ergebnis mit deklariertem Kontext')
+    kb.story += P('TEMP_SD_RESULT BLOCK=n benoetigt abgeschlossenen Lauf, gleichen deklarierten '
+                  'Material-/Hardware-/Thermal-/Praeferenzkontext und RAM-Abschlusszeugen. '
+                  'Neustart, alte Daten, manuelle wirksame SD-Fanaenderung oder unterschiedliche '
+                  'PA/Smooth/Flow an Blockgrenzen: neu messen. Geplante L1-Fanumstellung bleibt erlaubt. '
+                  'Nur gespeicherte Hotend-first/after-Wuensche, keine Heizung und keine atomare '
+                  'Speichertransaktion. Kein pauschaler Best-Text nach Teilfehler. .96-Pins bleiben. '
+                  'Iron/Gesamt-M01 und physische Abnahme offen. docs-notes/TEMP-CONTEXT-26.101.md.')
+
     kb.story += H1('26.76: Temperatur-Tower als SD-Druck')
     kb.story += P('Temp Tower: SD erstellen und separat SD Start, jeweils zweimal bestaetigen. '
                   'Globale FIFO, eingefrorene Temperatur-/Bewegungswerte, kein Autostart. '

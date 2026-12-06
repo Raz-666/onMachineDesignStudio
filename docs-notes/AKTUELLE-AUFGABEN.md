@@ -1,6 +1,6 @@
-# Aktuelle Aufgaben – konsolidierte Sicht mit .100-Teilabschluss
+# Aktuelle Aufgaben – konsolidierte Sicht mit .101-Teilabschluss
 
-Basis: .99-Liefercommit `93e2555`, Produktquelle `a5438db`. Diese Sicht ordnet
+Basis: .100-Liefercommit `0a6b1e2`, Produktquelle `89530cd`. Diese Sicht ordnet
 bestehende Auftraege ein, ersetzt/loescht keine Originalforderung. Historische
 Berichte/Checkboxen gelten fuer ihren damaligen Stand, nicht als heutige
 Vollabnahme. Keine neue Maschinen-/Config-/Klangfreigabe.
@@ -14,7 +14,7 @@ Nicht einzeln neu belegte Anforderungen bleiben offen.
 
 1. **C39-13/A38-13:** [Kalibrierungs-Ergebnismatrix](KALIBRIERUNG-ERGEBNISMATRIX.md):
    Inventar umgesetzt; Smooth-/PA-/Retract-Kontext in .97/.98/.99 begrenzt umgesetzt; manueller Flow-Rechenkontext in .100;
-   Temp/Iron und die volle M01-Matrix bleiben offen.
+   Temp-Kontext in .101; Iron und die volle M01-Matrix bleiben offen.
 2. **REGISTER #20/A38-04..06:** verbleibende Naming-/Originalschutz-/PIC-/Queuepfade.
 3. **B39-ALL/U46-01:** alle Originalsets weiter; Orchid ohne Toleranzerweiterung.
 4. **A38-01/07..12/17..20:** Quellen-, Objekt-, Parser-, Geometrie-/Dokuvertraege
@@ -28,6 +28,7 @@ Nicht einzeln neu belegte Anforderungen bleiben offen.
 | .93 | Retract-Schalter: SD-/Fehler-/pre-BEGIN-Sperren, reine Praeferenz; RETRACT-TOGGLE-26.93.md. |
 | .94 | CLEAR_OVERRIDES: SD-/Fehlersperren, kein nativer Reset; CLEAR-OVERRIDES-26.94.md. |
 | .95 | Materialauswahl/-Save: SD-/Fehlersperren, NICHT globale Profilvalidierung; MATERIAL-PROFILES-26.95.md. |
+| .101 | Temp-SD-Kontext/RAM-Abschlusszeuge inkl. Thermalgrenzen; nur zwei gespeicherte Hotend-Wuensche. TEMP-CONTEXT-26.101.md. |
 | .100 | Manueller Flow-Rechenkontext/RAM-Rechenzeuge, BASE-Eingabe; keine SD-Druckherkunft. FLOW-CONTEXT-26.100.md. |
 | .99 | Retract-SD-Ergebnis: deklarierter Kontext/RAM-Zeuge, Fan-/Block-Motion-Latches; .96-Pins bleiben hoeher; RETRACT-CONTEXT-26.99.md. |
 | .98 | PA-Ergebnis: deklarierter Kontext, RAM-Zeuge, Fan-/Smoothing-Latches; PA-CONTEXT-26.98.md. Kein Gesamt-M01-Abschluss. |

@@ -1,5 +1,15 @@
 # R2-D2 Macro System — The User Manual
 
+> **26.101 Temp-SD-Ergebniskontext:** `TEMP_SD_RESULT BLOCK=<ganzer Block>`
+> nur nach abgeschlossenem Lauf mit passendem deklariertem Material-/Hardware-/
+> Thermal-/Praeferenzkontext und RAM-Abschlusszeugen. Veraltete Daten/Neustart:
+> neu messen. Wirksame manuelle SD-Fanaenderung oder PA-/Smooth-/Flowwechsel
+> an Blockgrenzen sperren die Uebernahme. Geplante L1-Fanumstellung bleibt erlaubt.
+> Zwei gespeicherte Hotend-Wuensche, KEIN Heizen und KEIN Speicher-Rollback.
+> .96-LIVE-Pins/.97-.100 bleiben; Iron/Gesamt-M01/physische Abnahme offen.
+> Details: `docs-notes/TEMP-CONTEXT-26.101.md`.
+
+
 > **26.100 Flow-Wandmessung:** `FLOW_CAL MEASURE=0.5 TARGET=0.4 BASE=100`
 > friert die manuelle Rechnung und ihren deklarierten Kontext ein.
 > BASE ist der tatsaechlich gedruckte, vom Nutzer angegebene Flow, kein M221-Nachweis.
@@ -180,7 +190,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.100`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.101`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
