@@ -14,3 +14,7 @@ Abschlusswerte erst nach beendeten Pruefungen in summary.json.
 gepruefter .87-Basis rekonstruierbar. SHA-fixierte .97-Fixture: PA-BEGIN,
 PA-VALUE, PA-RESULT, FLOW-SD-FAN; Quelle/Hashes in fixture.json und Test.
 Historische ZIPs und alte Pruefsummen bleiben unveraendert.
+
+Abschluss: 381 Methoden je Umgebung, 48 vollstaendige Logs; alle acht lokalen
+Bloecke exit 0, exakte Quell-CI completed/success, 2085 Makros, 23 Goldens,
+28 PDFs. Zahlen/Hashes: summary.json und SHA256SUMS. Kein Gesamtabschluss.
