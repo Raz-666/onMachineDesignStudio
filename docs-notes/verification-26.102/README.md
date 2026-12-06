@@ -16,3 +16,7 @@ Dual-Tar.XZ mit jedem Originalbyte verglichen. Historische .101-Fixture
 reproduziert die bisherige kontextlose Meldung nach Materialwechsel.
 .76/.77-Workflow06-Gziplogs verlustfrei als Deskriptoren: Originalcontainer,
 Gitbytes und unveraenderte alte SHA256SUMS geprueft. Historische ZIPs bleiben.
+
+Abschluss: 571 Methoden je Umgebung, 64 vollstaendige Logs; alle acht lokalen
+Bloecke exit 0, exakte Quell-CI completed/success, 2085 Makros, 23 Goldens,
+28 PDFs. Zahlen/Hashes: summary.json und SHA256SUMS. Kein Gesamtabschluss.
