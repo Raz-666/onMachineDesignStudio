@@ -19,3 +19,7 @@ gesichert, .102 auf demselben Branch per Fast-forward wiederhergestellt.
 Erster Testlauf: Modulabwesenheits-Fixture versehentlich mit Status-Refresh;
 16/17. Vollstaendiger Fehlerlog bleibt in context-first.txt.xz, korrigierter
 Rig ohne native Installation separat in context-final.txt.xz. Produkt unveraendert.
+
+Abschluss: 588 Methoden je Umgebung, 66 vollstaendige Logs; alle acht lokalen
+Bloecke exit 0, exakte Quell-CI completed/success, 2085 Makros, 23 Goldens,
+28 PDFs. Zahlen/Hashes: summary.json und SHA256SUMS. Kein Gesamtabschluss.
