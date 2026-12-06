@@ -594,6 +594,15 @@ def main(toc_seiten=None):
 
     ]
 
+    kb.story += P('Stand .99: Retract SD-Ergebnisse brauchen passenden deklarierten '
+                  'Material-, Extruder- und Praeferenzkontext sowie RAM-Abschlusszeuge. '
+                  'Wirksame SD-Fanaenderung und geaenderte PA/Smoothing/Flow-Signatur an '
+                  'Blockgrenzen sperren die Uebernahme. Nur ganze Blocknummern. '
+                  'Kein eigener Best-Text nach verweigerter nativer Annahme. '
+                  'Die .96-LIVE-Pins bleiben hoeher als die gespeicherte Wunschlaenge; '
+                  'kein Rollback-Versprechen. Abkuehlen/Sweepeditor bleiben unschaedlich. '
+                  'Smooth/PA bleiben erhalten; drei andere Werkzeuge und Gesamt-M01 offen. '
+                  'Keine vollstaendige physikalische Provenienz oder Umbauerkennung.')
     kb.story += P('Stand .98: Auch PA SD-Ergebnisse benoetigen passenden deklarierten '
                   'Material-, Extruder- und Praeferenzkontext sowie RAM-Abschlusszeuge. '
                   'Wirksame SD-Fanaenderung oder unterschiedliche Smoothing-Messlinien '

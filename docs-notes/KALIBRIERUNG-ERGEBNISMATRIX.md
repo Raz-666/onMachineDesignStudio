@@ -1,7 +1,7 @@
 # C39-13/A38-13 – Ergebnisse: erste konkrete Einstiegsmatrix nach .96
 
-Status: **Quellinventar umgesetzt; .97/.98 schliessen begrenzte Smooth-/PA-Kontextvertraege.**
-Andere vier Werkzeuge und Gesamt-M01 bleiben offen. Aktueller Gesamtstatus:
+Status: **Quellinventar umgesetzt; .97/.98/.99 schliessen begrenzte deklarierte Smooth-/PA-/Retract-Kontextvertraege.**
+Andere drei Werkzeuge und Gesamt-M01 bleiben offen. Aktueller Gesamtstatus:
 [AKTUELLE-AUFGABEN.md](AKTUELLE-AUFGABEN.md).
 
 `python3 tools/audit_calibration_results.py` liest die echten Makrokoerper,
@@ -16,7 +16,7 @@ ab, statt ein vollstaendiges Inventar zu erfinden.
 | Flow | FLOW_PRINT_CREATE / _FLOW_SD_BEGIN | FLOW_CAL_APPLY | flow_cal_result aus manueller Wandmessung; kein SD-Sweep-Snapshot. Ruft SET_OVERRIDE_VALUE fuer Flow. |
 | Smooth | SMOOTH_PRINT_CREATE / _SMOOTH_SD_BEGIN | SMOOTH_SD_RESULT | smooth_sd_result: start, step, lines, job, schema/context/test und RAM-Zeuge; delegiert an PA_SMOOTH_RESULT. |
 | PA | PA_PRINT_CREATE / _PA_SD_BEGIN | PA_SD_RESULT | pa_sd_result: start, step, lines, job, schema/context/test und RAM-Zeuge; delegiert an PA_RESULT. |
-| Retract | RETRACT_PRINT_CREATE / _RETRACT_SD_BEGIN | RETRACT_SD_RESULT | retract_sd_result: start, step, blocks, job; setzt gespeicherten Retract-Wunsch ueber SET_OVERRIDE_VALUE. .96-LIVE-Prioritaet bleibt hoeher. |
+| Retract | RETRACT_PRINT_CREATE / _RETRACT_SD_BEGIN | RETRACT_SD_RESULT | retract_sd_result: start, step, blocks, job, schema/context/test und RAM-Zeuge; setzt gespeicherten Retract-Wunsch ueber SET_OVERRIDE_VALUE. .96-LIVE-Prioritaet bleibt hoeher. |
 | Temp | TEMP_PRINT_CREATE / _TEMP_SD_BEGIN | TEMP_SD_RESULT | temp_sd_result: start, step, blocks, lpb, job; setzt Hotend-first/after getrennt, keine behauptete Speichertransaktion. |
 | Iron | IRON_PRINT_CREATE / _IRON_SD_BEGIN | IRON_SD_RESULT | iron_sd_result: cards, values, job; nur absolute Kartenwerte melden, NICHT automatisch relative Featurewerte anwenden. |
 
@@ -37,7 +37,9 @@ Pruefung im Resultatmakro allein ist kein Beweis eines erreichbaren Bypasses.
 
 PA-Teil und Grenzen: [PA-CONTEXT-26.98.md](PA-CONTEXT-26.98.md).
 
-## Breiter Softwareabschluss M01 (nur Smooth-/PA-Teile in .97/.98 umgesetzt)
+Retract-Teil/Grenzen: [RETRACT-CONTEXT-26.99.md](RETRACT-CONTEXT-26.99.md).
+
+## Breiter Softwareabschluss M01 (nur deklarierte Smooth-/PA-/Retract-Teile umgesetzt)
 
 1. Typen trennen: manuelle Flowmessung, SD-Sweep, Hardwaremessung und
    informatives Ironing. Nicht pauschal alle Werte bei Menueedits loeschen.
@@ -53,5 +55,5 @@ PA-Teil und Grenzen: [PA-CONTEXT-26.98.md](PA-CONTEXT-26.98.md).
 5. Gepinnte Dispatchtests, Fehler vor/nach Wirkung, LCD/Web/Handbuch/PDF und
    beide Umgebungen; erst dann begrenzten M01-Teilstatus aendern.
 
-Inventarisierung und begrenzte Smooth-/PA-Vertraege sind umgesetzt, Gesamt-M01/Profilhierarchie nicht. Spaeteres
+Inventarisierung und begrenzte Smooth-/PA-/Retract-Vertraege sind umgesetzt, Gesamt-M01/Profilhierarchie nicht. Spaeteres
 Produktpaket braucht eigene Nummer, Vollregression und Voll-ZIP/SHA; .96 bleibt.
