@@ -2167,6 +2167,13 @@ chapter('10','Calibration — the ladder to good prints',
     'Use Kalib SD +/-0.025mm for finer control. No legacy Z bypass during initial heat, homing, mesh or failed '
     'cancel/restore. Existing Temp inter-block heat/cool pause exception stays. NaN/Inf invalid, feedback on '
     'rejection. Normal Z keys/fan unchanged. docs-notes/CALIBRATION-Z-26.82.md. No physical acceptance.'),
+  H2('26.103: Profile loads cannot overwrite frozen SD calibration preferences'),
+  P('Default, Depot, file, auto-load and optimized profile entries plus shared _PROFILE_APPLY '
+    'reject active/abort/cleanup and native printing/paused calibration prefixes before BEGIN. '
+    'No Force/Confirm bypass, saves, RAM/arm/timer/prompt changes or success feedback after refusal. '
+    'Outside the guard the complete prior command plans remain unchanged. Preferences only, '
+    'all16 .96 LIVE retract pin masks preserved. Partial writes are not transactions; other '
+    'profile writers and global M01 remain open. docs-notes/PROFILE-LOAD-26.103.md.'),
   H2('26.102: Iron SD absolute report with declared context'),
   P('IRON_SD_RESULT CARD=n reports frozen absolute test flow and speed only after complete success, '
     'matching declared material/hardware/preferences and RAM completion witness. Old data, restart, '

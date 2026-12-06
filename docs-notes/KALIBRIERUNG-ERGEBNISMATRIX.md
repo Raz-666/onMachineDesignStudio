@@ -2,7 +2,7 @@
 
 Status: **Quellinventar umgesetzt; .97/.98/.99 schliessen begrenzte deklarierte Smooth-/PA-/Retract-Kontextvertraege.**
  .100 ergaenzt manuellen Flow-Rechenkontext, keinen SD-Sweep-Nachweis.
-.101 ergaenzt Temp-SD-Kontext, .102 begrenzten Iron-Berichtskontext; Gesamt-M01 bleibt offen. Aktueller Gesamtstatus:
+.101 ergaenzt Temp-SD-Kontext, .102 begrenzten Iron-Berichtskontext; .103 sperrt sieben Profil-Ladeeinstiege waehrend SD/Fehlersperre/pre-BEGIN; Gesamt-M01 bleibt offen. Aktueller Gesamtstatus:
 [AKTUELLE-AUFGABEN.md](AKTUELLE-AUFGABEN.md).
 
 `python3 tools/audit_calibration_results.py` liest die echten Makrokoerper,
@@ -64,3 +64,5 @@ Iron-Teil/Grenzen: [IRON-CONTEXT-26.102.md](IRON-CONTEXT-26.102.md).
 
 Inventarisierung und begrenzte Smooth-/PA-/Retract-/Temp-Vertraege und manueller Flow-Rechenkontext sowie Iron-Berichtskontext sind umgesetzt, Gesamt-M01/Profilhierarchie nicht. Spaeteres
 Produktpaket braucht eigene Nummer, Vollregression und Voll-ZIP/SHA; .96 bleibt.
+
+Profil-Ladegrenze/Restwriter: [PROFILE-LOAD-26.103.md](PROFILE-LOAD-26.103.md). Keine allgemeine Profilvalidierung.

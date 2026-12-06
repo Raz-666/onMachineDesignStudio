@@ -1,5 +1,13 @@
 # R2-D2 Macro System — The User Manual
 
+> **26.103 Profil-Ladesperre:** Depot-/Datei-/Default-/Optimierungs-Ladewege
+> samt gemeinsamem `_PROFILE_APPLY` duerfen laufende oder fehlergesperrte
+> SD-Kalibrierungen nicht ueberschreiben, auch vor BEGIN nicht. Kein Force/
+> Confirm-Bypass, kein Arm/Timer/Save/Erfolg nach Ablehnung. Ausserhalb der
+> Sperre unveraendertes Verhalten; keine Speichertransaktion/Profilvalidierung.
+> Details: `docs-notes/PROFILE-LOAD-26.103.md`. Gesamt-M01/Feldabnahme offen.
+
+
 > **26.102 Iron-SD-Ergebniskontext:** `IRON_SD_RESULT CARD=<ganze Karte>`
 > meldet nur absolute eingefrorene Flow-/Speed-Werte nach abgeschlossenem Lauf
 > mit passendem deklariertem Kontext und RAM-Zeugen. Veraltet/Neustart: neu messen.
@@ -198,7 +206,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.102`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.103`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.

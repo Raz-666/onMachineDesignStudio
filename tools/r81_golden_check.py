@@ -10,6 +10,10 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-30.103): Profile-load SD boundary is macro-only.
+All 23 .102 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
 RE-FREEZE HISTORY (R2-2026-11-30.102): Iron report-only result context is macro-only.
 All 23 .101 fixtures passed before bump and with in-memory old stamp; 23/23
 after intentional stamp-only re-freeze. No geometry/summary relaxation.
@@ -762,19 +766,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': 'f5aed44f33d831586043bf46450c4e88',
- 'mr02': 'fd1b98dd1a95feea085ec734f61e60d0',
- 'mr03': 'facf8d3acbc46d1212faee854df1a272',
- 'mr04': '3410e2c705bcecfc5e9dc8b7a393d5e5',
- 'mr05': '7abbc1446aa8b2f23ccfd395f0d3da12',
- 'mr06': 'dfc73fbdfdfe65da8548188cb9faf690',
- 'mr07': 'c3dbf80102e9881f2624f864912ced62',
- 'mr08': '227d871494cb4e4575d8242a3b7c1e4f',
- 'mr09': '8d52741473591c64d9810f9ddf71aed2',
- 'mr10': '152a2f2163c146fd7bb5f2ca2be87696',
- 'mr11': 'ff259807be7006d10c60b6eb5413ea3c',
- 'mr12': 'a8e98e5cf4d00a87ff1f34388440fadb',
- 'mr13': 'd4b7152574b40398cfad0bcb16be5c2f',
+REF_MD5 = {'mr01': '36e994216a763ce125434907c74c8e7c',
+ 'mr02': '923bcb1044d5bb9008c08c0cf9d0c77e',
+ 'mr03': '765d893b2530987e68700bd831999a50',
+ 'mr04': 'abc7feeb5018083d6eabe5f9db751210',
+ 'mr05': '6b400c915e2718826a4c0d0f9d900d84',
+ 'mr06': 'd6c411335b40d829a430691d335a150b',
+ 'mr07': '142f83e6ce2022b75ce508b14f95dcf1',
+ 'mr08': '11fbc5c41e7cd6c8985bb5611df9563a',
+ 'mr09': 'e4a7bbc33366ec97c8001112bc921c1d',
+ 'mr10': '0eabde2423111214a3d0a47b3005669d',
+ 'mr11': 'ee75e6624af42bf7075306df1b85f6f4',
+ 'mr12': '93a11e17ec733594c5b2547ce30a4619',
+ 'mr13': 'e642ea3ddb2ff28c812de0adf2c91ad2',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

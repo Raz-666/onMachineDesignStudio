@@ -219,6 +219,14 @@ def main(toc_seiten=None):
                   'geloescht: fuer spaetere Normaldrucke bei Bedarf Stop tower waehlen. '
                   'Kein Schutz gegen absichtliche rohe Heizbefehle, keine Hardwarefreigabe.')
 
+    kb.story += H1('26.103: Profil-Ladewege waehrend SD eingefroren')
+    kb.story += P('Sieben Depot-/Datei-/Default-/Optimierungs-Ladeeinstiege inklusive _PROFILE_APPLY '
+                  'sperren active/abort/cleanup und native printing/paused-Kalibrierprefixe vor BEGIN. '
+                  'Kein Save/Arm/Timer/Prompt/Erfolg nach Ablehnung; kein FORCE-/CONFIRM-Bypass. '
+                  'Ausserhalb unveraendert, keine Profilvalidierung/Speichertransaktion. '
+                  '.96-Pins bleiben; Gesamt-M01/physische Abnahme offen. '
+                  'docs-notes/PROFILE-LOAD-26.103.md.')
+
     kb.story += H1('26.102: Iron-SD nur absoluter Ergebnisbericht')
     kb.story += P('IRON_SD_RESULT CARD=n: abgeschlossener Lauf, passender deklarierter Kontext '
                   'und RAM-Zeuge. Veraltete Daten/Neustart/Fan-/Kartengrenz-Motionwechsel: neu messen. '
