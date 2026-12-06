@@ -2167,6 +2167,14 @@ chapter('10','Calibration — the ladder to good prints',
     'Use Kalib SD +/-0.025mm for finer control. No legacy Z bypass during initial heat, homing, mesh or failed '
     'cancel/restore. Existing Temp inter-block heat/cool pause exception stays. NaN/Inf invalid, feedback on '
     'rejection. Normal Z keys/fan unchanged. docs-notes/CALIBRATION-Z-26.82.md. No physical acceptance.'),
+  H2('26.100: manual wall-flow calculation context, not SD provenance'),
+  P('FLOW_CAL MEASURE=0.5 TARGET=0.4 BASE=100 freezes the declared calculation context. '
+    'BASE must be the flow actually printed, explicitly supplied for different SD Flow settings. '
+    'Omitting BASE keeps the legacy stored override ON / otherwise 100 assumption, not a measurement. '
+    'FLOW_CAL_APPLY only while idle and with matching material, hardware, preferences and RAM calculation witness. '
+    'Old or restart-stale data: intentionally calculate again. No claimed SD completion witness or physical origin. '
+    'Only saved flow preference changes; no native M221, heat, motion or release of .96 LIVE retraction pins. '
+    'Temp/Iron and global M01 remain open. Details: docs-notes/FLOW-CONTEXT-26.100.md.'),
   H2('Motion and flow live controls are frozen during SD calibration'),
   P('The ten global/live Speed, Accel, feature-accel-percent, Flow, velocity cap, minimum cruise ratio, '
     'square corner and historical Infill speed/accel setters reject changes before native limits or '

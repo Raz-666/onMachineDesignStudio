@@ -10,6 +10,10 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-30.100): Manual Flow calculation context is macro-only.
+All 23 .99 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
 RE-FREEZE HISTORY (R2-2026-11-30.99): Retract stored-result context is macro-only.
 All 23 .98 fixtures passed before bump and with in-memory old stamp; 23/23
 after intentional stamp-only re-freeze. No geometry/summary relaxation.
@@ -750,19 +754,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': '3e42993bc0e355c77c172b964af7982b',
- 'mr02': '6225f21c98e0b2ee859f92b4946431b8',
- 'mr03': '91230b545da77a5a0b1ff31c07983176',
- 'mr04': '12306e31042a992ab17b58127ed7073a',
- 'mr05': 'c5343e195db23d74b23e9343ab405498',
- 'mr06': '0ee65a7c6b6aa8338a3072fb428c3f24',
- 'mr07': '5789053503ae2b9d114c0bad83b7a121',
- 'mr08': 'cc90f510c43775613f6a8c9a2e3c575b',
- 'mr09': 'eb2fdc6b6cbe5b0873a2bceaf925038e',
- 'mr10': '409abc74bfa91d617e323d4de1b15bac',
- 'mr11': 'd4f88b21bc6619dfb18fe6335ccea224',
- 'mr12': 'f116a7bdf28ebe5a9e9801ac5ed940e8',
- 'mr13': '6779932c03d69b319d9556ba24618aaa',
+REF_MD5 = {'mr01': '2ac21060ce0a64b8febd0ac2adbe0afa',
+ 'mr02': '0b94223d30c24c706b74cffac92a7ab6',
+ 'mr03': 'fe4cff4d1c1a0ad9973f55a6be6fbcb0',
+ 'mr04': 'ddccc1fdc5fd37f06c6bb9a9ad806aaf',
+ 'mr05': '7e5e5b57fdda3472d1023773d848019a',
+ 'mr06': '464bcdb04db4f5f298734f9506bc32ed',
+ 'mr07': '96d1756f1db855cb8549957a6fe2b8fd',
+ 'mr08': 'de59353e795862b1c662d3d2c358c4ff',
+ 'mr09': '1cf697bc5fc1cd404b282cba6dbff06b',
+ 'mr10': 'fb0e0e713940a68395912bc0b6e2066d',
+ 'mr11': 'acd0a0654862953261c069c7038170fd',
+ 'mr12': 'f5da5ef5c30537933ea54ab5dd4585a0',
+ 'mr13': '7f896248a3583d7510ebf98b617b5884',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',
@@ -773,19 +777,19 @@ REF_MD5 = {'mr01': '3e42993bc0e355c77c172b964af7982b',
  'pr08': '09e3fd7c58a6491fd66b3c5585ec1d1f',
  'pr09': '5e90a1d42296412a0ea53e9d6ada0157',
  'pr10': '159ea58bb74bbf9adb377f1e733d152b'}
-REF_SUMMARY = {'mr01': {'nl': 8, 'size': 5271},
- 'mr02': {'nl': 8, 'size': 14354},
- 'mr03': {'nl': 8, 'size': 13258},
- 'mr04': {'nl': 8, 'size': 13170},
- 'mr05': {'nl': 8, 'size': 21994},
- 'mr06': {'nl': 8, 'size': 17235},
- 'mr07': {'nl': 8, 'size': 5073},
- 'mr08': {'nl': 6, 'size': 4548},
- 'mr09': {'nl': 7, 'size': 9644},
- 'mr10': {'nl': 7, 'size': 13226},
- 'mr11': {'nl': 7, 'size': 9021},
- 'mr12': {'nl': 2, 'size': 3075},
- 'mr13': {'nl': 29, 'size': 20721},
+REF_SUMMARY = {'mr01': {'nl': 8, 'size': 5273},
+ 'mr02': {'nl': 8, 'size': 14356},
+ 'mr03': {'nl': 8, 'size': 13260},
+ 'mr04': {'nl': 8, 'size': 13172},
+ 'mr05': {'nl': 8, 'size': 21996},
+ 'mr06': {'nl': 8, 'size': 17237},
+ 'mr07': {'nl': 8, 'size': 5075},
+ 'mr08': {'nl': 6, 'size': 4550},
+ 'mr09': {'nl': 7, 'size': 9646},
+ 'mr10': {'nl': 7, 'size': 13228},
+ 'mr11': {'nl': 7, 'size': 9023},
+ 'mr12': {'nl': 2, 'size': 3077},
+ 'mr13': {'nl': 29, 'size': 20723},
  'pr01': {'by_object': False,
           'fw': '',
           'info_added': True,

@@ -1,5 +1,15 @@
 # R2-D2 Macro System — The User Manual
 
+> **26.100 Flow-Wandmessung:** `FLOW_CAL MEASURE=0.5 TARGET=0.4 BASE=100`
+> friert die manuelle Rechnung und ihren deklarierten Kontext ein.
+> BASE ist der tatsaechlich gedruckte, vom Nutzer angegebene Flow, kein M221-Nachweis.
+> Ohne BASE wie bisher gespeicherter Flow ON, sonst 100. `FLOW_CAL_APPLY`
+> nur idle und bei passendem Kontext/RAM-Rechenzeugen; alte/neustartalte Werte
+> neu berechnen. Keine automatische SD-Druckherkunft und keine native Flow-Aenderung.
+> .96-LIVE-Pins unveraendert. Temp/Iron und Gesamt-M01 bleiben offen.
+> Details: `docs-notes/FLOW-CONTEXT-26.100.md`.
+
+
 > **26.99 Retract-SD-Ergebnis-Kontext:** `RETRACT_SD_RESULT BLOCK=<ganzer Block>`
 > prueft deklarierten Material-/Extruder-/Praeferenzkontext und RAM-Abschlusszeuge.
 > Veraltete Daten, Neustart oder wirksame SD-Fanaenderung: neu messen.
@@ -170,7 +180,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.99`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.100`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.

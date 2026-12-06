@@ -1,7 +1,8 @@
 # C39-13/A38-13 – Ergebnisse: erste konkrete Einstiegsmatrix nach .96
 
 Status: **Quellinventar umgesetzt; .97/.98/.99 schliessen begrenzte deklarierte Smooth-/PA-/Retract-Kontextvertraege.**
-Andere drei Werkzeuge und Gesamt-M01 bleiben offen. Aktueller Gesamtstatus:
+ .100 ergaenzt manuellen Flow-Rechenkontext, keinen SD-Sweep-Nachweis.
+Temp/Iron und Gesamt-M01 bleiben offen. Aktueller Gesamtstatus:
 [AKTUELLE-AUFGABEN.md](AKTUELLE-AUFGABEN.md).
 
 `python3 tools/audit_calibration_results.py` liest die echten Makrokoerper,
@@ -13,7 +14,7 @@ ab, statt ein vollstaendiges Inventar zu erfinden.
 
 | Werkzeug | Erzeugen / Begin | Ergebnis-Einstieg | Gespeicherte Grundlage / Wirkung |
 |---|---|---|---|
-| Flow | FLOW_PRINT_CREATE / _FLOW_SD_BEGIN | FLOW_CAL_APPLY | flow_cal_result aus manueller Wandmessung; kein SD-Sweep-Snapshot. Ruft SET_OVERRIDE_VALUE fuer Flow. |
+| Flow | FLOW_PRINT_CREATE / _FLOW_SD_BEGIN | FLOW_CAL_APPLY | flow_cal_result plus flow_cal_context/RAM-Rechenzeuge aus manueller Wandmessung; kein SD-Sweep-Snapshot. BASE ist manuell deklariert; SET_OVERRIDE_VALUE fuer gespeicherten Flow. |
 | Smooth | SMOOTH_PRINT_CREATE / _SMOOTH_SD_BEGIN | SMOOTH_SD_RESULT | smooth_sd_result: start, step, lines, job, schema/context/test und RAM-Zeuge; delegiert an PA_SMOOTH_RESULT. |
 | PA | PA_PRINT_CREATE / _PA_SD_BEGIN | PA_SD_RESULT | pa_sd_result: start, step, lines, job, schema/context/test und RAM-Zeuge; delegiert an PA_RESULT. |
 | Retract | RETRACT_PRINT_CREATE / _RETRACT_SD_BEGIN | RETRACT_SD_RESULT | retract_sd_result: start, step, blocks, job, schema/context/test und RAM-Zeuge; setzt gespeicherten Retract-Wunsch ueber SET_OVERRIDE_VALUE. .96-LIVE-Prioritaet bleibt hoeher. |
@@ -39,7 +40,9 @@ PA-Teil und Grenzen: [PA-CONTEXT-26.98.md](PA-CONTEXT-26.98.md).
 
 Retract-Teil/Grenzen: [RETRACT-CONTEXT-26.99.md](RETRACT-CONTEXT-26.99.md).
 
-## Breiter Softwareabschluss M01 (nur deklarierte Smooth-/PA-/Retract-Teile umgesetzt)
+Flow-Teil/Grenzen: [FLOW-CONTEXT-26.100.md](FLOW-CONTEXT-26.100.md).
+
+## Breiter Softwareabschluss M01 (deklarierte Smooth-/PA-/Retract-Teile und manueller Flow-Rechenkontext umgesetzt)
 
 1. Typen trennen: manuelle Flowmessung, SD-Sweep, Hardwaremessung und
    informatives Ironing. Nicht pauschal alle Werte bei Menueedits loeschen.
@@ -55,5 +58,5 @@ Retract-Teil/Grenzen: [RETRACT-CONTEXT-26.99.md](RETRACT-CONTEXT-26.99.md).
 5. Gepinnte Dispatchtests, Fehler vor/nach Wirkung, LCD/Web/Handbuch/PDF und
    beide Umgebungen; erst dann begrenzten M01-Teilstatus aendern.
 
-Inventarisierung und begrenzte Smooth-/PA-/Retract-Vertraege sind umgesetzt, Gesamt-M01/Profilhierarchie nicht. Spaeteres
+Inventarisierung und begrenzte Smooth-/PA-/Retract-Vertraege und manueller Flow-Rechenkontext sind umgesetzt, Gesamt-M01/Profilhierarchie nicht. Spaeteres
 Produktpaket braucht eigene Nummer, Vollregression und Voll-ZIP/SHA; .96 bleibt.

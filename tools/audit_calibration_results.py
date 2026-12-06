@@ -32,6 +32,8 @@ def inventory(root=ROOT):
         bodies = {n: config.get('gcode_macro ' + n, 'gcode') for n in names}
         if tool in ('Smooth', 'PA', 'Retract'):
             bodies[result] += '\n' + config.get('gcode_macro _' + tool.upper() + '_SD_CONTEXT', 'gcode')
+        if tool == 'Flow':
+            bodies[result] += '\n' + config.get('gcode_macro _FLOW_CAL_CONTEXT', 'gcode')
         producer = 'tools/r2_' + stem + '_sd.py'
         sources[producer] = hashlib.sha256((root / producer).read_bytes()).hexdigest()
         # Literal key names only: deliberately no template evaluation, imports
