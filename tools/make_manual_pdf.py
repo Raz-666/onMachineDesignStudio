@@ -2167,6 +2167,14 @@ chapter('10','Calibration — the ladder to good prints',
     'Use Kalib SD +/-0.025mm for finer control. No legacy Z bypass during initial heat, homing, mesh or failed '
     'cancel/restore. Existing Temp inter-block heat/cool pause exception stays. NaN/Inf invalid, feedback on '
     'rejection. Normal Z keys/fan unchanged. docs-notes/CALIBRATION-Z-26.82.md. No physical acceptance.'),
+  H2('26.107: Source packs, real bundles and resumable production'),
+  P('56 of61 frozen BOMs available, not56 finished print sets. Three bundles expand their actual '
+    'child-set inventories; five inventories remain missing. Supplemental LDraw CC-BY source pack '
+    'is pinned and SHA-checked: python3 tools/r2_practical.py setup --sources, explicit host setup only. '
+    'New plates contain at most eight copies. Complete older jobs are reused only after BOM, '
+    'numbered-copy, full profile and G-code hash verification. Exact-input private slice cache '
+    'retains completed work without publishing a partial set. No autostart or physical fit approval. '
+    'PRACTICAL-PRINTING-26.107.md.'),
   H2('26.106: Practical production from supplied STL and minifigure'),
   P('Actual CuraEngine slicing with detachable PLA supports now complements the strict original path. '
     'The supplied32607/93061 STL are used at source scale; no hole offsets or intentional hole filling. '

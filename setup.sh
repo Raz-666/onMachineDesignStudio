@@ -758,15 +758,15 @@ if [ -f "${DIR}/tools/r2_practical.py" ]; then
         if python3 -c "import sys;sys.path.insert(0,'${DIR}/tools');from r2_practical import checked_engine;checked_engine()" >/dev/null 2>&1; then
             ok "Praxis-Slicer ready (pinned CuraEngine WASM)"
         else
-            ask_yn "Install practical Bricks/minifig slicer (~6MB download, no printer changes)?" n
+            ask_yn "Install practical Bricks/minifig slicer (slicer + source parts, no printer changes)?" n
             if [ "${ASK_ANSWER}" = "y" ]; then
-                python3 "${DIR}/tools/r2_practical.py" setup && fix "Praxis-Slicer installed" || warn "Praxis-Slicer setup failed"
+                python3 "${DIR}/tools/r2_practical.py" setup --sources && fix "Praxis-Slicer installed" || warn "Praxis-Slicer setup failed"
             else
-                info "Later: python3 ${DIR}/tools/r2_practical.py setup"
+                info "Later: python3 ${DIR}/tools/r2_practical.py setup --sources"
             fi
         fi
     else
-        info "Praxis-GCode needs Node.js; install nodejs with your OS package manager, then python3 ${DIR}/tools/r2_practical.py setup"
+        info "Praxis-GCode needs Node.js; install nodejs with your OS package manager, then python3 ${DIR}/tools/r2_practical.py setup --sources"
     fi
 fi
 

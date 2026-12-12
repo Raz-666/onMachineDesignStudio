@@ -1,0 +1,11 @@
+{
+  "file": "klipper-e3-r2d2-PRAXIS-DRUCKDATEIEN-2026-11-30.107.zip",
+  "workspace_path": "releases/practical107/klipper-e3-r2d2-PRAXIS-DRUCKDATEIEN-2026-11-30.107.zip",
+  "bytes": 129278089,
+  "sha256": "026a9d814bc7d2ea76a1c275ca37c1cfc2bf994bde60f4c2d325a8e1a3e7e2c3",
+  "every_payload_byte_and_crc_verified": true,
+  "actual_moves_rescanned": true,
+  "previous_print_job_bytes_preserved": true,
+  "not_software_source_archive": true,
+  "jobs": 15
+}

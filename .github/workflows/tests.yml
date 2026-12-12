@@ -41,6 +41,7 @@ jobs:
 
       - name: Host voice and imported generator contracts
         run: |
+          trap 'echo "::error title=Host contract failed::$BASH_COMMAND"' ERR
           python3 tools/test_task_consolidation.py
           python3 tools/test_audio_voice.py
           python3 tools/test_release34_integrations.py
@@ -115,6 +116,7 @@ jobs:
           python3 tools/test_release106_profile_writers.py
           python3 tools/test_release107_nozzle_parts.py
           python3 tools/test_release108_practical.py
+          python3 tools/test_release109_production_resume.py
           python3 tools/test_packed_font_sources.py
           python3 tools/test_override_flow_regressions.py
           python3 tools/test_release38_originals_and_sources.py

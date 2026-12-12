@@ -1,5 +1,16 @@
 # R2-D2 Macro System — The User Manual
 
+## .107: Mehr echte Stücklisten, Quellen und fortsetzbare Druckproduktion
+
+56 von 61 Katalogeinträgen haben jetzt eine eingefrorene Stückliste (vorher48).
+Drei Bundles werden aus ihren belegten Kindsets zusammengesetzt; fünf Inventare
+bleiben ausdrücklich unbekannt. Ein separat installierbares, SHA-geprüftes
+LDraw-Ergänzungspaket mit originalen CC-BY-Nachweisen schließt viele Quelllücken.
+Maximal acht Kopien pro neuer Farbplatte; fertig geprüfte alte Jobs bleiben
+erhalten. Abbruch und Wiederaufnahme ohne Veröffentlichung eines Teilsatzes.
+**Nicht gleichbedeutend mit 56 fertigen Drucksets oder physischer Freigabe.**
+Einrichtung und Restlücken: [Praxisfortsetzung .107](docs-notes/PRACTICAL-PRINTING-26.107.md).
+
 ## .106: Gelieferte STL und Minifig werden als Praxis-G-Code verwendet
 
 Ein echter Slicer mit abloesbaren PLA-Stuetzen ergaenzt den strengen Originalpfad.
@@ -245,7 +256,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.106`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.

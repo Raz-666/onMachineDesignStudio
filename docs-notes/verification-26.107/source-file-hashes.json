@@ -1,0 +1,8 @@
+{
+  "tools/r2_practical.py": "653d283af9466070ecc00c1a36b85f3fbb55161c2c71fa8916495407e37f2e77",
+  "tools/r2_practical_sources.py": "da5e05a3a35fe5886815b08fae6e9473cece2dac60c526106a3bf6f5cb55bcf0",
+  "tools/r2_practical_batch.py": "31125684241106be9f01a3605c25c553584f44f9710d72995e3b335dd23b1c42",
+  "tools/r2_inventory_snapshot.py": "769d6d9692f91acc35cb210f7ac297cc1acf03a27d9c4054fe8991cfb1e3f8b9",
+  "tools/lego_rebrickable_ldraw_catalog.py": "2381608e00b0812b9d3823cda8b9128565d5069e9dd1753419a172b0276f602b",
+  "tools/r2_cura_engine.cjs": "f69a9ba8497eb425d510f04aae9292efde13d222a612d699ac8cb7414f56e9b5"
+}

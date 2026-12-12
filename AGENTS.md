@@ -1,3 +1,14 @@
+## .107: Mehr echte Stücklisten, Quellen und fortsetzbare Druckproduktion
+
+56 von 61 Katalogeinträgen haben jetzt eine eingefrorene Stückliste (vorher48).
+Drei Bundles werden aus ihren belegten Kindsets zusammengesetzt; fünf Inventare
+bleiben ausdrücklich unbekannt. Ein separat installierbares, SHA-geprüftes
+LDraw-Ergänzungspaket mit originalen CC-BY-Nachweisen schließt viele Quelllücken.
+Maximal acht Kopien pro neuer Farbplatte; fertig geprüfte alte Jobs bleiben
+erhalten. Abbruch und Wiederaufnahme ohne Veröffentlichung eines Teilsatzes.
+**Nicht gleichbedeutend mit 56 fertigen Drucksets oder physischer Freigabe.**
+Einrichtung und Restlücken: [Praxisfortsetzung .107](docs-notes/PRACTICAL-PRINTING-26.107.md).
+
 ## .106: Gelieferte STL und Minifig werden als Praxis-G-Code verwendet
 
 Ein echter Slicer mit abloesbaren PLA-Stuetzen ergaenzt den strengen Originalpfad.

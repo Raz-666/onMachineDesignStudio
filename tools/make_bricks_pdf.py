@@ -502,12 +502,21 @@ def build_pdf(out_pdf):
             titel='Bricks-Quellkatalog, RC und historische native Generatoren',
         )
         st = doc.story
+        st += H1('26.107: Quellen, Bundles und wiederaufnehmbare Produktion')
+        st += P('56 von61 eingefrorenen Stuecklisten verfuegbar, nicht56 fertige Drucksets. '
+                'Drei Bundles aus ihren echten Kindsets expandiert; fuenf Inventare weiter unbekannt. '
+                'Separates CC-BY-Quellpaket, fester SHA256 und Provenienz je Datei. '
+                'Host: python3 tools/r2_practical.py setup --sources. Keine LCD-Installation.')
+        st += P('Neue Platten mit maximal acht Kopien. Vollstaendige alte Jobs werden nur nach '
+                'BOM-, Kopien-, Profil- und Dateihashpruefung wiederverwendet. Privater exakter '
+                'Slicer-Cache fuer Wiederholungen, kein ausfuehrbarer Teilsatz. Kein Autostart, '
+                'keine physische Passungsfreigabe. PRACTICAL-PRINTING-26.107.md.')
         st += H1('26.106: Praxis-G-Code aus gelieferten STL und Minifig')
         st += P('Ein echter CuraEngine-Slicer mit abloesbaren PLA-Stuetzen ergaenzt den strengen '
                 'Originalpfad. 32607/93061 verwenden die gelieferten STL. Keine Skalierung oder '
                 'Bohrungsoffsets. Kleine Details koennen entfallen, Dekor wird einfarbig. '
                 'Duesen0.2/0.4/0.6, fuer kleine Anschluesse0.2 empfohlen. Kein automatischer Druckstart.')
-        st += P('Einmal am Host: python3 tools/r2_practical.py setup. Minifig-ZIP mit '
+        st += P('Einmal am Host: python3 tools/r2_practical.py setup --sources. Minifig-ZIP mit '
                 'import-minifig importieren. LCD: Teileliste / Praxis-GCode 2x bzw. '
                 'Bricks / Minifig aus ZIP / Minifig-GCode 2x. Die LP-Familie hat neun Einzelteile '
                 '(zwei Haende), nicht15. Minifig-Quelle thall72, CC-BY-NC-SA4.0, nichtkommerziell.')
