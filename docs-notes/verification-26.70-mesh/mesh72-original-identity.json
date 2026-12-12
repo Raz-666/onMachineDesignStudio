@@ -1,0 +1,706 @@
+{
+  "baseline_ref": "dd83f1ef8c1533ec545bc6c9c110fd71a2543c85",
+  "source_geometry_limits_unchanged": true,
+  "triangles_added": 0,
+  "triangles_deleted": 0,
+  "physical_print": false,
+  "records": [
+    {
+      "part_num": "32607",
+      "source_hashes": {
+        "parts/32607.dat": {
+          "sha256": "770b437c732177bbfc6aed08550755c1f8da81f972a1597bc62cba0c53009563",
+          "bytes": 51214
+        },
+        "p/stud2a.dat": {
+          "sha256": "61fbed54b085a30490045309778d1e2a6d95485e6558996b12674f848028d557",
+          "bytes": 866
+        },
+        "p/4-4edge.dat": {
+          "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+          "bytes": 1084
+        },
+        "p/4-4cyli.dat": {
+          "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+          "bytes": 2687
+        },
+        "p/4-4ring2.dat": {
+          "sha256": "6fb38804b1f5e9bee8c0b80caf1397b09454fc58b048dc19045b6f37c8762ab0",
+          "bytes": 1628
+        },
+        "p/stud4.dat": {
+          "sha256": "871cdcab26e7f5113488a24c453d6fabda75b275b06de592e0bfaad4292c12a3",
+          "bytes": 935
+        },
+        "p/4-4ring3.dat": {
+          "sha256": "1f2835ac308154edc2d6f479d8e742a55be981f6167b20bfa100c195bc0731dd",
+          "bytes": 1628
+        },
+        "p/3-4ring1.dat": {
+          "sha256": "e40c29daf302d57b488bb8168aab6755d80adb4e30bc8df24ed34cd42b34dd5c",
+          "bytes": 1196
+        },
+        "p/3-4edge.dat": {
+          "sha256": "d7f5aff979bc227b601abbb8e0226d6055d08eafb5faaf507b3055f712cd4c04",
+          "bytes": 831
+        },
+        "p/1-8cyli.dat": {
+          "sha256": "46def63dc8293ad9a2dd1d1a5cb720b9ba883850e65d3280d2093c664a6140c4",
+          "bytes": 806
+        },
+        "p/2-4cyli.dat": {
+          "sha256": "d486780f0f84893899d9eadcd13150f13a42e15e77a3cda38cdf24ded98862c6",
+          "bytes": 1543
+        },
+        "p/2-4edge.dat": {
+          "sha256": "665400f76566b161c28303cdadce40d17d979a8ff9a8a133675af2d17fbe6763",
+          "bytes": 683
+        },
+        "p/2-4ring4.dat": {
+          "sha256": "55bd36c735c720ee8160709a3b6a3a02d828ec12ef56bcbbaf2eafa066de99b6",
+          "bytes": 1090
+        }
+      },
+      "results": [
+        {
+          "version": "26.70",
+          "triangles": 706,
+          "mismatched_triangle_vertices": 0,
+          "maximum_producer_reference_distance_mm": 0.0,
+          "changed_source_vertices": 57,
+          "logged_source_vertices": 57,
+          "unlogged_changed_source_vertices": 0,
+          "max_actual_vertex_shift_mm": 3.0169889330446855e-05,
+          "audit": {
+            "audited_edge_pairs": 50,
+            "audited_vertex_corrections": 57,
+            "max_original_vertex_shift_mm": 3.0169889330446855e-05,
+            "limit_mm": 0.01,
+            "source_files_modified": false,
+            "triangles_added": 0,
+            "triangles_deleted": 0,
+            "work": 941
+          },
+          "examples": []
+        },
+        {
+          "version": "new",
+          "triangles": 706,
+          "mismatched_triangle_vertices": 0,
+          "maximum_producer_reference_distance_mm": 0.0,
+          "changed_source_vertices": 81,
+          "logged_source_vertices": 81,
+          "unlogged_changed_source_vertices": 0,
+          "max_actual_vertex_shift_mm": 3.0169889330446855e-05,
+          "audit": {
+            "audited_edge_pairs": 50,
+            "audited_vertex_corrections": 81,
+            "max_original_vertex_shift_mm": 3.0169889330446855e-05,
+            "limit_mm": 0.01,
+            "source_files_modified": false,
+            "triangles_added": 0,
+            "triangles_deleted": 0,
+            "work": 941
+          },
+          "examples": []
+        }
+      ]
+    },
+    {
+      "part_num": "93061",
+      "source_hashes": {
+        "parts/93061.dat": {
+          "sha256": "479503c873494afa851a4e6b532f9bf97e2ad3cfd60d7ed3f05e7d3c2f31ef7c",
+          "bytes": 3097
+        },
+        "p/clip7.dat": {
+          "sha256": "e0aeac4f8c21a747d6de760a4d5c3ad99cd9f37dc6340cb2714c08454e119e47",
+          "bytes": 1804
+        },
+        "p/clip15.dat": {
+          "sha256": "6fbd2ecaa55c5a5e09a2b19416f579c3929f509c642cac0b586d543e3817d934",
+          "bytes": 2526
+        },
+        "p/1-4ring2.dat": {
+          "sha256": "98a52c605fc13721f1e86030f67c4233587c8c80243ce8c0889cdc8147894207",
+          "bytes": 882
+        },
+        "p/1-8ring12.dat": {
+          "sha256": "51695c994f3f7132f96bace09cf36005a83d884f93ffa9c5e9a66b3a6a31b25e",
+          "bytes": 426
+        },
+        "p/5-16cylo.dat": {
+          "sha256": "3468b4f9bf29026d7266da964f4298eea5d4bfa30f09d80e11abfb39cc9df797",
+          "bytes": 394
+        },
+        "p/5-16cyli.dat": {
+          "sha256": "3a46e175cd13f2343645b5ba1be54f1f2fdf446cf28392383d511d85eaa7665a",
+          "bytes": 946
+        },
+        "p/5-16edge.dat": {
+          "sha256": "17a9ae47e68e98286d27fc7be4a48e1110d1cae0d3abff658f3378a552857fc3",
+          "bytes": 437
+        },
+        "p/1-8cylo.dat": {
+          "sha256": "870bbbf6052e075598de7dce7efe7a139ea5189820e7a296442fe2b3318c18bf",
+          "bytes": 381
+        },
+        "p/1-8edge.dat": {
+          "sha256": "50436a0bce461198c342dccbccb658a1bffae13e44b7c48689b158c946c2c2ab",
+          "bytes": 480
+        },
+        "p/1-8cyli.dat": {
+          "sha256": "46def63dc8293ad9a2dd1d1a5cb720b9ba883850e65d3280d2093c664a6140c4",
+          "bytes": 806
+        },
+        "p/1-8chrd.dat": {
+          "sha256": "7694157b725563188a6efd69b3f558b00533b375b8a4e82f469497a03e471e74",
+          "bytes": 561
+        },
+        "p/1-16tndis.dat": {
+          "sha256": "98bf2c3ef480d10f1fb8aac9af0240a0a0704b395b9fb61373c719648ae782d2",
+          "bytes": 304
+        },
+        "p/rect.dat": {
+          "sha256": "ffeb2dd3d9b83c38841f18f1f74800fbba9e90c5fb6badfff2a795f08a96cb71",
+          "bytes": 654
+        },
+        "p/rect3.dat": {
+          "sha256": "07ac46908b6668d993b6de0fb001a34cd996542106b80ebc7de63317d8dde865",
+          "bytes": 605
+        },
+        "p/1-4ring12.dat": {
+          "sha256": "0ff1a27681d9f28da3cc1e382f94597090389646a92b7d044b8c4999c024a1e4",
+          "bytes": 1012
+        },
+        "p/1-4cylo.dat": {
+          "sha256": "792a01362608c3f385dd7f01a1bd7d19cf9ed8a40f793266345cc86d1d98f3af",
+          "bytes": 388
+        },
+        "p/1-4edge.dat": {
+          "sha256": "9ce2de7e67bbac575d52cfdc771b9d00856efc9b88002d97db8e665e50f4d467",
+          "bytes": 545
+        },
+        "p/1-4cyli.dat": {
+          "sha256": "5a7168952a5a3570327873b9a5802fa7b3be40967ab78c03b6a2bfd4419a1f10",
+          "bytes": 1044
+        },
+        "p/1-4cyls2.dat": {
+          "sha256": "77a3bf3859fa972a5d047721ef18603694f1a6f83543f955240990be9c9ee9bd",
+          "bytes": 1189
+        },
+        "p/4-4cyli.dat": {
+          "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+          "bytes": 2687
+        },
+        "p/2-4edge.dat": {
+          "sha256": "665400f76566b161c28303cdadce40d17d979a8ff9a8a133675af2d17fbe6763",
+          "bytes": 683
+        },
+        "p/1-4cyls.dat": {
+          "sha256": "aaee6ffe6e4a191d6cad4496677132eb0349303d6e48c13c7a2240dcea1db621",
+          "bytes": 1107
+        },
+        "p/2-4cyli.dat": {
+          "sha256": "d486780f0f84893899d9eadcd13150f13a42e15e77a3cda38cdf24ded98862c6",
+          "bytes": 1543
+        }
+      },
+      "results": [
+        {
+          "version": "26.70",
+          "triangles": 496,
+          "mismatched_triangle_vertices": 28,
+          "maximum_producer_reference_distance_mm": 8.881784197001252e-16,
+          "changed_source_vertices": 104,
+          "logged_source_vertices": 90,
+          "unlogged_changed_source_vertices": 14,
+          "max_actual_vertex_shift_mm": 1.7986348263055327e-05,
+          "audit": {
+            "audited_edge_pairs": 126,
+            "audited_vertex_corrections": 90,
+            "max_original_vertex_shift_mm": 1.7986348263055327e-05,
+            "limit_mm": 0.01,
+            "source_files_modified": false,
+            "triangles_added": 0,
+            "triangles_deleted": 0,
+            "work": 6867
+          },
+          "examples": [
+            {
+              "triangle": 2,
+              "vertex": 2,
+              "candidate": [
+                -1.13136,
+                -3.8949120000000006,
+                -12.921184
+              ],
+              "reference": [
+                -1.13136,
+                -3.894912,
+                -12.921184
+              ],
+              "distance_mm": 4.440892098500626e-16
+            },
+            {
+              "triangle": 4,
+              "vertex": 2,
+              "candidate": [
+                -0.61232,
+                -3.617408,
+                -12.713056000000002
+              ],
+              "reference": [
+                -0.61232,
+                -3.6174079999999997,
+                -12.713056000000002
+              ],
+              "distance_mm": 4.440892098500626e-16
+            },
+            {
+              "triangle": 5,
+              "vertex": 1,
+              "candidate": [
+                -0.61232,
+                -3.617408,
+                -12.713056000000002
+              ],
+              "reference": [
+                -0.61232,
+                -3.6174079999999997,
+                -12.713056000000002
+              ],
+              "distance_mm": 4.440892098500626e-16
+            },
+            {
+              "triangle": 5,
+              "vertex": 2,
+              "candidate": [
+                -1.13136,
+                -3.8949120000000006,
+                -12.921184
+              ],
+              "reference": [
+                -1.13136,
+                -3.894912,
+                -12.921184
+              ],
+              "distance_mm": 4.440892098500626e-16
+            },
+            {
+              "triangle": 7,
+              "vertex": 2,
+              "candidate": [
+                -0.61232,
+                -3.617408,
+                -12.713056000000002
+              ],
+              "reference": [
+                -0.61232,
+                -3.6174079999999997,
+                -12.713056000000002
+              ],
+              "distance_mm": 4.440892098500626e-16
+            }
+          ]
+        },
+        {
+          "version": "new",
+          "triangles": 496,
+          "mismatched_triangle_vertices": 0,
+          "maximum_producer_reference_distance_mm": 0.0,
+          "changed_source_vertices": 178,
+          "logged_source_vertices": 178,
+          "unlogged_changed_source_vertices": 0,
+          "max_actual_vertex_shift_mm": 1.7986348263055327e-05,
+          "audit": {
+            "audited_edge_pairs": 126,
+            "audited_vertex_corrections": 178,
+            "max_original_vertex_shift_mm": 1.7986348263055327e-05,
+            "limit_mm": 0.01,
+            "source_files_modified": false,
+            "triangles_added": 0,
+            "triangles_deleted": 0,
+            "work": 6867
+          },
+          "examples": []
+        }
+      ]
+    },
+    {
+      "part_num": "24866",
+      "source_hashes": {
+        "parts/24866.dat": {
+          "sha256": "242e680233c32e8a9ba6e0f974061bbc1622b69bd2d91c2192ee16cc093a3508",
+          "bytes": 6872
+        },
+        "p/stud2a.dat": {
+          "sha256": "61fbed54b085a30490045309778d1e2a6d95485e6558996b12674f848028d557",
+          "bytes": 866
+        },
+        "p/4-4edge.dat": {
+          "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+          "bytes": 1084
+        },
+        "p/4-4cyli.dat": {
+          "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+          "bytes": 2687
+        },
+        "p/4-4ring2.dat": {
+          "sha256": "6fb38804b1f5e9bee8c0b80caf1397b09454fc58b048dc19045b6f37c8762ab0",
+          "bytes": 1628
+        },
+        "p/4-4cylo.dat": {
+          "sha256": "d6ca97ee2e75918b3309a5c88aafcd2455b3a316f7cef8963517c19f1d86b38f",
+          "bytes": 383
+        },
+        "p/4-4ring1.dat": {
+          "sha256": "4ae21061a6d0c9c80c608decb750f16fe1d113d84e08ef2f6082bcbb0f55194c",
+          "bytes": 1641
+        },
+        "p/stud4.dat": {
+          "sha256": "871cdcab26e7f5113488a24c453d6fabda75b275b06de592e0bfaad4292c12a3",
+          "bytes": 935
+        },
+        "p/4-4ring3.dat": {
+          "sha256": "1f2835ac308154edc2d6f479d8e742a55be981f6167b20bfa100c195bc0731dd",
+          "bytes": 1628
+        },
+        "parts/s/24866s01.dat": {
+          "sha256": "6341a73739e8bf3ec9e4b718963a51f3598814077a034a42e7b757f8bf348184",
+          "bytes": 16215
+        }
+      },
+      "results": [
+        {
+          "version": "26.70",
+          "triangles": 1002,
+          "mismatched_triangle_vertices": 0,
+          "maximum_producer_reference_distance_mm": 0.0,
+          "changed_source_vertices": 50,
+          "logged_source_vertices": 50,
+          "unlogged_changed_source_vertices": 0,
+          "max_actual_vertex_shift_mm": 2.5453541710653048e-05,
+          "audit": {
+            "audited_edge_pairs": 44,
+            "audited_vertex_corrections": 50,
+            "max_original_vertex_shift_mm": 2.5453541710653048e-05,
+            "limit_mm": 0.01,
+            "source_files_modified": false,
+            "triangles_added": 0,
+            "triangles_deleted": 0,
+            "work": 803
+          },
+          "examples": []
+        },
+        {
+          "version": "new",
+          "triangles": 1002,
+          "mismatched_triangle_vertices": 0,
+          "maximum_producer_reference_distance_mm": 0.0,
+          "changed_source_vertices": 74,
+          "logged_source_vertices": 74,
+          "unlogged_changed_source_vertices": 0,
+          "max_actual_vertex_shift_mm": 2.5453541710653048e-05,
+          "audit": {
+            "audited_edge_pairs": 44,
+            "audited_vertex_corrections": 74,
+            "max_original_vertex_shift_mm": 2.5453541710653048e-05,
+            "limit_mm": 0.01,
+            "source_files_modified": false,
+            "triangles_added": 0,
+            "triangles_deleted": 0,
+            "work": 803
+          },
+          "examples": []
+        }
+      ]
+    },
+    {
+      "part_num": "30093",
+      "source_hashes": {
+        "parts/30093.dat": {
+          "sha256": "934e8964d5d6217ad5d339233869ef7b6c503ed8c7ab3a1c86cad3905c11100c",
+          "bytes": 14318
+        },
+        "p/stud3.dat": {
+          "sha256": "d29e9160faeaf85b2b72a098e89a81f41e0082517a82065d7b1f149b5fd2addd",
+          "bytes": 710
+        },
+        "p/4-4edge.dat": {
+          "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+          "bytes": 1084
+        },
+        "p/4-4disc.dat": {
+          "sha256": "a00b5547776f61a7389d303616987c76b3c4de86ad8ec32f22857e1bd5e5e40f",
+          "bytes": 1137
+        },
+        "p/4-4cyli.dat": {
+          "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+          "bytes": 2687
+        },
+        "p/4-4ring1.dat": {
+          "sha256": "4ae21061a6d0c9c80c608decb750f16fe1d113d84e08ef2f6082bcbb0f55194c",
+          "bytes": 1641
+        },
+        "p/4-4cylc.dat": {
+          "sha256": "0183cffc7f56a2f3e5e3511f0d07ac484d3039c2d41bee802a94344ec95ec8bd",
+          "bytes": 476
+        },
+        "p/t04q5000.dat": {
+          "sha256": "deeea454937bc900d1838e7b2ff7d1d3b9e873b8df9e971f2a49e43fb7d69e27",
+          "bytes": 17120
+        },
+        "p/4-8sphe.dat": {
+          "sha256": "37fa33d0b13605e0e1a84b8e0917953d42beebee08dc444e1bd44015acd64d9e",
+          "bytes": 623
+        },
+        "p/1-8sphe.dat": {
+          "sha256": "c38f9b8df6f260a26e920d8bbfb2d6b11667026e0675733d7fc2d3653ef92c53",
+          "bytes": 4040
+        },
+        "p/4-4cylj1x1e.dat": {
+          "sha256": "5461210746416c9afd7ace34801bfac535c0f3dc425f245d6ffc1e49b48eb581",
+          "bytes": 571
+        },
+        "p/2-4cylj1x1e.dat": {
+          "sha256": "e1564ef4c9032f2a2ba961d41ab6cef2fb7af14f661e48792346ed09c0fa984c",
+          "bytes": 546
+        },
+        "p/1-4edge.dat": {
+          "sha256": "9ce2de7e67bbac575d52cfdc771b9d00856efc9b88002d97db8e665e50f4d467",
+          "bytes": 545
+        },
+        "p/2-4cylj1x1.dat": {
+          "sha256": "e1be848a39a9564cfce62cfdb89c8d8731870ee0478cb7d83016b5961d180ac1",
+          "bytes": 534
+        },
+        "p/1-4cyls.dat": {
+          "sha256": "aaee6ffe6e4a191d6cad4496677132eb0349303d6e48c13c7a2240dcea1db621",
+          "bytes": 1107
+        },
+        "p/2-4cyli.dat": {
+          "sha256": "d486780f0f84893899d9eadcd13150f13a42e15e77a3cda38cdf24ded98862c6",
+          "bytes": 1543
+        },
+        "p/t08q3333.dat": {
+          "sha256": "6179663617ac8131a5af7e8d08a52142c75f3fe7811d23bc884d4dbd82fd43b3",
+          "bytes": 9621
+        },
+        "p/t08q4000.dat": {
+          "sha256": "af02960d2e1298265090fb0effc113f54e736b106b7277e8ab76cddf7b12d055",
+          "bytes": 9713
+        },
+        "p/t04i3077.dat": {
+          "sha256": "c6ab281cef7259e968efde603e2a9358fc202d24e56e1bd5824772b96f28eae7",
+          "bytes": 5072
+        },
+        "p/t04q4000.dat": {
+          "sha256": "f8ef60398476c46e6d971529df81caa6eed03b18b8193d4bd427528bd9419263",
+          "bytes": 17659
+        }
+      },
+      "results": [
+        {
+          "version": "26.70",
+          "triangles": 1896,
+          "mismatched_triangle_vertices": 21,
+          "maximum_producer_reference_distance_mm": 4.440892098500626e-16,
+          "changed_source_vertices": 534,
+          "logged_source_vertices": 524,
+          "unlogged_changed_source_vertices": 10,
+          "max_actual_vertex_shift_mm": 0.0004619412292949311,
+          "audit": {
+            "audited_edge_pairs": 312,
+            "audited_vertex_corrections": 524,
+            "max_original_vertex_shift_mm": 0.0004619412292949311,
+            "limit_mm": 0.01,
+            "source_files_modified": false,
+            "triangles_added": 0,
+            "triangles_deleted": 0,
+            "work": 5994
+          },
+          "examples": [
+            {
+              "triangle": 506,
+              "vertex": 1,
+              "candidate": [
+                -0.46864000000000006,
+                1.13136,
+                9.600000000000001
+              ],
+              "reference": [
+                -0.4686400000000001,
+                1.13136,
+                9.600000000000001
+              ],
+              "distance_mm": 5.551115123125783e-17
+            },
+            {
+              "triangle": 508,
+              "vertex": 2,
+              "candidate": [
+                -0.46864000000000006,
+                1.13136,
+                9.600000000000001
+              ],
+              "reference": [
+                -0.4686400000000001,
+                1.13136,
+                9.600000000000001
+              ],
+              "distance_mm": 5.551115123125783e-17
+            },
+            {
+              "triangle": 530,
+              "vertex": 1,
+              "candidate": [
+                -0.46864000000000006,
+                -1.13136,
+                9.600000000000001
+              ],
+              "reference": [
+                -0.4686400000000001,
+                -1.13136,
+                9.600000000000001
+              ],
+              "distance_mm": 5.551115123125783e-17
+            },
+            {
+              "triangle": 532,
+              "vertex": 2,
+              "candidate": [
+                -0.46864000000000006,
+                -1.13136,
+                9.600000000000001
+              ],
+              "reference": [
+                -0.4686400000000001,
+                -1.13136,
+                9.600000000000001
+              ],
+              "distance_mm": 5.551115123125783e-17
+            },
+            {
+              "triangle": 539,
+              "vertex": 2,
+              "candidate": [
+                -0.46864000000000006,
+                1.13136,
+                9.600000000000001
+              ],
+              "reference": [
+                -0.46863999999999995,
+                1.13136,
+                9.600000000000001
+              ],
+              "distance_mm": 1.1102230246251565e-16
+            }
+          ]
+        },
+        {
+          "version": "new",
+          "triangles": 1896,
+          "mismatched_triangle_vertices": 0,
+          "maximum_producer_reference_distance_mm": 0.0,
+          "changed_source_vertices": 540,
+          "logged_source_vertices": 540,
+          "unlogged_changed_source_vertices": 0,
+          "max_actual_vertex_shift_mm": 0.0004619412292949311,
+          "audit": {
+            "audited_edge_pairs": 312,
+            "audited_vertex_corrections": 540,
+            "max_original_vertex_shift_mm": 0.0004619412292949311,
+            "limit_mm": 0.01,
+            "source_files_modified": false,
+            "triangles_added": 0,
+            "triangles_deleted": 0,
+            "work": 5994
+          },
+          "examples": []
+        }
+      ]
+    },
+    {
+      "part_num": "53451",
+      "source_hashes": {
+        "parts/53451.dat": {
+          "sha256": "84c97139fbc684919588a7c160858f55fe7fa9517527ce3481ec30419c1bed55",
+          "bytes": 34777
+        },
+        "p/4-4ring1.dat": {
+          "sha256": "4ae21061a6d0c9c80c608decb750f16fe1d113d84e08ef2f6082bcbb0f55194c",
+          "bytes": 1641
+        },
+        "p/4-4edge.dat": {
+          "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+          "bytes": 1084
+        },
+        "p/stud3.dat": {
+          "sha256": "d29e9160faeaf85b2b72a098e89a81f41e0082517a82065d7b1f149b5fd2addd",
+          "bytes": 710
+        },
+        "p/4-4disc.dat": {
+          "sha256": "a00b5547776f61a7389d303616987c76b3c4de86ad8ec32f22857e1bd5e5e40f",
+          "bytes": 1137
+        },
+        "p/4-4cyli.dat": {
+          "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+          "bytes": 2687
+        },
+        "p/4-8sphe.dat": {
+          "sha256": "37fa33d0b13605e0e1a84b8e0917953d42beebee08dc444e1bd44015acd64d9e",
+          "bytes": 623
+        },
+        "p/1-8sphe.dat": {
+          "sha256": "c38f9b8df6f260a26e920d8bbfb2d6b11667026e0675733d7fc2d3653ef92c53",
+          "bytes": 4040
+        }
+      },
+      "results": [
+        {
+          "version": "26.70",
+          "triangles": 464,
+          "mismatched_triangle_vertices": 0,
+          "maximum_producer_reference_distance_mm": 0.0,
+          "changed_source_vertices": 56,
+          "logged_source_vertices": 56,
+          "unlogged_changed_source_vertices": 0,
+          "max_actual_vertex_shift_mm": 0.006154122483496335,
+          "audit": {
+            "audited_edge_pairs": 32,
+            "audited_vertex_corrections": 56,
+            "max_original_vertex_shift_mm": 0.006154122483496335,
+            "limit_mm": 0.013,
+            "source_files_modified": false,
+            "triangles_added": 0,
+            "triangles_deleted": 0,
+            "work": 348
+          },
+          "examples": []
+        },
+        {
+          "version": "new",
+          "triangles": 464,
+          "mismatched_triangle_vertices": 0,
+          "maximum_producer_reference_distance_mm": 0.0,
+          "changed_source_vertices": 56,
+          "logged_source_vertices": 56,
+          "unlogged_changed_source_vertices": 0,
+          "max_actual_vertex_shift_mm": 0.006154122483496335,
+          "audit": {
+            "audited_edge_pairs": 32,
+            "audited_vertex_corrections": 56,
+            "max_original_vertex_shift_mm": 0.006154122483496335,
+            "limit_mm": 0.013,
+            "source_files_modified": false,
+            "triangles_added": 0,
+            "triangles_deleted": 0,
+            "work": 348
+          },
+          "examples": []
+        }
+      ]
+    }
+  ]
+}

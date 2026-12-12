@@ -1,0 +1,2 @@
+PASS exact original failed union pair; every input ring unchanged; no native arrangement
+{'overlay_calls': 0, 'coordinate_pair_work': 6406, 'stored_coordinates': 0, 'max_pair_coordinates': 2000000, 'max_overlay_work': 50000000, 'max_result_coordinates': 65536, 'max_stored_coordinates': 250000, 'partitioned_intersections': 0, 'component_index_queries': 0, 'component_candidate_pairs': 0, 'max_components': 4096, 'max_component_queries': 32768, 'max_component_pairs': 32768, 'geometry_simplified': False, 'fragments_deleted': False, 'disjoint_polygon_unions': 1}

@@ -1,0 +1,111 @@
+{
+  "conclusion": "failure",
+  "databaseId": 47343415835,
+  "event": "pull_request",
+  "headSha": "2063616c498812f519c7e1722e602dd5552b479c",
+  "jobs": [
+    {
+      "completedAt": "2026-12-04T13:27:49Z",
+      "conclusion": "failure",
+      "databaseId": 145076902924,
+      "name": "suite",
+      "startedAt": "2026-12-04T13:24:28Z",
+      "status": "completed",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@v5",
+          "number": 2,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/setup-python@v7",
+          "number": 3,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Install the external dependencies",
+          "number": 4,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Full source review capacity (including evidence and manifest)",
+          "number": 5,
+          "status": "completed"
+        },
+        {
+          "conclusion": "failure",
+          "name": "Host voice and imported generator contracts",
+          "number": 6,
+          "status": "completed"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "Legacy audit and golden contracts",
+          "number": 7,
+          "status": "completed"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "Generator and host integration sweep",
+          "number": 8,
+          "status": "completed"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "Shell syntax (setup.sh + update.sh)",
+          "number": 9,
+          "status": "completed"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "STL numeric geometry and extrusion regressions (offline)",
+          "number": 10,
+          "status": "completed"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "Streaming simulations (watcher RSS stays flat)",
+          "number": 11,
+          "status": "completed"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "Megatest (101 generator runs at parameter extremes)",
+          "number": 12,
+          "status": "completed"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "Post Run actions/setup-python@v7",
+          "number": 23,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@v5",
+          "number": 24,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 25,
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/Raz-666/onMachineDesignStudio/actions/runs/47343415835/job/145076902924"
+    }
+  ],
+  "status": "completed",
+  "url": "https://github.com/Raz-666/onMachineDesignStudio/actions/runs/47343415835"
+}

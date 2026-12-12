@@ -752,6 +752,24 @@ if [ -f "${DIR}/tools/r2_catalog_cli.py" ]; then
     fi
 fi
 
+# .106 practical slicing: explicit opt-in, never install from the watcher/LCD.
+if [ -f "${DIR}/tools/r2_practical.py" ]; then
+    if command -v node >/dev/null 2>&1; then
+        if python3 -c "import sys;sys.path.insert(0,'${DIR}/tools');from r2_practical import checked_engine;checked_engine()" >/dev/null 2>&1; then
+            ok "Praxis-Slicer ready (pinned CuraEngine WASM)"
+        else
+            ask_yn "Install practical Bricks/minifig slicer (slicer + source parts, no printer changes)?" n
+            if [ "${ASK_ANSWER}" = "y" ]; then
+                python3 "${DIR}/tools/r2_practical.py" setup --sources && fix "Praxis-Slicer installed" || warn "Praxis-Slicer setup failed"
+            else
+                info "Later: python3 ${DIR}/tools/r2_practical.py setup --sources"
+            fi
+        fi
+    else
+        info "Praxis-GCode needs Node.js; install nodejs with your OS package manager, then python3 ${DIR}/tools/r2_practical.py setup --sources"
+    fi
+fi
+
 # =====================================================================================
 #  10) summary
 # =====================================================================================

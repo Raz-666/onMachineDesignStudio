@@ -1,0 +1,9 @@
+{
+  "source_ref": "f4f84e610d5a0281bdcfefe283b6afb4d2919ee9",
+  "source_file": "macros/12_maintenance.cfg",
+  "section": "_FLOW_SD_CLEANUP",
+  "fixture": "testfixtures/calibration_cleanup_26_79.cfg",
+  "sha256": "49614f20fc5d945e432a9bf815c861ed8e6418b72951daf830de502f91bd5265",
+  "exact_section_copy": true,
+  "installable": false
+}

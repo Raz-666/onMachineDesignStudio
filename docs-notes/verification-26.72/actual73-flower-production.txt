@@ -1,0 +1,1 @@
+PASS PRODUCTION actual original 24866: 8908 whole body centerlines, 0 outside. NOT A COMPLETE SET; INDEPENDENT STAGED GATE.

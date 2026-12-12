@@ -1,0 +1,7 @@
+{
+  "previous_ref": "926677c97f9111b6c03c32f08da17ecdc88ad214",
+  "cases": 23,
+  "previous_stamp_bytes_and_summaries_equal": true,
+  "legacy_engine_only_stamp_and_strict_blocks_nozzle_wiring": true,
+  "geometry_oracle_not_relaxed": true
+}

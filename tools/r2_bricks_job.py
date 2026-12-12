@@ -238,6 +238,13 @@ def build(http,basket,output,batch_builder,settings,tick=lambda:None):
                 total_bytes+=src.stat().st_size
                 if total_bytes>MAX_OUTPUT_BYTES:raise CatalogError('Bricks: Ausgabe-Speicherbudget erreicht - keine Teilausgabe')
                 src.rename(target/name);record['file']=name
+                proof=record.get('independent_original_source_check')
+                if proof:
+                    # Child proof rows use the child batch's local indices;
+                    # bind them to the final manifest exactly like instances.
+                    proof['mesh_audits']={str(selection[int(local)][0]):audit for local,audit in proof['mesh_audits'].items()}
+                    for field_record in proof['source_fields']:
+                        field_record['row']=selection[field_record['row']][0]
                 for item in record['instances']:
                     index,offset,n=selection[item['row']]
                     item['row']=index;item['row_copy']=offset+item['copy']

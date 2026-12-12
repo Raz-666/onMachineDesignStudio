@@ -1,0 +1,19 @@
+test_both_ends_unique_no_source_mutation_and_every_shift_logged (__main__.ContourSeams.test_both_ends_unique_no_source_mutation_and_every_shift_logged) ... ok
+test_budgets_and_cancel (__main__.ContourSeams.test_budgets_and_cancel) ... ok
+test_limit_ambiguous_wrong_valence_and_whole_edge_deletion_rejected (__main__.ContourSeams.test_limit_ambiguous_wrong_valence_and_whole_edge_deletion_rejected) ... ok
+test_no_new_crossing_of_unrelated_closed_feature (__main__.ContourSeams.test_no_new_crossing_of_unrelated_closed_feature) ... ok
+test_actual_build_keeps_full_repair_receipt_and_no_autostart (__main__.MeshSeams.test_actual_build_keeps_full_repair_receipt_and_no_autostart) ... ok
+test_long_gap_and_missing_large_cap_not_repaired (__main__.MeshSeams.test_long_gap_and_missing_large_cap_not_repaired) ... ok
+test_mesh_budgets_and_stop (__main__.MeshSeams.test_mesh_budgets_and_stop) ... ok
+test_no_wholesale_weld_of_nearby_closed_solids (__main__.MeshSeams.test_no_wholesale_weld_of_nearby_closed_solids) ... ok
+test_whole_opposite_boundary_edges_colors_index_order_and_point_bounds (__main__.MeshSeams.test_whole_opposite_boundary_edges_colors_index_order_and_point_bounds) ... ok
+test_only_clipped_actual_shallow_faces_can_close_a_slab (__main__.SourceSlab.test_only_clipped_actual_shallow_faces_can_close_a_slab) ... ok
+test_candidate_plans_are_isolated_and_margin_is_explicit (__main__.SupportAndGeometryContracts.test_candidate_plans_are_isolated_and_margin_is_explicit) ... ok
+test_collection_extracts_only_material_not_contact_lines (__main__.SupportAndGeometryContracts.test_collection_extracts_only_material_not_contact_lines) ... ok
+test_existing_model_support_keeps_original_footprint_and_source (__main__.SupportAndGeometryContracts.test_existing_model_support_keeps_original_footprint_and_source) ... ok
+test_margin_retry_does_not_mask_cancel_or_exhausted_budget (__main__.SupportAndGeometryContracts.test_margin_retry_does_not_mask_cancel_or_exhausted_budget) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.206s
+
+OK

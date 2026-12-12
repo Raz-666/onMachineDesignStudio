@@ -55,9 +55,27 @@ def refresh(store, http, force=False):
 def inventory(store, http, set_num, force=False):
     set_num = identifier(set_num)
     # Authoritative inventory, not the uploaded adapted flower draft.
-    records = list(pages(http, 'sets/'+set_num+'/parts/', {'page_size':1000,'inc_minifig_parts':1}, force))
-    if not records:
-        raise CatalogError('Set inventory empty')
+    budget={'nodes':0,'rows':0}
+    def gather(number,stack=()):
+        if number in stack or len(stack)>=8:raise CatalogError('Cyclic/deep set bundle')
+        budget['nodes']+=1
+        if budget['nodes']>128:raise CatalogError('Set bundle expansion budget')
+        found=list(pages(http,'sets/'+number+'/parts/',{'page_size':1000,'inc_minifig_parts':1},force))
+        if not found:
+            children=list(pages(http,'sets/'+number+'/sets/',{'page_size':1000},force))
+            if not children:raise CatalogError('Set inventory empty')
+            for child in children:
+                count=child['quantity'];child_num=identifier(child['set']['set_num'])
+                if type(count)is not int or not 1<=count<=100000:raise CatalogError('Invalid child-set quantity')
+                for row in gather(child_num,stack+(number,)):
+                    row=dict(row);row['quantity']*=count
+                    row['source_inventory_path']=[number]+row.get('source_inventory_path',[child_num])
+                    found.append(row)
+        budget['rows']+=len(found)
+        if budget['rows']>100000 or sum(r['quantity']for r in found)>100000:
+            raise CatalogError('Set bundle quantity budget')
+        return found
+    records=gather(set_num)
     with store.db:
         store.db.execute("DELETE FROM items WHERE domain='bricks' AND kind=?", ('inventory-'+set_num,))
         for index,row in enumerate(records):
@@ -67,6 +85,7 @@ def inventory(store, http, set_num, force=False):
                       dict(part_num=p['part_num'], name=p['name'], color_id=c['id'],
                            color_name=c['name'], color_rgb=c.get('rgb'), color_is_trans=bool(c.get('is_trans',False)), quantity=int(row['quantity']),
                            is_spare=bool(row.get('is_spare')), source_set=set_num,
+                           source_inventory_path=row.get('source_inventory_path',[set_num]),
                            external_ids=p.get('external_ids',{})))
     return records
 

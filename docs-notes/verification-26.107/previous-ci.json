@@ -1,0 +1,53 @@
+{
+  "run": 48997194097,
+  "head": "63d9755734e89ccbe933e0d53075b03f1675c2bd",
+  "conclusion": "failure",
+  "failed_step": "Host voice and imported generator contracts",
+  "full_log_download": "blocked by network EOF",
+  "root_cause_established": false,
+  "annotations": [
+    {
+      "message": "Process completed with exit code 1.",
+      "path": ".github",
+      "start_line": 2889,
+      "title": ""
+    },
+    {
+      "message": "injected native cancel failure",
+      "path": "tools/test_release81_calibration_stop.py",
+      "start_line": 16,
+      "title": ""
+    },
+    {
+      "message": "injected native cancel failure",
+      "path": "tools/test_release81_calibration_stop.py",
+      "start_line": 16,
+      "title": ""
+    },
+    {
+      "message": "injected native cancel failure",
+      "path": "tools/test_release81_calibration_stop.py",
+      "start_line": 16,
+      "title": ""
+    },
+    {
+      "message": "injected native cancel failure",
+      "path": "tools/test_release81_calibration_stop.py",
+      "start_line": 16,
+      "title": ""
+    },
+    {
+      "message": "injected native cancel failure",
+      "path": "tools/test_release81_calibration_stop.py",
+      "start_line": 16,
+      "title": ""
+    },
+    {
+      "message": "injected native cancel failure",
+      "path": "tools/test_release81_calibration_stop.py",
+      "start_line": 16,
+      "title": ""
+    }
+  ],
+  "new_error_trap": true
+}

@@ -29,6 +29,11 @@ PIXEL grid: 7 wide x 9 tall, advance 8, rows top->bottom, bit 6..0 = col 0..6.
 Charset must match the LCD charset in macros/16_labels.cfg exactly.
 """
 import os
+import io
+import lzma
+import json
+import hashlib
+from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 CHARSET = ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
@@ -312,6 +317,38 @@ def is_dot_comp(comp):
     return min(w, h) >= 0.55 * max(w, h)
 
 
+def font_source_exists(path):
+    return os.path.isfile(path) or os.path.isfile(os.fspath(path) + '.xz')
+
+
+def load_source_font(path, size):
+    """Read original raw or SHA-pinned lossless build-time font source.
+
+    Nothing is fetched or unpacked into the source tree. Runtime label tables
+    remain embedded and unchanged; the Pi does not need this build helper.
+    """
+    path = Path(path)
+    if path.is_file():
+        return ImageFont.truetype(str(path), size)
+    packed = Path(str(path) + '.xz')
+    meta = json.loads((path.parent / 'packed-sources.json').read_text())
+    if meta.get('format') != 'r2-font-source-xz/1':
+        raise ValueError('Unknown packed font source format')
+    row = next((r for r in meta['files'] if r['file'] == path.name), None)
+    if row is None or not 0 < row['bytes'] <= 2 * 1024 * 1024:
+        raise ValueError('Missing or oversized packed font source')
+    if not 0 < row['xz_bytes'] <= 2 * 1024 * 1024 or packed.stat().st_size != row['xz_bytes']:
+        raise ValueError('Invalid packed font source size')
+    blob = packed.read_bytes()
+    if len(blob) != row['xz_bytes'] or hashlib.sha256(blob).hexdigest() != row['xz_sha256']:
+        raise ValueError('Packed font source checksum mismatch')
+    decoder = lzma.LZMADecompressor(memlimit=128 * 1024 * 1024)
+    raw = decoder.decompress(blob, max_length=row['bytes'] + 1)
+    if not decoder.eof or decoder.unused_data or len(raw) != row['bytes'] or hashlib.sha256(raw).hexdigest() != row['sha256']:
+        raise ValueError('Original font source checksum/length mismatch')
+    return ImageFont.truetype(io.BytesIO(raw), size)
+
+
 def build_stroke_font(ttf_path, mono=False, thresh=100):
     """R73: BASELINE-ALIGNED stroke fonts.
 
@@ -321,7 +358,7 @@ def build_stroke_font(ttf_path, mono=False, thresh=100):
     as 'A' and 'g' barely dipped: the printed text looked 'compressed' and was
     never baseline-aligned. Coordinates stay x-right / y-DOWN as before.
     """
-    font = ImageFont.truetype(ttf_path, PX)
+    font = load_source_font(ttf_path, PX)
     a, dsc = font.getmetrics()
     scale = TOTAL_UNITS / float(a + dsc)
 
@@ -474,7 +511,7 @@ KEEP_BOTTOM = set('gjpqy\u00df,;Q!?_@%&')
 
 def build_pixel_font(ttf_path, cols=7, rows=9, thresh=0.22):
     px_size = 72
-    font = ImageFont.truetype(ttf_path, px_size)
+    font = load_source_font(ttf_path, px_size)
     a, dsc = font.getmetrics()
     glyphs = {}
     for ch in CHARSET:
@@ -612,7 +649,7 @@ def main():
     ]
     for name, fname, mode in r82:
         path = os.path.join(src_dir, fname)
-        if not os.path.isfile(path):
+        if not font_source_exists(path):
             print('!! %s missing (%s) - skipped' % (fname, path))
             continue
         g, m = build_stroke_font(path, mono=False)
@@ -647,7 +684,7 @@ def main():
     ]
     for name, fname, _unused in r116:
         path = os.path.join(src_dir, fname)
-        if not os.path.isfile(path):
+        if not font_source_exists(path):
             print('!! %s missing (%s) - skipped' % (fname, path))
             continue
         g, m = build_stroke_font(path, mono=False)

@@ -1,0 +1,2399 @@
+{
+  "schema": "r2-practical-delivery/1",
+  "jobs": [
+    {
+      "job": "SuppliedParts-Nozzle-0.2",
+      "parts": 2,
+      "rows": 2,
+      "plates": 1,
+      "nozzle": 0.2,
+      "layer_h": 0.12,
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "actual_gcode": [
+        {
+          "file": "Plate-001-Color-2.gcode",
+          "layers": 137,
+          "extrusion_moves": 77004,
+          "instances_with_extrusion": 2,
+          "actual_move_bounds": [
+            [
+              8.783,
+              8.259,
+              0.12
+            ],
+            [
+              45.671,
+              25.047,
+              16.44
+            ]
+          ],
+          "sha256": "2b22071c878830a9c6843ea5fd474c9e775daad7b70ca05c9b98259444df8722",
+          "bytes": 2380920
+        }
+      ],
+      "geometry": [
+        {
+          "id": "32607",
+          "source": "user-upload-variant",
+          "sha256": "578ded85a15f3794543099ab6e98fa0308d5b7ef283b75fcb4be429581a6b0ef"
+        },
+        {
+          "id": "93061",
+          "source": "user-upload-variant",
+          "sha256": "b6f409c1d10d6f01a4b5211d567b0dbb1ae3bd8d365a6a5b560b8b20d409abd1"
+        }
+      ],
+      "complete_requested_bom": true,
+      "physical_fit_verified": false
+    },
+    {
+      "job": "SuppliedParts-Nozzle-0.4",
+      "parts": 2,
+      "rows": 2,
+      "plates": 1,
+      "nozzle": 0.4,
+      "layer_h": 0.2,
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "actual_gcode": [
+        {
+          "file": "Plate-001-Color-2.gcode",
+          "layers": 82,
+          "extrusion_moves": 30532,
+          "instances_with_extrusion": 2,
+          "actual_move_bounds": [
+            [
+              8.412,
+              7.754,
+              0.2
+            ],
+            [
+              45.925,
+              26.02,
+              16.4
+            ]
+          ],
+          "sha256": "ad5db1d91329f5aae6dba00ba4a1bf2cd2c37d0f78875d81cfee37cef436d145",
+          "bytes": 930183
+        }
+      ],
+      "geometry": [
+        {
+          "id": "32607",
+          "source": "user-upload-variant",
+          "sha256": "578ded85a15f3794543099ab6e98fa0308d5b7ef283b75fcb4be429581a6b0ef"
+        },
+        {
+          "id": "93061",
+          "source": "user-upload-variant",
+          "sha256": "b6f409c1d10d6f01a4b5211d567b0dbb1ae3bd8d365a6a5b560b8b20d409abd1"
+        }
+      ],
+      "complete_requested_bom": true,
+      "physical_fit_verified": false
+    },
+    {
+      "job": "SuppliedParts-Nozzle-0.6",
+      "parts": 2,
+      "rows": 2,
+      "plates": 1,
+      "nozzle": 0.6,
+      "layer_h": 0.2,
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "actual_gcode": [
+        {
+          "file": "Plate-001-Color-2.gcode",
+          "layers": 82,
+          "extrusion_moves": 23405,
+          "instances_with_extrusion": 2,
+          "actual_move_bounds": [
+            [
+              7.985,
+              7.315,
+              0.2
+            ],
+            [
+              48.218,
+              27.43,
+              16.4
+            ]
+          ],
+          "sha256": "815af72a4c1f7652079078da6bc98dafb6cab7eff122d7d6cbaa7a87be7e6e24",
+          "bytes": 731593
+        }
+      ],
+      "geometry": [
+        {
+          "id": "32607",
+          "source": "user-upload-variant",
+          "sha256": "578ded85a15f3794543099ab6e98fa0308d5b7ef283b75fcb4be429581a6b0ef"
+        },
+        {
+          "id": "93061",
+          "source": "user-upload-variant",
+          "sha256": "b6f409c1d10d6f01a4b5211d567b0dbb1ae3bd8d365a6a5b560b8b20d409abd1"
+        }
+      ],
+      "complete_requested_bom": true,
+      "physical_fit_verified": false
+    },
+    {
+      "job": "Minifig-LP-Nozzle-0.2",
+      "parts": 9,
+      "rows": 8,
+      "plates": 3,
+      "nozzle": 0.2,
+      "layer_h": 0.12,
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "actual_gcode": [
+        {
+          "file": "Plate-001-Color-14.gcode",
+          "layers": 93,
+          "extrusion_moves": 125730,
+          "instances_with_extrusion": 3,
+          "actual_move_bounds": [
+            [
+              9.029,
+              9.916,
+              0.12
+            ],
+            [
+              21.068,
+              65.471,
+              11.16
+            ]
+          ],
+          "sha256": "6e392c83323fe5dd08b91e09cb7a1b095e0ce692511d120c4433df32661bdd72",
+          "bytes": 3829949
+        },
+        {
+          "file": "Plate-002-Color-4.gcode",
+          "layers": 66,
+          "extrusion_moves": 45591,
+          "instances_with_extrusion": 3,
+          "actual_move_bounds": [
+            [
+              9.028,
+              9.028,
+              0.12
+            ],
+            [
+              26.178,
+              70.739,
+              7.92
+            ]
+          ],
+          "sha256": "c70f7307c4a4d9b712b952c4573dcc7030d7370b3f0e6bc1a757d8a24048b579",
+          "bytes": 1551901
+        },
+        {
+          "file": "Plate-003-Color-1.gcode",
+          "layers": 66,
+          "extrusion_moves": 54177,
+          "instances_with_extrusion": 3,
+          "actual_move_bounds": [
+            [
+              8.478,
+              9.449,
+              0.12
+            ],
+            [
+              22.689,
+              74.978,
+              7.92
+            ]
+          ],
+          "sha256": "0b0c4662694884fa62bd2a334b96472004ba313698f1face78d21859a7ed84ca",
+          "bytes": 2030286
+        }
+      ],
+      "geometry": [
+        {
+          "id": "3626a",
+          "source": "user-upload-minifig",
+          "sha256": "df0be0531f2eeab04fdd807a6e19c9eecefa1c563133a34c2a6fb005dd3739fc"
+        },
+        {
+          "id": "973",
+          "source": "user-upload-minifig",
+          "sha256": "801fc053bfcb138dae644b7f7d5c1e064b4af012a3612793893ff78bb1fa0cb9"
+        },
+        {
+          "id": "970",
+          "source": "user-upload-minifig",
+          "sha256": "06f2ad42428ffb76ba9e5611bcdc83231281f7e021cf3b029d76e7bd1fdcec40"
+        },
+        {
+          "id": "971_lp",
+          "source": "user-upload-minifig",
+          "sha256": "cfa85a491e5ca1b231ae2611805ffb752e63a65ca55adde0de68aa453ec77ba2"
+        },
+        {
+          "id": "972_lp",
+          "source": "user-upload-minifig",
+          "sha256": "b7182a360d729988fd3f13906a3707fd4f863f41fa91635801392868f11d654a"
+        },
+        {
+          "id": "981_lp",
+          "source": "user-upload-minifig",
+          "sha256": "345a46d95bf254fe7492ff4ccbd8eb491b9b9376985e2109716bdd6e77a3ee99"
+        },
+        {
+          "id": "982_lp",
+          "source": "user-upload-minifig",
+          "sha256": "73200f5157071376713cb324b735de64958815f694cb5c75c0a0466bbd5db989"
+        },
+        {
+          "id": "983_lp",
+          "source": "user-upload-minifig",
+          "sha256": "08f3132d22e79c60a98d3ca7f90f9b84659b1a0d8658d1f98acf4a25095638c4"
+        }
+      ],
+      "complete_requested_bom": true,
+      "physical_fit_verified": false
+    },
+    {
+      "job": "MicroOrchid-6569161-1-Nozzle-0.2",
+      "parts": 39,
+      "rows": 15,
+      "plates": 7,
+      "nozzle": 0.2,
+      "layer_h": 0.12,
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "actual_gcode": [
+        {
+          "file": "Plate-001-Color-2.gcode",
+          "layers": 53,
+          "extrusion_moves": 27254,
+          "instances_with_extrusion": 6,
+          "actual_move_bounds": [
+            [
+              9.028,
+              9.028,
+              0.12
+            ],
+            [
+              18.972,
+              132.572,
+              6.36
+            ]
+          ],
+          "sha256": "bb62a4c52496a07e1c422e86ae0002fb28676bc9a8938312da16389aee4ee73a",
+          "bytes": 1210454
+        },
+        {
+          "file": "Plate-002-Color-84.gcode",
+          "layers": 40,
+          "extrusion_moves": 45980,
+          "instances_with_extrusion": 1,
+          "actual_move_bounds": [
+            [
+              9.03,
+              9.03,
+              0.12
+            ],
+            [
+              42.97,
+              42.97,
+              4.8
+            ]
+          ],
+          "sha256": "f2dd6478473aab416540ba452c24088a1bbc2f31a68e4b5d6df54f978e26f0ae",
+          "bytes": 1643804
+        },
+        {
+          "file": "Plate-003-Color-288.gcode",
+          "layers": 60,
+          "extrusion_moves": 78064,
+          "instances_with_extrusion": 12,
+          "actual_move_bounds": [
+            [
+              9.028,
+              9.028,
+              0.12
+            ],
+            [
+              39.912,
+              206.972,
+              7.2
+            ]
+          ],
+          "sha256": "63d6f4ac3c49248123216a9a2ac8ef2c7c7adb2857f9f8d9c15b9c0ef8f45a74",
+          "bytes": 3459410
+        },
+        {
+          "file": "Plate-004-Color-70.gcode",
+          "layers": 53,
+          "extrusion_moves": 41105,
+          "instances_with_extrusion": 4,
+          "actual_move_bounds": [
+            [
+              8.538,
+              8.574,
+              0.12
+            ],
+            [
+              71.495,
+              38.109,
+              6.36
+            ]
+          ],
+          "sha256": "464c6f862c16e7af46cf25440d8df7135ebc91819a8bee87f7a2716b15372b65",
+          "bytes": 1477246
+        },
+        {
+          "file": "Plate-005-Color-25.gcode",
+          "layers": 40,
+          "extrusion_moves": 39160,
+          "instances_with_extrusion": 4,
+          "actual_move_bounds": [
+            [
+              9.818,
+              9.648,
+              0.12
+            ],
+            [
+              71.946,
+              17.952,
+              4.8
+            ]
+          ],
+          "sha256": "a40af11b2dff6f28afc58404d5e8c239cf10776ae991c38c42282689a9b93d1c",
+          "bytes": 1327828
+        },
+        {
+          "file": "Plate-006-Color-15.gcode",
+          "layers": 39,
+          "extrusion_moves": 308163,
+          "instances_with_extrusion": 8,
+          "actual_move_bounds": [
+            [
+              8.783,
+              8.259,
+              0.12
+            ],
+            [
+              202.017,
+              25.047,
+              4.68
+            ]
+          ],
+          "sha256": "b5627f455f815b7288f957151c37a82177c80db175828ce5d38973df4c8e2988",
+          "bytes": 9593294
+        },
+        {
+          "file": "Plate-007-Color-19.gcode",
+          "layers": 66,
+          "extrusion_moves": 137444,
+          "instances_with_extrusion": 4,
+          "actual_move_bounds": [
+            [
+              9.03,
+              9.028,
+              0.12
+            ],
+            [
+              123.005,
+              42.972,
+              7.92
+            ]
+          ],
+          "sha256": "f954d0587920936f1d0d23396b9e9356f8df4a1f0d5c8f8cec5c06511defd293",
+          "bytes": 4932888
+        }
+      ],
+      "geometry": [
+        {
+          "id": "11477",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "11833",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "15712",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "18674",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "20482",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "24246",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "24866",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "30093",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "32607",
+          "source": "user-upload-variant",
+          "sha256": "578ded85a15f3794543099ab6e98fa0308d5b7ef283b75fcb4be429581a6b0ef"
+        },
+        {
+          "id": "37762",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "60474",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "60478",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "64847",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "66792",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "93061",
+          "source": "user-upload-variant",
+          "sha256": "b6f409c1d10d6f01a4b5211d567b0dbb1ae3bd8d365a6a5b560b8b20d409abd1"
+        }
+      ],
+      "complete_requested_bom": true,
+      "physical_fit_verified": false
+    },
+    {
+      "job": "6614216-1-Nozzle-0.2",
+      "parts": 39,
+      "rows": 26,
+      "plates": 15,
+      "nozzle": 0.2,
+      "layer_h": 0.12,
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "actual_gcode": [
+        {
+          "file": "Plate-001-Color-378.gcode",
+          "layers": 53,
+          "extrusion_moves": 45696,
+          "instances_with_extrusion": 8,
+          "actual_move_bounds": [
+            [
+              9.028,
+              9.028,
+              0.12
+            ],
+            [
+              18.972,
+              176.572,
+              6.36
+            ]
+          ],
+          "sha256": "ea4f5fd33b1a79f4f95205d98fcd4f66a615d916c2a74ddb879ba3d9c15a5743",
+          "bytes": 1992715
+        },
+        {
+          "file": "Plate-002-Color-84.gcode",
+          "layers": 40,
+          "extrusion_moves": 45980,
+          "instances_with_extrusion": 1,
+          "actual_move_bounds": [
+            [
+              9.03,
+              9.03,
+              0.12
+            ],
+            [
+              42.97,
+              42.97,
+              4.8
+            ]
+          ],
+          "sha256": "f2dd6478473aab416540ba452c24088a1bbc2f31a68e4b5d6df54f978e26f0ae",
+          "bytes": 1643804
+        },
+        {
+          "file": "Plate-003-Color-288.gcode",
+          "layers": 40,
+          "extrusion_moves": 51050,
+          "instances_with_extrusion": 5,
+          "actual_move_bounds": [
+            [
+              9.028,
+              9.028,
+              0.12
+            ],
+            [
+              162.552,
+              26.552,
+              4.8
+            ]
+          ],
+          "sha256": "55e778163f99e7d60f233d4b156c77ca66c3c5dcfac95503ea9822ad2cfb8c51",
+          "bytes": 2084944
+        },
+        {
+          "file": "Plate-004-Color-26.gcode",
+          "layers": 80,
+          "extrusion_moves": 27005,
+          "instances_with_extrusion": 2,
+          "actual_move_bounds": [
+            [
+              10.123,
+              9.648,
+              0.12
+            ],
+            [
+              42.337,
+              23.893,
+              9.6
+            ]
+          ],
+          "sha256": "1597dca30e6aa05182af92c6884e9fdb60664b7b6e4d316e025d2982b7147f51",
+          "bytes": 955407
+        },
+        {
+          "file": "Plate-005-Color-15.gcode",
+          "layers": 80,
+          "extrusion_moves": 44311,
+          "instances_with_extrusion": 2,
+          "actual_move_bounds": [
+            [
+              10.123,
+              7.876,
+              0.12
+            ],
+            [
+              45.373,
+              23.893,
+              9.6
+            ]
+          ],
+          "sha256": "dd1eeb0b181bc2975cf97d6c7a13e1470061326b8684d38d2917c5aab99ebfe0",
+          "bytes": 1491097
+        },
+        {
+          "file": "Plate-006-Color-14.gcode",
+          "layers": 80,
+          "extrusion_moves": 23789,
+          "instances_with_extrusion": 2,
+          "actual_move_bounds": [
+            [
+              10.123,
+              9.848,
+              0.12
+            ],
+            [
+              42.366,
+              23.893,
+              9.6
+            ]
+          ],
+          "sha256": "7848f2c3fa9a85997be7aa2fe6f124b1c35f598d82674114698374bb447f4e66",
+          "bytes": 853438
+        },
+        {
+          "file": "Plate-007-Color-28.gcode",
+          "layers": 80,
+          "extrusion_moves": 30372,
+          "instances_with_extrusion": 3,
+          "actual_move_bounds": [
+            [
+              10.123,
+              9.848,
+              0.12
+            ],
+            [
+              60.366,
+              23.893,
+              9.6
+            ]
+          ],
+          "sha256": "046755a2fe79e55524ac37dcbf7696c60821c44de06ff720ad9c8a356f9a8144",
+          "bytes": 1086497
+        },
+        {
+          "file": "Plate-008-Color-191.gcode",
+          "layers": 52,
+          "extrusion_moves": 27047,
+          "instances_with_extrusion": 1,
+          "actual_move_bounds": [
+            [
+              9.025,
+              7.876,
+              0.12
+            ],
+            [
+              21.16,
+              21.031,
+              6.24
+            ]
+          ],
+          "sha256": "6fabadd2969a9058710dfdc9e8fff5912d39276021c38cbe39f5927699845c19",
+          "bytes": 869978
+        },
+        {
+          "file": "Plate-009-Color-5.gcode",
+          "layers": 52,
+          "extrusion_moves": 47506,
+          "instances_with_extrusion": 2,
+          "actual_move_bounds": [
+            [
+              9.024,
+              7.876,
+              0.12
+            ],
+            [
+              40.295,
+              21.031,
+              6.24
+            ]
+          ],
+          "sha256": "cc66d122dd649616d4af84405d1029fbfd565ef5e256110ca9f1ebe49ae490a9",
+          "bytes": 1534037
+        },
+        {
+          "file": "Plate-010-Color-0.gcode",
+          "layers": 93,
+          "extrusion_moves": 46607,
+          "instances_with_extrusion": 2,
+          "actual_move_bounds": [
+            [
+              7.753,
+              7.753,
+              0.12
+            ],
+            [
+              44.647,
+              23.447,
+              11.16
+            ]
+          ],
+          "sha256": "9548c140d577e2de81e50c24a7dcecc29bd9534f63ebffe44a76a6453cdafbdf",
+          "bytes": 1790928
+        },
+        {
+          "file": "Plate-011-Color-30.gcode",
+          "layers": 43,
+          "extrusion_moves": 20483,
+          "instances_with_extrusion": 1,
+          "actual_move_bounds": [
+            [
+              10.116,
+              10.11,
+              0.12
+            ],
+            [
+              20.055,
+              19.704,
+              5.16
+            ]
+          ],
+          "sha256": "70d22d6911625e71e1a82aa18fd42bcc43cfd8feb26f1bb924c58c6c73cc7f7e",
+          "bytes": 664530
+        },
+        {
+          "file": "Plate-012-Color-25.gcode",
+          "layers": 43,
+          "extrusion_moves": 20483,
+          "instances_with_extrusion": 1,
+          "actual_move_bounds": [
+            [
+              10.116,
+              10.11,
+              0.12
+            ],
+            [
+              20.055,
+              19.704,
+              5.16
+            ]
+          ],
+          "sha256": "70d22d6911625e71e1a82aa18fd42bcc43cfd8feb26f1bb924c58c6c73cc7f7e",
+          "bytes": 664530
+        },
+        {
+          "file": "Plate-013-Color-4.gcode",
+          "layers": 43,
+          "extrusion_moves": 27057,
+          "instances_with_extrusion": 2,
+          "actual_move_bounds": [
+            [
+              10.116,
+              9.848,
+              0.12
+            ],
+            [
+              38.324,
+              19.704,
+              5.16
+            ]
+          ],
+          "sha256": "5d9f67614405d11208a8bee2e4c019dec0ab002bc91294c7fa45212853b7cc84",
+          "bytes": 900275
+        },
+        {
+          "file": "Plate-014-Color-19.gcode",
+          "layers": 66,
+          "extrusion_moves": 155162,
+          "instances_with_extrusion": 6,
+          "actual_move_bounds": [
+            [
+              9.03,
+              9.028,
+              0.12
+            ],
+            [
+              173.37,
+              42.972,
+              7.92
+            ]
+          ],
+          "sha256": "638a0f51f19f7ddc3614583443f36d4a3b264882f83979ec8cfb4d8564a84100",
+          "bytes": 5570778
+        },
+        {
+          "file": "Plate-015-Color-70.gcode",
+          "layers": 40,
+          "extrusion_moves": 4453,
+          "instances_with_extrusion": 1,
+          "actual_move_bounds": [
+            [
+              8.368,
+              8.575,
+              0.12
+            ],
+            [
+              27.632,
+              16.504,
+              4.8
+            ]
+          ],
+          "sha256": "9bed706c457cefae733893d3ee734e6a113405974d24cb7a17a87a0b1e03a835",
+          "bytes": 173965
+        }
+      ],
+      "geometry": [
+        {
+          "id": "11477",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "11833",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "18674",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "24866",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "35480",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "3623",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "39262",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "39262",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "39262",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "39262",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "4367",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "4367",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "4367",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "4733",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "54200",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "5904",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "5904",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "5904",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "5904",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "60474",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "66792",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "68211",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "78258",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "85861",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "85861",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "85861",
+          "source": "ldraw-source",
+          "sha256": null
+        }
+      ],
+      "complete_requested_bom": true,
+      "physical_fit_verified": false
+    },
+    {
+      "job": "6614217-1-Nozzle-0.2",
+      "parts": 46,
+      "rows": 16,
+      "plates": 7,
+      "nozzle": 0.2,
+      "layer_h": 0.12,
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "actual_gcode": [
+        {
+          "file": "Plate-001-Color-15.gcode",
+          "layers": 40,
+          "extrusion_moves": 34769,
+          "instances_with_extrusion": 6,
+          "actual_move_bounds": [
+            [
+              9.448,
+              9.028,
+              0.12
+            ],
+            [
+              151.405,
+              18.972,
+              4.8
+            ]
+          ],
+          "sha256": "fa7d891501b565a3fce2da26f378e12e2dde6717ae4b77962a3209024de68205",
+          "bytes": 1423888
+        },
+        {
+          "file": "Plate-002-Color-2.gcode",
+          "layers": 53,
+          "extrusion_moves": 84409,
+          "instances_with_extrusion": 14,
+          "actual_move_bounds": [
+            [
+              9.028,
+              9.028,
+              0.12
+            ],
+            [
+              108.152,
+              210.572,
+              6.36
+            ]
+          ],
+          "sha256": "7b2383c1766b0870bf27db5656581d91017162df6752e01df6834a7e5cb1eebc",
+          "bytes": 3364013
+        },
+        {
+          "file": "Plate-003-Color-10.gcode",
+          "layers": 66,
+          "extrusion_moves": 90102,
+          "instances_with_extrusion": 11,
+          "actual_move_bounds": [
+            [
+              9.028,
+              8.759,
+              0.12
+            ],
+            [
+              203.972,
+              44.972,
+              7.92
+            ]
+          ],
+          "sha256": "6e334d7d8119b0597b8ab524df81c2251108d7bfb7551bf606e278d263a0ccb6",
+          "bytes": 3738842
+        },
+        {
+          "file": "Plate-004-Color-84.gcode",
+          "layers": 40,
+          "extrusion_moves": 82802,
+          "instances_with_extrusion": 5,
+          "actual_move_bounds": [
+            [
+              9.03,
+              9.028,
+              0.12
+            ],
+            [
+              171.805,
+              42.97,
+              4.8
+            ]
+          ],
+          "sha256": "07dd5d5cb155a5d9fe8a129396c232f48cf775b1797be3ef704346bcac20a46e",
+          "bytes": 3258787
+        },
+        {
+          "file": "Plate-005-Color-288.gcode",
+          "layers": 60,
+          "extrusion_moves": 12110,
+          "instances_with_extrusion": 4,
+          "actual_move_bounds": [
+            [
+              9.028,
+              9.028,
+              0.12
+            ],
+            [
+              72.972,
+              18.972,
+              7.2
+            ]
+          ],
+          "sha256": "d66d6d633117c2594eca4764f2b43f4f706a6812818285cc378ed4fa4de1e29b",
+          "bytes": 615126
+        },
+        {
+          "file": "Plate-006-Color-226.gcode",
+          "layers": 33,
+          "extrusion_moves": 25608,
+          "instances_with_extrusion": 4,
+          "actual_move_bounds": [
+            [
+              9.692,
+              9.028,
+              0.12
+            ],
+            [
+              16.426,
+              95.184,
+              3.96
+            ]
+          ],
+          "sha256": "f0e5e466f394137d51ae67096ee8b449c348811fbf283e18ff220b5477a72017",
+          "bytes": 876992
+        },
+        {
+          "file": "Plate-007-Color-19.gcode",
+          "layers": 66,
+          "extrusion_moves": 123284,
+          "instances_with_extrusion": 2,
+          "actual_move_bounds": [
+            [
+              9.03,
+              9.028,
+              0.12
+            ],
+            [
+              84.972,
+              42.972,
+              7.92
+            ]
+          ],
+          "sha256": "fd58fa4911cadbf56d6a407515db99b091c59022cb25975a24c7be7bf9dda735",
+          "bytes": 4434550
+        }
+      ],
+      "geometry": [
+        {
+          "id": "1126",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "11477",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "11610",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "11833",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "15712",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "24246",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "26047",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "35480",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "37762",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "4032a",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "53451",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "60474",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "60478",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "61252",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "66792",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "85861",
+          "source": "ldraw-source",
+          "sha256": null
+        }
+      ],
+      "complete_requested_bom": true,
+      "physical_fit_verified": false
+    },
+    {
+      "job": "BLACKROSE-1-Nozzle-0.2",
+      "parts": 56,
+      "rows": 20,
+      "plates": 6,
+      "nozzle": 0.2,
+      "layer_h": 0.12,
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "actual_gcode": [
+        {
+          "file": "Plate-001-Color-72.gcode",
+          "layers": 80,
+          "extrusion_moves": 35975,
+          "instances_with_extrusion": 2,
+          "actual_move_bounds": [
+            [
+              9.028,
+              9.028,
+              0.12
+            ],
+            [
+              52.972,
+              22.887,
+              9.6
+            ]
+          ],
+          "sha256": "f90abfd2c3b214b7690719f0d80c149da020adcab54cb6f88ce2ecbcece21219",
+          "bytes": 1454886
+        },
+        {
+          "file": "Plate-002-Color-288.gcode",
+          "layers": 66,
+          "extrusion_moves": 275747,
+          "instances_with_extrusion": 25,
+          "actual_move_bounds": [
+            [
+              7.83,
+              9.028,
+              0.12
+            ],
+            [
+              83.368,
+              205.99,
+              7.92
+            ]
+          ],
+          "sha256": "6ba8315efc55b1381d4e54424a98fafce7a7b283837dee82c76fee40fd47de94",
+          "bytes": 11425066
+        },
+        {
+          "file": "Plate-003-Color-0.gcode",
+          "layers": 185,
+          "extrusion_moves": 746590,
+          "instances_with_extrusion": 17,
+          "actual_move_bounds": [
+            [
+              7.763,
+              7.895,
+              0.12
+            ],
+            [
+              97.829,
+              202.644,
+              22.2
+            ]
+          ],
+          "sha256": "25a20895a07d50d36a35980beee315c9947088e643a09f99ca5e604854d9c59b",
+          "bytes": 27258566
+        },
+        {
+          "file": "Plate-004-Color-27.gcode",
+          "layers": 93,
+          "extrusion_moves": 27088,
+          "instances_with_extrusion": 1,
+          "actual_move_bounds": [
+            [
+              9.028,
+              9.028,
+              0.12
+            ],
+            [
+              26.972,
+              26.972,
+              11.16
+            ]
+          ],
+          "sha256": "eb562c40c23c2982550568ec649f368574f0ff91cb309f2cecef4cfd2827d22e",
+          "bytes": 1137718
+        },
+        {
+          "file": "Plate-005-Color-4.gcode",
+          "layers": 40,
+          "extrusion_moves": 68160,
+          "instances_with_extrusion": 9,
+          "actual_move_bounds": [
+            [
+              9.132,
+              9.161,
+              0.12
+            ],
+            [
+              205.673,
+              41.274,
+              4.8
+            ]
+          ],
+          "sha256": "7f6f8ac0eddba5f300153ea9ba6ab0b1eb8c6124e5256314304248a70f989d60",
+          "bytes": 2588423
+        },
+        {
+          "file": "Plate-006-Color-2.gcode",
+          "layers": 49,
+          "extrusion_moves": 24224,
+          "instances_with_extrusion": 2,
+          "actual_move_bounds": [
+            [
+              9.028,
+              8.002,
+              0.12
+            ],
+            [
+              52.972,
+              24.584,
+              5.88
+            ]
+          ],
+          "sha256": "329fd09f7e2a4c5b3aee46e5ff663ca0249321a1dbace381cfa18b78eec286cc",
+          "bytes": 988845
+        }
+      ],
+      "geometry": [
+        {
+          "id": "11211",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "15712",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "1686",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "29119",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "29120",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "3003",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "30377",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "32016",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "32062",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "32803",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "35787",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "3941",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "4032a",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "42195",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "47456",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "48336",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "60470b",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "61252",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "75937",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "79897",
+          "source": "ldraw-source",
+          "sha256": null
+        }
+      ],
+      "complete_requested_bom": true,
+      "physical_fit_verified": false
+    },
+    {
+      "job": "PINKROSE-1-Nozzle-0.2",
+      "parts": 56,
+      "rows": 18,
+      "plates": 10,
+      "nozzle": 0.2,
+      "layer_h": 0.12,
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "actual_gcode": [
+        {
+          "file": "Plate-001-Color-29.gcode",
+          "layers": 133,
+          "extrusion_moves": 719004,
+          "instances_with_extrusion": 16,
+          "actual_move_bounds": [
+            [
+              9.028,
+              9.028,
+              0.12
+            ],
+            [
+              207.372,
+              210.927,
+              15.96
+            ]
+          ],
+          "sha256": "71655a05dc834f364b5625c5d6d1a793a63ef065f709c3514791e247806e7507",
+          "bytes": 27614743
+        },
+        {
+          "file": "Plate-002-Color-288.gcode",
+          "layers": 85,
+          "extrusion_moves": 246059,
+          "instances_with_extrusion": 12,
+          "actual_move_bounds": [
+            [
+              9.028,
+              7.83,
+              0.12
+            ],
+            [
+              206.41,
+              53.42,
+              10.2
+            ]
+          ],
+          "sha256": "553036b2c08be81847abd70abe84052a4cd02f17bb5a5ace3b3162c93d316ad0",
+          "bytes": 9535239
+        },
+        {
+          "file": "Plate-003-Color-0.gcode",
+          "layers": 60,
+          "extrusion_moves": 47243,
+          "instances_with_extrusion": 5,
+          "actual_move_bounds": [
+            [
+              9.047,
+              9.028,
+              0.12
+            ],
+            [
+              122.972,
+              18.972,
+              7.2
+            ]
+          ],
+          "sha256": "8d93b0d1aa81022c8e7a37f0ebf09ab63e3be1844d94d357001410cff2b8fd6f",
+          "bytes": 1784401
+        },
+        {
+          "file": "Plate-004-Color-4.gcode",
+          "layers": 40,
+          "extrusion_moves": 75365,
+          "instances_with_extrusion": 10,
+          "actual_move_bounds": [
+            [
+              9.132,
+              9.161,
+              0.12
+            ],
+            [
+              205.673,
+              66.874,
+              4.8
+            ]
+          ],
+          "sha256": "42262fd62126d7bceeed071724ddd776b416c6f54e5272cb31d5a3046a1b02ef",
+          "bytes": 2849262
+        },
+        {
+          "file": "Plate-005-Color-71.gcode",
+          "layers": 40,
+          "extrusion_moves": 7126,
+          "instances_with_extrusion": 1,
+          "actual_move_bounds": [
+            [
+              9.132,
+              9.16,
+              0.12
+            ],
+            [
+              50.472,
+              15.639,
+              4.8
+            ]
+          ],
+          "sha256": "6010e1ce1660620f872d390d5a15af131e225cd9d023b9bfdf5b572e92252513",
+          "bytes": 303033
+        },
+        {
+          "file": "Plate-006-Color-5.gcode",
+          "layers": 100,
+          "extrusion_moves": 143240,
+          "instances_with_extrusion": 5,
+          "actual_move_bounds": [
+            [
+              9.257,
+              9.028,
+              0.12
+            ],
+            [
+              164.584,
+              30.972,
+              12.0
+            ]
+          ],
+          "sha256": "2877dcd728f610b7183954f1712426362cfa065e04363b7fb68c51e7b1cd06e4",
+          "bytes": 5403177
+        },
+        {
+          "file": "Plate-007-Color-28.gcode",
+          "layers": 33,
+          "extrusion_moves": 12819,
+          "instances_with_extrusion": 2,
+          "actual_move_bounds": [
+            [
+              9.692,
+              9.028,
+              0.12
+            ],
+            [
+              16.426,
+              47.931,
+              3.96
+            ]
+          ],
+          "sha256": "10f5123a0d433df7b54259a878c00d34b95f36494a6a710ae030feec0e8a6e1c",
+          "bytes": 439795
+        },
+        {
+          "file": "Plate-008-Color-26.gcode",
+          "layers": 66,
+          "extrusion_moves": 13140,
+          "instances_with_extrusion": 1,
+          "actual_move_bounds": [
+            [
+              9.028,
+              10.135,
+              0.12
+            ],
+            [
+              22.757,
+              18.875,
+              7.92
+            ]
+          ],
+          "sha256": "0ae6cf1e3e7b09c766631932c3cc6091c8e470770fbe58556defa486b20e66b4",
+          "bytes": 482827
+        },
+        {
+          "file": "Plate-009-Color-72.gcode",
+          "layers": 93,
+          "extrusion_moves": 72429,
+          "instances_with_extrusion": 3,
+          "actual_move_bounds": [
+            [
+              9.028,
+              8.915,
+              0.12
+            ],
+            [
+              66.557,
+              26.972,
+              11.16
+            ]
+          ],
+          "sha256": "7fdb5cbf40845367023595301d084af3583ceb97ee9ae1cb120e65f3938b0646",
+          "bytes": 2860804
+        },
+        {
+          "file": "Plate-010-Color-378.gcode",
+          "layers": 80,
+          "extrusion_moves": 30599,
+          "instances_with_extrusion": 1,
+          "actual_move_bounds": [
+            [
+              10.11,
+              10.11,
+              0.12
+            ],
+            [
+              37.09,
+              37.09,
+              9.6
+            ]
+          ],
+          "sha256": "abfe4c1db2b21396f3cb5e88ea48c9e0b803b504750fc19de7beabef02f51423",
+          "bytes": 1159571
+        }
+      ],
+      "geometry": [
+        {
+          "id": "11477",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "15469",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "15712",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "3022",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "32016",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "32062",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "32073",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "35480",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "42195",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "4304",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "49097",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "53451",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "59900",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "61975",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "85834",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "89678",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "90258",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "98284",
+          "source": "ldraw-source",
+          "sha256": null
+        }
+      ],
+      "complete_requested_bom": true,
+      "physical_fit_verified": false
+    },
+    {
+      "job": "REDROSE-1-Nozzle-0.2",
+      "parts": 64,
+      "rows": 21,
+      "plates": 9,
+      "nozzle": 0.2,
+      "layer_h": 0.12,
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "actual_gcode": [
+        {
+          "file": "Plate-001-Color-15.gcode",
+          "layers": 26,
+          "extrusion_moves": 11171,
+          "instances_with_extrusion": 1,
+          "actual_move_bounds": [
+            [
+              9.448,
+              9.448,
+              0.12
+            ],
+            [
+              26.552,
+              26.552,
+              3.12
+            ]
+          ],
+          "sha256": "fdd7f9962b96732ac0a0bffea637805b3bcdd1b0e014ed2427d8c8c81978d26b",
+          "bytes": 403075
+        },
+        {
+          "file": "Plate-002-Color-4.gcode",
+          "layers": 185,
+          "extrusion_moves": 815710,
+          "instances_with_extrusion": 25,
+          "actual_move_bounds": [
+            [
+              9.028,
+              9.028,
+              0.12
+            ],
+            [
+              201.85,
+              205.6,
+              22.2
+            ]
+          ],
+          "sha256": "78bdb31c8b7a231687dac96793235a9b04ce657a62c64c7d21a7ef89fd71d044",
+          "bytes": 29183351
+        },
+        {
+          "file": "Plate-003-Color-27.gcode",
+          "layers": 60,
+          "extrusion_moves": 6995,
+          "instances_with_extrusion": 1,
+          "actual_move_bounds": [
+            [
+              9.028,
+              8.913,
+              0.12
+            ],
+            [
+              18.972,
+              18.567,
+              7.2
+            ]
+          ],
+          "sha256": "212dd21d8bf3e5d810c95b69797066bbdefb31866b3f9fecd3dfdb4aa07d4598",
+          "bytes": 274133
+        },
+        {
+          "file": "Plate-004-Color-70.gcode",
+          "layers": 66,
+          "extrusion_moves": 73315,
+          "instances_with_extrusion": 6,
+          "actual_move_bounds": [
+            [
+              9.028,
+              9.028,
+              0.12
+            ],
+            [
+              156.154,
+              34.972,
+              7.92
+            ]
+          ],
+          "sha256": "6e10f1acb9819921b83105649567e40cee57e8f729ebd73c5eea0092e74bc64f",
+          "bytes": 2812870
+        },
+        {
+          "file": "Plate-005-Color-288.gcode",
+          "layers": 80,
+          "extrusion_moves": 220002,
+          "instances_with_extrusion": 12,
+          "actual_move_bounds": [
+            [
+              7.83,
+              9.028,
+              0.12
+            ],
+            [
+              69.764,
+              200.049,
+              9.6
+            ]
+          ],
+          "sha256": "c5f92cb2e2ec1db8e950b0bcb920ee40e76d2655c4f2f89213c127ba0529a39e",
+          "bytes": 9310256
+        },
+        {
+          "file": "Plate-006-Color-5.gcode",
+          "layers": 33,
+          "extrusion_moves": 14176,
+          "instances_with_extrusion": 2,
+          "actual_move_bounds": [
+            [
+              9.048,
+              9.048,
+              0.12
+            ],
+            [
+              35.352,
+              18.152,
+              3.96
+            ]
+          ],
+          "sha256": "d5b0eb663dd8b477b6736d8225d16e54eb42e716ef81189abb76be9c74c6e6e6",
+          "bytes": 508616
+        },
+        {
+          "file": "Plate-007-Color-320.gcode",
+          "layers": 40,
+          "extrusion_moves": 94403,
+          "instances_with_extrusion": 9,
+          "actual_move_bounds": [
+            [
+              9.047,
+              9.028,
+              0.12
+            ],
+            [
+              208.953,
+              42.304,
+              4.8
+            ]
+          ],
+          "sha256": "3794e000b702aa562e3aeac2d1b99f2e547d9facc8012a559373631fa9b61268",
+          "bytes": 3486517
+        },
+        {
+          "file": "Plate-008-Color-0.gcode",
+          "layers": 66,
+          "extrusion_moves": 86411,
+          "instances_with_extrusion": 7,
+          "actual_move_bounds": [
+            [
+              8.641,
+              9.028,
+              0.12
+            ],
+            [
+              119.957,
+              62.972,
+              7.92
+            ]
+          ],
+          "sha256": "006f6ca419da6056ea5de2e2f2d7fce7a0f1d1cf2680ee4d4378fa013879ed5c",
+          "bytes": 3508590
+        },
+        {
+          "file": "Plate-009-Color-14.gcode",
+          "layers": 40,
+          "extrusion_moves": 5443,
+          "instances_with_extrusion": 1,
+          "actual_move_bounds": [
+            [
+              9.132,
+              9.16,
+              0.12
+            ],
+            [
+              34.472,
+              15.639,
+              4.8
+            ]
+          ],
+          "sha256": "4182349f9af2a1d6948e6a09c800bf5d0098d89ecfd9177c1abf5f1b185a6a50",
+          "bytes": 222985
+        }
+      ],
+      "geometry": [
+        {
+          "id": "15535",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "15712",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "1686",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "18654",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "24201",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "27262",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "32016",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "32062",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "32123b",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "35480",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "3706",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "3941",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "42195",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "4519",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "49097",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "53451",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "61252",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "68888",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "75937",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "85861",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "90202",
+          "source": "ldraw-source",
+          "sha256": null
+        }
+      ],
+      "complete_requested_bom": true,
+      "physical_fit_verified": false
+    },
+    {
+      "job": "30701-1-Nozzle-0.2",
+      "parts": 77,
+      "rows": 20,
+      "plates": 11,
+      "nozzle": 0.2,
+      "layer_h": 0.12,
+      "bed": [
+        0,
+        0,
+        220,
+        220
+      ],
+      "actual_gcode": [
+        {
+          "file": "Plate-001-Color-19.gcode",
+          "layers": 142,
+          "extrusion_moves": 226529,
+          "instances_with_extrusion": 6,
+          "actual_move_bounds": [
+            [
+              9.848,
+              8.989,
+              0.12
+            ],
+            [
+              31.713,
+              176.96,
+              17.04
+            ]
+          ],
+          "sha256": "22b36ee209551fe90d4591d14f8dbc2e690495a06720fa26928ba42627f52188",
+          "bytes": 7678555
+        },
+        {
+          "file": "Plate-002-Color-47.gcode",
+          "layers": 53,
+          "extrusion_moves": 218958,
+          "instances_with_extrusion": 30,
+          "actual_move_bounds": [
+            [
+              9.047,
+              9.047,
+              0.12
+            ],
+            [
+              198.953,
+              198.953,
+              6.36
+            ]
+          ],
+          "sha256": "be3aa61551603782e0ce1cc7f4b162a51ab5bc1eb8f15dc0cb28a4d41dd867e9",
+          "bytes": 7705460
+        },
+        {
+          "file": "Plate-003-Color-4.gcode",
+          "layers": 40,
+          "extrusion_moves": 30505,
+          "instances_with_extrusion": 4,
+          "actual_move_bounds": [
+            [
+              9.132,
+              9.161,
+              0.12
+            ],
+            [
+              103.273,
+              15.639,
+              4.8
+            ]
+          ],
+          "sha256": "362963edcb84bc610d206d061ff126dd4e7e5fea34c8b0e7801034ddbecd0af9",
+          "bytes": 1143142
+        },
+        {
+          "file": "Plate-004-Color-14.gcode",
+          "layers": 66,
+          "extrusion_moves": 189291,
+          "instances_with_extrusion": 5,
+          "actual_move_bounds": [
+            [
+              8.707,
+              9.028,
+              0.12
+            ],
+            [
+              43.688,
+              145.927,
+              7.92
+            ]
+          ],
+          "sha256": "2179a0f436f7bd5e5097c83c261d3f7aedb80b4ec8f5cae6aa4ee4b63d4b37e0",
+          "bytes": 6855532
+        },
+        {
+          "file": "Plate-005-Color-297.gcode",
+          "layers": 80,
+          "extrusion_moves": 161827,
+          "instances_with_extrusion": 15,
+          "actual_move_bounds": [
+            [
+              9.028,
+              8.574,
+              0.12
+            ],
+            [
+              204.405,
+              155.186,
+              9.6
+            ]
+          ],
+          "sha256": "bace61df42bdbb17d39509856791bc0fd96ca01223dbc6f01e732b4ea1869236",
+          "bytes": 6230441
+        },
+        {
+          "file": "Plate-006-Color-2.gcode",
+          "layers": 121,
+          "extrusion_moves": 200578,
+          "instances_with_extrusion": 3,
+          "actual_move_bounds": [
+            [
+              9.047,
+              7.455,
+              0.12
+            ],
+            [
+              174.792,
+              40.303,
+              14.52
+            ]
+          ],
+          "sha256": "1b418eaee78a1c68f40592bb595061bccc3265005c7706f6ca59a317b013bcf5",
+          "bytes": 6991215
+        },
+        {
+          "file": "Plate-007-Color-288.gcode",
+          "layers": 56,
+          "extrusion_moves": 85633,
+          "instances_with_extrusion": 6,
+          "actual_move_bounds": [
+            [
+              8.432,
+              9.028,
+              0.12
+            ],
+            [
+              18.827,
+              204.972,
+              6.72
+            ]
+          ],
+          "sha256": "c0096a21adc1920771762f87bcab7232efb6bf9211346802fe7f99b37046204c",
+          "bytes": 3540987
+        },
+        {
+          "file": "Plate-008-Color-70.gcode",
+          "layers": 93,
+          "extrusion_moves": 23715,
+          "instances_with_extrusion": 1,
+          "actual_move_bounds": [
+            [
+              7.753,
+              7.808,
+              0.12
+            ],
+            [
+              23.447,
+              23.447,
+              11.16
+            ]
+          ],
+          "sha256": "4dad76278309e2f1df63cb9916d3ec9f2d19d68806d34bda06f9a0c689e73dfb",
+          "bytes": 911999
+        },
+        {
+          "file": "Plate-009-Color-378.gcode",
+          "layers": 40,
+          "extrusion_moves": 30048,
+          "instances_with_extrusion": 5,
+          "actual_move_bounds": [
+            [
+              9.028,
+              8.574,
+              0.12
+            ],
+            [
+              204.772,
+              44.972,
+              4.8
+            ]
+          ],
+          "sha256": "b8e662105e039c2ef2c99c05d3758cee8b6355baa8a018060b4a3b3c72b59906",
+          "bytes": 1315195
+        },
+        {
+          "file": "Plate-010-Color-28.gcode",
+          "layers": 53,
+          "extrusion_moves": 8494,
+          "instances_with_extrusion": 1,
+          "actual_move_bounds": [
+            [
+              9.028,
+              9.742,
+              0.12
+            ],
+            [
+              37.692,
+              16.666,
+              6.36
+            ]
+          ],
+          "sha256": "9634f26b2f930f11743d2b50fd7f9e1e01334a91f33d885d936bd5dde083207e",
+          "bytes": 334215
+        },
+        {
+          "file": "Plate-011-Color-308.gcode",
+          "layers": 66,
+          "extrusion_moves": 21033,
+          "instances_with_extrusion": 1,
+          "actual_move_bounds": [
+            [
+              9.269,
+              9.048,
+              0.12
+            ],
+            [
+              26.731,
+              25.793,
+              7.92
+            ]
+          ],
+          "sha256": "750b963c8f1e144e07cda6a1016e871af2b65a7612344691adaf62968c7f31c9",
+          "bytes": 783512
+        }
+      ],
+      "geometry": [
+        {
+          "id": "19119",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "20482",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "32062",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "32123b",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "39262",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "4032a",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "42195",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "4519",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "4733",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "59900",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "6148",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "63965",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "63965",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "6587",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "66909",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "66909",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "6901",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "69761",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "85861",
+          "source": "ldraw-source",
+          "sha256": null
+        },
+        {
+          "id": "99021",
+          "source": "ldraw-source",
+          "sha256": null
+        }
+      ],
+      "complete_requested_bom": true,
+      "physical_fit_verified": false
+    }
+  ],
+  "complete_generated_jobs": 11,
+  "actual_gcode_files": 71,
+  "all_catalogue_sets_complete": false,
+  "physical_fit_verified": false
+}

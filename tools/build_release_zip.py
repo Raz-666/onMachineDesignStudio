@@ -151,11 +151,16 @@ def build_zip(version,ref='HEAD',output_dir=None):
     expected='R2-'+version
     for rel,pattern in [('macros/01_state.cfg',r"variable_version:\s*'([^']+)'"),
                         ('tools/r2_postproc.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'"),
-                        ('tools/r2_postproc_next.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'")]:
+                        ('tools/r2_postproc_next.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'"),
+                        ('web/index.html',r'<span id="ver">([^<]+)</span>')]:
         raw=subprocess.check_output(['git','show',revision+':'+rel],cwd=REPO).decode('utf-8')
         marker=re.search(pattern,raw)
         if not marker or marker[1]!=expected:
             raise ValueError('Committed version does not match filename: '+rel)
+    # The immutable source ref must also pass the same review cap as CI.
+    # Checking worktree-only gates missed late committed evidence in .72.
+    from build_review_bundle import check_committed_budget
+    check_committed_budget(REPO,revision)
     root=Path(REPO if output_dir is None else output_dir)
     root.mkdir(parents=True,exist_ok=True)
     destination=root/('klipper-e3-r2d2-UPDATE-R2-%s.zip'%version)

@@ -125,13 +125,26 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
                 store.add(domain,selected['id'],color,count,payload)
         elif action=='remove':store.remove_last(domain)
         elif action=='clear':store.clear(domain)
-        elif action in ('export','plates','gcode'):
+        elif action=='minifig':
+            if domain!='bricks':raise CatalogError('Minifig nur fuer Bricks')
+            from r2_practical import build, minifig_rows
+            from r2_bricks_gcode import parse_request
+            count=int(values.get('catalog_count',1))
+            if not 1<=count<=24:raise CatalogError('Minifig Anzahl 1..24')
+            rows=minifig_rows()
+            for row in rows:row['quantity']*=count
+            result=build(http,rows,directory,tick=tick,**parse_request(values.get('catalog_gcode_request')))
+            plate_status='Minifig %d Platten'%(len(result)-1)
+            push('RESPOND MSG="Minifig Praxis-G-Code bereit: 9 Einzelteile je Figur. CC-BY-NC-SA. Stuetzen entfernen. Kein Druckstart."')
+        elif action in ('export','plates','gcode','practical'):
             snap=get_token(store.root,'snapshots',values.get('catalog_snapshot',''))
             if snap['domain']!=domain:
                 raise CatalogError('Parts-list snapshot belongs to another tool')
-            if action=='gcode':
+            if action in ('gcode','practical'):
                 if domain!='bricks':raise CatalogError('Original-G-Code nur fuer Bricks')
                 from r2_bricks_gcode import build,parse_request
+                if action=='practical':
+                    from r2_practical import build
                 settings=parse_request(values.get('catalog_gcode_request'))
                 result=build(http,snap['parts'],directory,tick=tick,**settings)
                 plate_status='G-Code %d Platten'%(len(result)-1)
@@ -147,7 +160,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
                 push('RESPOND MSG="Bricks: %d 3MF plate(s), %d surface-review row(s). Read README and manifest. No print selected."'%(count,warnings))
             else:
                 result=export_models(store,http,domain,snap['parts'],directory,tick)
-            if action!='gcode':push('RESPOND MSG="Catalogue models and BOM ready - orient, support and slice separately. No print selected."\nM117 Modelle + BOM bereit')
+            if action not in ('gcode','practical'):push('RESPOND MSG="Catalogue models and BOM ready - orient, support and slice separately. No print selected."\nM117 Modelle + BOM bereit')
         elif action=='list':
             kind='basket'
             entries=store.basket(domain)
@@ -174,7 +187,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
         raise CatalogError('Catalogue source data invalid - no model published') from None
     finally:
         try:
-            label=((plate_status if action in ('plates','gcode') else 'OBJ+BOM bereit') if action in ('export','plates','gcode') else 'Katalog/Liste bereit') if successful else (failure_status or 'Abbruch oder Fehler')
+            label=((plate_status if action in ('plates','gcode','practical','minifig') else 'OBJ+BOM bereit') if action in ('export','plates','gcode','practical','minifig') else 'Katalog/Liste bereit') if successful else (failure_status or 'Abbruch oder Fehler')
             push("SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=status VALUE='\"%s\"'" % label)
             if not values.get('catalog_automatic'):
                 push('SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending VALUE=False')
@@ -196,7 +209,7 @@ def poll(state,values,directory,enqueue,push,tick=lambda:None,bed=None):
         frozen=dict(values)
         frozen['catalog_plate_bed']=list(bed) if bed else None
         enqueue('Catalog','catalog:'+str(nonce),
-                lambda:run_action(frozen,directory,push,tick),ram_min=180 if frozen.get('catalog_action')=='gcode' else 110)
+                lambda:run_action(frozen,directory,push,tick),ram_min=500 if frozen.get('catalog_action') in ('practical','minifig') else (180 if frozen.get('catalog_action')=='gcode' else 110))
     hours=int(values.get('catalog_auto_hours',0))
     boot=bool(int(values.get('catalog_auto_boot',0)))
     if not (hours or boot) or time.monotonic()-state.get('last_auto_check',0)<60:

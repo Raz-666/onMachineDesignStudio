@@ -1,0 +1,11 @@
+{
+  "targeted_programs_per_environment": 8,
+  "methods_per_environment": {
+    "default": 147,
+    "shapely18": 147
+  },
+  "new_methods": 16,
+  "local_full_calibration_battery_repeated": false,
+  "github_full_workflow": "separate, do not infer success from local checks",
+  "physical_print_or_assembly": false
+}

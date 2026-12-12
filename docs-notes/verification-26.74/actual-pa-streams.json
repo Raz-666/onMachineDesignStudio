@@ -1,0 +1,61 @@
+[
+  {
+    "options": {},
+    "file": "PA-V0007a-LINES--N10.gcode",
+    "bytes": 27487,
+    "sha256": "756d7ece5f79c703d832c4863061792cfe19478f937ed11fc8d1d52e6617adea",
+    "print_stats": "complete",
+    "layers": 4,
+    "measurement_lines": 10,
+    "actual_dispatched_moves": 462,
+    "result": {
+      "start": 0.0,
+      "step": 0.005,
+      "lines": 10,
+      "job": "c1b8e7f53c67361d237dec87d68c2f75703de6659bf23a70de0030c55257958f"
+    },
+    "hardware_acceptance": false
+  },
+  {
+    "options": {
+      "pattern": "ANGLE",
+      "lines": 3
+    },
+    "file": "PA-V0008a-ANGLE--N3.gcode",
+    "bytes": 67945,
+    "sha256": "ce7f08e1386bd9395d6a18757ace261839a9c0ef6419c599cd3a5af6babc4465",
+    "print_stats": "complete",
+    "layers": 4,
+    "measurement_lines": 3,
+    "actual_dispatched_moves": 1174,
+    "result": {
+      "start": 0.0,
+      "step": 0.005,
+      "lines": 3,
+      "job": "e55ba431f17d653e1f584d0556ba260f186e1aaf5877815fb07b9141fe434df7"
+    },
+    "hardware_acceptance": false
+  },
+  {
+    "options": {
+      "pattern": "ANGLE",
+      "lines": 5,
+      "spacing": 1.5,
+      "base": 2
+    },
+    "file": "PA-V0009a-ANGLE--N5.gcode",
+    "bytes": 47956,
+    "sha256": "a309873b1d26f2c37234e1218afcd61772ab5ba1416ebad6e63ff03eebf74ede",
+    "print_stats": "complete",
+    "layers": 3,
+    "measurement_lines": 5,
+    "actual_dispatched_moves": 822,
+    "result": {
+      "start": 0.0,
+      "step": 0.005,
+      "lines": 5,
+      "job": "842b2946f39af4ca1c3b658c0ca9d8880d26814c512dda85569a45bd1cb5c603"
+    },
+    "hardware_acceptance": false
+  }
+]

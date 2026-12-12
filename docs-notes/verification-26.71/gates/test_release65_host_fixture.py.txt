@@ -1,0 +1,8 @@
+/home/user/onMachineDesignStudio/tools/r2_postproc.py:10463: ResourceWarning: unclosed file <_io.TextIOWrapper name='/proc/uptime' mode='r' encoding='UTF-8'>
+  _up = float(open('/proc/uptime').read().split()[0])
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+..
+----------------------------------------------------------------------
+Ran 2 tests in 0.020s
+
+OK

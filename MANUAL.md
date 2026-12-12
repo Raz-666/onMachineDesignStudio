@@ -1,5 +1,231 @@
 # R2-D2 Macro System — The User Manual
 
+## .107: Mehr echte Stücklisten, Quellen und fortsetzbare Druckproduktion
+
+56 von 61 Katalogeinträgen haben jetzt eine eingefrorene Stückliste (vorher48).
+Drei Bundles werden aus ihren belegten Kindsets zusammengesetzt; fünf Inventare
+bleiben ausdrücklich unbekannt. Ein separat installierbares, SHA-geprüftes
+LDraw-Ergänzungspaket mit originalen CC-BY-Nachweisen schließt viele Quelllücken.
+Maximal acht Kopien pro neuer Farbplatte; fertig geprüfte alte Jobs bleiben
+erhalten. Abbruch und Wiederaufnahme ohne Veröffentlichung eines Teilsatzes.
+**Nicht gleichbedeutend mit 56 fertigen Drucksets oder physischer Freigabe.**
+Einrichtung und Restlücken: [Praxisfortsetzung .107](docs-notes/PRACTICAL-PRINTING-26.107.md).
+
+## .106: Gelieferte STL und Minifig werden als Praxis-G-Code verwendet
+
+Ein echter Slicer mit abloesbaren PLA-Stuetzen ergaenzt den strengen Originalpfad.
+32607/93061 kommen aus den gelieferten STL. Die Minifig nutzt eine LP-Familie
+mit neun Einzelteilen. Micro-Orchid 6569161-1: komplette Stueckliste39 Teile,
+sieben Farbplatten erzeugt. Keine Quellskalierung/Bohrungsoffsets, kleine Details
+koennen entfallen, Dekor wird einfarbig. Kein automatischer Druckstart und keine
+physische Passungsfreigabe. Einrichtung/Display/Lizenzen: [Praxis-Druckweg .106](docs-notes/PRACTICAL-PRINTING-26.106.md).
+Weitere Set-Produktion laeuft; nicht alle61 Sets oder Systemaufgaben abgeschlossen.
+
+
+## 26.105: 0.2/0.4/0.6-mm-Duesen, LCD-Hinweis und echte Uploads
+
+Bricks-/Blocks-Direktpfade berechnen jetzt die Linienbreite passend zur
+konfigurierten Duese, einschliesslich0.2/0.4/0.6mm. Ohne gespeicherte Vorgabe
+bei0.2mm:0.12-mm-Schicht (max0.16). Blocks-Z-Baender enden exakt, Wandbahnen
+sind eingerueckt, Ketten uebernehmen die reale Duese. Im LCD bei Bricks,
+Botanicals, Original-Teileliste und Blocks: **Duese ...mm (cfg)** und
+**Fein:0.2mm empf.** Physisch passende Duese montieren, Konfiguration anpassen,
+neu starten und kalibrieren, kein vorgetaeuschter Software-Hardwarewechsel.
+
+Die beiden hochgeladenen STL und das Minifigur-ZIP sind trotz PNG-Endung
+lesbar. Modelle nicht automatisch als LDraw-Originale oder fertige Druckjobs
+ersetzen. **Botanicals: bisher1 komplettes erzeugtes Setpaket von61 erfassten
+Eintraegen (Lily),20 Sets mit mindestens einem der beiden Teile im bekannten
+Inventar;13 Inventare fehlen.** Nicht bloss zwei Teile fuer alle Saetze offen.
+[Code, Uploads, Abhaengigkeiten und Restarbeiten](docs-notes/PARTS-NOZZLE-DISPLAY-26.105.md).
+Keine Druck-/Passungs-/Montagefreigabe. Fruehere .104-Grenzen unten sind Historie.
+
+
+> **26.104 Profil-Writer:** auch Save/Delete/Rate-Print-Restore und interne
+> Arm/Write/Queue-Einstiege sind waehrend SD/Fehlersperre/pre-BEGIN schreibfrei
+> gesperrt. Ausserhalb bisheriges Verhalten; keine Speichertransaktion.
+> **0.2 mm empfohlen** fuer feine Bricks-/Botanicals-/Klemmbauteil-Details,
+> physisch passende Duese/Kalibrierung vorausgesetzt. Historische 0.3-mm-Pakete
+> nicht umetikettieren. Blocks-Direktdruck noch nicht fuer 0.2 mm qualifiziert.
+> Grenzen/Recherche: `docs-notes/PARTS-NOZZLE-BLOCKS-26.104.md`.
+
+
+> **26.103 Profil-Ladesperre:** Depot-/Datei-/Default-/Optimierungs-Ladewege
+> samt gemeinsamem `_PROFILE_APPLY` duerfen laufende oder fehlergesperrte
+> SD-Kalibrierungen nicht ueberschreiben, auch vor BEGIN nicht. Kein Force/
+> Confirm-Bypass, kein Arm/Timer/Save/Erfolg nach Ablehnung. Ausserhalb der
+> Sperre unveraendertes Verhalten; keine Speichertransaktion/Profilvalidierung.
+> Details: `docs-notes/PROFILE-LOAD-26.103.md`. Gesamt-M01/Feldabnahme offen.
+
+
+> **26.102 Iron-SD-Ergebniskontext:** `IRON_SD_RESULT CARD=<ganze Karte>`
+> meldet nur absolute eingefrorene Flow-/Speed-Werte nach abgeschlossenem Lauf
+> mit passendem deklariertem Kontext und RAM-Zeugen. Veraltet/Neustart: neu messen.
+> KEINE automatische relative Feature-Umrechnung oder Einstellungswrites.
+> Fan-/Kartengrenz-Motion-Latches; .96-Pins/.97-.101 bleiben erhalten.
+> Gesamt-M01/physische Abnahme offen. `docs-notes/IRON-CONTEXT-26.102.md`.
+
+
+> **26.101 Temp-SD-Ergebniskontext:** `TEMP_SD_RESULT BLOCK=<ganzer Block>`
+> nur nach abgeschlossenem Lauf mit passendem deklariertem Material-/Hardware-/
+> Thermal-/Praeferenzkontext und RAM-Abschlusszeugen. Veraltete Daten/Neustart:
+> neu messen. Wirksame manuelle SD-Fanaenderung oder PA-/Smooth-/Flowwechsel
+> an Blockgrenzen sperren die Uebernahme. Geplante L1-Fanumstellung bleibt erlaubt.
+> Zwei gespeicherte Hotend-Wuensche, KEIN Heizen und KEIN Speicher-Rollback.
+> .96-LIVE-Pins/.97-.100 bleiben; Iron-Kontext seit .102 begrenzt; Gesamt-M01/physische Abnahme offen.
+> Details: `docs-notes/TEMP-CONTEXT-26.101.md`.
+
+
+> **26.100 Flow-Wandmessung:** `FLOW_CAL MEASURE=0.5 TARGET=0.4 BASE=100`
+> friert die manuelle Rechnung und ihren deklarierten Kontext ein.
+> BASE ist der tatsaechlich gedruckte, vom Nutzer angegebene Flow, kein M221-Nachweis.
+> Ohne BASE wie bisher gespeicherter Flow ON, sonst 100. `FLOW_CAL_APPLY`
+> nur idle und bei passendem Kontext/RAM-Rechenzeugen; alte/neustartalte Werte
+> neu berechnen. Keine automatische SD-Druckherkunft und keine native Flow-Aenderung.
+> .96-LIVE-Pins unveraendert. Temp/Iron und Gesamt-M01 bleiben offen.
+> Details: `docs-notes/FLOW-CONTEXT-26.100.md`.
+
+
+> **26.99 Retract-SD-Ergebnis-Kontext:** `RETRACT_SD_RESULT BLOCK=<ganzer Block>`
+> prueft deklarierten Material-/Extruder-/Praeferenzkontext und RAM-Abschlusszeuge.
+> Veraltete Daten, Neustart oder wirksame SD-Fanaenderung: neu messen.
+> Kein eigener irrefuehrender Best-Text nach verweigerter nativer Annahme.
+> .96-LIVE-Pins bleiben hoeher priorisiert: gespeicherte Wunschlaenge und
+> nativer Wert koennen absichtlich verschieden sein. Abkuehlen/Sweepeditor
+> rechnen den abgeschlossenen Test nicht um. Details: `docs-notes/RETRACT-CONTEXT-26.99.md`.
+> .97-Smooth/.98-PA bleiben erhalten; drei andere Werkzeuge und Gesamt-M01 offen.
+
+> **26.98 PA-Ergebnis-Kontext:** `PA_SD_RESULT SEG=<ganze Linie>` uebernimmt
+> nur einen im aktuellen Firmwarelauf abgeschlossenen Test mit passendem
+> deklariertem Material-/Extruder-/Temperatur-/Fan-/Smoothing-Kontext.
+> Wirkliche SD-Fanaenderung oder unterschiedliche Smoothing-Messlinien:
+> Ergebnis gesperrt, auch nach Rueckstellen. Abkuehlen/Sweepeditor bleiben
+> unschaedlich. Details und Grenzen: `docs-notes/PA-CONTEXT-26.98.md`.
+> .97-Smooth bleibt erhalten; die anderen vier Werkzeuge bleiben separat offen.
+
+> **26.97 Smooth-Ergebnis-Kontext:** `SMOOTH_SD_RESULT SEG=<ganze Linie>`
+> uebernimmt nur einen im aktuellen Firmwarelauf abgeschlossenen Test mit
+> passendem deklariertem Material-, Extruder- und Praeferenzkontext.
+> Abkuehlen/Sweepeditor aendern die eingefrorene Rechnung nicht. Alte Daten,
+> Neustart, Kontextwechsel oder wirksame Test-Fanaenderung: neu messen.
+> Keine Messung physischer Umbauten; andere fuenf Tools bleiben separat offen.
+> Details: `docs-notes/SMOOTH-CONTEXT-26.97.md`.
+
+> .96: Explicit LIVE retraction now wins per supplied key over later file,
+> saved, drive-preset and start values, including AS_SLICED. RAM pins survive
+> normal lifecycle resets, not Klipper restart. Release without a native reset:
+> RELEASE_LIVE_RETRACTION FIELD=ALL|LENGTH|SPEED|UNRETRACT_SPEED|EXTRA;
+> five matching LCD/Web actions are under Live > Retraction.
+> Details: `docs-notes/LIVE-PRIORITY-26.96.md`. No global/hardware acceptance.
+
+
+> .95: SET_MATERIAL (including APPLY_PRESET=0) and SAVE_MATERIAL_TEMPS
+> now reject before all writes during SD calibration, pending abort/cleanup
+> and native printing/paused versioned pre-BEGIN prefixes. Outside the lock
+> their historical behavior is unchanged, including APPLY_PRESET default 1.
+> Preference editing is not a native reset or a global priority guarantee.
+> Details: `docs-notes/MATERIAL-PROFILES-26.95.md`. No hardware acceptance.
+
+
+> .94: CLEAR_OVERRIDES can no longer bypass the six SD calibration locks,
+> pending abort/cleanup or versioned printing/paused pre-BEGIN prefixes.
+> No FORCE parameter. Outside the lock the historical 66-write selection and
+> feature sync remain unchanged. This is NOT a native reset or a 1:1 promise;
+> travel/other historically unlisted fields and global priorities stay separate.
+> Details: `docs-notes/CLEAR-OVERRIDES-26.94.md`. No hardware acceptance.
+
+
+> .93: Retract preference ON/OFF switches are locked during all six SD
+> calibrations, pending cleanup/abort and native pre-BEGIN. Enabling rejects
+> invalid stored values; disabling can disarm corrupt values outside the lock.
+> This toggles only the saved preference, NOT current firmware retraction.
+> No module/defaults are invented, no persistent LIVE priority lock is added.
+> Details: `docs-notes/RETRACT-TOGGLE-26.93.md`.
+
+
+> .92: Generic SET_OVERRIDE_VALUE edits for retract_len/retract_speed/
+> unretract_speed now check the SD lock, complete effective native values and
+> parameters before any preference write. Native acceptance precedes RAM,
+> value save, then ON save; no success on native/storage failure. Disk writes
+> are not transactional and native aftereffects are not rolled back. Missing
+> firmware_retraction cannot store or arm these edits. Non-retract setters
+> unchanged; LIVE still current-only. Build-time font sources use lossless,
+> hash-checked XZ, not replacement outlines. Details:
+> `docs-notes/RETRACT-PREFERENCES-26.92.md`.
+
+> .91: Retraction waits for the actual start decision. Opening/cancelling the
+> dialog no longer applies saved retract values. Marked/legacy starts share
+> checked native acceptance, independent configured unretract speed, and a
+> write-free preflight before start effects. No invented module defaults or
+> false RAM mirrors after refusal. This is not a global AS_SLICED/LIVE priority
+> or hardware acceptance: live remains current-only and later file/profile
+> commands may change it. Details: `docs-notes/RETRACTION-START-26.91.md`.
+
+> .90: Direct/Bowden profile changes are blocked during all six SD calibrations,
+> abort/cleanup latches and native pre-BEGIN. Only TYPE=DIRECT|BOWDEN accepted;
+> require native firmware_retraction and valid current extra. Native acceptance
+> precedes RAM and saved preferences. Direct still turns z-hop off; Bowden keeps
+> it unchanged. No cross-device/storage rollback or global AS_SLICED/LIVE/start
+> priority acceptance. Details: `docs-notes/DRIVE-PROFILE-26.90.md`.
+
+> .86: Legacy SET_UNRETRACT_EXTRA now passes the actual Klipper parameter,
+> validates input and optional firmware_retraction before writes, and queries
+> current native status rather than an old preference. SD calibration locks
+> reject changes. Native setting happens before persistence: a later disk
+> failure is NOT a device/disk transaction or rollback. Details:
+> `docs-notes/UNRETRACT-EXTRA-26.86.md`. Separate live setter not globally audited.
+
+> .85: Old layer-pause/stop plans are rejected during all six SD calibrations,
+> including native pre-BEGIN and stop/cleanup latches. Use direct SD Pause /
+> Continue / Abort instead. No false future-layer promise or bare native cancel.
+> Existing ordinary-file plans are preserved: review them before later prints.
+> Details: `docs-notes/CALIBRATION-LAYER-PLANS-26.85.md`. No hardware acceptance.
+
+> .84: Legacy TEMP_TOWER_START/STOP and LAYER_MARK are blocked during all six
+> SD calibrations, including stop/cleanup latches and the native pre-BEGIN
+> start window. Their own SD stages/layers remain operational. Ordinary-file
+> tower preferences are preserved, not silently disabled: use Stop tower
+> before later ordinary prints if the old tower controller is not wanted.
+> Details: `docs-notes/CALIBRATION-TOWER-HOOKS-26.84.md`. No hardware acceptance.
+
+> **Aktuell .83:** bewegungsloser LCD-Riemenrechner aus bekannten Laengen-/
+> Massedaten und drei extern gemessenen Grundtoenen. Nur Saitenmodell-Naeherung,
+> keine automatische Spannungskorrektur oder Hardwareabnahme. Anleitung:
+> `docs-notes/BELT-TENSION-26.83.md`. Bisherige Druckpakete unveraendert.
+
+> **Historischer Software-/Druckpaketnachtrag .71-.73:**
+> .73 korrigiert die Quell-Review-Paketpruefung: neue Belege zaehlen schon vor
+> dem Git-Freeze; die unveraenderte 128-MiB-Grenze umfasst auch das Manifest.
+> Vier grosse .72-JSON-Belege sind verlustfrei komprimiert, nicht entfernt.
+> Der Release-Bauer prueft zudem den tatsaechlichen committeten Quellstand.
+> Details: `docs/RELEASE_R2-2026-11-26.73_REPORT.md`.
+> Jede tatsächliche 3D-Nahtbewegung einschließlich Rundung wird vollständig
+> protokolliert und unabhängig exakt rekonstruiert.
+> Das Software-UPDATE enthält die Quellzellen-/Ecknaht-Prüfung für Original24866,
+> getrennte Stützmasken-Union für Original30093 und die Review-Packer-Korrektur.
+> Neu in .72: ungültige native Stütz-Innenkonturen werden begrenzt aus ganzen
+> Außenringen minus erweiterten Originallöchern neu berechnet. Die reale30093-
+> Produktion besteht damit auch unter Shapely1.8; kein Aufweichen der Guards.
+> Micro Orchid bleibt bei Original32607 und93061 gesperrt; kein Teil-Druckpaket.
+> Das ältere Micro-Peace-Lily-Druckpaket bleibt unverändert. Ein neuer
+> vollständiger .71-Druckauftrag wurde separat versioniert geliefert; beide
+> brauchen eine **physisch montierte 0,3-mm-Düse**.
+> Die 15 G-Code-Dateien wurden mit aktuellem Code vollständig neu erzeugt
+> und unabhängig geprüft; sie sind nicht bytegleich zum älteren Druckpaket.
+> Keine physische Passungs-/Montageabnahme, keine vollständige
+> Botanicals-Gesamtfreigabe. Paketdetails: `docs/RELEASE_R2-2026-11-26.72_REPORT.md`.
+
+> **Vollständige Micro-Peace-Lily-Druckdateien (6614217-1).**
+> Alle 16 Originalpositionen / 46 Exemplare auf 15 Druckdateien, PLA und
+> **tatsächlich montierte 0,3-mm-Düse**. Düse physisch wechseln und den
+> passenden Klipper-/Filamentzustand vor dem Druck prüfen; diese Dateien nicht
+> als unverändertes 0,4-mm-Profil starten. Kein Autostart. Stückliste, Farben,
+> Druckplan und Grenzen: `docs-notes/BOTANICALS-DRUCKPAKET-26.71.md`.
+> Alle finalen Bauteilmittellinien unabhängig gegen Originalquellen geprüft;
+> reale Steckpassung, Stützenentfernung und Zusammenbau noch nicht abgenommen.
+> Alle übrigen Botanicals und offenen Systemaufgaben bleiben Auftrag.
+
+
 Axis diagnosis (26.45): Maintenance > Achsen-Diagnose replaces the unsafe
 legacy Steps Cal. path. Reference entry never moves an axis or schedules a
 save. CALIBRATE_STEPS reports deviation and configured rotation_distance only.
@@ -30,7 +256,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-26.68`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -2619,8 +2845,50 @@ Compat:  SET_INNER_WALL_SPEED / SET_INFILL_* remain feature-less (inner wall and
          infill print 1:1 - use the global factor)
 ```
 
-SET_LIVE_RETRACTION mirrors all four values in _STATE — the LCD shows LIVE
-values and changing one parameter never clobbers the others.
+SET_LIVE_RETRACTION changes only supplied native fields (LENGTH, SPEED,
+UNRETRACT_SPEED, EXTRA); omitted fields keep their current firmware values.
+All inputs are validated before any write: finite numbers, length/extra >= 0,
+speeds >= 1, no unknown keys, finite length + extra. These are native API
+minima, NOT machine-safe settings or new recommended ranges. Without parameters
+it only queries native state, preserving the retracted flag and RAM. Without
+firmware_retraction or a usable current status it refuses without defaults.
+After native acceptance it mirrors all four values in _STATE and sets the
+legacy RAM override mirrors/live flag; it never writes SAVE_VARIABLE.
+This is current native/RAM state ONLY: a file, saved profile or PRINT_START
+can change it. The flag/RAM mirrors do not implement persistent or print-start
+priority. An exception after a native effect cannot be rolled back by the
+macro; a subsequent query reads actual firmware state, not stale mirrors.
+During active/abort_pending/cleanup_pending SD calibration or the native
+pre-BEGIN printing window for the six versioned calibration file families,
+the setter only explains the lock on console/LCD. Normal non-calibration
+idle/printing/paused edits remain available. No physical extrusion approval.
+Details and offline evidence: docs-notes/LIVE-RETRACTION-26.87.md.
+
+SET_RETRACTION (file interceptor) accepts all four native keys, including
+UNRETRACT_EXTRA_LENGTH. In printing/paused, unless ignore_overrides is set,
+the three enabled saved retract overrides apply per key, including an enabled
+key omitted from a nonempty request. Other omitted keys keep actual native
+values; unretract speed is NOT copied from retract speed. Both the original
+request and effective overrides are fully validated before writes using the
+same native minima/finite-sum rules above. After native acceptance only supplied
+length/speed file hints are captured (requested, not substituted values), then
+all four current RAM mirrors. No preference writes. No arguments only query
+actual status without applying overrides/resetting the retract flag. Missing
+module/status and SD/abort/cleanup/pre-BEGIN guards refuse without writes.
+An exception after native effect is not rollback. This does not implement
+persistent LIVE priority or accept the separate print-start/profile paths.
+Contract: docs-notes/RETRACTION-INTERCEPTOR-26.88.md.
+
+Internal _APPLY_OV_RETRACT now applies only enabled saved length/retract-speed/
+unretract-speed keys, preserving other actual native values including extra.
+All disabled: true no-op (no retract-state reset), even without optional status.
+All effective values/minima/finite sum are checked before native acceptance,
+then four ret_* mirrors, with no SAVE_VARIABLE or file/live-flag writes. Missing
+needed status/module is never replaced by defaults. The same SD/abort/cleanup/
+pre-BEGIN guards apply. This explicit internal helper keeps its existing caller
+policy: it is NOT a fix for AS_SLICED/start-decision ordering or LIVE priority.
+An upstream preference save or native effect cannot be rolled back by this
+macro. See docs-notes/APPLY-RETRACTION-26.89.md for the exact limits and evidence.
 
 **Where does a value come from?** `PARAM_SOURCES` (LCD: Live Tuning >
 Sources) prints the full provenance for every parameter: **file | your
@@ -2990,30 +3258,40 @@ retraction. Two ways:
 - **Band control on a sliced tower:** Start/End/Step/Band adjustable, "Plan
   (calc)" shows the band plan, "Start tower" changes the hotend temp every
   BAND layers (works with marked AND legacy files), "Stop tower" ends it.
-- **Generated standalone tower ("Print tower"):** no sliced file needed —
-  blocks × BLOCK_HEIGHT, one temperature per block. The TOWER steers the
-  hotend directly while it runs (SET_HEATER_TEMPERATURE — no interceptor
-  interferes, your overrides stay untouched); AFTER the tower, "Best"
-  optionally adopts the winning block as the hotend override (L1+L2, ON).
-  Fan %, mesh + prime included.
+- **Standalone SD tower:** SD erstellen (2x), then separately SD Start
+  (2x), no autostart. `TEMP_PRINT_CREATE` freezes the whole request in the shared
+  FIFO, never heats or moves during generation. Each block waits for heating
+  AND cooling within 2C at Z+2; the SD reader is paused, not blocked by M109.
+  Cancel, user pause, Z/fan remain available in Kalib SD Steuerung. Legacy
+  hollow-square XY/E/decimal feeds, int(BLOCK/LAYER) layers per block, no extra
+  base layer. Contacting 2mm brim, L1 half speed/fan off, no prime debt.
+  Temperature/motion/PA/smooth/flow and min_extrude_temp are frozen. Best uses
+  `TEMP_SD_RESULT BLOCK=n` from the completed snapshot; later edited start/step
+  fields do not change the result. Temperature live fields and M104/M109/M140/
+  M190 cannot replace test values; S0 aborts the calibration. Legacy console
+  TEMP_TOWER_GEN/RESULT and sliced-file band control remain separate.
+  Setup/limits: `docs-notes/TEMP-SD-26.76.md`. No physical print approval.
 
 ### 10.7 Pressure advance (Maintenance > PA Cal.)
 
-The Orca-style line test, generated on the printer: all parameters editable
-(temp/bed/start/step/lines/len/slow/fast/accel/layer/spacing + velocity,
-cruise ratio, corner, retraction len/spd/unretract, flow — synced with
-Pre-Print/Live Tuning), mesh first. Read the best line → "Best line" sets the
-PA override. Babystepping stays available.
+**26.74 SD workflow:** choose LINES or ANGLE and the saved PA settings, then
+`SD erstellen (2x)` and separately `SD Start (2x)`. The shared global FIFO creates
+`PA/PA-V0001a-LINES--N10.gcode` (or ANGLE), never starts/heats/moves automatically.
+At least one solid base layer (default 3), a contacting 2mm brim, and first-layer
+extrusions at no more than half the slowest measuring feed. Fresh mesh before
+measurement. The original measuring XY/E/feed and the requested line count/range
+are preserved. An unfitting ANGLE range is rejected, never silently shortened.
+BASE=0 is rejected on this SD path. The old `CALIBRATE_PA` console macro remains
+legacy and is **not** an interactive SD print.
 
-**.136n — Pattern & base:** `PATTERN=LINES` (the classic line test) or
-`PATTERN=ANGLE` (a 5-stroke sawtooth that auto-fits the bed — for judging
-PA on corners and direction changes). **BASE 0–10 layers**: an optional
-solid base under the pattern (3 by default) so the test sits on real
-plastic — 0 prints directly on the bed for cold/quick runs. Every pattern
-prints inside a **2 mm frame** (also on the base) — the enclosure marks
-the test area, the nozzle never leaves it, and the frame walls make the
-corners readable. LCD: PA Cal. > Pattern (toggle) + Base (0–10); console:
-`CALIBRATE_PA PATTERN=ANGLE BASE=3`.
+Motion/flow/retract/smooth values are frozen at creation, using enabled overrides
+where selected. `Kalib SD Steuerung` in the main LCD menu provides real SD pause,
+resume, confirmed cancel, Z and fan. Homing/mesh stop at native command boundaries,
+not an instantaneous physical MCU stop. Configure the shared `_FLOW_SD_ERROR`
+virtual_sdcard error hook and update/restart both macros and watcher first.
+`Best line` uses `PA_SD_RESULT SEG=n` from the completed snapshot, not settings
+edited afterwards. No result is saved on cancel/probe/cleanup error. No hardware
+or adhesion approval. Full instructions: `docs-notes/PA-SD-26.74.md`.
 
 **PA Smooth Cal.** (own submenu): PA prefilled + editable, smooth time
 0.020–0.200 s in 0.010 steps (19 lines — the TOWER's test range; the
@@ -3033,8 +3311,18 @@ GENERATED two-mast tower: the retract length rises block by block
 (slicer-style `G1 E-` retracts — the deliberate exception to the G10/G11
 generator rule: a retract TEST must send real retract moves). Params:
 START/STEP/BLOCK/BLOCKS/DIST (mast distance)/TOWER (mast size)/
-RETRACT_SPEED/LAYER/SPEED/TRAVEL_SPEED + temps; mesh + prime included.
-"Best" → the block's retract length becomes the retract override (ON).
+RETRACT_SPEED/LAYER/SPEED/TRAVEL_SPEED + temps.
+
+**26.75 SD workflow:** SD erstellen (2x), then separately SD Start (2x).
+`RETRACT_PRINT_CREATE` freezes the whole request in the shared FIFO; generation
+never heats, moves or starts a print. Two contacting 2 mm brims, first layer
+half speed, fresh mesh, guarded pause/resume/cancel/Z/fan in Kalib SD Steuerung.
+Legacy XY/E/decimal feeds and manual retract/travel/hop sequence remain, no
+extra base layer. Actual block height is int(BLOCK/LAYER)*LAYER as before.
+Best uses `RETRACT_SD_RESULT BLOCK=n` from a completed snapshot, not edited
+start/step fields. Flow/PA/smooth/motion settings are frozen and restored on
+cleanup; heaters off. Legacy console RETRACT_TOWER[_RESULT] remains available.
+Setup, ranges and limits: `docs-notes/RETRACT-SD-26.75.md`. No physical approval.
 
 ### 10.10 Bridging (Maintenance > Bridging)
 
@@ -3049,11 +3337,89 @@ Features > BRIDGE (speed %), fan, flow.
 
 ### 10.11 Ironing card (Maintenance > Ironing Cal.)
 
-CARDS cards (1–6, sizes auto-fit), each on BASE base layers — ironing starts
-on layer BASE+1 (BASE 4 = ironing only after 4 solid layers, like a real top
-surface). Each card = one flow%/speed pair (default F10/S20 … F20/S40; cards
-4–6 via console F4/S4…F6/S6). Mesh + prime included. "Best" → ironing speed +
-flow overrides ON.
+**SD workflow:** SD erstellen (2x), then separately SD Start (2x). The global
+FIFO freezes `IRON_PRINT_CREATE` requests; generation never heats/moves/starts.
+1–6 cards, 1–30 dense base layers printed layer-major, contacting 2mm brim,
+first layer half base feed, fresh mesh, balanced retracts/hops. Measuring
+starts at BASE+1. Each card = one frozen flow%/absolute speed pair (default
+F10/S20 … F20/S40; cards 4–6 via console F4/S4…F6/S6). Legacy adaptive layout,
+measuring XY/E/decimal feeds and rounded half-spacing remain unchanged.
+**The legacy pattern irons a measuring stripe, NOT the entire card.**
+
+Kalib SD Steuerung provides real SD pause/resume, confirmed cancel, Z/fan and
+card/flow/speed display. Temperatures/PA/smooth/motion/flow remain frozen.
+Best uses `IRON_SD_RESULT CARD=n` from the completed SD snapshot and **only
+reports values, no overrides applied**. Later edited fields do not alter it.
+Flow is percent of a full line, speed absolute mm/s; transfer to the slicer
+separately, not a relative feature-speed percentage. No result after cancel,
+heating/probe/restore error. Legacy console IRONING_CAL/IRONING_RESULT stays
+separate. Setup/limits: `docs-notes/IRON-SD-26.77.md`. No physical approval.
+
+### Shared SD calibration temperature safety
+
+Flow/Smooth/PA/Retract/Temp/Iron freeze their heater targets. M104/M109/M140/
+M190 cannot replace test targets; S0 in any of these commands cancels the whole
+calibration. Live hotend/bed fields do not write overrides during an active test,
+including pause. Positive extrusion requires targets within 0.5C of the frozen
+values, hotend actual within 3C, and can_extrude=true. Nonfinite status fails
+closed. Native target changes cause an SD error before positive extrusion, not
+an automatically relabelled measurement. Z/fan, pause/resume/cancel and Temp
+cooling gates remain usable. Normal/legacy prints with inactive SD state are
+unchanged. Setup and limits: `docs-notes/CALIBRATION-HEAT-26.78.md`.
+No physical heat-transfer or hardware-stop-time certification.
+
+### Shared SD calibration stop failure handling
+
+Heaters are switched off and a stop latch set BEFORE native cancellation.
+If CANCEL_PRINT_BASE raises, the phase remains Stopp angefordert: no automatic
+resume, reheat, motion or successful result through the shared SD controls.
+Resume/M24 cannot clear the latch. M24 also respects unfinished calibration
+heat gates. Only normal native cancel return clears the latch and permits
+motionless cleanup; this is software confirmation, not a physical MCU stop ACK.
+Fix the cause before retrying Cancel; never force native aliases or clear latch
+variables by hand. Normal non-calibration print handling remains unchanged.
+Setup, recovery and limits: `docs-notes/CALIBRATION-STOP-26.79.md`.
+No hardware-stop-time or physical heater safety certification.
+
+### SD cleanup errors do not release calibration controls
+
+The calibration stays active and cleanup_pending during motionless restore.
+If G-code state, PA/Smooth, motion limits or CLEAR_PAUSE fail, the phase remains
+Wiederherstellung. Resume/M24, live heating and PA/Smooth, Z and file helpers
+cannot bypass this latch, even with a partially cleared active flag. The state
+watcher does not retry failed cleanup automatically. Fix the reported cause,
+then retry Cancel: native cancel and the entire saved restore must both succeed.
+This recovery ends as cancelled, never a retroactively successful measurement.
+Do not clear latch variables or force private native aliases. Software success
+is not a physical MCU ACK or hardware safety certificate. Details and limits:
+`docs-notes/CALIBRATION-CLEANUP-26.80.md`.
+
+### SD calibration motion and flow controls are frozen before side effects
+
+The public global speed/accel/feature-accel-percent/flow controls, live velocity,
+accel, minimum cruise ratio, square corner and historical Infill speed/accel
+setters reject changes during active calibration or either failure latch.
+No native limit, live-state or saved-preference write from these ten setters.
+VELOCITY/PERCENT combined calls cannot bypass this guard. The LCD rows use the
+same setters. Normal non-calibration prints retain the existing behaviour;
+controls return after successful completion/cancel. Calibration Z/fan remain
+available in the valid running/paused state. Change the measurement by ending
+it properly, configuring and creating a fresh confirmed SD job. This is not a
+global console or pre-print override lock; do not force private/native aliases.
+Details and scope: `docs-notes/CALIBRATION-MOTION-26.81.md`.
+
+### All LCD babystep keys share the SD Z safety gate
+
+During active SD calibration or an outstanding stop/cleanup latch, the four
+legacy Live Tuning Z keys route through FLOW_SD_Z. Valid printing/paused phase,
+homed Z, maximum 0.05mm step and absolute resulting offset <=0.5mm are required;
+accepted moves use MOVE_SPEED=2. The +/-0.04mm keys work within those limits;
++/-0.12mm keys are rejected, never split or silently reduced. Use the dedicated
+Kalib SD +/-0.025mm keys for finer control. Initial heating/homing/mesh and
+failed cancel/restore cannot be bypassed through legacy Z keys. The existing
+Temp inter-block heat/cool pause exception remains. Invalid/nonfinite input is
+rejected with feedback. Normal non-calibration Z keys and fan are unchanged.
+No global native-console lock. Details: `docs-notes/CALIBRATION-Z-26.82.md`.
 
 ### 10.12 The per-material recipe
 
@@ -4159,7 +4525,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-448 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **287 public + 130 internal macros exist in total** (417 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+480 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **301 public + 148 internal macros exist in total** (449 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4336,7 +4702,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _RESUME_COMMON | UNRETRACT=-1.0 | shared resume path: XY at safe height first, refill the park retract, then Z down |
 | _V09_PAUSE |  | Version sentinel of 09_pause_filament.cfg |
 
-### Live tuning — 10_live_tuning.cfg (53)
+### Live tuning — 10_live_tuning.cfg (54)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **APPLY_TYPE** | TYPE='' | feature switch: sets current_type + applies the active overrides for THIS feature (speed % x clean global via M99220, absolute accel via M99204, ironing flow via M99221) — injected after every ;TYPE: by the post-processor |
@@ -4389,6 +4755,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _FEAT_TUNING_RESTORE |  | safety net - restore global PA + input shaper after a feature tuning left them on |
 | _LIVE_RESET |  | Reset all live tuning values to default (100%/off) |
 | _SET_PA | ADVANCE, SMOOTH_TIME | Set PA once - repeat values are swallowed |
+| _START_RETRACTION | CHECK='0', APPLY='' | Internal decided start retraction; CHECK=1 preflight, APPLY=0/1, native acceptance before RAM |
 | _SYNC_OV_ACCEL |  | Mirror the pre-print accel override into _STATE |
 | _SYNC_OV_FEAT |  | Refresh the _STATE override mirrors from save_variables |
 | _V10_LIVE |  | Version sentinel of 10_live_tuning.cfg |
@@ -4405,7 +4772,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **Z_TILT_INFO** |  | lists the probe points, horizontal move Z, retries + tolerance (console) |
 | _V11_GANTRY |  | Version sentinel of 11_gantry_sync.cfg |
 
-### Maintenance — 12_maintenance.cfg (89)
+### Maintenance — 12_maintenance.cfg (120)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **BED_SCREWS_CANCEL** |  | Bed screws - cancel |
@@ -4413,6 +4780,10 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **BED_SCREWS_NEXT** |  | Bed screws - show the next screw |
 | **BED_SCREWS_ROUND** |  | Bed screws - new round (re-measure all screws) |
 | **BED_SCREWS_START** |  | Bed screw calibration on the LCD (Mainsail flow) - start |
+| **BELT_TENSION_CALCULATE** |  | Estimate T=4*mu*L^2*f^2 from three measured fundamentals, no apply/save |
+| **BELT_TENSION_NEW** |  | Clear three samples/result, retain span/mass/manufacturer target in RAM |
+| **BELT_TENSION_RESET** |  | Clear all belt calculator RAM inputs/result, never firmware settings |
+| **BELT_TENSION_SET** |  | RAM-only belt inputs SPAN=mm MASS=g/m F1/F2/F3=Hz TARGET=N (0=unset) |
 | **BRIDGE_TEST** | OUT | build the bridging test file (long + short bridge) |
 | **CALIBRATE_BELT** | MODE='TEST', X=0, Y=0, REF=100, MARGIN=10, true | Belt-drive geometry calibration - safe motion test + linear stretch scale (audit P1-02) |
 | **CALIBRATE_EXTRUDER** | TEMP=210, MEASURED=0, STEP='' | extruder steps: mark 120 mm, extrude 100, enter the rest |
@@ -4438,11 +4809,15 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **HOST_CHECK** |  | Pi health check |
 | **IRONING_CAL** | F1=10, F2=15, F3=20, S1=20, S2=30, S3=40, TEMP=200, BED=60, LAYER=0.2, LEN=40, WID=24, ACCEL=3000 | 3-zone ironing test card |
 | **IRONING_RESULT** | CARD=0 | Show the completed card's flow (% of a full line) and speed (mm/s); does not apply overrides. |
+| **IRON_PRINT_CREATE** | CONFIRM=0 | Freeze a Iron SD snapshot via global FIFO, never auto-start |
+| **IRON_SD_RESULT** | CARD=0 | Report completed frozen card values only, never apply overrides |
 | **LEVEL_BED_SCREWS** |  | screw leveling with console report |
 | **LOAD_BED_MESH** | PROFILE='' | load a mesh profile (menu list) |
 | **LOAD_FILAMENT** |  | heat if cold + feed load_length mm |
 | **MESH_BY_INDEX** | INDEX=-1 | load a mesh by menu index |
+| **PA_PRINT_CREATE** | CONFIRM=0 | Freeze a PA SD snapshot via global FIFO, never auto-start |
 | **PA_RESULT** | SEG=0, VALUE=-1 | SEG=best line: PA computed + set live · VALUE=... skips the math |
+| **PA_SD_RESULT** | SEG=0 | Apply a completed PA SD snapshot, never later edited sweep values |
 | **PA_SMOOTH_RESULT** | SEG=n | line n → smooth = start+(n-1)·step, set live + override ON |
 | **PLOT_CAL** | OUT | Plotter: calibration test plot - offset, dot raster, line quality |
 | **PLOT_NAME_DEL_CHAR** |  | plot text file editor: delete char |
@@ -4451,6 +4826,8 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **PLOT_TUNE_RESET** |  | reset the plot start overrides to neutral |
 | **PLT_FRAME** |  | Plotter: drive the pen around the configured bed frame (verify the limits) |
 | **RESONANCE_DIAGRAM** | AXIS='BOTH', MODE='PRINT'/'PLOT' | CSV → printed/plotted diagram with the shaper table |
+| **RETRACT_PRINT_CREATE** | CONFIRM=0 | Freeze a Retract SD snapshot via global FIFO, never auto-start |
+| **RETRACT_SD_RESULT** | BLOCK=0 | Apply only a completed frozen SD block, never later edited fields |
 | **RETRACT_TOWER** | START=sv.rt_start | default(0.5, STEP=sv.rt_step |
 | **RETRACT_TOWER_RESULT** | BLOCK=0 | Retract tower calculator: BLOCK=n -> retract = start + (n-1)*step -> retract override ON |
 | **SAVE_MESH_AT_TEMP** |  | save the mesh as a bed-temp profile (e.g. r2_60C) |
@@ -4462,6 +4839,10 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **SET_PLOT_SPEED** | PCT=100 | live while plotting: pen speed % (M220) |
 | **SHAPER_MANUAL** | AXIS, TYPE, FREQ, ON | manual shaper without an accelerometer: apply type/frequency live + boot override, `TYPE=CONFIG` restores printer.cfg (damping included), `ON=0` override off |
 | **SHAPER_RESULT** | AXIS, TYPE, FREQ | shaper calculator: table show / apply the picked shaper + boot override |
+| **SMOOTH_PRINT_CREATE** | CONFIRM=0 | Freeze a Smooth SD snapshot via global FIFO, never auto-start |
+| **SMOOTH_SD_RESULT** | SEG=0 | Apply a line from the completed SD snapshot, not later edited tool fields |
+| **TEMP_PRINT_CREATE** | CONFIRM=0 | Freeze a Temp SD snapshot via global FIFO, never auto-start |
+| **TEMP_SD_RESULT** | BLOCK=0 | Apply only a completed frozen SD block, never later edited temperature fields |
 | **TEMP_TOWER_GEN** | START=sv.ttg_start | default(220, STEP=sv.ttg_step |
 | **TEMP_TOWER_RESULT** | BLOCK=0 | Temp tower calculator: BLOCK=n -> temperature = start + (n-1)*step -> temp override ON |
 | **TEMP_TOWER_START** | START=200, END=230, STEP=5, BAND=10 | temperature tower (marker + legacy files) |
@@ -4472,6 +4853,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **UNLOAD_MESH** |  | clear the mesh + level again next time |
 | _BED_SCREWS_SHOW | INDEX=ui.idx, MOVE=0 | Internal: separate screw/turn/direction LCD feedback; optional bounded nozzle positioning |
 | _BED_SCREWS_UI |  | holder object of the screw-leveling assistant (round, current screw, last measurement) |
+| _BELT_TENSION_UI |  | — |
 | _CAL_END |  | End a calibration like a print (heaters off, cooldown, idle) |
 | _FLOW_PLAN_UI |  | Internal FLOW preflight capability, acknowledgement and LCD status state |
 | _FLOW_SD |  | — |
@@ -4486,16 +4868,32 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _FLOW_SD_HOME |  | Guard native homing; old firmware missing FLOW hooks must not move |
 | _FLOW_SD_LAYER | N | — |
 | _FLOW_SD_MESH |  | Guard fresh native full mesh at the frozen bed target |
-| _FLOW_SD_MOVE |  | One guarded move per SD line, never a giant direct calibration body |
+| _FLOW_SD_MOVE | E=0 | One guarded move per SD line, never a giant direct calibration body |
 | _FLOW_SD_PAUSE |  | — |
 | _FLOW_SD_RESUME |  | — |
 | _FLOW_SD_STAGE | NAME | — |
+| _FLOW_SD_STOP | RESULT='Abgebrochen' | Heaters off and latched stop BEFORE fallible native cancel; clear only after ACK |
+| _IRON_SD_BEGIN | CARDS=0, BASE=0, TOOL='', LAYERS=0, MINEXTRUDE=-1, VMAX, JOB | Validate frozen card snapshot before shared heater/motion setup |
+| _IRON_SD_FINISH |  | — |
+| _IRON_SD_VALUE | N=0, FLOW=-1, SPEED=-1 | One guarded frozen flow/speed pair per measuring card |
 | _MESH_DEL_SLOT | INDEX=-1 | Delete mesh number n from the profile list (2-press, LCD slots) |
 | _NOZZLE_WIPE | PASSES=2, TEMP=180 | Heat + zigzag wipe on the front-left pad, ends parked HIGH |
+| _PA_SD_BEGIN | START=-1, STEP=-1, LINES=0, TOOL='', JOB | Validate PA range before entering the shared safe SD lifecycle |
+| _PA_SD_FINISH |  | — |
+| _PA_SD_VALUE | ADVANCE=-1, TIME=-1, N=0 | Apply only the next PA value from the frozen streamed measurement |
 | _PLOT_END |  | Plot file end: heaters off, speed back to 100 |
 | _PLOT_NAME_SET_CHAR | POS, CH | plot text file editor |
 | _PLOT_START | EXTRUDE=0 | Plot file start: home + optional heat, then the pen rules |
+| _RETRACT_SD_BEGIN | START=-1, STEP=-1, BLOCKS=0, TOOL='', JOB | Validate frozen Retract range before any shared heater/motion setup |
+| _RETRACT_SD_FINISH |  | — |
+| _RETRACT_SD_VALUE | LENGTH=-1, N=0 | One guarded frozen retract value per streamed measurement block |
 | _RUN_PID_TUNE | HEATER='extruder', TARGET=210, AUTOSAVE=1, FAN=printer['save_variables'].variables.pid_fan_percent | default(100 |
+| _SMOOTH_SD_BEGIN | START=-1, STEP=-1, LINES=0, TOOL='', JOB | Require new Smooth firmware before any heater or movement command |
+| _SMOOTH_SD_FINISH |  | — |
+| _SMOOTH_SD_VALUE | PA=-1, TIME=-1, N=0 | One guarded Smooth test value per streamed measurement line |
+| _TEMP_SD_BEGIN | START=-1, STEP=0, BLOCKS=0, LPB=0, TOOL='', LAYERS=0, HOT=-1, MINEXTRUDE=-1, JOB | Require new Temp firmware and the frozen hardware temperature floor |
+| _TEMP_SD_FINISH |  | — |
+| _TEMP_SD_VALUE | TEMP=-1, N=0 | One guarded frozen temperature per streamed block, before its heat/cool gate |
 | _V12_MAINT |  | Version sentinel of 12_maintenance.cfg |
 
 ### System — 13_system.cfg (15)
@@ -5033,7 +5431,20 @@ existing CSV print/plot diagrams and the 5-shaper result table remain intact.
 Measuring needs resonance_tester, applying needs input_shaper. Without a sensor
 use the documented ringing test; the app does not invent sensor data. Riemen /
 Diagnose now explains that the old air rectangle measures NO tension and stored
-ratios are not applied to motion. A real guided tension workflow remains open.
+ratios are not applied to motion. Since .83, Maintenance > Riemen / Diagnose >
+Spannung aus Hz provides a separate motionless estimate: free span in mm, known
+mass per metre in g/m including belt width, optional manufacturer target in N,
+and three externally measured fundamental frequencies in Hz. LCD shows median,
+relative range, T~ and (only with a target) fSoll~/delta. T=mu*(2L*f)^2 in SI;
+it is an ideal-string approximation, not an integrated sensor or acceptance.
+Measure/adjust only on a stopped, cooled machine per manufacturer instructions.
+No universal tension, mass, deflection or pass tolerance is supplied. Values
+are RAM-only; editing invalidates the result, and geometry/F1 or an edit after
+a result starts a fresh sample series. Set geometry/target before F1/F2/F3, then
+calculate separately. Empty/NaN/Inf/unknown input cannot invent a result.
+The old air rectangle and scale diagnostics remain unchanged and separate.
+Details: `docs-notes/BELT-TENSION-26.83.md`. Real manufacturer/meter validation
+and the full C39-08 hardware workflow remain open.
 
 
 ## 26.40 source catalogues: Bricks and RC

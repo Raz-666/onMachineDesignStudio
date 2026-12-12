@@ -1,0 +1,200 @@
+{
+  "schema": "r2-inventory-dependencies/1",
+  "snapshot_sha256": "a3b650769a9c4692237bba474614737f9aa7a9143701d94ff996597cd7fff76f",
+  "catalogue_sets": 61,
+  "inventories_available": 48,
+  "inventory_missing": [
+    "40916-1",
+    "5009239-1",
+    "5009240-1",
+    "66809-1",
+    "10371-1",
+    "11505-1",
+    "11506-1",
+    "11511-1",
+    "11515-1",
+    "11516-1",
+    "11519-1",
+    "11522-1",
+    "11514-1"
+  ],
+  "part_ids": [
+    "32607",
+    "93061"
+  ],
+  "dependent_set_count": 20,
+  "sets": [
+    {
+      "set_num": "10280-1",
+      "name": "Blumenstrauß",
+      "quantities": {
+        "32607": 43,
+        "93061": 0
+      }
+    },
+    {
+      "set_num": "10281-1",
+      "name": "Bonsai-Baum",
+      "quantities": {
+        "32607": 33,
+        "93061": 0
+      }
+    },
+    {
+      "set_num": "10309-1",
+      "name": "Sukkulenten",
+      "quantities": {
+        "32607": 4,
+        "93061": 0
+      }
+    },
+    {
+      "set_num": "10313-1",
+      "name": "Wildblumenstrauß",
+      "quantities": {
+        "32607": 41,
+        "93061": 0
+      }
+    },
+    {
+      "set_num": "10314-1",
+      "name": "Trockenblumengesteck",
+      "quantities": {
+        "32607": 31,
+        "93061": 0
+      }
+    },
+    {
+      "set_num": "10329-1",
+      "name": "Mini-Pflanzen",
+      "quantities": {
+        "32607": 4,
+        "93061": 0
+      }
+    },
+    {
+      "set_num": "10342-1",
+      "name": "Schöner rosafarbener Blumenstrauß",
+      "quantities": {
+        "32607": 6,
+        "93061": 24
+      }
+    },
+    {
+      "set_num": "10343-1",
+      "name": "Mini-Orchidee",
+      "quantities": {
+        "32607": 10,
+        "93061": 0
+      }
+    },
+    {
+      "set_num": "10345-1",
+      "name": "Blumenarrangement",
+      "quantities": {
+        "32607": 6,
+        "93061": 0
+      }
+    },
+    {
+      "set_num": "10347-1",
+      "name": "Kleiner Sommerstrauß",
+      "quantities": {
+        "32607": 32,
+        "93061": 0
+      }
+    },
+    {
+      "set_num": "10368-1",
+      "name": "Chrysantheme",
+      "quantities": {
+        "32607": 5,
+        "93061": 0
+      }
+    },
+    {
+      "set_num": "10373-1",
+      "name": "Mini Bonsai Trees",
+      "quantities": {
+        "32607": 36,
+        "93061": 0
+      }
+    },
+    {
+      "set_num": "11502-1",
+      "name": "Sonnenblumenstrauß",
+      "quantities": {
+        "32607": 10,
+        "93061": 0
+      }
+    },
+    {
+      "set_num": "11503-1",
+      "name": "Blumen an der Wand",
+      "quantities": {
+        "32607": 8,
+        "93061": 0
+      }
+    },
+    {
+      "set_num": "40524-1",
+      "name": "Sonnenblumen",
+      "quantities": {
+        "32607": 24,
+        "93061": 0
+      }
+    },
+    {
+      "set_num": "40725-1",
+      "name": "Kirschblüten",
+      "quantities": {
+        "32607": 32,
+        "93061": 0
+      }
+    },
+    {
+      "set_num": "5009934-1",
+      "name": "Dragonfly Garden",
+      "quantities": {
+        "32607": 24,
+        "93061": 6
+      }
+    },
+    {
+      "set_num": "6557637-1",
+      "name": "Flowercard",
+      "quantities": {
+        "32607": 10,
+        "93061": 0
+      }
+    },
+    {
+      "set_num": "6569161-1",
+      "name": "Micro Orchid",
+      "quantities": {
+        "32607": 8,
+        "93061": 1
+      }
+    },
+    {
+      "set_num": "40683-1",
+      "name": "Blumenrankgitter",
+      "quantities": {
+        "32607": 18,
+        "93061": 0
+      }
+    }
+  ],
+  "per_part": {
+    "32607": {
+      "sets": 20,
+      "instances": 385
+    },
+    "93061": {
+      "sets": 3,
+      "instances": 31
+    }
+  },
+  "print_readiness_inferred": false,
+  "missing_inventory_dependency_unknown": true
+}

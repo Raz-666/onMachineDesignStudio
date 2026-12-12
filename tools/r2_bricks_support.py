@@ -13,16 +13,19 @@ MAX_SUPPORT_AREA_MM2=1600.
 MAX_SUPPORT_LAYER_UPDATES=16000
 
 
-def paths_for(shape,width,vertical):
+def paths_for(shape,width,vertical,*,overlays=None):
     from r2_bricks_gcode import polygons,hatch
-    center=shape.buffer(-width/2,join_style=2)
+    from r2_bricks_overlay_budget import SupportOverlays
+    from r2_bricks_support_offsets import insets
+    if overlays is None:overlays=SupportOverlays()
+    center,core=insets(shape,width,overlays)
     if center.is_empty or any(center.intersection(p).is_empty for p in polygons(shape)):
         raise CatalogError('Bricks: Bettstuetze kleiner als druckbare Linienbreite')
     walls=[]
     for p in polygons(center):
         walls.append(list(p.exterior.coords))
         walls.extend(list(r.coords) for r in p.interiors)
-    return walls,hatch(shape.buffer(-width*1.35,join_style=2),width,vertical)
+    return walls,hatch(core,width,vertical)
 
 
 def deposited(paths,width):
@@ -72,6 +75,8 @@ def attach(plan,tick=lambda:None):
             layer.pop('_shape');layer.pop('_needs_support')
         plan['support']=dict(mode='BED',used=False,xy_gap_mm=gap,z_gap_mm=h,requests=[],moves=0)
         return plan
+    from r2_bricks_overlay_budget import SupportOverlays
+    offsets=SupportOverlays(tick)
     coverage=[];extra=0
     for n,(mask,layer) in enumerate(zip(masks,layers)):
         tick()
@@ -79,7 +84,7 @@ def attach(plan,tick=lambda:None):
             walls=[];fill=[];ink=Polygon()
         else:
             if mask.area>MAX_SUPPORT_AREA_MM2:raise CatalogError('Bricks: Bettstuetzflaechen-Budget ueberschritten')
-            walls,fill=paths_for(mask,width,bool(n%2))
+            walls,fill=paths_for(mask,width,bool(n%2),overlays=offsets)
             ink=deposited(walls+fill,width)
             if ink.difference(mask.buffer(JOIN_MM*2)).area>1e-5:
                 raise CatalogError('Bricks: Stuetzbahnen verlassen die gepruefte Flaeche')
@@ -114,4 +119,5 @@ def attach(plan,tick=lambda:None):
     plan['support']=dict(mode='BED',used=True,xy_gap_mm=gap,z_gap_mm=h,requests=requests,
                          moves=extra,dense=True,removal_direction='negative print Z',
                          bounds_within_source_xy=True,physical_removal_verified=False)
+    if offsets.offset_fallbacks:plan['support']['support_overlay_budget']=offsets.receipt()
     return plan

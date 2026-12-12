@@ -1,0 +1,176 @@
+{
+  "schema": "r2-practical-set-production/1",
+  "snapshot_sha256": "6bdbd71d06912bac55de92c86cfa80e3a544d2fe4b067a269379491c8e8ec137",
+  "actual_gcode": true,
+  "physical_fit_verified": false,
+  "complete_scope": false,
+  "stopped": false,
+  "all_sets_generated": false,
+  "results": [
+    {
+      "set_num": "10371-1",
+      "requested_rows": 0,
+      "requested_instances": 0,
+      "status": "MISSING_INVENTORY",
+      "seconds": 0.0
+    },
+    {
+      "set_num": "11515-1",
+      "requested_rows": 0,
+      "requested_instances": 0,
+      "status": "MISSING_INVENTORY",
+      "seconds": 0.0
+    },
+    {
+      "set_num": "11516-1",
+      "requested_rows": 0,
+      "requested_instances": 0,
+      "status": "MISSING_INVENTORY",
+      "seconds": 0.0
+    },
+    {
+      "set_num": "11519-1",
+      "requested_rows": 0,
+      "requested_instances": 0,
+      "status": "MISSING_INVENTORY",
+      "seconds": 0.0
+    },
+    {
+      "set_num": "11522-1",
+      "requested_rows": 0,
+      "requested_instances": 0,
+      "status": "MISSING_INVENTORY",
+      "seconds": 0.0
+    },
+    {
+      "set_num": "6557637-1",
+      "requested_rows": 20,
+      "requested_instances": 30,
+      "status": "GENERATED",
+      "manifest": "releases/practical106/sets/6557637-1/BricksPractical/Praxis-V0001/manifest.json",
+      "plates": 9,
+      "generated_instances": 30,
+      "resumed": true,
+      "producer_sha256": "3b82af6c31e7e46bfdf9f0028464dbc88865731a3cf6205fcde4a8d8c1c502b8",
+      "current_producer_sha256": "653d283af9466070ecc00c1a36b85f3fbb55161c2c71fa8916495407e37f2e77",
+      "seconds": 0.1
+    },
+    {
+      "set_num": "6569161-1",
+      "requested_rows": 15,
+      "requested_instances": 39,
+      "status": "GENERATED",
+      "manifest": "releases/practical106/sets/6569161-1/BricksPractical/Praxis-V0001/manifest.json",
+      "plates": 7,
+      "generated_instances": 39,
+      "resumed": true,
+      "producer_sha256": null,
+      "current_producer_sha256": "653d283af9466070ecc00c1a36b85f3fbb55161c2c71fa8916495407e37f2e77",
+      "seconds": 0.05
+    },
+    {
+      "set_num": "6614216-1",
+      "requested_rows": 26,
+      "requested_instances": 39,
+      "status": "GENERATED",
+      "manifest": "releases/practical106/sets/6614216-1/BricksPractical/Praxis-V0001/manifest.json",
+      "plates": 15,
+      "generated_instances": 39,
+      "resumed": true,
+      "producer_sha256": null,
+      "current_producer_sha256": "653d283af9466070ecc00c1a36b85f3fbb55161c2c71fa8916495407e37f2e77",
+      "seconds": 0.11
+    },
+    {
+      "set_num": "6614217-1",
+      "requested_rows": 16,
+      "requested_instances": 46,
+      "status": "GENERATED",
+      "manifest": "releases/practical106/sets/6614217-1/BricksPractical/Praxis-V0001/manifest.json",
+      "plates": 7,
+      "generated_instances": 46,
+      "resumed": true,
+      "producer_sha256": null,
+      "current_producer_sha256": "653d283af9466070ecc00c1a36b85f3fbb55161c2c71fa8916495407e37f2e77",
+      "seconds": 0.09
+    },
+    {
+      "set_num": "BLACKROSE-1",
+      "requested_rows": 20,
+      "requested_instances": 56,
+      "status": "GENERATED",
+      "manifest": "releases/practical106/sets/BLACKROSE-1/BricksPractical/Praxis-V0001/manifest.json",
+      "plates": 6,
+      "generated_instances": 56,
+      "resumed": true,
+      "producer_sha256": null,
+      "current_producer_sha256": "653d283af9466070ecc00c1a36b85f3fbb55161c2c71fa8916495407e37f2e77",
+      "seconds": 0.32
+    },
+    {
+      "set_num": "PINKROSE-1",
+      "requested_rows": 18,
+      "requested_instances": 56,
+      "status": "GENERATED",
+      "manifest": "releases/practical106/sets/PINKROSE-1/BricksPractical/Praxis-V0001/manifest.json",
+      "plates": 10,
+      "generated_instances": 56,
+      "resumed": true,
+      "producer_sha256": null,
+      "current_producer_sha256": "653d283af9466070ecc00c1a36b85f3fbb55161c2c71fa8916495407e37f2e77",
+      "seconds": 0.35
+    },
+    {
+      "set_num": "REDROSE-1",
+      "requested_rows": 21,
+      "requested_instances": 64,
+      "status": "GENERATED",
+      "manifest": "releases/practical106/sets/REDROSE-1/BricksPractical/Praxis-V0001/manifest.json",
+      "plates": 9,
+      "generated_instances": 64,
+      "resumed": true,
+      "producer_sha256": null,
+      "current_producer_sha256": "653d283af9466070ecc00c1a36b85f3fbb55161c2c71fa8916495407e37f2e77",
+      "seconds": 0.21
+    },
+    {
+      "set_num": "30701-1",
+      "requested_rows": 20,
+      "requested_instances": 77,
+      "status": "GENERATED",
+      "manifest": "releases/practical106/sets/30701-1/BricksPractical/Praxis-V0001/manifest.json",
+      "plates": 11,
+      "generated_instances": 77,
+      "resumed": true,
+      "producer_sha256": null,
+      "current_producer_sha256": "653d283af9466070ecc00c1a36b85f3fbb55161c2c71fa8916495407e37f2e77",
+      "seconds": 0.21
+    },
+    {
+      "set_num": "40461-1",
+      "requested_rows": 19,
+      "requested_instances": 111,
+      "status": "GENERATED",
+      "manifest": "releases/practical106/sets/40461-1/BricksPractical/Praxis-V0001/manifest.json",
+      "plates": 11,
+      "generated_instances": 111,
+      "resumed": true,
+      "producer_sha256": null,
+      "current_producer_sha256": "653d283af9466070ecc00c1a36b85f3fbb55161c2c71fa8916495407e37f2e77",
+      "seconds": 0.1
+    },
+    {
+      "set_num": "40460-1",
+      "requested_rows": 21,
+      "requested_instances": 120,
+      "status": "GENERATED",
+      "manifest": "releases/practical106/sets/40460-1/BricksPractical/Praxis-V0001/manifest.json",
+      "plates": 18,
+      "generated_instances": 120,
+      "resumed": true,
+      "producer_sha256": "3b82af6c31e7e46bfdf9f0028464dbc88865731a3cf6205fcde4a8d8c1c502b8",
+      "current_producer_sha256": "653d283af9466070ecc00c1a36b85f3fbb55161c2c71fa8916495407e37f2e77",
+      "seconds": 0.28
+    }
+  ]
+}

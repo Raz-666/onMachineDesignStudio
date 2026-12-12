@@ -74,7 +74,7 @@ def _relocate(engine_out, out_path):
     return out_path
 
 
-def system_step_runner(tool, params, bed=None):
+def system_step_runner(tool, params, bed=None, nozzle=.4):
     """Baut einen step_runner(step, in_path, out_path) für ein echtes Werkzeug.
 
     bed=(x0, y0, x1, y1) ist optional — ohne Angabe fragt der Adapter
@@ -150,7 +150,7 @@ def system_step_runner(tool, params, bed=None):
 
         elif tool == 'blocks':
             from r2_blocks_print import make_print
-            out, _info = make_print(in_path, workspace, **{a:float(params.get(a,3)) for a in 'xyz'}, bed=limits,tick=pp._job_tick)
+            out, _info = make_print(in_path, workspace, **{a:float(params.get(a,3)) for a in 'xyz'}, nozzle=nozzle, bed=limits,tick=pp._job_tick)
             _relocate(out,out_path)
 
         elif tool == 'cake':
@@ -309,16 +309,16 @@ def system_step_runner(tool, params, bed=None):
     return runner
 
 
-def system_runner_for_plan(plan, bed=None):
+def system_runner_for_plan(plan, bed=None, nozzle=.4):
     """Bequemlichkeit: step_runner-Map fuer einen Plan (je Schritt ein Adapter)."""
     runners = {}
     for step in plan['steps']:
         runners[step['job']] = system_step_runner(
-            step['tool'], step.get('params', {}), bed=bed)
+            step['tool'], step.get('params', {}), bed=bed, nozzle=nozzle)
     return runners
 
 
-def plan_step_runner(plan, bed=None):
+def plan_step_runner(plan, bed=None, nozzle=.4):
     """R259 (Phase 2b/2): EIN step_runner fuer den GESAMTEN Plan.
 
     run_chain(step, in_path, out_path) verlangt ein einzelnes Callable —
@@ -327,7 +327,7 @@ def plan_step_runner(plan, bed=None):
     wird EINMAL von aussen uebergeben (der Watcher misst es am ORIGINAL-
     Eingabepfad) und gilt fuer alle Schritte.
     """
-    runners = system_runner_for_plan(plan, bed=bed)
+    runners = system_runner_for_plan(plan, bed=bed, nozzle=nozzle)
 
     def runner(step, in_path, out_path):
         return runners[step['job']](step, in_path, out_path)

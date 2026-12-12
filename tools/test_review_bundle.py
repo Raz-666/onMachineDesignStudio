@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 import zipfile
+from unittest.mock import patch
 
 import build_review_bundle as bundle
 
@@ -29,6 +30,24 @@ class BundleTests(unittest.TestCase):
                     out.writestr(info, data)
             with self.assertRaisesRegex(ValueError, 'manifest mismatch'):
                 bundle.validate(corrupt)
+
+    def test_root_delivery_archives_excluded_without_losing_sources_or_fixtures(self):
+        names = ['klipper-e3-r2d2-UPDATE-test.zip', 'micro-peace-lily-test.zip',
+                 'Bricks-ARBEITSSTAND.zip', 'OTHER.ZIP', 'micro-peace-lily-test.zip.sha256',
+                 'tools/source.py', 'testfixtures/source.zip']
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in names:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b'fixture')
+            def git(_root, *args):
+                return ('\0'.join(names) + '\0').encode() if '--others' not in args else b''
+            with patch.object(bundle, 'git_output', side_effect=git):
+                self.assertEqual(bundle.source_paths(root), sorted([
+                    'micro-peace-lily-test.zip.sha256', 'tools/source.py',
+                    'testfixtures/source.zip']))
+        self.assertEqual(bundle.MAX_BYTES, 128 * 1024 * 1024)
 
     def test_ignored_upload_and_archive_are_not_in_source_list(self):
         # R262: the handoff sources under analyse/uebergabe-quellen/ are

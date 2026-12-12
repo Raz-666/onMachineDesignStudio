@@ -1,0 +1,30 @@
+{
+  "source_ref": "8cef1eda182a652228c550543b3f816e7286b15f",
+  "local_workflow_steps": 8,
+  "local_workflow_failures": 0,
+  "local_workflow_started_before_final_flow_followup": true,
+  "final_flow_followup_separately_retested": true,
+  "new_pa_tests": 21,
+  "pa_tests_shapely_18": 21,
+  "macro_tests": 2078,
+  "golden_cases": 23,
+  "megatestruns": 224,
+  "megatestfiles": 237,
+  "megatestfailures": 0,
+  "pdfs": 28,
+  "zip_files": 3003,
+  "actual_pa_runs": 3,
+  "actual_pa_run_moves": [
+    462,
+    1174,
+    822
+  ],
+  "geometry_experiments_not_in_production": true,
+  "bricks_32607_93061": "BLOCKED",
+  "all_botanicals_complete": false,
+  "physical_acceptance": false,
+  "github_source_run": 47279683257,
+  "github_source_conclusion": "success",
+  "ci_pr_merge_tree_equals_zip_source_tree": true,
+  "archive_rebuilt_byte_identically": true
+}

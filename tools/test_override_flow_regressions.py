@@ -51,7 +51,23 @@ def printer(sv, nozzle=0.4):
 
 
 def render(t, sv, params=None, nozzle=0.4, menu=None):
-    return t.render(printer=printer(sv, nozzle), params=Obj(params or {}), menu=menu)
+    return t.render(printer=printer(sv, nozzle), params=Obj(params or {}), menu=menu,
+                    rawparams=' '.join(k+'='+str(v) for k,v in (params or {}).items()))
+
+
+def render_flow(t, sv, params=None, nozzle=0.4):
+    # .100: exercise the real delegated calculator body with declared context.
+    # Keep target-precedence and invalid-input oracles, not a wrapper-only no-op.
+    p=printer(sv, nozzle)
+    sv.setdefault('material','PLA')
+    p['gcode_macro _STATE']['mode']='idle'
+    p['gcode_macro _FLOW_SD']=Obj(dict(active=False,abort_pending=False,cleanup_pending=False))
+    p['print_stats']=SimpleNamespace(state='standby')
+    p['virtual_sdcard']=SimpleNamespace(is_active=False)
+    cfg=configparser.RawConfigParser(interpolation=None);cfg.read(ROOT/'macros/05_materials.cfg')
+    p['gcode_macro _MATERIALS']=Obj(dict(presets=ast.literal_eval(cfg.get('gcode_macro _MATERIALS','variable_presets'))))
+    p.configfile.settings['extruder'].update(filament_diameter=1.75,rotation_distance=33.5)
+    return t.render(printer=p,params=Obj(params or {}))
 
 
 def active_lines(text):
@@ -63,6 +79,8 @@ class RenderRegressionTests(unittest.TestCase):
         sections = [('macros/02_sounds.cfg', 'gcode_macro M300'),
                     ('macros/07_start_confirm.cfg', 'gcode_macro SET_OVERRIDE_VALUE'),
                     ('macros/12_maintenance.cfg', 'gcode_macro FLOW_CAL'),
+                    ('macros/12_maintenance.cfg', 'gcode_macro FLOW_CAL_APPLY'),
+                    ('macros/12_maintenance.cfg', 'gcode_macro _FLOW_CAL_CONTEXT'),
                     ('macros/12_maintenance.cfg', 'gcode_macro CALIBRATE_PA'),
                     ('macros/08_print_start_stop.cfg', 'gcode_macro PRINT_START'),
                     ('macros/06_temp_controls.cfg', 'gcode_macro PAUSE_AT_LAYER'),
@@ -99,11 +117,11 @@ class RenderRegressionTests(unittest.TestCase):
             self.assertFalse(any(line.startswith('SET_PIN ') for line in out))
 
     def test_flow_old_target_mutation_is_caught(self):
-        body = section('macros/12_maintenance.cfg', 'FLOW_CAL').split('\ngcode:\n', 1)[1]
-        new = 'params.TARGET|default(sv.flow_cal_target|default(noz))|float'
+        body = section('macros/12_maintenance.cfg', '_FLOW_CAL_CONTEXT').split('\ngcode:\n', 1)[1]
+        new = 'params.TARGET|default(sv.flow_cal_target|default(c.nozzle_diameter))|float(none)'
         self.assertEqual(1, body.count(new))
-        mutated = ENV.from_string(body.replace(new, 'params.TARGET|default(noz)|float'))
-        lines = active_lines(render(mutated, Obj({'flow_cal_target': 0.6}), {'MEASURE': '0.5'}))
+        mutated = ENV.from_string(body.replace(new, 'params.TARGET|default(c.nozzle_diameter)|float(none)'))
+        lines = active_lines(render_flow(mutated, Obj({'flow_cal_target': 0.6}), {'MEASURE': '0.5'}))
         self.assertIn('SAVE_VARIABLE VARIABLE=flow_cal_result VALUE=80.0', lines)
         with self.assertRaises(AssertionError):
             self.assertIn('SAVE_VARIABLE VARIABLE=flow_cal_result VALUE=120.0', lines)
@@ -115,14 +133,15 @@ class RenderRegressionTests(unittest.TestCase):
                 with self.subTest(key=key, prior=prior):
                     sv = Obj({'ov_' + key + '_on': prior})
                     lines = active_lines(render(setter, sv, {'NAME': key, 'VALUE': '42'}))
+                    if key in ('retract_len', 'retract_speed', 'unretract_speed'):
+                        self.assertEqual(['_SET_OV_RETRACT NAME='+key+' VALUE=42'], lines)
+                        continue
                     value = 'SAVE_VARIABLE VARIABLE=ov_%s VALUE=42.0' % key
                     flag = 'SAVE_VARIABLE VARIABLE=ov_%s_on VALUE=True' % key
                     self.assertIn(value, lines)
                     self.assertIn(flag, lines)
                     self.assertLess(lines.index(value), lines.index(flag))
                     self.assertFalse(any('; SAVE_VARIABLE' in line for line in lines))
-                    if key in ('retract_len', 'retract_speed', 'unretract_speed'):
-                        self.assertLess(lines.index(flag), lines.index('_APPLY_OV_RETRACT'))
                     if key == 'accel': self.assertLess(lines.index(flag), lines.index('_SYNC_OV_ACCEL'))
 
     def test_feature_and_alias_setters_remain_distinct(self):
@@ -145,14 +164,14 @@ class RenderRegressionTests(unittest.TestCase):
                 self.assertTrue(any(line.startswith('NOTIFY ') for line in lines))
 
     def test_flow_target_explicit_then_saved_then_nozzle(self):
-        flow = template('macros/12_maintenance.cfg', 'FLOW_CAL')
+        flow = template('macros/12_maintenance.cfg', '_FLOW_CAL_CONTEXT')
         cases = [(Obj({'flow_cal_target': 0.6}), {'MEASURE': '0.5'}, 0.4, 120),
                  (Obj({'flow_cal_target': 0.6}), {'MEASURE': '0.5', 'TARGET': '0.5'}, 0.4, 100),
                  (Obj(), {'MEASURE': '0.5'}, 0.4, 80),
                  (Obj(), {'MEASURE': '0.5'}, 0.6, 120)]
         for sv, params, nozzle, expected in cases:
             with self.subTest(sv=sv, params=params, nozzle=nozzle):
-                lines = active_lines(render(flow, sv, params, nozzle))
+                lines = active_lines(render_flow(flow, sv, params, nozzle))
                 self.assertIn('SAVE_VARIABLE VARIABLE=flow_cal_result VALUE=%.1f' % expected, lines)
 
     def test_menu_target_defaults_to_current_nozzle(self):
@@ -185,7 +204,9 @@ class RenderRegressionTests(unittest.TestCase):
             self.assertIsNotNone(target)
             self.assertEqual(expr, target['input'])
             help_node = find(doc['tree'], '__main __maint __iron __how')
-            self.assertTrue(any('no overrides applied' in line for line in help_node['gcode']))
+            # Match the shipped LCD contract, not the obsolete pre-SD wording.
+            help_body = section('menus/lcd_menues.cfg', '__main __maint __iron __how', 'menu').split('gcode:', 1)[1]
+            self.assertEqual(active_lines(help_body), help_node['gcode'])
         a, b = '// ==== R201 live evaluator', '// ==== end R201 live evaluator ===='
         js = html[html.index(a):html.index(b) + len(b)]
         js += '\nconst e=' + json.dumps(expr) + ';\n'
@@ -267,9 +288,9 @@ if(evalName(e,p)!=='0.4')throw new Error('wrong fallback');
         self.assertFalse(any(line.startswith('SET_RETRACTION ') for line in lines))
 
     def test_invalid_measure_does_not_save_result(self):
-        flow = template('macros/12_maintenance.cfg', 'FLOW_CAL')
+        flow = template('macros/12_maintenance.cfg', '_FLOW_CAL_CONTEXT')
         for measure in ('0', '0.05', '2.1'):
-            lines = active_lines(render(flow, Obj({'flow_cal_target': 0.6}), {'MEASURE': measure}))
+            lines = active_lines(render_flow(flow, Obj({'flow_cal_target': 0.6}), {'MEASURE': measure}))
             self.assertFalse(any('VARIABLE=flow_cal_result' in line for line in lines))
 
 
@@ -309,6 +330,10 @@ class ParserDispatchTests(unittest.TestCase):
             for prior in (False, True):
                 with self.subTest(key=key, prior=prior):
                     sv = Obj({'ov_' + key + '_on': prior})
+                    if key in ('retract_len', 'retract_speed', 'unretract_speed'):
+                        # Native-before-persist execution is covered by release94, not this stub.
+                        self.assertEqual(['_SET_OV_RETRACT NAME='+key+' VALUE=42'], active_lines(render(setter, sv, {'NAME': key, 'VALUE': '42'})))
+                        continue
                     d = self.dispatcher(sv)
                     d.execute(render(setter, sv, {'NAME': key, 'VALUE': '42'}))
                     self.assertEqual(42, sv['ov_' + key])
@@ -316,18 +341,17 @@ class ParserDispatchTests(unittest.TestCase):
                     self.assertIn(('save', 'ov_' + key + '_on', True), d.events)
 
     def test_flow_result_to_override_dispatch(self):
-        sv = Obj({'flow_cal_target': 0.6, 'ov_flow_on': False})
-        flow = template('macros/12_maintenance.cfg', 'FLOW_CAL')
-        apply = template('macros/12_maintenance.cfg', 'FLOW_CAL_APPLY')
-        setter = template('macros/07_start_confirm.cfg', 'SET_OVERRIDE_VALUE')
-        d = self.dispatcher(sv)
-        d.execute(render(flow, sv, {'MEASURE': '0.5'}))
-        self.assertEqual(120.0, sv['flow_cal_result'])
-        call = next(line for line in active_lines(render(apply, sv)) if line.startswith('SET_OVERRIDE_VALUE '))
-        args = dict(part.split('=', 1) for part in call.split()[1:])
-        d.execute(render(setter, sv, args))
-        self.assertEqual(120, sv['ov_flow'])
-        self.assertIs(sv['ov_flow_on'], True)
+        # Traverse the public wrapper, helper, witness and existing setter via
+        # actual pinned dispatch, rather than manually extracting a direct call.
+        from test_release102_flow_context import run
+        with run() as r:
+            sv=r.p['save_variables']['variables'];sv.update(flow_cal_target=0.6,ov_flow_on=False)
+            r.cmd('FLOW_CAL MEASURE=0.5')
+            self.assertEqual(120.0, sv['flow_cal_result'])
+            r.cmd('FLOW_CAL_APPLY')
+            self.assertEqual(120, sv['ov_flow'])
+            self.assertIs(sv['ov_flow_on'], True)
+            self.assertTrue(any(n=='SAVE_VARIABLE'and p.get('VARIABLE')=='ov_flow_on'for n,p in r.events))
 
     def test_ironing_snapshot_and_result_for_all_six_cards(self):
         cal = template('macros/12_maintenance.cfg', 'IRONING_CAL')

@@ -1,0 +1,20 @@
+{
+  "source_ref": "64da04730e08c09077758e46c66cbad16fbde05a",
+  "source_file": "macros/10_live_tuning.cfg",
+  "macros": [
+    "SET_GLOBAL_SPEED",
+    "SET_GLOBAL_ACCEL",
+    "SET_GLOBAL_ACCEL_PERCENT",
+    "SET_LIVE_ACCEL",
+    "SET_LIVE_VELOCITY",
+    "SET_LIVE_MINIMUM_CRUISE_RATIO",
+    "SET_LIVE_SQUARE_CORNER",
+    "SET_FLOW_RATE",
+    "SET_INFILL_SPEED",
+    "SET_INFILL_ACCEL"
+  ],
+  "fixture": "testfixtures/calibration_live_setters_26_80.cfg",
+  "sha256": "d2ebed8289df23867e473496d2675cefe600027ee24109fc255721decdef0b6a",
+  "parsed_gcode_bodies_equal": true,
+  "installable": false
+}

@@ -1,0 +1,25 @@
+test_actual_producer_parser_and_fifo_to_file_no_autostart_or_replay (__main__.FileTests.test_actual_producer_parser_and_fifo_to_file_no_autostart_or_replay) ... ok
+test_all_precommit_cancel_points_and_hardlink_failure_preserve_old_files (__main__.FileTests.test_all_precommit_cancel_points_and_hardlink_failure_preserve_old_files) ... ok
+test_atomic_versions_concurrency_cancel_symlink_and_engine_rewrite_protection (__main__.FileTests.test_atomic_versions_concurrency_cancel_symlink_and_engine_rewrite_protection) ... ok
+test_executable_file_manifest_and_geometry_match_legacy_oracle (__main__.FileTests.test_executable_file_manifest_and_geometry_match_legacy_oracle) ... ok
+test_lcd_and_embedded_web_export_show_actual_nonzero_z_coordinate (__main__.FileTests.test_lcd_and_embedded_web_export_show_actual_nonzero_z_coordinate) ... ok
+test_lcd_controls_have_visible_top_level_parent_during_entire_flow (__main__.FileTests.test_lcd_controls_have_visible_top_level_parent_during_entire_flow) ... ok
+test_missing_new_firmware_helpers_cannot_dispatch_raw_motion_or_heat (__main__.FileTests.test_missing_new_firmware_helpers_cannot_dispatch_raw_motion_or_heat) ... ok
+test_device_error_uses_real_upstream_on_error_and_no_resume_tail (__main__.StreamTests.test_device_error_uses_real_upstream_on_error_and_no_resume_tail) ... ok
+test_frozen_speed_flow_accel_ignore_stale_global_and_first_layer_overrides (__main__.StreamTests.test_frozen_speed_flow_accel_ignore_stale_global_and_first_layer_overrides) ... ok
+test_heat_cancel_and_user_pause_never_autoresume (__main__.StreamTests.test_heat_cancel_and_user_pause_never_autoresume) ... ok
+test_homing_and_mesh_cancel_at_next_command_boundary (__main__.StreamTests.test_homing_and_mesh_cancel_at_next_command_boundary) ... ok
+test_lcd_start_requires_double_click_same_file_empty_queue_and_error_hook (__main__.StreamTests.test_lcd_start_requires_double_click_same_file_empty_queue_and_error_hook) ... ok
+test_missing_error_hook_or_changed_hardware_blocks_before_heat_or_motion (__main__.StreamTests.test_missing_error_hook_or_changed_hardware_blocks_before_heat_or_motion) ... ok
+test_old_giant_macro_mutation_fails_control_boundary_oracle (__main__.StreamTests.test_old_giant_macro_mutation_fails_control_boundary_oracle) ... ok
+test_reader_pre_begin_yield_cannot_trigger_legacy_dialog_or_preheat (__main__.StreamTests.test_reader_pre_begin_yield_cannot_trigger_legacy_dialog_or_preheat) ... ok
+test_real_sd_pause_babystep_fan_resume_cancel_no_later_moves (__main__.StreamTests.test_real_sd_pause_babystep_fan_resume_cancel_no_later_moves) ... ok
+test_resume_disarms_cancel_and_keeps_paused_babystep_and_fan (__main__.StreamTests.test_resume_disarms_cancel_and_keeps_paused_babystep_and_fan) ... ok
+test_success_restores_state_and_real_print_stats_complete (__main__.StreamTests.test_success_restores_state_and_real_print_stats_complete) ... ok
+test_timeout_or_external_heat_target_change_cancels_without_movement (__main__.StreamTests.test_timeout_or_external_heat_target_change_cancels_without_movement) ... ok
+test_z_and_fan_bounds_and_cleanup_are_idempotent_no_extra_moves (__main__.StreamTests.test_z_and_fan_bounds_and_cleanup_are_idempotent_no_extra_moves) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 11.664s
+
+OK

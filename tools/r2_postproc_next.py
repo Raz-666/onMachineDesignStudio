@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-26.68'
+POSTPROC_RELEASE = 'R2-2026-11-30.107'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -10072,7 +10072,7 @@ def _is_data_file(path):
 def _is_flow_sd(path):
     try:
         with open(path, 'rb') as source:
-            return source.readline(64) in (b'; R2 FLOW SD schema=1\n', b'; R2 SMOOTH SD schema=1\n')
+            return source.readline(64) in (b'; R2 FLOW SD schema=1\n', b'; R2 SMOOTH SD schema=1\n', b'; R2 PA SD schema=1\n', b'; R2 RETRACT SD schema=1\n', b'; R2 TEMP SD schema=1\n', b'; R2 IRON SD schema=1\n')
     except OSError:
         return False
 
@@ -32973,7 +32973,11 @@ def watch(directory, interval=5.0, once=False):
                     _extra_vars = dict(rv)
                     _extra_bed = _bed_limits(os.path.join(
                         os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg'))
-                    _extra_nozzle = _gen_nozzle(directory)
+                    if _extra_kind == 'blocks':
+                        from r2_nozzle import configured_nozzle
+                        _extra_nozzle = configured_nozzle(directory)
+                    else:
+                        _extra_nozzle = _gen_nozzle(directory)
                     def _extra_job(kind=_extra_kind, values=_extra_vars,
                                    bed=_extra_bed, nozzle=_extra_nozzle):
                         try:
@@ -34081,8 +34085,12 @@ def watch(directory, interval=5.0, once=False):
                         raise ValueError(' | '.join(_perr259))
                     _mode259 = 'queue' if _gen_out(rvq) else 'preview'
                     _bed259 = _bed_limits(os.path.join(directory, rel))
+                    _chain_nozzle259 = .4
+                    if any(s['tool'] == 'blocks' for s in _plan259['steps']):
+                        from r2_nozzle import configured_nozzle
+                        _chain_nozzle259 = configured_nozzle(directory)
                     _runner259 = _tcst.plan_step_runner(_plan259,
-                                                        bed=_bed259)
+                                                        bed=_bed259, nozzle=_chain_nozzle259)
 
                     def _tc_step259(idx, total, tool):
                         # R261: Fortschritt JE SCHRITT aufs LCD - der Job

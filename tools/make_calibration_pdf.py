@@ -51,7 +51,7 @@ os.makedirs(TMP, exist_ok=True)
 #    bestimmt. Damit sind Leiter und Materialweg (Kapitel 5) EINE Ordnung.
 LEITER = [
     ('1', 'Rahmen & Riemen', 'Maintenance > Tests / mechanisch',
-     'Sitz aller Achsen, Riemenspannung, Spiel', '0,5 mm'),
+     'Sitz aller Achsen, Riemenspannung, Spiel', 'Hersteller'),
     ('2', 'Z-Gantry synchron', 'Maintenance > Z Gantry Sync',
      'waagerechte X-Achse (Portal kippt nicht)', '0,2 mm'),
     ('3', 'Input Shaper', 'Maintenance > Resonanz / Shaper',
@@ -123,6 +123,159 @@ def main(toc_seiten=None):
     kb.add_toc(toc_seiten or TOC_STD)
 
     # ---------------------------------------------------------------- Kapitel 1
+    kb.story += H1('Auch alte LCD-Z-Tasten beachten die SD-Sperre')
+    kb.story += P('Alle vier BABYSTEP-Tasten delegieren bei aktiver SD-Kalibrierung oder Fehlersperre an FLOW_SD_Z. '
+                  'Nur erlaubte Druck/Pause-Phase, gehome-tes Z, maximal 0.05mm Schritt und 0.5mm Gesamtbetrag; '
+                  'Bewegung mit 2mm/s. Die +/-0.04mm-Tasten bleiben wirksam, +/-0.12mm wird bewusst abgewiesen, '
+                  'nicht zerlegt oder verkleinert. Fein: Kalib SD +/-0.025mm. Kein Z-Bypass bei initialem Heizen, '
+                  'Homing, Mesh oder fehlgeschlagenem Cancel/Restore. Bestehende Temp-Zwischenstufenpause erhalten. '
+                  'NaN/Inf unzulaessig, Ablehnung mit Rueckmeldung. Normale Z-Tasten/Fan unveraendert. '
+                  'docs-notes/CALIBRATION-Z-26.82.md. Keine physische Freigabe.')
+    kb.story += H1('Bewegung und Flow auch vor Live-Nebenwirkungen einfrieren')
+    kb.story += P('Zehn zentrale/historische Speed-/Accel-/Flow-/Velocity-/MCR-/SCV-/Infill-Setter sperren '
+                  'bei aktiver Kalibrierung oder einer Fehlersperre vor nativen Limits und Live-/Praeferenzschreiben. '
+                  'Auch kombinierte VELOCITY/PERCENT-Aufrufe sind gesperrt. Die LCD-Regler nutzen dieselben Setter. '
+                  'Normale Nicht-Kalibrierdrucke bleiben unveraendert; nach sauberem Abschluss/Cancel sind die Regler '
+                  'wieder frei. Kalibrier-Z/Fan bleiben im gueltigen Druck/Pause verfuegbar. Andere Testwerte: Lauf '
+                  'beenden, neu konfigurieren und neue bestaetigte SD-Datei erstellen. Kein globaler Konsolen-/ '
+                  'Vor-Druck-Override-Lock; keine nativen Aliase erzwingen. docs-notes/CALIBRATION-MOTION-26.81.md.')
+    kb.story += H1('Freigabe erst nach erfolgreicher Wiederherstellung')
+    kb.story += P('cleanup_pending und active bleiben bis nach vollstaendigem bewegungslosem Restore gesetzt. '
+                  'Bei G-Code-/PA-/Smooth-/Limit-Restore- oder CLEAR_PAUSE-Fehler bleibt Wiederherstellung verriegelt. '
+                  'Kein Weiter/M24, Live-Heizen/PA/Smooth, Z oder Dateihilfen; auch nicht bei partiell geloeschtem active. '
+                  'Der Zustandswatcher versucht gesperrten Cleanup nicht automatisch erneut. Ursache pruefen, dann Cancel '
+                  'erneut: nativer Cancel und der ganze gespeicherte Restore muessen gelingen. Retry ist Abgebrochen, '
+                  'nie nachtraeglicher Messerfolg. Keine Sperrvariablen/nativen Aliase erzwingen. Nur Softwarebestaetigung, '
+                  'keine physische MCU-Quittung. docs-notes/CALIBRATION-CLEANUP-26.80.md.')
+    kb.story += H1('Kalibrier-Abbruch auch bei nativem Cancel-Fehler')
+    kb.story += P('Heizer aus und Stopp-Sperre VOR CANCEL_PRINT_BASE. Bei Ausnahme bleibt Stopp angefordert '
+                  'verriegelt: kein Weiter/M24, kein Wiederheizen, kein neuer Erfolg. Erst normale '
+                  'Software-Rueckkehr des Cancel gibt bewegungslosen Cleanup frei; keine physische MCU-Quittung. '
+                  'Ursache pruefen, dann Cancel erneut versuchen. Keine Sperrvariablen oder nativen Aliase erzwingen. '
+                  'M24 respektiert auch normale Kalibrier-Heizgates. Details: docs-notes/CALIBRATION-STOP-26.79.md. '
+                  'Keine physische Druck- oder Heizschutz-Zertifizierung.')
+    kb.story += H1('Einheitlicher Temperaturschutz fuer sechs SD-Kalibrierungen')
+    kb.story += P('Flow/Smooth/PA/Retract/Temp/Iron: keine Live-Aenderung der eingefrorenen Heizziele, '
+                  'auch nicht in Pause. M104/M109/M140/M190 mit S0 brechen den gesamten Test ab. '
+                  'Vor positiver Extrusion: Ziele innerhalb 0,5C, Hotend-Ist innerhalb 3C, can_extrude wahr. '
+                  'Nichtendlicher Status wird abgelehnt. Z/Fan und Temp-Abkuehlgates bleiben bedienbar. '
+                  'Normale Legacy-Drucke ohne aktiven SD-Kalibrierzustand unveraendert. '
+                  'Einrichtung: docs-notes/CALIBRATION-HEAT-26.78.md. Keine physische Hardwareabnahme.')
+    kb.story += H1('26.91: Retract nach der Startentscheidung')
+    kb.story += P('Dialogoeffnen/Abbruch wendet keine gespeicherten Retractwerte mehr an. '
+                  'Markierter und Legacy-Start nutzen explizites APPLY mit schreibfreiem Preflight vor Startwirkungen. '
+                  'Eigener konfigurierter Unretract-Speed statt Retract-Speed, native Annahme vor vier RAM-Spiegeln. '
+                  'Keine erfundenen Werte ohne Modul. 20 neue native/SD-/Startkettenproben, keine Hardwarefreigabe. '
+                  'LIVE bleibt current-only, andere globale Prioritaeten und Save-Rollback nicht als geloest behauptet. '
+                  'Details: docs-notes/RETRACTION-START-26.91.md.')
+    kb.story += H1('26.90: Direct-/Bowden-Preset absichern')
+    kb.story += P('SET_EXTRUDER_DRIVE prueft dieselben sechs SD-/Fehler-/Startfenstersperren vor Writes. '
+                  'Nur TYPE=DIRECT oder BOWDEN; natives Modul und gueltiges aktuelles Extra erforderlich. '
+                  'Bestehende Presets, Extra erhalten, erst native Annahme, dann RAM und Speicherung. '
+                  'Direct schaltet Z-Hop aus, Bowden laesst es stehen. Kein Rollback bei spaeterem Save-/Geraetefehler. '
+                  '15 native/SD- und drei Exportproben; keine physische Freigabe oder globale Start-/LIVE-Prioritaetsabnahme. '
+                  'Details: docs-notes/DRIVE-PROFILE-26.90.md.')
+    kb.story += H1('26.89: gespeicherte Retractwerte anwenden')
+    kb.story += P('_APPLY_OV_RETRACT wendet nur aktivierte gespeicherte Schluessel an. Alle aus: '
+                  'wirklicher No-op ohne Retract-Reset. Effektive Werte vor Writes pruefen, erst native Annahme, dann vier RAM-Spiegel. '
+                  'Extra bleibt aktuell nativ, kein Speichern oder erfundene Ersatzwerte. Gleiche sechs SD-/Fehler-/Startfenstersperren. '
+                  '18 neue native/SD-Offlineproben, keine physische Freigabe. Caller-/AS_SLICED-/LIVE-Prioritaet bleibt separat offen; '
+                  'ein vorheriger Save oder eine native Wirkung wird nicht zurueckgerollt.')
+    kb.story += H1('26.88: Dateiinterceptor SET_RETRACTION')
+    kb.story += P('Alle vier nativen Schluessel inklusive Extra erreichen Klipper. Nur gelieferte oder '
+                  'pro Schluessel aktivierte gespeicherte Overrides gehen nativ; sonst aktuelle Werte erhalten. '
+                  'Roh- und effektive Anfrage vor Writes validieren. Native Annahme vor File-/RAM-Spiegeln. '
+                  'Kein Speichern, ohne Parameter nur echte Abfrage ohne Retract-Reset. SD-/Fehler-/Startfenster sperren. '
+                  '18 neue native/SD-Offlineproben. Live-/Profil-/Printstart-Prioritaet bleibt separat offen; keine physische Freigabe.')
+    kb.story += H1('26.87: separater Live-Retraction-Setter')
+    kb.story += P('SET_LIVE_RETRACTION aendert nur gelieferte native Felder. Alle Werte vor Writes pruefen: '
+                  'endlich, Laenge/Extra mindestens 0, beide Geschwindigkeiten mindestens 1, Summe endlich. '
+                  'Native API-Grenzen sind keine sicheren Maschinenempfehlungen. Erst native Annahme, dann RAM. '
+                  'Ohne Parameter nur echte Statusabfrage ohne Retract-Reset; ohne Modul keine Ersatzwerte. '
+                  'Aktive SD-Kalibrierung, beide Fehlersperren und das native Startfenster sperren alle vier LCD-Eingaben. '
+                  'Nur aktuell/RAM: kein Speichern oder garantierter Vorrang gegen Datei, Profil oder PRINT_START. '
+                  'Ausnahme nach nativer Wirkung ist kein Rollback. 20 native/SD-Offlineproben, keine physische Freigabe.')
+    kb.story += H1('26.86: Extra-Unretract wirklich an Klipper uebergeben')
+    kb.story += P('Der alte SET_UNRETRACT_EXTRA nutzt jetzt den richtigen nativen Parameter. '
+                  'Abfrage zeigt den aktuellen Firmwarewert statt einer alten Praeferenz. '
+                  'Text/NaN/Inf/falsche Schluessel und fehlendes firmware_retraction aendern nichts. '
+                  'Waehrend SD-Kalibrierung gesperrt. Nativer Aufruf vor Speichern: ein spaeterer '
+                  'Schreibfehler ist keine Transaktion und kein automatischer Rollback. '
+                  'Andere Live-Retractwege nicht pauschal abgenommen, keine physische Extrusionsfreigabe.')
+
+    kb.story += H1('26.85: direkte SD-Steuerung statt alter Layerplaene')
+    kb.story += P('Im SD-Kalibrierdruck sind SET_STOP_AT_LAYER, PAUSE_NEXT_LAYER, PAUSE_AT_LAYER '
+                  'und der alte interne Layer-Ende-Helfer vor jedem Seiteneffekt gesperrt, '
+                  'auch im Startfenster und bei Stopp-/Cleanupfehler. Direkte SD Pause/Weiter/Abbruch '
+                  'verwenden. Keine Pause/Ende-Zusage, die der SD-Ablauf nicht ausfuehrt. Bestehende '
+                  'Normaldatei-Vormerkungen bleiben erhalten: vor spaeteren Normaldrucken kontrollieren. '
+                  'Keine Hardware- oder MCU-Stoppzeitfreigabe.')
+
+    kb.story += H1('26.84: alte Tower- und Layer-Steuerung getrennt')
+    kb.story += P('Waehrend der sechs SD-Kalibrierungen sind TEMP_TOWER_START, TEMP_TOWER_STOP '
+                  'und LAYER_MARK vor allen Nebenwirkungen gesperrt, auch bei Stopp-/Cleanupfehler '
+                  'und im nativen Startfenster vor BEGIN. Nur die eigenen SD-Stufen und Layer gelten. '
+                  'Z/Fan und Pause/Abbruch bleiben bedienbar. Altes tt_active wird bewusst nicht '
+                  'geloescht: fuer spaetere Normaldrucke bei Bedarf Stop tower waehlen. '
+                  'Kein Schutz gegen absichtliche rohe Heizbefehle, keine Hardwarefreigabe.')
+
+    kb.story += H1('26.104: Profil-Writer waehrend SD gesperrt')
+    kb.story += P('15 weitere Save/Delete/Restore-/Arm-/Queue-Einstiege duerfen active/abort/cleanup '
+                  'und native Kalibrierdateien vor BEGIN nicht veraendern. Keine Speichertransaktion '
+                  'oder globale Profilvalidierung. Fuer feine Teile ist eine physische 0.2-mm-Duese '
+                  'als neu zu kalibrierende Option empfohlen, keine Druck-/Passungsgarantie. '
+                  'Historische 0.3-mm-Dateien unveraendert; Blocks-Direktdruck noch nicht fuer '
+                  '0.2 mm qualifiziert. docs-notes/PROFILE-WRITERS-26.104.md.')
+
+    kb.story += H1('26.103: Profil-Ladewege waehrend SD eingefroren')
+    kb.story += P('Sieben Depot-/Datei-/Default-/Optimierungs-Ladeeinstiege inklusive _PROFILE_APPLY '
+                  'sperren active/abort/cleanup und native printing/paused-Kalibrierprefixe vor BEGIN. '
+                  'Kein Save/Arm/Timer/Prompt/Erfolg nach Ablehnung; kein FORCE-/CONFIRM-Bypass. '
+                  'Ausserhalb unveraendert, keine Profilvalidierung/Speichertransaktion. '
+                  '.96-Pins bleiben; Gesamt-M01/physische Abnahme offen. '
+                  'docs-notes/PROFILE-LOAD-26.103.md.')
+
+    kb.story += H1('26.102: Iron-SD nur absoluter Ergebnisbericht')
+    kb.story += P('IRON_SD_RESULT CARD=n: abgeschlossener Lauf, passender deklarierter Kontext '
+                  'und RAM-Zeuge. Veraltete Daten/Neustart/Fan-/Kartengrenz-Motionwechsel: neu messen. '
+                  'Nur eingefrorener absoluter Flow/Speed; keine automatische relative Feature-'
+                  'Umrechnung und keine Einstellungswrites. .96-Pins bleiben. Bisherige Messstreifen, '
+                  'keine physische Ironing-Abnahme und kein Gesamt-M01-Abschluss. '
+                  'docs-notes/IRON-CONTEXT-26.102.md.')
+
+    kb.story += H1('26.101: Temp-SD-Ergebnis mit deklariertem Kontext')
+    kb.story += P('TEMP_SD_RESULT BLOCK=n benoetigt abgeschlossenen Lauf, gleichen deklarierten '
+                  'Material-/Hardware-/Thermal-/Praeferenzkontext und RAM-Abschlusszeugen. '
+                  'Neustart, alte Daten, manuelle wirksame SD-Fanaenderung oder unterschiedliche '
+                  'PA/Smooth/Flow an Blockgrenzen: neu messen. Geplante L1-Fanumstellung bleibt erlaubt. '
+                  'Nur gespeicherte Hotend-first/after-Wuensche, keine Heizung und keine atomare '
+                  'Speichertransaktion. Kein pauschaler Best-Text nach Teilfehler. .96-Pins bleiben. '
+                  'Iron-Kontext seit .102 begrenzt; Gesamt-M01 und physische Abnahme offen. docs-notes/TEMP-CONTEXT-26.101.md.')
+
+    kb.story += H1('26.76: Temperatur-Tower als SD-Druck')
+    kb.story += P('Temp Tower: SD erstellen und separat SD Start, jeweils zweimal bestaetigen. '
+                  'Globale FIFO, eingefrorene Temperatur-/Bewegungswerte, kein Autostart. '
+                  'Je Block Heizen UND Kuehlen innerhalb 2 Grad abwarten, abbrechbarer SD-Gate bei Z+2. '
+                  '2mm Kontaktbrim, L1 halber Messfeed und Fan aus, Legacy-XY/E/Dezimalfeeds. '
+                  'Pause/Weiter/Abbruch/Z/Fan unter Kalib SD Steuerung. Best nutzt den abgeschlossenen '
+                  'Snapshot mit TEMP_SD_RESULT BLOCK=n. S0 bricht ab, keine falschen Testtemperaturen. '
+                  'Retract-Abschluss prueft nun korrekt PrintStats info.current_layer. Einrichtung: docs-notes/TEMP-SD-26.76.md. Keine Hardwareabnahme.')
+    kb.story += H1('26.75: Retract Tower als SD-Druck')
+    kb.story += P('Retract Tower: SD erstellen und separat SD Start, jeweils zweimal bestaetigen. '
+                  'Gemeinsame FIFO, eingefrorene Parameter, kein Autostart. Zwei Masten mit je 2mm Kontaktbrim, '
+                  'erste Schicht halber Messfeed, keine zusaetzliche Basis und kein Messhoehenversatz. '
+                  'Legacy-XY/E/Dezimalfeeds und manuelle Retractfolge bleiben. Frisches Mesh, '
+                  'Pause/Weiter/Abbruch/Z/Fan unter Kalib SD Steuerung. Best nutzt RETRACT_SD_RESULT BLOCK=n '
+                  'aus dem abgeschlossenen Snapshot. Physische Druckabnahme offen. Einrichtung und Grenzen: '
+                  'docs-notes/RETRACT-SD-26.75.md.')
+    kb.story += H1('26.74: PA-Linien und Winkel als SD-Druck')
+    kb.story += P('PA im LCD: SD erstellen und danach getrennt SD Start, jeweils zweimal bestaetigen. '
+                  'LINES und ANGLE behalten Messkoordinaten, E-Rundung und Feeds. Mindestens eine Haftbasisschicht, '
+                  '2mm Kontaktbrim, L1 maximal halber langsamster Messfeed, frisches Mesh. '
+                  'Kein stilles Kuerzen eines unpassenden Bereichs. Echte Pause/Weiter/Abbruch sowie Z/Fan '
+                  'im Hauptmenue Kalib SD Steuerung. Beste Linie aus dem erfolgreich abgeschlossenen Snapshot '
+                  'mit PA_SD_RESULT SEG=n. Alte Konsolen-Direktmakros bleiben Legacy. '
+                  'Fehlerhook _FLOW_SD_ERROR ist Pflicht. Keine Hardwareabnahme. Details: docs-notes/PA-SD-26.74.md.')
     kb.story += H1('26.67: Smooth mit echtem SD-Streaming')
     kb.story += P('Smooth im LCD: SD-Datei erstellen und danach getrennt SD Start, jeweils bestaetigen. '
                   'Erste Schicht ist eine langsame geschlossene Haftbasis mit 2mm Kontaktbrim. '
@@ -190,7 +343,12 @@ def main(toc_seiten=None):
     kb.story += P('Bridge ist separat geometrisch korrigiert: 45-Grad-Tuerme, jede Bahn beidseitig '
                   'verankert, >=2mm Brim je Turm, erste Schicht 15mm/s. Resonanzmenue/CSV-Diagramme '
                   'sind wieder sichtbar. Das alte Riemen-Luftrechteck misst keine Spannung und '
-                  'korrigiert keine Mechanik automatisch; ein echter gefuehrter Spannungsweg fehlt.')
+                  'korrigiert keine Mechanik automatisch. Seit .83 separat: Spannung aus Hz, ein bewegungsloser '
+                  'LCD-Rechner mit freier Laenge mm, bekannter Masse g/m fuer diese Breite, optionalem Hersteller-Soll N '
+                  'und drei extern gemessenen Grundtoenen Hz. Median/Spannweite und T~ nur als Saitenmodell-Naeherung; '
+                  'keine Sensoranbindung, kein Universal-Soll oder Automatik-OK. Nur RAM, frische Reihe nach '
+                  'Geometrie/Ergebnis-Editierung, separat rechnen. Nur gestoppt/abgekuehlt nach Hersteller messen. '
+                  'Echte Messabnahme bleibt offen. docs-notes/BELT-TENSION-26.83.md.')
     kb.story += H1('Warum eine Reihenfolge — das Fehlerbudget', '1')
     kb.story += P(
         'Eine Kalibrierung ist keine Sammlung von Einzelmaßnahmen, sondern eine '
@@ -252,8 +410,8 @@ def main(toc_seiten=None):
         ('1', 'Rahmen & Riemen', 'Maintenance > Tests',
          'Vor jeder Messung muss die Mechanik stimmig sein: Riemenspannung, '
          'Lager, Spiel in den Achsen, Sitz der Riemenscheiben.',
-         ['Riemen: Daumenprobe — er soll sich etwa 3–5 mm eindrücken lassen, '
-          'nicht durchhängen.',
+         ['Riemen nach Herstellerverfahren pruefen, keine universelle Daumen-Deflektion. '
+          'Spannung aus Hz benoetigt freie Laenge, lineare Masse und gemessenen Grundton; nur Naeherung.',
           'Achsen von Hand bewegen: kein Knacken, kein Kippen der X-Achse '
           'gegen die Y-Fahrt.',
           'Düsen-/Bett-Abstand an allen vier Ecken grob mit dem Auge prüfen — '
@@ -389,9 +547,9 @@ def main(toc_seiten=None):
         ('9', 'Temperatur', 'Maintenance > Temp Tower',
          'Fünf Temperaturblöcke übereinander. Man beurteilt Oberfläche, '
          'Schichtbindung, Brücken und Fäden.',
-         ['`TEMP_TOWER_GEN` — Defaults: START 220 °C, STEP −5 °C, 5 Blöcke, '
+         ['`TEMP_PRINT_CREATE`, danach getrennt `FLOW_SD_START CONFIRM=1` zweimal. Defaults: START 220 °C, STEP −5 °C, 5 Blöcke, '
           'Blockhöhe 10 mm, Lüfter 100 %.',
-          '`TEMP_TOWER_RESULT BLOCK=<n>` setzt die passende Temperatur als '
+          '`TEMP_SD_RESULT BLOCK=<n>` aus dem abgeschlossenen Snapshot setzt die passende Temperatur als '
           'Overwrite.',
           'Beurteilung: den kühlsten Block nehmen, der noch keine glänzenden '
           'Kanten (Unterextrusion) zeigt.'],
@@ -409,8 +567,8 @@ def main(toc_seiten=None):
          '<b>Raupe</b>, nicht den Motor.',
          ['`FLOW_TEST FLOW=100` erzeugt einen 4-Wand-Würfel mit 100 % — '
           'drucken, Wandstärke an möglichst vielen Stellen messen.',
-          '`FLOW_CAL MEASURE=<gemessen> TARGET=<Düsenbreite>` rechnet den '
-          'neuen Flow aus, `FLOW_CAL_APPLY ON` übernimmt ihn als Overwrite.',
+          '`FLOW_CAL MEASURE=<gemessen> TARGET=<Düsenbreite> BASE=<gedruckter Flow%>` rechnet den '
+          'neuen Flow manuell aus; `FLOW_CAL_APPLY` übernimmt nur bei gleichem deklariertem Kontext und RAM-Rechenzeugen. Kein Druckherkunftsnachweis (26.100).',
           'Beurteilung: der Mittelwert zählt, nicht die dickste Stelle; die '
           'Streuung ist dein Rauschmaß.'],
          'Flow und E-Schritte nicht doppelt korrigieren: die E-Schritte '
@@ -423,11 +581,11 @@ def main(toc_seiten=None):
          'PA beschreibt, wie der Druck im Druckkopf beim Beschleunigen und '
          'Abbremsen fehlt oder sich staut. Das Werkzeug druckt eine lange '
          'Linie pro PA-Wert, jede ein Stück weiter.',
-         ['`CALIBRATE_PA` — Defaults aus dem Speicher: START 0, STEP 0,005, '
+         ['`PA_PRINT_CREATE` und getrennt `FLOW_SD_START CONFIRM=1` (zweimal), kein Autostart. Defaults aus dem Speicher: START 0, STEP 0,005, '
           'LINES 10 (0,005-Schritte sind fein genug für PLA; PETG braucht '
           '0,01), Länge 100 mm.',
           'Die Sektion mit der gleichmäßigsten Wandstärke gewinnt: '
-          '`PA_RESULT SEG=<n>` oder direkt `PA_RESULT VALUE=0,05`.',
+          '`PA_SD_RESULT SEG=<n>` aus dem abgeschlossenen SD-Snapshot oder direkt `PA_RESULT VALUE=0,05`.',
           'Danach `CALIBRATE_PA_SMOOTH` — die Glättungszeit (pa_smooth). '
           'Materialwerte: PLA 0,04 s, PETG 0,04 s, TPU 0,04 s.'],
          'PA ohne Flow-Kalibrierung ist wertlos: PA regelt gegen eine Raupe, '
@@ -438,9 +596,9 @@ def main(toc_seiten=None):
         ('12', 'Retraktion', 'Maintenance > Retract Tower',
          'Zwei Masten, je Block eine andere Retraktionslänge; man sieht '
          'Fäden, Blobs und Stufen direkt übereinander.',
-         ['`RETRACT_TOWER` — Defaults: START 0,5 mm, STEP 0,5 mm, 6 Blöcke, '
+         ['`RETRACT_PRINT_CREATE`, dann separat `FLOW_SD_START CONFIRM=1` zweimal. Defaults: START 0,5 mm, STEP 0,5 mm, 6 Blöcke, '
           'Blockhöhe 5 mm, Mastabstand 40 mm.',
-          '`RETRACT_TOWER_RESULT BLOCK=<n>` übernimmt die Retraktionslänge '
+          '`RETRACT_SD_RESULT BLOCK=<n>` übernimmt aus dem abgeschlossenen Snapshot die Retraktionslänge '
           '(`retract_len`) des besten Blocks als Override; das Retract-Tempo '
           'bleibt separat einstellbar.',
           'Beurteilung: kein Faden <i>zwischen</i> den Masten und keine '
@@ -451,15 +609,17 @@ def main(toc_seiten=None):
          'ca. 30–45 Minuten', ('DB-Vorgaben', 'PLA 0,75 · PETG 0,90 · '
                                'TPU 1,20 mm')),
         ('13', 'Ironing', 'Maintenance > Ironing Cal.',
-         'Karten mit unterschiedlichem Ironing-Flow und -Tempo auf einer '
-         'Deckfläche. Man sieht Banding, Glanz und Rillen.',
-         ['`IRONING_CAL` — Defaults: 3 Karten, 40 × 24 mm, Temp 200 °C, '
-          'Basislagen davor über START_LAYER.',
-          '`IRONING_RESULT CARD=<n>` zeigt das gespeicherte Kartentempo '
-          '(mm/s) und den Karten-Flow (%) der gewählten Karte an; es schreibt '
-          'keine automatische mm/s-zu-Prozent-Umrechnung in Overrides.',
-          'Wichtig: der am LCD angezeigte Flow ist der Wert, der <b>wirkt</b> '
-          '— es gibt keine zweite „echte" Zahl.'],
+         'Messstreifen mit unterschiedlichem Ironing-Flow und -Tempo auf dichten '
+         'Kartenbasen, ausdrücklich kein vollflächiges Bügelmuster.',
+         ['`IRON_PRINT_CREATE` — im LCD SD erstellen (2x), dann separat SD Start (2x). '
+          'Defaults: 3 Karten, 40 × 24 mm, 200 °C, Basislagen über START_LAYER.',
+          'Dichte Basen schichtweise, 2mm Kontaktbrim, L1 halber Basisfeed, frisches Mesh. '
+          'Pause/Weiter/Abbruch/Z/Fan unter Kalib SD Steuerung.',
+          '`IRON_SD_RESULT CARD=<n>` zeigt nach vollständigem SD-Erfolg eingefrorenen '
+          'Flow (% einer Vollinie) und Speed (absolut mm/s). Keine Overrides gesetzt. '
+          'Gesamtflow wirkt zusätzlich; Übertragung in den Slicer separat entscheiden.',
+          'Legacy-Konsole IRONING_CAL/IRONING_RESULT bleibt getrennt erhalten. '
+          'Keine physische Druckabnahme; Einrichtung: docs-notes/IRON-SD-26.77.md.'],
          'Ironing ist Optik: es lohnt erst, wenn Geometrie, Flow und '
          'Temperatur stimmen — sonst ironiert man Unebenheiten fest.',
          'ca. 20–30 Minuten', ('Typisch', 'Flow 15–20 %, ab 25 % wird '
@@ -467,6 +627,28 @@ def main(toc_seiten=None):
 
     ]
 
+    kb.story += P('Stand .99: Retract SD-Ergebnisse brauchen passenden deklarierten '
+                  'Material-, Extruder- und Praeferenzkontext sowie RAM-Abschlusszeuge. '
+                  'Wirksame SD-Fanaenderung und geaenderte PA/Smoothing/Flow-Signatur an '
+                  'Blockgrenzen sperren die Uebernahme. Nur ganze Blocknummern. '
+                  'Kein eigener Best-Text nach verweigerter nativer Annahme. '
+                  'Die .96-LIVE-Pins bleiben hoeher als die gespeicherte Wunschlaenge; '
+                  'kein Rollback-Versprechen. Abkuehlen/Sweepeditor bleiben unschaedlich. '
+                  'Smooth/PA bleiben erhalten; drei andere Werkzeuge und Gesamt-M01 offen. '
+                  'Keine vollstaendige physikalische Provenienz oder Umbauerkennung.')
+    kb.story += P('Stand .98: Auch PA SD-Ergebnisse benoetigen passenden deklarierten '
+                  'Material-, Extruder- und Praeferenzkontext sowie RAM-Abschlusszeuge. '
+                  'Wirksame SD-Fanaenderung oder unterschiedliche Smoothing-Messlinien '
+                  'sperren die Uebernahme. Neustart/Legacy-Daten: neu messen. '
+                  'Abkuehlen und Sweepeditor-Edits rechnen alte Ergebnisse nicht um. '
+                  'Nur ganze Liniennummern. .97-Smooth bleibt; vier andere Werkzeuge offen. '
+                  'Keine physische Umbauerkennung oder globale Profilvalidierung.')
+    kb.story += P('Stand .97: Smooth SD-Ergebnisse sind nur mit passendem deklariertem Material-, '
+                  'Extruder- und Praeferenzkontext sowie RAM-Abschlusszeuge uebernehmbar. '
+                  'Nur ganze Liniennummern; nach Neustart, altem Datensatz oder wirksamer '
+                  'Fanaenderung neu messen. Normales Abkuehlen und Sweepeditor-Edits rechnen '
+                  'den alten Test nicht um. Keine physische Umbauerkennung; die anderen fuenf '
+                  'Werkzeuge sind damit nicht allgemein kontextgesichert.')
     for (nr, titel, pfad, was, ablauf, warum, dauer, extra) in schritte:
         kb.story += H2('%s&nbsp;&nbsp;%s' % (nr, titel))
         kb.story += TBL(['Feld', 'Wert'],

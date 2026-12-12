@@ -1,0 +1,142 @@
+[
+  {
+    "options": {},
+    "file": "Temp-V0004a-Tower--N5.gcode",
+    "bytes": 80087,
+    "sha256": "9682089b451a7ba738ebe38f26af6e56d9b5b1e179d7cc45701315716c88ccb6",
+    "print_stats": "complete",
+    "layers": 250,
+    "measurement_blocks": 5,
+    "gates": [
+      {
+        "block": 1,
+        "target": 220.0,
+        "actual_before_simulated_heat_transfer": 220.0,
+        "park_z": 2.2,
+        "layer": 1
+      },
+      {
+        "block": 2,
+        "target": 215.0,
+        "actual_before_simulated_heat_transfer": 220.0,
+        "park_z": 12.0,
+        "layer": 50
+      },
+      {
+        "block": 3,
+        "target": 210.0,
+        "actual_before_simulated_heat_transfer": 215.0,
+        "park_z": 22.0,
+        "layer": 100
+      },
+      {
+        "block": 4,
+        "target": 205.0,
+        "actual_before_simulated_heat_transfer": 210.0,
+        "park_z": 32.0,
+        "layer": 150
+      },
+      {
+        "block": 5,
+        "target": 200.0,
+        "actual_before_simulated_heat_transfer": 205.0,
+        "park_z": 42.0,
+        "layer": 200
+      }
+    ],
+    "actual_dispatched_moves": 1300,
+    "result": {
+      "start": 220.0,
+      "step": -5.0,
+      "blocks": 5,
+      "lpb": 50,
+      "job": "1ea59e6fb637aa9d3b9bbbe34082c53a673f1fb04a4fe2a865770133aa72f06b"
+    },
+    "hardware_acceptance": false
+  },
+  {
+    "options": {
+      "blocks": 2,
+      "block": 1,
+      "start": 200,
+      "step": 5
+    },
+    "file": "Temp-V0005a-Tower--N2.gcode",
+    "bytes": 7732,
+    "sha256": "4ff774c26c10281f0b16e7378fac1a8d86dc47e1065e1a0345bfb9fa3e74f70b",
+    "print_stats": "complete",
+    "layers": 10,
+    "measurement_blocks": 2,
+    "gates": [
+      {
+        "block": 1,
+        "target": 200.0,
+        "actual_before_simulated_heat_transfer": 200.0,
+        "park_z": 2.2,
+        "layer": 1
+      },
+      {
+        "block": 2,
+        "target": 205.0,
+        "actual_before_simulated_heat_transfer": 200.0,
+        "park_z": 3.0,
+        "layer": 5
+      }
+    ],
+    "actual_dispatched_moves": 88,
+    "result": {
+      "start": 200.0,
+      "step": 5.0,
+      "blocks": 2,
+      "lpb": 5,
+      "job": "fedddef5ed90851c1c8c77e713c1495722b7f31474857107f2614d6f3811ed78"
+    },
+    "hardware_acceptance": false
+  },
+  {
+    "options": {
+      "blocks": 3,
+      "block": 1.1,
+      "layer": 0.16,
+      "speed": 37.33
+    },
+    "file": "Temp-V0006a-Tower--N3.gcode",
+    "bytes": 10369,
+    "sha256": "2e7b471d66fe2e6e4a86bc934417c10ac7c7db961023df807d9c5dcec1257cae",
+    "print_stats": "complete",
+    "layers": 18,
+    "measurement_blocks": 3,
+    "gates": [
+      {
+        "block": 1,
+        "target": 220.0,
+        "actual_before_simulated_heat_transfer": 220.0,
+        "park_z": 2.16,
+        "layer": 1
+      },
+      {
+        "block": 2,
+        "target": 215.0,
+        "actual_before_simulated_heat_transfer": 220.0,
+        "park_z": 2.96,
+        "layer": 6
+      },
+      {
+        "block": 3,
+        "target": 210.0,
+        "actual_before_simulated_heat_transfer": 215.0,
+        "park_z": 3.92,
+        "layer": 12
+      }
+    ],
+    "actual_dispatched_moves": 132,
+    "result": {
+      "start": 220.0,
+      "step": -5.0,
+      "blocks": 3,
+      "lpb": 6,
+      "job": "5950586375c4befc0343ee9384cc571cc5421fdf25c895f0d2c7c23f0c613928"
+    },
+    "hardware_acceptance": false
+  }
+]

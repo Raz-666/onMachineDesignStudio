@@ -1,0 +1,236 @@
+{
+  "shapely_version": "1.8.5.post1",
+  "current_shapely_version": "2.2.0",
+  "all_compatibility_jobs_passed": false,
+  "original_30093_complete_production_shapely18": "BLOCKED before and after fix; same support guard; no gcode",
+  "baseline_ref": "dd83f1ef8c1533ec545bc6c9c110fd71a2543c85",
+  "baseline_geometry_modules_authenticated": true,
+  "remaining_geometry_modules_identical_to_baseline": true,
+  "legacy_engine_diff_release_stamp_only": true,
+  "original_24866_complete_production_shapely18": {
+    "quantity": 4,
+    "actual_body_segments": 8908,
+    "outside": 0,
+    "pass_": true
+  },
+  "unit_mesh_identity_tests_shapely18": "8/8 PASS",
+  "baseline_and_new_30093": [
+    {
+      "version": "26.70 geometry baseline",
+      "source_report": "releases/actual72-production-baseline-shapely18/original-30093/Bricks/Pruefberichte/Pruefung-V0001/pruefung.json",
+      "source_report_sha256": "0b442efc85b40230d8d90333eefd868adfece71ba9bf4c6ca4f6316a2cad1db9",
+      "failures": [
+        {
+          "row": 0,
+          "part": "30093",
+          "color": "288",
+          "quantity": 1,
+          "category": "Quelle oder Druckbarkeit nicht freigegeben",
+          "error_type": "CatalogError",
+          "detail": "Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt",
+          "source": {
+            "part_num": "30093",
+            "ldraw": "30093.dat",
+            "dependency_count": 20,
+            "dependencies_sha256": "d249c93633174421cea1ff6d3989630d32da0709aba757356168dccde20e01d8",
+            "dependencies": {
+              "p/1-4cyls.dat": {
+                "sha256": "aaee6ffe6e4a191d6cad4496677132eb0349303d6e48c13c7a2240dcea1db621",
+                "url": "https://library.ldraw.org/library/official/p/1-4cyls.dat"
+              },
+              "p/1-4edge.dat": {
+                "sha256": "9ce2de7e67bbac575d52cfdc771b9d00856efc9b88002d97db8e665e50f4d467",
+                "url": "https://library.ldraw.org/library/official/p/1-4edge.dat"
+              },
+              "p/1-8sphe.dat": {
+                "sha256": "c38f9b8df6f260a26e920d8bbfb2d6b11667026e0675733d7fc2d3653ef92c53",
+                "url": "https://library.ldraw.org/library/official/p/1-8sphe.dat"
+              },
+              "p/2-4cyli.dat": {
+                "sha256": "d486780f0f84893899d9eadcd13150f13a42e15e77a3cda38cdf24ded98862c6",
+                "url": "https://library.ldraw.org/library/official/p/2-4cyli.dat"
+              },
+              "p/2-4cylj1x1.dat": {
+                "sha256": "e1be848a39a9564cfce62cfdb89c8d8731870ee0478cb7d83016b5961d180ac1",
+                "url": "https://library.ldraw.org/library/official/p/2-4cylj1x1.dat"
+              },
+              "p/2-4cylj1x1e.dat": {
+                "sha256": "e1564ef4c9032f2a2ba961d41ab6cef2fb7af14f661e48792346ed09c0fa984c",
+                "url": "https://library.ldraw.org/library/official/p/2-4cylj1x1e.dat"
+              },
+              "p/4-4cylc.dat": {
+                "sha256": "0183cffc7f56a2f3e5e3511f0d07ac484d3039c2d41bee802a94344ec95ec8bd",
+                "url": "https://library.ldraw.org/library/official/p/4-4cylc.dat"
+              },
+              "p/4-4cyli.dat": {
+                "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+                "url": "https://library.ldraw.org/library/official/p/4-4cyli.dat"
+              },
+              "p/4-4cylj1x1e.dat": {
+                "sha256": "5461210746416c9afd7ace34801bfac535c0f3dc425f245d6ffc1e49b48eb581",
+                "url": "https://library.ldraw.org/library/official/p/4-4cylj1x1e.dat"
+              },
+              "p/4-4disc.dat": {
+                "sha256": "a00b5547776f61a7389d303616987c76b3c4de86ad8ec32f22857e1bd5e5e40f",
+                "url": "https://library.ldraw.org/library/official/p/4-4disc.dat"
+              },
+              "p/4-4edge.dat": {
+                "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+                "url": "https://library.ldraw.org/library/official/p/4-4edge.dat"
+              },
+              "p/4-4ring1.dat": {
+                "sha256": "4ae21061a6d0c9c80c608decb750f16fe1d113d84e08ef2f6082bcbb0f55194c",
+                "url": "https://library.ldraw.org/library/official/p/4-4ring1.dat"
+              },
+              "p/4-8sphe.dat": {
+                "sha256": "37fa33d0b13605e0e1a84b8e0917953d42beebee08dc444e1bd44015acd64d9e",
+                "url": "https://library.ldraw.org/library/official/p/4-8sphe.dat"
+              },
+              "p/stud3.dat": {
+                "sha256": "d29e9160faeaf85b2b72a098e89a81f41e0082517a82065d7b1f149b5fd2addd",
+                "url": "https://library.ldraw.org/library/official/p/stud3.dat"
+              },
+              "p/t04i3077.dat": {
+                "sha256": "c6ab281cef7259e968efde603e2a9358fc202d24e56e1bd5824772b96f28eae7",
+                "url": "https://library.ldraw.org/library/official/p/t04i3077.dat"
+              },
+              "p/t04q4000.dat": {
+                "sha256": "f8ef60398476c46e6d971529df81caa6eed03b18b8193d4bd427528bd9419263",
+                "url": "https://library.ldraw.org/library/official/p/t04q4000.dat"
+              },
+              "p/t04q5000.dat": {
+                "sha256": "deeea454937bc900d1838e7b2ff7d1d3b9e873b8df9e971f2a49e43fb7d69e27",
+                "url": "https://library.ldraw.org/library/official/p/t04q5000.dat"
+              },
+              "p/t08q3333.dat": {
+                "sha256": "6179663617ac8131a5af7e8d08a52142c75f3fe7811d23bc884d4dbd82fd43b3",
+                "url": "https://library.ldraw.org/library/official/p/t08q3333.dat"
+              },
+              "p/t08q4000.dat": {
+                "sha256": "af02960d2e1298265090fb0effc113f54e736b106b7277e8ab76cddf7b12d055",
+                "url": "https://library.ldraw.org/library/official/p/t08q4000.dat"
+              },
+              "parts/30093.dat": {
+                "sha256": "934e8964d5d6217ad5d339233869ef7b6c503ed8c7ab3a1c86cad3905c11100c",
+                "url": "https://library.ldraw.org/library/official/parts/30093.dat"
+              }
+            },
+            "dependencies_truncated": false
+          },
+          "pose_attempts": [],
+          "geometry_evidence": null
+        }
+      ],
+      "emitted_gcode_files": 0
+    },
+    {
+      "version": "new mesh identity fix",
+      "source_report": "releases/actual72-production-shapely18/original-30093/Bricks/Pruefberichte/Pruefung-V0001/pruefung.json",
+      "source_report_sha256": "0b442efc85b40230d8d90333eefd868adfece71ba9bf4c6ca4f6316a2cad1db9",
+      "failures": [
+        {
+          "row": 0,
+          "part": "30093",
+          "color": "288",
+          "quantity": 1,
+          "category": "Quelle oder Druckbarkeit nicht freigegeben",
+          "error_type": "CatalogError",
+          "detail": "Bricks: freier Ueberhang ohne zwei Anker - Supports noch nicht erzeugt",
+          "source": {
+            "part_num": "30093",
+            "ldraw": "30093.dat",
+            "dependency_count": 20,
+            "dependencies_sha256": "d249c93633174421cea1ff6d3989630d32da0709aba757356168dccde20e01d8",
+            "dependencies": {
+              "p/1-4cyls.dat": {
+                "sha256": "aaee6ffe6e4a191d6cad4496677132eb0349303d6e48c13c7a2240dcea1db621",
+                "url": "https://library.ldraw.org/library/official/p/1-4cyls.dat"
+              },
+              "p/1-4edge.dat": {
+                "sha256": "9ce2de7e67bbac575d52cfdc771b9d00856efc9b88002d97db8e665e50f4d467",
+                "url": "https://library.ldraw.org/library/official/p/1-4edge.dat"
+              },
+              "p/1-8sphe.dat": {
+                "sha256": "c38f9b8df6f260a26e920d8bbfb2d6b11667026e0675733d7fc2d3653ef92c53",
+                "url": "https://library.ldraw.org/library/official/p/1-8sphe.dat"
+              },
+              "p/2-4cyli.dat": {
+                "sha256": "d486780f0f84893899d9eadcd13150f13a42e15e77a3cda38cdf24ded98862c6",
+                "url": "https://library.ldraw.org/library/official/p/2-4cyli.dat"
+              },
+              "p/2-4cylj1x1.dat": {
+                "sha256": "e1be848a39a9564cfce62cfdb89c8d8731870ee0478cb7d83016b5961d180ac1",
+                "url": "https://library.ldraw.org/library/official/p/2-4cylj1x1.dat"
+              },
+              "p/2-4cylj1x1e.dat": {
+                "sha256": "e1564ef4c9032f2a2ba961d41ab6cef2fb7af14f661e48792346ed09c0fa984c",
+                "url": "https://library.ldraw.org/library/official/p/2-4cylj1x1e.dat"
+              },
+              "p/4-4cylc.dat": {
+                "sha256": "0183cffc7f56a2f3e5e3511f0d07ac484d3039c2d41bee802a94344ec95ec8bd",
+                "url": "https://library.ldraw.org/library/official/p/4-4cylc.dat"
+              },
+              "p/4-4cyli.dat": {
+                "sha256": "4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4",
+                "url": "https://library.ldraw.org/library/official/p/4-4cyli.dat"
+              },
+              "p/4-4cylj1x1e.dat": {
+                "sha256": "5461210746416c9afd7ace34801bfac535c0f3dc425f245d6ffc1e49b48eb581",
+                "url": "https://library.ldraw.org/library/official/p/4-4cylj1x1e.dat"
+              },
+              "p/4-4disc.dat": {
+                "sha256": "a00b5547776f61a7389d303616987c76b3c4de86ad8ec32f22857e1bd5e5e40f",
+                "url": "https://library.ldraw.org/library/official/p/4-4disc.dat"
+              },
+              "p/4-4edge.dat": {
+                "sha256": "54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da",
+                "url": "https://library.ldraw.org/library/official/p/4-4edge.dat"
+              },
+              "p/4-4ring1.dat": {
+                "sha256": "4ae21061a6d0c9c80c608decb750f16fe1d113d84e08ef2f6082bcbb0f55194c",
+                "url": "https://library.ldraw.org/library/official/p/4-4ring1.dat"
+              },
+              "p/4-8sphe.dat": {
+                "sha256": "37fa33d0b13605e0e1a84b8e0917953d42beebee08dc444e1bd44015acd64d9e",
+                "url": "https://library.ldraw.org/library/official/p/4-8sphe.dat"
+              },
+              "p/stud3.dat": {
+                "sha256": "d29e9160faeaf85b2b72a098e89a81f41e0082517a82065d7b1f149b5fd2addd",
+                "url": "https://library.ldraw.org/library/official/p/stud3.dat"
+              },
+              "p/t04i3077.dat": {
+                "sha256": "c6ab281cef7259e968efde603e2a9358fc202d24e56e1bd5824772b96f28eae7",
+                "url": "https://library.ldraw.org/library/official/p/t04i3077.dat"
+              },
+              "p/t04q4000.dat": {
+                "sha256": "f8ef60398476c46e6d971529df81caa6eed03b18b8193d4bd427528bd9419263",
+                "url": "https://library.ldraw.org/library/official/p/t04q4000.dat"
+              },
+              "p/t04q5000.dat": {
+                "sha256": "deeea454937bc900d1838e7b2ff7d1d3b9e873b8df9e971f2a49e43fb7d69e27",
+                "url": "https://library.ldraw.org/library/official/p/t04q5000.dat"
+              },
+              "p/t08q3333.dat": {
+                "sha256": "6179663617ac8131a5af7e8d08a52142c75f3fe7811d23bc884d4dbd82fd43b3",
+                "url": "https://library.ldraw.org/library/official/p/t08q3333.dat"
+              },
+              "p/t08q4000.dat": {
+                "sha256": "af02960d2e1298265090fb0effc113f54e736b106b7277e8ab76cddf7b12d055",
+                "url": "https://library.ldraw.org/library/official/p/t08q4000.dat"
+              },
+              "parts/30093.dat": {
+                "sha256": "934e8964d5d6217ad5d339233869ef7b6c503ed8c7ab3a1c86cad3905c11100c",
+                "url": "https://library.ldraw.org/library/official/parts/30093.dat"
+              }
+            },
+            "dependencies_truncated": false
+          },
+          "pose_attempts": [],
+          "geometry_evidence": null
+        }
+      ],
+      "emitted_gcode_files": 0
+    }
+  ],
+  "note": "Earlier Shapely1.8 disjoint union operand replay/13 unit cases were NOT complete 30093 production proof. No support threshold relaxed; not a new resolved Orchid set or physical result."
+}

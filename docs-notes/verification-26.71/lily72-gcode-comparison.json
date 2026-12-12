@@ -1,0 +1,136 @@
+{
+  "same_complete_original_inventory": true,
+  "old_proof": "set69-final-independent-check.json",
+  "new_proof": "set72-lily-independent-check.json",
+  "all_15_actual_gcode_hashes_equal": false,
+  "changed_files": 15,
+  "files_with_changes_beyond_first_version_header": 6,
+  "initial_unchanged_hash_assumption_rejected": true,
+  "old_actual_body_segments": 151813,
+  "new_actual_body_segments": 151921,
+  "new_outside_body_segments": 0,
+  "rows": [
+    {
+      "file": "V0001_Bricks_C15_P0001.gcode",
+      "old_sha256": "dbf35a92e0d9b5f633e4c4371347687cfdd179d444bcdcb201fbc50a011df200",
+      "new_sha256": "186cd5c5580b60d9cc8b0bd1c3fb7f1b9cda39342ad430a668aea6d68c13b131",
+      "bytes_equal": false,
+      "equal_after_ignoring_only_first_version_header": false,
+      "new_version_header": "; R2-GEN core R2-2026-11-26.71 (R285)"
+    },
+    {
+      "file": "V0001_Bricks_C2_P0002.gcode",
+      "old_sha256": "937845320e1f3c2c465698803a49bddea2259f3b293cf19c5c13b783a122335b",
+      "new_sha256": "58d07bb9849cc63b61e89d67ec0d7a6cc0744ebdbdae907488c1a677a3c823d2",
+      "bytes_equal": false,
+      "equal_after_ignoring_only_first_version_header": true,
+      "new_version_header": "; R2-GEN core R2-2026-11-26.71 (R285)"
+    },
+    {
+      "file": "V0001_Bricks_C10_P0003.gcode",
+      "old_sha256": "752e0a9dbcace5a0984bdacbcdc8ac4c27602d6593bf01de58e903fb2b8905b7",
+      "new_sha256": "e38aa22039db3a1cca04dfbcb88e4245a0d032949281728d2b75a23fcacdafcf",
+      "bytes_equal": false,
+      "equal_after_ignoring_only_first_version_header": false,
+      "new_version_header": "; R2-GEN core R2-2026-11-26.71 (R285)"
+    },
+    {
+      "file": "V0001_Bricks_C84_P0004.gcode",
+      "old_sha256": "bb3867042b2cdae0e7d034cacd02b544241954f26ef43b43a0731ba2795955a9",
+      "new_sha256": "dec63254341559a2b1658c69ed50f96df01d8555d1c890b46bca6a0a219750e7",
+      "bytes_equal": false,
+      "equal_after_ignoring_only_first_version_header": true,
+      "new_version_header": "; R2-GEN core R2-2026-11-26.71 (R285)"
+    },
+    {
+      "file": "V0001_Bricks_C288_P0005.gcode",
+      "old_sha256": "af5fc603f56d46c10a757ff8618cab091850da015f6bc82c0129bed8b285666e",
+      "new_sha256": "8e9a27ae8b04b1e4d3b3df5327897f88da7ef8827f4cdfe0116723bfc40f0f25",
+      "bytes_equal": false,
+      "equal_after_ignoring_only_first_version_header": true,
+      "new_version_header": "; R2-GEN core R2-2026-11-26.71 (R285)"
+    },
+    {
+      "file": "V0001_Bricks_C2_P0006.gcode",
+      "old_sha256": "fa569a3903cbe1e081fb36f52266d3de46093d91761df8f366946b3c81fb8379",
+      "new_sha256": "e5ac04a6010d30aec6a3272af223324ad5668916e645376b6dab5418c8ad6fc0",
+      "bytes_equal": false,
+      "equal_after_ignoring_only_first_version_header": false,
+      "new_version_header": "; R2-GEN core R2-2026-11-26.71 (R285)"
+    },
+    {
+      "file": "V0001_Bricks_C10_P0007.gcode",
+      "old_sha256": "5b6a3eaa5261eabafd253a61c7cf0223ac325d4f559d6c0d75cb993613aef2cd",
+      "new_sha256": "2ae10c97bc019d746e8997f9898fcee22be82c9c3f97bbc8faf7918f0b1e7bd1",
+      "bytes_equal": false,
+      "equal_after_ignoring_only_first_version_header": true,
+      "new_version_header": "; R2-GEN core R2-2026-11-26.71 (R285)"
+    },
+    {
+      "file": "V0001_Bricks_C10_P0008.gcode",
+      "old_sha256": "8001aac1bd4039e1c500714933a59f8ec3352a391d56f85fc203b847b09bd5bc",
+      "new_sha256": "64faa6d8f71fc8af5f1b007850dcf6c03868df61eee49d004ec3f899810aaf62",
+      "bytes_equal": false,
+      "equal_after_ignoring_only_first_version_header": true,
+      "new_version_header": "; R2-GEN core R2-2026-11-26.71 (R285)"
+    },
+    {
+      "file": "V0001_Bricks_C226_P0009.gcode",
+      "old_sha256": "5668d6ac8a58875c18feccd90003e75915ad2e7be4f081142e479e5500798b1a",
+      "new_sha256": "cdc83bacde127b1084ce7f894492ec238551b577a68dfdbaa46aaf8c86c291f1",
+      "bytes_equal": false,
+      "equal_after_ignoring_only_first_version_header": true,
+      "new_version_header": "; R2-GEN core R2-2026-11-26.71 (R285)"
+    },
+    {
+      "file": "V0001_Bricks_C226_P0010.gcode",
+      "old_sha256": "27940042bec52294987b8f54944919c4949a8f9e23b15a57224abd6d4fb8ef77",
+      "new_sha256": "81f9fa9bd76bf5b4dd6ce98de5d40d3a4f184947e57cb57d1ba4d1525906e707",
+      "bytes_equal": false,
+      "equal_after_ignoring_only_first_version_header": true,
+      "new_version_header": "; R2-GEN core R2-2026-11-26.71 (R285)"
+    },
+    {
+      "file": "V0001_Bricks_C19_P0011.gcode",
+      "old_sha256": "8044ecc66d73c7ddf0d32957120827b23f51628325286e92b625df8921fce736",
+      "new_sha256": "3df3678cd0d1dca6e2c2dd25badddd90665768619a083ba20e2d3a0a632eb879",
+      "bytes_equal": false,
+      "equal_after_ignoring_only_first_version_header": true,
+      "new_version_header": "; R2-GEN core R2-2026-11-26.71 (R285)"
+    },
+    {
+      "file": "V0001_Bricks_C84_P0012.gcode",
+      "old_sha256": "75deb17ded76ab53eecad7b40fcec5cfb36b18afdf2fab82e6e92e3e5e94ccc5",
+      "new_sha256": "54a7affc18487fabc1d671a1a0807d2f0d17c229d64a613446b9b0c5a7643ff4",
+      "bytes_equal": false,
+      "equal_after_ignoring_only_first_version_header": false,
+      "new_version_header": "; R2-GEN core R2-2026-11-26.71 (R285)"
+    },
+    {
+      "file": "V0001_Bricks_C10_P0013.gcode",
+      "old_sha256": "a766e86c2ca96268e942a8906e651f0f8298d1daeeed61b727dec70afee1db4a",
+      "new_sha256": "8add907201c54fd31ee68e68187435dd7de01f8f7b333fb30041c89579f5f58c",
+      "bytes_equal": false,
+      "equal_after_ignoring_only_first_version_header": true,
+      "new_version_header": "; R2-GEN core R2-2026-11-26.71 (R285)"
+    },
+    {
+      "file": "V0001_Bricks_C19_P0014.gcode",
+      "old_sha256": "9346922e5db987be321ef5c72ed1e635663abdd3b0210ad12babe3d2f93c5039",
+      "new_sha256": "a245e24c8c0e613f90eed5f76e445808ab78f86eb8a8288dcc33227cab9bcf8e",
+      "bytes_equal": false,
+      "equal_after_ignoring_only_first_version_header": false,
+      "new_version_header": "; R2-GEN core R2-2026-11-26.71 (R285)"
+    },
+    {
+      "file": "V0001_Bricks_C2_P0015.gcode",
+      "old_sha256": "c16d84ba22654ccdce267920c3dfe9f653b0ca578a23705ea4b310e6cb10695c",
+      "new_sha256": "52c58b0d7774ac32d8902ccb6121aaf6da6532f827b70462bf7f65d21a82c998",
+      "bytes_equal": false,
+      "equal_after_ignoring_only_first_version_header": false,
+      "new_version_header": "; R2-GEN core R2-2026-11-26.71 (R285)"
+    }
+  ],
+  "not_a_main_update_archive_comparison": true,
+  "physical_print_verified": false
+}

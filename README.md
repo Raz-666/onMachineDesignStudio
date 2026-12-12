@@ -1,3 +1,83 @@
+## .107: Mehr echte Stücklisten, Quellen und fortsetzbare Druckproduktion
+
+56 von 61 Katalogeinträgen haben jetzt eine eingefrorene Stückliste (vorher48).
+Drei Bundles werden aus ihren belegten Kindsets zusammengesetzt; fünf Inventare
+bleiben ausdrücklich unbekannt. Ein separat installierbares, SHA-geprüftes
+LDraw-Ergänzungspaket mit originalen CC-BY-Nachweisen schließt viele Quelllücken.
+Maximal acht Kopien pro neuer Farbplatte; fertig geprüfte alte Jobs bleiben
+erhalten. Abbruch und Wiederaufnahme ohne Veröffentlichung eines Teilsatzes.
+**Nicht gleichbedeutend mit 56 fertigen Drucksets oder physischer Freigabe.**
+Einrichtung und Restlücken: [Praxisfortsetzung .107](docs-notes/PRACTICAL-PRINTING-26.107.md).
+
+## .106: Gelieferte STL und Minifig werden als Praxis-G-Code verwendet
+
+Ein echter Slicer mit abloesbaren PLA-Stuetzen ergaenzt den strengen Originalpfad.
+32607/93061 kommen aus den gelieferten STL. Die Minifig nutzt eine LP-Familie
+mit neun Einzelteilen. Micro-Orchid 6569161-1: komplette Stueckliste39 Teile,
+sieben Farbplatten erzeugt. Keine Quellskalierung/Bohrungsoffsets, kleine Details
+koennen entfallen, Dekor wird einfarbig. Kein automatischer Druckstart und keine
+physische Passungsfreigabe. Einrichtung/Display/Lizenzen: [Praxis-Druckweg .106](docs-notes/PRACTICAL-PRINTING-26.106.md).
+Weitere Set-Produktion laeuft; nicht alle61 Sets oder Systemaufgaben abgeschlossen.
+
+## 26.105: 0.2/0.4/0.6-mm-Duesen, LCD-Hinweis und echte Uploads
+
+Bricks-/Blocks-Direktpfade berechnen jetzt die Linienbreite passend zur
+konfigurierten Duese, einschliesslich0.2/0.4/0.6mm. Ohne gespeicherte Vorgabe
+bei0.2mm:0.12-mm-Schicht (max0.16). Blocks-Z-Baender enden exakt, Wandbahnen
+sind eingerueckt, Ketten uebernehmen die reale Duese. Im LCD bei Bricks,
+Botanicals, Original-Teileliste und Blocks: **Duese ...mm (cfg)** und
+**Fein:0.2mm empf.** Physisch passende Duese montieren, Konfiguration anpassen,
+neu starten und kalibrieren, kein vorgetaeuschter Software-Hardwarewechsel.
+
+Die beiden hochgeladenen STL und das Minifigur-ZIP sind trotz PNG-Endung
+lesbar. Modelle nicht automatisch als LDraw-Originale oder fertige Druckjobs
+ersetzen. **Botanicals: bisher1 komplettes erzeugtes Setpaket von61 erfassten
+Eintraegen (Lily),20 Sets mit mindestens einem der beiden Teile im bekannten
+Inventar;13 Inventare fehlen.** Nicht bloss zwei Teile fuer alle Saetze offen.
+[Code, Uploads, Abhaengigkeiten und Restarbeiten](docs-notes/PARTS-NOZZLE-DISPLAY-26.105.md).
+Keine Druck-/Passungs-/Montagefreigabe. Fruehere .104-Grenzen unten sind Historie.
+
+## 26.76: Temperatur-Tower als echter SD-Druck
+
+> Feine LEGO-/Klemmbauteile (Bricks/Botanicals): **0.2-mm-Duese empfohlen**
+> als zu kalibrierende Option, keine Passungs-/Druckgarantie. Physische Duese
+> und neue G-Code-Erzeugung erforderlich; alte 0.3-mm-Lily-Pakete bleiben so.
+> Blocks ist begrenzt, nicht universell fertig. Stand/Restarbeiten/Sculta:
+> [Teiledruck und Blocks](docs-notes/PARTS-NOZZLE-BLOCKS-26.104.md).
+
+
+Der eigenstaendige Temp-Tower nutzt jetzt die gemeinsame globale FIFO und
+getrennte Doppelklicks fuer SD-Erstellung und Druckstart. Eingefrorene
+Temperaturstufen, abbrechbare Heiz- UND Kuehlgates, 2mm Kontaktbrim, langsame
+erste Schicht, Pause/Weiter/Abbruch/Z/Fan und Resultat aus abgeschlossenem
+Snapshot. Legacy-XY/E/Dezimalfeeds und Blockhoehen bleiben erhalten.
+Details: `docs-notes/TEMP-SD-26.76.md`. Keine physische Druckabnahme;
+32607/93061 und MASTER/A38/C39/Botanicals bleiben global offen.
+
+## 26.75: Retract Tower als echter SD-Druck
+
+Der Retract-LCD-Pfad erzeugt jetzt eingefrorene, versionierte SD-Dateien ueber
+die gemeinsame FIFO. Erstellen und Start jeweils zweimal bestaetigen, kein
+Autostart. Zwei Masten mit 2mm Kontaktbrim, erste Schicht halber Messfeed,
+frisches Mesh, Pause/Weiter/Abbruch/Z/Fan und Resultat aus abgeschlossenem
+Snapshot. Legacy-XY/E/Dezimalfeeds und manuelle Retractfolge sind geprueft.
+Details: `docs-notes/RETRACT-SD-26.75.md`. Historischer .69-Inventarbeleg
+verlustfrei gzip-komprimiert, Originalhash erhalten; alte ZIPs unveraendert.
+32607/93061 sowie MASTER/A38/C39/Botanicals bleiben global offen.
+Keine physische Druck-, Haftungs- oder Montagefreigabe.
+
+## 26.74: PA-Linien und Winkel als echter SD-Druck
+
+PA im LCD erzeugt jetzt separat bestaetigte SD-Dateien fuer LINES und ANGLE.
+Globale FIFO, mindestens eine geschlossene Haftbasisschicht, 2mm Kontaktbrim,
+L1 maximal halber Messfeed, frisches Mesh und echte Pause/Weiter/Abbruch/Z/Fan.
+Messkoordinaten, E-Rundung und Feeds sind gegen den bisherigen Makroausdruck
+geprueft. Unpassende Bereiche werden abgelehnt, nicht automatisch verkleinert.
+Resultate stammen aus dem vollstaendig beendeten Snapshot. Kein Autostart,
+keine Hardwareabnahme. Details: `docs-notes/PA-SD-26.74.md`.
+32607/93061 und der vollstaendige Botanicals-/MASTER-/A38-/C39-Auftrag bleiben
+offen. Dies ist ein Funktionsfortschritt, keine Gesamtfertigmeldung.
+
 ## 26.67: Smooth als echter SD-Druck
 
 Smooth-LCD startet jetzt eine separat erzeugte, bestaetigte Virtual-SD-Datei:

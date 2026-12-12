@@ -1,0 +1,26 @@
+[meta] .r2pending-tvzpromq.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-rllqa3ud.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-4h_jmipu.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-bb4f4ct_.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-ew8mkg9z.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-fqupya6v.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-l_0x5_jg.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-m4nai8vd.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-h4tiq19a.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-cglu_hgp.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-8u9e300l.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-1wjdsrc9.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-s7la8_6a.r2tmp: thumbnail + time + filament added
+FAIL mr01: output differs from the frozen reference (md5 e8d7e86c2c != f8bd7895eb)
+FAIL mr02: output differs from the frozen reference (md5 780e731c07 != c673aa8d84)
+FAIL mr03: output differs from the frozen reference (md5 2f2db3c4ee != 5966542dcb)
+FAIL mr04: output differs from the frozen reference (md5 ade36cf092 != f07fb53712)
+FAIL mr05: output differs from the frozen reference (md5 c06cbb9914 != a700a7f36b)
+FAIL mr06: output differs from the frozen reference (md5 e773c995f2 != 379df9deb5)
+FAIL mr07: output differs from the frozen reference (md5 6faee5286f != 0626ae3b8d)
+FAIL mr08: output differs from the frozen reference (md5 67ad430498 != 9908be8370)
+FAIL mr09: output differs from the frozen reference (md5 71edf30466 != 4acab5bb00)
+FAIL mr10: output differs from the frozen reference (md5 b1d6483e3e != 279b5b0d30)
+FAIL mr11: output differs from the frozen reference (md5 fb66cb2952 != de836d930f)
+FAIL mr12: output differs from the frozen reference (md5 dbd6d33b6a != fe6786e2de)
+FAIL mr13: output differs from the frozen reference (md5 77256e42ea != c24b9b766d)

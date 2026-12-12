@@ -208,7 +208,9 @@ def build_printer(kamp=False, objs=None, excl=None, old_klipper=False, bare_idle
     'gcode_macro _BRICKS': M({'max_parts': 120,
     'catalog': ['B1x1','B1x2','B1x3','B1x4','B1x6','B1x8','B2x2','B2x3','B2x4','B2x6','B2x8','B4x4','B4x6','B4x8','B6x6','B6x8','B8x8','P1x2','P1x4','P1x6','P1x8','P2x2','P2x4','P2x6','P2x8','P4x4','P4x6','P4x8','P6x6','P6x8','P8x8','T1x1','T1x2','T1x3','T1x4','T1x6','T1x8','T2x2','T2x3','T2x4','T2x6','T2x8','BP8x8','BP16x16','BP24x24','BP11x16','BP16x22','G12','G16','G24','G40','AX2','AX4','AX6','AH2x2','D2x2']}),   # R121/R289
     # .42: real empty FLOW preflight UI, not a fake print-ready state.
-    'gcode_macro _FLOW_SD': M({'ready': False, 'file': '', 'start_arm': '', 'active': False, 'stage': 'Idle', 'user_pause': False, 'auto_wait': False, 'heat_stage': '', 'heat_ticks': 0, 'cancel_arm': False, 'saved': {}, 'hot': 0.0, 'bed': 0.0, 'layers': 0, 'flow': 0.0, 'speed': 0.0}),
+    # .83: mandatory RAM calculator status, same empty values as shipped.
+    'gcode_macro _BELT_TENSION_UI': M(dict(span=0.0,mass=0.0,target=0.0,f1=0.0,f2=0.0,f3=0.0,result={})),
+    'gcode_macro _FLOW_SD': M({'cleanup_pending': False, 'abort_pending': False, 'test_line': 0, 'test_value': 0.0, 'test_speed': 0.0, 'ready': False, 'file': '', 'start_arm': '', 'active': False, 'stage': 'Idle', 'user_pause': False, 'auto_wait': False, 'heat_stage': '', 'heat_ticks': 0, 'cancel_arm': False, 'saved': {}, 'hot': 0.0, 'bed': 0.0, 'layers': 0, 'flow': 0.0, 'speed': 0.0}),
     'gcode_macro _FLOW_PLAN_UI': M({'service_ready': False, 'pending': False, 'status': 'Noch kein Plan', 'arm': {}, 'request_nonce': 0, 'ack_nonce': 0, 'version': 0, 'layers': 0, 'flow': 0.0, 'speed': 0.0, 'hotend': 0.0, 'bed': 0.0}),
     # .40: shipped macro defaults exist on minimal AND reference printers.
     'gcode_macro _FRAME_PLATE_UI': M({'pending': False, 'count':0, 'rows':['--']*8}),
@@ -439,10 +441,12 @@ body = get_body('macros/07_start_confirm.cfg', 'TOGGLE_OVERRIDE')
 out = render(body, {'NAME':'hotend_after'})
 tests.append(('TOGGLE_OVERRIDE', 'ov_hotend_after_on' in out, out.strip()[:90]))
 
-# 5a2) TOGGLE retract_len maps to the SHARED key ov_retract_on (was: Unknown override!)
+# 5a2) Retract uses guarded per-key preference toggles, never a shared/native switch.
 body = get_body('macros/07_start_confirm.cfg', 'TOGGLE_OVERRIDE')
 out = render(body, {'NAME':'retract_len'})
-tests.append(('TOGGLE retract_len -> own key', 'ov_retract_len_on VALUE=' in out and 'Unknown overwrite' not in out, out[:140]))
+tests.append(('TOGGLE retract_len delegates original parameters to guarded preference-only helper', '_TOGGLE_OV_RETRACT' in out and 'SAVE_VARIABLE' not in out, out[:140]))
+out = render(get_body('macros/07_start_confirm.cfg', '_TOGGLE_OV_RETRACT'), {'NAME':'retract_len'})
+tests.append(('TOGGLE retract_len guarded helper retains own key and labels preference only', 'ov_retract_len_on VALUE=' in out and 'aktuelle Firmware unveraendert' in out and 'SET_RETRACTION_BASE' not in out, out[:140]))
 out = render(body, {'NAME':'ironing_flow'})
 tests.append(('TOGGLE ironing_flow -> own key', 'ov_ironing_flow_on VALUE=' in out and 'Unknown overwrite' not in out, out[:140]))
 out = render(body, {'NAME':'gibtsnicht'})
@@ -1280,7 +1284,10 @@ state_vars['mode']='printing'
 
 body = get_body('macros/08_print_start_stop.cfg', '_APPLY_OVERRIDES_CORE')
 out = render(body, {})
-tests.append(('OVERRIDE_CORE cfg defaults', 'ADVANCE=0.004' in out and 'RETRACT_LENGTH=0.75' in out and 'M221 S100' in out, out[:200]))
+tests.append(('OVERRIDE_CORE cfg defaults / .91 checked retraction routing',
+    'ADVANCE=0.004' in out and '_START_RETRACTION APPLY=1 CHECK=1' in out
+    and '_START_RETRACTION APPLY=1\n' in out and 'M221 S100' in out
+    and 'VARIABLE=ret_len' not in out, out[:200]))
 save_vars['ov_pa_on']=True; save_vars['ov_pa']=0.075
 out = render(body, {})
 save_vars['ov_pa_on']=False
@@ -1578,8 +1585,17 @@ state_vars['mode']='printing'
 body = get_body('macros/08_print_start_stop.cfg', '_RUN_PRINT_START')
 save_vars.update(ov_retract_len_on=True, ov_retract_len=1.2, ov_retract_speed_on=False)
 out = render(body, {'APPLY':'1'})
+# .91: execute the delegated template as well, without globally inventing
+# an optional firmware module in the minimal fixture.
+_start91_p = build_printer()
+_start91_p['firmware_retraction'] = M(dict(retract_length=.75,retract_speed=35.,unretract_speed=47.,unretract_extra_length=.08))
+_start91_out = render(get_body('macros/10_live_tuning.cfg','_START_RETRACTION'), {'APPLY':'1'}, extra={'printer':_start91_p})
 save_vars.update(ov_retract_len_on=False)
-tests.append(('RUN retract per-key (len ON, spd off)', 'RETRACT_LENGTH=1.2' in out and 'RETRACT_SPEED=35' in out, [l for l in out.split('\n') if 'RETRACT' in l][:1]))
+tests.append(('RUN retract per-key (len ON, spd off), .91 config/native independent unretract',
+    '_START_RETRACTION APPLY=1 CHECK=1' in out and '_START_RETRACTION APPLY=1\n' in out
+    and 'RETRACT_LENGTH=1.2' in _start91_out and 'RETRACT_SPEED=35.0' in _start91_out
+    and 'UNRETRACT_SPEED=47.0' in _start91_out
+    and _start91_out.index('SET_RETRACTION_BASE') < _start91_out.index('VARIABLE=ret_len'), _start91_out[:200]))
 save_vars.update(ov_pa_smooth_on=True, ov_pa_smooth=0.05)
 out = render(body, {'APPLY':'1'})
 save_vars.update(ov_pa_smooth_on=False)
@@ -1602,12 +1618,18 @@ state_vars['layer']=2
 
 body = get_body('macros/10_live_tuning.cfg', 'SET_RETRACTION')
 state_vars['mode']='printing'
-out = render(body, {'RETRACT_LENGTH':'0.8', 'RETRACT_SPEED':'40'})
+_intercept88_printer = build_printer()
+_intercept88_printer['firmware_retraction'] = M(dict(retract_length=.75,retract_speed=35.,unretract_speed=40.,unretract_extra_length=.08))
+out = render(body, {'RETRACT_LENGTH':'0.8', 'RETRACT_SPEED':'40'}, extra={'printer':_intercept88_printer})
 tests.append(('SET_RETRACTION captures file values', 'VARIABLE=file_retract_len VALUE=0.8' in out and 'VARIABLE=file_retract_speed VALUE=40' in out and 'SET_RETRACTION_BASE RETRACT_LENGTH=0.8' in out, out[:200]))
 save_vars.update(ov_retract_len_on=True, ov_retract_len=1.0, ov_retract_speed_on=True, ov_retract_speed=30)
-out = render(body, {'RETRACT_LENGTH':'0.8', 'RETRACT_SPEED':'40'})
+_intercept88_printer = build_printer()
+_intercept88_printer['firmware_retraction'] = M(dict(retract_length=.75,retract_speed=35.,unretract_speed=40.,unretract_extra_length=.08))
+out = render(body, {'RETRACT_LENGTH':'0.8', 'RETRACT_SPEED':'40'}, extra={'printer':_intercept88_printer})
 save_vars.update(ov_retract_len_on=False, ov_retract_speed_on=False)
-tests.append(('SET_RETRACTION redirected when ON', 'YOUR: len 1.0 / retract 30' in out and 'SET_RETRACTION_BASE RETRACT_LENGTH=1.0' in out, out[:200]))
+tests.append(('SET_RETRACTION redirected per enabled key without resetting omitted unretract',
+    'SET_RETRACTION_BASE RETRACT_LENGTH=1.0 RETRACT_SPEED=30.0' in out
+    and 'UNRETRACT_SPEED=' not in out and 'VARIABLE=ret_unret VALUE=40.0' in out, out[:200]))
 state_vars['mode']='idle'
 
 body = get_body('macros/10_live_tuning.cfg', 'SET_PRESSURE_ADVANCE')
@@ -1715,10 +1737,13 @@ tests.append(('PAUSE re-anchors Z high-water mark', 'VARIABLE=layer_z_max VALUE=
 
 body = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_RETRACTION')
 save_vars.update(ov_retract_len_on=True, ov_retract_len=2.0)
-out = render(body, {'LENGTH':'1.2', 'EXTRA':'0.05'})
-tests.append(('LIVE retraction: partial set + no override redirect',
+_live87_printer = build_printer()
+_live87_printer['firmware_retraction'] = M(dict(retract_length=.75,retract_speed=35.,unretract_speed=35.,unretract_extra_length=0.))
+out = render(body, {'LENGTH':'1.2', 'EXTRA':'0.05'}, extra={'printer':_live87_printer})
+tests.append(('LIVE retraction: only supplied native fields + complete RAM mirror, no override redirect',
     'SET_RETRACTION_BASE RETRACT_LENGTH=1.2' in out and 'UNRETRACT_EXTRA_LENGTH=0.05' in out
-    and 'RETRACT_SPEED=35.0' in out and 'VARIABLE=file_retract_len' not in out, out[:200]))
+    and 'RETRACT_SPEED=' not in out and 'VARIABLE=ret_spd VALUE=35.0' in out
+    and 'VARIABLE=file_retract_len' not in out, out[:200]))
 save_vars.update(ov_retract_len_on=False)
 
 lcd_txt2 = open('menus/lcd_menues.cfg').read()
@@ -1820,7 +1845,7 @@ for mac,par,needle in [('SET_LIVE_VELOCITY',{'VELOCITY':250},'SET_VELOCITY_LIMIT
 
 # --- retraction live mirror ---
 slr = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_RETRACTION')
-out = render(slr, {'LENGTH':1.2})
+out = render(slr, {'LENGTH':1.2}, extra={'printer':_live87_printer})
 tests.append(('SET_LIVE_RETRACTION mirrors all 4 values', 'VARIABLE=ret_len VALUE=1.2' in out and 'VARIABLE=ret_spd' in out
     and 'VARIABLE=ret_unret' in out and 'VARIABLE=ret_unretx' in out, [l for l in out.split('\n') if 'VARIABLE=ret_' in l][:4]))
 
@@ -1883,12 +1908,13 @@ out = render(wt41, {})
 tests.append(('Legacy detection resets layer_marks', 'VARIABLE=layer_marks VALUE=False' in out,
     [l for l in out.split('\n') if 'layer_marks' in l][:2]))
 
-# --- FLOW_CAL calculator ---
-fc = get_body('macros/12_maintenance.cfg', 'FLOW_CAL')
-out = render(fc, {'MEASURE':0.46,'TARGET':0.4})
-tests.append(('FLOW_CAL 0.46mm wall -> 87.0%', '87.0' in out and '-> 87.0%' in out, out[:200]))
-out = render(fc, {'MEASURE':0.5,'TARGET':0.4})
-tests.append(('FLOW_CAL implausible guard', 'implausible' not in out and '87' not in out, out[:150]))
+# --- FLOW_CAL calculator: .100 delegates to the guarded context helper ---
+from test_override_flow_regressions import render_flow as _render_flow100
+fc = env.from_string(get_body('macros/12_maintenance.cfg', '_FLOW_CAL_CONTEXT'))
+out = _render_flow100(fc, {}, {'MEASURE':0.46,'TARGET':0.4})
+tests.append(('FLOW_CAL 0.46mm wall -> 87.0%', 'SAVE_VARIABLE VARIABLE=flow_cal_result VALUE=87.0' in out and '-> 87.0%' in out, out[:200]))
+out = _render_flow100(fc, {}, {'MEASURE':0.5,'TARGET':0.4})
+tests.append(('FLOW_CAL plausible 0.5mm -> 80.0%', 'SAVE_VARIABLE VARIABLE=flow_cal_result VALUE=80.0' in out, out[:150]))
 
 # --- TEMP_TOWER_START + hook ---
 tts = get_body('macros/12_maintenance.cfg', 'TEMP_TOWER_START')
@@ -1914,7 +1940,7 @@ tests.append(('IRONING_CAL: extrusion lines', len(_re41c.findall(r'G1 X[\d.]+ E[
 # --- menu: file values + new submenus + order ---
 lcd41 = open('menus/lcd_menues.cfg').read()
 for e in ['File H:', 'File B:', 'File R:', '__maint __flow]', '__maint __tt]', '__maint __iron]',
-          'FLOW_CAL MEASURE=', 'TEMP_TOWER_START START=', 'IRONING_CAL TEMP=', 'Wall:', 'Plan (calc)']:
+          'FLOW_CAL MEASURE=', 'TEMP_TOWER_START START=', 'IRON_PRINT_CREATE CONFIRM=1', 'Wall:', 'Plan (calc)']:
     tests.append((f'R41 menu: {e[:34]}', e in lcd41, 'missing'))
 # R82: the maintenance menu follows the calibration ladder (per printer:
 # PID -> leveling -> mesh -> extruder steps -> input shaper; per material:
@@ -2719,6 +2745,28 @@ _b58c = get_body('macros/07_start_confirm.cfg', 'CLEAR_OVERRIDES')
 tests.append(('R59 CLEAR_OVERRIDES generic feature loop',
     'ovf_{c|lower}_on VALUE=False' in _b58c and "'brim'" in _b58c and "'skirt'" in _b58c
     and 'ov_ironing_flow_on VALUE=False' in _b58c and 'ov_pa_smooth_on VALUE=False' in _b58c, 'keys'))
+out = render(_b58c, {'FORCE':1})
+tests.append(('CLEAR_OVERRIDES rejects force/unknown parameters before preference writes',
+    'SAVE_VARIABLE' not in out and 'ohne Parameter erforderlich' in out, out[:160]))
+out = render(_b58c)
+tests.append(('CLEAR_OVERRIDES clears saved flags without a false native 1:1 promise',
+    'ov_retract_len_on VALUE=False' in out and 'native Werte bleiben bestehen' in out
+    and 'file prints 1:1' not in out, out[:160]))
+for _material_writer in ('SET_MATERIAL', 'SAVE_MATERIAL_TEMPS'):
+    out = render(get_body('macros/05_materials.cfg', _material_writer),
+                 {'MATERIAL': 'PETG', 'FORCE': 1, 'APPLY_PRESET': 0},
+                 extra={'printer': {'gcode_macro _FLOW_SD': {'active': True}}})
+    tests.append((_material_writer + ' guards SD before missing context, preference writes and success',
+        'Material-Praeferenzen eingefroren' in out and 'SAVE_VARIABLE' not in out
+        and '_SYNC_OV_FEAT' not in out and 'NOTIFY' not in out, out[:160]))
+out = render(get_body('macros/10_live_tuning.cfg', 'RELEASE_LIVE_RETRACTION'),
+             {'FIELD': 'ALL'}, extra={'printer': {'gcode_macro _FLOW_SD': {'active': True}}})
+tests.append(('LIVE retract release is write-free before missing context during SD',
+    'Retract eingefroren' in out and 'SET_GCODE_VARIABLE' not in out, out[:160]))
+_lp96 = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_RETRACTION')
+tests.append(('LIVE retract records per-key pins only after native acceptance',
+    _lp96.index('SET_RETRACTION_BASE') < _lp96.index('VARIABLE=live_retraction VALUE=')
+    and 'LIVE priority per supplied key' in _lp96, 'native before priority state'))
 # Postproc: TYPE-Injektion + erweiterte _FILE_INFO auf echter User-Datei
 import subprocess as _sp58, tempfile as _tf58, shutil as _sh58, os as _os58, sys as _sys58
 if _updir and _os58.path.isdir(_updir):
@@ -11185,9 +11233,18 @@ tests.append(('R111 SET_FEAT_SHAPER_OFF: STATE=1 arms the switch',
 save_vars['ovf_shaper_off_on'] = False
 
 body = get_body('macros/10_live_tuning.cfg', 'SET_UNRETRACT_EXTRA')
-out = render(body, {'EXTRA': '0.05'})
-tests.append(('R111 SET_UNRETRACT_EXTRA: 0.05 -> SET_RETRACTION_BASE',
-    'SET_RETRACTION_BASE UNDO_EXTRA_RETRACT_LENGTH=0.05' in out, out.strip()[:90]))
+# .86: the positive case explicitly has the optional status object. Keep
+# build_printer's absent-firmware case intact (R146 and compatibility gates).
+_extra86 = build_printer()
+_extra86['firmware_retraction'] = M(dict(retract_length=.75, retract_speed=35.,
+                                      unretract_speed=35., unretract_extra_length=0.))
+out = render(body, {'EXTRA': '0.05'}, extra={'printer': _extra86})
+_absent86 = render(body, {'EXTRA': '0.05'})
+tests.append(('R111 SET_UNRETRACT_EXTRA: actual native key, absent firmware refuses without saving',
+    'SET_RETRACTION_BASE UNRETRACT_EXTRA_LENGTH=0.05' in out
+    and 'UNDO_EXTRA_RETRACT_LENGTH' not in out
+    and 'firmware_retraction fehlt' in _absent86
+    and 'SAVE_VARIABLE' not in _absent86 and 'SET_RETRACTION_BASE' not in _absent86, out.strip()[:90]))
 
 body = get_body('macros/10_live_tuning.cfg', '_FEAT_TUNING_RESTORE')
 state_vars['pa_feat_active'] = True
@@ -17140,6 +17197,23 @@ _REMOVED135=sorted(set(_REMOVED135))
 # .67: explicit Smooth SD creation/start/status and measurement-value display.
 # Existing Smooth __go and __res paths retained with migrated actions.
 _ADDED135 += ['__main __maint __pa __sm __sdstart', '__main __maint __pa __sm __sdstatus', '__main __flowprint __smoothvalue']
+# .74: PA SD start and visible queue/file status; existing PA paths retained.
+_ADDED135 += ['__main __maint __pa __sdstart','__main __maint __pa __sdstatus']
+_ADDED135 += ['__main __maint __rt __sdstart','__main __maint __rt __sdstatus']
+_ADDED135 += ['__main __maint __tt __sdstart','__main __maint __tt __sdstatus']
+_ADDED135 += ['__main __maint __iron __sdstart','__main __maint __iron __sdstatus','__main __flowprint __ironvalue']
+# .83: exactly 25 planned RAM-only belt calculator rows. Old golden unchanged.
+_ADDED135 += ['__main __maint __belt __tension', '__main __maint __belt __tension __calculate', '__main __maint __belt __tension __delta', '__main __maint __belt __tension __estimate', '__main __maint __belt __tension __f1', '__main __maint __belt __tension __f2', '__main __maint __belt __tension __f3', '__main __maint __belt __tension __guide', '__main __maint __belt __tension __guide __compare', '__main __maint __belt __tension __guide __mass', '__main __maint __belt __tension __guide __model', '__main __maint __belt __tension __guide __safe', '__main __maint __belt __tension __guide __samples', '__main __maint __belt __tension __guide __span', '__main __maint __belt __tension __mass', '__main __maint __belt __tension __median', '__main __maint __belt __tension __new', '__main __maint __belt __tension __no_target', '__main __maint __belt __tension __reset', '__main __maint __belt __tension __span', '__main __maint __belt __tension __spread', '__main __maint __belt __tension __target', '__main __maint __belt __tension __target_frequency', '__main __maint __belt __tension __target_value', '__main __maint __belt __tension __warning']
+# .96: exactly five explicit per-key/ALL LIVE priority release actions.
+_ADDED135 += ['__main __live __lmo __lrm __free_'+k for k in ('len','spd','unret','extra','all')]
+# .105: exactly eight requested nozzle guidance rows, no wildcard additions.
+_ADDED135 += [parent+' '+row for parent in (
+    '__main __gen __bricks', '__main __gen __bricks __botanicals',
+    '__main __gen __bricks __online __jobs', '__main __preprint __mods __blocks')
+    for row in ('__nozzle_actual','__nozzle_fine')]
+# .106: exactly six practical slicing/minifig actions, separate from strict mode.
+_ADDED135 += ['__main __gen __bricks __online __jobs __'+p for p in ('practical','practical_info')]
+_ADDED135 += ['__main __gen __bricks __uploadfig']+['__main __gen __bricks __uploadfig __'+p for p in ('generate','count','info')]
 _ADDED135 = sorted(set(_ADDED135))
 tests.append(('R135 menu inventory: NOTHING lost - every vanished path is a '
               'documented merge/rename, every new one planned (golden = '
@@ -17178,7 +17252,8 @@ tests.append(('R175b Live Motion submenu: Velocity -> Extrusion (PA+smooth '
               _lmo135 == ['__vel', '__extr', '__lrm']
               and _kids135('__live __lmo __extr')[:2] == ['__lpa', '__lpasm']
               and _kids135('__live __lmo __lrm') == [
-                  '__lret', '__lretspd', '__lunret', '__lunretx']
+                  '__lret', '__lretspd', '__lunret', '__lunretx',
+                  '__free_len', '__free_spd', '__free_unret', '__free_extra', '__free_all']
               and _kids135('__live __zhop') == ['__lzh', '__lzhh'],
               str(_lmo135)))
 _pre135 = _kids135('__preprint')
@@ -17278,17 +17353,21 @@ tests.append(('R135 Z-Hop dedupe: Velocity carries exactly ONE toggle + ONE '
               and '[menu __main __preprint __pzh]' not in _lcd135
               and _lcd135.count('TOGGLE_OVERRIDE NAME=zh_on') <= 1, ''))
 tests.append(('R135 temp tower: the dead duplicate __go is now __gen - '
-              'Start tower AND Print tower both reachable',
+              'sliced-file Start AND confirmed standalone SD creation both reachable',
               _lcd135.count('[menu __main __maint __tt __go]') == 1
               and '[menu __main __maint __tt __gen]' in _lcd135
-              and 'TEMP_TOWER_GEN' in _lcd135
+              and 'TEMP_PRINT_CREATE CONFIRM=1' in _lcd135
+              and '[menu __main __maint __tt __sdstart]' in _lcd135
               and 'TEMP_TOWER_START' in _lcd135, ''))
 
 
 # --- R146 (.107): extruder drive profile + wide retraction ranges + activator markers + generator folders ---
 _drv146 = get_body('macros/10_live_tuning.cfg', 'SET_EXTRUDER_DRIVE')
 _p146fr = build_printer()
-_p146fr['firmware_retraction'] = M({'retract_length': 0.75, 'retract_speed': 35.0})
+# .90: positive fixture supplies the required actual native extra, never a
+# global optional-module default that would hide missing-module refusals.
+_p146fr['firmware_retraction'] = M({'retract_length': 0.75, 'retract_speed': 35.0,
+                                  'unretract_extra_length': 0.08})
 _r146a = render(_drv146, {'TYPE': 'BOWDEN'}, extra={'printer': _p146fr})
 _r146b = render(_drv146, {'TYPE': 'DIRECT'}, extra={'printer': _p146fr})
 _r146c = render(_drv146, {})
@@ -17305,7 +17384,9 @@ tests.append(('R146 SET_EXTRUDER_DRIVE BOWDEN: starting point 4.5mm @ 30mm/s, '
               and '_UI_SOUND NAME=r2_confirm' in _r146a
               and '_SOUND_LIB' not in _r146a
               and _r146a.count('SAVE_VARIABLE') == 7
-              and _r146a.count('_PACE') == 6, _r146a[:200]))
+              and _r146a.count('_PACE') == 6
+              and _r146a.index('SET_RETRACTION_BASE') < _r146a.index('SET_GCODE_VARIABLE') < _r146a.index('SAVE_VARIABLE')
+              and 'VARIABLE=ret_unretx VALUE=0.08' in _r146a, _r146a[:200]))
 tests.append(('R146 SET_EXTRUDER_DRIVE DIRECT: 0.6mm @ 40mm/s + z-hop OFF '
               '(a direct drive needs no hop), same pacing discipline',
               'SAVE_VARIABLE VARIABLE=ov_retract_len VALUE=0.6' in _r146b
@@ -17316,13 +17397,12 @@ tests.append(('R146 SET_EXTRUDER_DRIVE DIRECT: 0.6mm @ 40mm/s + z-hop OFF '
               and 'SET_RETRACTION_BASE RETRACT_LENGTH=0.6 RETRACT_SPEED=40 UNRETRACT_SPEED=40' in _r146b, _r146b[:200]))
 tests.append(('R146 SET_EXTRUDER_DRIVE guard: no/unknown TYPE -> usage '
               'message only, nothing written',
-              'SET_EXTRUDER_DRIVE TYPE=DIRECT or TYPE=BOWDEN' in _r146c
-              and 'SAVE_VARIABLE' not in _r146c, _r146c[:160]))
-tests.append(('R146 SET_EXTRUDER_DRIVE without [firmware_retraction]: the '
-              'values still save + the live apply is SKIPPED cleanly (no '
-              'unknown-command crash on a bare printer)',
-              'SAVE_VARIABLE VARIABLE=ov_retract_len VALUE=4.5' in _r146n
-              and 'SET_RETRACTION_BASE' not in _r146n, _r146n[:160]))
+              'ungueltig' in _r146c
+              and all(cmd not in _r146c for cmd in ('SAVE_VARIABLE','SET_RETRACTION_BASE','SET_GCODE_VARIABLE')), _r146c[:160]))
+tests.append(('R146/.90 SET_EXTRUDER_DRIVE without [firmware_retraction]: '
+              'explicit refusal, no saves/native/RAM or false success',
+              'firmware_retraction fehlt' in _r146n
+              and all(cmd not in _r146n for cmd in ('SAVE_VARIABLE','SET_RETRACTION_BASE','SET_GCODE_VARIABLE','_UI_SOUND')), _r146n[:160]))
 
 _lcd146 = open('menus/lcd_menues.cfg').read()
 tests.append(('R146 Velocity: Drive row at the top of Retraction (shows the '
@@ -17690,14 +17770,17 @@ tests.append(('R160 CABLE_TIE_GENERATE CONFIRM=1 armed: second press = '
 import re as _re160
 _rows160 = _re160.findall(r'gcode:\n    (?:[^\n]*menu\.exit[^\n]*\n    )?'
                    r'([A-Z_]+(?: INDEX=\d+| PRESET=\w+)? CONFIRM=1)', _lcd160)
-tests.append(('R160 LCD: 62 rows confirm (.43 FLOW SD create/start) by DOUBLE PRESS (macro + CONFIRM=1), '
+tests.append(('R160 LCD: 65 rows confirm (.77 adds explicit Iron SD creation) by DOUBLE PRESS (macro + CONFIRM=1), '
     'console stays single-shot (R224: +Mirror +Rope/Basket/Chess presets; '
     'R240: +the 6 profile actions +queue stop; R259: +Toolchain; R267: '
     '+the 10 stencil image slots; R270: +the mold build; R273: +the '
     'blank mold build; R287/26.29: +Range Create)',
-    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG'))]) == 62
+    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG'))]) == 65
     and 'FLOW_PRINT_CREATE CONFIRM=1' in _lcd160 and 'FLOW_SD_START CONFIRM=1' in _lcd160
     and 'FLOW_PLAN_CREATE CONFIRM=1' in _lcd160
+    and 'RETRACT_PRINT_CREATE CONFIRM=1' in _lcd160
+    and 'TEMP_PRINT_CREATE CONFIRM=1' in _lcd160
+    and 'IRON_PRINT_CREATE CONFIRM=1' in _lcd160
     and 'GEN_BOTANICALS CONFIRM=1' in _lcd160 and 'GEN_BLOCKS CONFIRM=1' in _lcd160
     and 'SET_LAYER_RANGE CONFIRM=1' in _lcd160
     and 'MOLD_CREATE CONFIRM=1' in _lcd160
