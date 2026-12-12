@@ -1,3 +1,16 @@
+> Gesamtstatus: [AKTUELLE-AUFGABEN.md](AKTUELLE-AUFGABEN.md). Aeltere Staende sind Historie.
+
+## Aktueller Teilschritt .105: Duesen und Display implementiert
+
+Bricks/Blocks0.2/0.4/0.6-Vertrag, echte LCD-Konfigduese/Feinteileempfehlung,
+Blocks-Z-/Wand-/Loch-/Kettenkorrekturen und sicherer Offline-STL/ZIP-Intake.
+Nicht bloss neue Tests. Uploads analysiert;32607/93061 noch kein Druckjob.
+Botanicals1 erzeugtes Komplettpaket/61 Katalogeintraege;20 bekannte Inventare
+mit diesen Teilen,13 fehlende Inventare. Vollstaendige Profilvalidierung,
+MASTER/A38/C39, restliche Botanicals und physische Feldabnahme bleiben offen.
+Details/konkrete Restarbeit: [PARTS-NOZZLE-DISPLAY-26.105.md](PARTS-NOZZLE-DISPLAY-26.105.md).
+Nachfolgende alte Staende sind Historie, nicht neu als abgeschlossen melden.
+
 > Aktueller konsolidierter Status nach .96: [AKTUELLE-AUFGABEN.md](AKTUELLE-AUFGABEN.md).
 > Aeltere Staende unten sind Historie, keine erneute Offen-/Fertigmeldung.
 

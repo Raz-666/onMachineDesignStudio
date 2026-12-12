@@ -354,7 +354,9 @@ def validate_settings(bed,nozzle,layer_h,material,max_z,max_velocity,max_accel,f
     if support_mode!='OFF' and material!='PLA':raise CatalogError('Bricks: Bettstuetzprofil derzeit nur fuer PLA')
     if orientation not in MODES:raise CatalogError('Bricks: unbekannte Druckausrichtung')
     if material not in ('PLA','PETG','ABS','ASA','TPU'):raise CatalogError('Bricks: ungueltiges Material')
-    if not .25<=nozzle<=1.0 or not .08<=layer_h<=min(.32,nozzle*.8):raise CatalogError('Bricks: Duese/Schichthoehe ungueltig')
+    from r2_nozzle import print_profile
+    try:print_profile(nozzle,layer_h)
+    except ValueError as exc:raise CatalogError('Bricks: '+str(exc)) from None
     if abs(filament-1.75)>1e-6 or not 8<=max_velocity<=10000 or not 1<=max_accel<=10000:
         raise CatalogError('Bricks: Filament-/Bewegungsgrenzen ungueltig')
     if max_z is None or not math.isfinite(max_z) or max_z<=0:raise CatalogError('Bricks: reale Z-Grenze fehlt')

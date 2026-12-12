@@ -1,3 +1,21 @@
+## 26.105: 0.2/0.4/0.6-mm-Duesen, LCD-Hinweis und echte Uploads
+
+Bricks-/Blocks-Direktpfade berechnen jetzt die Linienbreite passend zur
+konfigurierten Duese, einschliesslich0.2/0.4/0.6mm. Ohne gespeicherte Vorgabe
+bei0.2mm:0.12-mm-Schicht (max0.16). Blocks-Z-Baender enden exakt, Wandbahnen
+sind eingerueckt, Ketten uebernehmen die reale Duese. Im LCD bei Bricks,
+Botanicals, Original-Teileliste und Blocks: **Duese ...mm (cfg)** und
+**Fein:0.2mm empf.** Physisch passende Duese montieren, Konfiguration anpassen,
+neu starten und kalibrieren, kein vorgetaeuschter Software-Hardwarewechsel.
+
+Die beiden hochgeladenen STL und das Minifigur-ZIP sind trotz PNG-Endung
+lesbar. Modelle nicht automatisch als LDraw-Originale oder fertige Druckjobs
+ersetzen. **Botanicals: bisher1 komplettes erzeugtes Setpaket von61 erfassten
+Eintraegen (Lily),20 Sets mit mindestens einem der beiden Teile im bekannten
+Inventar;13 Inventare fehlen.** Nicht bloss zwei Teile fuer alle Saetze offen.
+[Code, Uploads, Abhaengigkeiten und Restarbeiten](docs-notes/PARTS-NOZZLE-DISPLAY-26.105.md).
+Keine Druck-/Passungs-/Montagefreigabe. Fruehere .104-Grenzen unten sind Historie.
+
 ## 26.76: Temperatur-Tower als echter SD-Druck
 
 > Feine LEGO-/Klemmbauteile (Bricks/Botanicals): **0.2-mm-Duese empfohlen**

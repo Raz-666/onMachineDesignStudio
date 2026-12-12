@@ -1,3 +1,15 @@
+## Aktueller begrenzter Stand .105
+
+Nozzle-/LCD-/Blocks- und Uploadcode siehe docs-notes/PARTS-NOZZLE-DISPLAY-26.105.md.
+0.2/0.4/0.6 numerisch und an echten Test-G-Code-Bytes geprueft, keine physische
+Freigabe. Beide gelieferten CC0-STL bytegleich reference-models/thall72; nicht
+heimlich LDraw ersetzen. Minifig separat lokal (CC-BY-NC-SA), nur Diagnosen.
+Botanicals bisher1 komplettes erzeugtes Paket/61 Katalogeintraege.20 bekannte
+Inventare enthalten32607/93061;13 Inventare fehlen. Orchid weiter gesperrt.
+Historische Nachweise/ZIPs erhalten. Alte .45-Taskindex-JSON verlustfrei .xz,
+Originalhash in verification-26.105/lossless-evidence.json. Keine Quellen-/
+Toleranz-/Budgetlockerung. Weitere globale Profil-/Systemaufgaben offen.
+
 ## Aktuell .73 – Abschluss der Software-Paketkorrektur nach .72
 
 CI47231499494 auf .72 scheiterte reproduzierbar am Review-Quellbudget,

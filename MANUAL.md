@@ -1,5 +1,24 @@
 # R2-D2 Macro System — The User Manual
 
+## 26.105: 0.2/0.4/0.6-mm-Duesen, LCD-Hinweis und echte Uploads
+
+Bricks-/Blocks-Direktpfade berechnen jetzt die Linienbreite passend zur
+konfigurierten Duese, einschliesslich0.2/0.4/0.6mm. Ohne gespeicherte Vorgabe
+bei0.2mm:0.12-mm-Schicht (max0.16). Blocks-Z-Baender enden exakt, Wandbahnen
+sind eingerueckt, Ketten uebernehmen die reale Duese. Im LCD bei Bricks,
+Botanicals, Original-Teileliste und Blocks: **Duese ...mm (cfg)** und
+**Fein:0.2mm empf.** Physisch passende Duese montieren, Konfiguration anpassen,
+neu starten und kalibrieren, kein vorgetaeuschter Software-Hardwarewechsel.
+
+Die beiden hochgeladenen STL und das Minifigur-ZIP sind trotz PNG-Endung
+lesbar. Modelle nicht automatisch als LDraw-Originale oder fertige Druckjobs
+ersetzen. **Botanicals: bisher1 komplettes erzeugtes Setpaket von61 erfassten
+Eintraegen (Lily),20 Sets mit mindestens einem der beiden Teile im bekannten
+Inventar;13 Inventare fehlen.** Nicht bloss zwei Teile fuer alle Saetze offen.
+[Code, Uploads, Abhaengigkeiten und Restarbeiten](docs-notes/PARTS-NOZZLE-DISPLAY-26.105.md).
+Keine Druck-/Passungs-/Montagefreigabe. Fruehere .104-Grenzen unten sind Historie.
+
+
 > **26.104 Profil-Writer:** auch Save/Delete/Rate-Print-Restore und interne
 > Arm/Write/Queue-Einstiege sind waehrend SD/Fehlersperre/pre-BEGIN schreibfrei
 > gesperrt. Ausserhalb bisheriges Verhalten; keine Speichertransaktion.
@@ -215,7 +234,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.104`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.105`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.

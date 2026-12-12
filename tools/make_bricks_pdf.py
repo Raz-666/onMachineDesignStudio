@@ -502,6 +502,16 @@ def build_pdf(out_pdf):
             titel='Bricks-Quellkatalog, RC und historische native Generatoren',
         )
         st = doc.story
+        st += H1('26.105: Duesen0.2/0.4/0.6 und Anzeige im LCD')
+        st += P('Direktpfade nutzen1.08*Duese als Linienbreite, auch Blocks ohne '
+                '0.4-mm-Untergrenze. Standard bei0.2:0.12-mm-Schicht, max0.16. '
+                'LCD zeigt Konfigduese und empfiehlt0.2 fuer Feinteile. Physisch '
+                'umruesten und kalibrieren, kein Software-Hardwarewechsel. '
+                'Blocks-Z-Baender exakt, Waende eingerueckt, Kettenduese weitergereicht. '
+                'Uploads mit PNG-Endung sind echte STL/ZIP, noch keine Druckfreigabe. '
+                'Botanicals:1 erzeugtes Komplettpaket/61 Eintraege,20 bekannte Sets '
+                'mit32607/93061,13 Inventare fehlen. Nur Micro Orchid hatte zuletzt '
+                'diese zwei Restteile. Details: PARTS-NOZZLE-DISPLAY-26.105.md.')
         st += H1('26.104: 0.2-mm-Duese fuer feine Teile empfohlen')
         st += P('Fuer feine Bricks-/Botanicals-/Klemmbauteil-Details wird eine physische '
                 '0.2-mm-Duese als zu kalibrierende Option empfohlen. Das ist keine Druck-/Passungs-'

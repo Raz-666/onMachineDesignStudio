@@ -2167,6 +2167,15 @@ chapter('10','Calibration — the ladder to good prints',
     'Use Kalib SD +/-0.025mm for finer control. No legacy Z bypass during initial heat, homing, mesh or failed '
     'cancel/restore. Existing Temp inter-block heat/cool pause exception stays. NaN/Inf invalid, feedback on '
     'rejection. Normal Z keys/fan unchanged. docs-notes/CALIBRATION-Z-26.82.md. No physical acceptance.'),
+  H2('26.105: Nozzle-aware Bricks/Blocks and actual LCD guidance'),
+  P('Configured 0.2/0.4/0.6 mm nozzles now drive the direct-print width; 0.2 defaults '
+    'to 0.12 mm layers when no saved layer exists. Blocks bands end at exact Z, walls '
+    'are inset and toolchains receive the actual nozzle. LCD rows show configured '
+    'nozzle and recommend 0.2 for fine parts, without faking a physical swap. '
+    'STL/ZIP uploads recognized despite PNG suffix, no automatic original replacement. '
+    'Botanicals: one generated complete set package out of 61 catalogue entries; '
+    '20 known inventories use 32607/93061, 13 inventories missing. No new Orchid '
+    'or minifig print/assembly acceptance. PARTS-NOZZLE-DISPLAY-26.105.md.'),
   H2('26.104: Profile Save/Delete/Restore guard and fine-part nozzle guidance'),
   P('15 further profile writer/arm/queue entries reject active SD, abort/cleanup and native '
     'calibration prefixes before BEGIN. No state/write/success after refusal; old unlocked bodies '

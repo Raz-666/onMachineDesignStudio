@@ -17206,6 +17206,11 @@ _ADDED135 += ['__main __maint __iron __sdstart','__main __maint __iron __sdstatu
 _ADDED135 += ['__main __maint __belt __tension', '__main __maint __belt __tension __calculate', '__main __maint __belt __tension __delta', '__main __maint __belt __tension __estimate', '__main __maint __belt __tension __f1', '__main __maint __belt __tension __f2', '__main __maint __belt __tension __f3', '__main __maint __belt __tension __guide', '__main __maint __belt __tension __guide __compare', '__main __maint __belt __tension __guide __mass', '__main __maint __belt __tension __guide __model', '__main __maint __belt __tension __guide __safe', '__main __maint __belt __tension __guide __samples', '__main __maint __belt __tension __guide __span', '__main __maint __belt __tension __mass', '__main __maint __belt __tension __median', '__main __maint __belt __tension __new', '__main __maint __belt __tension __no_target', '__main __maint __belt __tension __reset', '__main __maint __belt __tension __span', '__main __maint __belt __tension __spread', '__main __maint __belt __tension __target', '__main __maint __belt __tension __target_frequency', '__main __maint __belt __tension __target_value', '__main __maint __belt __tension __warning']
 # .96: exactly five explicit per-key/ALL LIVE priority release actions.
 _ADDED135 += ['__main __live __lmo __lrm __free_'+k for k in ('len','spd','unret','extra','all')]
+# .105: exactly eight requested nozzle guidance rows, no wildcard additions.
+_ADDED135 += [parent+' '+row for parent in (
+    '__main __gen __bricks', '__main __gen __bricks __botanicals',
+    '__main __gen __bricks __online __jobs', '__main __preprint __mods __blocks')
+    for row in ('__nozzle_actual','__nozzle_fine')]
 _ADDED135 = sorted(set(_ADDED135))
 tests.append(('R135 menu inventory: NOTHING lost - every vanished path is a '
               'documented merge/rename, every new one planned (golden = '
