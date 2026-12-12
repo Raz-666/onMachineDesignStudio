@@ -2167,6 +2167,15 @@ chapter('10','Calibration — the ladder to good prints',
     'Use Kalib SD +/-0.025mm for finer control. No legacy Z bypass during initial heat, homing, mesh or failed '
     'cancel/restore. Existing Temp inter-block heat/cool pause exception stays. NaN/Inf invalid, feedback on '
     'rejection. Normal Z keys/fan unchanged. docs-notes/CALIBRATION-Z-26.82.md. No physical acceptance.'),
+  H2('26.106: Practical production from supplied STL and minifigure'),
+  P('Actual CuraEngine slicing with detachable PLA supports now complements the strict original path. '
+    'The supplied32607/93061 STL are used at source scale; no hole offsets or intentional hole filling. '
+    'Small details may disappear and decoration becomes body color. Setup: python3 tools/r2_practical.py setup; '
+    'then import-minifig with the supplied ZIP. LCD: Praxis-GCode 2x or Minifig aus ZIP. '
+    'Minifig LP family: nine pieces including two hands, CC-BY-NC-SA4.0, noncommercial. '
+    'Complete Micro Orchid6569161-1 BOM generated:39 pieces on seven color plates. '
+    'Other set production continues, not all61 sets complete. No auto-start or physical fit approval. '
+    'Remove supports from holes and joints before trial assembly. PRACTICAL-PRINTING-26.106.md.'),
   H2('26.105: Nozzle-aware Bricks/Blocks and actual LCD guidance'),
   P('Configured 0.2/0.4/0.6 mm nozzles now drive the direct-print width; 0.2 defaults '
     'to 0.12 mm layers when no saved layer exists. Blocks bands end at exact Z, walls '

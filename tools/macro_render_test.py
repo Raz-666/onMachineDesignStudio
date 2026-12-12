@@ -17211,6 +17211,9 @@ _ADDED135 += [parent+' '+row for parent in (
     '__main __gen __bricks', '__main __gen __bricks __botanicals',
     '__main __gen __bricks __online __jobs', '__main __preprint __mods __blocks')
     for row in ('__nozzle_actual','__nozzle_fine')]
+# .106: exactly six practical slicing/minifig actions, separate from strict mode.
+_ADDED135 += ['__main __gen __bricks __online __jobs __'+p for p in ('practical','practical_info')]
+_ADDED135 += ['__main __gen __bricks __uploadfig']+['__main __gen __bricks __uploadfig __'+p for p in ('generate','count','info')]
 _ADDED135 = sorted(set(_ADDED135))
 tests.append(('R135 menu inventory: NOTHING lost - every vanished path is a '
               'documented merge/rename, every new one planned (golden = '

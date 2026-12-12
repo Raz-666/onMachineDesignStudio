@@ -1,3 +1,13 @@
+## .106: Gelieferte STL und Minifig werden als Praxis-G-Code verwendet
+
+Ein echter Slicer mit abloesbaren PLA-Stuetzen ergaenzt den strengen Originalpfad.
+32607/93061 kommen aus den gelieferten STL. Die Minifig nutzt eine LP-Familie
+mit neun Einzelteilen. Micro-Orchid 6569161-1: komplette Stueckliste39 Teile,
+sieben Farbplatten erzeugt. Keine Quellskalierung/Bohrungsoffsets, kleine Details
+koennen entfallen, Dekor wird einfarbig. Kein automatischer Druckstart und keine
+physische Passungsfreigabe. Einrichtung/Display/Lizenzen: [Praxis-Druckweg .106](docs-notes/PRACTICAL-PRINTING-26.106.md).
+Weitere Set-Produktion laeuft; nicht alle61 Sets oder Systemaufgaben abgeschlossen.
+
 ## Aktueller begrenzter Stand .105
 
 Nozzle-/LCD-/Blocks- und Uploadcode siehe docs-notes/PARTS-NOZZLE-DISPLAY-26.105.md.

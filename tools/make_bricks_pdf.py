@@ -502,6 +502,19 @@ def build_pdf(out_pdf):
             titel='Bricks-Quellkatalog, RC und historische native Generatoren',
         )
         st = doc.story
+        st += H1('26.106: Praxis-G-Code aus gelieferten STL und Minifig')
+        st += P('Ein echter CuraEngine-Slicer mit abloesbaren PLA-Stuetzen ergaenzt den strengen '
+                'Originalpfad. 32607/93061 verwenden die gelieferten STL. Keine Skalierung oder '
+                'Bohrungsoffsets. Kleine Details koennen entfallen, Dekor wird einfarbig. '
+                'Duesen0.2/0.4/0.6, fuer kleine Anschluesse0.2 empfohlen. Kein automatischer Druckstart.')
+        st += P('Einmal am Host: python3 tools/r2_practical.py setup. Minifig-ZIP mit '
+                'import-minifig importieren. LCD: Teileliste / Praxis-GCode 2x bzw. '
+                'Bricks / Minifig aus ZIP / Minifig-GCode 2x. Die LP-Familie hat neun Einzelteile '
+                '(zwei Haende), nicht15. Minifig-Quelle thall72, CC-BY-NC-SA4.0, nichtkommerziell.')
+        st += P('Micro-Orchid6569161-1: vollstaendige Stueckliste39 Teile auf sieben Farbplatten erzeugt. '
+                'Weitere Sets in Produktion, nicht61 fertige Saetze. Stuetzen aus Bohrungen/Gelenken '
+                'entfernen, Passprobe vor Serien. Keine physische Passungs-/Montagefreigabe. '
+                'Details: PRACTICAL-PRINTING-26.106.md. Aeltere Stichtage unten sind Historie.')
         st += H1('26.105: Duesen0.2/0.4/0.6 und Anzeige im LCD')
         st += P('Direktpfade nutzen1.08*Duese als Linienbreite, auch Blocks ohne '
                 '0.4-mm-Untergrenze. Standard bei0.2:0.12-mm-Schicht, max0.16. '

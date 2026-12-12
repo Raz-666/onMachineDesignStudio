@@ -1,3 +1,12 @@
+## Aktueller Teilschritt .106: Praxis-G-Code implementiert, Produktion aktiv
+
+[Praxisslicer / STL / Minifig / Display](PRACTICAL-PRINTING-26.106.md).
+Gelieferte32607/93061 werden verwendet. Minifig:9 Einzelteile/3 Farbplatten.
+Micro-Orchid6569161-1:39 Teile/15 Positionen/7 Farbplatten erzeugt.
+Keine physische Passungsfreigabe. Weitere Set-Inventare in echter Produktion,
+13 Inventare weiterhin unbekannt. Nicht alle Aufgaben pauschal erledigt.
+Die nachstehenden .105-Zahlen sind historische Stichtage.
+
 ## Aktueller Teilschritt .105: Duesen und Display implementiert
 
 Bricks/Blocks0.2/0.4/0.6-Vertrag, echte LCD-Konfigduese/Feinteileempfehlung,

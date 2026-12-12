@@ -1,0 +1,446 @@
+#!/usr/bin/env python3
+"""Practical source-mesh production, separate from the exact-source planner.
+
+CuraEngine supplies supports/mesh union/thin walls. No scaling, hole filling,
+clutch offsets, printer access or auto-start. Decorations become the requested
+body color. Input geometry is retained; sub-nozzle details may not print.
+"""
+import argparse
+from collections import Counter
+from copy import deepcopy
+import hashlib
+import io
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import tarfile
+import tempfile
+import time
+import urllib.request
+import zipfile
+
+from r2_catalog import CatalogError, atomic, identifier, local_root
+from r2_nozzle import print_profile
+from r2_part_uploads import read_mesh, MAX_BYTES
+from r2_plate_layout import pack_rectangles
+from r2_bricks_orientation import bounds, rotate, ROTATIONS
+
+PACKAGE_SHA='2dfed743cfb809ee5ce35add8898065c469a5f3af0dd8cbacd9600e766b40e12'
+PACKAGE_URL='https://registry.npmjs.org/cura-wasm/-/cura-wasm-1.5.2.tgz'
+ENGINE_FILES=('src/CuraEngine.js','src/definitions/fdmprinter.def.json',
+              'src/definitions/fdmextruder.def.json','LICENSE','README.md')
+MINIFIG=('3626a_fixed.stl','973_fixed.stl','970_fixed.stl','971_lp_fixed.stl',
+         '972_lp_fixed.stl','981_lp_fixed.stl','982_lp_fixed.stl','983_lp_fixed.stl')
+SOURCES={'32607':('32607_fixed.stl','578ded85a15f3794543099ab6e98fa0308d5b7ef283b75fcb4be429581a6b0ef'),
+         '93061':('93061_fixed.stl','b6f409c1d10d6f01a4b5211d567b0dbb1ae3bd8d365a6a5b560b8b20d409abd1')}
+MAX_PLATE_TRIANGLES=180000
+MAX_INSTANCES=100000
+MAX_JOB_BYTES=4*1024**3
+PRODUCER_SHA=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+
+
+def sha(raw):return hashlib.sha256(raw).hexdigest()
+
+
+def engine_root():
+    return Path(os.environ.get('R2_PRACTICAL_HOME',local_root()/'practical'))
+
+
+def install_engine(archive=None):
+    """Explicit setup only. Verify tarball before reading five named members."""
+    if archive is None:
+        with urllib.request.urlopen(PACKAGE_URL,timeout=120) as response:
+            raw=response.read(24*1024**2+1)
+    else:
+        if Path(archive).stat().st_size>24*1024**2:raise CatalogError('Slicer package byte budget')
+        raw=Path(archive).read_bytes()
+    if sha(raw)!=PACKAGE_SHA:raise CatalogError('Slicer package checksum mismatch')
+    root=engine_root();root.mkdir(parents=True,exist_ok=True)
+    with tarfile.open(fileobj=io.BytesIO(raw),mode='r:gz') as archive:
+        files={}
+        for name in ENGINE_FILES:
+            member=archive.getmember('package/'+name)
+            if not member.isfile() or member.size>20*1024**2:raise CatalogError('Invalid engine member')
+            data=archive.extractfile(member).read();files[name]=sha(data)
+            atomic(root/'engine'/name,data)
+    atomic(root/'engine.json',json.dumps(dict(package='cura-wasm@1.5.2',package_sha256=PACKAGE_SHA,
+           url=PACKAGE_URL,files=files,upstream_source='https://github.com/Cloud-CNC/cura-wasm',
+           license='Engine AGPL-3.0-or-later; definitions LGPL-3.0-or-later; wrapper MIT')).encode())
+    return root/'engine'
+
+
+def checked_engine():
+    root=engine_root()
+    try:
+        data=json.loads((root/'engine.json').read_text())
+        if data['package_sha256']!=PACKAGE_SHA or set(data['files'])!=set(ENGINE_FILES):raise ValueError()
+        for name in ENGINE_FILES:
+            if sha((root/'engine'/name).read_bytes())!=data['files'][name]:raise ValueError()
+    except (OSError,ValueError,KeyError,TypeError):
+        raise CatalogError('Praxis-Slicer fehlt: python3 tools/r2_practical.py setup (Node.js erforderlich)') from None
+    if not shutil.which('node'):raise CatalogError('Praxis-Slicer braucht Node.js (node)')
+    return root/'engine/src'
+
+
+def import_minifig(path):
+    """User explicitly imports their own NC-SA archive; no archive extraction."""
+    if Path(path).stat().st_size>MAX_BYTES:raise CatalogError('Minifig ZIP byte budget')
+    with zipfile.ZipFile(path) as archive:
+        infos=archive.infolist()
+        if len(infos)>64 or sum(i.file_size for i in infos)>64*1024**2:raise CatalogError('Minifig ZIP budget')
+        members={}
+        for name in MINIFIG:
+            matches=[i for i in infos if Path(i.filename).name==name]
+            if len(matches)!=1 or matches[0].file_size>MAX_BYTES:raise CatalogError('Minifig variant missing/ambiguous: '+name)
+            raw=archive.read(matches[0]);read_mesh(raw);members[name]=raw
+    root=engine_root()/'minifig';root.mkdir(parents=True,exist_ok=True)
+    manifest=dict(source='thall72, Printables model 457913',license='CC-BY-NC-SA-4.0',
+                  url='https://www.printables.com/model/457913-lego-compatible-classic-minifig-complete',
+                  variant='LP family: 3626a,973,970,971/972/981/982/983_lp; two hands',
+                  assembly_fit_verified=False,files={name:sha(raw) for name,raw in members.items()})
+    for name,raw in members.items():atomic(root/name,raw)
+    atomic(root/'source.json',json.dumps(manifest,indent=2).encode())
+    return root
+
+
+def minifig_rows():
+    return [dict(id=name.removesuffix('_fixed.stl').removesuffix('_lp_fixed.stl'),
+                 color=str(color),quantity=2 if name=='983_lp_fixed.stl' else 1,
+                 data=dict(part_num=name.split('_')[0]),local_minifig=name)
+            for name,color in zip(MINIFIG,(14,4,1,1,1,4,4,14))]
+
+
+def source_mesh(http,row,tick):
+    name=row.get('local_minifig')
+    if name is not None:
+        if name not in MINIFIG:raise CatalogError('Unknown minifig source')
+        root=engine_root()/'minifig'
+        try:
+            manifest=json.loads((root/'source.json').read_text());raw=(root/name).read_bytes()
+            if sha(raw)!=manifest['files'][name]:raise ValueError()
+        except (OSError,ValueError,KeyError):
+            raise CatalogError('Minifig importieren: python3 tools/r2_practical.py import-minifig minifig.zip') from None
+        mesh,_=read_mesh(raw)
+        return mesh,dict(kind='user-upload-minifig',file=name,sha256=sha(raw),license='CC-BY-NC-SA-4.0',
+                         attribution=manifest['source'],url=manifest['url'])
+    ident=identifier(row['id'])
+    if ident in SOURCES:
+        name,digest=SOURCES[ident]
+        raw=(Path(__file__).resolve().parent.parent/'reference-models/thall72'/name).read_bytes()
+        if sha(raw)!=digest:raise CatalogError('Uploaded part checksum mismatch')
+        mesh,_=read_mesh(raw)
+        return mesh,dict(kind='user-upload-variant',file=name,sha256=digest,license='CC0',
+                         attribution='thall72',not_authenticated_ldraw_original=True)
+    from lego_rebrickable_ldraw_catalog import part_mesh
+    try:
+        mesh,provenance=part_mesh(http,row['data'],tick)
+        return mesh,dict(kind='ldraw-source',source=provenance,appearance='body color; decorations omitted')
+    except CatalogError:
+        # Explicit practical alternative: an undecorated base for a printed
+        # part number, not an arbitrary "similar" component or clutch resize.
+        match=re.fullmatch(r'([0-9]+[a-z]?)(?:pr|pat)[0-9]+',ident)
+        if not match:raise
+        base=match[1];mesh,provenance=part_mesh(http,dict(part_num=base),tick)
+        return mesh,dict(kind='practical-undecorated-base',requested_part=ident,base_part=base,
+                         source=provenance,appearance='printed pattern omitted; base geometry only')
+
+
+def orient(mesh,mode):
+    if mode=='AUTO':
+        # Practical heuristic, not an assembly/overhang proof: shortest Z wins.
+        choices=[]
+        for key,matrix in ROTATIONS.items():
+            candidate=rotate(mesh,matrix);lo,hi=bounds(candidate)
+            choices.append((hi[2]-lo[2],key,candidate))
+        _,mode,mesh=min(choices,key=lambda x:(x[0],x[1]))
+    elif mode in ROTATIONS:mesh=rotate(mesh,ROTATIONS[mode])
+    else:raise CatalogError('Unknown practical pose')
+    lo,hi=bounds(mesh)
+    return [[tuple(p[i]-lo[i] for i in range(3)) for p in tri] for tri in mesh], [hi[i]-lo[i] for i in range(3)],mode
+
+
+def write_stl(path,mesh):
+    if not 1<=len(mesh)<=MAX_PLATE_TRIANGLES:raise CatalogError('Praxis: Platten-Dreiecksbudget')
+    with Path(path).open('wb') as out:
+        out.write(b'R2 practical source geometry; mm'.ljust(80,b' '));out.write(struct.pack('<I',len(mesh)))
+        for tri in mesh:
+            a,b,c=tri;u=[b[i]-a[i] for i in range(3)];v=[c[i]-a[i] for i in range(3)]
+            normal=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]
+            length=math.sqrt(sum(x*x for x in normal))
+            normal=[x/length for x in normal] if length else [0,0,0]
+            out.write(struct.pack('<12fH',*normal,*(x for p in tri for x in p),0))
+
+
+def cura_settings(settings):
+    n=settings['nozzle'];h=settings['layer_h'];w=n*1.08
+    x0,y0,x1,y1=settings['bed'];speed=min(35.,settings['max_velocity'])
+    values=dict(machine_width=x1-x0,machine_depth=y1-y0,machine_height=settings['max_z'],
+        machine_center_is_zero=True,machine_extruder_count=1,machine_gcode_flavor='RepRap (Marlin/Sprinter)',
+        machine_start_gcode='G90\nM83',machine_end_gcode='M400',machine_heated_bed=True,
+        machine_nozzle_size=n,material_diameter=1.75,layer_height=h,layer_height_0=h,
+        wall_line_count=3,top_layers=4,bottom_layers=4,infill_sparse_density=20,infill_line_distance=w*5,
+        speed_print=speed,speed_wall=min(20,speed),speed_wall_0=min(15,speed),speed_wall_x=min(20,speed),
+        speed_topbottom=min(20,speed),speed_infill=speed,speed_layer_0=min(12,speed),
+        speed_print_layer_0=min(12,speed),speed_travel=min(100,settings['max_velocity']),
+        speed_support=min(25,speed),speed_support_infill=min(25,speed),speed_support_interface=min(20,speed),
+        material_print_temperature=205,material_print_temperature_layer_0=205,
+        material_bed_temperature=60,material_bed_temperature_layer_0=60,
+        retraction_enable=False,relative_extrusion=True,support_enable=True,support_type='everywhere',
+        support_structure='normal',support_angle=50,support_pattern='zigzag',support_z_distance=h,
+        support_top_distance=h,support_bottom_distance=h,support_xy_distance=n,support_line_distance=w*4,
+        support_initial_layer_line_distance=w*4,support_interface_enable=True,support_roof_enable=True,
+        support_bottom_enable=True,support_roof_height=h*2,support_bottom_height=h*2,
+        support_roof_line_distance=w,support_bottom_line_distance=w,support_join_distance=n,
+        support_bottom_stair_step_height=h,support_bottom_stair_step_width=n,
+        support_offset=0,adhesion_type='brim',brim_line_count=5,brim_width=w*5,
+        skirt_brim_minimal_length=0,brim_outside_only=True,mesh_position_x=0,mesh_position_y=0,
+        mesh_position_z=0,center_object=False,meshfix_union_all=True,meshfix_union_all_remove_holes=False,
+        meshfix_maximum_resolution=.02,meshfix_maximum_deviation=.02,meshfix_maximum_travel_resolution=.1,
+        filter_out_tiny_gaps=False,fill_outline_gaps=True,print_thin_walls=True,
+        minimum_polygon_circumference=.01,xy_offset=0,xy_offset_layer_0=0,hole_xy_offset=0,
+        magic_mesh_surface_mode='normal',acceleration_enabled=False,jerk_enabled=False)
+    for key in ('line_width','wall_line_width','wall_line_width_0','wall_line_width_x','skin_line_width',
+                'infill_line_width','support_line_width','support_interface_line_width','skirt_brim_line_width'):
+        values[key]=w
+    return values
+
+
+def run_slicer(engine,stl,raw,settings,tick):
+    request=raw.with_suffix('.request.json');log=raw.with_suffix('.slicer.txt')
+    atomic(request,json.dumps(dict(engine_dir=str(engine.resolve()),input=str(stl.resolve()),
+           output=str(raw.resolve()),settings=cura_settings(settings),package_sha256=PACKAGE_SHA),allow_nan=False).encode())
+    command=['node','--max-old-space-size=512',str(Path(__file__).with_name('r2_cura_engine.cjs')),str(request)]
+    with log.open('wb') as stream:
+        process=subprocess.Popen(command,stdout=stream,stderr=stream)
+        started=time.monotonic()
+        try:
+            while process.poll() is None:
+                tick()
+                if time.monotonic()-started>600:raise CatalogError('Praxis-Slicer Zeitlimit')
+                time.sleep(.1)
+            if process.returncode or not raw.is_file():raise CatalogError('Praxis-Slicer fehlgeschlagen; slicer.txt lesen')
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:process.wait(timeout=3)
+                except subprocess.TimeoutExpired:process.kill();process.wait()
+    if raw.stat().st_size>128*1024**2:raise CatalogError('Praxis-G-Code Dateibudget')
+
+
+def wrap_gcode(raw,path,settings,instances):
+    """Independently scan real moves; discard slicer heater/home/end commands."""
+    source=raw.read_text();match=re.search(r'^;LAYER_COUNT:(\d+)$',source,re.M)
+    if not match or not 1<=int(match[1])<=4000:raise CatalogError('Praxis: leere Schichten')
+    layers=int(match[1]);n=settings['nozzle'];h=settings['layer_h'];bed=settings['bed']
+    commands=['; R2 practical CuraEngine: source scale, supports, body color only',
+              '; Sub-nozzle details may be omitted; detach brim/supports; fit not physically verified',
+              '; R2-POSTPROC v5',
+              '_FILE_INFO MATERIAL=PLA LAYER_HEIGHT=%g TOTAL_LAYERS=%d LINE_WIDTH=%g NOZZLE=%g SPEED_FIRST=12 TYPES=BRIM,WALL-OUTER,WALL-INNER,INFILL-SPARSE,INFILL-SOLID,SUPPORT BY_OBJECT=0'%(h,layers,n*1.08,n),
+              'PRINT_START MATERIAL=PLA LAYER_HEIGHT=%g TOTAL_LAYERS=%d'%(h,layers),
+              'G90','M83','G92 E0','M204 S%g'%settings['max_accel'],'APPLY_TYPE TYPE=WALL-OUTER']
+    xyz=[None,None,None];extrusions=0;coverage=Counter();observed_lo=[math.inf]*3;observed_hi=[-math.inf]*3
+    active=False;last_layer=-1
+    for line in source.splitlines():
+        if line.startswith(';LAYER:'):
+            layer=int(line.split(':')[1])
+            if layer<0:raise CatalogError('Praxis: unerwartetes Raft')
+            active=True;last_layer=layer
+            commands+=[';LAYER_CHANGE','LAYER_MARK N=%d'%(layer+1)]
+        if not active:continue
+        if line.startswith(';TYPE:'):
+            kind=line.split(':',1)[1]
+            mapping={'SKIRT':'BRIM','WALL-OUTER':'WALL-OUTER','WALL-INNER':'WALL-INNER',
+                     'SKIN':'INFILL-SOLID','FILL':'INFILL-SPARSE','SUPPORT':'SUPPORT','SUPPORT-INTERFACE':'SUPPORT'}
+            if kind not in mapping:raise CatalogError('Praxis: unerwarteter Bahntyp')
+            commands.extend([line,'APPLY_TYPE TYPE='+mapping[kind]])
+            continue
+        code=line.split(';',1)[0].strip();cmd=code.split(' ',1)[0]
+        if not code:
+            if line.startswith((';TYPE:',';LAYER:',';TIME_ELAPSED:')):commands.append(line)
+            continue
+        if cmd in ('M82','M104','M109','M140','M190','M105','M400'):continue
+        if cmd not in ('G0','G1','M106','M107','M83','G92'):
+            raise CatalogError('Praxis: unerwarteter Slicer-Befehl '+cmd)
+        if cmd in ('G0','G1'):
+            if not re.fullmatch(r'G[01](?:\s+[XYZEF][-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?)+',code):
+                raise CatalogError('Praxis: ungueltige Bewegungsfelder')
+            fields={k:float(v) for k,v in re.findall(r'([XYZEF])([-+0-9.eE]+)',code)}
+            if any(not math.isfinite(v) for v in fields.values()):raise CatalogError('Praxis: nichtendlicher G-Code')
+            for i,key in enumerate('XYZ'):
+                if key in fields:xyz[i]=fields[key]
+            x,y,z=xyz
+            if (x is not None and not bed[0]-.001<=x<=bed[2]+.001 or
+                y is not None and not bed[1]-.001<=y<=bed[3]+.001 or
+                z is not None and not 0<=z<=settings['max_z']):raise CatalogError('Praxis: echte G-Code-Bahn ausserhalb Druckraum')
+            if fields.get('F',0)>settings['max_velocity']*60+.01:raise CatalogError('Praxis: echte Geschwindigkeit ueber Maschinenlimit')
+            if fields.get('E',0)>0:
+                if any(v is None for v in xyz) or fields['E']>20:raise CatalogError('Praxis: ungueltige Extrusion')
+                extrusions+=1
+                for i,value in enumerate(xyz):
+                    observed_lo[i]=min(observed_lo[i],value);observed_hi[i]=max(observed_hi[i],value)
+                for i,item in enumerate(instances):
+                    p=item['placement'];margin=item['reservation_mm']
+                    if p['x']+margin-.1<=x<=p['x']+p['width']-margin+.1 and p['y']+margin-.1<=y<=p['y']+p['height']-margin+.1:
+                        coverage[i]+=1
+        commands.append(code)
+    if not extrusions or len(coverage)!=len(instances) or last_layer+1!=layers:
+        raise CatalogError('Praxis: keine reale Extrusion fuer jede platzierte Instanz/Schicht')
+    commands+=['M83','PRINT_END']
+    atomic(path,('\n'.join(commands)+'\n').encode())
+    return dict(layers=layers,extrusion_moves=extrusions,instances_with_extrusion=len(coverage),
+                actual_move_bounds=[observed_lo,observed_hi],
+                sha256=sha(path.read_bytes()),bytes=path.stat().st_size)
+
+
+def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None,
+          max_velocity=120.,max_accel=1500.,filament=1.75,tick=lambda:None,
+          orientation='ORIGINAL',support_mode='MODEL',color_mode='OFF'):
+    from r2_bricks_gcode import validate_settings
+    settings=dict(bed=bed,nozzle=nozzle,layer_h=layer_h,material=material,max_z=max_z,
+                  max_velocity=max_velocity,max_accel=max_accel,filament=filament,
+                  orientation=orientation,support_mode='MODEL',color_mode='OFF')
+    validate_settings(**settings)
+    if material!='PLA':raise CatalogError('Praxis: derzeit PLA; strenger Pfad bietet weitere Materialien')
+    engine=checked_engine();rows=deepcopy(basket)
+    if not rows or len(rows)>4096:raise CatalogError('Praxis: leere/grosse Teileliste')
+    for row in rows:
+        identifier(row['id'])
+        if type(row.get('quantity')) is not int or not 1<=row['quantity']<=MAX_INSTANCES:raise CatalogError('Praxis: ungueltige Menge')
+        color=str(row.get('color',''))
+        if not re.fullmatch(r'[0-9]{1,6}',color):raise CatalogError('Praxis: ungueltige Farbe')
+    total=sum(r['quantity'] for r in rows)
+    if total>MAX_INSTANCES:raise CatalogError('Praxis: Mengenbudget')
+    parent=Path(output)/'BricksPractical';parent.mkdir(parents=True,exist_ok=True)
+    target=Path(tempfile.mkdtemp(prefix='.praxis-',dir=parent));files=[];plates=[];meshes=[];groups=[]
+    try:
+        source_triangles=0
+        for index,row in enumerate(rows):
+            tick();mesh,provenance=source_mesh(http,row,tick)
+            source_triangles+=len(mesh)
+            if source_triangles>600000:raise CatalogError('Praxis: Quellbudget, Liste in kleinere Auftraege teilen')
+            mesh,size,pose=orient(mesh,orientation)
+            if len(mesh)>MAX_PLATE_TRIANGLES or size[2]>max_z:raise CatalogError('Praxis: Teil zu gross')
+            row.update(geometry=provenance,pose=pose,size_mm=size);meshes.append(mesh)
+            # Six mm reserve includes up to 3.24mm brim + support clearance.
+            reserve=max(4.,5*nozzle*1.08+2*nozzle)
+            for copy in range(1,row['quantity']+1):
+                item=dict(row=index,part=row['id'],color=str(row['color']),row_copy=copy,
+                          reservation_mm=reserve,width=size[0]+2*reserve,height=size[1]+2*reserve)
+                for group in groups:
+                    if group[0]['color']!=item['color'] or len(group)>=32:continue
+                    if sum(len(meshes[e['row']]) for e in group)+len(mesh)>MAX_PLATE_TRIANGLES:continue
+                    try:pack_rectangles([(e['width'],e['height']) for e in group+[item]],bed)
+                    except ValueError:continue
+                    group.append(item);break
+                else:
+                    pack_rectangles([(item['width'],item['height'])],bed);groups.append([item])
+        if len(groups)>4096:raise CatalogError('Praxis: Plattenbudget')
+        for number,group in enumerate(groups,1):
+            if shutil.disk_usage(parent).free<256*1024**2:raise CatalogError('Praxis: weniger als 256MiB freier Platz')
+            tick();positions=pack_rectangles([(e['width'],e['height']) for e in group],bed);combined=[]
+            for item,pos in zip(group,positions):
+                item['placement']=pos;mesh=meshes[item['row']];sx,sy,_=rows[item['row']]['size_mm'];margin=item['reservation_mm']
+                for tri in mesh:
+                    transformed=[]
+                    for x,y,z in tri:
+                        if pos['rotated']:x,y=sy-y,x
+                        transformed.append((x+pos['x']+margin,y+pos['y']+margin,z))
+                    combined.append(transformed)
+            stem='Plate-%03d-Color-%s'%(number,group[0]['color'])
+            stl=target/(stem+'.stl');raw=target/(stem+'.raw');gcode=target/(stem+'.gcode')
+            write_stl(stl,combined);run_slicer(engine,stl,raw,settings,tick)
+            proof=wrap_gcode(raw,gcode,settings,group);raw.unlink()
+            files.append(gcode.name);plates.append(dict(file=gcode.name,requested_color=group[0]['color'],instances=group,actual_gcode=proof))
+            if sum(p.stat().st_size for p in target.iterdir())>MAX_JOB_BYTES:raise CatalogError('Praxis: Ausgabebudget')
+            tick()
+        expected=Counter((i,r['id'],str(r['color'])) for i,r in enumerate(rows) for _ in range(r['quantity']))
+        actual=Counter((e['row'],e['part'],e['color']) for p in plates for e in p['instances'])
+        if expected!=actual:raise CatalogError('Praxis: Mengenabgleich')
+        manifest=dict(schema='r2-practical-production/1',status='GENERATED',producer_sha256=PRODUCER_SHA,complete_requested_bom=True,
+            rows=rows,settings=settings,plates=plates,requested_instances=total,generated_instances=sum(actual.values()),
+            slicer=dict(package='cura-wasm@1.5.2',package_sha256=PACKAGE_SHA),
+            source_scale_unchanged=True,rigid_orientation_only=True,hole_offsets_mm=0,
+            intentional_hole_filling=False,sub_nozzle_detail_may_be_omitted=True,
+            supports='everywhere, detachable PLA; remove from holes and joints',appearance='requested body color per plate; decorations omitted',
+            original_geometry_certified=False,physical_fit_verified=False,assembly_verified=False,autostart=False)
+        atomic(target/'manifest.json',(json.dumps(manifest,indent=2)+'\n').encode())
+        text=['# Praxis-Druckauftrag','', '%d Teile / %d Farbplatten. Alle Mengen enthalten.'%(total,len(plates)),
+              'Jede Datei genau einmal drucken; vorher die angegebene Rebrickable-Farbe laden.',
+              'Kein automatischer Start. PLA; physische Duese und Druckraum muessen zur Anforderung passen.',
+              'Bett/Modellstuetzen und Brim entfernen, insbesondere in Bohrungen und Gelenken.',
+              'Quellmassstab erhalten, keine absichtliche Bohrungsfuellung oder Passungsverschiebung.',
+              'Sehr kleine Details koennen entfallen. Dekor wird einfarbig. Keine Passungs-/Montagefreigabe.',
+              '0.2mm fuer kleine Anschluesse empfohlen; 0.4/0.6 verlieren mehr Details.',
+              'STL und Slicer-Anforderung bleiben fuer Nacharbeit enthalten; manifest.json enthaelt Quellhashes.','']
+        for p in plates:text.append('- %s: Farbe %s, %d Teile'%(p['file'],p['requested_color'],len(p['instances'])))
+        if any(r.get('local_minifig') for r in rows):
+            text+=['','Minifig: thall72, Printables 457913, CC-BY-NC-SA-4.0. Nichtkommerziell; abgeleitete Modelle gleich lizenzieren.',
+                   'https://www.printables.com/model/457913-lego-compatible-classic-minifig-complete',
+                   'LP-Variantenfamilie, 9 Einzelteile (2 Haende), keine Mischung mit HP/v2.']
+        atomic(target/'README.md',('\n'.join(text)+'\n').encode())
+        notices=['# Model attribution (not the software GPL license)','',
+                 'Meshes retain their original licenses. Rigid placement, body-color rendering,',
+                 'support generation and slicing are modifications. No endorsement implied.',
+                 'CC BY 4.0: https://creativecommons.org/licenses/by/4.0/',
+                 'CC BY 2.0: https://creativecommons.org/licenses/by/2.0/',
+                 'CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/',
+                 'CC0: https://creativecommons.org/publicdomain/zero/1.0/','']
+        seen=set()
+        for row in rows:
+            g=row['geometry']
+            if 'source' in g:
+                for dep,info in g['source']['dependencies'].items():
+                    if info['url'] in seen:continue
+                    seen.add(info['url']);notices+=['## '+dep,info['url']]+info.get('notices',[])+['']
+            else:
+                notices+=['## '+row['id'],str(g.get('attribution','thall72')),str(g.get('license','')),
+                          str(g.get('url','See reference-models/thall72/README.md')),str(g.get('sha256','')),'']
+        atomic(target/'ATTRIBUTION.md',('\n'.join(notices)+'\n').encode())
+        tick()
+        # Claim a unique destination atomically; never replace an earlier job.
+        import fcntl
+        with (parent/'.publish.lock').open('a') as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            for number in range(1,1000000):
+                dest=parent/('Praxis-V%04d'%number)
+                if not dest.exists():break
+            else:raise CatalogError('Praxis: Versionslimit')
+            target.rename(dest)
+        return [str(dest/f) for f in files]+[str(dest/'manifest.json')]
+    except Exception as exc:
+        if target.exists():
+            for p in target.glob('*.gcode'):p.unlink()
+            for p in target.glob('*.raw'):p.unlink()
+            atomic(target/'failure.json',json.dumps(dict(status='INCOMPLETE',complete_requested_bom=False,
+                   actual_gcode_published=False,error=str(exc)[:2000],requested_parts=rows),indent=2).encode())
+            diagnostics=parent/'Diagnostics';diagnostics.mkdir(exist_ok=True)
+            target.rename(diagnostics/target.name.removeprefix('.'))
+        raise
+    finally:
+        if target.exists():shutil.rmtree(target)
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__);sub=parser.add_subparsers(dest='action',required=True)
+    setup=sub.add_parser('setup');setup.add_argument('--archive',type=Path)
+    imp=sub.add_parser('import-minifig');imp.add_argument('zip',type=Path)
+    run=sub.add_parser('build');run.add_argument('--minifig',action='store_true')
+    run.add_argument('--output',type=Path,required=True);run.add_argument('--nozzle',type=float,required=True)
+    run.add_argument('--layer',type=float);run.add_argument('--bed',type=float,nargs=4,required=True)
+    run.add_argument('--max-z',type=float,required=True)
+    args=parser.parse_args()
+    if args.action=='setup':print(install_engine(args.archive));return
+    if args.action=='import-minifig':print(import_minifig(args.zip));return
+    profile=print_profile(args.nozzle,args.layer)
+    rows=minifig_rows() if args.minifig else None
+    if rows is None:rows=[dict(id=k,color='2',quantity=1,data=dict(part_num=k)) for k in SOURCES]
+    result=build(None,rows,args.output,bed=args.bed,nozzle=args.nozzle,layer_h=profile['layer_h'],max_z=args.max_z)
+    print(result[-1])
+
+
+if __name__=='__main__':main()
