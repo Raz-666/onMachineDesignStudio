@@ -219,6 +219,14 @@ def main(toc_seiten=None):
                   'geloescht: fuer spaetere Normaldrucke bei Bedarf Stop tower waehlen. '
                   'Kein Schutz gegen absichtliche rohe Heizbefehle, keine Hardwarefreigabe.')
 
+    kb.story += H1('26.104: Profil-Writer waehrend SD gesperrt')
+    kb.story += P('15 weitere Save/Delete/Restore-/Arm-/Queue-Einstiege duerfen active/abort/cleanup '
+                  'und native Kalibrierdateien vor BEGIN nicht veraendern. Keine Speichertransaktion '
+                  'oder globale Profilvalidierung. Fuer feine Teile ist eine physische 0.2-mm-Duese '
+                  'als neu zu kalibrierende Option empfohlen, keine Druck-/Passungsgarantie. '
+                  'Historische 0.3-mm-Dateien unveraendert; Blocks-Direktdruck noch nicht fuer '
+                  '0.2 mm qualifiziert. docs-notes/PROFILE-WRITERS-26.104.md.')
+
     kb.story += H1('26.103: Profil-Ladewege waehrend SD eingefroren')
     kb.story += P('Sieben Depot-/Datei-/Default-/Optimierungs-Ladeeinstiege inklusive _PROFILE_APPLY '
                   'sperren active/abort/cleanup und native printing/paused-Kalibrierprefixe vor BEGIN. '

@@ -1,6 +1,6 @@
-# Aktuelle Aufgaben – konsolidierte Sicht mit .103-Teilabschluss
+# Aktuelle Aufgaben – konsolidierte Sicht mit .104-Teilabschluss
 
-Basis: .102-Liefercommit `99d11f1`, Produktquelle `4e966b2`. Diese Sicht ordnet
+Basis: .103-Liefercommit `a09aecd`, Produktquelle `1b68d94`. Diese Sicht ordnet
 bestehende Auftraege ein, ersetzt/loescht keine Originalforderung. Historische
 Berichte/Checkboxen gelten fuer ihren damaligen Stand, nicht als heutige
 Vollabnahme. Keine neue Maschinen-/Config-/Klangfreigabe.
@@ -28,6 +28,7 @@ Nicht einzeln neu belegte Anforderungen bleiben offen.
 | .93 | Retract-Schalter: SD-/Fehler-/pre-BEGIN-Sperren, reine Praeferenz; RETRACT-TOGGLE-26.93.md. |
 | .94 | CLEAR_OVERRIDES: SD-/Fehlersperren, kein nativer Reset; CLEAR-OVERRIDES-26.94.md. |
 | .95 | Materialauswahl/-Save: SD-/Fehlersperren, NICHT globale Profilvalidierung; MATERIAL-PROFILES-26.95.md. |
+| .104 | 15 weitere Profil-Save/Delete/Restore-/Arm-/Queue-Einstiege SD-gesperrt; 0.2-mm-Teiledruckempfehlung/Blocks-Status und Sculta-Recherche dokumentiert. PROFILE-WRITERS-26.104.md; PARTS-NOZZLE-BLOCKS-26.104.md. |
 | .103 | Sieben Profil-Ladeeinstiege waehrend SD/Fehlersperre/pre-BEGIN schreibfrei; keine globale Profilvalidierung. PROFILE-LOAD-26.103.md. |
 | .102 | Iron-SD-Kontext/RAM-Zeuge; nur absolute Werte berichten, keine Feature-Umrechnung/Writes. IRON-CONTEXT-26.102.md. |
 | .101 | Temp-SD-Kontext/RAM-Abschlusszeuge inkl. Thermalgrenzen; nur zwei gespeicherte Hotend-Wuensche. TEMP-CONTEXT-26.101.md. |
@@ -126,3 +127,12 @@ rekonstruiert Original-XZ/Original-SHA. Alte Ledger/ZIPs und 128-MiB-Limit
 unveraendert. Wiederaufgetauchten lokalen .30-Stand vor Fast-forward auf .96
 vollstaendig gestasht. Aufgaben-/Entwicklerwerkzeug-Schritt, keine neue
 Firmwarefreigabe; vollstaendiges .96-Softwarepaket nicht ersetzt.
+
+## Neuer expliziter Auftrag ab .104
+
+0,2-mm-Duese fuer feine Bricks/Botanicals/Klemmbauteile erlaubt und empfohlen,
+kein automatischer Druck-/Passungsnachweis. Blocks weiter bearbeiten: begrenzte
+Occupancy-/Saeulenwege vorhanden, Nozzle-/Linien-/Z-/Supportvertrag weiter O.
+32607/93061 anhand Originalquelle weiter, kein Teilsatz. Forma/Sculta recherchiert,
+isolierte Evaluierung vor Produktionsintegration. Profilvalidierung/numerische
+Grenzen bleiben nach den Writer-Sperren naechster M01-Schritt.

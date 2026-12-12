@@ -502,6 +502,16 @@ def build_pdf(out_pdf):
             titel='Bricks-Quellkatalog, RC und historische native Generatoren',
         )
         st = doc.story
+        st += H1('26.104: 0.2-mm-Duese fuer feine Teile empfohlen')
+        st += P('Fuer feine Bricks-/Botanicals-/Klemmbauteil-Details wird eine physische '
+                '0.2-mm-Duese als zu kalibrierende Option empfohlen. Das ist keine Druck-/Passungs-'
+                'oder Montageabnahme. Fit-Rechner: Schicht 0.08 bis 0.16 mm, z.B. 0.12 als '
+                'Pruefwunsch. Historische 0.3-mm-Lily-Dateien NICHT umetikettieren: vollstaendig '
+                'neu erzeugen und unabhaengig pruefen. Orchid32607/93061 weiterhin gesperrt, '
+                'keine Geometrie/Toleranz ersetzt. Blocks-Direktdruck noch nicht fuer 0.2 mm '
+                'qualifiziert; begrenztes Occupancy-STL und Saeulendruck sind kein Vollabschluss. '
+                'Forma/Sculta nur recherchiert, nicht als Produktionsbackend integriert. '
+                'Details: docs-notes/PARTS-NOZZLE-BLOCKS-26.104.md.')
         st += H1('26.65: Exakte Schnitte disjunkter Maskenkomponenten')
         st += P('Vorhandene disjunkte Polygonkomponenten werden konservativ raeumlich abgefragt und exakt '
                 'paarweise geschnitten. Unveraenderte native Paar- und Gesamtbudgets, begrenzte exakte '

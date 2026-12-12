@@ -1,5 +1,12 @@
 ## 26.76: Temperatur-Tower als echter SD-Druck
 
+> Feine LEGO-/Klemmbauteile (Bricks/Botanicals): **0.2-mm-Duese empfohlen**
+> als zu kalibrierende Option, keine Passungs-/Druckgarantie. Physische Duese
+> und neue G-Code-Erzeugung erforderlich; alte 0.3-mm-Lily-Pakete bleiben so.
+> Blocks ist begrenzt, nicht universell fertig. Stand/Restarbeiten/Sculta:
+> [Teiledruck und Blocks](docs-notes/PARTS-NOZZLE-BLOCKS-26.104.md).
+
+
 Der eigenstaendige Temp-Tower nutzt jetzt die gemeinsame globale FIFO und
 getrennte Doppelklicks fuer SD-Erstellung und Druckstart. Eingefrorene
 Temperaturstufen, abbrechbare Heiz- UND Kuehlgates, 2mm Kontaktbrim, langsame

@@ -2167,6 +2167,14 @@ chapter('10','Calibration — the ladder to good prints',
     'Use Kalib SD +/-0.025mm for finer control. No legacy Z bypass during initial heat, homing, mesh or failed '
     'cancel/restore. Existing Temp inter-block heat/cool pause exception stays. NaN/Inf invalid, feedback on '
     'rejection. Normal Z keys/fan unchanged. docs-notes/CALIBRATION-Z-26.82.md. No physical acceptance.'),
+  H2('26.104: Profile Save/Delete/Restore guard and fine-part nozzle guidance'),
+  P('15 further profile writer/arm/queue entries reject active SD, abort/cleanup and native '
+    'calibration prefixes before BEGIN. No state/write/success after refusal; old unlocked bodies '
+    'unchanged. Numeric profile validation/global M01 remain open. For fine Bricks/Botanicals '
+    'details a physical 0.2 mm nozzle is recommended as a calibrated option, not fit acceptance. '
+    'Use newly generated files: never relabel historical 0.3 mm Lily archives. Blocks direct '
+    'print is not yet qualified for 0.2 mm. Forma/Sculta researched, not integrated. '
+    'docs-notes/PROFILE-WRITERS-26.104.md and PARTS-NOZZLE-BLOCKS-26.104.md.'),
   H2('26.103: Profile loads cannot overwrite frozen SD calibration preferences'),
   P('Default, Depot, file, auto-load and optimized profile entries plus shared _PROFILE_APPLY '
     'reject active/abort/cleanup and native printing/paused calibration prefixes before BEGIN. '
