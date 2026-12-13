@@ -13,6 +13,7 @@ from test_release82_calibration_cleanup import break_restore
 from test_calibration_and_pause_guards import render_gcode
 ROOT=Path(__file__).resolve().parents[1]
 MESSAGE='Kalib SD: Retract eingefroren - keine Live-Aenderung'
+PERSIST_MESSAGE='Kalib SD: Einstellungen eingefroren - keine Aenderung gespeichert'
 FIELDS=(('retract_len','RETRACT_LENGTH',1.2),('retract_speed','RETRACT_SPEED',25.),('unretract_speed','UNRETRACT_SPEED',28.))
 
 
@@ -26,7 +27,7 @@ class PersistRetraction(unittest.TestCase):
     def blocked(self,r,fr):
         before=status(r,fr);start=len(r.events)
         for name,key,value in FIELDS:r.cmd('SET_OVERRIDE_VALUE NAME='+name+' VALUE='+str(value))
-        self.assertEqual(before,status(r,fr));self.assertEqual([('RESPOND',{'MSG':MESSAGE})]*3,r.events[start:])
+        self.assertEqual(before,status(r,fr));self.assertEqual([('RESPOND',{'MSG':PERSIST_MESSAGE})]*3,r.events[start:])
 
     def test_each_key_masks_modes_and_ignore_states_native_before_ram_and_two_saves(self):
         for mode in ('idle','printing','paused'):
@@ -169,7 +170,7 @@ class PersistRetraction(unittest.TestCase):
             with tempfile.TemporaryDirectory()as d:
                 r=Rig(d);fr=install(r);r.f[flag]=True;r.p.pop('gcode_macro _STATE');r.p.pop('save_variables')
                 r.cmd('SET_OVERRIDE_VALUE NAME=retract_len VALUE=bad TYPO=bad');self.assertEqual(.75,fr.retract_length)
-                self.assertEqual([('RESPOND',{'MSG':MESSAGE})],r.events)
+                self.assertEqual([('RESPOND',{'MSG':PERSIST_MESSAGE})],r.events)
                 self.assertEqual(['RESPOND MSG="'+MESSAGE+'"','M117 SD: Retract fest'],render_gcode(r.cfg.get('gcode_macro _SET_OV_RETRACT','gcode'),r.p))
 
 if __name__=='__main__':unittest.main(verbosity=2)
