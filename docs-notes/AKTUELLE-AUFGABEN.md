@@ -23,7 +23,7 @@ OR-Schutzbedingung erfasste die Gegenmutation nur noch einen Teil der Guard.
 Der Test mutiert nun die gesamte Bedingung und sein Einzeltest besteht. Das
 beweist noch nicht, dass dies die Ursache des GitHub-Lauffehlers war (Logs
 waren nicht abrufbar). Der breite Makrorenderer zeigte 16 ueberholte Fixture-/
-Meldungserwartungen nach Bild- und Queueaenderungen; Korrekturlauf ausstehend.
+Meldungserwartungen nach Bild- und Queueaenderungen; Korrekturlauf 2084/2085, die verbleibende Standby-Fixture wurde angepasst und muss erneut laufen. Release 85 zeigte spaeter einen Vergleich vor initialem Sync des Pause-Spiegels; die Fixture wird vor dem unveraenderten Zustandsvergleich initialisiert, Einzeltest besteht.
 
 
 - Die fehlgeschlagene Host-CI wurde lokal bis zum ersten Fehler reproduziert:

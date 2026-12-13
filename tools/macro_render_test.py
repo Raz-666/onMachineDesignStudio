@@ -19436,7 +19436,7 @@ save_vars.update({'stringart_pattern': 0, 'stringart_src': '',
                   'stringart_h': 152, 'stringart_ringh': 2.4,
                   'stringart_arc': 2.0})
 _out216sa = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'),
-                  {})
+                  {}, ps_state='standby')
 tests.append(('R216 STRINGART_APPLY: RECT frame queued with shape/size/'
     'ring/bow values',
     'VARIABLE=stringart_shape VALUE=1' in _out216sa

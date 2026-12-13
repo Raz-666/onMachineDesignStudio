@@ -113,6 +113,9 @@ class BeltCalculator(unittest.TestCase):
     def test_all_commands_are_ram_only_and_have_no_machine_or_preference_side_effects(self):
         for state in ('standby','printing','paused'):
             r=self.new();r.stats.state=state
+            # Rendering refreshes virtual-SD and pause-resume mirrors. Populate
+            # them before the baseline so fixture bookkeeping is not a device effect.
+            r.sync()
             before=deepcopy(r.p);before.pop('gcode_macro _BELT_TENSION_UI');before.pop('virtual_sdcard');before.pop('print_stats')
             start=len(r.events);setup(r);calc(r);r.cmd('BELT_TENSION_NEW\nBELT_TENSION_RESET')
             after=deepcopy(r.p);after.pop('gcode_macro _BELT_TENSION_UI');after.pop('virtual_sdcard');after.pop('print_stats')
