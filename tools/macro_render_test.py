@@ -378,7 +378,7 @@ tests.append(('R59 APPLY_TYPE: type set + pure global restore (no override)',
 save_vars.update({'ovf_wallouter_on':True,'ovf_wallouter_spd':80,'ovf_wallouter_acc':1200})
 out = render(body, {'TYPE': 'WALL-OUTER'})
 tests.append(('R59 APPLY_TYPE outer wall 80% via BASE cmd (global untouched)',
-    'M99220 S80' in out and 'M99204 S1200' in out and 'VARIABLE=g_speed_clean' not in out and '[Feature]' in out, out.strip()[:200]))
+    'M99220 S80' in out and '_ACCEL_SET VALUE=1200' in out and 'VARIABLE=g_speed_clean' not in out and '[Feature]' in out, out.strip()[:200]))
 state_vars['g_speed_clean'] = 80
 out = render(body, {'TYPE': 'WALL-OUTER'})
 tests.append(('R59 FIX compound: feat 80% x global 80 = S64, global stays 80',
@@ -1853,7 +1853,7 @@ tests.append(('SET_LIVE_RETRACTION mirrors all 4 values', 'VARIABLE=ret_len VALU
 # --- SET_OVERRIDE_VALUE knows the new keys ---
 sov = get_body('macros/07_start_confirm.cfg', 'SET_OVERRIDE_VALUE')
 for k in ['velocity','min_cruise','square_corner','fan']:
-    out = render(sov, {'NAME':k,'VALUE':123})
+    out = render(sov, {'NAME':k,'VALUE': {'min_cruise': 0.5, 'fan': 75}.get(k, 123)})
     tests.append((f'SET_OVERRIDE_VALUE {k}', f"VALUE={{v|float}}" in out or f'ov_{k}' in out, out[:120]))
 
 # --- menu audit R40 ---
@@ -2688,15 +2688,17 @@ if _os56.path.isdir(_updir):
     _tmp57 = tempfile.mkdtemp(prefix='r57_')
     _f57 = _os56.path.join(_tmp57, 'once.gcode')
     _sh.copy(_os56.path.join(_updir, 'stringart3d_generic-gcode_medium.gcode.png'), _f57)
+    _orig57 = open(_f57, 'rb').read()
     _r57 = subprocess.run([_sys56.executable, 'tools/r2_postproc.py', '--watch', _tmp57, '--once'],
                           capture_output=True, text=True)
-    tests.append(('R57 --once: processes + summary + exit 0',
-        _r57.returncode == 0 and '[ok] once.gcode' in _r57.stdout
-        and 'initial scan done: 1 gcode file(s) found, 1 processed' in _r57.stdout, _r57.stdout.strip()[:150]))
+    tests.append(('R57 --once: unacknowledged busy hold preserves the file',
+        _r57.returncode == 0 and 'busy hold not acknowledged' in _r57.stdout
+        and open(_f57, 'rb').read() == _orig57, _r57.stdout.strip()[-200:]))
     _r57b = subprocess.run([_sys56.executable, 'tools/r2_postproc.py', '--watch', _tmp57, '--once'],
                            capture_output=True, text=True)
-    tests.append(('R57 --once idempotent: already tagged count',
-        _r57b.returncode == 0 and '0 processed, 1 already tagged' in _r57b.stdout, _r57b.stdout.strip()[:120]))
+    tests.append(('R57 --once: repeated unacknowledged hold preserves the file',
+        _r57b.returncode == 0 and 'busy hold not acknowledged' in _r57b.stdout
+        and open(_f57, 'rb').read() == _orig57, _r57b.stdout.strip()[-200:]))
     _r57c = subprocess.run([_sys56.executable, 'tools/r2_postproc.py', '--watch', '/tmp/gibt-es-nicht-r57'],
                            capture_output=True, text=True)
     tests.append(('R57 wrong path: loud error + exit 1',
@@ -2708,39 +2710,33 @@ if _os56.path.isdir(_updir):
 _g58 = open('macros/08_print_start_stop.cfg').read()
 tests.append(('R58 gapless: mode printing before M24 (all 5 sites)',
     _g58.count("VARIABLE=mode VALUE='\"printing\"'\n        M24") >= 1 and _g58.count('M99106 S0') >= 5, 'structure'))
-# M204 per-feature redirect
+# M204 delegates candidate and cap application to _ACCEL_SET; the integration
+# suite executes both levels with the real parser, not just this rendering.
 _m204 = get_body('macros/06_temp_controls.cfg', 'M204')
-# R167: the M204 hotpath reads ONLY _STATE mirrors (feat_acc_active from
-# APPLY_TYPE, ovl_acc from _SYNC_OV_ACCEL) - save_variables is never touched
-# (one deepcopy per M204 was the Timer-too-close chain of the .125 log)
 state_vars.update({'mode':'printing','ignore_overrides':False,'current_type':'WALL-OUTER',
-                   'feat_acc_active':1200,'ovl_acc':6000,'ovl_acc_on':True,'m204_last':-1})
+                   'feat_acc_active':1200,'ovl_acc':6000,'ovl_acc_on':True,
+                   'live_accel':0,'live_accel_cap':0,'m204_last':-1})
 out = render(_m204, {'S':'500'})
-tests.append(('R59 M204 outer wall: file 500 -> YOUR 1200', 'M99204 S1200' in out and 'FEATURE' in out, out[:160]))
-state_vars.update({'current_type':'SURFACE-TOP','feat_acc_active':900,'m204_last':-1})
+tests.append(('R59 M204 outer wall: feature candidate 1200', '_ACCEL_SET VALUE=1200' in out, out[:300]))
+state_vars.update({'feat_acc_active':900})
 out = render(_m204, {'S':'500'})
-tests.append(('R59 M204 top surface feature accel 900', 'M99204 S900' in out, out[:160]))
-state_vars.update({'current_type':'WALL-INNER','feat_acc_active':0,'m204_last':-1})
+tests.append(('R59 M204 top surface feature accel 900', '_ACCEL_SET VALUE=900' in out, out[:300]))
+state_vars.update({'feat_acc_active':0})
 out = render(_m204, {'S':'500'})
-tests.append(('R59 M204 inner wall (no feature ovr): global 6000', 'M99204 S6000' in out, out[:160]))
-state_vars.update({'ovl_acc_on':False,'m204_last':-1})
+tests.append(('R59 M204 global candidate 6000', '_ACCEL_SET VALUE=6000' in out, out[:300]))
+state_vars.update({'ovl_acc_on':False})
 out = render(_m204, {'S':'500'})
-tests.append(('R58 M204 no overrides: 1:1 pass-through', 'M99204 S500' in out and 'overwrite' not in out, out[:160]))
-# R167: a repeat of the SAME value is swallowed (no M99204, no echo) and a
-# live accel CAPS but never RAISES (S1500 stays, S8000 caps to 6000)
-state_vars.update({'live_accel':6000,'m204_last':1500})
-out = render(_m204, {'S':'1500'})
-tests.append(('R167 M204: repeat value swallowed (echo flood gone)',
-    'M99204' not in out and 'RESPOND' not in out, out[:120]))
-state_vars.update({'m204_last':-1})
+tests.append(('R58 M204 no override: file candidate', '_ACCEL_SET VALUE=500' in out, out[:300]))
+state_vars.update({'live_accel_cap':6000})
+out = render(_m204, {'S':'4000'})
+tests.append(('R167 M204: repeat native value swallowed', '_ACCEL_SET' not in out, out[:300]))
 out = render(_m204, {'S':'8000'})
-tests.append(('R167 M204: live accel CAPS S8000 -> S6000, never raises S1500',
-    'M99204 S6000' in out and 'cap' in out, out[:120]))
-state_vars.update({'m204_last':-1})
+_capout = render(get_body('macros/06_temp_controls.cfg', '_ACCEL_SET'), {'VALUE':'8000'})
+tests.append(('R167 M204: cap bounds file candidate', '_ACCEL_SET VALUE=8000' in out and 'M99204 S6000' in _capout, out[:300]))
 out = render(_m204, {'S':'1500'})
-tests.append(('R167 M204: file S1500 under the cap passes 1:1',
-    'M99204 S1500' in out and 'cap' not in out, out[:120]))
-state_vars['live_accel'] = 0
+_capout = render(get_body('macros/06_temp_controls.cfg', '_ACCEL_SET'), {'VALUE':'1500'})
+tests.append(('R167 M204: lower file candidate is not raised', '_ACCEL_SET VALUE=1500' in out and 'M99204 S1500' in _capout, out[:300]))
+state_vars['live_accel_cap'] = 0
 # CLEAR_OVERRIDES schaltet Features aus
 _b58c = get_body('macros/07_start_confirm.cfg', 'CLEAR_OVERRIDES')
 tests.append(('R59 CLEAR_OVERRIDES generic feature loop',
@@ -4902,11 +4898,11 @@ state_vars.update({'live_accel': 4200, 'current_type': 'WALL-OUTER',
                    'feat_acc_active': 1500, 'm204_last': -1})
 out = render(_m20473, {'S': 800})
 tests.append(('R73/R87.2 M204: FEATURE accel beats the live global (field log .71)',
-    'M99204 S1500' in out, out[:110]))
+    '_ACCEL_SET VALUE=1500' in out, out[:110]))
 state_vars.update({'live_accel': 0, 'm204_last': -1})
 out = render(_m20473, {'S': 800})
 tests.append(('R73 M204: without a live value the feature accel rules',
-    'M99204 S1500' in out, out[:110]))
+    '_ACCEL_SET VALUE=1500' in out, out[:110]))
 
 _m22073 = get_body('macros/06_temp_controls.cfg', 'M220')
 save_vars.update({'first_layer_speed': 75})
@@ -6117,7 +6113,7 @@ tests.append(('R79/R248 LCD: the quick menus name the RUNNING feature and '
     and 'No feature printing right now' in _lcd79, ''))
 tests.append(('R79 LCD: flow + accel inputs read the LIVE Klipper values (2-way sync)',
     'input: {(printer.gcode_move.extrude_factor|default(1)*100)|round|int}' in _lcd79
-    and 'input: {printer.toolhead.max_accel|default(8000)|int}' in _lcd79, ''))
+    and "live_accel|int if printer['gcode_macro _STATE'].live_accel" in _lcd79 and 'printer.toolhead.max_accel|default(8000)|int' in _lcd79, ''))
 tests.append(('R79 LCD: Pre-Print > L1 rules toggle (first-layer rules also 1:1)',
     '[menu __main __preprint __temps __flr]' in _lcd79
     and 'TOGGLE_FIRST_LAYER_RULES' in _lcd79, ''))
@@ -7363,11 +7359,11 @@ tests.append(('R87.2 speed: without a feature the global applies 1:1',
     'M99220 S150' in out and 'stays on top' not in out, out[:120]))
 
 # --- (5) SET_GLOBAL_ACCEL keeps a feature accel ---
-state_vars.update({'current_type': 'WALL-OUTER', 'live_accel': 0})
+state_vars.update({'current_type': 'WALL-OUTER', 'live_accel': 0, 'feat_acc_active': 1000})
 save_vars.update({'ovf_wallouter_acc': 1000.0})
 out = render(get_body('macros/10_live_tuning.cfg', 'SET_GLOBAL_ACCEL'), {'ACCEL': '4000'})
 tests.append(('R87.2 accel: global 4000 keeps the feature accel 1000 (message + value)',
-    'ACCEL=1000' in out and 'keeps its own' in out and 'live_accel VALUE=4000' in out, out[:160]))
+    '_ACCEL_SET VALUE=1000' in out and 'keeps its own' in out and 'live_accel VALUE=4000' in out, out[:160]))
 
 # ===================== R90: picture frames / display cases =======================
 import os as _os90, re as _re90, json as _json90, tempfile as _tf90
@@ -8481,7 +8477,7 @@ save_vars.update({'ovf_wallouter_on': True, 'ovf_wallouter_spd': 100.0,
                   'ovf_accel_pct': 150.0})
 out = render(_at921, {'TYPE': 'WALL-OUTER'})
 tests.append(('R92.1 accel: feature 1000 x 150% = 1500 mm/s2 (limit scaled)',
-    'M99204 S1500' in out and '1000 mm/s2 x 150%' in out, out[:220]))
+    '_ACCEL_SET VALUE=1500' in out and '1000 mm/s2 x 150%' in out, out[:220]))
 save_vars.update({'ovf_accel_pct': 100.0})
 
 # --- SET_GLOBAL_ACCEL_PERCENT: saves + applies to the running feature ---
@@ -8490,7 +8486,7 @@ save_vars.update({'ovf_wallouter_on': True, 'ovf_wallouter_acc': 1200.0})
 out = render(get_body('macros/10_live_tuning.cfg', 'SET_GLOBAL_ACCEL_PERCENT'),
              {'PERCENT': '150'})
 tests.append(('R92.1 SET_GLOBAL_ACCEL_PERCENT: saves 150 + applies 1200->1800 now',
-    'VARIABLE=ovf_accel_pct VALUE=150.0' in out and 'ACCEL=1800' in out
+    'VARIABLE=ovf_accel_pct VALUE=150.0' in out and '_ACCEL_SET VALUE=1800' in out
     and '1800' in out, out[:220]))
 out = render(get_body('macros/10_live_tuning.cfg', 'SET_GLOBAL_ACCEL_PERCENT'),
              {'PERCENT': '400'})
@@ -8499,10 +8495,11 @@ tests.append(('R92.1 SET_GLOBAL_ACCEL_PERCENT: 400 rejected (10..300)',
 
 # --- SET_GLOBAL_ACCEL: the message shows the scaled feature limit ---
 save_vars['ovf_accel_pct'] = 150.0
+state_vars['feat_acc_active'] = 1800
 out = render(get_body('macros/10_live_tuning.cfg', 'SET_GLOBAL_ACCEL'),
              {'ACCEL': '4000'})
 tests.append(('R92.1 SET_GLOBAL_ACCEL: feature keeps 1200 x 150% = 1800',
-    'ACCEL=1800' in out and 'x 150%' in out, out[:220]))
+    '_ACCEL_SET VALUE=1800' in out and 'keeps its own' in out, out[:220]))
 
 # --- SET_FLOW_RATE explains the model ---
 out = render(get_body('macros/10_live_tuning.cfg', 'SET_FLOW_RATE'),
@@ -8581,13 +8578,13 @@ save_vars.update({'ovf_overhangperim_on': True, 'ovf_overhangperim_spd': 50.0,
                   'ovf_overhangperim_acc': 800.0, 'ovf_overhangperim_flw': 100.0})
 out = render(_at95, {'TYPE': 'OVERHANG-PERIM'})
 tests.append(('R95 APPLY_TYPE: overhang wall 50% + accel 800 applied',
-    'M99220 S50' in out and 'M99204 S800' in out, out[:200]))
+    'M99220 S50' in out and '_ACCEL_SET VALUE=800' in out, out[:200]))
 save_vars.update({'ovf_overhangperim_on': False, 'ovf_overhangperim_spd': 100.0,
                   'ovf_overhangperim_acc': 0.0})
 save_vars.update({'ovf_custom_on': True, 'ovf_custom_acc': 600.0})
 out = render(_at95, {'TYPE': 'CUSTOM'})
 tests.append(('R95 APPLY_TYPE: custom code accel limit applied',
-    'M99204 S600' in out, out[:200]))
+    '_ACCEL_SET VALUE=600' in out, out[:200]))
 save_vars.update({'ovf_custom_on': False, 'ovf_custom_acc': 0.0})
 
 # --- SAVE_DEFAULT_PRESET carries all 16 features ---
@@ -9952,14 +9949,10 @@ tests.append(('R106 z-hop: SET_Z_HOP stores on+height, hint names G10/G11 + RetF
 _outzh2 = render(_szh, {'HEIGHT': '9'})
 tests.append(('R106 z-hop: height guard 0.1..3mm',
     'must be 0.1..3mm' in _outzh2 and 'VARIABLE=' not in _outzh2, ''))
-tests.append(('R106/R159 SET_LIVE_ACCEL: caps globally AND arms live_accel '
-              '(the file M204 cannot push it back - field log .115)',
-    'SET_VELOCITY_LIMIT ACCEL=8000' in
-    render(get_body('macros/10_live_tuning.cfg', 'SET_LIVE_ACCEL'), {'ACCEL': '8000'})
-    and 'VARIABLE=live_accel VALUE=8000' in
-    render(get_body('macros/10_live_tuning.cfg', 'SET_LIVE_ACCEL'), {'ACCEL': '8000'})
-    and 'cannot push it back' in render(get_body('macros/10_live_tuning.cfg',
-                                                 'SET_LIVE_ACCEL'), {'ACCEL': '8000'}), ''))
+_acc106 = render(get_body('macros/10_live_tuning.cfg', 'SET_LIVE_ACCEL'), {'ACCEL': '8000'})
+tests.append(('R106 Acccap: independent upper bound does not raise current 4000',
+    'SET_VELOCITY_LIMIT ACCEL=4000' in _acc106 and 'VARIABLE=live_accel_cap VALUE=8000' in _acc106
+    and 'VARIABLE=live_accel VALUE=' not in _acc106, _acc106[:200]))
 _lcd106z = open('menus/lcd_menues.cfg', encoding='utf-8').read()
 tests.append(('R106 menus: Z-Hop in live AND pre-print, Velcap + Acccap live',
     _lcd106z.count('SET_Z_HOP ') >= 4
@@ -12187,7 +12180,7 @@ state_vars['g_speed_clean'] = 100.0
 state_vars['ignore_overrides'] = False
 out = render(get_body('macros/10_live_tuning.cfg', 'APPLY_TYPE'), {'TYPE': 'Travel'})
 tests.append(('R121 APPLY_TYPE Travel: ON -> M99220 130% + M99204 5000, NO respond spam',
-    'M99220 S130' in out and 'M99204 S5000' in out and 'RESPOND' not in out, out[:130]))
+    'M99220 S130' in out and '_ACCEL_SET VALUE=5000' in out and 'RESPOND' not in out, out[:130]))
 save_vars['ovf_travel_on'] = False
 out = render(get_body('macros/10_live_tuning.cfg', 'APPLY_TYPE'), {'TYPE': 'Travel'})
 tests.append(('R121 APPLY_TYPE Travel: OFF -> clean global factor only',
@@ -17217,6 +17210,10 @@ _ADDED135 += ['__main __gen __bricks __uploadfig']+['__main __gen __bricks __upl
 # .107b: explicit recovery list and its three controls, no removed path.
 _ADDED135 += ['__main __start_recovery'] + [
     '__main __start_recovery __' + p for p in ('status', 'cancel', 'release', 'clear')]
+_ADDED135 += ['__main __live __lmo __vel __accrelease']
+# Prior PA and thermal release controls, explicitly retained in the inventory.
+_ADDED135 += ['__main __live __temp __'+k for k in ('hotrelease','bedrelease','tempsrelease')]
+_ADDED135 += ['__main __live __lmo __extr __'+k for k in ('parelease','smoothrelease','pareleaseall')]
 _ADDED135 = sorted(set(_ADDED135))
 tests.append(('R135 menu inventory: NOTHING lost - every vanished path is a '
               'documented merge/rename, every new one planned (golden = '
@@ -17244,10 +17241,10 @@ tests.append(('R240/R250 Live Motion mirrors Pre-Print Motion: Velocity '
               '(caps + cruise + corner) -> Extrusion (PA/smooth/flow/ironing) '
               '-> Retraction - the per-feature lists are SIBLINGS now (B1), '
               'they are no longer Motion children',
-              _kids135('__live __lmo __vel') == ['__spd', '__mv', '__acc', '__mcr',
+              _kids135('__live __lmo __vel') == ['__spd', '__mv', '__acc', '__accrelease', '__mcr',
                                                  '__scv']
               and _kids135('__live __lmo __extr') == [
-                  '__lpa', '__lpasm', '__flow', '__fsrc', '__src', '__irfl'],
+                  '__lpa', '__lpasm', '__parelease', '__smoothrelease', '__pareleaseall', '__flow', '__fsrc', '__src', '__irfl'],
               str(_kids135('__live __lmo __vel'))))
 _lmo135 = _kids135('__live __lmo')
 tests.append(('R175b Live Motion submenu: Velocity -> Extrusion (PA+smooth '
@@ -21066,7 +21063,7 @@ tests.append(('R237+R240 _M204: the alias is GONE, the setter is _ACCEL_SET',
     'M204 {rawparams}' not in _06_237
     and '[gcode_macro _M204]' not in _06_237
     and '[gcode_macro _ACCEL_SET]' in _06_237
-    and 'M99204 S{params.VALUE|default(0)|float|round}' in _06_237, ''))
+    and 'M99204 S{effective}' in _06_237, ''))
 out = render(get_body('macros/06_temp_controls.cfg', '_ACCEL_SET'),
              {'VALUE': '8000'})
 tests.append(('R240 _ACCEL_SET: tracker + raw M204, renders clean',

@@ -3101,7 +3101,17 @@ purpose; hotend fan cool-down (cooldown_fan_time, 30 s default).
   (`Feat x%`, `SET_GLOBAL_ACCEL_PERCENT PERCENT=150`) that scales ALL feature
   limits in the same ratio (1500 at 150%) without touching the global accel —
   Live Tuning > Acc per feat shows the current feature's effective value live
-  (`Eff: 1500mm/s2`), and Live Tuning > Extrusion > Flow sources shows the flow model.
+  (`Eff` shows the actual Klipper value), and Live Tuning > Extrusion > Flow sources shows the flow model.
+  `Acc` (`SET_GLOBAL_ACCEL`) is a base value: an active feature or Travel value
+  may be higher or lower. `Acccap` (`SET_LIVE_ACCEL`) is a separate upper bound
+  applied to the base, feature, Travel and file M204 candidates, including
+  as-sliced operation. Setting/raising the cap does not raise the current native
+  value; the next applicable acceleration command can do so up to the cap.
+  `RELEASE_LIVE_ACCEL_CAP` (or Live > Motion > Velocity > Acccap release) removes only
+  the cap, without immediately changing the native value. Both live controls
+  are cleared by the normal live reset at start, end or cancel. Administrative
+  direct `M99204` / `SET_VELOCITY_LIMIT`, maintenance routines and external
+  firmware writers can bypass this macro policy; it is not a hardware limit.
 
 Two rules keep it intuitive when BOTH are set: every global change re-applies
 the running feature on the spot (global 100 -> 150 with wall at 200% moves
@@ -4517,7 +4527,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-500 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **307 public + 161 internal macros exist in total** (468 `gcode_macro` + 32 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+501 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **308 public + 161 internal macros exist in total** (469 `gcode_macro` + 32 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4703,7 +4713,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _RESUME_COMMON | UNRETRACT=-1.0 | shared resume path: XY at safe height first, refill the park retract, then Z down |
 | _V09_PAUSE |  | Version sentinel of 09_pause_filament.cfg |
 
-### Live tuning — 10_live_tuning.cfg (57)
+### Live tuning — 10_live_tuning.cfg (58)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **APPLY_TYPE** | TYPE='' | feature switch: sets current_type + applies the active overrides for THIS feature (speed % x clean global via M99220, absolute accel via M99204, ironing flow via M99221) — injected after every ;TYPE: by the post-processor |
@@ -4714,6 +4724,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **G10** |  | Firmware retract + optional Z-hop lift |
 | **G11** |  | Optional Z-hop lower + firmware unretract |
 | **PARAM_SOURCES** |  | Value provenance - file vs your override vs LIVE now, for every parameter |
+| **RELEASE_LIVE_ACCEL_CAP** |  | Release Acccap without changing the native acceleration immediately |
 | **RELEASE_LIVE_PA** | FIELD='' | Release PA pins without changing the current native values FIELD=ADVANCE/SMOOTH/ALL |
 | **RELEASE_LIVE_RETRACTION** | FIELD='' | Release LIVE retraction FIELD=ALL/LENGTH/SPEED/UNRETRACT_SPEED/EXTRA; no native reset |
 | **SET_EXTRUDER_DRIVE** | TYPE=DIRECT or TYPE=BOWDEN | Validate and apply the chosen starting-point profile; values remain editable. |

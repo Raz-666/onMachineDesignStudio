@@ -15,7 +15,7 @@ class LiveAccelAtomic(unittest.TestCase):
                 r = Rig(td)
                 before = dict(r.p['gcode_macro _STATE'])
                 r.cmd('SET_LIVE_ACCEL ACCEL=' + value)
-                for key in ('live_accel', 'a_global', 'm204_last'):
+                for key in ('live_accel', 'live_accel_cap', 'a_global', 'm204_last'):
                     self.assertEqual(before[key], r.p['gcode_macro _STATE'][key])
                 self.assertFalse(any(n in ('SET_VELOCITY_LIMIT', 'SET_GCODE_VARIABLE') for n, _ in r.events))
 
@@ -26,8 +26,8 @@ class LiveAccelAtomic(unittest.TestCase):
             events = [(n, d) for n, d in r.events if n in ('SET_VELOCITY_LIMIT', 'SET_GCODE_VARIABLE')]
             self.assertEqual('SET_VELOCITY_LIMIT', events[0][0])
             self.assertEqual('4001', events[0][1]['ACCEL'])
-            self.assertEqual(4001, r.p['gcode_macro _STATE']['live_accel'])
-            self.assertEqual(4001, r.p['gcode_macro _STATE']['a_global'])
+            self.assertEqual(4001, r.p['gcode_macro _STATE']['live_accel_cap'])
+            self.assertEqual(0, r.p['gcode_macro _STATE']['live_accel'])
 
     def test_native_failure_leaves_mirrors_unchanged(self):
         with tempfile.TemporaryDirectory() as td:
@@ -38,7 +38,7 @@ class LiveAccelAtomic(unittest.TestCase):
             r.register('SET_VELOCITY_LIMIT', reject, extended=True)
             with self.assertRaises(r.g.error):
                 r.cmd('SET_LIVE_ACCEL ACCEL=4000')
-            for key in ('live_accel', 'a_global', 'm204_last'):
+            for key in ('live_accel', 'live_accel_cap', 'a_global', 'm204_last'):
                 self.assertEqual(before[key], r.p['gcode_macro _STATE'][key])
 
 

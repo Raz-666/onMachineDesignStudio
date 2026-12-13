@@ -36,6 +36,7 @@ echo '==== generated-file selection safety (requires shapely)'
 "$PYTHON" tools/test_live_priority_archive.py
 "$PYTHON" tools/test_thermal_archive_block.py
 "$PYTHON" tools/test_live_accel_atomic.py
+"$PYTHON" tools/test_accel_priority.py
 "$PYTHON" tools/test_update_transaction.py
 "$PYTHON" tools/test_file_fix_paths.py
 "$PYTHON" tools/test_release_preflight.py

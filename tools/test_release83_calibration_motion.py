@@ -29,7 +29,7 @@ def tuning(r):
     s=r.p['gcode_macro _STATE']
     return deepcopy(dict(limits={k:r.p['toolhead'][k]for k in ('max_velocity','max_accel','square_corner_velocity','minimum_cruise_ratio')},
         factors={k:r.p['gcode_move'][k]for k in ('speed_factor','extrude_factor')},
-        state={k:s.get(k)for k in ('live_velocity','l1_speed_user','live_accel','a_global','global_flow','live_flow','f_infill','a_infill','m204_last','g_speed_clean','flow')},
+        state={k:s.get(k)for k in ('live_velocity','l1_speed_user','live_accel','live_accel_cap','a_global','global_flow','live_flow','f_infill','a_infill','m204_last','g_speed_clean','flow')},
         saved=r.p['save_variables']['variables'],frozen={k:r.f[k]for k in ('flow','speed','hot','bed','saved','test_line','test_value','test_speed')}))
 
 
@@ -106,12 +106,12 @@ class MotionFreeze(unittest.TestCase):
             self.assertEqual(1.75,r.p['gcode_move']['speed_factor'])
             r.cmd('SET_FLOW_RATE PERCENT=135');self.assertEqual(135,r.p['gcode_macro _STATE']['global_flow']);self.assertAlmostEqual(1.35,r.p['gcode_move']['extrude_factor'])
             r.cmd('SET_GLOBAL_ACCEL ACCEL=777');self.assertEqual(777,r.p['toolhead']['max_accel'])
-            r.cmd('SET_LIVE_ACCEL ACCEL=888');self.assertEqual(888,r.p['toolhead']['max_accel'])
+            r.cmd('SET_LIVE_ACCEL ACCEL=888');self.assertEqual(777,r.p['toolhead']['max_accel']);self.assertEqual(888,r.p['gcode_macro _STATE']['live_accel_cap'])
             r.cmd('SET_LIVE_VELOCITY VELOCITY=140 PERCENT=170');self.assertEqual(140,r.p['toolhead']['max_velocity']);self.assertEqual(170,r.p['gcode_macro _STATE']['live_velocity'])
             r.cmd('SET_LIVE_MINIMUM_CRUISE_RATIO VALUE=0.8\nSET_LIVE_SQUARE_CORNER VALUE=13')
             self.assertEqual(.8,r.p['toolhead']['minimum_cruise_ratio']);self.assertEqual(13,r.p['toolhead']['square_corner_velocity'])
             r.cmd('SET_GLOBAL_ACCEL_PERCENT PERCENT=160');self.assertEqual(160,r.p['save_variables']['variables']['ovf_accel_pct'])
-            r.cmd('SET_INFILL_SPEED PERCENT=180\nSET_INFILL_ACCEL ACCEL=999');self.assertEqual(1.8,r.p['gcode_macro _STATE']['f_infill']);self.assertEqual(999,r.p['toolhead']['max_accel'])
+            r.cmd('SET_INFILL_SPEED PERCENT=180\nSET_INFILL_ACCEL ACCEL=999');self.assertEqual(1.8,r.p['gcode_macro _STATE']['f_infill']);self.assertEqual(888,r.p['toolhead']['max_accel'])
             self.assertEqual(0,messages(r))
 
     def test_ordinary_printing_and_paused_non_calibration_keep_controls_live(self):
@@ -121,7 +121,7 @@ class MotionFreeze(unittest.TestCase):
                 if state=='paused':r.stats.note_pause()
                 # Explicit normal-print status double, not a calibration reader.
                 for cmd in COMMANDS:r.cmd(cmd)
-                self.assertEqual(150,r.p['toolhead']['max_velocity']);self.assertEqual(999,r.p['toolhead']['max_accel'])
+                self.assertEqual(150,r.p['toolhead']['max_velocity']);self.assertEqual(888,r.p['toolhead']['max_accel'])
                 self.assertEqual(.8,r.p['toolhead']['minimum_cruise_ratio']);self.assertEqual(13,r.p['toolhead']['square_corner_velocity'])
                 self.assertEqual(170,r.p['gcode_macro _STATE']['live_velocity']);self.assertEqual(135,r.p['gcode_macro _STATE']['global_flow'])
                 self.assertEqual(160,r.p['save_variables']['variables']['ovf_accel_pct']);self.assertEqual(0,messages(r))
