@@ -2239,7 +2239,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
         raise ValueError('source file not found: %s' % src)
 
     img = None
-    if bump_pattern == 'MAP':
+    if mode == 'BUMPS' and bump_pattern == 'MAP':
         if not map_file:
             raise ValueError('PATTERN=MAP needs an image '
                              '(pick one in the SD browser, it copies to the '
@@ -2454,16 +2454,8 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
     else:
         cx, cy = sx / cnt, sy / cnt
         src_center = 'wall centroid'
-    # ---- R286 WALL-THICKNESS MEASUREMENT (Haftung / adhesion guarantee) ----
-    # Hard-contrast BUMPS patterns (rivets, zippers, sutures, deep relief)
-    # displace every outer-wall vertex in XY. Z is never touched, so the
-    # layer-to-layer Z contact holds - but a displacement LARGER than the
-    # wall thickness can push a vertex OVER the wall edge (vase mode: a
-    # continuous thin wall, no inner loop). The embossing must never exceed
-    # the wall's own thickness. This streaming pass measures the mean
-    # radial gap between the outer and inner wall (outer_radius - inner_
-    # radius). Files without an inner wall (vase mode, single-wall prints)
-    # get a conservative DEFAULT estimate instead.
+    # The radial wall estimate is informational only. It is not a minimum
+    # thickness or an adhesion guarantee for arbitrary/non-concentric parts.
     def _measure_wall_thickness():
         r_o_sum = r_o_cnt = 0.0
         r_i_sum = r_i_cnt = 0.0
@@ -2514,27 +2506,11 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
         return 0.0, r_o_cnt, 0
 
     wall_thick, w_o_cnt, w_i_cnt = _measure_wall_thickness()
-    _vase_thin = (w_i_cnt == 0)      # no inner wall = thin/single-wall (vase)
     if w_i_cnt == 0:
-        # vase mode / single-wall: no inner loop to measure against - the
-        # safe default is the classic 0.8mm line-width assumption. The
-        # direction is forced INWARD (into the material) so a displacement
-        # can never push the wall edge into open air.
-        wall_thick = 0.8
-        if direction == 'OUT' and mode == 'BUMPS':
-            direction = 'IN'
-            print('[r2_texture] R286: vase/single-wall - BUMPS direction '
-                  'forced IN (Haftung: displacement never over the wall edge)')
-    # Depth limit: the embossing never exceeds 80% of the wall thickness.
-    # The 0.15 floor keeps shallow textures usable on thick walls too.
-    _safe_amp = max(0.15, min(float(bump_amp), wall_thick * 0.8))
-    if _safe_amp < float(bump_amp):
-        print('[r2_texture] R286: bump_amp %.2fmm limited to %.2fmm '
-              '(wall thickness %.2fmm - Haftung guarantee)'
-              % (float(bump_amp), _safe_amp, wall_thick))
-        bump_amp = _safe_amp
-        sig = float(bump_amp)
-        sign = 1.0 if direction == 'OUT' else -1.0
+        wall_thick = 0.8  # rough display estimate only; no inferred direction
+    # Honor the requested amplitude and direction. Especially on single-wall
+    # and intricate geometry the operator must verify the resulting path and
+    # physical layer adhesion in a viewer and on the printer.
     # ---- R231: loop-length pre-pass ---------------------------------------
     # The arc-anchored mapping needs every wall loop's own length BEFORE the
     # emission shifts its vertices. This walk mirrors the emission's gating
@@ -2680,7 +2656,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                            map_pos=str(map_pos).upper(),
                            map_frac=map_frac,
                            ar=(eff_zsize / eff_size) if eff_size > 0 else 1.0)
-    pattern_fn = pats[bump_pattern]
+    pattern_fn = pats.get(bump_pattern, pats['GRID'])
 
     # ---- R290: per-object object-tag regexes ------------------------------
     _EOD_DEF = re.compile(
@@ -2904,7 +2880,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                                    map_pos=str(map_pos).upper(),
                                    map_frac=map_frac,
                                    ar=(_eff_z / _eff_s) if _eff_s > 0 else 1.0)
-            _pf = _pats[bump_pattern]
+            _pf = _pats.get(bump_pattern, _pats['GRID'])
             _m238 = 0
             _tilt = PATTERN_TILT.get(bump_pattern, 2.0)
             if _tilt > 0.0 and circum > 0 and h > 0:

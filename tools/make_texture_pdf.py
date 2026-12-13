@@ -507,7 +507,8 @@ def main():
     A(P('<b>Depth in der Praxis:</b> 0.15-0.30 mm für feine Struktur, '
         '0.35-0.50 mm für markante Optik, darüber wird die Wand bei '
         'kleinen Radien wellig. Die erste Lage bleibt unberührt '
-        '(Haftung), Travels werden nicht geprägt.'))
+        '(unterstützt die Haftung), Travels werden nicht geprägt. Richtung und Tiefe '
+        'werden übernommen; Vorschau und Schichthaftung vor dem Druck prüfen.'))
 
     # ------------------------------------------------------- catalogue ---
     flow.extend(H1('3 · Muster-Katalog mit echten Vorschauen'))

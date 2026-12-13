@@ -354,7 +354,7 @@ class CakeLayerPreservationTests(unittest.TestCase):
             self.assertEqual(info['layers_lower'], 8)
             self.assertEqual(info['layers_upper'], 8)
 
-            # Legacy pre-H2 broken cake half MUST still be refused by make_range
+            # A path with only two extruding moves has no recoverable 10-layer window.
             legacy = os.path.join(d, 'old_CUT-U.gcode')
             Path(legacy).write_text(
                 '; R177 cake cut: plane yaw 0.0 pitch 2.0 roll 1.0 through z 5.0\n'
@@ -367,7 +367,7 @@ class CakeLayerPreservationTests(unittest.TestCase):
                 'G1 X20 Y10 Z10.0 E1.0 F1800\n',
                 encoding='utf-8',
             )
-            with self.assertRaisesRegex(ValueError, 'CAKE CUT'):
+            with self.assertRaisesRegex(ValueError, 'invalid'):
                 pp.make_range(legacy, 2, 10, out_dir=d)
 
     def test_counter_mutations_catch_sloped_z_and_missing_layer_marks(self):
@@ -392,7 +392,7 @@ class CakeLayerPreservationTests(unittest.TestCase):
             self.assertGreater(abs(_net_extrusion(lo_m) - 4.5), 2.0)
             self.assertGreater(abs(_net_extrusion(up_m) - 7.5), 2.0)
 
-        # Mutation 2: disable per-half LAYER_MARK emission -> make_range fails
+        # Mutation 2: missing markers are recovered from physical extrusion Z.
         mut2_code = src_code.replace(
             '_maybe_layer_mark(s, q0[2], tz1)', 'pass', 1)
         self.assertNotEqual(mut2_code, src_code)
@@ -409,8 +409,9 @@ class CakeLayerPreservationTests(unittest.TestCase):
             (up_m2, _), info_m2 = ns2['cut_cake'](
                 box, z_offset=1.0, out_dir=d, bed=(0, 0, 220, 220))
             self.assertEqual(info_m2['layers_upper'], 0)
-            with self.assertRaises(ValueError):
-                pp.make_range(up_m2, 2, 4, out_dir=d)
+            recovered,n = pp.make_range(up_m2, 2, 4, out_dir=d)
+            self.assertEqual(3,n)
+            self.assertTrue(os.path.isfile(recovered))
 
 
 if __name__ == '__main__':

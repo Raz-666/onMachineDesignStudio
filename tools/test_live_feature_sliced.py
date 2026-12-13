@@ -77,14 +77,15 @@ class FeatureLive(unittest.TestCase):
         self.cmd('APPLY_TYPE TYPE=UNRECOGNIZED')
         self.assertEqual(700,self.r.p['toolhead']['max_accel']);self.assertEqual(1,self.speed())
 
-    def test_absent_feature_remains_parked_and_explicit_off_resets(self):
+    def test_observed_feature_wins_over_incomplete_file_inventory(self):
         self.s['absent_features']=['WALLOUTER']
         self.cmd('APPLY_TYPE TYPE=WALL-OUTER')
         self.cmd('SET_OVERRIDE_VALUE NAME=feat_spd_wallouter VALUE=125')
+        self.assertEqual(1.25,self.speed())
+        self.cmd('M220 S80');self.assertEqual(1.0,self.speed())
+        self.cmd('M220 S100')
+        self.cmd('SET_OVERRIDE_VALUE NAME=feat_on_wallouter VALUE=0')
         self.assertEqual(1,self.speed())
-        self.s['absent_features']=[]
-        self.cmd('APPLY_TYPE TYPE=WALL-OUTER');self.assertEqual(1.25,self.speed())
-        self.cmd('SET_OVERRIDE_VALUE NAME=feat_on_wallouter VALUE=0');self.assertEqual(1,self.speed())
 
     def test_feature_updates_skip_redundant_persistent_enable_writes(self):
         self.cmd('APPLY_TYPE TYPE=WALL-OUTER')
@@ -103,6 +104,42 @@ class FeatureLive(unittest.TestCase):
         saves=[d['VARIABLE'] for name,d in self.r.events if name=='SAVE_VARIABLE']
         self.assertEqual(['ovf_wallinner_spd','ovf_wallinner_on'],saves)
         self.assertTrue(self.sv['ovf_wallinner_on'])
+
+    def test_sliced_enable_does_not_import_stored_preprint_fields(self):
+        self.cmd('APPLY_TYPE TYPE=WALL-OUTER')
+        self.cmd('SET_OVERRIDE_VALUE NAME=feat_on_wallouter VALUE=1')
+        self.assertEqual(1,self.speed());self.assertEqual(1,self.flow())
+        self.assertEqual(900,self.r.p['toolhead']['max_accel'])
+        self.cmd('SET_OVERRIDE_VALUE NAME=feat_acc_wallouter VALUE=1800')
+        self.cmd('SET_GLOBAL_ACCEL_PERCENT PERCENT=50')
+        self.assertEqual(900,self.r.p['toolhead']['max_accel'])
+        self.cmd('APPLY_TYPE TYPE=WALL-INNER\nAPPLY_TYPE TYPE=WALL-OUTER')
+        self.assertEqual(900,self.r.p['toolhead']['max_accel'])
+
+    def test_new_job_clears_live_edits_but_keeps_file_metadata(self):
+        self.cmd('_FILE_INFO PA=0.037')
+        self.cmd('SET_GLOBAL_SPEED PERCENT=130\nSET_FLOW_RATE PERCENT=120\nSET_LIVE_PRESSURE_ADVANCE VALUE=0.18')
+        self.s['live_retraction']={'RETRACT_LENGTH':1.2};self.s['live_retract_on']=True
+        self.cmd('_LIVE_RESET')
+        self.assertEqual(.037,self.s['file_pa']);self.assertTrue(self.s['file_pa_known'])
+        self.assertEqual(0,self.s['live_velocity']);self.assertEqual(0,self.s['global_flow'])
+        self.assertEqual(-1,self.s['live_pa']);self.assertEqual(-1,self.s['live_pa_smooth'])
+        self.assertEqual({},self.s['live_retraction']);self.assertFalse(self.s['live_retract_on'])
+        self.cmd('_FILE_INFO_RESET\n_FILE_INFO PA=0')
+        self.assertEqual(0,self.s['file_pa']);self.assertTrue(self.s['file_pa_known'])
+
+    def test_ironing_control_uses_source_share_without_double_scaling(self):
+        for sliced in (True,False):
+            with self.subTest(sliced=sliced):
+                self.cmd('_LIVE_RESET');self.s['mode']='printing';self.s['ignore_overrides']=sliced
+                self.s['file_ironing_flow']=15;self.s['file_flow']=100
+                self.sv['ov_flow_on']=False;self.cmd('_SYNC_OV_FEAT')
+                self.cmd('APPLY_TYPE TYPE=IRONING')
+                self.cmd('SET_LIVE_IRONING_FLOW PERCENT=20')
+                self.assertEqual(1.33,self.flow())
+                self.cmd('M221 S90');self.assertEqual(1.2,self.flow())
+                self.cmd('APPLY_TYPE TYPE=WALL-INNER')
+                self.assertEqual(.9,self.flow())
 
     def test_legacy_edits_apply_immediately(self):
         self.s['ignore_overrides']=False

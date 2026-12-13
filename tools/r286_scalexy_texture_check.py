@@ -191,10 +191,12 @@ check('7b apply_scale Signatur (mid_x/mid_y/pos/curve)',
       all(k in _sig_scale for k in ('scale_xy_mid_x', 'scale_xy_mid_y',
                                     'scale_xy_mid_pos', 'scale_xy_curve')),
       _sig_scale)
-check('7c Caller r2_postproc + r2_postproc_next synchron',
-      all(k in r2_post and k in r2_next for k in (
-          'scale_xy_mid_x', 'scale_xy_mid_y', 'scale_xy_mid_pos', 'scale_xy_curve')),
-      '(4 Parameter in beiden Dateien)')
+check('7c Caller und Legacy-Shim synchron',
+      all(k in r2_post for k in (
+          'scale_xy_mid_x', 'scale_xy_mid_y', 'scale_xy_mid_pos', 'scale_xy_curve'))
+      and 'R2_POSTPROC_COMPAT_SHIM = 1' in r2_next
+      and "exec(_compat_loader.get_code('r2_postproc'), globals())" in r2_next,
+      '(4 Parameter im kanonischen Caller; Legacy-Shim lädt dieselbe Engine)')
 check('7d LCD __scale Menü mid_x/mid_y/pos/mid_curve',
       all(k in lcd and k in r2_post for k in (
           'scale_xy_mid_x', 'scale_xy_mid_y',

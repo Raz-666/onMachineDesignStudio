@@ -411,11 +411,10 @@ def build_pdf(out_pdf):
         )
 
         st += P(
-            '<b>Koordinatensicherheit:</b> Relative XYZ-Bewegungen oder XYZ-G92-Resets '
-            'vor bzw. im Fenster sowie ein Wechsel des Extrusionsmodus im Fenster '
-            'werden abgewiesen. M83 (relative Extrusion) ist weiterhin erlaubt. '
-            'Eine kompatible Datei mit absolutem XYZ verwenden und die erzeugten '
-            'Bahnen vor dem Druck prüfen.'
+            '<b>Koordinaten:</b> Relative Bewegungen, G92-Nullpunkte und Wechsel '
+            'zwischen M82 und M83 werden bei Bedarf in absolute XYZ- und relative '
+            'E-Bewegungen umgerechnet. Die Quelldatei bleibt unverändert. '
+            'Die erzeugten Bahnen vor dem Druck prüfen.'
         )
 
         # ---- Kapitel 2 ------------------------------------------------------

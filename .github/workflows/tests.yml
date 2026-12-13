@@ -58,6 +58,7 @@ jobs:
           python3 tools/test_live_menu_usability.py
           python3 tools/test_shape_stencil_regressions.py
           python3 tools/test_live_feature_sliced.py
+          python3 tools/test_range_texture_handoff.py
           python3 tools/test_image_tones.py
           python3 tools/test_cancel_safety.py
           python3 tools/test_image_selection_block.py

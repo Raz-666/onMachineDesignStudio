@@ -41,9 +41,51 @@ class LiveMenuUsability(unittest.TestCase):
     def test_normal_control_bodies_are_unchanged(self):
         for parent,ids in self.parents.items():
             for child in children(self.old,parent):
-                if child not in ids:
+                if child not in ids and not (parent == '__main __live __lmo __extr' and child == '__irfl'):
                     sec='menu '+parent+' '+child
                     self.assertEqual(dict(self.old.items(sec)),dict(self.now.items(sec)),sec)
+    def test_live_rows_use_sliced_job_values_and_all_custom_groups(self):
+        from jinja2 import Environment
+        env=Environment(variable_start_string='{', variable_end_string='}')
+        printer={'gcode_macro _STATE': {'ignore_overrides':True,'live_features':{},'file_types':'WALL-INNER'},
+                 'save_variables': {'variables': {'ovf_wallouter_on':True,'ovf_wallouter_spd':45,
+                                                    'ovf_wallouter_acc':1700,'ovf_wallouter_flw':80,
+                                                    'ovf_wallouter_pa':.12}}}
+        for group,neutral,idx in [('spfe',100,1),('acfe',0,2),('flfe',100,3),('pafe',0,4)]:
+            sec='menu __main __live __'+group+' __ow'
+            self.assertFalse(self.now.has_option(sec,'enable'))
+            exp=self.now.get(sec,'input')
+            self.assertEqual(neutral,float(env.from_string(exp).render(printer=printer)))
+            printer['gcode_macro _STATE']['live_features']['wallouter']=[1,120,2300,115,.06]
+            self.assertEqual([1,120,2300,115,.06][idx],float(env.from_string(exp).render(printer=printer)))
+            printer['gcode_macro _STATE']['live_features'].clear()
+            printer['gcode_macro _STATE']['ignore_overrides']=False
+            self.assertEqual([1,45,1700,80,.12][idx],float(env.from_string(exp).render(printer=printer)))
+            printer['gcode_macro _STATE']['ignore_overrides']=True
+            for i in range(1,10):
+                section='menu __main __live __'+group+' __c'+str(i)
+                self.assertTrue(self.now.has_section(section),section)
+                self.assertIn('NAME=feat_',self.now.get(section,'gcode'))
+        self.assertTrue(self.now.has_section('menu __main __live __spfe __irspd'))
+
+    def test_web_evaluates_same_live_inputs_as_lcd(self):
+        import subprocess
+        html=(ROOT/'web/index.html').read_text()
+        a,b='// ==== R201 live evaluator','// ==== end R201 live evaluator ===='
+        js=html[html.index(a):html.index(b)+len(b)]
+        expr=self.now.get('menu __main __live __spfe __ow','input')
+        js += '\nconst ex='+json.dumps(expr)+';\n'
+        js += """
+const p={'gcode_macro _STATE':{ignore_overrides:true,live_features:{}},'save_variables':{variables:{ovf_wallouter_on:true,ovf_wallouter_spd:45}}};
+if(evalName(ex,p)!=='100')throw new Error('sliced baseline '+evalName(ex,p));
+p['gcode_macro _STATE'].live_features.wallouter=[1,120,0,100,0];
+if(evalName(ex,p)!=='120')throw new Error('sliced edit '+evalName(ex,p));
+p['gcode_macro _STATE'].ignore_overrides=false;
+if(evalName(ex,p)!=='45')throw new Error('legacy '+evalName(ex,p));
+"""
+        result=subprocess.run(['node','-'],input=js,text=True,capture_output=True)
+        self.assertEqual(0,result.returncode,result.stderr)
+
     def test_no_release_submenus_or_extra_controls(self):
         for parent in self.parents:
             self.assertFalse(any(s.startswith('menu '+parent+' __priority') for s in self.now.sections()))

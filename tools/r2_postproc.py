@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107o'
+POSTPROC_RELEASE = 'R2-2026-11-30.107p'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -1992,10 +1992,88 @@ _RANGE_FLOOR_F = 2400          # mm/min = 40 mm/s
 _RANGE_FLOOR_SPD = 40.0        # mm/s, the honest _FILE_INFO twin
 
 
+def _range_needs_modal_normalization(src):
+    """Detect modal moves that the original Range shifter cannot translate."""
+    absolute = True
+    e_mode = None
+    with open(src, errors='replace') as stream:
+        for line in stream:
+            c = _stripped(line)
+            if c == 'G90':
+                absolute = True
+            elif c == 'G91':
+                absolute = False
+            elif c in ('M82', 'M83'):
+                if e_mode is not None and e_mode != c:
+                    return True
+                e_mode = c
+            elif re.match(r'^G92(?:\s|$)', c):
+                axes = parse_params(c[3:])
+                if not axes or any(k in axes for k in 'XYZ'):
+                    return True
+            elif not absolute and RMOVE_RE.match(c):
+                if any(k in parse_params(c[2:]) for k in 'XYZE'):
+                    return True
+    return False
+
+
+def _range_write_modal_normalized(src, target):
+    """Stream source to absolute XYZ + relative E, preserving physical moves.
+
+    G92 changes coordinate origins, not the position. Relative XYZ and E
+    moves accumulate position; M82/M83 switch only the extruder mode. Klipper
+    also makes E relative while G91 is active, regardless of M82. Arc I/J
+    offsets and all non-modal fields are kept unchanged.
+    """
+    pos = dict.fromkeys('XYZE', 0.0)
+    origin = dict.fromkeys('XYZE', 0.0)
+    xyz_absolute = True
+    e_absolute = True
+    with open(src, errors='replace') as source, open(target, 'w') as out:
+        out.write('G90\nM83\n')
+        for raw in source:
+            line = raw.rstrip('\n')
+            code, sep, comment = line.partition(';')
+            command = code.strip().upper()
+            if command in ('G90', 'G91', 'M82', 'M83'):
+                if command in ('G90', 'G91'):
+                    xyz_absolute = command == 'G90'
+                else:
+                    e_absolute = command == 'M82'
+                out.write('; Range modal: ' + line + '\n')
+                continue
+            if re.match(r'^G92(?:\s|$)', command):
+                values = parse_params(code.strip()[3:])
+                if not values:
+                    values = dict.fromkeys('XYZE', 0.0)
+                for axis in 'XYZE':
+                    if axis in values:
+                        origin[axis] = pos[axis] - values[axis]
+                out.write('; Range coordinate origin: ' + line + '\n')
+                continue
+            m = re.match(r'^(\s*G(?:0|1|2|3)\b)(.*)$', code, re.I)
+            if not m:
+                out.write(line + '\n')
+                continue
+            def convert(word):
+                axis = word.group(1).upper()
+                if axis not in pos:
+                    return word.group(0)
+                value = float(word.group(2))
+                relative = not xyz_absolute or (axis == 'E' and not e_absolute)
+                previous = pos[axis]
+                pos[axis] = previous + value if relative else origin[axis] + value
+                rendered = pos[axis] - previous if axis == 'E' else pos[axis]
+                return axis + ('%.8f' % rendered).rstrip('0').rstrip('.')
+            rest = PARAM_RE.sub(convert, m.group(2))
+            out.write(m.group(1) + rest + (sep + comment if sep else '') + '\n')
+
+
 def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                floor_shape='hull', floor_fill='grid',
                top_shape='hull', top_fill='solid',
-               floor_hole=0.0, top_hole=0.0, out_dir=None, inside=1):
+               floor_hole=0.0, top_hole=0.0, out_dir=None, inside=1,
+               _modal_normalized=False):
     """R62/R73/R74: create <stem>_L<s>-<e>.gcode next to src.
 
     The excerpt starts ON THE BED: layer START prints as the FIRST layer at
@@ -2048,6 +2126,20 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     body through the Z/E shift straight into the output file. Output is
     byte-identical to the previous builder (R81 golden test).
     """
+    if not _modal_normalized and _range_needs_modal_normalization(src):
+        import tempfile
+        # Keep the source basename for output names; never modify the original.
+        with tempfile.TemporaryDirectory(prefix='.r2-range-modal-', dir=os.path.dirname(os.path.abspath(src))) as tmp:
+            normalized = os.path.join(tmp, os.path.basename(src))
+            _range_write_modal_normalized(src, normalized)
+            return make_range(normalized, start, end, floor=floor, top=top,
+                              brim=brim, first_h=first_h, version=version,
+                              floor_shape=floor_shape, floor_fill=floor_fill,
+                              top_shape=top_shape, top_fill=top_fill,
+                              floor_hole=floor_hole, top_hole=top_hole,
+                              out_dir=out_dir or os.path.dirname(os.path.abspath(src)),
+                              inside=inside, _modal_normalized=True)
+
     # R286 field fix: the start layer was clamped to >= 2 (legacy), so a
     # range that legitimately begins on layer 1 was refused with "Range:
     # invalid" - the user had to pick layer 2 or 3 as the start every time.
@@ -2091,7 +2183,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     # Recover only a strongly evidenced, monotonic extruding spiral AFTER
     # the final real mark. Never use travel/hop Z values as layer evidence,
     # and do not combine guessed marks with sequential-object restarts.
-    if _claim287 and _realmarks287 and _realmarks287 < _claim287 * 0.75:
+    if (_realmarks287 == 0 or end_raw > _realmarks287 or
+            (_claim287 and _realmarks287 < _claim287 * 0.75)):
         _scan287 = _ZScan()
         if _lh287 and 0.04 <= _lh287 <= 0.6:
             _scan287.spiral_threshold = max(0.035, _lh287 - 0.002)
@@ -2106,10 +2199,12 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                     _steps_at_last287 = _scan287.small_rises
                 _scan287.step(_li287, _li287, _ls287)
         _tail287 = [i for _, i, _ in _scan287.inserts if i > _last287]
-        if (_scan287.obj_changes == 0 and
-                _scan287.small_rises - _steps_at_last287 >= 40 and
-                len(_tail287) >= 3):
+        if _scan287.obj_changes == 0 and len(_tail287) >= 3:
+            # Discrete print layers and continuous spirals are both physical
+            # extrusion evidence; travel hops are excluded by _ZScan.
             _markset287.update(_tail287)
+            if not _realmarks287 and _scan287.first_index is not None:
+                _markset287.add(_scan287.first_index)
     trailing_empty = False
     a_idx = None
     pre_a = None       # R187: a Z-only move directly BEFORE the start mark -
@@ -2429,39 +2524,9 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     total = len(marks)
     if total < 2:
         raise ValueError('no LAYER_MARK layers found - the file is not processed yet')
-    # V1 (13.11.2026, FIELD CAUSE of the 'Range error' after a cake cut):
-    # the cake/split tool rebuilds the file from motion segments and writes the
-    # old header through to BOTH halves. The ';LAYER_CHANGE / LAYER_MARK / ;Z:'
-    # block is NOT motion - it falls into the pass-through branch, so the head
-    # keeps its few markers while the body holds the whole part. Layer counter
-    # and marker list then describe a file that no longer exists, and every
-    # range request lands outside -> "Range error" without a word about why.
-    # The file names itself (R177 header), so the diagnosis is exact, not a
-    # guess: a CUT half with a marker/claim mismatch is refused with the reason.
-    # A spiral vase (no cake header) is NOT affected - it keeps its old path.
-    _iscut = False
-    try:
-        with open(src, 'r', errors='replace') as _fh:
-            for _k, _ln in enumerate(_fh):
-                if _k > 60:
-                    break
-                if 'cake cut' in _ln or 'R177' in _ln:
-                    _iscut = True
-                    break
-    except OSError:
-        pass
-    _claim = None
-    if file_info_line:
-        _mcl = re.search(r'TOTAL_LAYERS=(\d+)', file_info_line)
-        if _mcl:
-            _claim = int(_mcl.group(1))
-    if _iscut and _claim and total >= 2 and _claim > 4 * total:
-        raise ValueError(
-            'this file is a CAKE CUT half - and a cut half cannot be ranged: '
-            'the header still claims %d layers but the cut rebuilt the body '
-            'and left only %d LAYER_MARK markers behind. Range needs the '
-            'ORIGINAL (uncut) file: select it again in Pre-Print > File'
-            % (_claim, total))
+    # A cake-cut header is not a reason to reject a file. Old cut files can
+    # have sparse metadata; the physical extrusion scan above recovers their
+    # layer boundaries when the body supplies them, just as for a spiral vase.
     if end <= start:
         raise ValueError(f'range {start}..{end} invalid (file has {total} layers)')
     brim = max(0, min(int(brim), 10))
@@ -3014,7 +3079,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                                 # skip (last 'top' layers) is armed below.
                                 if c == 'LAYER_MARK':
                                     lm_seen += 1
-                                    if lm_seen > _skip_first224:
+                                    if _skip_first224 < lm_seen <= _keep_last224:
                                         _in_skip224 = False
                                         fo.write(l + '\n')
                                         if lm_seen >= 2 and fan and not _fan_done224:
@@ -25679,6 +25744,7 @@ class _ZScan:
         self.big_rises = 0      # extrusion Z jumps above max_layer_step (physical count only)
         self.bed_returns = 0    # print-unit restarts: fall >= 1mm back to the bed
         self.z_first_ext = None # Z of the first extruding move
+        self.first_index = None # raw line index of that move
         self.prev_z = None      # effective Z of the last EXTRUDING move
         self.acc = 0.0          # vase-mode accumulator
         self.spiral_threshold = 0.18  # header layer height replaces this when known
@@ -25750,6 +25816,7 @@ class _ZScan:
         z = self.modal_z
         if self.z_first_ext is None:
             self.z_first_ext = z
+            self.first_index = i
         if self.prev_z is None:
             self.prev_z = z
             return
@@ -31924,35 +31991,10 @@ def watch(directory, interval=5.0, once=False):
                                 floor_hole=rfh, top_hole=rth, version=1,
                                 out_dir=_gensub(directory, 'range'))
                             _rs62, _re62 = int(float(rs)), int(float(re_))
-                            # R283 range-guard: read the file's real layer
-                            # count FIRST and clamp the window before the
-                            # job starts - make_range's late ValueError
-                            # ('range 6..750 invalid, file has 100 layers')
-                            # only ever reached the poll log, never the LCD.
-                            try:
-                                _nl62 = 0
-                                with open(src_path, errors='replace') as _fh62:
-                                    for _ln62 in _fh62:
-                                        if _ln62.startswith(';LAYER_CHANGE'):
-                                            _nl62 += 1
-                                if _nl62 > 0:
-                                    if _re62 > _nl62:
-                                        _moonraker_gcode(
-                                            'RESPOND MSG="[range] end %d clamped to %d (file has %d layers)"'
-                                            % (_re62, _nl62, _nl62)
-                                            + '\nM117 Range: end %d -> %d'
-                                            % (_re62, _nl62))
-                                        _re62 = _nl62
-                                    if _rs62 > _re62:
-                                        _moonraker_gcode(
-                                            'RESPOND MSG="[range] start %d beyond end %d - nothing to cut"'
-                                            % (_rs62, _re62)
-                                            + '\nM117 Range: bad window'
-                                            + '\n_SOUND_LIB NAME=r2_error')
-                                        continue
-                            except Exception as _e62g:              # noqa: BLE001
-                                print(f'[range] layer pre-scan failed: '
-                                      f'{_e62g!r}', flush=True)
+                            # Do not clamp against ;LAYER_CHANGE comments here:
+                            # spiral/generated files may have only a few while
+                            # their LAYER_MARK/physical-Z stream has hundreds.
+                            # make_range performs the authoritative layer scan.
 
                             def _range_job62(sp=src_path, a=_rargs62,
                                              s=_rs62, e=_re62, rvq=rv):

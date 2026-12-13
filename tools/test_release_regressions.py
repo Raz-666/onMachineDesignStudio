@@ -76,7 +76,7 @@ console.log('WebSocket protocol, initial status, nested deltas, timeout, errors 
         result = subprocess.run(['node', '-'], input=js, text=True, capture_output=True)
         self.assertEqual(0, result.returncode, result.stderr)
 
-    def test_range_fields_render_as_numeric_and_clamp(self):
+    def test_range_fields_render_as_numeric_without_stale_preview_clamp(self):
         for total in (0, 2, 4, 200):
             printer = {'save_variables': {'variables': {'range_start': 350, 'range_end': 999}},
                        'gcode_macro _STATE': {'total_layers': total}}
@@ -87,8 +87,7 @@ console.log('WebSocket protocol, initial status, nested deltas, timeout, errors 
                 from jinja2 import Environment
                 rendered = Environment(variable_start_string='{', variable_end_string='}').from_string(expression).render(printer=printer)
                 value = int(rendered)  # stray `} if ...` must never reach the LCD parser
-                if total > 3:
-                    self.assertLessEqual(value, total - (field == 'from'))
+                self.assertEqual(350 if field == 'from' else 999, value)
 
     def test_audio_import_does_not_undo_lcd_choice(self):
         body = load_macro('macros/01_state.cfg', 'gcode_macro _INIT_DEFAULTS')
