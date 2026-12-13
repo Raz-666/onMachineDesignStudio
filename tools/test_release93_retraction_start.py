@@ -79,6 +79,22 @@ class RetractionStart(unittest.TestCase):
                 r.render('_START_CONFIRM_WAITER',kind='delayed_gcode')
                 self.assertEqual(1.2 if apply else .9,fr.retract_length);self.assertEqual(28. if apply else 47.,fr.unretract_speed)
 
+    def test_print_start_preserves_file_pa_and_clears_previous_job_pins(self):
+        for pending,known,file_pa,expect in (('as_sliced',True,0.,0.),
+                                             ('as_sliced',True,.04,.04),
+                                             ('as_sliced',False,0.,.09),
+                                             ('as_legacy',True,.04,.17)):
+            with self.subTest(pending=pending,known=known,file_pa=file_pa),tempfile.TemporaryDirectory() as d:
+                r=Rig(d);setup(r);sv=r.p['save_variables']['variables'];sv.update(ov_pa_on=True,ov_pa=.17)
+                r.p['configfile']['settings']['extruder']['pressure_advance']=.09
+                s=r.p['gcode_macro _STATE'];s.update(mode='printing',start_pending=pending,
+                    file_pa=file_pa,file_pa_known=known,live_pa=.14,ignore_overrides=False)
+                r.stats.state='printing';r.stats.filename='normal.gcode'
+                r.cmd('PRINT_START')
+                self.assertEqual(expect,r.p['extruder']['pressure_advance'])
+                self.assertEqual(file_pa,s['file_pa']);self.assertEqual(known,s['file_pa_known'])
+                self.assertEqual(-1,s['live_pa'])
+
     def test_no_dialog_starts_as_sliced_without_early_preference_application(self):
         with tempfile.TemporaryDirectory()as d:
             r=Rig(d);fr=setup(r);r.p['save_variables']['variables']['start_confirm']=False;r.cmd('PRINT_START')

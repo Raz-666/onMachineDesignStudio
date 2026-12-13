@@ -283,13 +283,13 @@ class SystemAdapterTests(unittest.TestCase):
         Ursache im Bericht; Stufe 2 bleibt queued. Nebenerkenntnis
         (verhalten wie geliefert, nicht geraten): make_range klemmt 'end'
         auf die echte Schichtzahl der Datei — end=99 auf 6 Schichten
-        druckt 2..6; nur ein dadurch leeres Fenster (end <= start) ist
+        druckt 2..6; nur ein dadurch leeres Fenster (end < start) ist
         ein Fehler mit Klartext-Ursache."""
         short_input = os.path.join(self.base, 'kurz.gcode')
         with open(short_input, 'w', encoding='utf-8') as handle:
             handle.write(layered_fixture(total_layers=2))
         plan = self._plan([
-            {'tool': 'range', 'params': {'start': 2, 'end': 3}},
+            {'tool': 'range', 'params': {'start': 3, 'end': 4}},
             {'tool': 'scale', 'params': {'x': 100, 'y': 100}},
         ], name='kurz.gcode')
         report = self._run(plan, input_path=short_input)

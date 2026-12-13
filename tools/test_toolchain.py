@@ -436,14 +436,13 @@ class MenuRegistryTests(unittest.TestCase):
                           'min': -720, 'max': 720, 'step': 5})
         self.assertEqual(registry['scale']['params']['scale_x']['min'], 25)
         self.assertEqual(registry['scale']['params']['scale_x']['max'], 300)
-        self.assertEqual(registry['range']['params']['range_floor']['max'], 10)
-        # Dynamische Menue-Grenze (total_layers): keine statische Pruefung.
+        self.assertEqual(registry['range']['params']['range_floor']['max'], 999999)
+        # Do not use a stale total_layers preview as the window limit.
         start = registry['range']['params']['range_start']
         # R286 + 26.25 Range-Error-Fix: Range-Start ab Schicht 1 (input_min: 1)
         # - der Regression (input_min: 2 durch Commit 442e17d) widerrufen.
         self.assertEqual(start['min'], 1)
-        self.assertNotIn('max', start)
-        self.assertIn('note', start)
+        self.assertEqual(start['max'], 999999)
 
     def test_anchor_registry_has_no_drift_against_menu(self):
         """CI-Waechter: aendert jemand die LCD-Bereiche, schlaegt das an."""
@@ -487,9 +486,9 @@ class MenuRegistryTests(unittest.TestCase):
         tex = toolchain.TOOL_REGISTRY['texture']['params']['seed']
         self.assertEqual((tex['min'], tex['max']), (1, 999))
         rng = toolchain.TOOL_REGISTRY['range']['params']
-        self.assertEqual(rng['floor']['max'], 10)
+        self.assertEqual(rng['floor']['max'], 999999)
         self.assertEqual(rng['start']['min'], 1)
-        self.assertEqual(rng['end']['min'], 2)
+        self.assertEqual(rng['end']['min'], 1)
         ok, _ = toolchain.validate_preset(preset_range_texture())
         self.assertTrue(ok)
 

@@ -19,6 +19,14 @@ class Handoff(unittest.TestCase):
                 tuple(sv[k] for k in ('range_src','range_start','range_end','range_floor','range_top','range_brim',
                                       'range_floor_shape','range_floor_fill','range_top_shape','range_top_fill',
                                       'range_floor_hole','range_top_hole')))
+    def test_macro_accepts_single_layer_selection(self):
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d);r.register('G4',lambda c:None)
+            r.p['gcode_macro _STATE']['mode']='idle'
+            sv=r.p['save_variables']['variables'];sv['preview_file']='part.gcode'
+            r.cmd('SET_LAYER_RANGE START=1 END=1 FLOOR=0 TOP=0')
+            self.assertEqual((1,1,1),(sv['range_start'],sv['range_end'],sv['range_nonce']))
+
     def test_texture_explicit_subfolder_and_fuzzy_ignores_saved_map(self):
         with tempfile.TemporaryDirectory() as d:
             r=Rig(d);r.register('G4',lambda c:None);r.p['gcode_macro _STATE']['mode']='idle'
@@ -29,6 +37,30 @@ class Handoff(unittest.TestCase):
             src,_=pp.make_shape(height=3,walls=1,base=3,out_dir=d)
             out,info=texture.apply_texture(src,out_dir=d,mode='FUZZY',bump_pattern='MAP')
             self.assertTrue(Path(out).is_file());self.assertGreater(info['shifted'],0)
+
+    def test_preset_overrides_stale_map_and_preserves_zero_seed_through_watcher(self):
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d);r.register('G4',lambda c:None);r.register('NOTIFY',lambda c:None,extended=True)
+            r.p['gcode_macro _STATE']['mode']='idle'
+            sv=r.p['save_variables']['variables']
+            sv.update(texture_pattern='MAP',texture_map='',img_pick_file='')
+            src,_=pp.make_shape(height=3,walls=1,base=3,out_dir=d)
+            r.cmd('TEXTURE_APPLY FILE=source.gcode PRESET=BASKET SEED=0')
+            self.assertEqual('BASKET',sv['texture_pattern']);self.assertEqual(0,sv['texture_seed'])
+            self.assertEqual(1,sv['texture_nonce'])
+            args=pp._texture_watch_params(sv,'',None)
+            self.assertEqual(0,args['seed']);self.assertEqual('BASKET',args['bump_pattern'])
+            output,info=texture.apply_texture(src,out_dir=d,**args)
+            self.assertTrue(Path(output).is_file());self.assertEqual(0,info['seed'])
+            self.assertEqual('BASKET',info['pattern'])
+
+    def test_explicit_map_still_requires_an_image_even_with_preset(self):
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d);r.register('G4',lambda c:None);r.register('NOTIFY',lambda c:None,extended=True)
+            r.p['gcode_macro _STATE']['mode']='idle'
+            sv=r.p['save_variables']['variables'];sv.update(texture_pattern='GRID',texture_map='',img_pick_file='')
+            r.cmd('TEXTURE_APPLY FILE=source.gcode PRESET=BASKET PATTERN=MAP')
+            self.assertNotIn('texture_nonce',sv)
 
     def test_single_wall_texture_honors_requested_direction_and_amplitude(self):
         with tempfile.TemporaryDirectory() as d:

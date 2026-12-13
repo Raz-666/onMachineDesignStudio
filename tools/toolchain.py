@@ -201,13 +201,13 @@ TOOL_REGISTRY = {
         'params': {
             # R286: Range-Start ab Schicht 1 erlaubt (war min=2, machte
             # start=1 zu einem Schema-Verstoß - die Engine clampft nicht).
-            'start': {'type': 'int', 'min': 1, 'max': 9999, 'required': True,
-                      'note': 'Menü-Maximum dynamisch (total_layers)'},
-            'end': {'type': 'int', 'min': 2, 'max': 9999, 'required': True,
-                    'note': 'Menü-Maximum dynamisch (total_layers)'},
-            'floor': {'type': 'int', 'min': 0, 'max': 10,
+            'start': {'type': 'int', 'min': 1, 'max': 999999, 'required': True,
+                      'note': 'Menü-Maximum; Dateianzahl wird beim Generieren ermittelt'},
+            'end': {'type': 'int', 'min': 1, 'max': 999999, 'required': True,
+                    'note': 'Menü-Maximum; Dateianzahl wird beim Generieren ermittelt'},
+            'floor': {'type': 'int', 'min': 0, 'max': 999999,
                       'required': False, 'default': 0},
-            'top': {'type': 'int', 'min': 0, 'max': 10,
+            'top': {'type': 'int', 'min': 0, 'max': 999999,
                     'required': False, 'default': 0},
             'brim': {'type': 'int', 'min': 0, 'max': 10,
                      'required': False, 'default': 0},

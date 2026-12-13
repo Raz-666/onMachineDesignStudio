@@ -266,7 +266,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-11-30.107p`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107q`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -1357,7 +1357,7 @@ paths before printing.
 
 1. Select the source file — the displayed layer count is a preview; the
    generator examines the actual file when building the range.
-2. Set **From** / **To** (From clamps to ≥ 2, To to the file's total).
+2. Set **From** / **To** (From starts at 1, and both may be the same layer; boundaries are resolved from the file, not the preview).
 3. Optional: **Floor**, **Top**, **Brim** and their shapes/fills.
 4. > **Create** — a beep confirms; the watcher builds
    `<name>_L<from>-<to>.gcode` and the file AUTO-SELECTS itself (the source
@@ -1379,7 +1379,7 @@ paths before printing.
   never stays parked ON the finished print
 - the source file's `EXCLUDE_OBJECT_DEFINE` blocks are carried over
 
-**Floor — the glue base under the section (0–10 layers)**
+**Floor — the glue base under the section**
 
 The section usually has no floor of its own; Floor prints a generated raft
 under it so it sticks to the bed — the raft edge sits flush with the model
@@ -1392,7 +1392,7 @@ walls (zero gap, it welds directly to the section).
 | F.Fill | **GRID** | hatch lattice at 45°/135° alternating — the classic look, prints fast |
 | | **SOLID** | dense lines that overlap into a solid surface |
 
-**Top — the solid cap over the last layer (0–10 layers)**
+**Top — the solid cap over the last layer**
 
 Same two switches (T.Shape FOOTPRINT/OUTLINE, T.Fill GRID/SOLID — Top defaults
 to SOLID). Prints over the last range layer at the original layer spacing.
@@ -1425,8 +1425,7 @@ The tricky one — a hole in a horizontal ceiling means printing over open air.
 The generator does it BRIDGE-FIRST: cap layer 1 bridges over the void with an
 anchor ring exactly at the hole edge — every clipped hatch line welds onto
 that ring, so the edge cannot sag and the hole stays OPEN from layer 1. Layers
-2+ open the hole with the same spiral boss as the floor. A top hole auto-raises
-Top to 3 layers (bridge + 2 solid) — more Top layers = thicker rim.
+2+ open the hole with the same spiral boss as the floor. The requested Top count is retained. With only one or two layers, inspect the bridge and rim strength; more Top layers make a thicker rim.
 
 **Brim — loops around the start (0–10)**
 

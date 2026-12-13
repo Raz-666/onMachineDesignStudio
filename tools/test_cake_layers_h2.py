@@ -367,8 +367,9 @@ class CakeLayerPreservationTests(unittest.TestCase):
                 'G1 X20 Y10 Z10.0 E1.0 F1800\n',
                 encoding='utf-8',
             )
-            with self.assertRaisesRegex(ValueError, 'invalid'):
-                pp.make_range(legacy, 2, 10, out_dir=d)
+            recovered, n = pp.make_range(legacy, 2, 10, out_dir=d)
+            self.assertEqual(1, n)  # end clamps to the two observed marked layers
+            self.assertTrue(os.path.isfile(recovered))
 
     def test_counter_mutations_catch_sloped_z_and_missing_layer_marks(self):
         """Prove the H2 tests fail if sloped Z or per-half layer rebuild breaks."""

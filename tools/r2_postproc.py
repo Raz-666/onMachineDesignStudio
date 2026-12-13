@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107p'
+POSTPROC_RELEASE = 'R2-2026-11-30.107q'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -2144,7 +2144,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     # range that legitimately begins on layer 1 was refused with "Range:
     # invalid" - the user had to pick layer 2 or 3 as the start every time.
     # Layer 1 is a valid range start (it is the first printed layer): clamp
-    # to >= 1 and let the end > start check below guard the window.
+    # to >= 1 and let the end >= start check below guard the window.
     start = max(1, int(start))
     end_raw = int(end)
 
@@ -2191,20 +2191,29 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
             _scan287.max_layer_step = min(0.6, max(0.35, _lh287 * 2 + 0.001))
         _last287 = -1
         _steps_at_last287 = 0
+        _first_wet_after_mark287 = None
         with open(src, 'r', errors='replace') as _pf2:
             for _li287, _raw287 in enumerate(_pf2):
                 _ls287 = _raw287.strip()
                 if _stripped(_ls287) == 'LAYER_MARK':
                     _last287 = _li287
                     _steps_at_last287 = _scan287.small_rises
+                    _first_wet_after_mark287 = None
                 _scan287.step(_li287, _li287, _ls287)
-        _tail287 = [i for _, i, _ in _scan287.inserts if i > _last287]
-        if _scan287.obj_changes == 0 and len(_tail287) >= 3:
+                if (_last287 >= 0 and _first_wet_after_mark287 is None and
+                        _scan287.last_extrusion_index == _li287):
+                    _first_wet_after_mark287 = _li287
+        # The first extrusion after an existing marker belongs to that very
+        # layer, even if its Z rose relative to the preceding layer.
+        _tail287 = [prep if prep > _last287 else i
+                    for i, prep in _scan287.range_inserts
+                    if i > _last287 and i != _first_wet_after_mark287]
+        if _scan287.obj_changes == 0 and (_tail287 or not _realmarks287):
             # Discrete print layers and continuous spirals are both physical
             # extrusion evidence; travel hops are excluded by _ZScan.
             _markset287.update(_tail287)
             if not _realmarks287 and _scan287.first_index is not None:
-                _markset287.add(_scan287.first_index)
+                _markset287.add(_scan287.range_first_prep)
     trailing_empty = False
     a_idx = None
     pre_a = None       # R187: a Z-only move directly BEFORE the start mark -
@@ -2428,8 +2437,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     # R231: normalize floor/top/inside BEFORE the body scan - the scan must
     # only count ink the excerpt REALLY prints (in-window floor/cap REPLACE
     # the first/last window layers; their markers never reach the file)
-    floor = max(0, min(int(floor), 10))
-    top = max(0, min(int(top), 10))
+    floor = max(0, int(floor))
+    top = max(0, int(top))
     inside = 1 if str(inside).lower() in ('1', 'true', 'yes', 'on') else 0
     end = min(end_raw, len(marks))   # R231: clamp before the scan as well
     notes = []
@@ -2522,12 +2531,12 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         body_types = body_applies = 0   # invalid range - the checks below raise
 
     total = len(marks)
-    if total < 2:
+    if total < 1:
         raise ValueError('no LAYER_MARK layers found - the file is not processed yet')
     # A cake-cut header is not a reason to reject a file. Old cut files can
     # have sparse metadata; the physical extrusion scan above recovers their
     # layer boundaries when the body supplies them, just as for a spiral vase.
-    if end <= start:
+    if end < start:
         raise ValueError(f'range {start}..{end} invalid (file has {total} layers)')
     brim = max(0, min(int(brim), 10))
     floor_shape = 'outline' if str(floor_shape).lower().startswith('out') else 'hull'
@@ -2731,11 +2740,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                                       poly=hull_n if t_shape == 'hull' else None,
                                       grid=mask_n if t_shape == 'outline' else None,
                                       res=res)
-                if th:
-                    if top < 3:
-                        notes.append('cap hole: TOP auto-raised %d -> 3 layers '
-                                     '(bridge layer + 2 solid)' % top)
-                        top = 3
+                if th and top < 3:
+                    notes.append('cap hole: %d layer(s) requested; inspect bridge and rim strength' % top)
     if top > 0 and t_shape is not None:
         _gt_cap = gt = _GenE(gen_top, e_rel)
         # R231: the cap's first travel sweeps over the body's fresh top -
@@ -25745,6 +25751,10 @@ class _ZScan:
         self.bed_returns = 0    # print-unit restarts: fall >= 1mm back to the bed
         self.z_first_ext = None # Z of the first extruding move
         self.first_index = None # raw line index of that move
+        self.last_extrusion_index = None
+        self.range_first_prep = None
+        self.range_inserts = [] # (extrusion index, preceding travel index)
+        self._range_prep = None
         self.prev_z = None      # effective Z of the last EXTRUDING move
         self.acc = 0.0          # vase-mode accumulator
         self.spiral_threshold = 0.18  # header layer height replaces this when known
@@ -25806,21 +25816,31 @@ class _ZScan:
             elif self.modal_z is not None:
                 self.modal_z += p['Z']
             # A relative Z with no known origin stays unknown until G90/G92.
-        if self.modal_z is None:
-            return
         is_arc = command in ('G2', 'G3')
         extruding = (e_delta is not None and e_delta > 0 and
                      ('X' in p or 'Y' in p or (is_arc and ('I' in p or 'J' in p))))
         if not extruding:
+            # Keep XY approach even when its first Z is a later, separate move.
+            # This does not turn travel/hop heights into layer evidence.
+            if ('X' in p or 'Y' in p or 'Z' in p) and self._range_prep is None:
+                self._range_prep = i
             return
+        if self.modal_z is None:
+            self._range_prep = None
+            return
+        self.last_extrusion_index = i
+        prep = self._range_prep if self._range_prep is not None else i
+        self._range_prep = None
         z = self.modal_z
         if self.z_first_ext is None:
             self.z_first_ext = z
             self.first_index = i
+            self.range_first_prep = prep
         if self.prev_z is None:
             self.prev_z = z
             return
         dz = z - self.prev_z
+        _insert_count = len(self.inserts)
         if 0.05 < dz <= self.max_layer_step:
             self.inserts.append(('before', i, j))
             self.rises += 1
@@ -25845,6 +25865,8 @@ class _ZScan:
             # the physical layer estimate.
             if (self.z_first_ext is not None and z <= self.z_first_ext + 0.4):
                 self.bed_returns += 1
+        if len(self.inserts) > _insert_count:
+            self.range_inserts.append((i, prep))
         self.prev_z = z
 
     def result(self, had_v1=False):
@@ -30013,6 +30035,39 @@ def _recovery_tick(directory):
             # open - the L2/L3 clocks keep running if it never comes up
 
 
+def _texture_watch_params(rv, map_path, bed):
+    """Translate a saved texture request, including a zero random seed."""
+    return dict(
+        mode=str(rv.get('texture_mode', 'FUZZY') or 'FUZZY'),
+        fuzzy_thick=float(rv.get('texture_fuzzy_thick', 0.3)
+                          or 0.3),
+        fuzzy_density=float(rv.get('texture_fuzzy_density', 100)
+                            or 100),
+        bump_pattern=str(rv.get('texture_pattern', 'GRID')
+                         or 'GRID'),
+        bump_scale=float(rv.get('texture_scale', 10.0) or 10.0),
+        bump_amp=float(rv.get('texture_amp', 0.35) or 0.35),
+        direction=str(rv.get('texture_dir', 'OUT') or 'OUT'),
+        seed=int(float(rv['texture_seed'] if rv.get('texture_seed') not in (None, '') else 91)),
+        zsize=float(rv.get('texture_zsize', 0) or 0) or None,
+        map_file=(map_path or None),
+        map_mode=str(rv.get('texture_map_mode', 'TILE')
+                     or 'TILE').strip().strip('\'"').upper()
+        or 'TILE',
+        map_pos=str(rv.get('texture_map_pos', 'CENTER')
+                    or 'CENTER').strip().strip('\'"').upper()
+        or 'CENTER',
+        tilt=str(rv.get('texture_tilt', 'OFF') or 'OFF').upper()
+             in ('1', 'ON', 'TRUE', 'YES'),
+        # R286 BLUR: softening radius in mm (0 = sharp) - saved
+        # by the TEXTURE_APPLY BLUR param and the LCD __blur row,
+        # passed through to apply_texture(blur=...).
+        blur=float(rv.get('texture_blur', 0.0) or 0.0),
+        bed=bed,
+        version=max(1, min(int(float(
+            rv.get('gen_version', 1) or 1)), 99)))
+
+
 def watch(directory, interval=5.0, once=False):
     """Daemon: process every new/changed .gcode file under DIRECTORY.
 
@@ -33961,35 +34016,7 @@ def watch(directory, interval=5.0, once=False):
                     _map91 = os.path.basename(_map91)
                 # NOTE: fuzzy/bump values are ABSOLUTE mm - no hidden scaling
                 # (blind-safe parameter rule)
-                _tpar91 = dict(
-                    mode=str(rv.get('texture_mode', 'FUZZY') or 'FUZZY'),
-                    fuzzy_thick=float(rv.get('texture_fuzzy_thick', 0.3)
-                                      or 0.3),
-                    fuzzy_density=float(rv.get('texture_fuzzy_density', 100)
-                                        or 100),
-                    bump_pattern=str(rv.get('texture_pattern', 'GRID')
-                                     or 'GRID'),
-                    bump_scale=float(rv.get('texture_scale', 10.0) or 10.0),
-                    bump_amp=float(rv.get('texture_amp', 0.35) or 0.35),
-                    direction=str(rv.get('texture_dir', 'OUT') or 'OUT'),
-                    seed=int(float(rv.get('texture_seed', 91) or 91)),
-                    zsize=float(rv.get('texture_zsize', 0) or 0) or None,
-                    map_file=(_map91 or None),
-                    map_mode=str(rv.get('texture_map_mode', 'TILE')
-                                 or 'TILE').strip().strip('\'"').upper()
-                    or 'TILE',
-                    map_pos=str(rv.get('texture_map_pos', 'CENTER')
-                                or 'CENTER').strip().strip('\'"').upper()
-                    or 'CENTER',
-                    tilt=str(rv.get('texture_tilt', 'OFF') or 'OFF').upper()
-                         in ('1', 'ON', 'TRUE', 'YES'),
-                    # R286 BLUR: softening radius in mm (0 = sharp) - saved
-                    # by the TEXTURE_APPLY BLUR param and the LCD __blur row,
-                    # passed through to apply_texture(blur=...).
-                    blur=float(rv.get('texture_blur', 0.0) or 0.0),
-                    bed=_bed91,
-                    version=max(1, min(int(float(
-                        rv.get('gen_version', 1) or 1)), 99)))
+                _tpar91 = _texture_watch_params(rv, _map91, _bed91)
 
                 def _texture_job91(rel=_rel91, par=_tpar91, rvq=rv):
                     out_t, info_t = apply_texture(

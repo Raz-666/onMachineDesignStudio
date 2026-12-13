@@ -473,8 +473,9 @@ def build_pdf(out_pdf):
             'überlappenden 45°/135°-Bahnen blickdicht ab.',
             '<b>Zentrierte Durchgangslöcher (Fl.hole / Top hole, 0..80 mm):</b> Stanzt '
             'ein zentriertes Kreisloch für Gewindestangen, Kabel oder Holzdübel samt '
-            'verstärktem Nabenring aus. Ist <b>Top hole &gt; 0</b> und Top &lt; 3, hebt '
-            'die Engine Top automatisch auf <b>mindestens 3 Schichten</b> (Bridge-First) an.',
+            'verstärktem Nabenring aus. Die eingestellte Top-Zahl bleibt erhalten. '
+            'Bei einer oder zwei Schichten '
+            'Brücke und Randfestigkeit besonders sorgfältig prüfen.',
             '<b>Modaler Schnitt-Zustand & O(1)-RAM-Streaming (R73 / R81 / R94 / R231):</b> '
             'Zwei Dateiströme halten immer nur <i>eine</i> Ankerschicht im Speicher (selbst '
             '35-MB-Dateien laufen auf dem Pi Zero 2 W ohne Swap!). Am Schnittpunkt werden '

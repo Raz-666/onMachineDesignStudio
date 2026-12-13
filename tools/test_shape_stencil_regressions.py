@@ -172,6 +172,56 @@ class GeneratedRegression(unittest.TestCase):
                     self.assertEqual(top,sum('LAYER_MARK   ; R2-RANGE cap layer' in x for x in lines))
                     self.assertTrue(any(x.startswith('PRINT_END') for x in lines))
 
+    def test_range_large_floor_top_and_holes_respect_explicit_layer_counts(self):
+        with tempfile.TemporaryDirectory() as d:
+            src,_=pp.make_shape(shape='POLY',size_x=60,size_y=60,corners=8,
+                                height=16,walls=1,base=3,layer_h=.2,out_dir=d)
+            for floor,top in ((12,11),(0,1),(0,2)):
+                with self.subTest(floor=floor,top=top):
+                    out,n=pp.make_range(src,10,49,floor=floor,top=top,
+                                        top_hole=10,out_dir=d)
+                    lines=Path(out).read_text().splitlines()
+                    self.assertEqual(40,n)
+                    self.assertEqual(n,sum(x.split(';',1)[0].strip()=='LAYER_MARK' for x in lines))
+                    self.assertEqual(floor,sum('LAYER_MARK   ; R2-RANGE raft layer' in x for x in lines))
+                    self.assertEqual(top,sum('LAYER_MARK   ; R2-RANGE cap layer' in x for x in lines))
+                    self.assertTrue(any('BRIDGE' in x for x in lines))
+
+    def test_range_can_select_one_marked_or_unmarked_layer(self):
+        with tempfile.TemporaryDirectory() as d:
+            src,_=pp.make_shape(walls=1,base=3,height=4,out_dir=d)
+            for layer in (1,7,20):
+                out,n=pp.make_range(src,layer,layer,out_dir=d)
+                lines=Path(out).read_text().splitlines()
+                self.assertEqual(1,n)
+                self.assertEqual(1,sum(x.split(';',1)[0].strip()=='LAYER_MARK' for x in lines))
+            bare=Path(d)/'single.gcode'
+            bare.write_text('_FILE_INFO LAYER_HEIGHT=0.2\nG90\nM83\n;TYPE:Outer wall\n'
+                'G0 X10 Y10 F6000\nG0 Z.2 F600\nG1 X20 Y10 E1\nG1 X20 Y20 E1\nG1 X10 Y20 E1\nG1 X10 Y10 E1\n')
+            out,n=pp.make_range(str(bare),1,1,out_dir=d)
+            text=Path(out).read_text();self.assertEqual(1,n)
+            first=text.index('LAYER_MARK\n')
+            self.assertIn('G0 X10 Y10 F6000\nG0 Z0.2 F600\nG1 X20 Y10 E1',text[first:])
+
+    def test_range_unmarked_layers_preserve_approach_after_generated_floor(self):
+        with tempfile.TemporaryDirectory() as d:
+            for count in (3,5):
+                src=Path(d)/('no-marks-%d.gcode' % count)
+                src.write_text('_FILE_INFO LAYER_HEIGHT=0.2 TOTAL_LAYERS=%d TYPES=WALL-OUTER\nG90\nM83\n;TYPE:Outer wall\n' % count + ''.join(
+                    'G0 X%d Y10 Z%.1f F6000\nG1 X20 Y10 E1 F1800\nG1 X20 Y20 E1\nG1 X10 Y20 E1\nG1 X%d Y10 E1\n' % (10+i,i*.2,10+i) for i in range(1,count+1)))
+                for floor,top in ((0,0),(1,0),(0,1),(1,1)):
+                    with self.subTest(count=count,floor=floor,top=top):
+                        out,n=pp.make_range(str(src),1,count,floor=floor,top=top,out_dir=d)
+                        lines=Path(out).read_text().splitlines()
+                        self.assertEqual(count,n)
+                        self.assertEqual(n,sum(x.split(';',1)[0].strip()=='LAYER_MARK' for x in lines))
+                        if floor:
+                            marker=next(i for i,x in enumerate(lines) if x.strip()=='LAYER_MARK')
+                            move=next(x for x in lines[marker+1:] if x.startswith(('G0 ','G1 ')))
+                            self.assertTrue(move.startswith('G0 X12 Y10 Z0.4'),move)
+                        if top:
+                            self.assertFalse(any(x.startswith('G0 X%d Y10 Z' % (10+count)) for x in lines))
+
     def test_range_m82_nonzero_g92_extrusion_rebases_consistently(self):
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/'absolute.gcode'
