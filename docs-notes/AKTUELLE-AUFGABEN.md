@@ -6,6 +6,21 @@ nachfolgenden .107- und älteren Abschnitte sind Stichtage; sie werden nicht
 rückwirkend umgedeutet. Ein vorhandener Eintrag oder ein `[x]` allein ist kein
 Nachweis für den gesamten heutigen Funktionsumfang oder eine Feldfreigabe.
 
+## Zwischenpaket .107d
+
+- `klipper-e3-r2d2-UPDATE-R2-2026-11-30.107d.zip` ist ein Testzwischenstand
+  aus dem unveraenderlichen Quellcommit `50ab85401d99127666323175b731a7937ad84b50`,
+  mit SHA-256 `bfdd3d3c175ee6595972517688977f1ab92b78b67161d1ff5028d2d89dcc919f`.
+  Builder- und Config-Gates bestanden, R199 12/12, Preflight erfolgreich;
+  CRC und Git-Dateivergleich 4774/4774 bestanden. Dieses ZIP ist weder
+  Installationsfreigabe noch Nachweis einer Drucker-/Hardwareabnahme.
+- Die spaetere Korrektur der Offline-Makrortest-Fixture `f12318e` ist NICHT
+  im ZIP enthalten (nur Testcode; der produktive Queue-Code ist derselbe).
+  Der erneute Gesamt-Makro-Renderlauf auf dem spaeteren Branch bestand
+  2085/2085; fuer das unveraenderte ZIP selbst hatte der vorherige Renderlauf
+  wegen dieser Test-Fixture 2084/2085 ergeben. GitHub-CI war beim letzten
+  Abruf noch nicht abgeschlossen.
+
 ## Queue-Dispatch: lokaler STOP/CLEAR-Block (A38-06)
 
 - Wartende Eintraege bleiben waehrend Busy-/RAM-Abfragen in der FIFO; CLEAR
