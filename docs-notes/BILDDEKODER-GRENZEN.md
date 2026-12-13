@@ -1,4 +1,4 @@
-# Bildverarbeitung: Grenzen und Fehlerpfade (.107e)
+# Bildverarbeitung: Grenzen und Fehlerpfade (.107f)
 
 Abgedeckt: Lithophane (beide Modi), Stencil, ColorPic, StringArt PHOTO,
 Raster-Plotter, Root-Bildkopie und die Pillow-Texture-MAP. Reguläre Datei

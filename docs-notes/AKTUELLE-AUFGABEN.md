@@ -1,3 +1,13 @@
+## Bilddecoder-Zwischenstand .107f (offline)
+
+Lithophane, Stencil, ColorPic, StringArt PHOTO, Raster-Plotter und Texture MAP
+haben begrenzte Eingaben/Pixel; Details und Einschränkungen in
+`docs-notes/BILDDEKODER-GRENZEN.md`. Übergröße/defekte Daten werden abgewiesen;
+Tests umfassen echte Generator- und Workerfehlerpfade. Keine Hardwarefreigabe.
+R81-Referenzen: .107 in-memory 23/23, A/B nur Versionsstempel/abgeleitete
+Metadaten; .107f neu eingefroren 23/23. Erster, nicht veröffentlichter .107e
+Test-ZIP enthielt noch alte R81-Referenzen; deshalb .107f statt Überschreiben.
+
 # Zentrale Aufgaben- und Statusübersicht
 
 **Pflege- und Einstiegspunkt für neue Arbeit** · Stand: 2026-12-12 · Ausgangsbasis

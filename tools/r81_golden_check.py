@@ -764,25 +764,29 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Re-frozen from the CURRENT module (26.11); r81 now 23/23 byte-identical
 # (md5 AND summaries). A stamp bump must ALWAYS be followed by a re-freeze
 # here - the goldens are version-stamp-sensitive by design.
+# .107f: .107 reference reproduced 23/23 with that stamp in memory.
+# Separate A/B: 13 ranges differ only in core/version, derived identify date
+# and metadata signature; 10 process outputs identical, nl unchanged.
+# No motion, geometry or other summary bytes changed.
 # 26.76: stamp-only re-freeze after reproducing all 23 old-version outputs.
 # 26.75: stamp-only re-freeze after 23/23 unchanged old-version outputs.
 # 26.48: stamp-only re-freeze; unchanged 23-case output proved before bump.
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': '18a4d1db4189d75a810c4016164f2c9c',
- 'mr02': '19281c9082c920dfa3ab88a0b20e5736',
- 'mr03': '3b52e80f3290c9124bdff66854046a99',
- 'mr04': '234aeabeaa9f24aaa1e704e11a9cf523',
- 'mr05': '6d852f45462ee6831d7e07bc7c3de00f',
- 'mr06': '89cd4cc1c2ee3f452c712157c3bdf47f',
- 'mr07': '25c9a0838bed477be19c6b74290a3d71',
- 'mr08': '66ea4b52ebd2646d94f902e2b1568200',
- 'mr09': '11b6b76832a5e6a6e7d2824b448f17c9',
- 'mr10': '4813622da05d6159567fa598146ebcd9',
- 'mr11': '545ba35526cffee45f2681dac4922884',
- 'mr12': 'ddee38e8d5e0962734c03eed44c4bfeb',
- 'mr13': 'dc8ff3540d81a000d1b6a95e5eb01184',
+REF_MD5 = {'mr01': 'fd21c6a0f59219e082cf32d029594cfd',
+ 'mr02': '4ce44f2ec6ca879f498678caa13c7aec',
+ 'mr03': '1ac4dfd5dc7fcb3329221cfd1bcfc797',
+ 'mr04': 'cad2ff4ffa2948ee7a9b293e2455f54a',
+ 'mr05': '94025bbf6c69a5698e47ac8d233dc4e0',
+ 'mr06': '668018406d6c0377422f82cab529ecb7',
+ 'mr07': 'b2d8638d2e7f67f8a92aabafed72251c',
+ 'mr08': '8c691b17e3491133f79334b628923dec',
+ 'mr09': '1f282d172046808ae896566d69d07e41',
+ 'mr10': 'bbb532535f5d27de0492bb8ee6ad5449',
+ 'mr11': '9debfa5b703936aa1f0982ddad91d090',
+ 'mr12': 'bc3a41a68ce96e1cf0c363a16cb95f67',
+ 'mr13': '93e441bc9c98231dc2ccab9d4200059d',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',
@@ -793,19 +797,19 @@ REF_MD5 = {'mr01': '18a4d1db4189d75a810c4016164f2c9c',
  'pr08': '09e3fd7c58a6491fd66b3c5585ec1d1f',
  'pr09': '5e90a1d42296412a0ea53e9d6ada0157',
  'pr10': '159ea58bb74bbf9adb377f1e733d152b'}
-REF_SUMMARY = {'mr01': {'nl': 8, 'size': 5273},
- 'mr02': {'nl': 8, 'size': 14356},
- 'mr03': {'nl': 8, 'size': 13260},
- 'mr04': {'nl': 8, 'size': 13172},
- 'mr05': {'nl': 8, 'size': 21996},
- 'mr06': {'nl': 8, 'size': 17237},
- 'mr07': {'nl': 8, 'size': 5075},
- 'mr08': {'nl': 6, 'size': 4550},
- 'mr09': {'nl': 7, 'size': 9646},
- 'mr10': {'nl': 7, 'size': 13228},
- 'mr11': {'nl': 7, 'size': 9023},
- 'mr12': {'nl': 2, 'size': 3077},
- 'mr13': {'nl': 29, 'size': 20723},
+REF_SUMMARY = {'mr01': {'nl': 8, 'size': 5275},
+ 'mr02': {'nl': 8, 'size': 14358},
+ 'mr03': {'nl': 8, 'size': 13262},
+ 'mr04': {'nl': 8, 'size': 13174},
+ 'mr05': {'nl': 8, 'size': 21998},
+ 'mr06': {'nl': 8, 'size': 17239},
+ 'mr07': {'nl': 8, 'size': 5077},
+ 'mr08': {'nl': 6, 'size': 4552},
+ 'mr09': {'nl': 7, 'size': 9648},
+ 'mr10': {'nl': 7, 'size': 13230},
+ 'mr11': {'nl': 7, 'size': 9025},
+ 'mr12': {'nl': 2, 'size': 3079},
+ 'mr13': {'nl': 29, 'size': 20725},
  'pr01': {'by_object': False,
           'fw': '',
           'info_added': True,

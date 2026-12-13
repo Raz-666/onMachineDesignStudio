@@ -262,7 +262,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 
 For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_safe_update.py` bootstrap for an older installation) as described in `docs-notes/UPDATE-TRANSAKTION.md`. Stop the printer and all package writers first; no services are restarted by this path. The legacy updater remains separate.
 
-**Version:** this manual describes the current release, `R2-2026-11-30.107e`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107f`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -1838,7 +1838,7 @@ push in until the tip rests on the socket ceiling and the lip clicks into
 the groove. Text stamps: **Labels** can do the same (`Labels > Settings >
 Stamp`, one label per job, mirrored text).
 
-**Image limits and errors (.107e):** Lithophane, Stencil, ColorPic,
+**Image limits and errors (.107f):** Lithophane, Stencil, ColorPic,
 StringArt PHOTO and raster Plotter accept regular image files up to 16 MiB,
 at most 2,000,000 source pixels and 8192 pixels per side. The decoded output
 is limited to 1,000,000 pixels; Plotter uses full resolution and may therefore
