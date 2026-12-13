@@ -6,12 +6,13 @@ Stat/name checks are not a concurrent-writer reservation or image validity proof
 """
 from pathlib import Path
 import ast
+import configparser
 import os
 import tempfile
 import unittest
 
 import r2_postproc as pp
-from test_release43_flow_sd import Rig
+from test_release43_flow_sd import Rig, ENV
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -137,6 +138,51 @@ class ImageConfirm(unittest.TestCase):
                     self.r.events.clear()
                     self.r.cmd(f'{macro} INDEX=0' if macro != 'STRINGART_IMG' else macro)
                     self.assertFalse(any(n in ('SAVE_VARIABLE','SET_GCODE_VARIABLE') for n, _ in self.r.events))
+
+    def test_actual_lcd_slot_names_and_exit_follow_current_image(self):
+        cfg = configparser.RawConfigParser(interpolation=None, strict=False)
+        cfg.read(ROOT / 'menus/lcd_menues.cfg')
+        class Menu:
+            def __init__(self): self.exits = 0
+            def exit(self): self.exits += 1; return ''
+        found = 0
+        for section in cfg.sections():
+            if not cfg.has_option(section, 'gcode'): continue
+            gcode = cfg.get(section, 'gcode')
+            for macro, key in [('LITHO_CREATE','litho'), ('STENCIL_CREATE','stencil'), ('COLORPIC_CREATE','cpic')]:
+                for idx in range(10):
+                    if f'{macro} INDEX={idx} CONFIRM=1' not in gcode: continue
+                    found += 1
+                    self.files['litho_files'] = ['alpha.png'] * 10
+                    self.state.update(gen_arm=key+str(idx), gen_arm_image='alpha.png')
+                    menu=Menu()
+                    name=ENV.from_string(cfg.get(section,'name')).render(printer=self.r.p, menu=menu)
+                    ENV.from_string(gcode).render(printer=self.r.p, menu=menu)
+                    self.assertIn('*', name, section)
+                    self.assertEqual(1, menu.exits, section)
+                    self.files['litho_files'][idx]='beta.jpg'
+                    menu=Menu()
+                    name=ENV.from_string(cfg.get(section,'name')).render(printer=self.r.p, menu=menu)
+                    ENV.from_string(gcode).render(printer=self.r.p, menu=menu)
+                    self.assertNotIn('*', name, section)
+                    self.assertEqual(0, menu.exits, section)
+        self.assertEqual(30, found)
+
+    def test_actual_stringart_lcd_menu_does_not_exit_on_new_image(self):
+        cfg=configparser.RawConfigParser(interpolation=None, strict=False)
+        cfg.read(ROOT / 'menus/lcd_menues.cfg')
+        section='menu __main __gen __stringart __go'
+        class Menu:
+            def __init__(self): self.exits=0
+            def exit(self): self.exits+=1; return ''
+        self.state.update(gen_arm='stringart', gen_arm_image='PHOTO:alpha.png')
+        self.sv.update(stringart_pattern=1, stringart_src='alpha.png')
+        for image, expected in [('alpha.png',1),('beta.jpg',0)]:
+            self.sv['stringart_src']=image;menu=Menu()
+            name=ENV.from_string(cfg.get(section,'name')).render(printer=self.r.p,menu=menu)
+            ENV.from_string(cfg.get(section,'gcode')).render(printer=self.r.p,menu=menu)
+            self.assertEqual(expected,menu.exits)
+            self.assertEqual(bool(expected),'AGAIN' in name)
 
     def test_stringart_confirmation_binds_pattern_and_source(self):
         self.sv.update(stringart_src='alpha.png', stringart_pattern=1)
