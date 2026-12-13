@@ -351,3 +351,10 @@ Occupancy-/Saeulenwege vorhanden, Nozzle-/Linien-/Z-/Supportvertrag weiter O.
 32607/93061 anhand Originalquelle weiter, kein Teilsatz. Forma/Sculta recherchiert,
 isolierte Evaluierung vor Produktionsintegration. Profilvalidierung/numerische
 Grenzen bleiben nach den Writer-Sperren naechster M01-Schritt.
+
+### .107f Paketnachweis (nach Paketbau, nicht im Paket)
+- Quellencommit: `25b67e8`; SHA-256: `9a0a7f295ddcb585acb565efa920741439bcdb75e02b60972623dd7ac63288b8`.
+- Builder-Gates und R199 12/12; SHA, Vorprüfung, ZIP-CRC und 4776/4776 Produktdateien gegen Git-Archiv geprüft.
+- Bildtests 11/11, Queue-/Bildregressionen, Renderer 2085/2085, R81 23/23 und beide Golden-Engines erfolgreich.
+- Offline-Gesamtprüfung stoppte bei R165 mit acht bereits vor diesem Block dokumentierten Prüferbefunden: `S0` als Befehl missverstanden und delegierte `{rawparams}` nicht erkannt; restliche Prüfungen danach separat erfolgreich. Kein vollständiges grünes Gesamtprüfergebnis behaupten.
+- GitHub-CI für Quellencommit zum Prüfzeitpunkt noch laufend; keine Hardware- oder Installationsfreigabe.
