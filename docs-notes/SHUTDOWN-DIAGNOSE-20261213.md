@@ -107,3 +107,36 @@ abgesichert. Update installiert den Extra-Link vor dem Neustart; manueller
 Unzip allein nicht. Ein Konflikt mit einer fremden Datei wird nicht
 automatisch überschrieben. Das neue Konfigurationsmodul muss installiert sein,
 sonst verweigert Klipper den Konfigurationsstart statt ungeschützt zu laufen.
+
+## Doctor 16:58:43 und Statusabfrage-Korrektur .107j
+
+Auf dem Drucker war `.107i` aktiv. Der SD-Guard meldet den Fehler der
+nativen Dateiliste und überspringt anschließend den verschwundenen Root-Eintrag;
+im sichtbaren Ablauf ist der frühere Dateilisten-Traceback nicht der Shutdown.
+Zwei spätere Abschaltungen betreffen `MCU 'mcu' shutdown: Timer too close`
+während Y-Homing. Vor beiden wurden Reactor-Verzögerungen von ungefähr 0,2 s
+in `DelayedGcode._gcode_timer_event` protokolliert; der konkrete Callback und
+seine ursächliche Beteiligung sind nicht identifiziert. Ein weiterer Stall
+in `VirtualSD.work_handler` lag vor dem letzten Ereignis etwa 19 s zurück.
+Daraus folgt kein Nachweis für ein bestimmtes Makro oder ein reines Hostproblem.
+
+Der Klipper-Log belegt wiederholte fehlerhafte Objektabfragen vor dem Ereignis:
+`print_stats gcode_macro _STATE idle_timeout toolhead` wurde als **ein**
+Objekt angefragt. Die drei Abfragen für Beschäftigung, Bewegung und sicheren
+Leerlauf verwendeten im Code genau diese falsche URL-Konstruktion. Damit konnte
+bei einem Abfragefehler der normale Hintergrunddienst fälschlich Leerlauf
+annehmen und bei einer unvollständigen Antwort die Vorschau dauerhaft als
+Bewegung behandeln. Dies ist ein tatsächlicher Fehler und ein Risikofaktor,
+aber kein Beweis, dass er den Timer-Shutdown verursacht hat.
+
+`.107j` fragt die einzelnen Objekte und nur die benötigten Felder separat ab.
+Der laufende Watcher interpretiert nicht verfügbare, unvollständige oder
+unbekannte Antworten nicht als Leerlauf. Laufende Generatoren warten
+kooperativ, wartende Anforderungen bleiben vorgemerkt. Der explizite Offline-
+`--once`-Lauf darf bei Transportfehlern weiterhin ohne Drucker arbeiten.
+Die Abfragen sind Momentaufnahmen, kein atomarer Lock gegen parallel startende
+Bewegungen oder andere Schreiber. Bei dauerhaft unerreichbarem Moonraker
+werden Hintergrundaufgaben bis zur Wiederverbindung zurückgestellt. Tests
+simulieren die Objekt-/Feldselektion und Antwortfehler; sie sind keine echte
+Moonraker-/Druckerprüfung. Keine Homing- oder Schrittparameter geändert. Ob
+`.107j` die realen MCU-Shutdowns beseitigt, ist nicht nachgewiesen.

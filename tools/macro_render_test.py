@@ -18063,7 +18063,8 @@ tests.append(('R162/R223 generator job gates: busy-probe RETRY (a timeout must '
     'during the print) + builds wait below their per-job RAM floor '
     '(rest 60MB; litho/colorpic 110MB, string art 64MB - the .136ac '
     'planner peaks ~37MB, R234 field log: 110 made it wait on 88MB free)',
-    'for _try162 in (1, 2)' in _src160b and 'if _try162 == 2' in _src160b
+    'for attempt in (1, 2)' in _src160b and 'if attempt == 2' in _src160b
+    and 'return not allow_offline' in _src160b
     and '0 < _ram162 < ram_min' in _src160b, ''))
 
 try:
@@ -18873,9 +18874,29 @@ def _wlive186(gc, base, vtxt, tmo=200):
     _wvars186(base, vtxt)
     _logf = os.path.join(base, 'watch_out.txt')
     _lf = open(_logf, 'w')
+    # The production watcher now correctly fails closed when Moonraker is
+    # absent. These subprocess tests exercise live nonce delivery, so give
+    # only the child process a deterministic idle Moonraker-shaped response.
+    # No printer, TCP port or product-code bypass is involved.
+    _fake = os.path.join(base, 'fake_moonraker')
+    os.makedirs(_fake, exist_ok=True)
+    with open(os.path.join(_fake, 'sitecustomize.py'), 'w') as f:
+        f.write("""import io, json, urllib.request, urllib.parse
+_real = urllib.request.urlopen
+_status = {'print_stats': {'state': 'standby'}, 'idle_timeout': {'state': 'Ready'}, 'toolhead': {'print_time': 0.0}, 'gcode_macro _STATE': {'mode': 'idle'}}
+def _urlopen(url, *args, **kwargs):
+    if isinstance(url, str) and url.startswith('http://127.0.0.1:7125/printer/objects/query?'):
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query, keep_blank_values=True)
+        status = {name: {field: _status[name][field] for field in fields[0].split(',') if field in _status[name]} for name, fields in query.items() if name in _status}
+        return io.BytesIO(json.dumps({'result': {'status': status}}).encode())
+    return _real(url, *args, **kwargs)
+urllib.request.urlopen = _urlopen
+""")
+    _env = os.environ.copy()
+    _env['PYTHONPATH'] = _fake + os.pathsep + _env.get('PYTHONPATH', '')
     _p = _sp175d.Popen(
         [sys.executable, os.path.abspath('tools/r2_postproc.py'),
-         '--watch', gc], stdout=_lf, stderr=_sp175d.STDOUT, text=True)
+         '--watch', gc], stdout=_lf, stderr=_sp175d.STDOUT, text=True, env=_env)
     _lf.close()
     return _logf, _p
 

@@ -398,3 +398,13 @@ der Crash-Download und die LCD-Generated-Korrektur sind funktional gegenüber
 Quelle: 555f402bd0cfbd2000ce89d37e1dc2f61f200edc; SHA-256: `7027831760164c98597e7305f8393ee5fb8b2fd40b216cda7e0787877425218a`.
 Offline: R244 26/26, Guard 6/6, Crash/LCD 3/3, R81 23/23, Update 8/8,
 Preflight-Tests 9/9, Builder/R199 12/12; keine Drucker-Hardwareprüfung.
+
+### .107j – Statusabfragen und Homing-Absturz
+
+Das Doctor-Paket 16:58:43 zeigt zwei Y-Homing-Abstürze `Timer too close`,
+nicht den früheren Dateilisten-Shutdown. Die fehlerhaften, als ein Objekt
+statt mehreren gesendeten Watcher-Abfragen sind im Log belegt und in `.107j`
+korrigiert. Unbekannter Druckerstatus blockiert Live-Hintergrundarbeit bis zur
+nächsten erfolgreichen Abfrage; --once bleibt bei Transportfehlern offline
+verwendbar. Der tatsächliche Kausalzusammenhang zum MCU-Fehler und die
+Wirksamkeit auf der Hardware bleiben offen; siehe SHUTDOWN-DIAGNOSE-20261213.md.

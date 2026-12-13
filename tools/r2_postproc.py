@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107i'
+POSTPROC_RELEASE = 'R2-2026-11-30.107j'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -9492,54 +9492,61 @@ def text_convert(path, out=None, var_path=None):
     return out, n_lines, size
 
 
-def _printer_busy(host='127.0.0.1', port=7125):
-    """R133c (field logs .95/.96): lean busy probe - start phase INCLUDED.
+def _watcher_status_probe(host, port, timeout, need_print_stats):
+    """Request separate Moonraker objects and only the fields these gates use.
 
-    print_stats only says 'printing' once the SD card job streams - but
-    homing, heating, mesh and purge run BEFORE that, with the state still
-    'standby' (the .96 field log: 'Missed scheduling of next digital out
-    event' while the bed heated and a litho job churned). The R2 _STATE
-    mode covers that window: waiting (start dialog + its homing),
-    starting, printing, paused, filament. Unreachable moonraker = 'not
-    busy' (never block the watcher).
+    A single quoted string containing spaces is ONE object, not four: that
+    error made real homing look idle and kept preview requests deferred.
+    Missing or malformed fields are unknown, never confirmation of idle.
     """
-    def _probe162():
-        import urllib.parse
-        import urllib.request
-        url = ('http://%s:%d/printer/objects/query?%s'
-               % (host, port,
-                  urllib.parse.quote(
-                      'print_stats gcode_macro _STATE idle_timeout '
-                      'toolhead')))
-        with urllib.request.urlopen(url, timeout=1.5) as r:
-            js = json.loads(r.read().decode())
-        _st = ((js.get('result') or {}).get('status') or {})
-        if (_st.get('print_stats') or {}).get('state', '') \
-                in ('printing', 'paused'):
-            return True
-        # R246d: motion is busy too - a manual preheat + G28/homing runs
-        # in mode 'idle' (the 04:04 blind spot). Same query, no extra
-        # request; _motion_active246d compares print_time against the
-        # last pass (idle_timeout alone lingers 'Printing' for the
-        # configured 3600 s after the last move - see there).
-        if _motion_active246d(_st, 'busy'):
-            return True
-        _mode = (_st.get('gcode_macro _STATE') or {}).get('mode', '')
-        # R255: 'homing' is a mode the macros set BEFORE G28 - the start
-        # dialog's homing ran with mode 'idle' and every gate was blind.
-        return _mode in ('waiting', 'starting', 'homing', 'printing',
-                         'paused', 'filament')
-    # R162 (.121 field log): a probe TIMEOUT returned 'not busy' on the
-    # memory-pressured Pi - a litho build started DURING the print and the
-    # MCU died with 'Timer too close'. One retry closes the transient
-    # hole; a truly unreachable moonraker still reads as not busy.
-    for _try162 in (1, 2):
+    import urllib.parse
+    import urllib.request
+    fields = [('idle_timeout', 'state'), ('toolhead', 'print_time'),
+              ('gcode_macro _STATE', 'mode')]
+    if need_print_stats:
+        fields.insert(0, ('print_stats', 'state'))
+    url = 'http://%s:%d/printer/objects/query?%s' % (
+        host, port, urllib.parse.urlencode(fields))
+    with urllib.request.urlopen(url, timeout=timeout) as response:
+        st = (json.loads(response.read().decode()).get('result') or {}).get('status')
+    if not isinstance(st, dict):
+        raise ValueError('missing printer status')
+    idle, head, state = st.get('idle_timeout'), st.get('toolhead'), st.get('gcode_macro _STATE')
+    if (not isinstance(idle, dict) or idle.get('state') not in ('Idle', 'Ready', 'Printing')
+            or not isinstance(head, dict) or type(head.get('print_time')) not in (int, float)
+            or not math.isfinite(head['print_time']) or not isinstance(state, dict)
+            or not isinstance(state.get('mode'), str) or not state['mode'].strip()):
+        raise ValueError('incomplete printer motion status')
+    if need_print_stats:
+        ps = st.get('print_stats')
+        if (not isinstance(ps, dict) or ps.get('state') not in
+                ('standby', 'printing', 'paused', 'complete', 'cancelled', 'error')):
+            raise ValueError('incomplete print state')
+    return st
 
+
+def _printer_busy(host='127.0.0.1', port=7125, allow_offline=False):
+    """Unknown means busy: queued generators wait and retry, not discard.
+
+    The explicit --once offline scan retains its old development behaviour
+    only on a transport failure, never on an incomplete response.
+    """
+    import urllib.error
+    for attempt in (1, 2):
         try:
-            return _probe162()
-        except Exception:                               # noqa: BLE001
-            if _try162 == 2:
-                return False
+            st = _watcher_status_probe(host, port, 1.5, True)
+            if st['print_stats']['state'] in ('printing', 'paused', 'error'):
+                return True
+            if _motion_active246d(st, 'busy'):
+                return True
+            return st['gcode_macro _STATE']['mode'].strip().lower() not in ('idle', 'finished')
+        except urllib.error.HTTPError:
+            return True  # a server error is not an offline transport failure
+        except (OSError, TimeoutError):
+            if attempt == 2:
+                return not allow_offline
+        except Exception:  # malformed or unknown state is never idle
+            return True
 
 
 # R255 (.142k, the 12.11. FIELD LOG that kept dying at the same place):
@@ -9590,90 +9597,29 @@ def _motion_active246d(st, slot='busy'):
 
 
 def _printer_moving(host='127.0.0.1', port=7125):
-    """R246d (.142b field log 04:04): MOTION probe for the preview push.
-
-    A manual preheat + G28/homing runs with _STATE mode 'idle' AND
-    print_stats 'idle' - both busy checks were blind exactly there while
-    the 04:04 print start died with 'Timer too close' in a reactor window
-    that carried our own status queries and a 2 KB preview script.
-    Uses _motion_active246d (print_time delta vs the sample the pass
-    already took - see there why idle_timeout alone would lie for up to
-    an hour). Unreachable moonraker counts as moving (fail-safe: defer)."""
-    import urllib.parse
-    import urllib.request
+    """Motion/preview gate; unknown replies defer instead of guessing."""
     try:
-        url = ('http://%s:%d/printer/objects/query?%s'
-               % (host, port,
-                  urllib.parse.quote('idle_timeout toolhead '
-                                     'gcode_macro _STATE')))
-        with urllib.request.urlopen(url, timeout=2.0) as r:
-            js = json.loads(r.read().decode())
-        _st = ((js.get('result') or {}).get('status') or {})
-        # A successful HTTP response with missing/malformed fields is not a
-        # motion-clear signal (Klipper can be restarting or disconnected).
-        _idle = _st.get('idle_timeout')
-        _head = _st.get('toolhead')
-        _state = _st.get('gcode_macro _STATE')
-        if (not isinstance(_idle, dict) or _idle.get('state') not in ('Idle', 'Ready', 'Printing')
-                or not isinstance(_head, dict) or type(_head.get('print_time')) not in (int, float)
-                or not math.isfinite(_head['print_time']) or not isinstance(_state, dict)
-                or not isinstance(_state.get('mode'), str) or not _state['mode']):
-            return True
-        # R255: the G28 guard wrapper marks EVERY homing as mode 'homing'.
-        # That is the reliable signal for the whole probe sequence - a probe
-        # dwell can be longer than the 2 s motion hold, and the two contacts
-        # are exactly where the field log died. 'waiting' (the open start
-        # dialog) is NOT motion: that is when the preview is wanted.
-        _m255 = ((_st.get('gcode_macro _STATE') or {}).get('mode') or '')
-        if str(_m255).strip().lower() in ('homing', 'starting'):
+        st = _watcher_status_probe(host, port, 2.0, False)
+        mode = st['gcode_macro _STATE']['mode'].strip().lower()
+        if mode not in ('idle', 'finished', 'waiting', 'printing', 'paused', 'filament'):
             _MOTION_SEEN255[0] = time.time()
             return True
-        return _motion_active246d(_st, 'preview')
-    except Exception:                                       # noqa: BLE001
-        return True         # cannot say -> assume motion, defer
+        return _motion_active246d(st, 'preview')
+    except Exception:
+        return True
 
 
 def _printer_idle_strict(host='127.0.0.1', port=7125):
-    """R246c (.142 field log 00:08): the PUSH gate - confirmed idle ONLY.
-
-    _printer_busy() must never block the watcher itself, so an unreachable
-    moonraker reads as 'not busy' there. That is the right default for
-    jobs and checks - and the wrong one for VARIABLE pushes: during the
-    00:03-00:08 frame print the daemon kept flooding the console with the
-    full _SDM mirror every cycle, its own load made the 1.5 s busy probe
-    time out, 'not busy' opened the gate again and the spiral ended in
-    'MCU shutdown: Timer too close' at 00:08:21. For pushes the fail-safe
-    direction flips: an UNANSWERED probe counts as BUSY. A moonraker that
-    cannot answer a 3 s query will not accept the push anyway, and a
-    push into a struggling klippy is exactly what must never happen.
-    One probe, no retry - the next cycle gets a fresh vote.
-    """
-    import urllib.parse
-    import urllib.request
+    """Push to Klipper only when every queried state confirms idle."""
     try:
-        url = ('http://%s:%d/printer/objects/query?%s'
-               % (host, port,
-                  urllib.parse.quote(
-                      'print_stats gcode_macro _STATE idle_timeout '
-                      'toolhead')))
-        with urllib.request.urlopen(url, timeout=3.0) as r:
-            js = json.loads(r.read().decode())
-        _st = ((js.get('result') or {}).get('status') or {})
-        if (_st.get('print_stats') or {}).get('state', '') \
-                in ('printing', 'paused'):
+        st = _watcher_status_probe(host, port, 3.0, True)
+        if st['print_stats']['state'] in ('printing', 'paused', 'error'):
             return False
-        # R246d: motion blocks pushes too (mode 'idle' homing/preheat -
-        # the 04:04 field crash). Same query, zero extra requests; the
-        # print_time delta is the truth (idle_timeout lingers).
-        if _motion_active246d(_st, 'strict'):     # R255: own sample slot
+        if _motion_active246d(st, 'strict'):
             return False
-        _mode = (_st.get('gcode_macro _STATE') or {}).get('mode', '')
-        # R255: 'homing' closes this gate too - the SD mirror push is the
-        # biggest script the daemon sends, it must never land in a probe.
-        return _mode not in ('waiting', 'starting', 'homing', 'printing',
-                             'paused', 'filament')
-    except Exception:                                       # noqa: BLE001
-        return False        # probe failed -> treat as busy, do NOT push
+        return st['gcode_macro _STATE']['mode'].strip().lower() in ('idle', 'finished')
+    except Exception:
+        return False
 
 
 # R133b (field log .95): generator jobs run ONE AT A TIME through a queue -
@@ -30226,9 +30172,9 @@ def watch(directory, interval=5.0, once=False):
         stats['deferred'] = 0
         # R281: while a print runs (start/homing phases included) the scan
         # touches NOTHING: it returns BEFORE any seen-mark, so the first
-        # pass after the print retries every file. An unreachable moonraker
-        # reads as not busy (offline dev hosts keep working).
-        if _printer_busy():
+        # pass after the print retries every file. Only --once permits an
+        # offline transport failure; the live watcher fails closed.
+        if _printer_busy(allow_offline=once):
             return
         _busyck281 = [0.0]      # R281: last busy probe (monotonic, throttled)
 
@@ -30237,7 +30183,7 @@ def watch(directory, interval=5.0, once=False):
             if _nw281 - _busyck281[0] < 1.0:
                 return False
             _busyck281[0] = _nw281
-            return _printer_busy()
+            return _printer_busy(allow_offline=once)
 
         def _import_pic_render():
             try:
@@ -30379,9 +30325,9 @@ def watch(directory, interval=5.0, once=False):
 
         # R281: while a print runs (start/homing phases included) the scan
         # touches NOTHING: it returns BEFORE any seen-mark, so the first
-        # pass after the print retries every file. An unreachable moonraker
-        # reads as not busy (offline dev hosts keep working).
-        if _printer_busy():
+        # pass after the print retries every file. Only --once permits an
+        # offline transport failure; the live watcher fails closed.
+        if _printer_busy(allow_offline=once):
             return
         for root, dirs, files in os.walk(directory):
             dirs[:] = [d for d in dirs if not d.startswith('.') and d != 'crash_archive']
@@ -31073,7 +31019,7 @@ def watch(directory, interval=5.0, once=False):
         # generator jobs, longer sleep. The cheap channels (selection
         # preview, label fit, file fixes, fix_reselect bookkeeping) stay
         # live; file_fix blocks itself while printing anyway.
-        busy = _printer_busy()
+        busy = _printer_busy(allow_offline=once)
         # R244: the MCU-shutdown watchdog - one cheap /printer/info per
         # cycle. While klippy is DOWN the probe still answers (it is what
         # the UI's red banner reads); the ladder (FIRMWARE_RESTART ->
