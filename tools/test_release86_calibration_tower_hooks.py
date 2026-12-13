@@ -168,6 +168,10 @@ class TowerHookGuard(unittest.TestCase):
                 for mode in ('idle','printing','paused'):
                     for filename in ('ordinary.gcode','Flow/user.gcode','Temp/Temp-not-versioned.gcode'):
                         p=deepcopy(r.p);p['gcode_macro _STATE'].update(mode=mode,layer=3)
+                        # Parity assumes an already-enabled tower heater. The
+                        # current layer hook intentionally must not reheat a
+                        # zero target, unlike the pinned historical body.
+                        p['extruder']['target']=200.
                         p['save_variables']['variables'].update(tt_active=True,tt_start=200.,tt_step=5.,tt_end=230.,tt_band=10)
                         p['print_stats'].update(state=mode,filename=filename)
                         if missing in ('sd','both'):p.pop('gcode_macro _FLOW_SD')
@@ -177,6 +181,18 @@ class TowerHookGuard(unittest.TestCase):
                             with self.subTest(missing=missing,mode=mode,file=filename,macro=name):
                                 self.assertEqual(render_gcode(old.get('gcode_macro '+name,'gcode'),p,par),
                                     render_gcode(r.cfg.get('gcode_macro '+name,'gcode'),p,par))
+
+    def test_zero_target_layer_hook_does_not_reheat_ordinary_tower(self):
+        with tempfile.TemporaryDirectory()as d:
+            r=Rig(d);r.sync();p=deepcopy(r.p)
+            p['gcode_macro _STATE'].update(mode='printing',layer=3)
+            p['save_variables']['variables'].update(tt_active=True,tt_start=200.,tt_step=5.,tt_end=230.,tt_band=10)
+            p['extruder']['target']=0
+            old=render_gcode(historical().get('gcode_macro LAYER_MARK','gcode'),p)
+            current=render_gcode(r.cfg.get('gcode_macro LAYER_MARK','gcode'),p)
+            self.assertTrue(any(line.startswith('SET_HEATER_TEMPERATURE HEATER=extruder') for line in old))
+            self.assertFalse(any(line.startswith('SET_HEATER_TEMPERATURE HEATER=extruder') for line in current))
+            self.assertIn('SET_PRINT_STATS_INFO CURRENT_LAYER=4',current)
 
     def test_ordinary_start_and_stop_still_persist_and_set_temperature_when_printing(self):
         with tempfile.TemporaryDirectory()as d:
