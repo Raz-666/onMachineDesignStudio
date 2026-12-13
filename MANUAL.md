@@ -1824,9 +1824,9 @@ HOLES=2 HOLE_D=5 CS=0` = plain 100 mm splice strip.
 
 ### 5.6 Lithophanes — photos that glow
 
-Turn any picture into a back-lit relief print: dark areas print thick, light
+Turn a supported picture into a back-lit relief print: dark areas print thick, light
 areas thin — held against a lamp or window the photo appears. No slicer, no
-modeling, no manual image editing: the generator takes the picture as-is and
+modeling: within the supported input limits the generator takes the picture and
 does the optimization itself (contrast stretch, smoothing, mirror for the
 correct viewing side).
 
@@ -1837,6 +1837,19 @@ a snap socket in its underside under the mirrored relief; the optional
 push in until the tip rests on the socket ceiling and the lip clicks into
 the groove. Text stamps: **Labels** can do the same (`Labels > Settings >
 Stamp`, one label per job, mirrored text).
+
+**Image limits and errors (.107e):** Lithophane, Stencil, ColorPic,
+StringArt PHOTO and raster Plotter accept regular image files up to 16 MiB,
+at most 2,000,000 source pixels and 8192 pixels per side. The decoded output
+is limited to 1,000,000 pixels; Plotter uses full resolution and may therefore
+require a smaller image. PNG must be non-interlaced, 8-bit gray/RGB/palette
+or alpha; JPEG must be 8-bit baseline/sequential (not progressive), with a
+separate coefficient-plane limit. Resize or export to a smaller supported
+image if refused. Texture MAP uses Pillow with the same file/side/source
+limits and, without subsampling, the 1,000,000-pixel output limit. These are
+resource ceilings, not a promise of performance or a complete security check.
+An image can still be replaced under the same name between selection and use;
+inspect any partial generated files after errors or cancellation.
 
 **The workflow (LCD: `Tools > Lithophane`)**
 

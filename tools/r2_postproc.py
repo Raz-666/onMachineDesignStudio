@@ -3520,7 +3520,11 @@ def _jpeg_to_rgb_impl(data, max_dim=0):
     restart_interval = 0
     sof = None
     scan = None
+    markers = 0
     while pos < len(data):
+        markers += 1
+        if markers > 4096:
+            raise ValueError('JPEG has too many marker bytes/segments')
         if data[pos] != 0xFF:
             pos += 1
             continue

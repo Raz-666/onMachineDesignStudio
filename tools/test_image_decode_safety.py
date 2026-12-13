@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline image limits, decoding and worker regression; no printer/network."""
 import io
+import hashlib
 import os
 from pathlib import Path
 import struct
@@ -8,7 +9,7 @@ import tempfile
 import unittest
 from unittest import mock
 import zlib
-from PIL import Image
+from PIL import Image, ImageDraw
 import r2_postproc as pp
 import r2_texture as texture
 import test_queue_lifecycle_block as queue_test
@@ -73,6 +74,45 @@ class ImageSafety(unittest.TestCase):
             for fn in (pp.make_string_art,pp.make_stencil,pp.make_lithophane,pp.make_colorpic):
                 with self.subTest(generator=fn.__name__), self.assertRaises(ValueError): fn(str(src),out_dir=d)
                 self.assertEqual(['bad.png'], sorted(x.name for x in Path(d).iterdir()))
+
+    def test_real_generators_accept_small_valid_image(self):
+        configs = [(pp.make_string_art,dict(anchors=30,lines=30,grid=24,n_cand=20,diameter=60)),
+                   (pp.make_stencil,dict(steps=1,size_mm=40)),
+                   (pp.make_lithophane,dict(height_mm=30,orient='STANDING')),
+                   (pp.make_lithophane,dict(height_mm=30,orient='FLAT')),
+                   (pp.make_colorpic,dict(width_mm=40,bands=2))]
+        for fn,kwargs in configs:
+            with self.subTest(generator=fn.__name__,kwargs=kwargs), tempfile.TemporaryDirectory() as d:
+                src=Path(d,'good.png'); Image.new('L',(8,8),100).save(src)
+                result=fn(str(src),out_dir=d,**kwargs)
+                paths=list(Path(d).glob('*.gcode'))
+                self.assertTrue(result); self.assertTrue(paths)
+
+    def test_existing_jpeg_fixture_pixel_identity(self):
+        data=Path(__file__).with_name('r223_fixture.jpg').read_bytes()
+        w,h,rows=pp._jpeg_to_rgb(data)
+        self.assertEqual((96,72),(w,h))
+        self.assertEqual('a62af9c9d9c1',hashlib.md5(repr(rows).encode()).hexdigest()[:12])
+        w2,h2,smaller=pp._jpeg_to_rgb(data,24)
+        self.assertEqual((24,18),(w2,h2)); self.assertEqual(rows[0][0],smaller[0][0])
+
+    def test_valid_plot_and_texture_map(self):
+        with tempfile.TemporaryDirectory() as d:
+            img=Path(d,'map.png'); im=Image.new('L',(40,40),255)
+            ImageDraw.Draw(im).rectangle((10,10,30,30),fill=0); im.save(img)
+            plot=Path(d,'plot.gcode'); pp.plot_convert(str(img),out=str(plot))
+            self.assertTrue(plot.is_file())
+            src,_=pp.make_labels(['SRC'],out_dir=d)
+            out,_=texture.apply_texture(src,out_dir=d,mode='BUMPS',bump_pattern='MAP',map_file=str(img))
+            self.assertTrue(Path(out).is_file())
+
+    def test_header_lookup_refuses_links_and_fifo(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);(root/'x.png').write_bytes(png())
+            (root/'link.png').symlink_to(root/'x.png');os.mkfifo(root/'fifo.png')
+            self.assertEqual('2x2',pp._img_header_dims(root/'x.png'))
+            self.assertEqual('',pp._img_header_dims(root/'link.png'))
+            self.assertEqual('',pp._img_header_dims(root/'fifo.png'))
 
     def test_worker_records_decode_failure_and_releases_key(self):
         with tempfile.TemporaryDirectory() as d:
