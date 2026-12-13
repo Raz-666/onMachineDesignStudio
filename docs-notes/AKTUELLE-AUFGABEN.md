@@ -6,6 +6,10 @@ nachfolgenden .107- und älteren Abschnitte sind Stichtage; sie werden nicht
 rückwirkend umgedeutet. Ein vorhandener Eintrag oder ein `[x]` allein ist kein
 Nachweis für den gesamten heutigen Funktionsumfang oder eine Feldfreigabe.
 
+## Bildauswahl: begrenzter Schutzblock (A38-05)
+
+- Lithophane, ColorPic und Stencil binden eine Zwei-Tasten-Bestaetigung an den angezeigten Bildnamen statt nur an die Slotnummer. StringArt bindet Muster und Bildnamen; LCD/Web zeigen die Scharfschaltung nur fuer das passende Bild. Unsichere Namen und Symlinks werden im Root-Bildkatalog und an den betroffenen Host-Einstiegen abgelehnt; ColorPic/StringArt und Bildloeschen verweigern aktive Druck-/Pausenzustaende. Tests nutzen temporäre Dateien und den gepinnten Parser, keine Hardware. **Grenze:** Namensbindung ist kein Revisions-/Inode-/Inhaltsnachweis; dieselbe Datei kann zwischen Anzeige, Bestaetigung und Ausfuehrung ausgetauscht werden. Keine Reservation gegen fremde Writer, keine garantierte Zustellung der Fehlermeldung, kein Schutz fuer andere Datei-/Bildpfade; Pixelintegritaet und Ressourcenlimits bleiben offen. [Details](BILDAUSWAHL-SLOT-SCHUTZ.md).
+
 ## CI-Zwischenstand
 
 - Die fehlgeschlagene Host-CI wurde lokal bis zum ersten Fehler reproduziert:

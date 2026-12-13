@@ -9636,6 +9636,43 @@ def _moonraker_filelist_notify(relpath, host='127.0.0.1', port=7125):
         return 200 <= r.status < 300
 
 
+def _safe_image_name(name):
+    """A root image name safe for the G-code and Python-literal transports."""
+    return (isinstance(name, str) and bool(name) and name == name.strip()
+            and name not in ('.', '..') and '/' not in name and '\\' not in name
+            and not any(c in name for c in ('"', "'", ';', '#'))
+            and not any(ord(c) < 32 or ord(c) == 127 for c in name)
+            and os.path.splitext(name)[1].lower() in ('.png', '.jpg', '.jpeg'))
+
+
+def _root_image_path(directory, name):
+    """Validate a current root image; no persistent reservation is implied."""
+    import stat
+    if not _safe_image_name(name):
+        raise ValueError('unsafe image name')
+    path = os.path.join(directory, name)
+    st = os.lstat(path)
+    if not stat.S_ISREG(st.st_mode):
+        raise ValueError('image is not a regular file')
+    return path
+
+
+def _root_image_entries(directory):
+    """Newest-first list of safe regular root images, no image decoding."""
+    import stat
+    rows = []
+    for name in os.listdir(directory):
+        if not _safe_image_name(name):
+            continue
+        try:
+            st = os.lstat(os.path.join(directory, name))
+            if stat.S_ISREG(st.st_mode):
+                rows.append((st.st_mtime, name))
+        except (OSError, ValueError):
+            continue
+    return sorted(rows, reverse=True)
+
+
 def _copy_picked_image(directory, relative):
     """Copy a selected image into the root without replacing existing files.
 
@@ -9652,7 +9689,7 @@ def _copy_picked_image(directory, relative):
     parts = name.split('/')
     if (not name or any(p in ('', '.', '..') for p in parts)
             or '\\' in name or any(ord(c) < 32 or ord(c) == 127 for c in name)
-            or any(c in name for c in ('"', "'", ';'))
+            or any(c in name for c in ('"', "'", ';', '#'))
             or os.path.splitext(name)[1].lower() not in ('.png', '.jpg', '.jpeg')):
         raise ValueError('not a safe image path')
     if not all(hasattr(os, flag) for flag in ('O_DIRECTORY', 'O_NOFOLLOW', 'O_NONBLOCK')):
@@ -32350,17 +32387,7 @@ def watch(directory, interval=5.0, once=False):
         class _SkipImg89(Exception):    # R246c: busy -> skip this pass
             pass
         try:
-            _imgs89 = []
-            for _fn89 in os.listdir(directory):
-                if not _fn89.lower().endswith(('.png', '.jpg', '.jpeg')):
-                    continue
-                _p89 = os.path.join(directory, _fn89)
-                try:
-                    if os.path.isfile(_p89) and '"' not in _fn89 and "'" not in _fn89:
-                        _imgs89.append((os.path.getmtime(_p89), _fn89))
-                except OSError:
-                    pass
-            _imgs89.sort(reverse=True)
+            _imgs89 = _root_image_entries(directory)
             # R216 (.136n field wish: 'the image list shows only 10 - I
             # want ALL of them'): the list carries up to 60 images now and
             # the LCD pickers (Lithophane / ColorPicture / ArtisticStrings)
@@ -32428,12 +32455,8 @@ def watch(directory, interval=5.0, once=False):
                     except (TypeError, ValueError):
                         return float(dflt)
 
-                _src89 = os.path.basename(str(rv.get('litho_file', '') or ''))
-                if not _src89.lower().endswith(('.png', '.jpg', '.jpeg')):
-                    raise ValueError('not an image: %r' % _src89)
-                _p89 = os.path.join(directory, _src89)
-                if not os.path.isfile(_p89):
-                    raise ValueError('image not found: %s' % _src89)
+                _src89 = str(rv.get('litho_file', '') or '')
+                _p89 = _root_image_path(directory, _src89)
                 _bed89 = _bed_limits(os.path.join(
                     os.path.dirname(os.path.abspath(directory).rstrip('/')),
                     'config', 'printer.cfg'))
@@ -32537,6 +32560,10 @@ def watch(directory, interval=5.0, once=False):
                            _litho_job89, ram_min=110)   # R223: photo
         except Exception as e:                              # noqa: BLE001
             print(f'[litho] poll error: {e!r}', flush=True)
+            try:
+                _moonraker_gcode('RESPOND MSG="litho: image request failed - see host log"\nM117 Image error')
+            except Exception:  # Notification failure must not become success.
+                pass
 
         # R267 (J9): stencil generator request (stencil_nonce) - runs
         # THREADED like the lithophane (quantization + bridges + gcode).
@@ -32557,13 +32584,8 @@ def watch(directory, interval=5.0, once=False):
                     except (TypeError, ValueError):
                         return float(dflt)
 
-                _st_src267 = os.path.basename(
-                    str(rv.get('stencil_file', '') or ''))
-                if not _st_src267.lower().endswith(('.png', '.jpg', '.jpeg')):
-                    raise ValueError('not an image: %r' % _st_src267)
-                _st_p267 = os.path.join(directory, _st_src267)
-                if not os.path.isfile(_st_p267):
-                    raise ValueError('image not found: %s' % _st_p267)
+                _st_src267 = str(rv.get('stencil_file', '') or '')
+                _st_p267 = _root_image_path(directory, _st_src267)
                 _st_bed267 = _bed_limits(os.path.join(
                     os.path.dirname(os.path.abspath(directory).rstrip('/')),
                     'config', 'printer.cfg'))
@@ -32622,6 +32644,10 @@ def watch(directory, interval=5.0, once=False):
                            _stl_job267, ram_min=110)
         except Exception as e:                              # noqa: BLE001
             print(f'[stencil] poll error: {e!r}', flush=True)
+            try:
+                _moonraker_gcode('RESPOND MSG="stencil: image request failed - see host log"\nM117 Image error')
+            except Exception:  # Notification failure must not become success.
+                pass
 
         # R270 (J2): casting mold request (mold_nonce) - runs THREADED like
         # the stencil (two halves + funnel + vents is a lot of gcode). The
@@ -32993,12 +33019,8 @@ def watch(directory, interval=5.0, once=False):
                     except (TypeError, ValueError):
                         return float(dflt)
 
-                _csrc120 = os.path.basename(str(rv.get('litho_file', '') or ''))
-                if not _csrc120.lower().endswith(('.png', '.jpg', '.jpeg')):
-                    raise ValueError('not an image: %r' % _csrc120)
-                _cp120 = os.path.join(directory, _csrc120)
-                if not os.path.isfile(_cp120):
-                    raise ValueError('image not found: %s' % _csrc120)
+                _csrc120 = str(rv.get('litho_file', '') or '')
+                _cp120 = _root_image_path(directory, _csrc120)
                 _cbed120 = _bed_limits(os.path.join(
                     os.path.dirname(os.path.abspath(directory).rstrip('/')),
                     'config', 'printer.cfg'))
@@ -33056,6 +33078,10 @@ def watch(directory, interval=5.0, once=False):
                            _colorpic_job120, ram_min=110)   # R223: photo
         except Exception as e:                              # noqa: BLE001
             print(f'[colorpic] poll error: {e!r}', flush=True)
+            try:
+                _moonraker_gcode('RESPOND MSG="colorpic: image request failed - see host log"\nM117 Image error')
+            except Exception:  # Notification failure must not become success.
+                pass
 
         # .42/.43 FLOW: same FIFO/idle/RAM/STOP; explicit SD file or preflight, never autostart.
         if not busy:
@@ -34405,9 +34431,9 @@ def watch(directory, interval=5.0, once=False):
                     _sarc178 = float(rv.get('stringart_arc', 2.0))
                 except (TypeError, ValueError):
                     _sarc178 = 2.0
-                _ssrc178 = str(rv.get('stringart_src', '') or '').strip().lstrip('/')
-                if '..' in _ssrc178 or _ssrc178.startswith('/'):
-                    _ssrc178 = os.path.basename(_ssrc178)
+                _ssrc178 = str(rv.get('stringart_src', '') or '')
+                if _spat178 == 'PHOTO' and _ssrc178:
+                    _root_image_path(directory, _ssrc178)
                 _sbed178 = _bed_limits(directory)
                 if _spat178 == 'PHOTO' and not _ssrc178:
                     _moonraker_gcode(
@@ -34681,17 +34707,19 @@ def watch(directory, interval=5.0, once=False):
             _dn89 = rv.get('litho_del_nonce', '')
             if _dn89 and _dn89 != last_litho_del_nonce:
                 last_litho_del_nonce = _dn89
-                _fn89d = os.path.basename(str(rv.get('litho_del_file', '') or ''))
-                if not _fn89d.lower().endswith(('.png', '.jpg', '.jpeg')):
+                _fn89d = str(rv.get('litho_del_file', '') or '')
+                if not _safe_image_name(_fn89d):
                     # LCD slots only ever pass image names - this is a manual
                     # console call: refuse LOUDLY but do not crash the poll
                     _moonraker_gcode(
-                        'RESPOND MSG="Image delete refused: %s is not a '
-                        '.png/.jpg/.jpeg file"\nM117 Delete refused\n'
-                        '_SOUND_LIB NAME=r2_notice' % _fn89d)
+                        'RESPOND MSG="Image delete refused: unsafe name"\n'
+                        'M117 Delete refused\n_SOUND_LIB NAME=r2_notice')
                     raise _SkipHandler()
-                _p89d = os.path.join(directory, _fn89d)
-                if os.path.isfile(_p89d):
+                try:
+                    _p89d = _root_image_path(directory, _fn89d)
+                except FileNotFoundError:
+                    _p89d = None
+                if _p89d:
                     os.remove(_p89d)
                     _msg89d = ('Image deleted: %s - its plotter .gcode (if any) '
                                'stays in the file list' % _fn89d)
@@ -34700,12 +34728,16 @@ def watch(directory, interval=5.0, once=False):
                     _msg89d = 'Image not found: %s' % _fn89d
                     _snd89d = 'r2_notice'
                 _moonraker_gcode(
-                    'RESPOND MSG="%s"\nM117 Image deleted\n'
-                    '_SOUND_LIB NAME=%s' % (_msg89d, _snd89d))
+                    'RESPOND MSG="%s"\nM117 %s\n'
+                    '_SOUND_LIB NAME=%s' % (_msg89d, 'Image deleted' if _p89d else 'Image not found', _snd89d))
         except _SkipHandler:
             pass
         except Exception as e:                              # noqa: BLE001
             print(f'[lithodel] poll error: {e!r}', flush=True)
+            try:
+                _moonraker_gcode('RESPOND MSG="lithodel: image request failed - see host log"\nM117 Image error')
+            except Exception:  # Notification failure must not become success.
+                pass
 
         # R64: resonance diagram request (reso_nonce bumps per job)
         try:

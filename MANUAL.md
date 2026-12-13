@@ -2493,6 +2493,13 @@ Band height, Colors (per-band palette, light→dark; auto ramps when empty),
 Layer, Ironing, Brim, **Swap**, **Contrast**, Vers → CREATE →
 `V01_ColorPic_<name>.gcode`.
 
+Lithophane, ColorPic and Stencil slot confirmation is bound to the displayed
+image name as well as its slot: if the list changes, confirm the newly shown
+image again. Use ordinary root PNG/JPEG filenames; unsafe names and symbolic
+links are refused. This is not a revision lock: another program can still
+replace an image with different content under the same name. Image deletion is
+blocked while printing or paused; verify important originals separately.
+
 | Setting | Meaning |
 |---|---|
 | Bands | 2–8 luminance levels — band 0 = the lightest color and covers the whole area (the base) |
