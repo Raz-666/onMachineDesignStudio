@@ -1,3 +1,9 @@
+> **Korrektur .107s:** Das unaufgefordert eingeführte Start-Recovery-Menü
+> und die zugehörige Dialogsperre wurden auf Nutzerwunsch entfernt. Die
+> alten Auswahl-/Abbruchpfade sind wiederhergestellt; vor einem erneuten Start
+> müssen bei Fehlern insbesondere SD-Datei und Heizziele geprüft werden. Die
+> historischen .107b/.107c-Aussagen unten sind dadurch überholt. Ungetestet.
+
 > **Zwischenstand .107r:** Teilblock zu Timerlast, Datei-Nachholung und
 > Generator-Worker; **ungeprüft**, keine vollständige rebootpersistente Queue
 > und keine Erledigung sämtlicher Aufgaben. Details und offene Sicherheits-

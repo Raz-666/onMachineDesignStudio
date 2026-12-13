@@ -258,7 +258,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 
 **.107d preview:** A preview card replaces its previous values, and a delayed selection preview is checked against the current dialog and reader before it can update the display or file profile. If a request becomes stale it is dropped; select the intended file again. The file-revision check is not an exclusive lock against external writers. Offline tests do not establish physical-printer behaviour.
 
-**.107c maintenance:** For a held start-dialog SD reader, request Cancel, check the machine, then press **Start recovery > Release held SD** twice within 30 seconds. This explicitly closes the currently held reader without deleting its file; the separate **Checked? Clear lock** acknowledges recovery. It will not close an active, advanced or paused-in-pause-resume reader or one with nonzero heater targets. No automatic ownership claim is made. This has offline coverage, not physical-printer validation.
+**.107s:** The unsolicited Start recovery menu and its dialog-recovery latch were removed. The ordinary start dialog and earlier selection/cancel paths are restored. Native cancel may leave a held SD reader; verify the selected file and heater state after an error or cancellation before starting again. These paths are untested on this update.
 
 For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_safe_update.py` bootstrap for an older installation) as described in `docs-notes/UPDATE-TRANSAKTION.md`. Stop the printer and all package writers first; no services are restarted by this path. The legacy updater remains separate.
 
@@ -266,7 +266,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-11-30.107r`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107s`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -4301,7 +4301,7 @@ is a switch you can turn off.
 | "Minimum cruise ratio not applied" | it IS passed (SET_VELOCITY_LIMIT, Klipper ≥ v0.12) — the console confirms: "[OK] minimum cruise ratio … -> Klipper" immediately; print start does not overwrite it |
 | SYNC_GANTRY needs force_move | [force_move] enable_force_move: True |
 | KAMP meshes the whole bed | check KAMP_Settings.cfg margin |
-| Dialog/menus "did nothing", start recovery shown | If dialog setup fails, new selection and resume are blocked by a recovery latch. Cancel requests heater shutdown before native cancellation; inspect the machine and SD state. If heater shutdown itself fails, targets can remain set. The recovery menu can clear the latch only after explicit confirmation, no active/loaded SD file and zero heater targets. The latch does not close an unknown reader and is lost on restart. Other start/error paths remain unverified. |
+| Start dialog or cancel fails | Inspect the printer, heater targets and loaded SD file before selecting or starting again. A native cancel may leave a held reader. Do not assume the intended file is selected. |
 | "Extrude below minimum temp" at a legacy file's start | same .31 root cause + M109 no longer waits in the background; AS SLICED now homes, waits for the file's temps and purges before the file continues |
 | Pause + L1 temps mid-object ("next object" from nowhere) | z-hop ratcheted the Z mark — fixed in: hops <= 1 mm are un-ratcheted, trigger zone tightened to < 0.75 mm |
 | Hotend at full temp during bed + mesh (oozing) | the AS LEGACY prep drops it to 170C standby and re-heats for the purge |
@@ -4724,28 +4724,23 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _PROBE_STOW |  | Hook - stow/dock the probe before the purge line (EDIT for dockable probes!) |
 | _RUN_PRINT_START | APPLY=0, LEGACY=0 | the actual start sequence after confirmation (APPLY=1 applies overrides, LEGACY=1 hands over to a self-heating file) |
 | _SELECT_FILE | FILE='' | Swap the held/selected file for a freshly GENERATED one |
-| _SELECT_FILE_AFTER_CANCEL | FILE='' | Verify reader state before replacing a canceled generated-file selection |
 | _UNIVERSAL_START_INTERCEPT |  | Intended start interception: hold the file + ask how to proceed; coverage unverified |
 | _V08_STARTSTOP |  | Version sentinel of 08_print_start_stop.cfg |
 | _WAIT_IDLE_RESTORE |  | Restore the configured idle_timeout after the start dialog |
 
-### Pause & filament — 09_pause_filament.cfg (22)
+### Pause & filament — 09_pause_filament.cfg
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **CANCEL_PRINT** |  | 1st press arms (expires 60 s, also while paused), 2nd press cancels + _PRINT_CLEANUP |
 | **CHANGE_FILAMENT** |  | M600 for humans — works from idle too (heats) |
 | **CHANGE_FILAMENT_RESUME** |  | internal continuation after the load |
-| **CLEAR_DIALOG_RECOVERY** | CONFIRM=0 | Confirm recovery after inspecting the machine and releasing the SD reader |
 | **M0** |  | slicer pause — mapped to PAUSE |
 | **M1** |  | slicer pause — mapped to PAUSE |
 | **M600** |  | filament change (park, unload, wait for load) |
 | **PAUSE** | REASON='User' | pause + park (mode-aware) |
 | **PURGE_MORE** |  | purge 15 mm more (after change/resume) |
 | **QUICK_PAUSE** |  | alias for PAUSE |
-| **RELEASE_DIALOG_READER** |  | Explicitly release a held SD reader after stop (press twice) |
 | **RESUME** |  | the full resume sequence (ch. 6) |
-| _DIALOG_FINISH_CANCEL |  | — |
-| _DIALOG_RECOVERY_STATUS |  | — |
 | _FILAMENT_INSERTED |  | (Insert) Filament detected - acknowledge |
 | _FILAMENT_RUNOUT |  | (Runout) Filament empty - alarm + pause at the next layer boundary |
 | _PARK_HEAD |  | park the head at a safe point before a pause (retract stored for the resume) |
@@ -5143,7 +5138,6 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _AV_HOMING_AV | — | delayed_gcode hook (08_print_start_stop.cfg) |
 | _AV_PRINT_AV | — | delayed_gcode hook (08_print_start_stop.cfg) |
 | _PAUSE_NOW_ARM_OFF | — | delayed_gcode hook (09_pause_filament.cfg) |
-| _DIALOG_RELEASE_ARM_CLEAR | — | delayed_gcode hook (09_pause_filament.cfg) |
 | _SENSOR_GRACE_OFF | — | delayed_gcode hook (09_pause_filament.cfg) |
 | _AV_PAUSE_AV | — | delayed_gcode hook (09_pause_filament.cfg) |
 | _AV_FILAMENT_AV | — | delayed_gcode hook (09_pause_filament.cfg) |
