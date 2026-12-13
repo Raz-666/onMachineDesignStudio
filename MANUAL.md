@@ -266,7 +266,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-11-30.107l`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107m`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -1929,18 +1929,18 @@ the file list — only the image goes away. Console: `LITHO_CREATE INDEX=0`
 
 **Spray stencils (R267)** — the same images, cut into tone bands
 (LCD: `Tools > Stencil`, reuses the lithophane image list): the picture is
-quantized into **2–4 tone bands** (`Bands` setting) and EVERY band becomes
+quantized into **1–4 tone bands** (`Bands` setting); 1 creates one motif plate, and each band becomes
 its own flat stencil plate — the cutouts are exactly that tone, so you
 spray **lightest first, darkest last**, stacking the plates on pins.
 Design agreed with the user: bridges are **automatic at 3× nozzle**
 (floating plate pieces — the center of an "O" — stay attached, thin enough
 to hardly show when spraying), every plate is a **rectangle with 4
 registration holes D4.2 mm at the SAME position** (stack on M4 pins,
-same corner orientation), and **Negative ON** adds one extra plate where
-the motif stands and the background sprays through (two-color companion).
+same corner orientation). **Negative ON** swaps cutouts and material on each
+plate without adding a plate; bridges and registration holes are retained.
 If the image cannot fill the requested band count (flat-color logos),
 the generator honestly makes FEWER, healthy plates and says so. Settings:
-Bands 2–4, Edge 40–220 mm (longer picture edge; aspect follows), Thick
+Bands 1–4, Edge 40–220 mm (longer picture edge; aspect follows), Thick
 0.4–2 mm, Negative. Console: `STENCIL_CREATE INDEX=0`.
 
 ### 5.7 Gaskets — the built-in seal maker
@@ -3177,12 +3177,11 @@ occur in the file are editable — the activator rows of absent features show
 without TYPES data stay fully editable as before).
 
 **Live Tuning menu:** The normal Velocity, Extrusion, Retraction and
-Temps & Fan controls appear first, in their familiar order. The optional
-**Live overrides** / **Temp overrides** submenus contain the release actions.
-These do not reset a value: they remove the selected live priority so a later
-applicable file or profile command can take control. The current value stays
-unchanged until then. **What is this?** also shows a short LCD hint and logs
-an explanation. Acccap is separate under **Acccap options**.
+Temps & Fan controls appear in their familiar order, without separate
+release menus. Active-job priority is cleared on job reset; the existing
+AS SLICED / AS LEGACY start decision remains separate. In AS SLICED, saved
+feature overrides remain ignored until explicitly edited during the job; only
+the edited fields take effect. Acccap is separate under **Acccap options**.
 
 **Machine limits**
 
@@ -4565,7 +4564,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-501 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **308 public + 161 internal macros exist in total** (469 `gcode_macro` + 32 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+504 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **309 public + 163 internal macros exist in total** (472 `gcode_macro` + 32 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4751,7 +4750,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _RESUME_COMMON | UNRETRACT=-1.0 | shared resume path: XY at safe height first, refill the park retract, then Z down |
 | _V09_PAUSE |  | Version sentinel of 09_pause_filament.cfg |
 
-### Live tuning — 10_live_tuning.cfg (58)
+### Live tuning — 10_live_tuning.cfg (61)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **APPLY_TYPE** | TYPE='' | feature switch: sets current_type + applies the active overrides for THIS feature (speed % x clean global via M99220, absolute accel via M99204, ironing flow via M99221) — injected after every ;TYPE: by the post-processor |
@@ -4801,11 +4800,14 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **SET_SUPPORT_ACCEL** | ACCEL=0 | Support acceleration mm/s^2 - only this feature |
 | **SET_SUPPORT_SPEED** | PERCENT=100 | Support speed in %% ON TOP of the global factor - only this feature |
 | **SET_UNRETRACT_EXTRA** | EXTRA=-1 | every unretract adds EXTRA mm — seals the dot after a travel; 0 = off |
+| **SET_VELOCITY_LIMIT** | ACCEL, VELOCITY, MINIMUM_CRUISE_RATIO, SQUARE_CORNER_VELOCITY | Klipper limits; external ACCEL also updates the independent R2 cap |
 | **SET_Z_HOP** | ENABLE=-1, HEIGHT=0 | Z-hop on firmware retracts: SET_Z_HOP ENABLE=1 HEIGHT=0.4 |
 | _APPLY_OV_RETRACT |  | Push the armed retraction overrides into the firmware |
 | _FAN_CHAIN_NOW |  | The fan computation path right now, as one line (internal, R175c) |
 | _FEAT_TUNING_RESTORE |  | safety net - restore global PA + input shaper after a feature tuning left them on |
-| _LIVE_RESET |  | Reset all live tuning values to default (100%/off) |
+| _LIVE_FEATURE_EDIT | FEATURE='', FIELD='', VALUE=0 | — |
+| _LIVE_RESET | RESTORE_ACCEL=0 | Reset all live tuning values to default (100%/off) |
+| _MACHINE_REAPPLY_ACCEL |  | Reapply the current print candidate under a newly selected cap |
 | _SET_OV_RETRACT | NAME, VALUE | Validate generic retract edit, apply natively, mirror, then persist |
 | _SET_PA | ADVANCE, SMOOTH_TIME | Set PA once - repeat values are swallowed |
 | _START_RETRACTION | CHECK='0', APPLY='' | Internal decided start retraction; CHECK=1 preflight, APPLY=0/1, native acceptance before RAM |
@@ -5047,7 +5049,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **SEAL_INFO** |  | gasket settings + NUT/material tips |
 | **SHAPE_GENERATE** | CONFIRM=0, OUT | Geometry: create the shape file (bumps shape_nonce) |
 | **SHAPE_INFO** |  | Geometry: current settings |
-| **STENCIL_CREATE** | INDEX=0 | spray-stencil set from image slot INDEX (0 = newest picture in the lithophane list): 2–4 tone bands, one plate each + optional negative — bridges 3× nozzle, 4 registration holes D4.2, sprays lightest→darkest (bumps stencil_nonce) |
+| **STENCIL_CREATE** | INDEX=0 | spray-stencil set from image slot INDEX (0 = newest picture in the lithophane list): 1–4 tone bands, one plate each, optional inverted cutouts — bridges 3× nozzle, 4 registration holes D4.2, sprays lightest→darkest (bumps stencil_nonce) |
 | **STENCIL_INFO** |  | stencil settings (bands, edge, thickness, negative) + ready images |
 | **STRINGART_APPLY** | PATTERN=0, SHAPE=0, W=102, H=152, DIAMETER=180, ANCHORS=300, LINES=1700, RING_H=2.4, ARC=2.0, FILE=bild.png | string art job (.136n: SHAPE 0=ROUND / 1=RECT with the photo-size presets, RING_H ring height, ARC strand bow in Z): PATTERN 0=SPIRAL / 1=PHOTO — the ring prints first (2 walls, 3+3 solid, 5% sparse), the strands ride on top in six Z bands as bows, starts 15 deg apart; PHOTO weaves the FILE image (default: the picked one), output lands in the StringArt folder |
 | **STRINGART_IMG** |  | cycles the root image list (the lithophane list, newest first) for the PHOTO pattern |
@@ -5583,3 +5585,13 @@ getrennt gehasht. Fehlende Bilder, andere Projektionen, Glossmaps und unsichere
 Quellen blockieren statt Dekoration zu unterschlagen. OBJ bleibt texturlos.
 Bedienung, Ressourcenlimits und Originalquellenbeleg:
 `docs-notes/BRICKS-TEXTUREN-26.48.md`. Alle Montage-/Druck-/Passungsgrenzen bleiben.
+
+### Image tone controls
+
+Lithophane (including flat stamps) and ColorPicture offer **Invert tones**;
+this reverses light/dark in the output, independently of mirroring. ColorPicture
+continues to print the chosen filament colors in their configured order,
+normally light to dark. `GEN_COLORPIC ... INVERT=1` selects inversion from the
+console. Stencil **Negative** swaps material and cutouts without adding a plate.
+Texture MAP can use its existing **Dir: OUT/IN** control for raised or recessed
+relief. Resolution and minimum usable detail still depend on nozzle and material.

@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107l'
+POSTPROC_RELEASE = 'R2-2026-11-30.107m'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -2087,22 +2087,29 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                 if _zmin287 is None:
                     _zmin287 = _z287
                 _zmax287 = _z287
-    if _claim287 and _realmarks287 < _claim287 * 0.1 and _zmax287 and _zmin287:
-        if _lh287 is None:
-            _lh287 = (_zmax287 - _zmin287) / float(_claim287)
-        if _lh287 and _lh287 > 0:
-            with open(src, 'r', errors='replace') as _pf2:
-                _li287 = 0
-                _nextbound287 = _zmin287 + _lh287
-                for _raw287 in _pf2:
-                    _ls287 = _raw287.strip()
-                    _mzm287 = re.search(r'\bZ([\d.]+)', _ls287)
-                    if _mzm287 and _ls287.startswith(('G0', 'G1', 'G2', 'G3')):
-                        _z287 = float(_mzm287.group(1))
-                        if _z287 >= _nextbound287 - 1e-6:
-                            _markset287.add(_li287)
-                            _nextbound287 += _lh287
-                    _li287 += 1
+    # Some older vase files contain floor marks but no spiral marks.
+    # Recover only a strongly evidenced, monotonic extruding spiral AFTER
+    # the final real mark. Never use travel/hop Z values as layer evidence,
+    # and do not combine guessed marks with sequential-object restarts.
+    if _claim287 and _realmarks287 and _realmarks287 < _claim287 * 0.75:
+        _scan287 = _ZScan()
+        if _lh287 and 0.04 <= _lh287 <= 0.6:
+            _scan287.spiral_threshold = max(0.035, _lh287 - 0.002)
+            _scan287.max_layer_step = min(0.6, max(0.35, _lh287 * 2 + 0.001))
+        _last287 = -1
+        _steps_at_last287 = 0
+        with open(src, 'r', errors='replace') as _pf2:
+            for _li287, _raw287 in enumerate(_pf2):
+                _ls287 = _raw287.strip()
+                if _ls287 == 'LAYER_MARK':
+                    _last287 = _li287
+                    _steps_at_last287 = _scan287.small_rises
+                _scan287.step(_li287, _li287, _ls287)
+        _tail287 = [i for _, i, _ in _scan287.inserts if i > _last287]
+        if (_scan287.obj_changes == 0 and
+                _scan287.small_rises - _steps_at_last287 >= 40 and
+                len(_tail287) >= 3):
+            _markset287.update(_tail287)
     trailing_empty = False
     a_idx = None
     pre_a = None       # R187: a Z-only move directly BEFORE the start mark -
@@ -10195,7 +10202,7 @@ _FS_KEYS_R160 = frozenset(
         'WALL_OUTER', 'WALL_INNER', 'INFILL_SPARSE', 'INFILL_SOLID',
         'SURFACE_TOP', 'SURFACE_BOTTOM', 'BRIDGE', 'GAPS', 'SUPPORT',
         'IRONING', 'SKIRT', 'BRIM', 'OVERHANG_PERIM', 'INTERNAL_BRIDGE',
-        'PRIME_TOWER', 'CUSTOM'))
+        'PRIME_TOWER', 'CUSTOM', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9'))
 
 
 
@@ -14342,7 +14349,14 @@ def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
     n_base = base
     n_top = top
     total_layers = max(1, int(round(height / layer_h)))
-    if not vase:
+    if vase:
+        z_body = round(first_h + (n_base - 1) * layer_h, 3)
+        remaining = height - z_body
+        if remaining < layer_h * 0.5:
+            raise ValueError('vase height leaves no room above the requested %d floor layers' % n_base)
+        revs = max(1, int(round(remaining / layer_h)))
+        total_layers = n_base + revs
+    else:
         total_layers = max(n_base + n_top + 1, total_layers)
 
     # ---- bed placement (centered) ----------------------------------------
@@ -14436,11 +14450,10 @@ def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
 
     # ---- vase spiral body -------------------------------------------------
     if vase:
-        z_body = round(first_h + n_base * layer_h, 3)
-        # spiral starts on top of the solid floor and rises to the target
-        # height; the loop count follows the LAYER budget the vase asked for
-        body_h = max(4.0, height - (z_body - first_h))
-        revs = max(3, int(round(body_h / layer_h)))
+        # The spiral starts at the *last* floor Z and climbs by one layer
+        # per revolution. Starting one layer higher made the very first
+        # extruding move jump across an unsupported layer. A fixed 4 mm
+        # minimum body also made short vases much taller than requested.
         a(';LAYER_CHANGE')
         a(';Z:%.3f' % z_body)
         a(';TYPE:Outer wall')
@@ -14453,6 +14466,12 @@ def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
         # body below otherwise carries only one texture sample per corner
         segs_loop = _subdivide_poly(oxs) + [_subdivide_poly(oxs)[0]]
         for rev in range(revs):
+            # A spiral has no Z-jump, but each completed revolution is one
+            # logical layer. Mark at its seam without inserting any movement.
+            # The ordinary LAYER_MARK/Range machinery can then keep working.
+            if rev > 0:
+                a(';LAYER_CHANGE')
+                a(';Z:%.3f' % (z_body + rev * layer_h))
             for j in range(1, len(segs_loop)):
                 (x0, y0) = segs_loop[j - 1]
                 (x1, y1) = segs_loop[j]
@@ -14485,19 +14504,10 @@ def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
     pts_j = ','.join('[%.1f,%.1f]' % (px, py) for px, py in oxs)
     hdr = ['EXCLUDE_OBJECT_DEFINE NAME=SHAPE_1 CENTER=%.1f,%.1f POLYGON=[%s]'
            % ((minx + maxx) / 2.0, (miny + maxy) / 2.0, pts_j)]
-    types_s = ['WALL-OUTER', 'SURFACE-BOTTOM']
-    if not vase:
-        types_s += ['WALL-INNER', 'SURFACE-TOP']
-        # R217: honest TYPES - solid base/top layers are labeled
-        # 'Bottom/Top surface' (SURFACE-*); INFILL-SOLID only belongs in
-        # the list when internal solid fill really occurs (infill >= 99.5)
-        if infill >= 99.5:
-            types_s.append('INFILL-SOLID')
-        elif 0 < infill < 99.5:
-            types_s.append('INFILL-SPARSE')
-    else:
-        pass    # R217: honest TYPES - the vase spiral is ONE wall (the
-        # body never emits an Inner wall label, so WALL-INNER would lie)
+    # Derive the inventory from every emitted feature tag, including later
+    # solid floor layers. Handwritten conditions drifted from the actual paths.
+    types_s = list(dict.fromkeys(_lookup_type(line[6:].strip().lower()) or 'CUSTOM'
+                                for line in L if line.startswith(';TYPE:')))
     hdr.append('_FILE_INFO MATERIAL=%s LAYER_HEIGHT=%.2g TOTAL_LAYERS=%d '
                'LINE_WIDTH=%.2g LINE_WIDTH_FIRST=%.2g LINE_WIDTH_WALL=%.2g '
                'FLOW_RATIO=1 NOZZLE=%.1f WALL_LOOPS=%d SPEED_OUTER=40 '
@@ -14599,7 +14609,7 @@ def _img_luma(data, kind, max_dim=0):
     return w, h, lum
 
 
-def _litho_grid(lum, w, h, cols, rows, gamma=1.0, levels=0, mirror=True):
+def _litho_grid(lum, w, h, cols, rows, gamma=1.0, levels=0, mirror=True, edge_aware=False):
     """R89: the 'always beautiful without visual feedback' image pipeline.
 
     1. robust contrast stretch (2..98 percentiles - a dark photo or a washed
@@ -14663,9 +14673,25 @@ def _litho_grid(lum, w, h, cols, rows, gamma=1.0, levels=0, mirror=True):
         for x in range(cols):
             xl = x - 1 if x > 0 else 0
             xr = x + 1 if x < cols - 1 else cols - 1
-            br.append((k[0] * (yp[xl] + yp[xr] + yn[xl] + yn[xr])
-                       + k[1] * (yp[x] + yn[x] + yc[xl] + yc[xr])
-                       + 4.0 / 16.0 * yc[x]))
+            if edge_aware:
+                # Range-weighted smoothing: suppress isolated noise while
+                # retaining real high-contrast stencil boundaries. The
+                # physical resolution remains limited by the nozzle grid.
+                center = yc[x]
+                points = ((yp[xl],1),(yp[x],2),(yp[xr],1),
+                          (yc[xl],2),(center,4),(yc[xr],2),
+                          (yn[xl],1),(yn[x],2),(yn[xr],1))
+                num = den = 0.0
+                for value, spatial in points:
+                    diff = (value - center) / 0.12
+                    weight = spatial / (1.0 + diff * diff)
+                    num += value * weight
+                    den += weight
+                br.append(num / den)
+            else:
+                br.append((k[0] * (yp[xl] + yp[xr] + yn[xl] + yn[xr])
+                           + k[1] * (yp[x] + yn[x] + yc[xl] + yc[xr])
+                           + 4.0 / 16.0 * yc[x]))
         blur.append(br)
     grid = blur
     if levels >= 2:
@@ -14675,8 +14701,10 @@ def _litho_grid(lum, w, h, cols, rows, gamma=1.0, levels=0, mirror=True):
     grid = [[1.0 - v for v in row] for row in grid]
     if mirror:
         grid = [list(reversed(r)) for r in grid]  # STANDING: front view reads
-    rep = ('auto-optimize: contrast %d..%d%% stretched, smoothed, mirrored'
-           % (round(lo * 100), round(hi * 100)))
+    rep = ('auto-optimize: contrast %d..%d%% stretched, %s%s'
+           % (round(lo * 100), round(hi * 100),
+              'edge-aware smoothed' if edge_aware else 'smoothed',
+              ', mirrored' if mirror else ''))
     if levels >= 2:
         rep += ', %d brightness levels' % levels
     return grid, rep
@@ -14703,6 +14731,15 @@ class _Sink:
             self.buf = []
 
 
+def _tone_level(value, count):
+    """Nearest of count uniformly spaced tones (darkness 0..1)."""
+    return min(count - 1, max(0, int(value * (count - 1) + 0.5)))
+
+
+def _invert_grid(grid):
+    return [[1.0 - value for value in row] for row in grid]
+
+
 def _img_boost128(grid, factor):
     """R128: contrast boost on a 0..1 grid - pushes midtones apart so level
     edges stand out (sketch lines, logos, text contours)."""
@@ -14721,7 +14758,7 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                      version=1, border=0.0, corner_r=0.0, col_mode='OFF',
                      contrast=True, mirror_x=0, mirror_y=0, contour=0,
                      stamp=0, stamp_base=5.0, stamp_tol=0.25, handle=0,
-                     stamp_infill=10.0):
+                     stamp_infill=10.0, invert=False):
     """R128 (field report): photo -> lithophane printed FLAT as clean STEPS.
 
     The old terraced thickness map printed wavy Z relief - the nozzle dove
@@ -14831,6 +14868,9 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
     grid, rep = _litho_grid(lum, w, h, cols, rows, gamma=gamma, levels=0,
                             mirror=False)
     grid = grid[::-1]
+    if invert:
+        grid = _invert_grid(grid)
+        rep += ' + inverted'
     if contrast:
         grid = _img_boost128(grid, 1.35)
         rep += ' + contrast boost'
@@ -14847,7 +14887,7 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
     # quantize into steps: 0 = lightest (the base) ... L-1 = darkest.
     # R133g: NEAREST level (not floor) - a clean 3-tone image keeps its
     # middle tone even with the contrast boost on.
-    LV = [[min(L - 1, int(grid[r][c] * L + 0.5)) for c in range(cols)]
+    LV = [[min(L - 1, _tone_level(grid[r][c], L)) for c in range(cols)]
           for r in range(rows)]
 
     # R149 field report: with some images the linear 1/L cuts leave every
@@ -15458,9 +15498,9 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     frame with 4 registration holes (same bed position in every file - the
     layers align on pins). Floating plate pieces (islands) get bridges
     3x nozzle wide before the gcode is written (measured, not assumed -
-    see r267_stencil_check). negative=1 adds one extra plate where the
-    MOTIF stands and the background (band 0) sprays through - the classic
-    two-color companion. Output like every generator: G-code directly,
+    see r267_stencil_check). negative=1 reverses the cut/solid polarity
+    of every requested tone plate without creating an additional plate.
+    Output like every generator: G-code directly,
     thin plate, no slicer.
     Returns (first_path, info) with info['files'] = all stencil paths.
     """
@@ -15513,9 +15553,9 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     # blur, contrast boost, NO mirror (top view reads straight), top at
     # the back of the bed
     grid, rep = _litho_grid(lum, w, h, cols, rows, gamma=1.0, levels=0,
-                            mirror=False)
+                            mirror=False, edge_aware=True)
     grid = grid[::-1]
-    grid = _img_boost128(grid, 1.35)
+    grid = _img_boost128(grid, 1.10)
     rep += ' + contrast boost'
 
     # quantize into S tone bands (0 = lightest = background). R267 rules:
@@ -15536,23 +15576,50 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
         return cc
 
     def _lin267(n):
-        return [[min(n - 1, int(grid[r][c] * n + 0.5))
+        return [[min(n - 1, _tone_level(grid[r][c], n))
                  for c in range(cols)] for r in range(rows)]
 
     def _recut267(n):
-        cut = []
-        for _k in range(1, n):
-            _pos = min(len(_vals267) - 1,
-                       max(0, int(round(_k * len(_vals267) / float(n)))))
-            cut.append(_vals267[_pos])
-
-        def _lvl(v):
-            for _k, _cv in enumerate(cut):
-                if v < _cv:
-                    return _k
-            return len(cut)
-        return [[max(0, min(n - 1, _lvl(grid[r][c])))
-                 for c in range(cols)] for r in range(rows)]
+        # Minimum-error 1-D tonal clustering on a bounded histogram. Unlike
+        # percentile cuts this can preserve a small but printable accent
+        # when a flat background occupies most of the image. Equal tones
+        # never get split into arbitrary spatial speckles.
+        hist = [0] * 256
+        for v in _vals267:
+            hist[min(255, max(0, int(v * 255 + 0.5)))] += 1
+        counts, sums, squares = [0], [0], [0]
+        for i, count in enumerate(hist):
+            counts.append(counts[-1] + count)
+            sums.append(sums[-1] + i * count)
+            squares.append(squares[-1] + i * i * count)
+        minimum = max(1, int(math.ceil(rows * cols * 0.02)))
+        previous = [float('inf')] * 257
+        previous[0] = 0.0
+        cuts = []
+        for _ in range(n):
+            current = [float('inf')] * 257
+            back = [-1] * 257
+            for end in range(1, 257):
+                for start in range(end):
+                    cnt = counts[end] - counts[start]
+                    if cnt < minimum or not math.isfinite(previous[start]):
+                        continue
+                    sm = sums[end] - sums[start]
+                    cost = previous[start] + squares[end] - squares[start] - sm * sm / cnt
+                    if cost < current[end]:
+                        current[end], back[end] = cost, start
+            cuts.append(back)
+            previous = current
+        if not math.isfinite(previous[256]):
+            return None
+        bounds = []
+        end = 256
+        for k in range(n - 1, 0, -1):
+            end = cuts[k][end]
+            bounds.append(end)
+        bounds.reverse()
+        return [[sum(int(v * 255 + 0.5) >= boundary for boundary in bounds)
+                 for v in row] for row in grid]
 
     def _thin267(cc):
         return any(k < rows * cols * 0.02 for k in cc)
@@ -15561,10 +15628,10 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     _cnt267 = _cnt267f(LV, S)
     if _thin267(_cnt267) and len(set(_vals267)) >= S:
         _lv2 = _recut267(S)
-        _cc2 = _cnt267f(_lv2, S)
-        if not _thin267(_cc2):
+        _cc2 = _cnt267f(_lv2, S) if _lv2 is not None else [0] * S
+        if _lv2 is not None and not _thin267(_cc2):
             LV, _cnt267 = _lv2, _cc2
-            notes.append('tone bands recut at pixel percentiles (linear '
+            notes.append('tone bands recut by weighted tonal clusters (linear '
                          'cuts left a band under 2%)')
     while S > 2 and _thin267(_cnt267):
         S -= 1
@@ -15572,8 +15639,8 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
         _cnt267 = _cnt267f(LV, S)
         if _thin267(_cnt267) and len(set(_vals267)) >= S:
             _lv2 = _recut267(S)
-            _cc2 = _cnt267f(_lv2, S)
-            if not _thin267(_cc2):
+            _cc2 = _cnt267f(_lv2, S) if _lv2 is not None else [0] * S
+            if _lv2 is not None and not _thin267(_cc2):
                 LV, _cnt267 = _lv2, _cc2
         notes.append('steps reduced to %d - the image cannot fill more '
                      'healthy tone bands (a band under 2%% of the area '
@@ -15595,15 +15662,13 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
                  % (3, 3.0 * nozzle, bw, 4, hole_d))
 
     def _plate267(band):
-        """plate mask for one stencil: frame + all window cells whose tone
-        is NOT `band` (band=-1: the negative - plate = motif = bands 1..)"""
+        """Frame and window material; negative swaps the selected cutout."""
         m = [[True] * GC for _ in range(GR)]
         for r in range(rows):
             for c in range(cols):
-                if band < 0:
-                    cut = LV[r][c] == 0
-                else:
-                    cut = LV[r][c] == band
+                cut = LV[r][c] == band
+                if negative:
+                    cut = not cut
                 if cut:
                     m[FR + r][FR + c] = False
         for (hx, hy) in _holes267:
@@ -15658,9 +15723,6 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     bridges_all = []
     jobs = ([(1, 'SchabloneMotiv')] if single_stencil else
             [(k, 'Schablone%d' % (k + 1)) for k in range(S)])
-    if negative:
-        jobs.append((-1, 'SchabloneNeg'))
-
     for (band, label) in jobs:
         mask = _plate267(band)
         nbr, ok = _stencil_bridges267(mask, bw)
@@ -15696,9 +15758,8 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
               ' order: lightest first, darkest last (each darker layer'
               ' sprays THROUGH its own stencil on top of the previous)'
               % hole_d)
-            a('; %s' % ('NEGATIVE: the motif stands, the background sprays'
-                        ' through - the two-color companion'
-                        if band < 0 else
+            a('; %s' % ('NEGATIVE: cutouts and material swapped for band %d of %d'
+                        % (band + 1, S) if negative else
                         'band %d of %d: cutout = this tone only'
                         % (band + 1, S)))
             for _n267 in notes:
@@ -15786,7 +15847,7 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
             'thickness': n_layers * layer_h, 'bridges': bridges_all,
             'hole_d': hole_d, 'frame': frame_w, 'notes': notes,
             'masks': masks, 'bands': _cnt267, 'grid': (GR, GC),
-            'window': (FR, FR, cols, rows)}
+            'window': (FR, FR, cols, rows), 'negative': bool(negative)}
     return os.path.join(out_dir, files[0]), info
 
 
@@ -18598,7 +18659,7 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                     col_layers=0, border=0.0, corner_r=0.0, col_mode='OFF',
                     contrast=True, mirror_x=0, mirror_y=0, contour=0,
                     stamp=0, stamp_base=5.0, stamp_tol=0.25, handle=0,
-                    stamp_infill=10.0, stands=1):
+                    stamp_infill=10.0, stands=1, invert=False):
     """R89: photo -> lithophane g-code, printed STANDING (vertical).
 
     Why standing (the field recipe from itslitho/3dp.rocks research): the
@@ -18615,6 +18676,7 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
     contour/stamp/handle are FLAT-only (STANDING raises - blind-safe:
     the error names the fix instead of silently ignoring).
     """
+    invert = str(invert).strip().lower() in ('1', 'true', 'on', 'yes')
     _or106 = str(orient or 'STANDING').upper()
     if _or106 not in ('STANDING', 'FLAT'):
         raise ValueError('litho ORIENT must be STANDING or FLAT')
@@ -18664,7 +18726,7 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                                 mirror_x=_mx168, mirror_y=_my168,
                                 contour=_ct168, stamp=_st168,
                                 stamp_base=stamp_base, stamp_tol=stamp_tol,
-                                handle=_hd168, stamp_infill=stamp_infill)
+                                handle=_hd168, stamp_infill=stamp_infill, invert=invert)
     height_mm = max(30.0, min(float(height_mm or 100.0), 200.0))
     layer_h = max(0.08, min(float(layer_h or 0.12), 0.2))
     levels = max(0, min(int(levels or 0), 16))
@@ -18715,6 +18777,9 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
     width_mm = cols * wid
 
     grid, rep = _litho_grid(lum, w, h, cols, rows, gamma=gamma, levels=levels)
+    if invert:
+        grid = _invert_grid(grid)
+        rep += ' + inverted'
     # R168: the user's mirror on the STANDING plate - applied after the
     # built-in front-view mirror, so mirror_x/mirror_y flip exactly what
     # the front view shows
@@ -21972,9 +22037,10 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
 def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
                   band_h=0.8, ironing=True, brim_loops=3, gamma=1.0,
                   material='PLA', bed=None, bed_margin=6.0, nozzle=0.6,
-                  out_dir='.', version=1, contrast=True, swap=True):
+                  out_dir='.', version=1, contrast=True, swap=True, invert=False):
     """R120: photo -> COLOR picture (settings mirror the lithophane generator).
 
+    invert = str(invert).strip().lower() in ('1', 'true', 'on', 'yes')
     width_mm = the picture size in XY on the bed (Y follows the aspect).
     bands = 2..8 luminance levels, LIGHT FIRST: band 0 = the lightest color
     and covers the whole area (the base), every darker band prints its
@@ -22044,6 +22110,9 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
     grid, rep = _litho_grid(lum, w, h, cols, rows, gamma=gamma, levels=0,
                             mirror=False)
     grid = grid[::-1]
+    if invert:
+        grid = _invert_grid(grid)
+        rep += ' + inverted'
     if contrast:
         grid = _img_boost128(grid, 1.35)
         rep += ' + contrast boost'
@@ -22051,7 +22120,7 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
     # quantize into band levels: 0 = lightest ... bands-1 = darkest
     # R133g: NEAREST level (not floor) - clean multi-tone images keep
     # their middle tones even with the contrast boost on
-    LV = [[min(bands - 1, int(grid[r][c] * bands + 0.5))
+    LV = [[min(bands - 1, _tone_level(grid[r][c], bands))
            for c in range(cols)] for r in range(rows)]
     total_layers = bands * n_band
     cx = (ux0 + ux1) / 2.0
@@ -22293,7 +22362,7 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
             'colors': [_cols120[i] for i in range(bands)],
             'color_names': [COLORPIC_PALETTE[c][0] for c in _cols120],
             'ironing': bool(ironing), 'swap': bool(swap),
-            'contrast': bool(contrast), 'tower': tower is not None,
+            'contrast': bool(contrast), 'invert': bool(invert), 'tower': tower is not None,
             'notes': notes}
     return out, info
 
@@ -24608,7 +24677,7 @@ def _gen_normalize_speeds(path, print_f=3600, travel_f=10800,
                 # geometry does not inherit a slicer flow anyway)
                 ln = _re159.sub(r'(FLOW_RATIO=)[\d.]+', r'\g<1>0.98', ln)
                 # R160: per-feature keys for every type the file really has
-                _mt160 = _re159.search(r'TYPES=([A-Z,-]+)', ln)
+                _mt160 = _re159.search(r'TYPES=([A-Z0-9,-]+)', ln)
                 if _mt160:
                     for _t160 in _mt160.group(1).split(','):
                         _fs160 = 'FS_' + _t160.strip().replace('-', '_')
@@ -24892,6 +24961,14 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
                             geom.set_dia(float(cfg['filament_diameter']))
                         except ValueError:
                             pass
+                    elif m.group(1) == 'layer_height':
+                        try:
+                            _lh_scan = float(cfg['layer_height'])
+                            if 0.04 <= _lh_scan <= 0.6:
+                                scan.spiral_threshold = max(0.035, _lh_scan - 0.002)
+                                scan.max_layer_step = min(0.6, max(0.35, _lh_scan * 2 + 0.001))
+                        except ValueError:
+                            pass
             # ---- 2) layer positions -------------------------------------------------
             # has_marks is only known at EOF - collect BOTH detectors and
             # decide afterwards, exactly like the old two-branch code.
@@ -25084,6 +25161,16 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
             # inject after every layer-change comment
             insert_at = [('after', _aw(p)) for p in comment_matches]
             summary['method'] = 'layer comments'
+            # Some slicers mark only the solid floor of a spiral. Preserve
+            # every real marker and extend only a long continuous tail.
+            _last_comment = comment_matches[-1][0]
+            _tail = [(kind, j if had_v1 else i) for kind, i, j in scan.inserts
+                     if i > _last_comment]
+            if scan.obj_changes == 0 and scan.small_rises >= 40 and len(_tail) >= 3:
+                insert_at += _tail
+                insert_at.sort(key=lambda item: item[1])
+                comment_layers += len(_tail)
+                summary['method'] = 'layer comments + spiral Z scan'
         else:
             # Z-scan fallback: watch extruding moves (E + X/Y), absolute Z only
             insert_at, obj_changes = scan.result(had_v1)
@@ -25112,7 +25199,7 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
     # also holds for UPGRADED files (marks already present) and R2-marked files
     if not summary['by_object']:
         falls = sum(1 for a, b in zip(zs_fall, zs_fall[1:]) if b < a - 1.0)
-        summary['by_object'] = falls > 0
+        summary['by_object'] = falls > 0 or scan.obj_changes > 0
 
     # ---- 3) build the _FILE_INFO call ---------------------------------------------
     info = ['_FILE_INFO']
@@ -25543,11 +25630,14 @@ class _ZScan:
         self.inserts = []
         self.obj_changes = 0
         self.rises = 0          # emitted layer-rise markers (Option B metric)
-        self.big_rises = 0      # extrusion Z jumps > 0.35mm (physical count only, never a marker)
+        self.big_rises = 0      # extrusion Z jumps above max_layer_step (physical count only)
         self.bed_returns = 0    # print-unit restarts: fall >= 1mm back to the bed
         self.z_first_ext = None # Z of the first extruding move
         self.prev_z = None      # effective Z of the last EXTRUDING move
         self.acc = 0.0          # vase-mode accumulator
+        self.spiral_threshold = 0.18  # header layer height replaces this when known
+        self.max_layer_step = 0.35    # larger adaptive steps supported with a known layer height
+        self.small_rises = 0
         self.absolute = True
         self.e_relative = False
         # The file scanner starts from E0 as a compatibility assumption, not
@@ -25604,23 +25694,23 @@ class _ZScan:
             self.prev_z = z
             return
         dz = z - self.prev_z
-        if 0.05 < dz <= 0.35:
+        if 0.05 < dz <= self.max_layer_step:
             self.inserts.append(('before', i, j))
             self.rises += 1
             self.acc = 0.0
         elif 0 < dz <= 0.05:
+            self.small_rises += 1
             self.acc += dz
-            if self.acc >= 0.18:
+            if self.acc >= self.spiral_threshold:
                 self.inserts.append(('before', i, j))
                 self.rises += 1
                 self.acc = 0.0
-        elif dz > 0.35:
-            # Option B: a staircase layer taller than the marker cap (e.g.
-            # 0.4 mm adaptive layer) still IS a physical layer - counted
-            # here, never turned into a marker (byte parity of the marker
-            # stream is a hard requirement).
+        elif dz > self.max_layer_step:
+            # Unusually large extrusion jumps remain physical estimates,
+            # but are too ambiguous to insert a live layer marker safely.
             self.big_rises += 1
         elif dz < -1.0 and self.prev_z >= 1.6:
+            self.acc = 0.0
             self.obj_changes += 1
             # R258: a real sequential/by-object restart returns Z to the
             # bed (first-layer height + margin) - string-art style drapes
@@ -32667,6 +32757,7 @@ def watch(directory, interval=5.0, once=False):
                     if str(rv.get('litho_colmode', 'OFF') or 'OFF').upper()
                     in ('OFF', 'LAST', 'EACH') else 'OFF',
                     contrast=_vbl89('litho_contrast', True),
+                    invert=_vbl89('litho_invert', False),
                     # R168: mirror / contour / stamp / handle
                     mirror_x=_vbl89('litho_mirror_x', False),
                     mirror_y=_vbl89('litho_mirror_y', False),
@@ -32781,7 +32872,7 @@ def watch(directory, interval=5.0, once=False):
                     os.path.dirname(os.path.abspath(directory).rstrip('/')),
                     'config', 'printer.cfg'))
                 _st_par267 = dict(
-                    steps=max(2, min(int(_vfl267('stencil_steps', 3)), 4)),
+                    steps=max(1, min(int(_vfl267('stencil_steps', 3)), 4)),
                     size_mm=_vfl267('stencil_size', 100.0),
                     layer_h=_vfl267('stencil_layer_h', 0.2),
                     thick=_vfl267('stencil_thick', 0.8),
@@ -33239,6 +33330,7 @@ def watch(directory, interval=5.0, once=False):
                     brim_loops=max(0, min(int(_vfc120('colorpic_brim', 3)), 8)),
                     swap=_vbc120('colorpic_swap', True),
                     contrast=_vbc120('colorpic_contrast', True),
+                    invert=_vbc120('colorpic_invert', False),
                     material=str(rv.get('material', 'PLA') or 'PLA'),
                     bed=_cbed120, nozzle=_gen_nozzle(directory), out_dir=_gensub(directory, 'colorpic'),
                     version=max(1, min(int(_vfc120('gen_version', 1)), 99)))

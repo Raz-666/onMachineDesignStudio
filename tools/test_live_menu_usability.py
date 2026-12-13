@@ -34,30 +34,19 @@ class LiveMenuUsability(unittest.TestCase):
         for parent,ids in self.parents.items():
             with self.subTest(parent=parent):
                 before=[x for x in children(self.old,parent) if x not in ids and x!='__acceffective']
-                after=[x for x in children(self.now,parent) if x not in ('__priority','__acceffective')]
+                after=[x for x in children(self.now,parent) if x != '__acceffective']
                 self.assertEqual(before,after)
-        self.assertEqual(['__spd','__mv','__acc','__mcr','__scv','__acceffective','__priority'], children(self.now,'__main __live __lmo __vel'))
-        self.assertEqual(['__lret','__lretspd','__lunret','__lunretx','__priority'], children(self.now,'__main __live __lmo __lrm'))
+        self.assertEqual(['__spd','__mv','__acc','__mcr','__scv','__acceffective'], children(self.now,'__main __live __lmo __vel'))
+        self.assertEqual(['__lret','__lretspd','__lunret','__lunretx'], children(self.now,'__main __live __lmo __lrm'))
     def test_normal_control_bodies_are_unchanged(self):
         for parent,ids in self.parents.items():
             for child in children(self.old,parent):
                 if child not in ids:
                     sec='menu '+parent+' '+child
                     self.assertEqual(dict(self.old.items(sec)),dict(self.now.items(sec)),sec)
-    def test_each_release_has_identical_command_and_short_english_label(self):
-        for parent,ids in self.parents.items():
-            for name in ids:
-                before='menu '+parent+' '+name; after='menu '+parent+' __priority '+name
-                self.assertEqual(self.old.get(before,'gcode'),self.now.get(after,'gcode'))
-                label=self.now.get(after,'name')
-                self.assertTrue(label.startswith('Release '),label)
-                self.assertLessEqual(len(label),16,label)
-    def test_help_explains_no_immediate_reset_and_lcd_receives_message(self):
+    def test_no_release_submenus_or_extra_controls(self):
         for parent in self.parents:
-            section='menu '+parent+' __priority __help'
-            g=self.now.get(section,'gcode').lower()
-            self.assertIn('m117 ',g);self.assertIn('current',g)
-            self.assertTrue('unchanged' in g or 'without changing' in g,section)
+            self.assertFalse(any(s.startswith('menu '+parent+' __priority') for s in self.now.sections()))
     def test_web_menu_has_identical_order_and_actions(self):
         nodes={}
         def walk(n):
@@ -66,9 +55,6 @@ class LiveMenuUsability(unittest.TestCase):
         walk(json.loads((ROOT/'web/menu_structure.json').read_text())['tree'])
         for parent,ids in self.parents.items():
             self.assertEqual([parent+' '+x for x in children(self.now,parent)],[x['id'] for x in nodes[parent]['children']])
-            for name in ids:
-                ident=parent+' __priority '+name
-                self.assertEqual(self.now.get('menu '+ident,'gcode').strip().splitlines(), nodes[ident]['gcode'])
         self.assertNotIn('LIVE frei', (ROOT/'menus/lcd_menues.cfg').read_text())
 
 if __name__=='__main__':unittest.main(verbosity=2)

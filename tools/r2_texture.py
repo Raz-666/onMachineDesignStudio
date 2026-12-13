@@ -360,19 +360,19 @@ def _map_prepare(img):
         border.append(pi[0, y])
         border.append(pi[iw - 1, y])
     bmean = sum(border) / float(len(border))
-    bg_dark = bmean < best_t
-    span = max(1, (255 - best_t) if bg_dark else best_t)
+    bg_dark = bmean <= best_t
+    span = max(1.0, (255.0 - bmean) if bg_dark else bmean)
     from PIL import Image as _I238
     out = _I238.new('L', (iw, ih))
     po = out.load()
     for y in range(ih):
         for x in range(iw):
             v = pi[x, y]
-            fg = (v > best_t) if bg_dark else (v < best_t)
+            fg = (v > best_t) if bg_dark else (v <= best_t)
             if not fg:
                 po[x, y] = 0
             else:
-                po[x, y] = min(255, 60 + int(abs(v - best_t) * 195 / span))
+                po[x, y] = min(255, 60 + int(max(0.0, (v - bmean) if bg_dark else (bmean - v)) * 195 / span))
     return out.filter(ImageFilter.GaussianBlur(1.2))
 
 

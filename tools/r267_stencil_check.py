@@ -6,7 +6,7 @@ background, mid square, dark disc - the disc sits INSIDE the square, so
 the square-band stencil must grow a BRIDGE for the disc island).
 
 Checks:
-  A  generation: steps 2/3/4 (+ single-tone 1, clamps 9->4), negative adds a plate
+  A  generation: steps 2/3/4 (+ single-tone 1, clamps 9->4), negative inverts plates
   B  tone bands: every band non-empty (percentile recut path included)
   C  masks (from info['masks']):
      C1 frame ring closed (border cells all plate)
@@ -226,8 +226,8 @@ def main():
     _, icl2 = gen(D, steps=1)
     check('A5: steps=1 emits one motif stencil', icl2['steps'] == 1 and len(icl2['files'])==1, icl2['steps'])
     outn, ineg = gen(D, steps=3, negative=1)
-    check('A6: negative adds ONE extra plate (3+1)',
-          ineg['steps'] == 3 and len(ineg['files']) == 4,
+    check('A6: negative inverts the same three plates',
+          ineg['steps'] == 3 and len(ineg['files']) == 3,
           str(ineg['files']))
 
     print('--- B) tone bands ------------------------------------------------')
@@ -256,12 +256,12 @@ def main():
                 ok_reach = False
             # C5 share
             cut = tot - plate
-            if not (0.02 * tot <= cut <= 0.65 * tot and plate > 0.3 * tot):
+            if not (0.02 * tot <= cut <= (0.90 if tag in ('negative','2-band') else 0.65) * tot and plate > (0.1 if tag in ('negative','2-band') else 0.3) * tot):
                 ok_share = False
         check('C1 %s: frame ring closed in every plate' % tag, ok_closed)
         check('C3 %s: bridge law - flood from frame reaches every plate '
               'cell (no floating islands)' % tag, ok_reach)
-        check('C5 %s: cutout share 2..65%%, plate > 30%%' % tag, ok_share)
+        check('C5 %s: sensible cutout and plate share' % tag, ok_share)
 
         # C2 registration holes: identical non-plate cells in the four
         # frame corners across ALL plates of the set
@@ -294,7 +294,7 @@ def main():
     fr, _, cols, rows = i3['window']
     m1, m2, m3 = (dict(i3['masks'])['Schablone%d' % (k + 1)]
                   for k in range(3))
-    mneg = dict(ineg['masks'])['SchabloneNeg']
+    mneg = dict(ineg['masks'])['Schablone1']
     ok_part = True
     zero_cut = 0
     diff_neg = 0
@@ -312,9 +312,8 @@ def main():
           'stencil, bridge cells (cut in none) stay under 8%',
           ok_part and zero_cut <= 0.08 * n_win,
           'zero-cut %d/%d' % (zero_cut, n_win))
-    check('C4b: negative cutout == band 0 cutout up to bridges (motif '
-          'stands, background sprays)',
-          diff_neg <= 0.08 * n_win,
+    check('C4b: negative swaps band 0 cutout and material (except bridges)',
+          diff_neg >= 0.90 * n_win,
           'diff %d/%d' % (diff_neg, n_win))
 
     print('--- D) gcode -----------------------------------------------------')

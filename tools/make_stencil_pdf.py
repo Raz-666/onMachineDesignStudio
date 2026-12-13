@@ -48,7 +48,7 @@ def _make_emblem_png(path):
 
 def _make_gradient_photo_png(path):
     """4-Ton-Landschaftsmotiv mit vier um den Graumittelpunkt 128 balancierten
-    Bändern (248, 198, 122, 18), sodass nach dem 1,35×-Kontrastboost alle 4
+    Bändern (248, 198, 122, 18), sodass nach der Kontrastanpassung alle 4
     Tonbänder je ~20..30 % Fläche tragen und 4 Platten gebaut werden."""
     w, h = 220, 160
     im = PILImage.new('L', (w, h), 248)
@@ -221,9 +221,7 @@ def _parse_stencil_menu():
 
 # --------------------------------------------------------- D6-Echtlauf-Grafiken
 def _fig_stencil_plates(tmpdir, info, out_png):
-    """Abb. 1: 2×2-Ansicht der echten Layer-2-Werkzeugbahnen aller 4 erzeugten
-    Platten (`Schablone1..3` + `SchabloneNeg`) mit Hervorhebung der 4 identischen
-    D4.2-Passlöcher und der automatischen 3×-Düse-Haltestege."""
+    """Echte Layer-2-Bahnen der invertierten Platten mit Passlöchern und Stegen."""
     W_img, H_img = 1520, 1340
     im = PILImage.new('RGB', (W_img, H_img), '#ffffff')
     dr = ImageDraw.Draw(im)
@@ -233,17 +231,16 @@ def _fig_stencil_plates(tmpdir, info, out_png):
     f_sm = font(13)
 
     dr.text((28, 18),
-            'Echte Werkzeugbahnen (Layer 2) aller 4 erzeugten Platten — 3-Ton-Ringmotiv + Negativ',
+            'Echte Werkzeugbahnen (Layer 2) der invertierten 3-Ton-Platten',
             fill='#1c4e8c', font=f_title)
     dr.text((28, 50),
             'Blau = WALL-OUTER-Konturen · Hellblau = INFILL-SOLID-Vollfläche · Rot = 4× Passloch D4,2 mm · Orange = 3×-Düse-Haltesteg',
             fill='#58595b', font=f_lbl)
 
     titles = [
-        ('1. Schablone1 (Band 0 = heller Hintergrund offen)', 'Sprühstufe 1 (hellste Farbe)'),
-        ('2. Schablone2 (Band 1 = Außenring offen)', 'Sprühstufe 2 (Mittelton, Inselsteg aktiv)'),
-        ('3. Schablone3 (Band 2 = Kern + Banner offen)', 'Sprühstufe 3 (dunkelster Akzent)'),
-        ('4. SchabloneNeg (Negativ: Motiv steht, Rand offen)', 'Einzel-Konturschablone'),
+        ('1. Schablone1 (Band 0 invertiert)', 'Invertierte Sprühstufe 1'),
+        ('2. Schablone2 (Band 1 invertiert)', 'Invertierte Sprühstufe 2'),
+        ('3. Schablone3 (Band 2 invertiert)', 'Invertierte Sprühstufe 3'),
     ]
 
     wid = 0.4 * 1.08
@@ -358,7 +355,7 @@ def _fig_guards_and_stack(info_4band, info_reduced, hole_delta_mm, out_png):
     dr.text((40, 34), 'A. 2-%-Flächenwächter & Plattenreduktion (R267)',
             fill='#1c4e8c', font=f_title)
     dr.text((40, 62),
-            'Jedes Band unter 2,0 % Fensterfläche wäre haarfein — Perzentil-Recut oder Reduktion:',
+            'Jedes Band unter 2,0 % Fensterfläche wäre haarfein — gewichtete Tontrennung oder Reduktion:',
             fill='#58595b', font=f_sm)
 
     tot4 = float(sum(info_4band['bands']))
@@ -462,7 +459,7 @@ def _fig_guards_and_stack(info_4band, info_reduced, hole_delta_mm, out_png):
             'Goldene Sprühregel: Immer Schablone1 -> Schablone2 -> Schablone3!',
             fill='#b35c00', font=f_sub)
     dr.text((816, 561),
-            'Für 1-Schuss-Logo auf fertigem Untergrund: Negativ = ON -> SchabloneNeg nutzen.',
+            'Ein Motiv: Bands = 1; Negativ vertauscht Material und Aussparung.',
             fill='#222222', font=f_sm)
 
     im.save(out_png)
@@ -524,7 +521,7 @@ def build_pdf(out_pdf):
             titel='Sprüh-Schablonen (Stencil) — Methodik, Insel-Topologie & Blindbedienung',
         )
         st = doc.story
-        st += P('26.46: Bands=1 erzeugt zusätzlich eine Motivschablone (dunkles Motiv ausgespart), '
+        st += P('Bands=1 erzeugt genau eine Motivschablone (dunkles Motiv ausgespart), '
                 'nicht nur eine einzige Drucklage. Bands=2..4 bleibt das Tonset. Die Materialmasken werden '
                 'nun tatsächlich zeilenweise gefüllt, ohne Extrusionsverbindungen über Aussparungen. '
                 'Die folgenden Abbildungen werden aus diesen neuen realen Druckpfaden erzeugt.')
@@ -534,12 +531,12 @@ def build_pdf(out_pdf):
             [
                 ['Menüpfad am Display', 'Tools > Stencil  (nutzt die gemeinsame Bildliste im gcodes-Root)'],
                 ['G-Code-Makros / Engine', 'STENCIL_INFO · STENCIL_CREATE  ->  r2_postproc.make_stencil()'],
-                ['Tonbänder (Bands)', '2 .. 4 Bänder (Default 3) · je Band eine eigene flache G-Code-Platte'],
+                ['Tonbänder (Bands)', '1 .. 4 Bänder (Default 3) · je Band eine eigene flache G-Code-Platte'],
                 ['Bildgröße & Plattendicke', 'Edge 40 .. 220 mm (längere Bildkante) · Thick 0,4 .. 2,0 mm (Default 0,8 mm)'],
                 ['Rahmen & Passstift-Register', 'Umlaufender 8,0-mm-Rahmen + 4× Passloch D4,2 mm (M4) an identischer Bettposition'],
                 ['Automatische Inselbrücken', '_stencil_bridges267(): 8er-Flood-Fill, Stegbreite 3× Düse (max. 80 Iterationen)'],
-                ['Negativ-Zusatzplatte', 'Negativ = ON erzeugt zusätzlich Vnn_SchabloneNeg_<Stamm>.gcode'],
-                ['Ausgabeordner & Dateinamen', 'gcodes/Stencil/Vnn_Schablone1..4_<Stamm>.gcode (+ optional SchabloneNeg)'],
+                ['Negativ', 'Negativ = ON vertauscht Aussparung und Material, ohne Zusatzplatte'],
+                ['Ausgabeordner & Dateinamen', 'gcodes/Stencil/Vnn_SchabloneMotiv oder Schablone1..4_<Stamm>.gcode'],
             ],
             [56 * mm, 106 * mm],
         )[0]
@@ -575,30 +572,30 @@ def build_pdf(out_pdf):
             'wid   = max(0.40, nozzle · 1.08)          [0,432 mm @ 0,4-mm-Düse]<br/>'
             'cols  = round(size_mm / wid)              [falls w &gt;= h, sonst rows]<br/>'
             'W, H  = cols·wid + 2·frame_w,  rows·wid + 2·frame_w   [frame_w = 8,0 mm]<br/>'
-            'v\'    = clip((v_stretch - 0.5) · 1.35 + 0.5,  0.0,  1.0)   [Boost R128]',
+            'v\'    = clip((v_stretch - 0.5) · 1.10 + 0.5,  0.0,  1.0)   [Boost R128]',
             'Längere Motivkante = Edge (size_mm). Falls W oder H den nutzbaren Bauraum (Bett minus '
             '2 × 6 mm Rand) überschreitet, skaliert _sc267 das Fenster proportional herunter und '
             'dokumentiert den Prozentfaktor ehrlich im G-Code-Header.'
         )
         st += SP(2)
         st += NUM(
-            '<b>Perzentil-Kontrastspreizung (2 % .. 98 %) &amp; 3×3-Gaußfilter:</b> '
+            '<b>Perzentil-Kontrastspreizung (2 % .. 98 %) &amp; kantenerhaltender 3×3-Filter:</b> '
             '<b>_litho_grid(..., mirror=False)</b> normiert flaue Scans wie harte Logos auf den '
-            'vollen Wertebereich [0, 1] und glättet Ein-Pixel-Rauschen mit dem Faltungskern '
+            'vollen Wertebereich [0, 1] und glättet Ein-Pixel-Rauschen mit range-gewichteten Nachbarn statt harter Kantenmischung; der räumliche Grundkern ist '
             '[1, 2, 1; 2, 4, 2; 1, 2, 1] / 16, damit keine unbrauchbaren Nadellöcher entstehen. '
             'Im Gegensatz zum stehenden Lithophane wird <i>nicht</i> horizontal gespiegelt — die '
             'Platte liegt beim Drucken und beim späteren Auflegen seitenrichtig.',
-            '<b>Mittenkontrast-Verstärkung (Faktor 1,35):</b> <b>_img_boost128(grid, 1.35)</b> '
+            '<b>Mittenkontrast-Verstärkung (Faktor 1,10):</b> <b>_img_boost128(grid, 1.10)</b> '
             'spreizt Mitteltöne vom Grauwert 0,5 weg, sodass Bandgrenzen als saubere, scharfe '
             'Sprühkanten statt ausgefranster Übergänge entstehen.',
             '<b>Nearest-Level-Quantisierung in S ∈ {2, 3, 4} Tonbänder:</b> Jede Zelle (r, c) '
-            'erhält den Bandindex <b>LV[r, c] = min(S - 1, int(grid[r, c] · S + 0.5))</b>. '
+            'erhält den Bandindex <b>LV[r, c] = min(S - 1, int(grid[r, c] · (S - 1) + 0.5))</b>. '
             'Dabei bezeichnet <b>Band 0</b> stets den hellsten Ton (Hintergrund) und '
             '<b>Band S - 1</b> den dunkelsten Motivakzent.',
             '<b>Der 2-%-Flächenwächter (_thin267 &amp; _recut267):</b> Enthält irgendein Band '
             'weniger als <b>2,0 %</b> aller Fensterzellen (<b>rows · cols · 0.02</b>), wäre seine '
             'Schablone nur ein haarfeiner Schlitz, durch den kein Sprühnebel sauber dringt. '
-            'Der Algorithmus schneidet die Schwellen zuerst an den exakten Pixel-Perzentilen neu '
+            'Der Algorithmus sucht zunächst gewichtete Toncluster mit mindestens 2 % Fläche '
             '(<b>_recut267</b>). Bleibt wegen fehlender Graustufen im Bild (z. B. reines S/W-Logo '
             'bei gewähltem <b>Bands = 4</b>) weiterhin ein Band unter 2 %, reduziert die Schleife '
             '<b>S -> S - 1</b> ehrlich bis auf die tatsächlich tragfähige Plattenzahl.'
@@ -614,7 +611,7 @@ def build_pdf(out_pdf):
         )
         st += FORMULA(
             'Positiv-Platte k (0..S-1):  Freischnitt &lt;=&gt; LV[r, c] == k<br/>'
-            'Negativ-Platte (band = -1): Freischnitt &lt;=&gt; LV[r, c] == 0  (Motiv steht!)<br/>'
+            'Negativ-Platte k: Freischnitt &lt;=&gt; LV[r, c] != k (vor Brücken)<br/>'
             'Passlöcher (4 Ecken):       (hx, hy) ∈ {FR/2, GC-FR/2} × {FR/2, GR-FR/2}<br/>'
             'Haltesteg-Breite:           bw = max(2, round(3.0 · nozzle / wid))  [= 3× Düse]',
             'Da GC, GR, FR, x0, y0 und wid für alle Bänder eines Laufs identisch sind, liegen die '
@@ -655,9 +652,8 @@ def build_pdf(out_pdf):
         st += [IMG(fig1, width_mm=162)]
         st += CAP(
             'Abbildung 1 — Live zur Bauzeit aus make_stencil(steps=3, size_mm=90, negative=True) '
-            'erzeugte und aus Layer 2 der vier echten G-Code-Dateien geparste Werkzeugbahnen. '
-            'In Schablone1, Schablone2 und SchabloneNeg hält je ein 1,2-mm-Horizontalsteg die '
-            'schwebende Ring-/Kerninsel am Festland; Schablone3 benötigt topologisch 0 Brücken.'
+            'erzeugte und aus Layer 2 der echten G-Code-Dateien geparste Werkzeugbahnen. '
+            'Die gezeigten Stege verbinden schwebende Inseln mit dem Rahmen.'
         )
 
         st += SP(2)
@@ -739,9 +735,8 @@ def build_pdf(out_pdf):
                 'dann <b>Schablone2</b>, zuletzt die höchste Nummer sprühen — senkrecht aus '
                 '25 cm Abstand in dünnem Nebel, damit keine Farbe unter die 0,8-mm-Kante kriecht.',
                 '<b>5. Wann Negativ = ON?</b> Wenn du ein einfarbiges Logo direkt auf ein bereits '
-                'lackiertes Bauteil sprühen willst: In <b>Schablone1</b> wäre der Hintergrund offen, '
-                'in <b>SchabloneNeg</b> hingegen steht der Hintergrund als Schutzschild und nur '
-                'das Motiv selbst lässt den Lack durch — oder umgekehrt als erhabener Abdeck-Schild!'
+                'lackiertes Bauteil sprühen willst: Bands = 1 erzeugt eine Platte. Negativ vertauscht '
+                'die Aussparung mit dem Material; die Anzahl der Platten bleibt unverändert.'
             ],
             kind='tip',
         )]
@@ -750,7 +745,7 @@ def build_pdf(out_pdf):
             'Physikalische Grenzen (ehrlich aus dem Code)',
             [
                 '• <b>Minimale Schlitzbreite = Spurbreite wid (0,43 mm @ 0,4-mm-Düse):</b> '
-                'Haarlinien im Foto, die schmäler als eine Spur sind, glättet der 3×3-Gaußfilter '
+                'Haarlinien im Foto, die schmäler als eine Spur sind, glättet der kantenerhaltender 3×3-Filter '
                 'bewusst weg, statt unbrauchbare Fäden zu drucken.',
                 '• <b>Maximale Plattengröße:</b> Durch den umlaufenden 8-mm-Rahmen (plus 4 Brim-'
                 'Schlaufen) beträgt das maximale Motivfenster auf einem 220×220-mm-Bett rund '

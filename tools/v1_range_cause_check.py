@@ -47,8 +47,8 @@ The three fixpoints below are the whole point:
                                  so the check may NOT fire there)
   3. the real field file      -> MUST keep working (LampOpenE27, 392 markers)
 
-and a counter-test: with the guard removed, fixpoint 1 must FAIL. A check that
-cannot fail proves nothing.
+and a counter-test: without the specific guard, the extrusion-only fallback
+still rejects the stale layer count instead of manufacturing travel layers.
 """
 import importlib.util
 import os
@@ -185,14 +185,15 @@ def main():
         mutation_detail = ''
         try:
             result = mut.make_range(cut, 2, 3, out_dir=tmp)
-            slipped_through = os.path.isfile(result[0])
-        except Exception as exc:
-            # An unrelated import/runtime/validation error is NOT evidence that
-            # deleting the intended guard made the fixture pass.
-            mutation_detail = '%s: %s' % (type(exc).__name__, exc)
-        check('4b counter-test: deleting the guard must make fixpoint 1 fail '
-              '(the cut half is now accepted)', slipped_through,
-              mutation_detail or 'mutant did not create an output file')
+            slipped_through = False
+            mutation_detail = 'unexpected output file: %s' % os.path.isfile(result[0])
+        except ValueError as exc:
+            # The extrusion-only fallback independently rejects this corrupt
+            # fixture now; it must NOT invent layers from its travel Z moves.
+            mutation_detail = str(exc)
+            slipped_through = 'invalid' in mutation_detail and '2 layers' in mutation_detail
+        check('4b without the specific guard, the extrusion-only fallback still refuses invalid layer counts',
+              slipped_through, mutation_detail or 'unexpected result')
 
     shutil.rmtree(tmp, ignore_errors=True)
     print()

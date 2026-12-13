@@ -80,7 +80,7 @@ class RetractionPriority(unittest.TestCase):
    nodes[node['id']]=node
    for child in node.get('children',[]):walk(child)
   walk(doc['tree'])
-  for suffix,field in (('len','LENGTH'),('spd','SPEED'),('unret','UNRETRACT_SPEED'),('extra','EXTRA'),('all','ALL')):self.assertEqual(['RELEASE_LIVE_RETRACTION FIELD='+field],nodes['__main __live __lmo __lrm __priority __free_'+suffix]['gcode'])
+  self.assertFalse(any(n.startswith('__main __live __lmo __lrm __priority') for n in nodes))
  def test_native_failure_before_after_has_no_new_pins_mirrors_or_success(self):
   for after in (False,True):
    for cmd in ('SET_LIVE_RETRACTION LENGTH=1.1','SET_UNRETRACT_EXTRA EXTRA=.1'):

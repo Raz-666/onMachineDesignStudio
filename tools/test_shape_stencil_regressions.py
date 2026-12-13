@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Generated G-code regressions: floor inventory, spiral boundaries, stencil polarity."""
+import re
+import tempfile
+import unittest
+from pathlib import Path
+from PIL import Image, ImageDraw
+import r2_postproc as pp
+
+class GeneratedRegression(unittest.TestCase):
+    def test_shape_vase_floor_and_spiral_layers(self):
+        for base in (1, 3, 5):
+            with self.subTest(base=base), tempfile.TemporaryDirectory() as d:
+                path, info = pp.make_shape(walls=1, base=base, height=6, out_dir=d)
+                text = Path(path).read_text()
+                blocks = text.split(';LAYER_CHANGE\n')[1:]
+                self.assertEqual(len(blocks), info['layers'])
+                self.assertEqual(text.splitlines().count('LAYER_MARK'), info['layers'])
+                self.assertEqual(sum(';TYPE:Bottom surface' in b or ';TYPE:Internal solid infill' in b for b in blocks), base)
+                fi = next(line for line in text.splitlines() if line.startswith('_FILE_INFO '))
+                self.assertEqual('INFILL-SOLID' in fi, base > 1)
+                if base > 1:
+                    self.assertIn('FS_INFILL_SOLID=', fi)
+                # The marker is only a boundary; it must not turn spiral moves
+                # into a layer-change travel or reset the Z trajectory.
+                body = blocks[base:]
+                self.assertTrue(all(not re.search(r'^G0 .*Z', b, re.M) for b in body[1:-1]))
+                zs = [float(z) for b in body for z in re.findall(r'^G1 .*?\bZ([\d.]+)', b, re.M)]
+                self.assertTrue(zs and all(a <= b for a, b in zip(zs, zs[1:])))
+                floor_z = .28 + (base - 1) * .2
+                self.assertLess(zs[0] - floor_z, .02)
+                self.assertLessEqual(abs(zs[-1] - 6), .11)
+                cut, _ = pp.make_range(path, base + 1, base + 3, out_dir=d)
+                self.assertTrue(Path(cut).is_file())
+
+    def test_short_vase_height_and_floor_limit(self):
+        with tempfile.TemporaryDirectory() as d:
+            path, info = pp.make_shape(walls=1, base=3, height=2, out_dir=d)
+            zs=[float(z) for z in re.findall(r'^G1 .*?\bZ([\d.]+).* E', Path(path).read_text(), re.M)]
+            self.assertLessEqual(abs(max(zs)-2), .11)
+            with self.assertRaisesRegex(ValueError, 'floor layers'):
+                pp.make_shape(walls=1, base=12, height=2, out_dir=d)
+
+    def test_older_vase_with_sparse_marks_ranges_without_zhop_false_layers(self):
+        with tempfile.TemporaryDirectory() as d:
+            path, info=pp.make_shape(walls=1,base=3,height=20,out_dir=d)
+            lines=Path(path).read_text().splitlines();markers=0;old=[]
+            for line in lines:
+                if line == 'LAYER_MARK':
+                    markers += 1
+                    if markers > 4: continue
+                old.append(line)
+            # Travel Z must never be turned into a layer marker.
+            where=old.index('LAYER_MARK')+1
+            old[where:where]=['G0 Z10 F1200','G0 Z0.28 F1200']
+            legacy=Path(d)/'old-vase.gcode';legacy.write_text('\n'.join(old)+'\n')
+            out, data=pp.make_range(str(legacy),20,25,out_dir=d)
+            self.assertEqual(6,data)
+            self.assertTrue(Path(out).is_file())
+
+    def test_floor_comments_and_spiral_tail_get_combined(self):
+        with tempfile.TemporaryDirectory() as d:
+            path, info=pp.make_shape(walls=1,base=3,height=6,layer_h=.12,out_dir=d)
+            lines=Path(path).read_text().splitlines();n=0;raw=['; layer_height = 0.12']
+            for line in lines:
+                if line == ';LAYER_CHANGE':
+                    n += 1
+                    if n>4: continue
+                if line == 'LAYER_MARK' or line.startswith(('APPLY_TYPE','_FILE_INFO')) or pp.TAG in line:
+                    continue
+                raw.append(line)
+            legacy=Path(d)/'sliced-vase.gcode';legacy.write_text('\n'.join(raw)+'\n')
+            summary=pp.process(str(legacy))
+            self.assertEqual('layer comments + spiral Z scan',summary['method'])
+            self.assertGreaterEqual(summary['marks_added'], info['layers']-2)
+            self.assertLessEqual(summary['marks_added'], info['layers']+1)
+
+    def test_full_file_inventory_and_multi_object_order(self):
+        for by_object in (False, True):
+            with self.subTest(by_object=by_object), tempfile.TemporaryDirectory() as d:
+                raw=['M83','G90','; layer_height = 0.2']
+                for obj in (range(2) if by_object else range(1)):
+                    for layer in range(1,11):
+                        raw += [';LAYER_CHANGE', 'G0 Z%.1f' % (layer*.2)]
+                        for unit in ([obj] if by_object else range(2)):
+                            raw += ['EXCLUDE_OBJECT_START NAME=obj%d' % unit,
+                                    ';TYPE:Outer wall', 'G1 X%d Y%d E.4 F2400' % (10+unit,layer),
+                                    'EXCLUDE_OBJECT_END NAME=obj%d' % unit]
+                        if layer == 8: raw += [';TYPE:Internal solid infill','G1 X20 Y20 E.4 F1200']
+                path=Path(d)/'order.gcode';path.write_text('\n'.join(raw)+'\n')
+                summary=pp.process(str(path));text=path.read_text()
+                self.assertEqual(20 if by_object else 10,text.splitlines().count('LAYER_MARK'))
+                self.assertEqual(by_object,summary['by_object'])
+                info=pp._peek_file_info(str(path))
+                self.assertIn('WALL-OUTER',info['TYPES']);self.assertIn('INFILL-SOLID',info['TYPES'])
+                self.assertEqual('1' if by_object else '0',info['BY_OBJECT'])
+
+    def test_normalizer_keeps_numbered_feature_values(self):
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'color.gcode'
+            path.write_text('_FILE_INFO TYPES=WALL-OUTER,C1,C2,C9,INFILL-SOLID\nM83\nG1 X1 Y1 Z0.2 E.1 F1000\n')
+            pp._gen_normalize_speeds(str(path))
+            info=pp._peek_file_info(str(path))
+            self.assertEqual('WALL-OUTER,C1,C2,C9,INFILL-SOLID',info['TYPES'])
+            for key in ('FS_WALL_OUTER','FA_WALL_OUTER','FS_C1','FA_C1','FS_C2','FA_C2','FS_C9','FA_C9','FS_INFILL_SOLID','FA_INFILL_SOLID'):
+                self.assertIn(key,info)
+
+    def test_single_stencil_polarity_keeps_one_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / 'motif.png'
+            im = Image.new('L', (64, 64), 255)
+            ImageDraw.Draw(im).rectangle((12, 10, 36, 52), fill=0)
+            im.save(src)
+            a = pp.make_stencil(str(src), steps=1, negative=False, size_mm=40, out_dir=d)[1]
+            b = pp.make_stencil(str(src), steps=1, negative=True, size_mm=40, out_dir=d)[1]
+            self.assertEqual((len(a['files']), len(b['files'])), (1, 1))
+            self.assertNotEqual(a['masks'][0][1], b['masks'][0][1])
+            self.assertTrue(b['negative'])
+            self.assertGreaterEqual(a['layers'], 2)  # plate count != physical layers
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

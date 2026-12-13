@@ -57,6 +57,19 @@ class ZScanTests(unittest.TestCase):
             self.assertEqual(1, summary['marks_added'])
             self.assertEqual('G1 X3 E1', output[output.index('LAYER_MARK') + 1])
 
+    def test_known_adaptive_layer_height_marks_large_real_steps(self):
+        lines=['; layer_height = 0.2','M83','G90',
+               'G1 X0 Z0.2 E1','G0 Z0.6','G1 X1 E1',
+               'G0 Z1.1','G0 Z0.6','G1 X2 E1',
+               'G0 Z0.8','G1 X3 E1']
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'adaptive.gcode';path.write_text('\n'.join(lines)+'\n')
+            result=pp.process(str(path));output=path.read_text().splitlines()
+            self.assertEqual(2,result['marks_added'])
+            for move in ('G1 X1 E1','G1 X3 E1'):
+                self.assertEqual('LAYER_MARK',output[output.index(move)-1])
+            self.assertNotEqual('LAYER_MARK',output[output.index('G1 X2 E1')-1])
+
     def test_old_backup_proves_false_e_zero_marker(self):
         spec = importlib.util.spec_from_file_location('old_engine_z', ROOT/'backups/r2_postproc_R2-2026-11-13.1_V1.py')
         old = importlib.util.module_from_spec(spec); spec.loader.exec_module(old)

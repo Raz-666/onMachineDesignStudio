@@ -541,7 +541,7 @@ def build_pdf(out_pdf):
             'kontinuierliche Fotoverläufe stehen; <b>Levels &gt;= 2</b> quantisiert das Bild '
             'bewusst in ruhige Tonflächen.',
             '<b>Skalen-Inversion (R133g):</b> <b>g = 1.0 - v</b> erzwingt unverrückbar '
-            '<i>hell = dünn, dunkel = dick</i>.',
+            '<i>hell = dünn, dunkel = dick</i> in der Grundeinstellung. <b>Invert tones</b> kehrt hell und dunkel für stehende und flache Lithophane einschließlich Stempel um; Spiegelung bleibt separat.',
             '<b>Orientierungsgerechte Spiegelung:</b> Nur im Modus <b>STANDING</b> spiegelt '
             '<b>_litho_grid(..., mirror=True)</b> jede Zeile automatisch horizontal — denn das '
             'Relief wächst auf der Rückseite (+Y), während man das fertige Bild durch die '
