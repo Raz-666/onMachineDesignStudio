@@ -3067,7 +3067,7 @@ section From–To.
   LEGACY), identical values; the held layer-1 fan comes back at the boundary
   (`M106 S<file value>`) and your material fan scale re-applies
 - sequential: every object restarts with L1
-- live temps: `SET_LIVE_HOTEND_TEMP T=` / `SET_LIVE_BED_TEMP T=`
+- live temps: `SET_LIVE_HOTEND_TEMP T=` / `SET_LIVE_BED_TEMP T=` pin the changed value for the active job, including AS SLICED. `RELEASE_LIVE_TEMP FIELD=HOTEND|BED|ALL` releases priority without changing a heater target. Existing saved overrides remain. A file heater command `S0` is never overridden, and automatic layer/object changes do not reheat a heater whose target is zero. Pins clear at job reset; direct heater commands outside these paths are not intercepted. See `docs-notes/LIVE-TEMPERATUR-UND-ARCHIV.md`.
 - idle filament handling heats to ≥200 °C (or preset)
 
 **Safety:** heaters off at print end + on shutdown/cancel; pauses keep targets on
@@ -4517,7 +4517,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-498 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **305 public + 161 internal macros exist in total** (466 `gcode_macro` + 32 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+500 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **307 public + 161 internal macros exist in total** (468 `gcode_macro` + 32 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4599,7 +4599,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _PROF_ARM | KEY='', WHICH='confirm' | Profiles: arm the 2-press confirm for KEY |
 | _V05_MATERIALS |  | Version sentinel of 05_materials.cfg |
 
-### Temperatures — 06_temp_controls.cfg (18)
+### Temperatures — 06_temp_controls.cfg (19)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **LAYER_MARK** |  | layer marker (inserted by the post-processor) |
@@ -4613,6 +4613,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **M221** | S=100 | Flow factor - captured from the file, redirected to YOUR flow when ON |
 | **PAUSE_AT_LAYER** | LAYER=0 | one-shot pause at layer n (n greater than 1) |
 | **PAUSE_NEXT_LAYER** | REASON='next layer' | one-shot pause at the next layer boundary |
+| **RELEASE_LIVE_TEMP** | FIELD='' | Release active-job LIVE temperature priority FIELD=HOTEND/BED/ALL without changing targets |
 | **SET_LIVE_BED_TEMP** | T=-1 | change the bed target live |
 | **SET_LIVE_HOTEND_TEMP** | T=-1 | change the hotend target live |
 | **SET_STOP_AT_LAYER** | LAYER=0 | Stop the print NORMALLY when layer N begins (0 = off) |
@@ -4702,7 +4703,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _RESUME_COMMON | UNRETRACT=-1.0 | shared resume path: XY at safe height first, refill the park retract, then Z down |
 | _V09_PAUSE |  | Version sentinel of 09_pause_filament.cfg |
 
-### Live tuning — 10_live_tuning.cfg (56)
+### Live tuning — 10_live_tuning.cfg (57)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **APPLY_TYPE** | TYPE='' | feature switch: sets current_type + applies the active overrides for THIS feature (speed % x clean global via M99220, absolute accel via M99204, ironing flow via M99221) — injected after every ;TYPE: by the post-processor |
@@ -4713,6 +4714,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **G10** |  | Firmware retract + optional Z-hop lift |
 | **G11** |  | Optional Z-hop lower + firmware unretract |
 | **PARAM_SOURCES** |  | Value provenance - file vs your override vs LIVE now, for every parameter |
+| **RELEASE_LIVE_PA** | FIELD='' | Release PA pins without changing the current native values FIELD=ADVANCE/SMOOTH/ALL |
 | **RELEASE_LIVE_RETRACTION** | FIELD='' | Release LIVE retraction FIELD=ALL/LENGTH/SPEED/UNRETRACT_SPEED/EXTRA; no native reset |
 | **SET_EXTRUDER_DRIVE** | TYPE=DIRECT or TYPE=BOWDEN | Validate and apply the chosen starting-point profile; values remain editable. |
 | **SET_FAN_CLAMP** | ON=-1, MIN=-1, MAX=-1, BRIDGE=-1 | fan curve compatibility storage only; retired clamp and bridge values no longer change fan output |

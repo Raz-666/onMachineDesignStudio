@@ -104,8 +104,8 @@ def atomic_write_bytes(dst_path, data):
         raise
 
 
-def atomic_copy_file(src_path, dst_path, expected=None):
-    """Stream-copy and verify expected bytes before atomically replacing dst."""
+def atomic_copy_file(src_path, dst_path, expected=None, *, no_replace=False):
+    """Stream-copy and verify before atomic publish; optionally refuse clobber."""
     dst = Path(dst_path)
     dst.parent.mkdir(parents=True, exist_ok=True)
     h = hashlib.sha256()
@@ -125,7 +125,12 @@ def atomic_copy_file(src_path, dst_path, expected=None):
             os.fsync(out.fileno())
         if expected is not None and (h.hexdigest(), size) != expected:
             raise IOError("source bytes changed before publication")
-        os.replace(tmp, str(dst))
+        if no_replace:
+            # Same-filesystem hard-link publishes atomically only if dst is absent.
+            os.link(tmp, str(dst), follow_symlinks=False)
+            os.unlink(tmp)
+        else:
+            os.replace(tmp, str(dst))
         _sync_directory(dst.parent)
     except Exception:
         try:
@@ -227,6 +232,19 @@ class OriginalArchive:
                 raise ValueError('invalid archive digest')
             if type(size) is not int or size < 0 or entry.get('blob') != digest + '.orig':
                 raise ValueError('invalid archive blob reference')
+            revisions = entry.get('revisions', [])
+            if not isinstance(revisions, list):
+                raise ValueError('invalid archive revisions')
+            seen = {digest}
+            for revision in revisions:
+                if not isinstance(revision, dict) or revision.get('rel_path') != rel:
+                    raise ValueError('invalid archive revision')
+                rhash, rsize = revision.get('sha256'), revision.get('bytes')
+                if (not isinstance(rhash, str) or re.fullmatch(r'[0-9a-f]{64}', rhash) is None
+                        or rhash in seen or type(rsize) is not int or rsize < 0
+                        or revision.get('blob') != rhash + '.orig'):
+                    raise ValueError('invalid archive revision reference')
+                seen.add(rhash)
         return data
 
     def _save_manifest_unlocked(self, data):
@@ -234,13 +252,15 @@ class OriginalArchive:
                + '\n').encode('utf-8')
         atomic_write_bytes(self.manifest_path, raw)
 
-    def preserve(self, target_path, overwrite_entry=False):
-        """Preserve target_path before an in-place modification.
+    def preserve(self, target_path, overwrite_entry=False, record_revision=False):
+        """Preserve a source before in-place modification.
 
-        If an original is already recorded for rel_path and overwrite_entry is
-        False, keeps the FIRST untouched original intact (so repeated rewrites
-        never clobber the true pre-processing upload).
+        The first entry remains the default restore. When record_revision is
+        requested, later distinct pre-write bytes are also retained by hash;
+        these are snapshots and may already have been processed by someone.
         """
+        if overwrite_entry and record_revision:
+            raise ValueError('cannot overwrite first entry and record revision together')
         _, resolved, rel = _resolve_inside(self.root, target_path)
         if rel.split('/', 1)[0] == self.archive_dirname:
             raise ValueError('refusing to archive internal archive files')
@@ -260,9 +280,20 @@ class OriginalArchive:
                 got_sha, got_sz = sha256_file(blob)
                 if got_sha != existing['sha256'] or got_sz != existing['bytes']:
                     raise ValueError(f'archived original hash mismatch for {rel}')
-                return dict(existing, already_preserved=True)
+                if not record_revision:
+                    return dict(existing, already_preserved=True)
+                digest, size = sha256_file(resolved)
+                for previous in [existing] + existing.get('revisions', []):
+                    if previous['sha256'] == digest:
+                        old_blob = self.blobs_dir / previous['blob']
+                        if old_blob.is_symlink() or not old_blob.is_file():
+                            raise FileNotFoundError(f'archived revision missing or unsafe for {rel}')
+                        if sha256_file(old_blob) != (digest, size):
+                            raise ValueError(f'archived revision hash mismatch for {rel}')
+                        return dict(previous, already_preserved=True, first_sha256=existing['sha256'])
 
-            digest, size = sha256_file(resolved)
+            if not existing or overwrite_entry:
+                digest, size = sha256_file(resolved)
             blob_name = f'{digest}.orig'
             blob_path = self.blobs_dir / blob_name
             if blob_path.is_symlink():
@@ -281,12 +312,16 @@ class OriginalArchive:
                 'blob': blob_name,
                 'preserved_at': round(time.time(), 3),
             }
-            manifest['entries'][rel] = entry
+            if existing and record_revision:
+                existing.setdefault('revisions', []).append(entry)
+            else:
+                manifest['entries'][rel] = entry
             self._save_manifest_unlocked(manifest)
-            return dict(entry, already_preserved=False)
+            return dict(entry, already_preserved=False,
+                        first_sha256=existing['sha256'] if existing and record_revision else digest)
 
-    def restore(self, rel_path, dst_path=None):
-        """Atomically restore a preserved original to dst_path (or original path)."""
+    def restore(self, rel_path, dst_path=None, *, sha256=None, no_replace=False):
+        """Restore the first source by default, or a specific archived SHA-256."""
         _, orig_resolved, rel = _resolve_inside(self.root, rel_path)
         if dst_path is None:
             target = orig_resolved
@@ -306,16 +341,32 @@ class OriginalArchive:
             entry = manifest['entries'].get(rel)
             if not entry:
                 raise KeyError(f'no preserved original for {rel}')
+            if sha256 is not None:
+                if not isinstance(sha256, str) or re.fullmatch(r'[0-9a-f]{64}', sha256) is None:
+                    raise ValueError('invalid requested archive digest')
+                entry = next((item for item in [entry] + entry.get('revisions', [])
+                              if item['sha256'] == sha256), None)
+                if entry is None:
+                    raise KeyError(f'no preserved revision for {rel}')
             blob = self.blobs_dir / entry['blob']
             if blob.is_symlink() or not blob.is_file():
                 raise FileNotFoundError(f'archived blob missing or unsafe for {rel}')
             got_sha, got_sz = sha256_file(blob)
             if got_sha != entry['sha256'] or got_sz != entry['bytes']:
                 raise ValueError(f'archived blob hash mismatch for {rel}')
-            out_sha, out_sz = atomic_copy_file(blob, target, expected=(entry['sha256'], entry['bytes']))
+            options = {'expected': (entry['sha256'], entry['bytes'])}
+            if no_replace:
+                options['no_replace'] = True
+            out_sha, out_sz = atomic_copy_file(blob, target, **options)
             if out_sha != entry['sha256'] or out_sz != entry['bytes']:
                 raise IOError(f'restored file verification failed for {rel}')
             return str(target)
+
+    def list_entries(self):
+        """Return validated archive metadata; this does not verify blob contents."""
+        with self._archive_lock():
+            manifest = self._load_manifest_unlocked()
+            return json.loads(json.dumps(manifest['entries']))
 
     def verify(self):
         """Verify all archived blobs against manifest hashes."""
@@ -325,13 +376,14 @@ class OriginalArchive:
             errors = []
             for rel, entry in sorted(manifest['entries'].items()):
                 checked += 1
-                blob = self.blobs_dir / str(entry.get('blob', ''))
-                if blob.is_symlink() or not blob.is_file():
-                    errors.append(f'{rel}: missing blob {entry.get("blob")}')
-                    continue
-                got_sha, got_sz = sha256_file(blob)
-                if got_sha != entry.get('sha256') or got_sz != entry.get('bytes'):
-                    errors.append(f'{rel}: sha256/size mismatch')
+                for item in [entry] + entry.get('revisions', []):
+                    blob = self.blobs_dir / item['blob']
+                    if blob.is_symlink() or not blob.is_file():
+                        errors.append(f'{rel}: missing blob {item["blob"]}')
+                        continue
+                    got_sha, got_sz = sha256_file(blob)
+                    if got_sha != item['sha256'] or got_sz != item['bytes']:
+                        errors.append(f'{rel}: sha256/size mismatch {item["sha256"]}')
             return {'ok': not errors, 'checked': checked, 'errors': errors}
 
 

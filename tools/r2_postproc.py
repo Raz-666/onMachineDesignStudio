@@ -29745,7 +29745,7 @@ def watch(directory, interval=5.0, once=False):
             # Preserve the first available source for this path before *any*
             # in-place fix. Failure is fatal to the fix, not a warning.
             from r2_job_service import OriginalArchive
-            OriginalArchive(directory).preserve(p)
+            OriginalArchive(directory).preserve(p, record_revision=True)
             base = os.path.basename(rel)
             if kind == 'retract':
                 with open(p, 'r', errors='replace') as f:
@@ -30017,8 +30017,8 @@ def watch(directory, interval=5.0, once=False):
                     return
                 # No rewrite without an acknowledged hold and a verified
                 # archive snapshot. This is cooperative, not an external
-                # writer reservation; a newly uploaded revision under the same
-                # name does not replace the first archived version.
+                # writer reservation. Distinct pre-write bytes under the same
+                # name are retained as SHA-addressed snapshots.
                 if not _held281:
                     stats['errors'] += 1
                     seen.pop(p, None)
@@ -30026,7 +30026,7 @@ def watch(directory, interval=5.0, once=False):
                     return
                 try:
                     from r2_job_service import OriginalArchive
-                    OriginalArchive(directory).preserve(p)
+                    OriginalArchive(directory).preserve(p, record_revision=True)
                 except Exception as exc:                           # noqa: BLE001
                     stats['errors'] += 1
                     seen.pop(p, None)

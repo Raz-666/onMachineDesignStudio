@@ -76,6 +76,22 @@ class FileFixPaths(unittest.TestCase):
             archive.restore('sub/part.gcode', 'restored.gcode')
             self.assertEqual(b'original', (root / 'restored.gcode').read_bytes())
 
+    def test_reupload_same_name_has_separate_restore_snapshot(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td); source = root / 'part.gcode'; source.write_bytes(b'first')
+            fix, events, sends, done = self.callback(root)
+            fix('flowcap', 'part.gcode')
+            source.write_bytes(b'second')
+            fix('flowcap', 'part.gcode')
+            from r2_job_service import OriginalArchive
+            archive = OriginalArchive(root)
+            info = archive.list_entries()['part.gcode']
+            self.assertEqual(1, len(info['revisions']))
+            archive.restore('part.gcode', 'old.gcode', no_replace=True)
+            archive.restore('part.gcode', 'new.gcode', sha256=info['revisions'][0]['sha256'], no_replace=True)
+            self.assertEqual(b'first', (root / 'old.gcode').read_bytes())
+            self.assertEqual(b'second', (root / 'new.gcode').read_bytes())
+
     def test_archive_failure_stops_fix(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td); source = root / 'part.gcode'; source.write_bytes(b'original')

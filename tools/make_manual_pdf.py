@@ -2108,7 +2108,9 @@ chapter('8','Temperature system L1/L2',
      '(target moves &gt; 0.5 °C) and logged once',
      'layer 2 = L2 — switched by LAYER_MARK (marked files) or the Z tracker (legacy / AS LEGACY), identical values; '
      'the held layer-1 fan returns at the boundary (M106 S&lt;file value&gt;) and your material fan scale re-applies',
-     'sequential: every object restarts with L1','live temps: SET_LIVE_HOTEND_TEMP T= / SET_LIVE_BED_TEMP T=',
+     'sequential: every object restarts with L1',
+     'LIVE temperature setters pin a changed target for the active job, also in AS SLICED. RELEASE_LIVE_TEMP FIELD=HOTEND|BED|ALL releases priority without changing the target; saved overrides remain.',
+     'M104/M109/M140/M190 S0 always turn off and clear the corresponding pin. Automatic layer/object changes do not reheat a heater with target zero; direct external heater commands are not intercepted.',
      'idle filament handling heats to ≥ 200 °C (or the preset value)'),
   H2('Temperature safety'),P('heaters off at print end + on shutdown/cancel paths; pauses keep targets ON purpose; '
     'hotend fan cools down (cooldown_fan_time, default 30 s); after errors: check the console, then TURN_OFF_HEATERS.'))
