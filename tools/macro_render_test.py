@@ -20295,28 +20295,14 @@ tests.append(('R188 sounds: r2_start on every work press, quiet list covers '
     ''))
 
 # (6) watcher: gen_busy flag around fixes AND jobs (incl. the stamping window)
-tests.append(('R188/R224/R226/R227 watcher: gen_busy=1 around file_fix AND the job worker '
-    '(late release after stamping - the homing race dies) + drops at boot '
-    '(stale flag) and when the queue is cleared IDLE. R224: clear during a '
-    'running/stuck build now RAISES it (VALUE=1) instead of dropping - the '
-    'thread keeps burning RAM/CPU and no print may start into it. R226: '
-    'every scan pass RECONCILES the flag with reality (a release can fail '
-    'while klippy is down - the persisted 1 survived restarts and blocked '
-    'every print start, field log .136w). R227: the flag is PARSED, not '
-    'string-tested (_read_vars returns strings - the truthiness bug '
-    'sprayed the console every pass, field log .136x), and the stale '
-    'notice fires ONCE per episode (latch + silent retry). R281: + the '
-    'upload scan holds it around every per-file rewrite (worker finally)',
-    # Four holds/eight releases after retired LED workload was removed;
-    # every remaining hold still has its matching finally/recovery release.
-    _r2p188.count("SAVE_VARIABLE VARIABLE=gen_busy VALUE=1") == 4
-    and _r2p188.count("SAVE_VARIABLE VARIABLE=gen_busy VALUE=0") == 8
+tests.append(('R188/R224/R226/R227 watcher: job/fix holds and stale flag '
+    'reconciliation remain wired; CLEAR no longer races worker flag writes',
+    _r2p188.count("SAVE_VARIABLE VARIABLE=gen_busy VALUE=1") == 3
+    and _r2p188.count("SAVE_VARIABLE VARIABLE=gen_busy VALUE=0") == 7
     and 'M117 Fix running:' in _r2p188
     and 'the RUNNING build keeps' in _r2p188
-    and 'flags reset - nothing is ' in _r2p188
     and 'stale gen_busy cleared' in _r2p188
-    and '_gb227' in _r2p188
-    and 'stale_gb227' in _r2p188,
+    and '_gb227' in _r2p188 and 'stale_gb227' in _r2p188,
     ''))
 
 # (7) queue notice: 10s instead of 90 (the user must know it is parked)
@@ -20964,10 +20950,13 @@ tests.append(('R224 queue: the stuck build\'s end releases everything '
     and _mod224q._JOB_STATE.get('zombie') is None
     and _mod224q._JOB_STATE['thread'] is None, ''))
 _wait224q(lambda: not _mod224q._JOB_STATE['busy'], 20)
+_before_clear224q = len(_cap224q)
 _wvars224q(4, clear=2)
-_wait224q(lambda: any('flags reset' in c for c in _cap224q), 15)
-tests.append(('R224 queue clear (idle): full flag reset with the done sound',
-    any('flags reset - nothing is running' in c for c in _cap224q), ''))
+_wait224q(lambda: any('generator queue cleared' in c for c in _cap224q[_before_clear224q:]), 15)
+tests.append(('R224 queue clear (idle): acknowledged without a competing busy write',
+    any('generator queue cleared' in c and '_SOUND_LIB NAME=r2_done' in c
+        for c in _cap224q[_before_clear224q:])
+    and not any('SAVE_VARIABLE VARIABLE=gen_busy' in c for c in _cap224q[_before_clear224q:]), ''))
 
 # source-level guards (the .136u strings must be GONE)
 _sr224q = open('tools/r2_postproc.py', encoding='utf-8').read()
@@ -20978,9 +20967,7 @@ tests.append(('R224 queue source: zombie net wired (init + mark + release), '
     and 'STUCK branch lives OUTSIDE' in _sr224q
     and 'a stuck build no longer matters' not in _sr224q
     and 'the RUNNING build keeps' in _sr224q
-    # R246c: 'flags reset - nothing is running' wraps across two source
-    # string literals - assert the unwrapped half that actually sits in one
-    and 'queued dropped, flags reset' in _sr224q, ''))
+    and '_running223 = bool(_JOB_STATE.get(' in _sr224q, ''))
 
 # ---- R224 (.136v field review): slicer scripts ---------------------------
 # APPLY_TYPE TYP= (broken) -> TYPE= (what the macros parse); the Cura object
