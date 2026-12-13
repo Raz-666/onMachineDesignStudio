@@ -47,7 +47,7 @@ def template(file, name, kind='gcode_macro'):
 def printer(sv, nozzle=0.4):
     return Obj({'save_variables': SimpleNamespace(variables=sv),
                 'gcode_macro _STATE': Obj({'live_velocity': 100}),
-                'configfile': SimpleNamespace(settings=Obj({'extruder': {'nozzle_diameter': nozzle}}))})
+                'configfile': SimpleNamespace(settings=Obj({'extruder': {'nozzle_diameter': nozzle, 'max_temp': 260}, 'heater_bed': {'max_temp': 120}}))})
 
 
 def render(t, sv, params=None, nozzle=0.4, menu=None):
@@ -132,11 +132,12 @@ class RenderRegressionTests(unittest.TestCase):
             for prior in (False, True):
                 with self.subTest(key=key, prior=prior):
                     sv = Obj({'ov_' + key + '_on': prior})
-                    lines = active_lines(render(setter, sv, {'NAME': key, 'VALUE': '42'}))
+                    requested = '0.1' if key in ('pa_smooth', 'min_cruise') else '42'
+                    lines = active_lines(render(setter, sv, {'NAME': key, 'VALUE': requested}))
                     if key in ('retract_len', 'retract_speed', 'unretract_speed'):
                         self.assertEqual(['_SET_OV_RETRACT NAME='+key+' VALUE=42'], lines)
                         continue
-                    value = 'SAVE_VARIABLE VARIABLE=ov_%s VALUE=42.0' % key
+                    value = 'SAVE_VARIABLE VARIABLE=ov_%s VALUE=%s' % (key, float(requested))
                     flag = 'SAVE_VARIABLE VARIABLE=ov_%s_on VALUE=True' % key
                     self.assertIn(value, lines)
                     self.assertIn(flag, lines)
@@ -335,8 +336,9 @@ class ParserDispatchTests(unittest.TestCase):
                         self.assertEqual(['_SET_OV_RETRACT NAME='+key+' VALUE=42'], active_lines(render(setter, sv, {'NAME': key, 'VALUE': '42'})))
                         continue
                     d = self.dispatcher(sv)
-                    d.execute(render(setter, sv, {'NAME': key, 'VALUE': '42'}))
-                    self.assertEqual(42, sv['ov_' + key])
+                    requested = '0.1' if key in ('pa_smooth', 'min_cruise') else '42'
+                    d.execute(render(setter, sv, {'NAME': key, 'VALUE': requested}))
+                    self.assertEqual(float(requested), sv['ov_' + key])
                     self.assertIs(sv['ov_' + key + '_on'], True)
                     self.assertIn(('save', 'ov_' + key + '_on', True), d.events)
 

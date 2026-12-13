@@ -197,6 +197,7 @@ def build_printer(kamp=False, objs=None, excl=None, old_klipper=False, bare_idle
     'idle_timeout': M({'state':'Printing','printing_time':0.0,'idle_timeout':3600}),   # REAL keyset (get_status: state/printing_time/idle_timeout)
     'configfile': M({'settings': M({'printer': M({'max_accel': 3000.0}),   # R159: _LIVE_RESET reads it
                                     'idle_timeout': M({'timeout':'3600'}),   # access_tracking stores RAW STRINGS
+                                    'heater_bed': M({'max_temp':120}),
                                     'extruder': M({'rotation_distance':7.71,'max_temp':260,'nozzle_diameter':0.6,'pressure_advance':0.004,'min_extrude_temp':170}),
                                     'firmware_retraction': M({'retract_length':0.75,'retract_speed':35}),
                                     'tmc2209 stepper_z': M({'run_current':0.7}), 'probe': M({'x_offset':0.0,'y_offset':0.0})})}),
@@ -1398,13 +1399,13 @@ tests.append(('PA file passthrough (override off)', '_SET_PA ADVANCE=0.08 SMOOTH
 save_vars['ov_pa_on']=True; save_vars['ov_pa']=0.05
 out = render(body, {'ADVANCE':'0.08'})
 save_vars['ov_pa_on']=False
-tests.append(('PA file -> OVERRIDE when ON', 'YOUR: PA 0.05' in out and '_SET_PA ADVANCE=0.05' in out and 'SMOOTH_TIME' not in out, out[:160]))
+tests.append(('PA file -> OVERRIDE when ON', '_SET_PA ADVANCE=0.05' in out and 'SMOOTH_TIME' not in out, out[:160]))
 state_vars['pa_smooth']=0.04
 out = render(body, {'SMOOTH_TIME':'0.05'})
 save_vars['ov_pa_smooth_on']=True
 out = render(body, {'SMOOTH_TIME':'0.05'})
 save_vars['ov_pa_smooth_on']=False
-tests.append(('PA smooth from file -> YOUR smooth', 'YOUR smooth 0.04' in out and 'SET_PRESSURE_ADVANCE_BASE SMOOTH_TIME=0.04' in out and 'ADVANCE=' not in out, out[:160]))
+tests.append(('PA smooth from file -> YOUR smooth', '_SET_PA SMOOTH_TIME=0.04' in out and 'ADVANCE=' not in out, out[:160]))
 state_vars['pa_smooth']=0.05
 out = render(body, {'SMOOTH_TIME':'0.05'})
 # (smooth equal + ov_pa_smooth_on OFF -> passthrough wird oben abgedeckt)
@@ -1412,7 +1413,7 @@ state_vars['pa_smooth']=0.04
 
 body = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_PRESSURE_ADVANCE')
 out = render(body, {'VALUE':'0.06'})
-tests.append(('LIVE PA persists to ov_pa', 'VARIABLE=ov_pa VALUE=0.06' in out and 'ov_pa_on VALUE=True' in out, out[:160]))
+tests.append(('LIVE PA pins after native acceptance', 'VARIABLE=live_pa VALUE=0.06' in out and 'SET_PRESSURE_ADVANCE_BASE ADVANCE=0.06' in out, out[:160]))
 state_vars['mode']='idle'
 
 body = get_body('macros/11_gantry_sync.cfg', 'SYNC_GANTRY')
@@ -1451,9 +1452,9 @@ tests.append(('WATCHER Z: layer 2 -> speed 100%', 'M220 S100' in out, [l for l i
 # ------- Runde 19: PA smooth live, L->R-Linien mit Hop, Watcher-Save-Leak --------------------
 body = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_PA_SMOOTH')
 out = render(body, {'TIME':'0.05'})
-tests.append(('LIVE PA smooth persists', 'VARIABLE=ov_pa_smooth VALUE=0.05' in out and 'VARIABLE=ov_pa_smooth_on VALUE=True' in out and 'SET_PRESSURE_ADVANCE_BASE SMOOTH_TIME=0.05' in out and 'VARIABLE=pa_smooth VALUE=0.05' in out, out[:180]))
+tests.append(('LIVE PA smooth pin', 'VARIABLE=live_pa_smooth VALUE=0.05' in out and 'SET_PRESSURE_ADVANCE_BASE SMOOTH_TIME=0.05' in out and 'VARIABLE=pa_smooth VALUE=0.05' in out, out[:180]))
 out = render(body, {'TIME':'0.5'})
-tests.append(('LIVE PA smooth range guard', 'TIME=<0.01..0.15>' in out, out[:120]))
+tests.append(('LIVE PA smooth range guard', 'TIME=<0.005..0.15>' in out, out[:120]))
 
 body = get_body('macros/12_maintenance.cfg', 'CALIBRATE_PA')
 state_vars['mode']='idle'
@@ -2371,11 +2372,11 @@ state_vars['mode']='printing'; save_vars['ov_flow_on']=True; save_vars['ov_flow'
 state_vars['layer']=1
 out = render(body, {'S': '92'})
 tests.append(('R50 M221 overwrite ON -> 105 (layer 1: the FILE speaks)',
-    'M99221 S105' in out and 'OVERWRITE' in out, out[:200]))
+    'M99221 S105' in out, out[:200]))
 state_vars['layer']=4
 out = render(body, {'S': '92'})
-tests.append(('R159 M221 user wins from layer 2 (stock Tune / console)',
-    'M99221 S92' in out and 'YOUR live flow' in out and 'live_flow VALUE=92' in out, out[:200]))
+tests.append(('M221 mid-file remains under enabled override',
+    'M99221 S105' in out and 'live_flow VALUE=92' not in out, out[:200]))
 state_vars['layer']=2
 state_vars['ignore_overrides']=True
 out = render(body, {'S': '92'})
@@ -4893,8 +4894,8 @@ tests.append(('R73 M221: without a live value the override still rules (layer 1)
     'M99221 S90' in out, out[:110]))
 state_vars.update({'layer': 5})
 out = render(_m22173, {'S': 100})
-tests.append(('R159 M221: from layer 2 the user value IS the flow (no redirect)',
-    'M99221 S100' in out and 'live_flow VALUE=100' in out, out[:110]))
+tests.append(('M221 layer 2 file command retains override',
+    'M99221 S90' in out and 'live_flow VALUE=100' not in out, out[:110]))
 
 _m20473 = get_body('macros/06_temp_controls.cfg', 'M204')
 state_vars.update({'live_accel': 4200, 'current_type': 'WALL-OUTER',

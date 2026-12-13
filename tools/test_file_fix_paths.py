@@ -71,6 +71,22 @@ class FileFixPaths(unittest.TestCase):
             self.assertTrue(alias.is_symlink())
             self.assertEqual(b'fixed', alias.read_bytes())
             self.assertEqual(['part.gcode'], done)
+            from r2_job_service import OriginalArchive
+            archive = OriginalArchive(root)
+            archive.restore('sub/part.gcode', 'restored.gcode')
+            self.assertEqual(b'original', (root / 'restored.gcode').read_bytes())
+
+    def test_archive_failure_stops_fix(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td); source = root / 'part.gcode'; source.write_bytes(b'original')
+            from r2_job_service import OriginalArchive
+            archive = OriginalArchive(root); entry = archive.preserve(source)
+            (archive.blobs_dir / entry['blob']).unlink()
+            fix, events, sends, done = self.callback(root)
+            fix('flowcap', 'part.gcode')
+            self.assertEqual(b'original', source.read_bytes())
+            self.assertEqual([], events); self.assertEqual([], done)
+            self.assertTrue(any('File fix ERROR' in msg for msg in sends))
 
     def test_unknown_busy_loaded_calibrating_or_moving_never_rewrites(self):
         cases = [{}, {'print_stats': {'state': 'standby'}}]

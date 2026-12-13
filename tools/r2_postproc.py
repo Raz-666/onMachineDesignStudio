@@ -29742,6 +29742,10 @@ def watch(directory, interval=5.0, once=False):
             print('[filefix] busy flag delivery uncertain; fix not started', flush=True)
             return
         try:
+            # Preserve the first available source for this path before *any*
+            # in-place fix. Failure is fatal to the fix, not a warning.
+            from r2_job_service import OriginalArchive
+            OriginalArchive(directory).preserve(p)
             base = os.path.basename(rel)
             if kind == 'retract':
                 with open(p, 'r', errors='replace') as f:
@@ -29978,19 +29982,6 @@ def watch(directory, interval=5.0, once=False):
                 if _is_flow_sd(p):
                     stats['tagged_before'] += 1
                     return
-                # R226 (.136x field log): Orca/Bambu define objects with
-                # CENTER only - KAMP's SMART_PARK / adaptive mesh read
-                # .polygon and ABORT the print start (jinja UndefinedError,
-                # three SMART_PARK errors in the field log, no print). The
-                # watcher measures the real outline from the object's own
-                # moves and appends POLYGON= to CENTER-only defines.
-                # Cached by the seen-key above (changed files only),
-                # idempotent, cheap head-read early exit.
-                try:
-                    if _upgrade_center_excludes(p):
-                        stats['eod_upgraded'] = stats.get('eod_upgraded', 0) + 1
-                except Exception as _e226:                         # noqa: BLE001
-                    print('[eod226] %s: %r' % (fn, _e226), flush=True)
                 # R134 (.103 field redesign): plot sources are NEVER touched
                 # in the scan. The old flow auto-converted every upload
                 # (*.png, *.jpg.gcode, *.txt ...) into plotter g-code in the
@@ -30024,6 +30015,36 @@ def watch(directory, interval=5.0, once=False):
                     stats['tagged_before'] += 1
                     _meta_finalize(p)     # R212: Mainsail meta for gen files
                     return
+                # No rewrite without an acknowledged hold and a verified
+                # archive snapshot. This is cooperative, not an external
+                # writer reservation; a newly uploaded revision under the same
+                # name does not replace the first archived version.
+                if not _held281:
+                    stats['errors'] += 1
+                    seen.pop(p, None)
+                    print('[archive] %s: busy hold not acknowledged; no rewrite' % fn, flush=True)
+                    return
+                try:
+                    from r2_job_service import OriginalArchive
+                    OriginalArchive(directory).preserve(p)
+                except Exception as exc:                           # noqa: BLE001
+                    stats['errors'] += 1
+                    seen.pop(p, None)
+                    print('[archive] %s: %r; no rewrite' % (fn, exc), flush=True)
+                    return
+                # R226 (.136x field log): Orca/Bambu define objects with
+                # CENTER only - KAMP's SMART_PARK / adaptive mesh read
+                # .polygon and ABORT the print start (jinja UndefinedError,
+                # three SMART_PARK errors in the field log, no print). The
+                # watcher measures the real outline from the object's own
+                # moves and appends POLYGON= to CENTER-only defines.
+                # Cached by the seen-key above (changed files only),
+                # idempotent, cheap head-read early exit.
+                try:
+                    if _upgrade_center_excludes(p):
+                        stats['eod_upgraded'] = stats.get('eod_upgraded', 0) + 1
+                except Exception as _e226:                         # noqa: BLE001
+                    print('[eod226] %s: %r' % (fn, _e226), flush=True)
                 try:
                     # R281: verify_tagged=True - the tag-vs-geometry audit
                     # becomes a VERDICT (conflicts discard the foreign tags

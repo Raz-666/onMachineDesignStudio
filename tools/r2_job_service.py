@@ -14,12 +14,15 @@ architecture without altering live Klipper/Moonraker wire contracts:
     with duplicate-key suppression and bounded JSON-serializable history.
 """
 from collections import OrderedDict
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import json
 import math
 import os
 from pathlib import Path
 import re
+import stat
 import struct
 import tempfile
 import threading
@@ -72,6 +75,15 @@ def is_protected_image(path):
     return ext in PROTECTED_IMAGE_EXTENSIONS
 
 
+def _sync_directory(path):
+    """Persist a completed rename on filesystems supporting directory fsync."""
+    fd = os.open(str(path), os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0))
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def atomic_write_bytes(dst_path, data):
     dst = Path(dst_path)
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -83,6 +95,7 @@ def atomic_write_bytes(dst_path, data):
             fh.flush()
             os.fsync(fh.fileno())
         os.replace(tmp, str(dst))
+        _sync_directory(dst.parent)
     except Exception:
         try:
             os.unlink(tmp)
@@ -113,6 +126,7 @@ def atomic_copy_file(src_path, dst_path, expected=None):
         if expected is not None and (h.hexdigest(), size) != expected:
             raise IOError("source bytes changed before publication")
         os.replace(tmp, str(dst))
+        _sync_directory(dst.parent)
     except Exception:
         try:
             os.unlink(tmp)
@@ -157,6 +171,37 @@ class OriginalArchive:
         self.blobs_dir = self.archive_dir / 'blobs'
         self.manifest_path = self.archive_dir / 'manifest.json'
         self._lock = threading.Lock()
+
+    @contextmanager
+    def _archive_lock(self):
+        """Serialize archive operations across threads, instances and processes.
+
+        The lock is cooperative: writers which do not use this service are not
+        fenced. Open relative to a non-followed directory and refuse symlinks
+        or special lock files. Never remove the lock while the archive exists.
+        """
+        with self._lock:
+            if self.archive_dir.is_symlink():
+                raise ValueError('unsafe archive directory')
+            self.archive_dir.mkdir(mode=0o700, exist_ok=True)
+            flags = os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0) | getattr(os, 'O_NOFOLLOW', 0)
+            dfd = os.open(self.archive_dir, flags)
+            try:
+                fd = os.open('.lock', os.O_RDWR | os.O_CREAT | getattr(os, 'O_NOFOLLOW', 0),
+                             0o600, dir_fd=dfd)
+                try:
+                    info = os.fstat(fd)
+                    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                        raise ValueError('unsafe archive lock')
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                    try:
+                        yield
+                    finally:
+                        fcntl.flock(fd, fcntl.LOCK_UN)
+                finally:
+                    os.close(fd)
+            finally:
+                os.close(dfd)
 
     def _load_manifest_unlocked(self):
         for p in (self.archive_dir, self.blobs_dir):
@@ -205,7 +250,7 @@ class OriginalArchive:
         if not resolved.is_file():
             raise FileNotFoundError(f'source file not found: {rel}')
 
-        with self._lock:
+        with self._archive_lock():
             manifest = self._load_manifest_unlocked()
             existing = manifest['entries'].get(rel)
             if existing and not overwrite_entry:
@@ -256,7 +301,7 @@ class OriginalArchive:
                 raise ValueError('refusing to restore within original archive')
         if is_protected_image(target):
             raise ValueError(f'refusing to overwrite protected image: {target}')
-        with self._lock:
+        with self._archive_lock():
             manifest = self._load_manifest_unlocked()
             entry = manifest['entries'].get(rel)
             if not entry:
@@ -274,7 +319,7 @@ class OriginalArchive:
 
     def verify(self):
         """Verify all archived blobs against manifest hashes."""
-        with self._lock:
+        with self._archive_lock():
             manifest = self._load_manifest_unlocked()
             checked = 0
             errors = []
