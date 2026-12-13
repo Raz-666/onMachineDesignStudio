@@ -389,3 +389,12 @@ Grenzen bleiben nach den Writer-Sperren naechster M01-Schritt.
   einem Klipper-Neustart installiert sein; fehlendes Extra verhindert den
   Konfigurationsstart. Setup und updater melden Fehler, fremde Extras werden
   nicht überschrieben.
+
+### .107i – neue Paketnummer
+
+Neu nummerierte Fassung von .107h auf Nutzerwunsch; der Dateilisten-Fix,
+der Crash-Download und die LCD-Generated-Korrektur sind funktional gegenüber
+.107h unverändert. Zusätzlich erkennt der R244-Test Versionsbuchstaben.
+Quelle: 555f402bd0cfbd2000ce89d37e1dc2f61f200edc; SHA-256: `7027831760164c98597e7305f8393ee5fb8b2fd40b216cda7e0787877425218a`.
+Offline: R244 26/26, Guard 6/6, Crash/LCD 3/3, R81 23/23, Update 8/8,
+Preflight-Tests 9/9, Builder/R199 12/12; keine Drucker-Hardwareprüfung.
