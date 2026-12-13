@@ -118,7 +118,7 @@ class Rig:
                         except (ValueError,SyntaxError):pass
                 self.p[sec]=obj(defaults)
         self.p['gcode_macro _R2_CONFIG']=obj(dict(bed_min_x=0,bed_max_x=235,bed_min_y=0,bed_max_y=235,bed_max_z=250))
-        self.p['toolhead'].update(axis_minimum=obj(dict(x=0,y=0,z=0)),max_accel=5000,max_velocity=300,square_corner_velocity=5,homed_axes='xyz')
+        self.p['toolhead'].update(axis_minimum=obj(dict(x=0,y=0,z=0)),max_accel=5000,max_velocity=300,square_corner_velocity=5,minimum_cruise_ratio=.5,homed_axes='xyz')
         self.p['configfile']['settings']['extruder']['min_extrude_temp']=170
         self.p['configfile']['settings']['virtual_sdcard']=obj(dict(on_error_gcode='TURN_OFF_HEATERS\n_FLOW_SD_ERROR'))
         self.p['configfile']['settings']['bed_mesh']=obj({})
@@ -165,6 +165,9 @@ class Rig:
                      'SET_GCODE_OFFSET','SET_PRINT_STATS_INFO','UPDATE_DELAYED_GCODE','SAVE_GCODE_STATE',
                      'RESTORE_GCODE_STATE','SET_PRESSURE_ADVANCE_BASE','SET_VELOCITY_LIMIT','RESPOND'):
             self.register(name,lambda c,n=name:self.device(n,c),extended=True)
+        # Klipper's renamed native command; keep the ordinary command double
+        # for unrelated tests, which may explicitly install the R2 wrapper.
+        self.register('BASE_SET_VELOCITY_LIMIT', lambda c:self.device('SET_VELOCITY_LIMIT',c), extended=True)
         for name in ('G1','G90','M83','G92','M400','M99220','M99221','M99204','M99106','M99110'):
             self.register(name,lambda c,n=name:self.device(n,c))
         self.register('M117',lambda c:None)
@@ -202,7 +205,7 @@ class Rig:
             if 'ADVANCE' in d:self.p['extruder']['pressure_advance']=float(d['ADVANCE'])
             if 'SMOOTH_TIME' in d:self.p['extruder']['smooth_time']=float(d['SMOOTH_TIME'])
         elif name=='SET_VELOCITY_LIMIT':
-            for a,b in [('ACCEL','max_accel'),('VELOCITY','max_velocity'),('SQUARE_CORNER_VELOCITY','square_corner_velocity')]:
+            for a,b in [('ACCEL','max_accel'),('VELOCITY','max_velocity'),('SQUARE_CORNER_VELOCITY','square_corner_velocity'),('MINIMUM_CRUISE_RATIO','minimum_cruise_ratio')]:
                 if a in d:self.p['toolhead'][b]=float(d[a])
         elif name=='SAVE_GCODE_STATE':self.states[d['NAME']]=deepcopy(self.p['gcode_move'])
         elif name=='RESTORE_GCODE_STATE':self.p['gcode_move']=deepcopy(self.states[d['NAME']])

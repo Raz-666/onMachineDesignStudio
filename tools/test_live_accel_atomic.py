@@ -35,7 +35,7 @@ class LiveAccelAtomic(unittest.TestCase):
             before = dict(r.p['gcode_macro _STATE'])
             def reject(_):
                 raise r.g.error('injected native rejection before effect')
-            r.register('SET_VELOCITY_LIMIT', reject, extended=True)
+            r.register('BASE_SET_VELOCITY_LIMIT', reject, extended=True)
             with self.assertRaises(r.g.error):
                 r.cmd('SET_LIVE_ACCEL ACCEL=4000')
             for key in ('live_accel', 'live_accel_cap', 'a_global', 'm204_last'):

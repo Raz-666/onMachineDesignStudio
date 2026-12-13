@@ -1832,8 +1832,8 @@ tests.append(('RUN default: legacy_mode False', 'VARIABLE=legacy_mode VALUE=Fals
 tests.append(('RUN: no override ON -> NO forced SET_VELOCITY_LIMIT', 'SET_VELOCITY_LIMIT' not in out, [l for l in out.split('\n') if 'VELOCITY' in l][:2]))
 save_vars.update({'ov_velocity_on':True,'ov_min_cruise_on':True,'ov_square_corner_on':True,'ov_accel_on':True})
 out = render(run, {'APPLY':1})
-tests.append(('RUN: all limits ON -> SET_VELOCITY_LIMIT with 4 params',
-    'SET_VELOCITY_LIMIT' in out and 'VELOCITY=300' in out and 'MINIMUM_CRUISE_RATIO=0.5' in out and 'SQUARE_CORNER_VELOCITY=5' in out and 'ACCEL=4000' in out,
+tests.append(('RUN: machine values remain unchanged and print acceleration is applied',
+    'BASE_SET_VELOCITY_LIMIT ACCEL=4000' in out and 'MINIMUM_CRUISE_RATIO=' not in out and 'SQUARE_CORNER_VELOCITY=' not in out and ' VELOCITY=' not in out,
     [l for l in out.split('\n') if 'VELOCITY_LIMIT' in l][:2]))
 save_vars.update({'ov_velocity_on':False,'ov_min_cruise_on':False,'ov_square_corner_on':False,'ov_accel_on':False})
 
@@ -1860,7 +1860,7 @@ for k in ['velocity','min_cruise','square_corner','fan']:
 lcd = open('menus/lcd_menues.cfg').read()
 for entry in ["> AS LEGACY", 'SET_LIVE_VELOCITY VELOCITY=', 'SET_LIVE_MINIMUM_CRUISE_RATIO VALUE=', 'SET_LIVE_SQUARE_CORNER VALUE=',
               'SET_FAN_SCALE PERCENT=', 'homing_origin.z', '__pid __hot', '__pid __bed', 'FAN=', '__fanon', 'TOGGLE_OVERRIDE NAME=fan',
-              'NAME=velocity VALUE=', 'NAME=min_cruise VALUE=', 'NAME=square_corner VALUE=']:
+              'SET_LIVE_VELOCITY VELOCITY=', 'SET_LIVE_MINIMUM_CRUISE_RATIO VALUE=', 'SET_LIVE_SQUARE_CORNER VALUE=']:
     tests.append((f'R40 menu: {entry[:36]}', entry in lcd, 'missing'))
 # label audit <=16 incl. worst-case value
 def _fill(s, mx):
@@ -2016,7 +2016,7 @@ tests.append(('MCR live + feedback', 'SET_VELOCITY_LIMIT MINIMUM_CRUISE_RATIO=0.
 body = get_body('macros/08_print_start_stop.cfg', '_APPLY_OVERRIDES_CORE')
 save_vars['ov_min_cruise_on']=True; save_vars['ov_min_cruise']=0.5
 out = render(body, {})
-tests.append(('MCR override -> Klipper + log', 'MINIMUM_CRUISE_RATIO=0.5' in out and 'cruise ratio 0.5' in out, [l for l in out.split('\n') if 'cruise' in l or 'SET_VELOCITY_LIMIT' in l][:3]))
+tests.append(('MCR is not overwritten by print overrides', 'MINIMUM_CRUISE_RATIO=' not in out, [l for l in out.split('\n') if 'cruise' in l or 'SET_VELOCITY_LIMIT' in l][:3]))
 save_vars['ov_min_cruise_on']=False
 
 # ------- R45: L1 speed brake only WITH apply (AS SLICED = truly 1:1) -----------------------
@@ -2830,8 +2830,8 @@ save_vars.update({'ov_velocity_on':True,'ov_velocity':250,'ov_min_cruise_on':Tru
                   'ov_retract_speed_on':True,'ov_retract_speed':45,'ov_unretract_speed_on':True,'ov_unretract_speed':40,
                   'ov_flow_on':True,'ov_flow':98})
 out = render(_b58p, {})
-tests.append(('R58 PA cal applies motion overrides',
-    'VELOCITY=250' in out and 'MINIMUM_CRUISE_RATIO=0.9' in out and 'SQUARE_CORNER_VELOCITY=3' in out
+tests.append(('PA cal keeps live machine values while applying flow override',
+    'VELOCITY=250' not in out and 'MINIMUM_CRUISE_RATIO=0.9' not in out and 'SQUARE_CORNER_VELOCITY=3' not in out
     and 'M221 S98' in out, out[:250]))
 save_vars.update({'ov_velocity_on':False,'ov_min_cruise_on':False,'ov_square_corner_on':False,
                   'ov_retract_len_on':False,'ov_retract_speed_on':False,'ov_unretract_speed_on':False,'ov_flow_on':False})
@@ -5932,8 +5932,7 @@ tests.append(('R78 host_check v3: ps-artifact filtered (no "ps 100%"), 5 entries
 tests.append(('R78 host_check v3: host line carries the swap columns (187/511MB)',
     any('swap 187/511MB' in l and 'on 4 core(s)' in l for l in _hl78), ''))
 tests.append(('R78 machine limits echo: cruise ratio rounded (no 0.8999999999999999)',
-    open('macros/08_print_start_stop.cfg').read().count('cruise ratio {mcr|round(3)}') == 2
-    and 'cruise ratio {mcr}' not in open('macros/08_print_start_stop.cfg').read(), ''))
+    'minimum cruise ratio {v|round(3)}' in get_body('macros/10_live_tuning.cfg', 'SET_LIVE_MINIMUM_CRUISE_RATIO'), ''))
 tests.append(('R78 HOST_CHECK macro: announces swap eaters + services (.62)',
     'CPU/RAM/SWAP' in _hc75 and 'Timer too close' in _hc75, ''))
 
@@ -9728,10 +9727,10 @@ tests.append(('R106 fan: layer-1 hold still wins (stored, no forced M99106)',
     [l for l in _out106b.split('\n') if 'RESPOND' in l or 'M99106' in l][:2]))
 _lv106 = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_VELOCITY')
 tests.append(('R106 velocity: RESPOND explains the CAP semantics',
-    'max velocity cap 120 mm/s' in render(_lv106, {'VELOCITY': '120'}), ''))
+    'max velocity 120.0 mm/s' in render(_lv106, {'VELOCITY': '120'}), ''))
 _sc106 = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_SQUARE_CORNER')
 tests.append(('R106 corner: RESPOND names the visible lever (cruise ratio)',
-    'cruise ratio' in render(_sc106, {'VALUE': '8'}), ''))
+    'square corner velocity 8.0 mm/s' in render(_sc106, {'VALUE': '8'}), ''))
 _mcr106 = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_MINIMUM_CRUISE_RATIO')
 _outmcr = render(_mcr106, {'VALUE': '0.95'})
 tests.append(('R106 MCR: echo rounds (0.95, never 0.9500000000000004)',
@@ -9957,10 +9956,10 @@ _lcd106z = open('menus/lcd_menues.cfg', encoding='utf-8').read()
 tests.append(('R106 menus: Z-Hop in live AND pre-print, Velcap + Acccap live',
     _lcd106z.count('SET_Z_HOP ') >= 4
     and 'Acccap:' in _lcd106z and 'Velcap:' in _lcd106z
-    and _lcd106z.count('SET_LIVE_ACCEL ACCEL=') == 1, ''))
+    and _lcd106z.count('SET_LIVE_ACCEL ACCEL=') == 2, ''))
 _ps106 = open('macros/08_print_start_stop.cfg', encoding='utf-8').read()
 tests.append(('R106 print start: machine-limits line says travels included',
-    _ps106.count('(global caps - travels included)') == 2, ''))
+    _ps106.count('independent Acccap remains in force') == 2, ''))
 
 # ============== R106 (E): TYPE-tagging audit across ALL generators ==============
 import os as _os106e
@@ -17221,6 +17220,9 @@ _ADDED135 += ['__main __gen __bricks __uploadfig']+['__main __gen __bricks __upl
 _ADDED135 += ['__main __start_recovery'] + [
     '__main __start_recovery __' + p for p in ('status', 'cancel', 'release', 'clear')]
 _ADDED135 += ['__main __live __lmo __vel __accrelease']
+# Machine settings now have one live truth rather than stale enable toggles.
+_ADDED135 = [p for p in _ADDED135 if p not in ['__main __preprint __motion __vel __'+x for x in ('ve1','mc1','sc1')]]
+_ADDED135 += ['__main __preprint __motion __vel __machine_acc', '__main __preprint __motion __vel __machine_eff', '__main __live __lmo __vel __acceffective']
 # Prior PA and thermal release controls, explicitly retained in the inventory.
 _ADDED135 += ['__main __live __temp __'+k for k in ('hotrelease','bedrelease','tempsrelease')]
 _ADDED135 += ['__main __live __lmo __extr __'+k for k in ('parelease','smoothrelease','pareleaseall')]
@@ -17228,7 +17230,7 @@ _ADDED135 = sorted(set(_ADDED135))
 tests.append(('R135 menu inventory: NOTHING lost - every vanished path is a '
               'documented merge/rename, every new one planned (golden = '
               'pre-.104, %d paths)' % len(_gold135),
-              _gone135 == sorted(_REMOVED135) and _new135 == sorted(_ADDED135),
+              _gone135 == sorted(set(_REMOVED135)) and _new135 == sorted(_ADDED135),
               'gone=%r new=%r' % (_gone135[:5], _new135[:5])))
 
 def _kids135(region):
@@ -17251,7 +17253,7 @@ tests.append(('R240/R250 Live Motion mirrors Pre-Print Motion: Velocity '
               '(caps + cruise + corner) -> Extrusion (PA/smooth/flow/ironing) '
               '-> Retraction - the per-feature lists are SIBLINGS now (B1), '
               'they are no longer Motion children',
-              _kids135('__live __lmo __vel') == ['__spd', '__mv', '__acc', '__accrelease', '__mcr',
+              _kids135('__live __lmo __vel') == ['__spd', '__mv', '__acc', '__acceffective', '__accrelease', '__mcr',
                                                  '__scv']
               and _kids135('__live __lmo __extr') == [
                   '__lpa', '__lpasm', '__parelease', '__smoothrelease', '__pareleaseall', '__flow', '__fsrc', '__src', '__irfl'],
@@ -17660,11 +17662,11 @@ tests.append(('R159 SET_OVERRIDE_VALUE: a feature value ARMS the feature '
 # 4) machine limits restored at print end (the vase left M204 S500 active -
 #    the nozzle wipe crawled after the print)
 _lr159 = get_body('macros/10_live_tuning.cfg', '_LIVE_RESET')
-_out159b = render(_lr159, {})
+_out159b = render(_lr159, {'RESTORE_ACCEL': 1})
 tests.append(('R159 _LIVE_RESET: machine limits back (accel from the printer '
               'config, M220/M221 100%, g_speed_clean 100) - runs at start, '
               'end and cancel',
-              'ACCEL=3000' in _out159b and 'SET_VELOCITY_LIMIT VELOCITY=' in _out159b
+              'BASE_SET_VELOCITY_LIMIT ACCEL=3000' in _out159b and 'VELOCITY=' not in _out159b
               and 'M220 S100' in _out159b and 'M221 S100' in _out159b
               and 'VARIABLE=g_speed_clean VALUE=100' in _out159b, _out159b[:160]))
 

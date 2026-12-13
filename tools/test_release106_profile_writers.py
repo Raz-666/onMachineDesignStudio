@@ -3,7 +3,7 @@
 from contextlib import contextmanager
 from copy import deepcopy
 from pathlib import Path
-import configparser,hashlib,lzma,tempfile,unittest
+import configparser,hashlib,lzma,tempfile,unittest,re
 import test_release105_profile_load as loads
 from test_release98_retraction_priority import install,pin
 from test_release88_unretract_extra import Rig,status
@@ -47,6 +47,15 @@ def idle(old=False):
 
 def snap(r,fr):return loads.snapshot(r,fr)
 
+# Only the four intentionally added machine fields differ from the historic
+# profile writer. Keep the byte/order oracle for every other field and command.
+def without_machine_fields(value):
+ if isinstance(value,dict):return {k:without_machine_fields(v) for k,v in value.items() if k not in ('machine_velocity','machine_mcr','machine_scv','machine_accel_cap')}
+ if isinstance(value,list):return [without_machine_fields(v) for v in value]
+ if isinstance(value,tuple):return tuple(without_machine_fields(v) for v in value)
+ if isinstance(value,str):return re.sub(r"'machine_(?:velocity|mcr|scv|accel_cap)': [^,}]+,\s*",'',value)
+ return value
+
 class ProfileWriters(unittest.TestCase):
  def blocked(self,r,fr,commands=COMMANDS):
   before=snap(r,fr);i=len(r.events)
@@ -81,11 +90,11 @@ class ProfileWriters(unittest.TestCase):
     for x in(r,o):x.stats.state=state;x.stats.filename='Flow/user.gcode';x.p['gcode_macro _STATE']['mode']=state
     for n in NAMES:
      for params in ({},{'N':'1','WHICH':'depot','FILE':'part.gcode'},{'N':'2','CONFIRM':'1','FORCE':'1','QUIET':'1'}):
-      self.assertEqual(render_gcode(o.cfg.get('gcode_macro '+n,'gcode'),o.p,params),render_gcode(r.cfg.get('gcode_macro '+n,'gcode'),r.p,params))
+      self.assertEqual(without_machine_fields(render_gcode(o.cfg.get('gcode_macro '+n,'gcode'),o.p,params)),without_machine_fields(render_gcode(r.cfg.get('gcode_macro '+n,'gcode'),r.p,params)))
  def test_unlocked_actual_dispatch_and_save_order_equal_original(self):
   for cmd in COMMANDS:
    with self.subTest(cmd=cmd),idle()as(r,fr),idle(old=True)as(o,fo):
-    before=fr.get_status(0);r.cmd(cmd);o.cmd(cmd);self.assertEqual(o.events,r.events);self.assertEqual(snap(o,fo),snap(r,fr));self.assertEqual(before,fr.get_status(0))
+    before=fr.get_status(0);r.cmd(cmd);o.cmd(cmd);self.assertEqual(without_machine_fields(o.events),without_machine_fields(r.events));self.assertEqual(without_machine_fields(snap(o,fo)),without_machine_fields(snap(r,fr)));self.assertEqual(before,fr.get_status(0))
  def test_confirm_first_arm_then_guard_preserves_arm_and_after_release_second_saves(self):
   with idle()as(r,fr):
    r.cmd('SAVE_DEPOT_PRESET CONFIRM=1');self.assertEqual('psd',r.p['gcode_macro _STATE']['gen_arm']);self.assertEqual(10,r.timers['_GEN_ARM_CLEAR']);r.f['active']=True;self.blocked(r,fr,('SAVE_DEPOT_PRESET CONFIRM=1',));r.f['active']=False;r.cmd('SAVE_DEPOT_PRESET CONFIRM=1');self.assertEqual('',r.p['gcode_macro _STATE']['gen_arm']);self.assertEqual(0,r.timers['_GEN_ARM_CLEAR'])

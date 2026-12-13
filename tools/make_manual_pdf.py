@@ -2150,13 +2150,17 @@ chapter('9','Speed, acceleration &amp; machine limits',
      'SET_GLOBAL_SPEED is never capped; without overrides the file rules 1:1'),
   H2('Machine limits (Klipper toolhead limits)'),
   TBL(['Parameter','Override (Pre-Print &gt; Velocity)','Live command (Live &gt; Velocity)','Klipper setting'],[
-   ['Max acceleration','accel (ON + value)','SET_GLOBAL_ACCEL','max_accel'],
-   ['Max velocity','velocity (ON + value)','SET_LIVE_VELOCITY','max_velocity'],
-   ['Minimum cruise ratio','min_cruise (ON + value)','SET_LIVE_MINIMUM_CRUISE_RATIO','minimum_cruise_ratio (replaced accel_to_decel/a2d)'],
-   ['Square corner velocity','square_corner (ON + value)','SET_LIVE_SQUARE_CORNER','square_corner_velocity'],
+   ['Acceleration cap','Acccap (independent limit)','SET_LIVE_ACCEL','max_accel shows effective value'],
+   ['Max velocity','Velcap (live)','SET_LIVE_VELOCITY','max_velocity'],
+   ['Minimum cruise ratio','MCR (live)','SET_LIVE_MINIMUM_CRUISE_RATIO','minimum_cruise_ratio (replaced accel_to_decel/a2d)'],
+   ['Square corner velocity','Corner (live)','SET_LIVE_SQUARE_CORNER','square_corner_velocity'],
   ],[36*mm,40*mm,52*mm,34*mm]),
-  P('Overrides apply at print start ONLY when ON + value &gt; 0 — everything OFF means Klipper\'s [printer] limits and '
-    'the file\'s own commands rule untouched (no forced 4000 anywhere).'))
+  P('Velocity, MCR and corner are shared live with Mainsail and are not overwritten at print start. '
+    'A loaded profile restores its captured machine settings; later changes win. Old profiles keep the '
+    'separate print acceleration base. Acccap limits file, feature and base candidates, while max_accel '
+    'shows the actual value. The cap survives normal start/end/cancel but is volatile across restart; save '
+    'a profile to restore it. Calibration and meshing may temporarily change native settings. Internal '
+    'BASE commands can bypass the cap; it is not a hardware safety limit.'))
 
 
 chapter('10','Calibration — the ladder to good prints',
@@ -2465,7 +2469,7 @@ chapter('14','LCD menu reference',
    ['Material','LOAD NOW + 11 values + Save as preset — edits of the ACTIVE material apply LIVE too '],
    ['Features','16 submenus : each shows the file\'s ORIGINAL (File:) + own ON switch + speed % (× global) + accel; only features in the file are editable (n/a guard); OFF resets to the original — never touches the global values'],
    ['Temperatures','Bed L1/L2, Hotend L1/L2, Fan L2 (ON/OFF each) + File H:215/210C / File B:60/55C = the file\'s own values'],
-   ['Velocity','retraction len/spd/unretract + File R: · Accel + Vel + MCR + Corner (ON/OFF each) · Z-Hop ON/OFF + height — global PA moved to PA per feat'],
+   ['Velocity','retraction len/spd/unretract + File R: · print Accel (ON/OFF) + live Vel + MCR + Corner · Z-Hop ON/OFF + height — global PA moved to PA per feat'],
    ['Spd/Acc/PA/Flw per feat','the four quick lists with the globals merged in: 1st-layer speed % (0 = off, default 75) · global accel + ON · global PA + smooth + File PA · global flow + ON · Now: the active feature'],
    ['Plotter','plot files only, at the END: PEN FILE · pen speed % · Pen Z · Shift X/Y · Reset'],
    ['Bed Mesh','Level old files ON/OFF · Mesh ON/AUTO/OFF · Save after · Adaptive · Travel cap (mm/s while meshing, 0 = off) · Calibrate now · Load… / Delete… (2×)'],
@@ -2523,7 +2527,7 @@ chapter('15','Overrides reference',
    ['Temps','bed, bed_after, hotend_first, hotend_after','60/55 · 225/210 e.g.','start + intercepted M104/109/140/190 (by layer)'],
    ['PA','pa, pa_smooth','0.05 · 0.04','from purge on; SET_PRESSURE_ADVANCE redirected'],
    ['Retraction','retract_len, retract_speed, unretract_speed','0.75 · 35 · 35','from purge on; per-key redirect'],
-   ['Machine limits','accel, velocity, min_cruise, square_corner','4000 · 300 · 0.5 · 5 (all OFF)','start, ONLY when ON + value > 0'],
+   ['Machine limits','Acccap, velocity, MCR, corner','runtime Klipper values','live; a profile can restore its captured settings'],
    ['Flow / Fan','flow, fan','100 · 100','flow global (M221) · fan scaled from the START : the file\'s M106 S0 stays 0, everything else scales by your %'],
   ],[24*mm,58*mm,28*mm,54*mm]),
   P('The interceptors remember what the FILE asked for — file_hotend_first/after, file_bed/after, '

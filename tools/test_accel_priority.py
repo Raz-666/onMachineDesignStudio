@@ -132,7 +132,7 @@ class AccelPriority(unittest.TestCase):
             self.assertEqual(2000, self.r.p['toolhead']['max_accel'])
         self.assertEqual(2000, self.r.p['toolhead']['max_accel'])
         self.cmd('_LIVE_RESET')
-        self.assertEqual(0, self.s['live_accel_cap'])
+        self.assertEqual(2000, self.s['live_accel_cap'])  # machine cap survives print reset
         self.assertEqual(0, self.s['live_accel'])
         self.assertEqual(0, self.s['m204_file_current'])
 
@@ -145,7 +145,7 @@ class AccelPriority(unittest.TestCase):
         for k in ('live_accel', 'a_global', 'm204_last'): self.assertEqual(old[k], self.s[k])
         with self.assertRaises(self.r.g.error): self.cmd('APPLY_TYPE TYPE=WALL-OUTER')
         self.assertEqual(old['feat_acc_active'], self.s['feat_acc_active'])
-        self.r.register('SET_VELOCITY_LIMIT', reject, extended=True)
+        self.r.register('BASE_SET_VELOCITY_LIMIT', reject, extended=True)
         with self.assertRaises(self.r.g.error): self.cmd('SET_LIVE_ACCEL ACCEL=2000')
         self.assertEqual(old['live_accel_cap'], self.s['live_accel_cap'])
 

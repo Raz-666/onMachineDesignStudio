@@ -408,3 +408,17 @@ korrigiert. Unbekannter Druckerstatus blockiert Live-Hintergrundarbeit bis zur
 nächsten erfolgreichen Abfrage; --once bleibt bei Transportfehlern offline
 verwendbar. Der tatsächliche Kausalzusammenhang zum MCU-Fehler und die
 Wirksamkeit auf der Hardware bleiben offen; siehe SHUTDOWN-DIAGNOSE-20261213.md.
+
+### Maschinenwerte: Synchronisierung
+
+Velocity, Minimum Cruise Ratio und Square Corner Velocity werden direkt aus
+Klippers Toolhead-Status gelesen und ohne verzögerten Start-Override gesetzt.
+Neue Profile speichern diese Werte und den unabhängigen Acccap; ältere Profile
+behalten die bisherige Bedeutung ihrer Druck-Acceleration. Mainsail-Änderungen
+an `SET_VELOCITY_LIMIT ACCEL` setzen den Acccap, während der aktive
+Datei-/Feature-/Basiswert den tatsächlich wirksamen Klipper-Wert bestimmt.
+Ein freigegebener Cap bleibt beim Speichern und Laden freigegeben. Normale
+Druckresets erhalten den Cap; nach Klipper-Neustart ist er flüchtig und kann
+über ein gespeichertes Profil wiederhergestellt werden. Kalibrierung/Meshing
+können temporär andere native Werte setzen; interne BASE-Befehle umgehen die
+Makropolitik. Die Tests simulieren den Toolhead, nicht den realen Drucker.

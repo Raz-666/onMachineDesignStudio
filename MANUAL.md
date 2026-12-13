@@ -266,7 +266,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-11-30.107j`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107k`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -656,7 +656,7 @@ the console (`(Z scan)` vs `(layer comments)`).
 ### 3.4 Pre-Print — the settings before you start
 
 Pre-Print is the panel you visit while the printer heats or before you commit.
-Everything here is saved and reused; nothing is lost on restart.
+Print preferences are saved and reused. Live machine limits are runtime values; save and reload a profile to restore them after a restart.
 
 | Entry | Contents |
 |---|---|
@@ -664,7 +664,7 @@ Everything here is saved and reused; nothing is lost on restart.
 | File (G-code) | full slicer summary of the SELECTED file (type, material, layers, speeds, accels, temps, PA, retraction) + 16 feature activator rows: each shows the file's real speed and an ON switch — features the file does not contain show 'n/a' and refuse · Flow line: MAXRATE mm³/s (+ seam position, + *derived* marker when the geometry classifier tagged this file) · Cap / Fix flow cap + TAcc / Fix travel accel |
 | Material | LOAD NOW + all material values (Bed/Hotend L1/L2, PA + smooth, flow, retract, fan L2) + Save as preset — edits of the ACTIVE material apply live |
 | Temperatures | Bed/Hotend L1/L2 + Fan L2 (ON/OFF each) + the file's own values for comparison |
-| Velocity | retraction length/speed/unretract + File R: display, acceleration, velocity, minimum cruise ratio, square corner (ON/OFF each) + Z-Hop ON/OFF + height — the global PA moved to PA per feat. **Drive** at the top of Retraction: DIRECT/BOWDEN starting-point profile (SET_EXTRUDER_DRIVE) — sets sane values, everything stays freely editable; ranges span both worlds (length 0–15 mm, speeds 5–100 mm/s) |
+| Velocity | retraction length/speed/unretract + File R: display, print acceleration (ON/OFF), live machine velocity, minimum cruise ratio and square corner velocity + Z-Hop ON/OFF + height — the global PA moved to PA per feat. **Drive** at the top of Retraction: DIRECT/BOWDEN starting-point profile (SET_EXTRUDER_DRIVE) — sets sane values, everything stays freely editable; ranges span both worlds (length 0–15 mm, speeds 5–100 mm/s) |
 | Spd/Acc/PA/Flw per feat | four quick lists (also in Live Tuning): per-feature speed / accel / PA / flow, each led by its GLOBAL — 1st-layer speed (Spd), global accel + ON (Acc), global PA + smooth + File PA (PA), global flow + ON (Flw) — plus Now: the feature currently printing. The old top-level Speeds/Accels/Flow menus were merged here |
 | Features | 16 submenus, one per feature (outer/inner wall, overhang wall, sparse/solid infill, top/bottom surface, bridge, internal bridge, gap fill, support, ironing, skirt, brim, prime tower, custom code) **plus the numbered custom slots C1..C9 of this file** (.136l — only the groups the file really carries appear): file original + ON switch + speed % + accel + flow + PA each |
 | Bed Mesh | Level old files · Mesh ON/AUTO/OFF · Save after · Adaptive · Travel cap while meshing · Calibrate now · Load…/Delete… |
@@ -3137,10 +3137,12 @@ purpose; hotend fan cool-down (cooldown_fan_time, 30 s default).
   as-sliced operation. Setting/raising the cap does not raise the current native
   value; the next applicable acceleration command can do so up to the cap.
   `RELEASE_LIVE_ACCEL_CAP` (or Live > Motion > Velocity > Acccap release) removes only
-  the cap, without immediately changing the native value. Both live controls
-  are cleared by the normal live reset at start, end or cancel. Administrative
-  direct `M99204` / `SET_VELOCITY_LIMIT`, maintenance routines and external
-  firmware writers can bypass this macro policy; it is not a hardware limit.
+  the cap, without immediately changing the native value. The cap survives normal
+  start/end/cancel resets but not a Klipper restart unless restored from a saved
+  profile. An external `SET_VELOCITY_LIMIT ACCEL=...` sets the cap and reapplies
+  the current print candidate, so Mainsail shows the resulting effective value.
+  Internal `BASE_SET_VELOCITY_LIMIT` / `M99204`, maintenance routines and other
+  firmware writers bypass this macro policy; it is not a hardware limit.
 
 Two rules keep it intuitive when BOTH are set: every global change re-applies
 the running feature on the spot (global 100 -> 150 with wall at 200% moves
@@ -3178,13 +3180,19 @@ without TYPES data stay fully editable as before).
 
 | Parameter | Override (Pre-Print > Velocity) | Live command | Klipper setting |
 |---|---|---|---|
-| Max acceleration | accel (ON + value) | SET_GLOBAL_ACCEL | max_accel |
-| Max velocity | velocity (ON + value) | SET_LIVE_VELOCITY | max_velocity |
-| Minimum cruise ratio | min_cruise (ON + value) | SET_LIVE_MINIMUM_CRUISE_RATIO | minimum_cruise_ratio (replaced a2d) |
-| Square corner velocity | square_corner (ON + value) | SET_LIVE_SQUARE_CORNER | square_corner_velocity |
+| Acceleration cap | Acccap (independent limit) | SET_LIVE_ACCEL | effective max_accel is separately displayed |
+| Max velocity | Velcap (live) | SET_LIVE_VELOCITY | max_velocity |
+| Minimum cruise ratio | MCR (live) | SET_LIVE_MINIMUM_CRUISE_RATIO | minimum_cruise_ratio (0 inclusive, 1 exclusive) |
+| Square corner velocity | Corner (live) | SET_LIVE_SQUARE_CORNER | square_corner_velocity |
 
-Overrides apply at print start ONLY when ON + value > 0 — everything OFF means
-Klipper's [printer] limits and the file rule untouched (no forced 4000 anywhere).
+Velocity, MCR and corner are the same native values in Mainsail and both display
+menus; changing any one takes effect immediately. Loading a newer saved profile
+restores its captured machine values; a later change wins. Older profiles apply
+their enabled velocity/MCR/corner values but their print acceleration is not
+reinterpreted as an Acccap. Print start does not replay stale machine values.
+The Acc print base remains separate, with file/feature priorities as described
+above. Calibrations and meshing may temporarily change native settings. Invalid
+profile machine fields are skipped with a warning.
 
 ## 10. Calibration — the ladder to good prints
 
@@ -4278,7 +4286,7 @@ is a switch you can turn off.
 | No sounds | [pwm_cycle_time beeper] missing/wrong · TOGGLE_SOUNDS |
 | Pi shutdown does nothing | moonraker not reachable — SYS_SHUTDOWN logs clearly |
 | Probe hit the bed edge at the purge line | fixed in .29 — prime line is probe-offset aware (right→x0); KAMP LINE purge auto-skipped with side offset > 10 mm |
-| "Minimum cruise ratio not applied" | it IS passed (SET_VELOCITY_LIMIT, Klipper ≥ v0.12) — the console confirms: "[OK] minimum cruise ratio … -> Klipper" + "Machine limits -> Klipper: …" at start |
+| "Minimum cruise ratio not applied" | it IS passed (SET_VELOCITY_LIMIT, Klipper ≥ v0.12) — the console confirms: "[OK] minimum cruise ratio … -> Klipper" immediately; print start does not overwrite it |
 | SYNC_GANTRY needs force_move | [force_move] enable_force_move: True |
 | KAMP meshes the whole bed | check KAMP_Settings.cfg margin |
 | Dialog/menus "did nothing", start recovery shown | If dialog setup fails, new selection and resume are blocked by a recovery latch. Cancel requests heater shutdown before native cancellation; inspect the machine and SD state. If heater shutdown itself fails, targets can remain set. The recovery menu can clear the latch only after explicit confirmation, no active/loaded SD file and zero heater targets. The latch does not close an unknown reader and is lost on restart. Other start/error paths remain unverified. |
