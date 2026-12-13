@@ -44,7 +44,7 @@ def body(name, source=None):
     if source is None:
         file = '04_notify.cfg' if name in ('NOTIFY', 'SHOW_STATUS', 'SET_CONSOLE_VERBOSE') else (
             '10_live_tuning.cfg' if name in ('APPLY_TYPE', 'SET_PRESSURE_ADVANCE', 'SET_RETRACTION',
-                                           'SET_GLOBAL_SPEED', 'SET_FLOW_RATE', 'SET_FAN_HARD')
+                                           'SET_GLOBAL_SPEED', 'SET_FLOW_RATE', 'SET_FAN_HARD', '_SET_PA')
             else '06_temp_controls.cfg')
         source = (ROOT / 'macros' / file).read_text()
     block = source.split('[gcode_macro ' + name + ']', 1)[1].split('\n[', 1)[0]
@@ -143,6 +143,7 @@ class ConsoleTests(unittest.TestCase):
 
     def test_repeated_file_hot_path_has_no_r2_success_chatter(self):
         count = {False: 0, True: 0}
+        by_macro = {False: {}, True: {}}
         commands = {False: [], True: []}
         for verbose in (False, True):
             p = context(verbose)
@@ -155,11 +156,16 @@ class ConsoleTests(unittest.TestCase):
                                      ('SET_PRESSURE_ADVANCE', {'ADVANCE': '0.08'}),
                                      ('SET_RETRACTION', {'RETRACT_LENGTH': '1.2'})):
                     lines = render(name, params, p)
-                    count[verbose] += sum(l.startswith('RESPOND ') for l in lines)
+                    n = sum(l.startswith('RESPOND ') for l in lines)
+                    count[verbose] += n
+                    by_macro[verbose][name] = by_macro[verbose].get(name, 0) + n
                     commands[verbose].extend(physical(lines))
                     apply_state(lines, p)
         self.assertEqual(0, count[False])
-        self.assertEqual(3060, count[True])
+        # PA now delegates to _SET_PA without an interceptor success echo;
+        # fan/retraction diagnostics still respond when verbose.
+        self.assertEqual(2040, count[True])
+        self.assertEqual({'M106': 1020, 'SET_PRESSURE_ADVANCE': 0, 'SET_RETRACTION': 1020}, by_macro[True])
         self.assertEqual(commands[False], commands[True])
 
     def test_shaper_transitions_still_execute_and_restore(self):
@@ -196,9 +202,13 @@ class ConsoleTests(unittest.TestCase):
             self.assertTrue(any(l.startswith('M117 ') for l in lines))
         for name, params in [('SET_GLOBAL_SPEED', {'PERCENT': '85'}),
                              ('SET_FLOW_RATE', {'PERCENT': '98'}),
-                             ('SET_FAN_HARD', {'PERCENT': '55'}),
-                             ('M221', {'S': '90'})]:
+                             ('SET_FAN_HARD', {'PERCENT': '55'})]:
             self.assertTrue(any(l.startswith('RESPOND ') for l in render(name, params, context(layer=2 if name == 'M221' else 1))), name)
+        # File-origin M221 is intentionally quiet; LIVE feedback belongs to
+        # SET_FLOW_RATE. Verify the physical redirect rather than inventing an echo.
+        flow = render('M221', {'S': '90'}, context(layer=2))
+        self.assertTrue(any(l.startswith('M99221 S105') for l in flow))
+        self.assertFalse(any(l.startswith('RESPOND ') for l in flow))
         p = context(start_pending='as_legacy')
         self.assertTrue(any('waiting only up to' in l for l in render('M109', {'S': '230'}, p)))
 
@@ -216,7 +226,9 @@ class ConsoleTests(unittest.TestCase):
         p = context()
         p['save_variables'].variables['ov_pa_on'] = False
         lines = render('SET_PRESSURE_ADVANCE', {'SMOOTH_TIME': '0.08'}, p)
-        self.assertIn('SET_PRESSURE_ADVANCE_BASE SMOOTH_TIME=0.04', lines)
+        self.assertIn('_SET_PA SMOOTH_TIME=0.04', lines)
+        native = render('_SET_PA', {'SMOOTH_TIME': '0.04'}, p)
+        self.assertIn('SET_PRESSURE_ADVANCE_BASE SMOOTH_TIME=0.04', native)
         self.assertFalse(any(l.startswith('RESPOND ') for l in lines))
         for name, base in (('M104', 'M99104'), ('M109', 'M99109'),
                            ('M140', 'M99140'), ('M190', 'M99190')):

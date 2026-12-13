@@ -6,6 +6,11 @@ nachfolgenden .107- und älteren Abschnitte sind Stichtage; sie werden nicht
 rückwirkend umgedeutet. Ein vorhandener Eintrag oder ein `[x]` allein ist kein
 Nachweis für den gesamten heutigen Funktionsumfang oder eine Feldfreigabe.
 
+## CI-Zwischenstand
+
+- Die fehlgeschlagene Host-CI wurde lokal bis zum ersten Fehler reproduziert:
+  drei historische Console-Testerwartungen passten nicht mehr zu stillen Datei-M221-/PA-Interceptions und dem `_SET_PA`-Helfer. Der Test prueft jetzt die tatsaechliche Delegation sowie die unveraenderten nativen Befehle; 10/10 lokal bestanden. Der weitere CI-Verlauf ist damit noch nicht nachgewiesen.
+
 ## Arbeitsstand .107d – Datei-Preview und Feature-Information
 
 - Verzögerte Preview-Aufträge tragen jetzt Pfad, Dateirevision, Auswahl-Nonce und flüchtige Dialoggeneration. Eine neuere Auswahl verdrängt alte Aufträge; vor dem Senden werden Kontext und Dateirevision erneut geprüft. Als erster Befehl prüft Klipper Generation/Nonce/Reader/Modus noch einmal, bevor Preview und Profil geladen werden. Der Watcher darf wartende Dialoge nach Ende einer Bewegung erneut bedienen, statt bis nach Druckende zu warten. Keine Dateisperre gegen unabhängige Writer und kein Inhalts-Hash oder allgemeiner Zustell-/Anwendungsnachweis.
