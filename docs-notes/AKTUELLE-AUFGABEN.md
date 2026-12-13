@@ -16,6 +16,15 @@ Nachweis für den gesamten heutigen Funktionsumfang oder eine Feldfreigabe.
 
 ## CI-Zwischenstand
 
+Nachpruefung des Queue-Blocks: Makro-Renderer **2085/2085**, neuer
+Queue-Lifecycletest **6/6**, Queue-Skip/STOP-Test **5/5**, Flow-Queue
+**29/29**, Generatorauswahl **30/30**, Bildauswahl **12/12**, Menuesync
+und die relevanten Original-/Postproc-Regressionsgruppen bestanden offline.
+Die spaeteren Host-Vertraege Release 63–109 und die anschliessenden gelisteten
+Host-Tests liefen in Teilgruppen; die korrigierten Release-80/85/86/94/102-
+Suiten wurden danach vollstaendig erneut erfolgreich ausgefuehrt. GitHub-CI
+war zum letzten Abruf noch in Arbeit. Keine Drucker-/Hardwareabnahme.
+
 Lokale Fortsetzung nach dem Queue-Block: Host-Vertraege Release 45–79 liefen
 bis auf die hier nicht erneut ausgefuehrten vorherigen Gruppen erfolgreich;
 Release 80 zeigte einen veralteten Mutationstest: nach einer zusaetzlichen
