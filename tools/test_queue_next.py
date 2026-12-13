@@ -71,13 +71,12 @@ class QueueTests(unittest.TestCase):
 
     def test_old_dequeue_order_mutation_is_caught(self):
         worker = worker_ast()
-        loop = next(n for n in worker.body if isinstance(n, ast.While))
-        unpack = next(n for n in loop.body if isinstance(n, ast.Assign)
-                      and any(isinstance(t, ast.Tuple) and any(isinstance(e, ast.Name) and e.id == 'key' for e in t.elts) for t in n.targets))
-        loop.body.remove(unpack)
-        target = next(i for i, n in enumerate(loop.body) if isinstance(n, ast.Assign)
-                      and isinstance(n.targets[0], ast.Subscript))
-        loop.body.insert(target + 1, unpack)
+        call = next(n for n in ast.walk(worker) if isinstance(n, ast.Call)
+                    and isinstance(n.func, ast.Name) and n.func.id == '_job_finish_key_locked'
+                    and isinstance(n.args[1], ast.Subscript)
+                    and isinstance(n.args[1].value, ast.Name) and n.args[1].value.id == 'item')
+        # The old defect used "key" before the queued tuple was unpacked.
+        call.args[1] = ast.Name(id='key', ctx=ast.Load())
         with self.assertRaises(UnboundLocalError):
             run_cancel('SKIP', worker)
 
@@ -107,7 +106,7 @@ class QueueTests(unittest.TestCase):
         watch = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'watch')
         calls = [n for n in ast.walk(watch) if isinstance(n, ast.Call)
                  and isinstance(n.func, ast.Name) and n.func.id == '_job_drop_pending_locked']
-        self.assertEqual(6, len(calls))
+        self.assertEqual(5, len(calls))
         self.assertFalse(any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
                              and isinstance(n.func.value, ast.Subscript)
                              and isinstance(n.func.value.value, ast.Name)

@@ -6,6 +6,16 @@ nachfolgenden .107- und älteren Abschnitte sind Stichtage; sie werden nicht
 rückwirkend umgedeutet. Ein vorhandener Eintrag oder ein `[x]` allein ist kein
 Nachweis für den gesamten heutigen Funktionsumfang oder eine Feldfreigabe.
 
+## Queue-Dispatch: lokaler STOP/CLEAR-Block (A38-06)
+
+- Wartende Eintraege bleiben waehrend Busy-/RAM-Abfragen in der FIFO; CLEAR
+  und STOP koennen sie bis zum atomaren Dispatch unter der Queue-Sperre
+  entfernen. STOP nach Dispatch signalisiert genau dem laufenden Build einen
+  kooperativen Abbruch, CLEAR laesst ihn weiterlaufen. Kontrollierte Thread-Gates
+  testen Listenwechsel/gleichen Schluessel und den Zeitraum vor Threadstart.
+  Kein systemweiter Druckstart-Fence, kein harter Abbruch und keine Garantie
+  fuer die externe gen_busy-/Moonraker-Zustellung. [Grenzen](QUEUE-LIFECYCLE-BLOCK.md).
+
 ## Job-Lifecycle: begrenzter Queue-Block (A38-06)
 
 - CLEAR und STOP markieren entfernte wartende Jobs auch im internen Register als abgebrochen; gleiche Schlüssel sind erneut verwendbar. STOP leert wartende Eintraege jetzt auch ohne laufenden Build. Elf Generator-/Export-Callbacks geben Fehler und kooperative Abbrueche an den Worker weiter. Nach Zombie-Ende wird dessen Abbruchsignal nicht an den naechsten Job vererbt. Der Worker loescht keine Outputpfade mehr allein aufgrund eines fremden Pfadnamens; Teildateien koennen bleiben und die Hinweise sagen das. Einzelheiten und Grenzen: [Queue-Lifecycle](QUEUE-LIFECYCLE-BLOCK.md). **Offen:** keine atomare Dispatch-/Cancel-Reservation, kein harter Thread-Abbruch, kein gesamthaft nachgewiesener Ausgabe-/Validierungs-/Registrierungs-/Zustellvertrag und keine Neustart-Recovery.

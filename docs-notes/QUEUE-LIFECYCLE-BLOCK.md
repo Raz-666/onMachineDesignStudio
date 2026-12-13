@@ -22,12 +22,32 @@ ein Pfad beweist weder, dass er vom Job erstellt wurde, noch dass er nicht vorhe
 existierte. Einzelne Generatoren koennen eigene, nachweislich private Tempdateien
 bereinigen; ansonsten koennen Teildateien verbleiben. Vor Verwendung pruefen.
 
+## Queue-Dispatch und STOP/CLEAR
+
+Ein noch wartender Eintrag bleibt waehrend Drucker-/RAM-Abfrage im FIFO und
+kann unter der Queue-Sperre von CLEAR oder STOP entfernt werden. Nach der
+Abfrage wird ausschliesslich derselbe noch vorhandene Eintrag atomar aus der
+Queue entnommen und als laufend markiert. Ein zwischenzeitlich geloeschter und
+unter gleichem Schluessel neu angelegter Auftrag ist nicht derselbe Eintrag.
+CLEAR leert wartende Jobs, beendet aber keinen bereits gestarteten Auftrag;
+STOP setzt nach der Dispatch-Grenze ein kooperatives Abbruchsignal und leert
+zugleich die wartenden Jobs. Vor dem Aufruf des Build-Callbacks wird das Signal
+noch einmal geprueft. Die Busy-Markierung bleibt bis zum Ende der Nachbearbeitung
+bestehen. CLEAR schreibt den externen `gen_busy`-Spiegel nicht mehr konkurrierend
+zum Worker auf null; alte stale-Spiegel werden weiterhin vom Reconciler behandelt.
+Offline: reale Worker-/Watcher-Codepfade mit kontrollierten Thread-Gates, auch
+CLEAR/STOP waehrend der Abfrage, gleicher Schluessel erneut und STOP/CLEAR vor
+Threadstart. Keine Moonraker-, Klipper- oder Hardwareabnahme.
+
 ## Nicht geloest
 
-- Zwischen Queue-Entnahme, Busy-Pruefung, Threadstart und STOP/CLEAR gibt es
-  weiterhin Rennfenster; insbesondere kann ein bereits entnommener Eintrag
-  beim Leeren der Warteschlange nicht erfasst sein. Busy-/Thread-Signale sind
-  keine systemweite oder druckstartfeste Reservation.
+- Die Sperre ordnet nur Vorgänge dieser lokalen Queue. Ein STOP nach Beginn
+  des Build-Callbacks ist weiterhin kooperativ, kein harter Thread-Abbruch und
+  kein Rollback. Printstart, gen_busy-Uebertragung/-Reconciliation, unabhängige
+  Writer und externe Steuerungen teilen keine atomare Reservation; die Wirkung
+  von verzoegerten oder verlorenen Moonraker-Nachrichten ist nicht bewiesen.
+  Ein SKIP ueber die Makrooberflaeche kann vor dem externen Busy-Spiegel noch
+  als idle abgewiesen werden. Zombie-/Neustart- und Zustellgrenzen bleiben.
 - Der Registerstatus lebt nur im Prozess, ist keine dauerhafte Transaktion und
   beweist weder Ausgabequalitaet noch Zustellung. Ein Neustart kann wartende
   Jobs/Status verlieren. Veraltete externe Zustandsanzeige ist moeglich.

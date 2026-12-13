@@ -1241,7 +1241,12 @@ host runs low on RAM, a job *parks* — the console says so every 2 minutes,
 and it starts on its own the moment the machine idles. A job that wedges is
 dropped and reported after 20 minutes. **System > Gen jobs** shows the live
 state (BUILDING / idle) and has **Clear queue** (double-press) to drop every
-pending job at once — settings are never touched. If the display ever says
+pending job at once — settings are never touched. A job still waiting for the
+printer or RAM is included; a dispatched job continues. STOP requests a
+cooperative cancellation of the running job and clears the waiting line. A
+running build may not reach a cancellation point and partial files can remain;
+check the output before using it. These controls do not reserve the printer
+against external clients. If the display ever says
 "Wait: generating" on a print start after a crash: clear the queue, then
 restart the *Pi* (a firmware restart frees no RAM).
 

@@ -30348,18 +30348,16 @@ def watch(directory, interval=5.0, once=False):
                     time.sleep(5.0)
                     continue
                 _zdone = _JOB_STATE.get('zombie')
-                if _zdone is not None:
-                    with _JOB_STATE['lock']:
+                with _JOB_STATE['lock']:
+                    if _zdone is not None:
                         _job_finish_key_locked(
                             _JOB_STATE, _zdone[1], 'failed',
                             'timed out; thread exited, output not confirmed')
-                _JOB_STATE['thread'] = None
-                _JOB_STATE['zombie'] = None
-                _JOB_STATE['busy'] = False
-                # A cancellation addressed to this zombie must not leak to
-                # the next, unrelated job after the thread has exited.
-                _JOB_STATE['kill'] = None
-                _JOB_YIELD['on'] = False
+                    _JOB_STATE['thread'] = None
+                    _JOB_STATE['zombie'] = None
+                    _JOB_STATE['busy'] = False
+                    _JOB_STATE['kill'] = None
+                    _JOB_YIELD['on'] = False
                 _job_led_done()     # R240: a zombie job ended
                 try:
                     _moonraker_gcode(
@@ -30368,30 +30366,24 @@ def watch(directory, interval=5.0, once=False):
                         'ended - the queue is free"\nM117 Gen queue free')
                 except Exception:                               # noqa: BLE001
                     pass
-            item = None
+            # A waiting item stays in the FIFO while we sample printer/RAM.
+            # CLEAR/STOP can therefore remove it until the atomic dispatch
+            # transition below. Never hold this lock across external I/O.
             with _JOB_STATE['lock']:
-                if _JOB_STATE['queue']:
-                    item = _JOB_STATE['queue'].pop(0)
+                item = _JOB_STATE['queue'][0] if _JOB_STATE['queue'] else None
+                _k238w = _JOB_STATE.get('kill') if item else None
+                if _k238w:
+                    _JOB_STATE['kill'] = None
+                    _JOB_STATE['queue'].pop(0)
+                    if _k238w == 'STOP':
+                        _job_drop_pending_locked(_JOB_STATE)
+                    _job_finish_key_locked(
+                        _JOB_STATE, item[1], 'cancelled', 'cancelled before start')
             if item is None:
                 time.sleep(0.4)
                 continue
-            # Unpack before inspecting kill: cancellation can arrive just
-            # after dequeue and needs the actual job's name and key.
             name, key, fn, outs, t_spawn, t_wait, t_notice, ram_min = item
-            _genq_push()      # R236: one left the waiting line
-            with _JOB_STATE['lock']:
-                _n236 = len(_JOB_STATE['queue'])
-            # R238 (.136ai): a queued job parked in the busy/RAM wait can be
-            # cancelled too - it never started, so dropping it is instant
-            if _JOB_STATE.get('kill'):
-                _k238w = _JOB_STATE['kill']
-                _JOB_STATE['kill'] = None
-                if _k238w == 'STOP':
-                    with _JOB_STATE['lock']:
-                        _job_drop_pending_locked(_JOB_STATE)
-                with _JOB_STATE['lock']:
-                    _job_finish_key_locked(
-                        _JOB_STATE, key, 'cancelled', 'cancelled before start')
+            if _k238w:
                 try:
                     _moonraker_gcode(
                         'RESPOND MSG="[queue] %s dropped (cancel - it never '
@@ -30440,11 +30432,21 @@ def watch(directory, interval=5.0, once=False):
                         pass
                     t_notice = time.monotonic()
                 with _JOB_STATE['lock']:
-                    _JOB_STATE['queue'].insert(
-                        0, (name, key, fn, outs, t_spawn, t_wait, t_notice,
-                            ram_min))
+                    # The head may have been cleared while sampling or
+                    # sending the wait notice; never resurrect that job.
+                    if _JOB_STATE['queue'] and _JOB_STATE['queue'][0] is item:
+                        _JOB_STATE['queue'][0] = (
+                            name, key, fn, outs, t_spawn, t_wait, t_notice, ram_min)
                 time.sleep(5.0)
                 continue
+            with _JOB_STATE['lock']:
+                if not _JOB_STATE['queue'] or _JOB_STATE['queue'][0] is not item:
+                    continue
+                _JOB_STATE['queue'].pop(0)
+                _JOB_STATE['busy'] = True
+                _JOB_YIELD['on'] = True
+                _n236 = len(_JOB_STATE['queue'])
+            _genq_push()
             if time.monotonic() - t_spawn > 3.0:
                 # queued behind another job / a busy phase: this build STARTS
                 # now - say so (the .120 field log: sounds got lost when
@@ -30457,8 +30459,6 @@ def watch(directory, interval=5.0, once=False):
                            name))
                 except Exception:                           # noqa: BLE001
                     pass
-            _JOB_STATE['busy'] = True
-            _JOB_YIELD['on'] = True
             _job_led(1, force=True)
             # R188 (.134): LIVE work begins - gen_busy=1 blocks print
             # starts (LCD: 'Wait: generating') until the post-job stamping
@@ -30474,6 +30474,8 @@ def watch(directory, interval=5.0, once=False):
             box = {}
             def _run223():
                 try:
+                    if _JOB_STATE.get('kill'):
+                        raise _JobCancelled(_JOB_STATE['kill'])
                     box['outs'] = fn() or []
                 except Exception as e:                          # noqa: BLE001
                     box['err'] = e
@@ -30671,11 +30673,8 @@ def watch(directory, interval=5.0, once=False):
                     except Exception:                           # noqa: BLE001
                         pass
             finally:
-                _JOB_YIELD['on'] = False
-                _JOB_STATE['busy'] = False
-                _JOB_STATE['kill'] = None    # R238: cancel door closed
-                _JOB_STATE['thread'] = None      # R224: zombie net off
-                _JOB_STATE['zombie'] = None
+                # Keep the queue marked busy through finalization and the
+                # release notification; STOP must not target a future job.
                 _job_led_done()     # R240: job ended
                 # R224 (.136s field log): a fresh generator file must show
                 # up in the LCD SD browser IMMEDIATELY - the tree push used
@@ -30722,6 +30721,11 @@ def watch(directory, interval=5.0, once=False):
                 except Exception:                               # noqa: BLE001
                     pass
                 with _JOB_STATE['lock']:
+                    _JOB_YIELD['on'] = False
+                    _JOB_STATE['busy'] = False
+                    _JOB_STATE['kill'] = None
+                    _JOB_STATE['thread'] = None
+                    _JOB_STATE['zombie'] = None
                     _JOB_STATE['keys'].discard(key)
                     _JOB_STATE.get('job_ids', {}).pop(key, None)
 
@@ -32016,32 +32020,23 @@ def watch(directory, interval=5.0, once=False):
                 last_gclear_nonce = _gc223
                 with _JOB_STATE['lock']:
                     _dropped223 = _job_drop_pending_locked(_JOB_STATE)
-                _th224c = _JOB_STATE.get('thread')
-                if _th224c is not None and _th224c.is_alive():
-                    # a build is STILL running (or stuck): hold the flags
-                    _JOB_STATE['busy'] = True
-                    try:
+                    _running223 = bool(_JOB_STATE.get('busy'))
+                _genq_push()
+                try:
+                    if _running223:
                         _moonraker_gcode(
-                            'SAVE_VARIABLE VARIABLE=gen_busy VALUE=1\n'
                             'RESPOND MSG="[OK] generator queue cleared '
                             '(%d queued dropped) - the RUNNING build keeps '
-                            'Wait: generating up until it ends, its result '
-                            'still lands (a stuck one: Pi restart)"\n'
-                            'M117 Gen queue clear\n'
-                            '_SOUND_LIB NAME=r2_notice')
-                    except Exception:                           # noqa: BLE001
-                        pass
-                else:
-                    _JOB_STATE['busy'] = False
-                    try:
+                            'Wait: generating up until it ends"\n'
+                            'M117 Gen queue clear\n_SOUND_LIB NAME=r2_notice'
+                            % _dropped223)
+                    else:
                         _moonraker_gcode(
-                            'SAVE_VARIABLE VARIABLE=gen_busy VALUE=0\n'
                             'RESPOND MSG="[OK] generator queue cleared '
-                            '(%d queued dropped, flags reset - nothing is '
-                            'running)"\nM117 Gen queue clear\n'
-                            '_SOUND_LIB NAME=r2_done')
-                    except Exception:                           # noqa: BLE001
-                        pass
+                            '(%d queued dropped)"\nM117 Gen queue clear\n'
+                            '_SOUND_LIB NAME=r2_done' % _dropped223)
+                except Exception:                           # noqa: BLE001
+                    pass
                 print('[queue] cleared on request (%d queued dropped)'
                       % _dropped223, flush=True)
         except Exception as e:                              # noqa: BLE001
@@ -32060,51 +32055,35 @@ def watch(directory, interval=5.0, once=False):
                              or 'SKIP').strip().strip('\'"').upper()
                 if _km238 not in ('SKIP', 'STOP'):
                     _km238 = 'SKIP'
-                _th238 = _JOB_STATE.get('thread')
-                _run238 = (_JOB_STATE.get('busy')
-                           or (_th238 is not None and _th238.is_alive()))
-                if not _run238:
-                    if _km238 == 'STOP':
-                        # STOP still clears the waiting line when no build
-                        # thread is running. A dispatch already popped by the
-                        # worker is not covered by this list operation.
-                        with _JOB_STATE['lock']:
-                            _drop238 = _job_drop_pending_locked(_JOB_STATE)
-                        _genq_push()
-                        try:
-                            _moonraker_gcode(
-                                'RESPOND MSG="[queue] STOP removed %d waiting '
-                                'job(s) - check queue for an in-flight dispatch"\n'
-                                'M117 Queue stop' % _drop238)
-                        except Exception:                   # noqa: BLE001
-                            pass
-                    else:
-                        try:
-                            _moonraker_gcode(
-                                'RESPOND MSG="[queue] nothing is building - '
-                                'skip needs a RUNNING job (Clear queue '
-                                'drops the waiting ones)"\nM117 Queue idle')
-                        except Exception:                   # noqa: BLE001
-                            pass
-                else:
-                    _JOB_STATE['kill'] = _km238
-                    _drop238 = 0
-                    if _km238 == 'STOP':
-                        with _JOB_STATE['lock']:
-                            _drop238 = _job_drop_pending_locked(_JOB_STATE)
-                        _genq_push()
-                    try:
+                with _JOB_STATE['lock']:
+                    _run238 = bool(_JOB_STATE.get('busy'))
+                    _drop238 = (_job_drop_pending_locked(_JOB_STATE)
+                                if _km238 == 'STOP' else 0)
+                    if _run238:
+                        # STOP dominates a later SKIP during the same job.
+                        if _JOB_STATE.get('kill') != 'STOP':
+                            _JOB_STATE['kill'] = _km238
+                if _km238 == 'STOP':
+                    _genq_push()
+                try:
+                    if _run238:
                         _moonraker_gcode(
                             'RESPOND MSG="[queue] cancelling the current '
                             'job (%s)%s - it stops at the next safe point, '
-                            'check for partial output"\n'
-                            'M117 Cancelling job'
-                            % (_km238,
-                               ' + %d queued dropped' % _drop238
+                            'check for partial output"\nM117 Cancelling job'
+                            % (_km238, ' + %d queued dropped' % _drop238
                                if _drop238 else ''))
-                    except Exception:                       # noqa: BLE001
-                        pass
-                    print('[queue] kill requested (%s)' % _km238, flush=True)
+                    elif _km238 == 'STOP':
+                        _moonraker_gcode(
+                            'RESPOND MSG="[queue] STOP removed %d waiting '
+                            'job(s)"\nM117 Queue stop' % _drop238)
+                    else:
+                        _moonraker_gcode(
+                            'RESPOND MSG="[queue] nothing is building - '
+                            'skip needs a RUNNING job (Clear queue '
+                            'drops the waiting ones)"\nM117 Queue idle')
+                except Exception:                           # noqa: BLE001
+                    pass
         except Exception as e:                              # noqa: BLE001
             print(f'[queue] kill error: {e!r}', flush=True)
         # R63: label generator request from the LCD (label_gen_nonce bumps per job)

@@ -108,6 +108,105 @@ class QueueLifecycle(unittest.TestCase):
             self.assertIn('STOP removed 1 waiting', ''.join(messages))
             self.assertNotIn('nothing is building',''.join(messages))
 
+    def watcher_event(self, env, variable, previous, values):
+        nodes=[n for n in ast.walk(WATCH) if isinstance(n,ast.Try) and n.body
+               and isinstance(n.body[0],ast.Assign)
+               and any(isinstance(t,ast.Name) and t.id==variable for t in n.body[0].targets)]
+        self.assertEqual(1,len(nodes))
+        env.update(rv=values, **{previous:'0'})
+        exec(compile(ast.fix_missing_locations(ast.Module(body=deepcopy(nodes),type_ignores=[])),
+                     '<actual queue watcher>', 'exec'),env)
+
+    def run_worker_thread(self, env):
+        errors=[]
+        def work():
+            try: env['_job_worker']()
+            except StopWorker: pass
+            except BaseException as exc: errors.append(exc)
+        worker=threading.Thread(target=work,daemon=True);worker.start()
+        return worker,errors
+
+    def test_clear_or_stop_while_printer_probe_is_blocked_never_restarts_old_job(self):
+        # The probe runs without the queue lock: force a clear, then enqueue
+        # the SAME key before the worker resumes to test tuple identity / ABA.
+        for action in ('CLEAR','STOP'):
+            for busy in (False,True):
+                with self.subTest(action=action,busy=busy), tempfile.TemporaryDirectory() as d:
+                    state,reg,messages,env=self.make_queue(d)
+                    entered=threading.Event();release=threading.Event();calls=[]
+                    def probe():
+                        if not entered.is_set():
+                            entered.set()
+                            if not release.wait(5): raise RuntimeError('test gate timed out')
+                            return busy
+                        return False
+                    env['_printer_busy']=probe
+                    env['_spawn_job']('old','a',lambda:calls.append('old'))
+                    old_id=state['job_ids']['a']
+                    worker,errors=self.run_worker_thread(env)
+                    self.assertTrue(entered.wait(5))
+                    if action=='CLEAR':
+                        self.watcher_event(env,'_gc223','last_gclear_nonce',{'gen_clear_nonce':'1'})
+                    else:
+                        self.watcher_event(env,'_kn238','last_genq_kill_nonce',{'genq_kill_nonce':'1','genq_kill_mode':'STOP'})
+                    self.assertEqual('cancelled',reg.get(old_id)['state'])
+                    self.assertTrue(env['_spawn_job']('fresh','a',lambda:calls.append('fresh')))
+                    fresh_id=state['job_ids']['a'];self.assertNotEqual(old_id,fresh_id)
+                    release.set();worker.join(5)
+                    self.assertFalse(worker.is_alive());self.assertEqual([],errors)
+                    self.assertNotIn('old',calls)
+                    if not busy:
+                        self.assertEqual(['fresh'],calls)
+                        self.assertEqual('succeeded',reg.get(fresh_id)['state'])
+                    else:
+                        self.assertEqual([],calls)
+                        self.assertEqual('queued',reg.get(fresh_id)['state'])
+                    self.assertFalse(any('gen_busy VALUE=0' in m for m in messages[:1]))
+
+    def test_stop_after_dispatch_reservation_before_thread_start_drops_job(self):
+        with tempfile.TemporaryDirectory() as d:
+            state,reg,_,env=self.make_queue(d)
+            entered=threading.Event();release=threading.Event();calls=[]
+            def led(*args,**kwargs):
+                entered.set()
+                if not release.wait(5): raise RuntimeError('test gate timed out')
+            env['_job_led']=led
+            env['_spawn_job']('old','a',lambda:calls.append('old'))
+            old_id=state['job_ids']['a']
+            env['_spawn_job']('next','b',lambda:calls.append('next'))
+            next_id=state['job_ids']['b']
+            worker,errors=self.run_worker_thread(env)
+            self.assertTrue(entered.wait(5));self.assertTrue(state['busy'])
+            self.watcher_event(env,'_kn238','last_genq_kill_nonce',{'genq_kill_nonce':'1','genq_kill_mode':'STOP'})
+            self.assertEqual('cancelled',reg.get(next_id)['state'])
+            self.assertEqual('STOP',state['kill'])
+            release.set();worker.join(5)
+            self.assertFalse(worker.is_alive());self.assertEqual([],errors)
+            self.assertEqual([],calls);self.assertEqual('cancelled',reg.get(old_id)['state'])
+            self.assertFalse(state['busy']);self.assertIsNone(state['kill'])
+
+    def test_clear_after_dispatch_does_not_drop_busy_or_cancel_running_job(self):
+        with tempfile.TemporaryDirectory() as d:
+            state,reg,messages,env=self.make_queue(d)
+            entered=threading.Event();release=threading.Event();calls=[]
+            def led(*args,**kwargs):
+                entered.set()
+                if not release.wait(5): raise RuntimeError('test gate timed out')
+            env['_job_led']=led
+            env['_spawn_job']('old','a',lambda:calls.append('old'))
+            old_id=state['job_ids']['a']
+            env['_spawn_job']('next','b',lambda:calls.append('next'))
+            next_id=state['job_ids']['b']
+            worker,errors=self.run_worker_thread(env)
+            self.assertTrue(entered.wait(5));self.assertTrue(state['busy'])
+            self.watcher_event(env,'_gc223','last_gclear_nonce',{'gen_clear_nonce':'1'})
+            self.assertTrue(state['busy']);self.assertIsNone(state['kill'])
+            self.assertEqual('cancelled',reg.get(next_id)['state'])
+            self.assertFalse(any('gen_busy VALUE=0' in m for m in messages))
+            release.set();worker.join(5)
+            self.assertFalse(worker.is_alive());self.assertEqual([],errors)
+            self.assertEqual(['old'],calls);self.assertEqual('succeeded',reg.get(old_id)['state'])
+
     def test_zombie_exit_retires_record_and_does_not_cancel_next_job(self):
         with tempfile.TemporaryDirectory() as d:
             state,reg,_,env=self.make_queue(d)
