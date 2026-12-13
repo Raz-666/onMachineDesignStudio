@@ -8,6 +8,8 @@ import hashlib
 import os
 from pathlib import Path
 import tempfile
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -47,6 +49,25 @@ class UpdateTransaction(unittest.TestCase):
         self.assertEqual('old-version\n', (recovery / 'previous-package/macros/01_state.cfg').read_text())
         self.assertEqual(self.archive.read_bytes(), (recovery / 'candidate.zip').read_bytes())
         self.assertFalse((recovery / 'new-package').exists())
+
+    def test_standalone_bootstrap_installs_explicit_snapshot_and_refuses_wrong_hash(self):
+        tools = Path(__file__).resolve().parent
+        with zipfile.ZipFile(self.archive, 'a') as z:
+            for name in ('r2_update_transaction.py', 'r2_release_preflight.py'):
+                z.write(tools / name, PREFIX + 'tools/' + name)
+        digest = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+        cmd = [sys.executable, str(tools / 'r2_safe_update.py'), str(self.archive),
+               '--sha256', '0' * 64, '--version', VERSION, '--package-dir', str(self.pkg),
+               '--confirm-printer-and-writers-stopped']
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertNotEqual(0, result.returncode)
+        self.old_contents()
+        cmd[4] = digest
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn(VERSION, (self.pkg / 'macros/01_state.cfg').read_text())
+        self.assertEqual('preserve me\n', (self.pkg / 'custom.txt').read_text())
+        self.assertEqual(1, len(list(self.root.glob('.r2-update-*/previous-package'))))
 
     def test_confirmation_digest_version_and_bad_archive_fail_without_install(self):
         with self.assertRaisesRegex(tx.UpdateError, 'confirmation'):

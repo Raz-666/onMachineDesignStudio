@@ -177,6 +177,7 @@ class Rig:
         self.g.gcode_handlers[name]=(lambda c:fn(self.g._get_extended_params(c))) if extended else fn
     def sync(self):
         self.p['virtual_sdcard']=obj(self.sd.get_status(0))
+        self.p['pause_resume']=obj(self.pause.get_status(0))
         self.p['print_stats']=obj(self.stats.get_status(0))
     def render(self,name,gcmd=None,kind='gcode_macro'):
         self.sync();body=self.cfg.get(kind+' '+name,'gcode')

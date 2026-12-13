@@ -1384,8 +1384,9 @@ chapter('3','From file to print — the daily workflow',
     "If setup fails, a recovery latch blocks ordinary file selection and resume. Cancel requests heater shutdown before native cancel; "
     "if heater shutdown fails, targets may remain. The recovery menu requires an explicit acknowledgement and a clear SD and heater state. "
     "A homing failure can leave the guard mode active and any earlier heater targets remain. "
-    "Other failures can leave targets set. The latch is volatile and does not own or close an unknown reader. "
-    "These paths have not been validated on the installed printer."),
+    "Other failures can leave targets set. The latch is volatile and does not claim reader ownership. After Cancel and machine inspection, "
+    "Start recovery &gt; Release held SD asks for a second press within 30 seconds and closes an eligible held reader without deleting the file. "
+    "Then use Checked? Clear lock separately. These paths have not been validated on the installed printer."),
   P("How to decide: sliced with this system profile and values as wanted — either mode works. Foreign file, old "
     "profile, or your material preset / feature speeds / first-layer brake should apply — <b>AS LEGACY</b> "
     "(recommended default). Range and label files announce it in their header comment. start_confirm OFF = "
@@ -3006,11 +3007,10 @@ chapter('C','Appendix C: First start &amp; updates',
      '~10 s later: boot sound','SHOW_STATUS → mode, material, overrides',
      'Maintenance &gt; Tests &gt; Sound demo / Self test'),
   H2('Updating to a new build'),
-  *B('upload the UPDATE zip in Mainsail into the config folder (where printer.cfg lives)',
-     'SSH: bash ~/printer_data/config/klipper-e3-r2d2/update.sh — unzips the newest uploaded zip over the old folder, checks, restarts',
-     'from an older release (no update.sh on the Pi yet): cd ~/printer_data/config, unzip -o <zip>, bash klipper-e3-r2d2/update.sh',
-     'mixed old/new files are detected by _CHECK_INSTALL at boot — it names the stale files',
-     'all settings live in variables.cfg — they survive every update (new keys migrate automatically)'),
+  *B('Stop the printer, Klipper and all package writers; make an independent backup first.',
+     'Use the standalone tools/r2_safe_update.py bootstrap for older installations or update.sh --safe from .107c onward. Supply the explicit ZIP, independently checked SHA-256, expected version, package directory and maintenance confirmation.',
+     'The staged updater retains the previous package and validated ZIP. It does not restart services; its two renames are not an atomic exchange. See docs-notes/UPDATE-TRANSAKTION.md for commands and recovery.',
+     'The legacy update.sh invocation without --safe is a different, non-transactional path.'),
   H2('Daily health check'),P('SELF_TEST (sound, sensor, probe) + SHOW_STATUS before long prints.'))
 
 

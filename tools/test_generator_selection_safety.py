@@ -353,9 +353,49 @@ class GeneratedSelection(unittest.TestCase):
                 self.assertIsNotNone(r.sd.current_file)
                 self.assertEqual(0, r.sd.file_position)
                 self.assertEqual('paused', r.stats.state)
+                # Two explicit operator presses: first arms, second releases the
+                # held native reader, then separate acknowledgement clears guard.
+                r.cmd('RELEASE_DIALOG_READER')
+                self.assertIsNotNone(r.sd.current_file)
+                self.assertTrue(r.p['gcode_macro _STATE']['dialog_release_path'])
+                r.cmd('RELEASE_DIALOG_READER')
+                self.assertIsNone(r.sd.current_file)
+                self.assertTrue(r.p['gcode_macro _STATE']['dialog_guard'])
+                r.cmd('CLEAR_DIALOG_RECOVERY CONFIRM=1')
+                self.assertFalse(r.p['gcode_macro _STATE']['dialog_guard'])
             finally:
                 if r.sd.current_file:
                     r.sd.current_file.close()
+
+    def test_release_requires_cancel_and_fresh_safe_status_on_both_presses(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d, 'held.gcode'); path.write_text('G1 X1\n')
+            r = Rig(d)
+            s = r.p['gcode_macro _STATE']
+            s['mode'] = 'recovery'; s['dialog_guard'] = True
+            r.sd.current_file = path.open('r'); r.stats.state = 'paused'
+            try:
+                r.cmd('RELEASE_DIALOG_READER')
+                self.assertFalse(s['dialog_release_path'])
+                s['dialog_cancel_native_ok'] = True
+                r.cmd('RELEASE_DIALOG_READER')
+                self.assertTrue(s['dialog_release_path'])
+                r.p['extruder']['target'] = 10
+                r.cmd('RELEASE_DIALOG_READER')
+                self.assertIsNotNone(r.sd.current_file)
+                self.assertFalse(s['dialog_release_path'])
+                r.p['extruder']['target'] = 0
+                r.cmd('RELEASE_DIALOG_READER')
+                r.render('_DIALOG_RELEASE_ARM_CLEAR', kind='delayed_gcode')
+                self.assertFalse(s['dialog_release_path'])
+                r.cmd('RELEASE_DIALOG_READER')
+                self.assertIsNotNone(r.sd.current_file)
+                r.sd.file_position = 1
+                r.cmd('RELEASE_DIALOG_READER')
+                self.assertIsNotNone(r.sd.current_file)
+                self.assertFalse(s['dialog_release_path'])
+            finally:
+                if r.sd.current_file: r.sd.current_file.close()
 
     def test_waiting_cancel_cannot_claim_idle_with_held_reader(self):
         # Run both direct cancel and the real delayed waiter, using native

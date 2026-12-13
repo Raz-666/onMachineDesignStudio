@@ -17215,7 +17215,7 @@ _ADDED135 += ['__main __gen __bricks __online __jobs __'+p for p in ('practical'
 _ADDED135 += ['__main __gen __bricks __uploadfig']+['__main __gen __bricks __uploadfig __'+p for p in ('generate','count','info')]
 # .107b: explicit recovery list and its three controls, no removed path.
 _ADDED135 += ['__main __start_recovery'] + [
-    '__main __start_recovery __' + p for p in ('status', 'cancel', 'clear')]
+    '__main __start_recovery __' + p for p in ('status', 'cancel', 'release', 'clear')]
 _ADDED135 = sorted(set(_ADDED135))
 tests.append(('R135 menu inventory: NOTHING lost - every vanished path is a '
               'documented merge/rename, every new one planned (golden = '

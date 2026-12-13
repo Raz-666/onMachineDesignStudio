@@ -256,6 +256,10 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
+**.107c maintenance:** For a held start-dialog SD reader, request Cancel, check the machine, then press **Start recovery > Release held SD** twice within 30 seconds. This explicitly closes the currently held reader without deleting its file; the separate **Checked? Clear lock** acknowledges recovery. It will not close an active, advanced or paused-in-pause-resume reader or one with nonzero heater targets. No automatic ownership claim is made. This has offline coverage, not physical-printer validation.
+
+For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_safe_update.py` bootstrap for an older installation) as described in `docs-notes/UPDATE-TRANSAKTION.md`. Stop the printer and all package writers first; no services are restarted by this path. The legacy updater remains separate.
+
 **Version:** this manual describes the current release, `R2-2026-11-30.107c`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
@@ -4511,7 +4515,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-494 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **304 public + 159 internal macros exist in total** (463 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+496 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **305 public + 159 internal macros exist in total** (464 `gcode_macro` + 32 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4668,7 +4672,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _V08_STARTSTOP |  | Version sentinel of 08_print_start_stop.cfg |
 | _WAIT_IDLE_RESTORE |  | Restore the configured idle_timeout after the start dialog |
 
-### Pause & filament — 09_pause_filament.cfg (21)
+### Pause & filament — 09_pause_filament.cfg (22)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **CANCEL_PRINT** |  | 1st press arms (expires 60 s, also while paused), 2nd press cancels + _PRINT_CLEANUP |
@@ -4681,6 +4685,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **PAUSE** | REASON='User' | pause + park (mode-aware) |
 | **PURGE_MORE** |  | purge 15 mm more (after change/resume) |
 | **QUICK_PAUSE** |  | alias for PAUSE |
+| **RELEASE_DIALOG_READER** |  | Explicitly release a held SD reader after stop (press twice) |
 | **RESUME** |  | the full resume sequence (ch. 6) |
 | _DIALOG_FINISH_CANCEL |  | — |
 | _DIALOG_RECOVERY_STATUS |  | — |
@@ -5053,7 +5058,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 |---|---|---|
 | _V16_MENUS |  | Version sentinel of menus/lcd_menues.cfg |
 
-### delayed_gcode hooks (31)
+### delayed_gcode hooks (32)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | _INIT_AFTER_BOOT | — | delayed_gcode hook (01_state.cfg) |
@@ -5076,6 +5081,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _AV_HOMING_AV | — | delayed_gcode hook (08_print_start_stop.cfg) |
 | _AV_PRINT_AV | — | delayed_gcode hook (08_print_start_stop.cfg) |
 | _PAUSE_NOW_ARM_OFF | — | delayed_gcode hook (09_pause_filament.cfg) |
+| _DIALOG_RELEASE_ARM_CLEAR | — | delayed_gcode hook (09_pause_filament.cfg) |
 | _SENSOR_GRACE_OFF | — | delayed_gcode hook (09_pause_filament.cfg) |
 | _AV_PAUSE_AV | — | delayed_gcode hook (09_pause_filament.cfg) |
 | _AV_FILAMENT_AV | — | delayed_gcode hook (09_pause_filament.cfg) |

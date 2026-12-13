@@ -6,6 +6,11 @@ nachfolgenden .107- und älteren Abschnitte sind Stichtage; sie werden nicht
 rückwirkend umgedeutet. Ein vorhandener Eintrag oder ein `[x]` allein ist kein
 Nachweis für den gesamten heutigen Funktionsumfang oder eine Feldfreigabe.
 
+## Ergänzung .107c
+
+- Nach erfolgreichem Cancel kann im Start-Recovery-Menü ein gehaltener, inaktiver SD-Reader bei Position 0 und abgeschalteten Heizern ausdrücklich durch zweimaliges Bestätigen freigegeben werden; danach wird die Sperre gesondert quittiert. Keine automatische Eigentumsannahme. Tests nutzen gepinnte Klipper-Reader/Dispatcher mit simulierten Geräten und Scheduler, keine Hardware.
+- `tools/r2_safe_update.py` bootstrapt ein explizites, Hash-geprüftes ZIP auch auf alten Installationen; `update.sh --safe` integriert denselben Wartungspfad für künftige Updates. Tempdir-Integration und Fehlerfälle geprüft, kein Dienstneustart. Der bisherige Standardaufruf bleibt der alte Updater. Grenzen und Ablauf: `docs-notes/UPDATE-TRANSAKTION.md`.
+
 ## Laufender Kernblock nach .107b
 
 - **Dialog-Abbruch (T):** Auch ein regulärer Abbruch im wartenden Dialog wird vor nativen Befehlen gesperrt; Heizeraus wird vor BASE-Cancel angefordert. Erst ein frisch gerenderter Helfer darf nach leerem SD, inaktivem Druck und Null-Heizzielen Idle melden. Bei unklarem Reader bleibt Recovery bestehen. Dies schließt noch keinen unidentifizierten Reader und überlebt keinen Neustart. Dateifix verweigert einen offenen Dialog statt ihn ungeprüft auf idle zu setzen; Generatortausch prüft die Reader-Nachbedingung vor Neuauswahl. Gegen Direct-BASE/API-Bypässe, unabhängige Writer und alle weiteren Startpfade kein lückenloser Vertrag.
