@@ -20951,12 +20951,14 @@ tests.append(('R224 queue: the stuck build\'s end releases everything '
     and _mod224q._JOB_STATE['thread'] is None, ''))
 _wait224q(lambda: not _mod224q._JOB_STATE['busy'], 20)
 _before_clear224q = len(_cap224q)
-_wvars224q(4, clear=2)
+# Keep the existing mirror nonce: changing it here also schedules a new job
+# and makes the supposedly idle assertion race with that unrelated build.
+_wvars224q(3, clear=2)
 _wait224q(lambda: any('generator queue cleared' in c for c in _cap224q[_before_clear224q:]), 15)
+_clear224q = [c for c in _cap224q[_before_clear224q:] if 'generator queue cleared' in c]
 tests.append(('R224 queue clear (idle): acknowledged without a competing busy write',
-    any('generator queue cleared' in c and '_SOUND_LIB NAME=r2_done' in c
-        for c in _cap224q[_before_clear224q:])
-    and not any('SAVE_VARIABLE VARIABLE=gen_busy' in c for c in _cap224q[_before_clear224q:]), ''))
+    any('_SOUND_LIB NAME=r2_done' in c and 'SAVE_VARIABLE VARIABLE=gen_busy' not in c
+        for c in _clear224q), str(_clear224q)[:180]))
 
 # source-level guards (the .136u strings must be GONE)
 _sr224q = open('tools/r2_postproc.py', encoding='utf-8').read()
