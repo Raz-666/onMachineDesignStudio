@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107c'
+POSTPROC_RELEASE = 'R2-2026-11-30.107d'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -9476,6 +9476,16 @@ def _printer_moving(host='127.0.0.1', port=7125):
         with urllib.request.urlopen(url, timeout=2.0) as r:
             js = json.loads(r.read().decode())
         _st = ((js.get('result') or {}).get('status') or {})
+        # A successful HTTP response with missing/malformed fields is not a
+        # motion-clear signal (Klipper can be restarting or disconnected).
+        _idle = _st.get('idle_timeout')
+        _head = _st.get('toolhead')
+        _state = _st.get('gcode_macro _STATE')
+        if (not isinstance(_idle, dict) or _idle.get('state') not in ('Idle', 'Ready', 'Printing')
+                or not isinstance(_head, dict) or type(_head.get('print_time')) not in (int, float)
+                or not math.isfinite(_head['print_time']) or not isinstance(_state, dict)
+                or not isinstance(_state.get('mode'), str) or not _state['mode']):
+            return True
         # R255: the G28 guard wrapper marks EVERY homing as mode 'homing'.
         # That is the reliable signal for the whole probe sequence - a probe
         # dwell can be longer than the 2 s motion hold, and the two contacts
@@ -27930,26 +27940,127 @@ def _sel_note(rv, queued_txt, preview_txt=None):
 # the dedupe window, and klippy's _PREVIEW still HOLDS the file's name
 # (a restart resets the macro - the liveness proof).
 _PREVIEW_DEDUP_WIN = 120.0
-_preview_last = {'key': None, 't': 0.0, 'ok': False}
+_preview_last = {'key': None, 't': 0.0, 'ok': False, 'epoch': None}
 
 
 def _preview_key(pfn, ppath):
-    """Stable identity of a file selection: name + mtime + size."""
+    """Best-effort file revision, including resolved path and inode identity.
+
+    This is not a content hash or an exclusive file reservation. It prevents
+    ordinary same-name/replacement collisions, not an adversarial writer.
+    """
     try:
-        st = os.stat(ppath)
-        return (str(pfn).strip(), st.st_mtime_ns, st.st_size)
+        resolved = os.path.realpath(ppath)
+        st = os.stat(resolved)
+        if not os.path.isfile(resolved):
+            return None
+        return (str(pfn).strip(), resolved, st.st_dev, st.st_ino,
+                st.st_size, st.st_mtime_ns, st.st_ctime_ns)
     except OSError:
         return None
 
 
-def _preview_dup_skip(pfn, ppath, now=None):
-    """True when an identical preview push just landed - skip the re-peek."""
+def _preview_request(root, path, label, nonce, filename=''):
+    """Capture an SD-root-confined preview request and its file revision."""
+    if label not in ('select', 'upload'):
+        return None
+    try:
+        root = os.path.realpath(root)
+        rel = filename if label == 'select' else os.path.relpath(path, root)
+        rel, target = _file_fix_target(root, rel)
+        # For uploads the scanned path and the resolved target must agree.
+        if os.path.realpath(path) != target:
+            return None
+        revision = _preview_key(rel, target)
+        if revision is None or nonce is None:
+            return None
+        epoch = None
+        if label == 'select':
+            st = _moonraker_status(objs=['gcode_macro _STATE'])
+            state = st.get('gcode_macro _STATE')
+            if not isinstance(state, dict) or type(state.get('dialog_epoch')) is not int:
+                return None
+            epoch = state['dialog_epoch']
+        return {'root': root, 'path': target, 'name': rel, 'label': label,
+                'nonce': str(nonce), 'revision': revision, 'epoch': epoch}
+    except Exception:  # fail closed if status, paths or revision are unavailable
+        return None
+
+
+def _preview_guard_line(request):
+    """Klipper checks the captured context as the first command in the script."""
+    raw_nonce = request['nonce'] or '0'
+    if not raw_nonce.isascii() or not raw_nonce.isdecimal() or len(raw_nonce) > 18:
+        raise ValueError('invalid preview nonce')
+    nonce = int(raw_nonce)
+    if request['label'] == 'upload':
+        return '_PREVIEW_CONTEXT_GUARD KIND=UPLOAD NONCE=%d' % nonce
+    epoch = request['epoch']
+    name = request['name']
+    if (type(epoch) is not int or epoch < 0 or len(str(epoch)) > 18 or not name
+            or any(ord(ch) < 32 or ch in '\\";' for ch in name)):
+        raise ValueError('invalid preview selection context')
+    return '_PREVIEW_CONTEXT_GUARD KIND=SELECT NONCE=%d EPOCH=%d FILE="%s"' % (nonce, epoch, name)
+
+
+def _preview_request_current(request):
+    """Fresh conservative admission snapshot, not an atomic printer fence.
+
+    Selection previews require the exact held reader and the same nonce; an
+    upload preview requires an empty reader and no newer selection. Reject
+    unknown status rather than pushing old metadata over a current print.
+    """
+    if (os.path.realpath(os.path.join(request['root'], request['name'])) != request['path']
+            or _preview_key(request['name'], request['path']) != request['revision']):
+        return False
+    try:
+        st = _moonraker_status(objs=['webhooks', 'save_variables', 'print_stats',
+                                      'gcode_macro _STATE', 'virtual_sdcard'])
+        wh, saved = st.get('webhooks'), st.get('save_variables')
+        ps, state, sd = st.get('print_stats'), st.get('gcode_macro _STATE'), st.get('virtual_sdcard')
+        if not all(isinstance(v, dict) for v in (wh, saved, ps, state, sd)):
+            return False
+        variables = saved.get('variables')
+        if not isinstance(variables, dict):
+            return False
+        if str(variables.get('preview_nonce', '')) != request['nonce'] or wh.get('state') != 'ready':
+            return False
+        if 'mode' not in state or 'dialog_guard' not in state or 'state' not in ps:
+            return False
+        if ('file_path' not in sd or type(sd.get('is_active')) is not bool
+                or type(state.get('dialog_guard')) is not bool):
+            return False
+        if state['dialog_guard'] or sd['is_active']:
+            return False
+        if request['label'] == 'select':
+            if (state['mode'] != 'waiting' or ps['state'] not in ('standby', 'paused')
+                    or type(state.get('dialog_epoch')) is not int
+                    or state['dialog_epoch'] != request['epoch']):
+                return False
+            if (str(variables.get('preview_file', '')).strip().strip('/') != request['name']
+                    or str(ps.get('filename', '')).strip().strip('/') != request['name']):
+                return False
+            if not sd['file_path'] or os.path.realpath(sd['file_path']) != request['path']:
+                return False
+        elif (state['mode'] not in ('idle', 'finished') or sd['file_path']
+              or ps['state'] not in ('standby', 'complete', 'cancelled')):
+            return False
+        return True
+    except (OSError, TypeError, ValueError, KeyError):
+        return False
+    except Exception:  # transport, malformed reply or unavailable Klipper
+        return False
+
+
+def _preview_dup_skip(pfn, ppath, now=None, epoch=None):
+    """Skip only within the same known dialog generation and file revision."""
     if now is None:
         now = time.time()
     key = _preview_key(pfn, ppath)
-    if key is None or key != _preview_last['key'] or not _preview_last['ok']:
+    if (key is None or key != _preview_last['key'] or not _preview_last['ok']
+            or _preview_last['epoch'] != epoch):
         return False
-    if now - _preview_last['t'] > _PREVIEW_DEDUP_WIN:
+    if not 0 <= now - _preview_last['t'] <= _PREVIEW_DEDUP_WIN:
         return False
     try:
         st_prev = _moonraker_status(objs=['gcode_macro _PREVIEW', 'gcode_macro _STATE'])
@@ -27967,14 +28078,16 @@ def _preview_dup_skip(pfn, ppath, now=None):
                 return False
     except Exception:                                      # noqa: BLE001
         return False                # status unknown - push (best effort)
-    return str(held).strip() == str(pfn).strip()
+    # _PREVIEW_SET stores a basename; the full resolved path lives in our key.
+    return str(held).strip() == os.path.basename(str(pfn).strip())
 
 
-def _preview_remember(pfn, ppath, ok):
-    """Record a successful (or failed) push for the dedupe decision."""
+def _preview_remember(pfn, ppath, ok, epoch=None):
+    """Record transport result, revision and dialog generation for dedupe."""
     _preview_last['key'] = _preview_key(pfn, ppath)
     _preview_last['t'] = time.time()
     _preview_last['ok'] = bool(ok)
+    _preview_last['epoch'] = epoch
 
 
 def _preview_script(ppath):
@@ -28021,6 +28134,12 @@ def _preview_script(ppath):
         args.append('%s=%s' % (k, esc(v)))
     lines = ['_PREVIEW_SET ' + ' '.join(args)]
     if not busy:
+        # Foreign files may have no _FILE_INFO line at all. Transfer the
+        # detected slicer/volumetric classification explicitly so start-time
+        # warnings use this file rather than the previous file's state.
+        lines.append('_PREVIEW_CLASSIFY SLICER=%s FW=%s VOLUMETRIC=%s' %
+                     (esc(pv.get('SLICER') or '?'), esc(pv.get('FW') or '?'),
+                      esc(pv.get('VOLUMETRIC') or '0')))
         if excl_ok:
             # R255 (.142k): the EXCLUDE_OBJECT polygon is pure payload - the
             # field file (vasev650) carries ~3.5 KB of it, and klippy has to
@@ -29495,35 +29614,61 @@ def watch(directory, interval=5.0, once=False):
     NEW_PREVIEW = []          # R73: freshly processed files -> LCD preview push
     PENDING_PREVIEW = []      # R246d: preview pushes deferred while moving
 
-    def push_preview(ppath, label='upload'):
-        """R73/R74: read the file's parameters and push them to Klipper so
-        Pre-Print > File (and the plotter group for plot files) shows them
-        BEFORE the print - the old preview only fired on an LCD-started
-        SDCARD_PRINT_FILE, Mainsail starts never pushed anything.
-        R74: the push now ALSO replays the file's _FILE_INFO line, so the
-        Start > File info / Pre-Print / Live menus show THIS file's values."""
-        # R246d (.142b field log 04:04): the 2 KB _PREVIEW_SET script is
-        # real reactor work - it must never land in a homing/KAMP window.
-        # MOTION defers it (a waiting start dialog without motion still
-        # gets it immediately - the dialog needs the file info); the pass
-        # below flushes the pending list once the printer is idle.
+    def push_preview(request):
+        """Apply or defer one versioned request without replaying old selections.
+
+        A live status snapshot is checked again after building the payload. It
+        is a conservative filter, not a mutex or an end-to-end Klipper ACK.
+        """
+        if request is None:
+            return
         if _printer_moving():
-            PENDING_PREVIEW.append((ppath, label))
-            print(f'[preview:{label}] {os.path.basename(ppath)}: printer '
-                  'moving - push waits for idle', flush=True)
+            # One slot: newest selection wins. An upload must not evict one.
+            if request['label'] == 'select' or not PENDING_PREVIEW:
+                PENDING_PREVIEW[:] = [request]
+            print('[preview:%s] %s: motion; deferred' %
+                  (request['label'], request['name']), flush=True)
+            return
+        if not _preview_request_current(request):
+            print('[preview:%s] %s: stale or unconfirmed; dropped' %
+                  (request['label'], request['name']), flush=True)
             return
         try:
-            script_lines, nvals = _preview_script(ppath)
-            ok = _moonraker_gcode('\n'.join(script_lines))
-            print(f'[preview:{label}] {os.path.basename(ppath)}: '
-                  f'{nvals} values pushed' + ('' if ok else ' (moonraker unreachable)'),
-                  flush=True)
+            name, path = request['name'], request['path']
+            if request['label'] == 'select' and _preview_dup_skip(name, path, epoch=request['epoch']):
+                print('[preview] %s: matching re-peek skipped' % name, flush=True)
+                return
+            lines, nvals = _preview_script(path)
+            # This runs inside Klipper's serialized G-code script. If the
+            # context changed while the HTTP request waited, abort the whole
+            # script before any preview or profile command is executed.
+            lines.insert(0, _preview_guard_line(request))
+            if request['label'] == 'select' and "'" not in name:
+                # FILE_PROFILE_AUTO renders the name inside a single-quoted
+                # G-code variable literal. Never silently load a different
+                # profile by stripping an apostrophe from the selected name.
+                lines.append('FILE_PROFILE_AUTO FILE="%s"' % name)
+            # Both file revision and selection/status are re-read after the
+            # potentially slow file scan; do not reuse the earlier snapshot.
+            if _printer_moving() or not _preview_request_current(request):
+                print('[preview:%s] %s: changed during scan; dropped' %
+                      (request['label'], name), flush=True)
+                return
+            # A timeout may still mean Klipper applied it: never replay the
+            # same preview/profile script automatically on transport failure.
+            ok = _moonraker_gcode('\n'.join(lines), retries=1)
+            if request['label'] == 'select':
+                # HTTP success is not proof that all commands semantically
+                # applied. Also avoid remembering a changed source revision.
+                _preview_remember(name, path, ok and
+                                  _preview_key(name, path) == request['revision'],
+                                  epoch=request['epoch'])
+            print('[preview:%s] %s: %d values sent%s' %
+                  (request['label'], name, nvals,
+                   '' if ok else ' (moonraker unreachable)'), flush=True)
         except Exception as e:                              # noqa: BLE001
-            # R100 (field log .77): a 404 right after an update is the
-            # Klipper-restart race - not an error worth alarming anyone
-            print(f'[preview:{label}] {ppath}: {e!r}'
-                  + (' - Klipper still restarting? the values arrive with '
-                     'the next file selection' if '404' in str(e) else ''),
+            print('[preview:%s] %s: %r' % (request['label'], request['name'], e)
+                  + (' - Klipper still restarting? select again later' if '404' in str(e) else ''),
                   flush=True)
 
     FIX_DONE = []          # Files fixed this pass (readiness notification)
@@ -29643,7 +29788,8 @@ def watch(directory, interval=5.0, once=False):
                 if n:
                     try:
                         _patch_info_kv(p, 'MAXRATE', '%.1f' % cap)
-                        _moonraker_gcode('\n'.join(_preview_script(p)))
+                        # No automatic preview: reselect explicitly after a
+                        # rewrite so a newer selection cannot be overwritten.
                     except Exception:                           # noqa: BLE001
                         pass
                 print(f'[flowcap] {rel}: {msg}', flush=True)
@@ -29703,7 +29849,7 @@ def watch(directory, interval=5.0, once=False):
                 if n:
                     try:
                         _patch_info_kv(p, 'MOVERATE', '%.0f' % ra)
-                        _moonraker_gcode('\n'.join(_preview_script(p)))
+                        # Preview is refreshed by the next explicit selection.
                     except Exception:                       # noqa: BLE001
                         pass
                 print(f'[segfix] {rel}: {msg}', flush=True)
@@ -29756,11 +29902,8 @@ def watch(directory, interval=5.0, once=False):
                     snd = 'r2_notice'
                 _moonraker_gcode('RESPOND MSG="%s"\nM117 VolFix done\n'
                                  '_SOUND_LIB NAME=%s' % (msg, snd))
-                # refresh the LCD preview so the file info drops the warning
-                try:
-                    _moonraker_gcode('\n'.join(_preview_script(p)))
-                except Exception:                           # noqa: BLE001
-                    pass
+                # Do not replay a stale preview after a rewrite. The next
+                # explicit selection refreshes the LCD information.
                 print(f'[volfix] {rel}: {msg}', flush=True)
         except Exception as e:                              # noqa: BLE001
             _moonraker_gcode('RESPOND MSG="File fix ERROR: %s"\n'
@@ -30640,14 +30783,14 @@ def watch(directory, interval=5.0, once=False):
             time.sleep(1.0)
             stats['files'] = 0
             continue
-        # R246d: motion-deferred preview pushes go out once the printer
-        # is idle (the 8 s grace above already let the end choreography
-        # finish) - late, but never inside a move window.
-        if not busy and PENDING_PREVIEW:
-            _pend246d = PENDING_PREVIEW[:]
+        # A held start dialog counts as busy, even after homing stops. Let its
+        # deferred selection retry while busy; push_preview still requires the
+        # motion and exact-reader gates. Upload previews wait for idle.
+        if PENDING_PREVIEW and (not busy or PENDING_PREVIEW[0]['label'] == 'select'):
+            _pending_preview = PENDING_PREVIEW[:]
             del PENDING_PREVIEW[:]
-            for _pp246d, _pl246d in _pend246d:
-                push_preview(_pp246d, _pl246d)
+            for _preview_req in _pending_preview:
+                push_preview(_preview_req)
         if busy:
             _freeze133 = (
                 'label_gen_nonce', 'cable_tie_nonce', 'angle_nonce',
@@ -30942,56 +31085,14 @@ def watch(directory, interval=5.0, once=False):
             pn = rv.get('preview_nonce', '')
             if pn and pn != last_preview_nonce:
                 last_preview_nonce = pn
-                pfn = rv.get('preview_file', '')
-                ppath = os.path.join(directory, pfn.strip())
-                if pfn and os.path.isfile(ppath):
-                    # R242: the R195 dialog re-peek must not re-ship the
-                    # ~20 KB script when the R62 selection push just landed
-                    # and klippy still holds the values (Timer-too-close
-                    # field log .137 - the double push hit the homing
-                    # window twice per selection).
-                    if _preview_dup_skip(pfn, ppath):
-                        print('[preview] %s: identical re-peek within %.0fs - '
-                              'heavy push skipped (R242: the selection push just '
-                              'landed, klippy still holds the values)'
-                              % (pfn, _PREVIEW_DEDUP_WIN), flush=True)
-                    elif _printer_moving():
-                        # R255 (.142k, 12.11. FIELD LOG): THIS branch had no
-                        # motion gate at all - the selection script (4 KB with
-                        # the EXCLUDE_OBJECT polygon) went out while the start
-                        # macro was already homing, twice per selection. The
-                        # log shows exactly that: two identical giant scripts
-                        # at 597.375 s, then 'Timer too close' at the end of
-                        # the Z lift (toolhead 115,115,10). The push is not
-                        # dropped - it waits for the printer to stand still.
-                        PENDING_PREVIEW.append((ppath, 'select'))
-                        print('[preview] %s: printer moving (homing/probing) - '
-                              'the push waits for idle' % pfn, flush=True)
-                    else:
-                        try:
-                            script_lines, nvals = _preview_script(ppath)
-                            # R109: file profiles - the moment THIS file is selected,
-                            # its stored settings (pre/post, whichever is newer)
-                            # apply to Pre-Print. The macro no-ops without a
-                            # profile or when auto-load is off.
-                            # R132 field log .92: the macro is FILE_PROFILE_AUTO
-                            # (05_materials.cfg) - the underscore variant spams
-                            # 'Unknown command' on every file selection.
-                            script_lines.append(
-                                'FILE_PROFILE_AUTO FILE="%s"'
-                                % str(pfn).replace('"', '').replace(';', '')
-                                         .replace("'", ''))
-                            try:
-                                ok = _moonraker_gcode('\n'.join(script_lines))
-                                _preview_remember(pfn, ppath, ok)
-                                print(f'[preview] {pfn}: {nvals} values pushed to Klipper'
-                                      + ('' if ok else ' (moonraker unreachable - values not visible in the LCD)'), flush=True)
-                            except Exception as pe:            # noqa: BLE001
-                                _preview_remember(pfn, ppath, False)
-                                print(f'[preview] {pfn}: {nvals} values read, but moonraker is unreachable '
-                                      f'({pe.__class__.__name__}) - the LCD shows them from the print start instead', flush=True)
-                        except Exception as e:              # noqa: BLE001
-                            print(f'[preview] {pfn}: {e!r}', flush=True)
+                pfn = str(rv.get('preview_file', '')).strip()
+                # Capture the actual target/revision and nonce now. A later
+                # A->B->A selection is a different request even for same path.
+                ppath = os.path.join(directory, pfn.lstrip('/'))
+                request = _preview_request(directory, ppath, 'select', pn, pfn)
+                # A new selection supersedes older deferred upload/selection.
+                PENDING_PREVIEW[:] = []
+                push_preview(request)
 
             # ---- R169: optimized copy request (the rate-print YES answer) --------
             try:
@@ -35274,7 +35375,8 @@ def watch(directory, interval=5.0, once=False):
             _pn98 = rv.get('preview_nonce', '')
         if _pn98 == rv.get('preview_nonce', ''):
             for _pp in NEW_PREVIEW[-1:]:
-                push_preview(_pp)
+                push_preview(_preview_request(directory, _pp, 'upload',
+                                              rv.get('preview_nonce', '')))
         if first:
             # R57: the summary makes the initial batch visible - before, the
             # journal just went quiet after the first files ("nothing happens?")

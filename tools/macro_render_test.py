@@ -17866,12 +17866,11 @@ tests.append(('R160 real values: every TYPES entry gets FS_/FA_ (the Spd/Acc/'
     'idempotent',
     _ok160, str(_fi160)[:150]))
 
-# (11) _PREVIEW_SET resets the temps (no stale previous-file values)
-tests.append(('R160 _PREVIEW_SET: hotend/bed/fan reset to 0 on every push '
-    '(generated files carry none - the old card kept the PREVIOUS file temps)',
-    "VARIABLE=hotend VALUE=0" in get_body(_pss160, '_PREVIEW_SET')
-    and "VARIABLE=bed VALUE=0" in get_body(_pss160, '_PREVIEW_SET')
-    and "VARIABLE=fan VALUE=0" in get_body(_pss160, '_PREVIEW_SET'), ''))
+# (11) _PREVIEW_SET replaces missing temps, rather than retaining old ones.
+_out160_preview = render(get_body(_pss160, '_PREVIEW_SET'), {'NAME': 'fresh.gcode'})
+tests.append(('R160 _PREVIEW_SET: absent hotend/bed/fan render as zero',
+    all(('VARIABLE=%s VALUE=0.0' % k) in _out160_preview
+        for k in ('hotend', 'bed', 'fan')), ''))
 
 # (12) pv3/Hot/Bed fall back to the material preset (real values, no 0/?)
 _p160p = build_printer()
@@ -21844,13 +21843,13 @@ tests.append(('R246d motion: BOTH busy probes + the preview probe ride '
     and _pp246c.count('_motion_active246d(') == 4    # def + 3 call sites
     and '_MOTION246D' in _pp246c
     and _pp246c.count("'toolhead'") >= 3, ''))
-tests.append(('R246d motion: preview pushes defer while the printer '
-              'moves (2 KB scripts never land in a homing window) and '
-              'flush on idle',
+tests.append(('R246d motion: deferred previews pass motion and context checks; '
+              'held selections can retry without waiting until after a print',
     'def _printer_moving' in _pp246c
-    and 'PENDING_PREVIEW' in _pp246c
-    and 'push waits for idle' in _pp246c
-    and _pp246c.count('if not busy and PENDING_PREVIEW:') == 1, ''))
+    and 'PENDING_PREVIEW[:] = [request]' in _pp246c
+    and "PENDING_PREVIEW[0]['label'] == 'select'" in _pp246c
+    and '_preview_request_current(request)' in _pp246c
+    and '_preview_guard_line(request)' in _pp246c, ''))
 
 # --- R246d reactor relief rec. 4: the _AV timers yield to motion ------------
 import re as _re246d

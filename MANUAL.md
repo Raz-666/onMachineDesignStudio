@@ -256,11 +256,13 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
+**.107d preview:** A preview card replaces its previous values, and a delayed selection preview is checked against the current dialog and reader before it can update the display or file profile. If a request becomes stale it is dropped; select the intended file again. The file-revision check is not an exclusive lock against external writers. Offline tests do not establish physical-printer behaviour.
+
 **.107c maintenance:** For a held start-dialog SD reader, request Cancel, check the machine, then press **Start recovery > Release held SD** twice within 30 seconds. This explicitly closes the currently held reader without deleting its file; the separate **Checked? Clear lock** acknowledges recovery. It will not close an active, advanced or paused-in-pause-resume reader or one with nonzero heater targets. No automatic ownership claim is made. This has offline coverage, not physical-printer validation.
 
 For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_safe_update.py` bootstrap for an older installation) as described in `docs-notes/UPDATE-TRANSAKTION.md`. Stop the printer and all package writers first; no services are restarted by this path. The legacy updater remains separate.
 
-**Version:** this manual describes the current release, `R2-2026-11-30.107c`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107d`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -4515,7 +4517,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-496 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **305 public + 159 internal macros exist in total** (464 `gcode_macro` + 32 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+498 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **305 public + 161 internal macros exist in total** (466 `gcode_macro` + 32 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4634,7 +4636,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _TOGGLE_OV_RETRACT | NAME | Toggle one valid saved retraction preference only, not current firmware |
 | _V07_CONFIRM |  | Version sentinel of 07_start_confirm.cfg |
 
-### Print start / stop — 08_print_start_stop.cfg (34)
+### Print start / stop — 08_print_start_stop.cfg (36)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **FILE_AS_PRESET** |  | Take the previewed file parameters as Pre-Print values (temps/fan/PA) - with beep |
@@ -4661,6 +4663,8 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _OPT_END_CAPTURE |  | PRINT_END hook: offer the print's live tuning as an optimized file |
 | _PREHEAT_SELECTED |  | Preheat to standby levels the moment a file is selected |
 | _PREVIEW |  | Selected-file preview card, in-memory (pushed by the watcher, internal) |
+| _PREVIEW_CLASSIFY | SLICER="?", FW="?", VOLUMETRIC=0 | Copy selected-file slicer and volumetric classification to start state |
+| _PREVIEW_CONTEXT_GUARD | KIND='', NONCE=-1, FILE='', EPOCH=-1 | Reject a stale watcher preview before applying its script |
 | _PREVIEW_SET |  | Watcher pushes the selected file's parameters here (in-memory, internal) |
 | _PREVIEW_TEMPS | HOTEND=0, BED=0, FAN=0 | File preview temps from the watcher push (internal, display only) |
 | _PRIME_LINE | LAYER_HEIGHT=0.2, FLUSH=6 | Purge/prime line: nozzle wipe + X only, right -> toward x=0, probe-aware |

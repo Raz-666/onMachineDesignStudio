@@ -109,8 +109,8 @@ if m:
     t = m.group(1)
     out = render(t, M({}), params={'NAME': 'rose.gcode', 'MOVERATE': '6000',
                                    'TYPE': 'MARKED'})
-    check('A1: the card RESET clears moverate first (stale risk dies)',
-          'VARIABLE=moverate VALUE=0.0' in out)
+    check('A1: the card writes moverate exactly once per preview',
+          out.count('VARIABLE=moverate') == 1)
     check('A2: MOVERATE=6000 lands on the card',
           'VARIABLE=moverate VALUE=6000.0' in out, out[:400])
     out2 = render(t, M({}), params={'NAME': 'rose.gcode'})

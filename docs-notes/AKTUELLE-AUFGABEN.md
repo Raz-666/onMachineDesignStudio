@@ -6,6 +6,12 @@ nachfolgenden .107- und älteren Abschnitte sind Stichtage; sie werden nicht
 rückwirkend umgedeutet. Ein vorhandener Eintrag oder ein `[x]` allein ist kein
 Nachweis für den gesamten heutigen Funktionsumfang oder eine Feldfreigabe.
 
+## Arbeitsstand .107d – Datei-Preview und Feature-Information
+
+- Verzögerte Preview-Aufträge tragen jetzt Pfad, Dateirevision, Auswahl-Nonce und flüchtige Dialoggeneration. Eine neuere Auswahl verdrängt alte Aufträge; vor dem Senden werden Kontext und Dateirevision erneut geprüft. Als erster Befehl prüft Klipper Generation/Nonce/Reader/Modus noch einmal, bevor Preview und Profil geladen werden. Der Watcher darf wartende Dialoge nach Ende einer Bewegung erneut bedienen, statt bis nach Druckende zu warten. Keine Dateisperre gegen unabhängige Writer und kein Inhalts-Hash oder allgemeiner Zustell-/Anwendungsnachweis.
+- Die Karte wird bei einer neuen Auswahl sofort ungültig, damit alte Werte nicht zwischenzeitlich als Preset übernommen werden. Jede aktualisierte Preview-Karte ersetzt ihre Felder vollständig: fehlende Daten übernehmen nicht mehr PA, Flow, Temperaturen, Merkmale oder Plotstatus der vorigen Datei. Nicht-endliche Kartenzahlen werden zu null. Auch Slicer-, Firmware- und Volumetrie-Klassifikation werden für die aktuelle Preview gesetzt bzw. beim Reset geleert. Die drei bisher fehlerhaft als Tuple verschickten Fix-Preview-Aufrufe wurden entfernt; nach einem Dateifix erfolgt die Aktualisierung über ausdrückliche Neuauswahl.
+- `tools/test_preview_lifecycle.py` verwendet den tatsächlichen Watcher-Callback und gepinnten Klipper-Dispatcher mit simulierten Geräten; abgedeckt sind u. a. A→B→A, Cancel, alte Warteschlange, Dateitausch, Aliaswechsel, doppelte Dateinamen, verzögerte Zustellung und spärliche Previewdaten. Keine Aussage über echte Firmware, Schedulerlast oder physische Druckerwirkung.
+
 ## Ergänzung .107c
 
 - Nach erfolgreichem Cancel kann im Start-Recovery-Menü ein gehaltener, inaktiver SD-Reader bei Position 0 und abgeschalteten Heizern ausdrücklich durch zweimaliges Bestätigen freigegeben werden; danach wird die Sperre gesondert quittiert. Keine automatische Eigentumsannahme. Tests nutzen gepinnte Klipper-Reader/Dispatcher mit simulierten Geräten und Scheduler, keine Hardware.

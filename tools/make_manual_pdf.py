@@ -3016,6 +3016,11 @@ chapter('C','Appendix C: First start &amp; updates',
 
 chapter('R','Current release: offline corrections',
   P('Version ' + _R2VER + ': source and tests reconciled; physical printer acceptance remains separate.'),
+  H2('File preview and start context'),
+  P('Preview cards now replace missing values instead of keeping another file\'s values. Deferred selection previews '
+    'are checked against the current dialog, file revision and held reader before they are applied. If a selection '
+    'changed, select the intended file again. This is not an exclusive lock against outside writers and has not '
+    'been validated on a physical printer.'),
   H2('26.67 Smooth: real Virtual-SD calibration'),
   P('The Smooth LCD entry now queues a separately confirmed SD file: one slow solid adhesion layer with '
     'a contacting 2mm brim, followed by the original XY/E/feed measuring strokes on layer two. '

@@ -139,16 +139,17 @@ check('motion gate: the hold is bounded (the watcher cannot silence itself)',
 
 # ------------------------------------------------- 3) selection push deferred
 _i = P.index('pn = rv.get(\'preview_nonce\', \'\')')
-_block = P[_i:_i + 2600]
-check('selection preview: gated by motion, deferred (not dropped) to idle',
-      'elif _printer_moving():' in _block
-      and "PENDING_PREVIEW.append((ppath, 'select'))" in _block
-      and 'waits for idle' in _block)
-check('selection preview: the old blind push is gone (no unguarded moonraker call '
-      'before the gate)',
-      _block.index('_printer_moving()')
-      < _block.index("'\\n'.join(script_lines))")
-      if "'\\n'.join(script_lines)" in _block else True)
+_block = P[_i:_i + 1400]
+_push = P[P.index('    def push_preview(request):'):P.index('    FIX_DONE = []')]
+check('selection preview: a revisioned request goes through the shared motion gate',
+      "_preview_request(directory, ppath, 'select', pn, pfn)" in _block
+      and 'push_preview(request)' in _block and 'if _printer_moving():' in _push
+      and 'PENDING_PREVIEW[:] = [request]' in _push)
+check('selection preview: freshness and Klipper context guard precede the send',
+      '_preview_request_current(request)' in _push and '_preview_guard_line(request)' in _push
+      and '_moonraker_gcode(' in _push
+      and _push.index('_printer_moving()') < _push.index('_moonraker_gcode(')
+      and _push.index('_preview_guard_line(request)') < _push.index('_moonraker_gcode('))
 
 # --------------------------------------------------------- 4) payload ceiling
 check('preview payload: a long EXCLUDE_OBJECT polygon is left to the file '
