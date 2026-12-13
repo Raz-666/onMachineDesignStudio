@@ -3018,6 +3018,9 @@ chapter('C','Appendix C: First start &amp; updates',
 
 chapter('R','Current release: offline corrections',
   P('Version ' + _R2VER + ': source and tests reconciled; physical printer acceptance remains separate.'),
+  H2('Generator queue and image selection'),
+  P('A waiting job remains in the queue while printer and RAM status are checked. Clear removes waiting jobs but leaves a dispatched build running. STOP requests cooperative cancellation and also clears waiting jobs. A build can fail to reach a cancellation point and partial files can remain; inspect them before use. This is not a printer-wide reservation against outside clients.'),
+  P('Lithophane, ColorPic and Stencil confirmation is bound to the displayed slot and image name. If the list changes, confirm the new image again. Unsafe names and final symbolic links are refused at the covered paths. A different image can still replace a file under the same name; this is not an image-revision lock.'),
   H2('File preview and start context'),
   P('Preview cards now replace missing values instead of keeping another file\'s values. Deferred selection previews '
     'are checked against the current dialog, file revision and held reader before they are applied. If a selection '
