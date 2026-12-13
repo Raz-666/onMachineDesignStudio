@@ -34,8 +34,12 @@ class FlowContext(unittest.TestCase):
  def test_historical_material_switch_applies_old_calculation(self):
   with run(old=True)as r:
    self.calc(r);r.cmd('SET_MATERIAL MATERIAL=PETG APPLY_PRESET=0\nFLOW_CAL_APPLY');self.assertEqual(80,r.p['save_variables']['variables']['ov_flow'])
- def test_historical_active_apply_changes_preference(self):
+ def test_historical_active_apply_and_setter_change_preference(self):
   with run(old=True)as r:
+   # The current generic setter independently blocks calibration writes.
+   # Reconstruct both historical components for a real counterexample.
+   from test_release94_persist_retraction import historical
+   historical(r)
    self.calc(r);r.f['active']=True;r.cmd('FLOW_CAL_APPLY');self.assertEqual(80,r.p['save_variables']['variables']['ov_flow'])
  def test_same_context_stores_exact_manual_inputs_and_applies_saved_only(self):
   with run()as r:
