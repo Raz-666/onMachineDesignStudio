@@ -1,3 +1,81 @@
+# Zentrale Aufgaben- und Statusübersicht
+
+**Pflege- und Einstiegspunkt für neue Arbeit** · Stand: 2026-12-12 · Ausgangsbasis
+`d9d1c7b` plus der in diesem Arbeitsbaum dokumentierten Änderungen. Die
+nachfolgenden .107- und älteren Abschnitte sind Stichtage; sie werden nicht
+rückwirkend umgedeutet. Ein vorhandener Eintrag oder ein `[x]` allein ist kein
+Nachweis für den gesamten heutigen Funktionsumfang oder eine Feldfreigabe.
+
+## Pflege-Regel für neue Aufgaben und Dokumente
+
+1. Neue Nutzerforderungen, Agentenhinweise und Dokumente zuerst hier aufnehmen:
+   eindeutige ID, kurze Forderung, Quellenpfad/Abschnitt, Status, Rest und
+   Nachweis. Falls eine bestehende ID dieselbe Forderung beschreibt, Quelle
+   dort ergänzen statt eine konkurrierende zweite Aufgabe anzulegen.
+2. Für größere Pakete darf ein Detaildokument entstehen; die **aktuelle**
+   Disposition und der Link dorthin bleiben hier. Ein Dokument als solches
+   schließt keinen Auftrag ab. Originalbriefings und historische Belege bleiben
+   unverändert erhalten; kein Löschen zur vermeintlichen Entdoppelung.
+3. Status: **O** offen; **T** teilweise; **V** begrenzter Code-/Offline-Nachweis;
+   **F** reale Feldabnahme offen; **R** Quelle fehlt; **D** bewusst zurückgestellt.
+   Kombinationen sind möglich. Codefund, Test, Maschinenwirkung und reale
+   Abnahme getrennt angeben. Fehlende Prüfung ausdrücklich als offen belassen.
+4. A38-, C39-, U46-, MASTER-, REGISTER- und neue IDs überschneiden sich. Sie
+   nicht addieren. Die Detailquellen sind unten in den jeweiligen Abschnitten
+   und in `analyse/` verlinkt. Eine lückenlose Einzelzuordnung aller historischen
+   Anforderungen ist **noch nicht abgeschlossen** (siehe A38-01).
+5. Ein verantwortlicher Integrator hält diese Übersicht aktuell. Parallele
+   Agenten nur mit abgegrenzten Dateien/Aufträgen; Ergebnisse und Konflikte
+   hier belegen. Keine automatische Kommunikation zwischen Agentensitzungen
+   voraussetzen. Keine Gerätebewegung oder Konfigurationsänderung ohne eigenes Go.
+
+## Agentenabstimmung: Integrator und lesender Teilauftrag
+
+**Koordinationsstand:** `arena/2a924644-onmachinedesignstudio` basiert auf
+`d9d1c7b` (.107). Die TAKE-Änderungen unten beschreiben den **Arbeitsbaum des
+Integrators**; außer dieser Übersicht sind sie zum Zeitpunkt der ersten
+Veröffentlichung dieses Abschnitts noch nicht committet oder gepusht. Ein
+Commit dieser Übersicht allein enthält deshalb **nicht** die beschriebenen
+Code- und Teständerungen. Der andere Arbeitsbereich kann auf demselben
+Basiscommit stehen und dennoch diese Änderungen nicht sehen.
+
+**Kommunikationskanal:** [GitHub-Issue #65](https://github.com/Raz-666/onMachineDesignStudio/issues/65)
+(zusätzlich kann der Nutzer Nachrichten vermitteln). Es ist nur ein Postfach,
+keine zweite Aufgabenliste. Sitzungen synchronisieren nicht automatisch und
+müssen neue Nachrichten ausdrücklich lesen. Der Integrator hält diese Übersicht
+als maßgebliche Disposition und integriert Ergebnisse; historische Quellen
+bleiben unverändert.
+
+**COORD-01 – freigegebener Leseauftrag:** Zweiter Agent untersucht auf seiner
+sichtbaren Basis `d9d1c7b` den Zusammenhang Dateiauswahl/M23 → Startdialog →
+Print-Start samt Watcher-Einstieg, einschlägigen Nutzeranforderungen und
+vorhandenen Tests. Bericht mit konkreten Pfaden/Zeilen, Befunden, Lücken und
+Nachweisgrenzen im Issue #65; Stand ausdrücklich als .107 kennzeichnen und
+keine Aussagen über den unsichtbaren Integrator-Arbeitsbaum erfinden. Danach
+warten. Keine Dateien oder Konfigurationen schreiben, keine Generatoren,
+Drucktests oder dateischreibenden Tests starten, kein Pull/Checkout/Commit/
+Push/Merge/Reset. Ein Abstimmungskommentar im Issue ist ausdrücklich erlaubt.
+Der zuvor gestartete Botanicals-Prozess im anderen Arbeitsbereich bleibt
+unverändert: weder stoppen noch neu starten noch Ausgaben bearbeiten; nur
+lesbaren Status und Speicherort `releases/` melden. Keine Hardwarefreigabe.
+
+**Lesen ohne Zweigwechsel oder Pull:** Issue #65 direkt öffnen oder z. B.
+`gh api 'repos/Raz-666/onMachineDesignStudio/contents/docs-notes/AKTUELLE-AUFGABEN.md?ref=arena%2F2a924644-onmachinedesignstudio' -H 'Accept: application/vnd.github.raw+json'`.
+Bei abweichender Basis, fehlender Sichtbarkeit oder Unklarheit zuerst nachfragen.
+
+## Aktuelle Übernahme: konkrete Arbeiten
+
+| ID | Status | Forderung, Stand und Nachweis |
+|---|---|---|
+| TAKE-01 | T/O | Fehlgeschlagene GitHub-CI für `d9d1c7b`: Lauf 49000651740, Annotation `test_release92_drive_profile.py`. Lokal zwei Fehler reproduziert: veraltete Web-Menüexports und zu breiter historischer Gesamtmenü-Hash. Export aus LCD-Quelle synchronisiert; Drive-Menüabschnitt anhand des .90-Archivs geprüft und separat eingefroren. 18/18 Testmethoden lokal bestanden; die gesamte lokale CI-Schrittfolge „Host voice and imported generator contracts“ einschließlich des neuen Schutztests bestand danach. Vollständige CI für den neuen Stand steht aus; keine Hardwarefreigabe. |
+| TAKE-02 | V/O | A38-04 Originalarchiv: fehlender/beschädigter Erst-Blob verweigert nun den nächsten Schutzlauf statt das aktuelle File zum Original zu erklären; vorhandene Blob-Dateien werden vor Wiederverwendung geprüft. Gezielt inkl. beider Engines und beider Rewrite-Wege getestet (`tools/test_job_safety_and_menu_sync.py`). Übrige Writer, paralleler Zugriff und Gesamt-Dateischutz bleiben offen. |
+| TAKE-03 | V/O | Ausgabevalidator verweigert Ende ohne offenen Objektbereich sowie verschachtelte Starts; Negativ- und reguläre Folgen in `tools/test_job_safety_and_menu_sync.py`. Das ist keine vollständige G-Code-/Objektvalidierung für alle Parserpfade (A38-07/09). |
+| TAKE-04 | V/O | `tools/menu_sync_check.py` schreibt jetzt nur in ein temporäres Verzeichnis; Tests prüfen Erfolg und Drift ohne Veränderung der Eingaben. Das gesamte LCD-/Web-Verhalten bleibt A38-16/F. |
+| TAKE-05 | T/O | Diese vorhandene Übersicht ist der zentrale Einstieg. Neue Dokumente nach obiger Regel aufnehmen; alle historischen Quellen und Einzelanforderungen müssen noch nach A38-01 einzeln abgeglichen werden. |
+| TAKE-06 | V/O/F | Datei-/Generatorauswahl: `tools/r2_root_links.py` verwaltet neue Aliase mit Manifest und Prozesssperre; fremde und historische unmarkierte Links bleiben erhalten. Stabile Kollisionsnamen, Scanfehler, Limits und Auswahl über beide Engines samt gepinnter Klipper-Referenz in `tools/test_root_file_links.py` offline geprüft (12 Tests). Weiterhin max. 200 verwaltete Aliase, drei Ebenen, weitere Listenlimits; keine vollständige Abdeckung oder Feldprüfung. Absturz vor Manifest-Speicherung kann unmarkierte Aliase hinterlassen; Sperre koordiniert nur teilnehmende Prozesse, keine vollständige Absicherung gegen externe Änderungen. Release-Builder verweigert bei bekanntem Import ein Git-Ref ohne das Modul; gezielter Pakettest 14/14. Das gilt nur für darüber gebaute Pakete, nicht für beliebige ZIPs/Teilupdates; tatsächliche Update- und Geräteintegration noch prüfen. Hierarchischen Browser wegen früherer Echtzeitprobleme nicht ungeprüft aktivieren. |
+| TAKE-07 | V/O/F | Eine Implementierung liegt jetzt in `tools/r2_postproc.py`; `r2_postproc_next.py` ist ein regulärer Kompatibilitätseinstieg ohne zweite Quellkopie. Er lädt denselben Code in einen eigenen Modulnamespace (private Imports/Monkeypatches und bisher unabhängiger Modulzustand bleiben möglich), verwendet den Python-Bytecodecache und benötigt die kanonische Datei daneben. Alte `pp_engine`-Einstellungen, `--engine`-Optionen und Umgebungsvariablen führen nicht mehr zu einer Übergabe; es gibt keinen separaten Fallback. Offline-Derive hasht und nutzt die kanonische Datei; Makros/Handbuch erklären den Status. `test_unified_postproc.py` 4/4, Pakettest 15/15, C1–C5 je 8/8, golden 6 Fälle je Einstieg, R81 23/23, Makro-/LCD-Render 2085/2085 und Generator-Sweep 481/481 offline bestanden. Auslieferung aus vollständig passendem Paket nötig; beliebige Teilupdates, reale bestehende Installationen, Pi-Ressourcen und Geräteverhalten nicht abgenommen. `MANUAL.md` ist aktualisiert, die vorhandenen PDFs und deren Erzeuger enthalten aber teils noch falsche Zwei-Engine-/Fallback-Aussagen und müssen vor einer Auslieferung korrigiert und geprüft werden. Ältere Einzel-Audits (u. a. R276–R279/R286) erwarten noch Kopien-Parität. Die Host-Vertragsfolge lief einmal erfolgreich, aber während des Laufs wurden noch einzelne Dateien geändert; ein unveränderter Gesamt-CI-Nachlauf und weitere Altprüfungen stehen aus. |
+| TAKE-08 | T/O/F | Druck-Grundsystem zuerst: Dateierfassung/Startpfade, Preprint, Live-Tuning, Feature-Tagging, Preprint-Tools, Toolchain und sämtliche Generator-Auswahlwege systematisch gegen Originalanforderungen und reale Grenzen nachweisen. Offline-Batterien für Jobs, Postprocessing, Toolchain, Queue und Generatorauswahl teilweise bestanden; Makro-/LCD-Renderlauf 2085/2085 nach Anpassung eines implementierungsgebundenen Root-Link-Tests. Vollständige CI und Drucker-/Firmware-Abnahme stehen aus. Danach übrige Analyse und Einzelzuordnung fortsetzen. |
+
 ## .107: Mehr echte Stücklisten, Quellen und fortsetzbare Druckproduktion
 
 56 von 61 Katalogeinträgen haben jetzt eine eingefrorene Stückliste (vorher48).
