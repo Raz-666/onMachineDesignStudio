@@ -363,3 +363,29 @@ Grenzen bleiben nach den Writer-Sperren naechster M01-Schritt.
 - Diagnose: `docs-notes/SHUTDOWN-DIAGNOSE-20261213.md`; Klipper-Dateilistenfehler noch **nicht** behoben, nicht als Druckfreigabe verstehen.
 - Quellencommit `2d7304c`; SHA-256 `ba4231d573dfc88a171ee52f4929cd9f9559e91d142811e410978ebbee533d93`. Builder/R199, CRC, Vorprüfung und 4778/4778 Dateivergleich bestanden.
 - Watchdogtests 3/3, Root-Links 12/12, Renderer 2085/2085, R81 23/23, Selection 30/30, Queue 9/9; Recovery-Field-Check 24/26: die zwei Versionschecks akzeptieren keinen Buchstabensuffix, alle sonstigen Checks bestanden. Keine physische Prüfung.
+
+### .107h – SD-Dateiliste und Diagnose (13.12.2026)
+
+- Quellstand `1c4660601bb24bfd2429af62b509cdf3eb9e34e7`; Archiv
+  `klipper-e3-r2d2-UPDATE-R2-2026-11-30.107h.zip`, SHA-256
+  `8779e02ff375cb393aa6809205f4bc4c7133e3a0cb2667118fb0bb6a82d529cb`.
+- Das im neuesten Doctor-Paket gelesene Klipper-`virtual_sdcard.py` stimmt
+  bytegenau mit der Referenz überein. Das Extra wiederholt den betroffenen
+  rekursiven Dateilistenlauf bei `FileNotFoundError` und überspringt dort
+  verschwundene Einträge, ohne Links/Dateien zu löschen. Andere I/O-Fehler
+  stoppen die Auswahl. Kein allgemeiner Schutz vor Fremdwriter-Rennen.
+- Neue Crash-Snapshots enthalten eine `.log.gcode`-Downloadkopie mit
+  Kommentarzeilen; nicht drucken. LCD-Generated wird bei Leerlauf nach
+  Neustart wieder mit dem tatsächlichen Mirror abgeglichen. Nicht geprüft,
+  ob dies die vom Nutzer gemeinte Ansicht ist.
+- Tests offline: Guard 6/6, Root-Alias 12/12, Watchdog 4/4, Snapshot/LCD
+  3/3, Update-Transaktion 8/8, ZIP-Preflight 9/9, Auswahl 30/30, R81 23/23;
+  Builder/R199 12/12; CRC/SHA und 4782/4782 Archivdateien mit Git verglichen.
+  Der installierte .107c-Updater wurde in einem Sandbox-HOME mit simulierten
+  Services ausgeführt: neuer Updater erreichte Ende und installierte den
+  Extra-Link. Das simuliert keine echten Dienste oder Hardware.
+- Unverändert gilt: Keine Freigabe für einen unbeaufsichtigten Druck und
+  keine Garantie für reale Funktion ohne Geräteprüfung. Das Extra muss vor
+  einem Klipper-Neustart installiert sein; fehlendes Extra verhindert den
+  Konfigurationsstart. Setup und updater melden Fehler, fremde Extras werden
+  nicht überschrieben.
