@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107q'
+POSTPROC_RELEASE = 'R2-2026-11-30.107r'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -30483,7 +30483,14 @@ def watch(directory, interval=5.0, once=False):
             nonlocal _done98
             _held281 = _moonraker_gcode(
                 'SAVE_VARIABLE VARIABLE=gen_busy VALUE=1', loud=False)
+            if not _held281 and not once:
+                # Do not mark a file seen or rewrite it without even an
+                # acknowledged start hold. Offline --once remains explicit.
+                print('[scan] no start hold; retry %s later' % fn, flush=True)
+                return
             try:
+                if not once and _printer_busy():
+                    return
                 seen[p] = key
                 _seen_dirty149[0] += 1     # R149: persist across restarts
                 _done98 += 1
@@ -30559,8 +30566,11 @@ def watch(directory, interval=5.0, once=False):
                     # wholesale, the geometry classifier re-derives)
                     s = process(p, retract_rewrite=rrw, verify_tagged=True)
                 except Exception as e:              # noqa: BLE001
+                    # Do not persist a failed upload as processed: an idle
+                    # pass after the error/restart must be able to retry it.
+                    seen.pop(p, None)
                     stats['errors'] += 1
-                    print(f'[!] {fn}: {e!r}', flush=True)
+                    print(f'[!] {fn}: {e!r} (will retry)', flush=True)
                     return
                 if s['skipped']:
                     stats['tagged_before'] += 1
@@ -30779,6 +30789,10 @@ def watch(directory, interval=5.0, once=False):
         # notice landed in a console nobody was watching), and the swallowed
         # M117 of the old notice ('\\n' literal instead of a newline) is
         # fixed with it.
+        # Use the same post-motion grace period as the directory scanner.
+        # Jobs remain in the FIFO until the printer has stayed idle long
+        # enough; repeated busy/unknown samples restart the grace period.
+        worker_idle_since = None
         while True:
             # R224 (.136v field review): the zombie net. While a build
             # thread lives (a normal one is joined below - only an
@@ -30840,6 +30854,9 @@ def watch(directory, interval=5.0, once=False):
                     _job_finish_key_locked(
                         _JOB_STATE, item[1], 'cancelled', 'cancelled before start')
             if item is None:
+                # No busy sampling occurs without an item. Force a fresh idle
+                # window for the next job instead of trusting an old sample.
+                worker_idle_since = None
                 time.sleep(0.4)
                 continue
             name, key, fn, outs, t_spawn, t_wait, t_notice, ram_min = item
@@ -30857,7 +30874,14 @@ def watch(directory, interval=5.0, once=False):
                 continue
             _spin148['win'] = True      # R236: CPU window is contaminated
             _ram162 = _mem_available_mb()
-            if _printer_busy() or (0 < _ram162 < ram_min):
+            _worker_busy = _printer_busy()
+            if _worker_busy:
+                worker_idle_since = None
+            elif worker_idle_since is None:
+                worker_idle_since = time.monotonic()
+            _settling = (worker_idle_since is None or
+                         time.monotonic() - worker_idle_since < 8.0)
+            if _worker_busy or _settling or (0 < _ram162 < ram_min):
                 # print has priority - requeue and let it finish first.
                 # R162 (.121 field log): below the job's headroom a
                 # generator build starves klippy on the Pi Zero 2 W ->
@@ -30874,11 +30898,9 @@ def watch(directory, interval=5.0, once=False):
                 # R223: repeats every 120s and names the actual way out.
                 if _waited > 10.0 and time.monotonic() - (t_notice or 0) > 120.0:
                     try:
-                        if _printer_busy():
-                            _why162 = ('the printer is busy (a print, a '
-                                       'start phase or the start dialog) '
-                                       '- it builds the moment the '
-                                       'printer idles')
+                        if _worker_busy or _settling:
+                            _why162 = ('the printer is busy or settling '
+                                       'after motion - the job remains queued')
                         else:
                             _why162 = ('only %dMB RAM free, image builds '
                                        'want %dMB - a PI restart frees it '
@@ -30906,6 +30928,9 @@ def watch(directory, interval=5.0, once=False):
                 _JOB_STATE['busy'] = True
                 _JOB_YIELD['on'] = True
                 _n236 = len(_JOB_STATE['queue'])
+            # The worker does not sample motion while a job runs.
+            # Require a new idle window before starting the next one.
+            worker_idle_since = None
             _genq_push()
             if time.monotonic() - t_spawn > 3.0:
                 # queued behind another job / a busy phase: this build STARTS
@@ -32737,12 +32762,12 @@ def watch(directory, interval=5.0, once=False):
                         pass
         except Exception as e:                              # noqa: BLE001
             print(f'[angles] poll error: {e!r}', flush=True)
-        # R216: simple geometry generator (shape_nonce bumps per job)
+        # Geometry is queued with a snapshot of its settings; the watcher
+        # must not spend seconds generating while handling status channels.
         try:
             sn = rv.get('shape_nonce', '')
             if sn and sn != last_shape_nonce:
-                last_shape_nonce = sn
-                try:
+                def _shape_job(rv=dict(rv)):
                     def _vsf(key, dflt):
                         try:
                             return float(rv.get(key, dflt) or dflt)
@@ -32801,17 +32826,9 @@ def watch(directory, interval=5.0, once=False):
                         print(f'[shape] moonraker unreachable '
                               f'({me.__class__.__name__})', flush=True)
                     print('[shape] %s' % _msgs216, flush=True)
-                except Exception as es:                    # noqa: BLE001
-                    print('[shape] FAILED: %r' % es, flush=True)
-                    try:
-                        _moonraker_gcode(
-                            'RESPOND MSG="[shape] failed: %s"\n'
-                            'M117 Shape failed\n'
-                            '_SOUND_LIB NAME=r2_error'
-                            % str(es).replace('"', '')
-                                         .replace(';', '')[:120])
-                    except Exception:                       # noqa: BLE001
-                        pass
+                    return [out_s]
+                if _spawn_job('Shape', 'shape:%s' % sn, _shape_job):
+                    last_shape_nonce = sn
         except Exception as e:                              # noqa: BLE001
             print(f'[shape] channel error: {e!r}', flush=True)
 
@@ -32822,6 +32839,10 @@ def watch(directory, interval=5.0, once=False):
         class _SkipImg89(Exception):    # R246c: busy -> skip this pass
             pass
         try:
+            # No root walk/header work during a print: perform the existing
+            # idle check before touching the directory, not after the walk.
+            if busy:
+                raise _SkipImg89()
             _imgs89 = _root_image_entries(directory)
             # R216 (.136n field wish: 'the image list shows only 10 - I
             # want ALL of them'): the list carries up to 60 images now and

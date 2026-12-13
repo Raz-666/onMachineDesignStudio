@@ -1,3 +1,8 @@
+> **Zwischenstand .107r:** Teilblock zu Timerlast, Datei-Nachholung und
+> Generator-Worker; **ungeprüft**, keine vollständige rebootpersistente Queue
+> und keine Erledigung sämtlicher Aufgaben. Details und offene Sicherheits-
+> grenzen: [ZWISCHENSTAND-107r.md](ZWISCHENSTAND-107r.md).
+
 ## Bilddecoder-Zwischenstand .107f (offline)
 
 Lithophane, Stencil, ColorPic, StringArt PHOTO, Raster-Plotter und Texture MAP
