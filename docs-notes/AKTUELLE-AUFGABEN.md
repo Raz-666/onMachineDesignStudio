@@ -16,6 +16,16 @@ Nachweis für den gesamten heutigen Funktionsumfang oder eine Feldfreigabe.
 
 ## CI-Zwischenstand
 
+Lokale Fortsetzung nach dem Queue-Block: Host-Vertraege Release 45–79 liefen
+bis auf die hier nicht erneut ausgefuehrten vorherigen Gruppen erfolgreich;
+Release 80 zeigte einen veralteten Mutationstest: nach einer zusaetzlichen
+OR-Schutzbedingung erfasste die Gegenmutation nur noch einen Teil der Guard.
+Der Test mutiert nun die gesamte Bedingung und sein Einzeltest besteht. Das
+beweist noch nicht, dass dies die Ursache des GitHub-Lauffehlers war (Logs
+waren nicht abrufbar). Der breite Makrorenderer zeigte 16 ueberholte Fixture-/
+Meldungserwartungen nach Bild- und Queueaenderungen; Korrekturlauf ausstehend.
+
+
 - Die fehlgeschlagene Host-CI wurde lokal bis zum ersten Fehler reproduziert:
   drei historische Console-Testerwartungen passten nicht mehr zu stillen Datei-M221-/PA-Interceptions und dem `_SET_PA`-Helfer. Der Test prueft jetzt die tatsaechliche Delegation sowie die unveraenderten nativen Befehle; 10/10 lokal bestanden. Der weitere CI-Verlauf ist damit noch nicht nachgewiesen.
 

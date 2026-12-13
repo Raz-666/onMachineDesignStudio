@@ -12039,6 +12039,8 @@ out = render(_body120('COLORPIC_SET_COLOR'), {'BAND': '9', 'COLOR': 'RED'})
 tests.append(('R120 COLORPIC_SET_COLOR: band 9 rejected (1..8)',
     'BAND must be 1..8' in out and 'SAVE_VARIABLE' not in out, ''))
 
+# COLORPIC_CREATE and direct generation require an idle printer.
+state_vars['mode'] = 'idle'
 # COLORPIC_CREATE: empty -> notice; slot 0 -> nonce bump
 save_vars['litho_files'] = []
 save_vars['litho_file'] = ''
@@ -12047,11 +12049,11 @@ save_vars['colorpic_bands'] = 4
 save_vars['colorpic_width'] = 120
 save_vars['colorpic_bandh'] = 0.8
 save_vars['colorpic_colors'] = ''
-out = render(_body120('COLORPIC_CREATE'))
+out = render(_body120('COLORPIC_CREATE'), ps_state='standby')
 tests.append(('R120 COLORPIC_CREATE: no image -> notify, no nonce',
     'NOTIFY' in out and 'VARIABLE=colorpic_nonce' not in out, out[:110]))
 save_vars['litho_files'] = ['photo.png', 'cat.jpg']
-out = render(_body120('COLORPIC_CREATE'), {'INDEX': '1'})
+out = render(_body120('COLORPIC_CREATE'), {'INDEX': '1'}, ps_state='standby')
 tests.append(('R120 COLORPIC_CREATE: slot 1 -> litho_file saved + nonce bump',
     ('VALUE=' + chr(39) + _Q120 + 'cat.jpg' + _Q120 + chr(39)) in _re120.sub(r'\s+', ' ', out)
     and 'VARIABLE=colorpic_nonce VALUE=1' in out
@@ -12060,7 +12062,7 @@ tests.append(('R120 COLORPIC_CREATE: slot 1 -> litho_file saved + nonce bump',
 # GEN_COLORPIC: all params saved + paced + chains into COLORPIC_CREATE
 out = render(_body120('GEN_COLORPIC'),
              {'SRC': 'photo.png', 'WIDTH': '100', 'BANDS': '5', 'BANDH': '1.2',
-              'COLORS': 'WHT,RED,BLK', 'LAYER_H': '0.16', 'IRONING': '0', 'BRIM': '4'})
+              'COLORS': 'WHT,RED,BLK', 'LAYER_H': '0.16', 'IRONING': '0', 'BRIM': '4'}, ps_state='standby')
 _sv120 = [l.strip() for l in out.split(chr(10))
           if l.strip().startswith('SAVE_VARIABLE') or l.strip() == '_PACE']
 _adj120 = sum(1 for i in range(len(_sv120) - 1)
@@ -12073,9 +12075,11 @@ tests.append(('R120 GEN_COLORPIC: 8 params saved, paced, chains CREATE',
     and 'VARIABLE=colorpic_brim VALUE=4' in out and 'COLORPIC_CREATE' in out
     and _adj120 == 0 and _sv120.count('_PACE') >= 8,
     'adjacent %d pace %d' % (_adj120, _sv120.count('_PACE'))))
-out = render(_body120('GEN_COLORPIC'), {'SRC': 'has"quote.png'})
+out = render(_body120('GEN_COLORPIC'), {'SRC': 'has"quote.png'}, ps_state='standby')
 tests.append(('R120 GEN_COLORPIC: quoted SRC rejected',
     'needs SRC' in out and 'SAVE_VARIABLE' not in out, out[:100]))
+
+state_vars['mode'] = 'filament'
 
 # --- LCD menus ---
 _lcd120 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
@@ -13007,22 +13011,26 @@ tests.append(('R130 validator: unknown-filter AST rule built in (boot blockers'
     'unknown Jinja' in open('tools/config_validator.py').read()
     and 'iter_child_nodes' in open('tools/config_validator.py').read(), ''))
 
+_old_mode130 = state_vars['mode']
+state_vars['mode'] = 'idle'
 save_vars['litho_files'] = []
 save_vars['litho_file'] = ''
 save_vars['colorpic_nonce'] = 0
 out = render(_body122('COLORPIC_CREATE', path='macros/18_colorpic.cfg'),
-             {'SRC': 'photo.png'})
+             {'SRC': 'photo.png'}, ps_state='standby')
 tests.append(('R130 COLORPIC_CREATE: .png SRC accepted -> litho_file saved +'
               ' nonce bump',
     'VARIABLE=colorpic_nonce VALUE=1' in _re122.sub(r'\s+', ' ', out)
     and 'VARIABLE=litho_file' in out and 'creating' in out
     and 'r2_confirm' not in out, out[:130]))
 out = render(_body122('COLORPIC_CREATE', path='macros/18_colorpic.cfg'),
-             {'SRC': 'notes.txt'})
-tests.append(('R130 COLORPIC_CREATE: non-image SRC falls back -> pick hint,'
+             {'SRC': 'notes.txt'}, ps_state='standby')
+tests.append(('R130 COLORPIC_CREATE: non-image SRC refused -> pick hint,'
               ' no nonce',
     'NOTIFY' in out and 'VARIABLE=colorpic_nonce' not in out, out[:130]))
 
+
+state_vars['mode'] = _old_mode130
 
 # ===== R133h: SAVE_VARIABLE pipeline lint (the SHUTDOWN class) =====================
 # Field log .100: a stale .97 watcher pushed kit_sources as a BARE value ->
@@ -19389,10 +19397,12 @@ except ValueError as _v178:
     _g178 = 'needs an image' in str(_v178)
 tests.append(('R178 guard: PHOTO without an image refuses with clear words',
     _g178, ''))
+_old_mode178 = state_vars['mode']
+state_vars['mode'] = 'idle'
 save_vars.update({'stringart_pattern': 0, 'stringart_diameter': 180,
                   'stringart_anchors': 300, 'stringart_lines': 1700,
                   'stringart_src': '', 'stringart_nonce': 2})
-_out178 = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'), {})
+_out178 = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'), {}, ps_state='standby')
 tests.append(('R178 STRINGART_APPLY: queues SPIRAL with all values + nonce '
     'bump',
     'VARIABLE=stringart_pattern VALUE=0' in _out178
@@ -19403,18 +19413,20 @@ tests.append(('R178 STRINGART_APPLY: queues SPIRAL with all values + nonce '
     and 'starts 15deg apart, pull direction alternating' in _out178
     and 'VARIABLE=stringart_src' not in _out178, _out178.strip()[:100]))
 save_vars.update({'stringart_pattern': 1, 'stringart_src': ''})
-_out178 = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'), {})
+_out178 = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'), {}, ps_state='standby')
 tests.append(('R178 STRINGART_APPLY: PHOTO without an image -> friendly '
     'error, nonce untouched',
-    'needs an image' in _out178
+    'select a safe root image' in _out178
     and 'stringart_nonce VALUE=' not in _out178, ''))
+# Keep PHOTO valid so numeric bounds are tested rather than masked by name refusal.
+save_vars['stringart_src'] = 'photo.png'
 _out178 = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'),
-                 {'DIAMETER': '500'})
+                 {'DIAMETER': '500'}, ps_state='standby')
 tests.append(('R178 STRINGART_APPLY: out-of-range values rejected',
     'out of range' in _out178
     and 'stringart_nonce VALUE=' not in _out178, ''))
 _out178 = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'),
-                 {'PATTERN': '7'})
+                 {'PATTERN': '7'}, ps_state='standby')
 tests.append(('R178 STRINGART_APPLY: bad pattern rejected',
     'bad pattern' in _out178.upper() or 'PATTERN must be' in _out178,
     _out178.strip()[:80]))
@@ -19435,23 +19447,24 @@ tests.append(('R216 STRINGART_APPLY: RECT frame queued with shape/size/'
     and 'mm RECT frame' in _out216sa
     and 'strands as 2.0mm bows' in _out216sa, _out216sa.strip()[:100]))
 _out216sa = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'),
-                  {'SHAPE': '5'})
+                  {'SHAPE': '5'}, ps_state='standby')
 tests.append(('R216 STRINGART_APPLY: bad shape rejected',
     'SHAPE must be' in _out216sa
     and 'stringart_nonce VALUE=' not in _out216sa, ''))
 _out216sa = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'),
-                  {'SHAPE': '1', 'W': '999'})
+                  {'SHAPE': '1', 'W': '999'}, ps_state='standby')
 tests.append(('R216 STRINGART_APPLY: oversized frame rejected',
     'W/H must be 60..400' in _out216sa
     and 'stringart_nonce VALUE=' not in _out216sa, ''))
 _out216sa = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'),
-                  {'RING_H': '9'})
+                  {'RING_H': '9'}, ps_state='standby')
 tests.append(('R216 STRINGART_APPLY: bad ring height rejected',
     'RING_H must be 1.2..6.0' in _out216sa, ''))
 _out216sa = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'),
-                  {'ARC': '9'})
+                  {'ARC': '9'}, ps_state='standby')
 tests.append(('R216 STRINGART_APPLY: bad bow height rejected',
     'ARC must be 0..4.0' in _out216sa, ''))
+state_vars['mode'] = _old_mode178
 tests.append(('R216 LCD: the string-art field rows exist (shape toggle, '
     'preset list with 5 photo sizes, W/H, ring height, bow)',
     all(_id in _ADDED135 for _id in (
@@ -21132,7 +21145,7 @@ out = render(get_body('macros/17_generator.cfg', '_GEN_QUEUE_SKIP'), {})
 tests.append(('R238 _GEN_QUEUE_SKIP: running -> kill nonce + mode SKIP',
     'VARIABLE=genq_kill_mode VALUE="\\"SKIP\\""' in out
     and 'VARIABLE=genq_kill_nonce VALUE=5' in out
-    and 'next job starts' in out, out[:120]))
+    and 'safe point' in out and 'check for partial files' in out, out[:120]))
 save_vars['gen_busy'] = 0
 out = render(get_body('macros/17_generator.cfg', '_GEN_QUEUE_SKIP'), {})
 tests.append(('R238 _GEN_QUEUE_SKIP: idle -> honest answer, no nonce',
