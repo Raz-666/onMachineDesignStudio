@@ -37,6 +37,7 @@ def run_cancel(mode, worker=None):
             raise StopWorker()
     env = {'_JOB_STATE': state, '_genq_push': push,
            '_job_drop_pending_locked': pp._job_drop_pending_locked,
+           '_job_finish_key_locked': getattr(pp, '_job_finish_key_locked', None),
            '_moonraker_gcode': messages.append}
     worker = worker or worker_ast()
     exec(compile(ast.fix_missing_locations(ast.Module(body=[worker], type_ignores=[])),
@@ -92,7 +93,8 @@ class QueueTests(unittest.TestCase):
                 fake_time.monotonic.return_value = 1
                 fake_time.sleep.side_effect = stop
                 env = {'_JOB_STATE': state, '_JOB_YIELD': {}, 'time': fake_time,
-                       '_job_led_done': lambda: None, '_moonraker_gcode': lambda *args: None}
+                       '_job_led_done': lambda: None, '_moonraker_gcode': lambda *args: None,
+                       '_job_finish_key_locked': getattr(pp, '_job_finish_key_locked', None)}
                 exec(compile(ast.fix_missing_locations(ast.Module(body=[worker_ast()], type_ignores=[])),
                              '<isolated queue worker>', 'exec'), env)
                 with self.assertRaises(StopWorker): env['_job_worker']()
@@ -105,7 +107,7 @@ class QueueTests(unittest.TestCase):
         watch = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'watch')
         calls = [n for n in ast.walk(watch) if isinstance(n, ast.Call)
                  and isinstance(n.func, ast.Name) and n.func.id == '_job_drop_pending_locked']
-        self.assertEqual(5, len(calls))
+        self.assertEqual(6, len(calls))
         self.assertFalse(any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
                              and isinstance(n.func.value, ast.Subscript)
                              and isinstance(n.func.value.value, ast.Name)

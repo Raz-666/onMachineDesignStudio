@@ -9592,18 +9592,30 @@ class _JobCancelled(Exception):
     """R238 (.136ai): raised inside generator hot loops by _job_tick when
     the user cancels from the queue menu - 'SKIP' kills the CURRENT job
     (the next one starts), 'STOP' also clears the waiting line. The job
-    worker deletes the partial output and reports."""
+    worker reports it; each generator owns its staging cleanup."""
+
+
+def _job_finish_key_locked(state, key, final_state, error):
+    """Retire an owned key and its in-memory registry record under queue lock."""
+    state['keys'].discard(key)
+    jid = state.get('job_ids', {}).pop(key, None)
+    registry = state.get('registry')
+    if jid and registry is not None:
+        try:
+            registry.transition(jid, final_state, error=error)
+        except (KeyError, ValueError) as exc:
+            print('[queue] registry transition failed: %r' % exc, flush=True)
 
 
 def _job_drop_pending_locked(state):
     """Drop queued items and their dedup keys, preserving any running key.
 
-    Caller must hold state['lock']. Never call external code under this lock.
+    Caller must hold state['lock']. No network or filesystem calls here.
     """
     pending = state['queue']
     count = len(pending)
     for item in pending:
-        state['keys'].discard(item[1])
+        _job_finish_key_locked(state, item[1], 'cancelled', 'removed from queue')
     pending.clear()
     return count
 
@@ -30338,10 +30350,15 @@ def watch(directory, interval=5.0, once=False):
                 _zdone = _JOB_STATE.get('zombie')
                 if _zdone is not None:
                     with _JOB_STATE['lock']:
-                        _JOB_STATE['keys'].discard(_zdone[1])
+                        _job_finish_key_locked(
+                            _JOB_STATE, _zdone[1], 'failed',
+                            'timed out; thread exited, output not confirmed')
                 _JOB_STATE['thread'] = None
                 _JOB_STATE['zombie'] = None
                 _JOB_STATE['busy'] = False
+                # A cancellation addressed to this zombie must not leak to
+                # the next, unrelated job after the thread has exited.
+                _JOB_STATE['kill'] = None
                 _JOB_YIELD['on'] = False
                 _job_led_done()     # R240: a zombie job ended
                 try:
@@ -30373,7 +30390,8 @@ def watch(directory, interval=5.0, once=False):
                     with _JOB_STATE['lock']:
                         _job_drop_pending_locked(_JOB_STATE)
                 with _JOB_STATE['lock']:
-                    _JOB_STATE['keys'].discard(key)
+                    _job_finish_key_locked(
+                        _JOB_STATE, key, 'cancelled', 'cancelled before start')
                 try:
                     _moonraker_gcode(
                         'RESPOND MSG="[queue] %s dropped (cancel - it never '
@@ -30528,25 +30546,20 @@ def watch(directory, interval=5.0, once=False):
                             pass
                     if isinstance(e, _JobCancelled):
                         # R238 (.136ai): user cancel from the queue menu -
-                        # the partial output dies, the queue says what happens
+                        # the queue reports what happens
                         # next (SKIP: the next job starts, STOP: queue clear)
                         _k238c = str(e) or _JOB_STATE.get('kill') or 'SKIP'
                         _JOB_STATE['kill'] = None
                         if _k238c == 'STOP':
                             with _JOB_STATE['lock']:
                                 _job_drop_pending_locked(_JOB_STATE)
-                        for _o238 in (outs or []):
-                            try:
-                                if _o238 and os.path.isfile(_o238):
-                                    os.remove(_o238)
-                                    print('[queue] partial output removed: '
-                                          '%s' % _o238, flush=True)
-                            except OSError:
-                                pass
+                        # A path supplied at enqueue is not proof that this
+                        # job created it. Never delete a possibly preexisting
+                        # file; individual generators own their staging cleanup.
                         try:
                             _moonraker_gcode(
-                                'RESPOND MSG="[queue] %s CANCELLED - partial '
-                                'output deleted%s"\n'
+                                'RESPOND MSG="[queue] %s CANCELLED - check for '
+                                'partial output%s"\n'
                                 'M117 %s cancelled\n'
                                 '_SOUND_LIB NAME=r2_notice'
                                 % (name,
@@ -30560,9 +30573,9 @@ def watch(directory, interval=5.0, once=False):
                         print(f'[job:{name}] error: {e!r}', flush=True)
                         try:
                             _moonraker_gcode(
-                                'RESPOND MSG="[queue] %s ABORTED: %s"\n'
+                                'RESPOND MSG="[queue] %s ABORTED - see host log"\n'
                                 'M117 %s error\n_SOUND_LIB NAME=r2_error'
-                                % (name, e, name))
+                                % (name, name))
                         except Exception:                       # noqa: BLE001
                             pass
                     outs = []
@@ -30710,6 +30723,7 @@ def watch(directory, interval=5.0, once=False):
                     pass
                 with _JOB_STATE['lock']:
                     _JOB_STATE['keys'].discard(key)
+                    _JOB_STATE.get('job_ids', {}).pop(key, None)
 
     def _spawn_job(name, key, fn, outs=None, ram_min=60):
         # R223: ram_min - image jobs (string art, litho, color picture)
@@ -31211,6 +31225,8 @@ def watch(directory, interval=5.0, once=False):
                                     % _msg169.replace('"', ''))
                             except Exception:                   # noqa: BLE001
                                 pass
+                        except _JobCancelled:
+                            raise
                         except Exception as _e169:             # noqa: BLE001
                             print('[opt] copy FAILED: %r' % _e169, flush=True)
                             try:
@@ -31221,6 +31237,7 @@ def watch(directory, interval=5.0, once=False):
                                                  .replace(';', '')[:120])
                             except Exception:                   # noqa: BLE001
                                 pass
+                            raise
                     # R186 audit round: through _spawn_job like every
                     # generator - the bare thread bypassed the one-job-
                     # at-a-time queue and the duplicate-press guard.
@@ -31257,6 +31274,8 @@ def watch(directory, interval=5.0, once=False):
                                     % _msg286.replace('"', ''))
                             except Exception:                   # noqa: BLE001
                                 pass
+                        except _JobCancelled:
+                            raise
                         except Exception as _e286:             # noqa: BLE001
                             print('[obj] export FAILED: %r' % _e286, flush=True)
                             try:
@@ -31268,6 +31287,7 @@ def watch(directory, interval=5.0, once=False):
                                      .replace(';', '')[:120])
                             except Exception:                   # noqa: BLE001
                                 pass
+                            raise
                     _spawn_job('OBJ export', 'obj_export286', _job286)
             except Exception as _e286o:                          # noqa: BLE001
                 print('[obj] dispatch error: %r' % _e286o, flush=True)
@@ -32029,8 +32049,8 @@ def watch(directory, interval=5.0, once=False):
         # R238 (.136ai field wish): the queue KILL channel - Skip cancels
         # the RUNNING job (the next one starts), Stop cancels + clears the
         # waiting line. The kill flag is consumed by _job_tick inside the
-        # generator hot loops (cooperative - partial output is deleted by
-        # the worker), a job parked in the busy/RAM wait is dropped at its
+        # generator hot loops (cooperative; partial files may remain), a
+        # job parked in the busy/RAM wait is dropped at its
         # next dispatch attempt.
         try:
             _kn238 = rv.get('genq_kill_nonce', '')
@@ -32044,13 +32064,28 @@ def watch(directory, interval=5.0, once=False):
                 _run238 = (_JOB_STATE.get('busy')
                            or (_th238 is not None and _th238.is_alive()))
                 if not _run238:
-                    try:
-                        _moonraker_gcode(
-                            'RESPOND MSG="[queue] nothing is building - '
-                            'skip/stop needs a RUNNING job (Clear queue '
-                            'drops the waiting ones)"\nM117 Queue idle')
-                    except Exception:                       # noqa: BLE001
-                        pass
+                    if _km238 == 'STOP':
+                        # STOP still clears the waiting line when no build
+                        # thread is running. A dispatch already popped by the
+                        # worker is not covered by this list operation.
+                        with _JOB_STATE['lock']:
+                            _drop238 = _job_drop_pending_locked(_JOB_STATE)
+                        _genq_push()
+                        try:
+                            _moonraker_gcode(
+                                'RESPOND MSG="[queue] STOP removed %d waiting '
+                                'job(s) - check queue for an in-flight dispatch"\n'
+                                'M117 Queue stop' % _drop238)
+                        except Exception:                   # noqa: BLE001
+                            pass
+                    else:
+                        try:
+                            _moonraker_gcode(
+                                'RESPOND MSG="[queue] nothing is building - '
+                                'skip needs a RUNNING job (Clear queue '
+                                'drops the waiting ones)"\nM117 Queue idle')
+                        except Exception:                   # noqa: BLE001
+                            pass
                 else:
                     _JOB_STATE['kill'] = _km238
                     _drop238 = 0
@@ -32062,7 +32097,7 @@ def watch(directory, interval=5.0, once=False):
                         _moonraker_gcode(
                             'RESPOND MSG="[queue] cancelling the current '
                             'job (%s)%s - it stops at the next safe point, '
-                            'the partial output is deleted"\n'
+                            'check for partial output"\n'
                             'M117 Cancelling job'
                             % (_km238,
                                ' + %d queued dropped' % _drop238
@@ -32545,6 +32580,8 @@ def watch(directory, interval=5.0, once=False):
                             _outs89.append(os.path.join(
                                 directory, info_l['handle_file']))
                         return _outs89
+                    except _JobCancelled:
+                        raise
                     except Exception as e:                      # noqa: BLE001
                         print(f'[litho] error: {e!r}', flush=True)
                         try:
@@ -32553,6 +32590,7 @@ def watch(directory, interval=5.0, once=False):
                                 '_SOUND_LIB NAME=r2_error' % e)
                         except Exception:                       # noqa: BLE001
                             pass
+                        raise
 
                 import threading
                 _spawn_job('Litho',
@@ -32627,6 +32665,8 @@ def watch(directory, interval=5.0, once=False):
                             '_SOUND_LIB NAME=r2_done' % _msg267
                             + _sel_line(rv, _rel267))
                         return _files267
+                    except _JobCancelled:
+                        raise
                     except Exception as e:                      # noqa: BLE001
                         print(f'[stencil] error: {e!r}', flush=True)
                         try:
@@ -32636,6 +32676,7 @@ def watch(directory, interval=5.0, once=False):
                                 '_SOUND_LIB NAME=r2_error' % e)
                         except Exception:                       # noqa: BLE001
                             pass
+                        raise
 
                 import threading
                 _spawn_job('Stencil',
@@ -32813,6 +32854,9 @@ def watch(directory, interval=5.0, once=False):
                                     '_SOUND_LIB NAME=r2_error' % ve270)
                             except Exception:               # noqa: BLE001
                                 pass
+                            raise
+                        except _JobCancelled:
+                            raise
                         except Exception as e:              # noqa: BLE001
                             print(f'[mold] error: {e!r}', flush=True)
                             try:
@@ -32822,6 +32866,7 @@ def watch(directory, interval=5.0, once=False):
                                     '_SOUND_LIB NAME=r2_error' % e)
                             except Exception:               # noqa: BLE001
                                 pass
+                            raise
 
                     import threading
                     _spawn_job('Mold',
@@ -32975,6 +33020,9 @@ def watch(directory, interval=5.0, once=False):
                                 '_SOUND_LIB NAME=r2_error' % ve273)
                         except Exception:               # noqa: BLE001
                             pass
+                        raise
+                    except _JobCancelled:
+                        raise
                     except Exception as e:              # noqa: BLE001
                         print(f'[mold_blank] error: {e!r}', flush=True)
                         try:
@@ -32984,6 +33032,7 @@ def watch(directory, interval=5.0, once=False):
                                 '_SOUND_LIB NAME=r2_error' % e)
                         except Exception:               # noqa: BLE001
                             pass
+                        raise
 
                 import threading
                 _spawn_job('Blank mold',
@@ -33062,6 +33111,8 @@ def watch(directory, interval=5.0, once=False):
                             '_SOUND_LIB NAME=r2_done' % _cmsg120
                             + _sel_line(rv, _crel120))
                         return [os.path.join(directory, info_c['file'])]
+                    except _JobCancelled:
+                        raise
                     except Exception as e:                      # noqa: BLE001
                         print(f'[colorpic] error: {e!r}', flush=True)
                         try:
@@ -33071,6 +33122,7 @@ def watch(directory, interval=5.0, once=False):
                                 '_SOUND_LIB NAME=r2_error' % e)
                         except Exception:                       # noqa: BLE001
                             pass
+                        raise
 
                 import threading
                 _spawn_job('ColorPic',
@@ -33215,6 +33267,8 @@ def watch(directory, interval=5.0, once=False):
                                    for f in (info_b.get('plate_files')
                                              or [info_b['file']])]
                         return _ret133
+                    except _JobCancelled:
+                        raise
                     except Exception as e:                      # noqa: BLE001
                         print(f'[bricks] error: {e!r}', flush=True)
                         try:
@@ -33224,6 +33278,7 @@ def watch(directory, interval=5.0, once=False):
                                 '_SOUND_LIB NAME=r2_error' % e)
                         except Exception:                       # noqa: BLE001
                             pass
+                        raise
 
                 import threading
                 _spawn_job('Bricks', 'bricks:%r' % (sorted(_bparams121.items()),),
@@ -33349,6 +33404,8 @@ def watch(directory, interval=5.0, once=False):
                                   f'failed ({ne125!r}) - not an error, the '
                                   'kit exists', flush=True)
                         return [_ok125]
+                    except _JobCancelled:
+                        raise
                     except Exception as e:                      # noqa: BLE001
                         print(f'[brickkit] error: {e!r}', flush=True)
                         try:
@@ -33358,6 +33415,7 @@ def watch(directory, interval=5.0, once=False):
                                 '_SOUND_LIB NAME=r2_error' % e)
                         except Exception:                       # noqa: BLE001
                             pass
+                        raise
 
                 import threading
                 _spawn_job('Kit', 'kit:%s:%r' % (_kf125, sorted(_kp125.items())),
@@ -33447,6 +33505,8 @@ def watch(directory, interval=5.0, once=False):
                         return [os.path.join(directory, f)
                                 for f in (_if126.get('plate_files')
                                           or [_if126['file']])]
+                    except _JobCancelled:
+                        raise
                     except Exception as e:                      # noqa: BLE001
                         print(f'[figures] error: {e!r}', flush=True)
                         try:
@@ -33456,6 +33516,7 @@ def watch(directory, interval=5.0, once=False):
                                 '_SOUND_LIB NAME=r2_error' % e)
                         except Exception:                       # noqa: BLE001
                             pass
+                        raise
 
                 import threading
                 _spawn_job('Figures', 'figures:%r' % (sorted(_fparams126.items()),),
@@ -34968,6 +35029,8 @@ def watch(directory, interval=5.0, once=False):
                                 '_SOUND_LIB NAME=r2_done' % _msg
                                 + _sel_line(rv, os.path.relpath(out, directory)))
                             return [out]
+                        except _JobCancelled:
+                            raise
                         except Exception as e:                  # noqa: BLE001
                             print(f'[plot] error: {e!r}', flush=True)
                             try:
@@ -34977,6 +35040,7 @@ def watch(directory, interval=5.0, once=False):
                                     '_SOUND_LIB NAME=r2_error' % e)
                             except Exception:                   # noqa: BLE001
                                 pass
+                            raise
 
                     _spawn_job('Plot', 'plot:%s' % _src134, _plot_job134)
         except Exception as e:                                  # noqa: BLE001

@@ -6,6 +6,10 @@ nachfolgenden .107- und älteren Abschnitte sind Stichtage; sie werden nicht
 rückwirkend umgedeutet. Ein vorhandener Eintrag oder ein `[x]` allein ist kein
 Nachweis für den gesamten heutigen Funktionsumfang oder eine Feldfreigabe.
 
+## Job-Lifecycle: begrenzter Queue-Block (A38-06)
+
+- CLEAR und STOP markieren entfernte wartende Jobs auch im internen Register als abgebrochen; gleiche Schlüssel sind erneut verwendbar. STOP leert wartende Eintraege jetzt auch ohne laufenden Build. Elf Generator-/Export-Callbacks geben Fehler und kooperative Abbrueche an den Worker weiter. Nach Zombie-Ende wird dessen Abbruchsignal nicht an den naechsten Job vererbt. Der Worker loescht keine Outputpfade mehr allein aufgrund eines fremden Pfadnamens; Teildateien koennen bleiben und die Hinweise sagen das. Einzelheiten und Grenzen: [Queue-Lifecycle](QUEUE-LIFECYCLE-BLOCK.md). **Offen:** keine atomare Dispatch-/Cancel-Reservation, kein harter Thread-Abbruch, kein gesamthaft nachgewiesener Ausgabe-/Validierungs-/Registrierungs-/Zustellvertrag und keine Neustart-Recovery.
+
 ## Bildauswahl: begrenzter Schutzblock (A38-05)
 
 - Lithophane, ColorPic und Stencil binden eine Zwei-Tasten-Bestaetigung an den angezeigten Bildnamen statt nur an die Slotnummer. StringArt bindet Muster und Bildnamen; LCD/Web zeigen die Scharfschaltung nur fuer das passende Bild. Unsichere Namen und Symlinks werden im Root-Bildkatalog und an den betroffenen Host-Einstiegen abgelehnt; ColorPic/StringArt und Bildloeschen verweigern aktive Druck-/Pausenzustaende. Tests nutzen temporäre Dateien und den gepinnten Parser, keine Hardware. **Grenze:** Namensbindung ist kein Revisions-/Inode-/Inhaltsnachweis; dieselbe Datei kann zwischen Anzeige, Bestaetigung und Ausfuehrung ausgetauscht werden. Keine Reservation gegen fremde Writer, keine garantierte Zustellung der Fehlermeldung, kein Schutz fuer andere Datei-/Bildpfade; Pixelintegritaet und Ressourcenlimits bleiben offen. [Details](BILDAUSWAHL-SLOT-SCHUTZ.md).

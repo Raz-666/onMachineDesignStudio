@@ -54,6 +54,7 @@ jobs:
           python3 tools/test_live_accel_atomic.py
           python3 tools/test_accel_priority.py
           python3 tools/test_image_selection_block.py
+          python3 tools/test_queue_lifecycle_block.py
           python3 tools/test_update_transaction.py
           python3 tools/test_file_fix_paths.py
           python3 tools/test_release31_regressions.py

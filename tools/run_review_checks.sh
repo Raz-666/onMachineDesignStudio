@@ -38,6 +38,7 @@ echo '==== generated-file selection safety (requires shapely)'
 "$PYTHON" tools/test_live_accel_atomic.py
 "$PYTHON" tools/test_accel_priority.py
 "$PYTHON" tools/test_image_selection_block.py
+"$PYTHON" tools/test_queue_lifecycle_block.py
 "$PYTHON" tools/test_update_transaction.py
 "$PYTHON" tools/test_file_fix_paths.py
 "$PYTHON" tools/test_release_preflight.py
