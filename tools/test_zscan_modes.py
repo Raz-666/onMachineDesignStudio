@@ -70,6 +70,20 @@ class ZScanTests(unittest.TestCase):
                 self.assertEqual('LAYER_MARK',output[output.index(move)-1])
             self.assertNotEqual('LAYER_MARK',output[output.index('G1 X2 E1')-1])
 
+    def test_relative_xyz_g92_and_zhop_use_actual_z(self):
+        lines=['G90','M83','G1 X0 Z0.2 E1','G91',
+               'G0 Z0.2','G1 X1 E1','G0 Z0.5','G0 Z-0.5',
+               'G1 X2 E1','G92 Z0','G0 Z0.2','G1 X3 E1',
+               'G90','G0 Z0.4','G1 X4 E1']
+        marks,changes=scan(pp,lines)
+        self.assertEqual(['G1 X1 E1','G1 X3 E1','G1 X4 E1'],marks)
+        self.assertEqual(0,changes)
+
+    def test_arc_extrusion_marks_real_layer_not_hop(self):
+        lines=['G90','M83','G1 X0 Z0.2 E1','G0 Z0.4','G2 X10 Y0 I5 J0 E1',
+               'G0 Z0.8','G0 Z0.4','G3 X0 Y0 I-5 J0 E1']
+        self.assertEqual([lines[4]],scan(pp,lines)[0])
+
     def test_old_backup_proves_false_e_zero_marker(self):
         spec = importlib.util.spec_from_file_location('old_engine_z', ROOT/'backups/r2_postproc_R2-2026-11-13.1_V1.py')
         old = importlib.util.module_from_spec(spec); spec.loader.exec_module(old)

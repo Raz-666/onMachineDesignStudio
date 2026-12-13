@@ -49,8 +49,24 @@ class FeatureLive(unittest.TestCase):
         self.assertEqual(0,self.r.p['extruder']['pressure_advance'])
         self.cmd('APPLY_TYPE TYPE=WALL-OUTER')
         self.cmd('SET_PRESSURE_ADVANCE ADVANCE=0.04')
+        self.assertEqual(.12,self.r.p['extruder']['pressure_advance'])
         self.cmd('APPLY_TYPE TYPE=WALL-INNER')
         self.assertEqual(.04,self.r.p['extruder']['pressure_advance'])
+
+    def test_feature_pa_file_updates_in_legacy_and_global_live_pin(self):
+        self.s['ignore_overrides']=False
+        self.r.p['extruder']['pressure_advance']=.03
+        self.cmd('APPLY_TYPE TYPE=WALL-OUTER')
+        self.assertEqual(.12,self.r.p['extruder']['pressure_advance'])
+        self.cmd('SET_PRESSURE_ADVANCE ADVANCE=0.08')
+        self.assertEqual(.12,self.r.p['extruder']['pressure_advance'])
+        self.cmd('APPLY_TYPE TYPE=WALL-INNER')
+        self.assertEqual(.2,self.r.p['extruder']['pressure_advance'])
+        self.cmd('SET_LIVE_PRESSURE_ADVANCE VALUE=0.17')
+        self.cmd('APPLY_TYPE TYPE=WALL-OUTER')
+        self.cmd('SET_PRESSURE_ADVANCE ADVANCE=0.06 SMOOTH_TIME=0.06')
+        self.assertEqual(.17,self.r.p['extruder']['pressure_advance'])
+        self.assertEqual(.06,self.r.p['extruder']['smooth_time'])
 
     def test_travel_and_unknown_restore_and_preserve_caps(self):
         self.cmd('APPLY_TYPE TYPE=TRAVEL')
@@ -69,6 +85,24 @@ class FeatureLive(unittest.TestCase):
         self.s['absent_features']=[]
         self.cmd('APPLY_TYPE TYPE=WALL-OUTER');self.assertEqual(1.25,self.speed())
         self.cmd('SET_OVERRIDE_VALUE NAME=feat_on_wallouter VALUE=0');self.assertEqual(1,self.speed())
+
+    def test_feature_updates_skip_redundant_persistent_enable_writes(self):
+        self.cmd('APPLY_TYPE TYPE=WALL-OUTER')
+        self.r.events.clear()
+        self.cmd('SET_OVERRIDE_VALUE NAME=feat_spd_wallouter VALUE=120')
+        saves=[d['VARIABLE'] for name,d in self.r.events if name=='SAVE_VARIABLE']
+        self.assertEqual(['ovf_wallouter_spd'],saves)
+        self.assertEqual(1.2,self.speed())
+        self.r.events.clear()
+        self.cmd('SET_OVERRIDE_VALUE NAME=feat_on_wallouter VALUE=1')
+        self.assertFalse([d for name,d in self.r.events if name=='SAVE_VARIABLE'])
+        self.assertEqual(1.2,self.speed())
+        self.sv['ovf_wallinner_on']=False
+        self.r.events.clear()
+        self.cmd('SET_OVERRIDE_VALUE NAME=feat_spd_wallinner VALUE=110')
+        saves=[d['VARIABLE'] for name,d in self.r.events if name=='SAVE_VARIABLE']
+        self.assertEqual(['ovf_wallinner_spd','ovf_wallinner_on'],saves)
+        self.assertTrue(self.sv['ovf_wallinner_on'])
 
     def test_legacy_edits_apply_immediately(self):
         self.s['ignore_overrides']=False

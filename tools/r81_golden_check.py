@@ -10,6 +10,10 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-30.107o): version stamp and an intentional
+mr10 change: nonzero G92 E resets in M82 range output are rebased to E0,
+matching the following E values. Other .107n outputs matched before bump.
+
 RE-FREEZE HISTORY (R2-2026-11-30.107n): recovered spiral-range marks.
 With the .107l stamp restored in memory all 23 fixtures matched the old
 references; these cases do not exercise the new sparse-marker reconstruction.
@@ -794,19 +798,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': '2cd68324f17874eb09a85cc1f3f06be3',
- 'mr02': 'c56461493ab1bbec1b45e5bf2b4489e8',
- 'mr03': '97803eec78b647d3608a4534418abbcf',
- 'mr04': '02f78132b92e3781e257e8f81cd937cd',
- 'mr05': '3577111c6ff91fec733ec6105b97339b',
- 'mr06': '810ec511ab29ff5cd742e8c58a6b140f',
- 'mr07': 'a884d54b839d33637270cdd2ba248464',
- 'mr08': '49f9cd1789555a8c48001dca316b9d0b',
- 'mr09': 'c9cdd4353cc89f0430c6925215f1c688',
- 'mr10': '848f252cb6ed438f97d30f4ecf9c519b',
- 'mr11': '6676c9bbce7a46c2179b3a1c3d268dbe',
- 'mr12': '44cca87efce35aff3080d8b5336ae769',
- 'mr13': '4aaafa72c9866fea8d43cdebe623947e',
+REF_MD5 = {'mr01': '76fb4ce3157f41dfe7d55d5048e86fa4',
+ 'mr02': 'c0d4094b622735b45de439d3eb81e48a',
+ 'mr03': 'c567370bef0882c80fd2eb5309ab9325',
+ 'mr04': '646e05386f0dad452a380d99fa3d5899',
+ 'mr05': '42509570cd5ae02003ca080661d28d31',
+ 'mr06': 'ac8e36592fa113231df62b542b6e22f2',
+ 'mr07': '35de55bca80d8edf6dda55d163df8877',
+ 'mr08': 'e4cba567bf5d011df05e1e9a5d9a2e13',
+ 'mr09': 'e5375d3941c46046e8f7d44f11d311b3',
+ 'mr10': '239ac47ab91327fdcfc8e5ade53fca66',
+ 'mr11': '4e5b6c712e37a1e500a4bdab703304be',
+ 'mr12': '227d4118c6bcfb903808faf0b7e5e7e3',
+ 'mr13': '8ab1f7c6b71083b04da2b0a1621cea17',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',
@@ -826,7 +830,7 @@ REF_SUMMARY = {'mr01': {'nl': 8, 'size': 5275},
  'mr07': {'nl': 8, 'size': 5077},
  'mr08': {'nl': 6, 'size': 4552},
  'mr09': {'nl': 7, 'size': 9648},
- 'mr10': {'nl': 7, 'size': 13230},
+ 'mr10': {'nl': 7, 'size': 13200},
  'mr11': {'nl': 7, 'size': 9025},
  'mr12': {'nl': 2, 'size': 3079},
  'mr13': {'nl': 29, 'size': 20725},

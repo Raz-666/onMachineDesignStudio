@@ -410,6 +410,14 @@ def build_pdf(out_pdf):
             'absenkt und nach Schicht <b>To</b> sauber mit <b>PRINT_END</b> abschließt.',
         )
 
+        st += P(
+            '<b>Koordinatensicherheit:</b> Relative XYZ-Bewegungen oder XYZ-G92-Resets '
+            'vor bzw. im Fenster sowie ein Wechsel des Extrusionsmodus im Fenster '
+            'werden abgewiesen. M83 (relative Extrusion) ist weiterhin erlaubt. '
+            'Eine kompatible Datei mit absolutem XYZ verwenden und die erzeugten '
+            'Bahnen vor dem Druck prüfen.'
+        )
+
         # ---- Kapitel 2 ------------------------------------------------------
         st += H1('Z-Ankerung & die In-Window-Stapelmathematik (R187 / R224)', '2')
         st += P(

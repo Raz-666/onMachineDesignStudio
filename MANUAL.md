@@ -266,7 +266,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-11-30.107n`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107o`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -1346,6 +1346,13 @@ Perfect for re-printing a broken section, testing the critical middle of a
 long print, or making a part from just a few layers. Find it in
 **Pre-Print > Range/Stop** (the planned stop-at-layer lives in the same menu;
 Live Tuning > Pause & Control has the Stop@ shortcut).
+
+**Coordinate safety:** Range rejects files with relative XYZ movement or
+XYZ `G92` resets before or within the selected window, relative movement in
+the window, and extrusion-mode changes inside it. Use an absolute-XYZ source
+without these commands; the generator reports the reason instead of creating an
+unreliable excerpt. Relative extrusion (`M83`) itself remains supported.
+Always preview generated paths before printing.
 
 **Operation**
 

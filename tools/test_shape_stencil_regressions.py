@@ -111,6 +111,82 @@ class GeneratedRegression(unittest.TestCase):
             for key in ('FS_WALL_OUTER','FA_WALL_OUTER','FS_C1','FA_C1','FS_C2','FA_C2','FS_C9','FA_C9','FS_INFILL_SOLID','FA_INFILL_SOLID'):
                 self.assertIn(key,info)
 
+    def test_rerange_counts_commented_generated_floor_and_cap_markers(self):
+        with tempfile.TemporaryDirectory() as d:
+            path,_=pp.make_shape(walls=1,base=3,height=8,out_dir=d)
+            first,_=pp.make_range(path,5,12,floor=1,top=1,out_dir=d)
+            second,n=pp.make_range(first,1,8,out_dir=d)
+            self.assertEqual(8,n)
+            marks=[line for line in Path(second).read_text().splitlines()
+                   if line.split(';',1)[0].strip() == 'LAYER_MARK']
+            self.assertEqual(8,len(marks))
+
+    def test_range_refuses_relative_moves_or_z_coordinate_reset_in_window(self):
+        for change in ('G91\nG1 Z0.3\nG90', 'G92 Z0'):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as d:
+                path,_=pp.make_shape(walls=1,base=3,height=8,out_dir=d)
+                text=Path(path).read_text();lines=text.splitlines();seen=0
+                for i,line in enumerate(lines):
+                    if line.split(';',1)[0].strip()=='LAYER_MARK':
+                        seen+=1
+                        if seen==7:
+                            lines.insert(i+1,change);break
+                Path(path).write_text('\n'.join(lines)+'\n')
+                before=set(Path(d).iterdir())
+                with self.assertRaisesRegex(ValueError,'relative|G92 XYZ'):
+                    pp.make_range(path,5,12,out_dir=d)
+                self.assertEqual(before,set(Path(d).iterdir()))
+
+    def test_range_rejects_unsafe_head_and_cut_coordinate_states(self):
+        for change,marker in [('G92 Z0',2),('G92 X0',7),
+                              ('G91\nG1 X1\nG90',2),
+                              ('G91',4)]:
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as d:
+                path,_=pp.make_shape(walls=1,base=3,height=8,out_dir=d)
+                lines=Path(path).read_text().splitlines();seen=0
+                for i,line in enumerate(lines):
+                    if line.split(';',1)[0].strip()=='LAYER_MARK':
+                        seen+=1
+                        if seen==marker:
+                            lines.insert(i+1,change);break
+                Path(path).write_text('\n'.join(lines)+'\n')
+                before=set(Path(d).iterdir())
+                with self.assertRaisesRegex(ValueError,'relative|G92 XYZ'):
+                    pp.make_range(path,5,12,out_dir=d)
+                self.assertEqual(before,set(Path(d).iterdir()))
+
+    def test_range_m82_nonzero_g92_extrusion_rebases_consistently(self):
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'absolute.gcode'
+            path.write_text('_FILE_INFO LAYER_HEIGHT=0.2 TOTAL_LAYERS=4 TYPES=WALL-OUTER\n'
+                'M82\nG90\nG92 E0\n'
+                'LAYER_MARK\nG1 X1 Y1 Z0.2 E1\n'
+                'LAYER_MARK\nG1 X2 Y2 Z0.4 E2\n'
+                'LAYER_MARK\nG92 E10\nG1 X3 Y3 Z0.6 E11\n'
+                'LAYER_MARK\nG1 X4 Y4 Z0.8 E12\n')
+            out,n=pp.make_range(str(path),2,4,out_dir=d)
+            self.assertEqual(3,n)
+            lines=Path(out).read_text().splitlines()
+            target=next(i for i,x in enumerate(lines) if x.startswith('G1 X3 Y3'))
+            previous=next(x for x in reversed(lines[:target]) if x.startswith('G92 E'))
+            self.assertEqual('G92 E0',previous)
+            self.assertRegex(lines[target],r'\bE1(?:\s|$)')
+
+    def test_range_rejects_extrusion_mode_changes_without_writing_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            path,_=pp.make_shape(walls=1,base=3,height=8,out_dir=d)
+            lines=Path(path).read_text().splitlines();seen=0
+            for i,line in enumerate(lines):
+                if line.split(';',1)[0].strip()=='LAYER_MARK':
+                    seen+=1
+                    if seen==7:
+                        lines.insert(i+1,'M82');break
+            Path(path).write_text('\n'.join(lines)+'\n')
+            before=set(Path(d).iterdir())
+            with self.assertRaisesRegex(ValueError,'extrusion mode'):
+                pp.make_range(path,5,12,out_dir=d)
+            self.assertEqual(before,set(Path(d).iterdir()))
+
     def test_single_stencil_polarity_keeps_one_file(self):
         with tempfile.TemporaryDirectory() as d:
             src = Path(d) / 'motif.png'

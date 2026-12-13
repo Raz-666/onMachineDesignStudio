@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107n'
+POSTPROC_RELEASE = 'R2-2026-11-30.107o'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -2073,7 +2073,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                 _mlh287 = re.search(r'LAYER_HEIGHT=([\d.]+)', _ls287)
                 if _mlh287:
                     _lh287 = float(_mlh287.group(1))
-            if _ls287 == 'LAYER_MARK':
+            if _stripped(_ls287) == 'LAYER_MARK':
                 _realmarks287 += 1
             _mz287 = re.search(r'^;Z:([\d.]+)', _ls287)
             if _mz287:
@@ -2101,7 +2101,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         with open(src, 'r', errors='replace') as _pf2:
             for _li287, _raw287 in enumerate(_pf2):
                 _ls287 = _raw287.strip()
-                if _ls287 == 'LAYER_MARK':
+                if _stripped(_ls287) == 'LAYER_MARK':
                     _last287 = _li287
                     _steps_at_last287 = _scan287.small_rises
                 _scan287.step(_li287, _li287, _ls287)
@@ -2150,6 +2150,10 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                          # had NO type in its body and printed as the raft's
                          # INFILL-SOLID all the way (field log .73)
     _pre_z187 = [None, None]   # R187: [last Z-move idx before the start mark, its height]
+    _pre_z_relative = False
+    _range_absolute = True
+    _range_unsupported = None
+    _range_unsupported_head = None
     _z_eff187 = None            # R187: Z currently in effect (body trackers)
     _z_first_ext187 = None     # R187: Z at the body's first extruding move
     _z_last_ext187 = None      # R187: Z at the body's last extruding move
@@ -2161,15 +2165,28 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
             i = n_stream
             n_stream += 1
             ls = line.strip()
-            is_mark = (ls == 'LAYER_MARK') or (i in _markset287)
+            _code_range = _stripped(line)
+            if _code_range == 'G90':
+                _range_absolute = True
+            elif _code_range == 'G91':
+                _range_absolute = False
+            is_mark = (_code_range == 'LAYER_MARK') or (i in _markset287)
             # R187: running 'last Z move + height before the start mark'
             if a_idx is None and not is_mark:
                 _c187 = _stripped(line)
+                if _c187.startswith('G92'):
+                    _head_reset = parse_params(_c187[3:])
+                    if not _head_reset or any(k in _head_reset for k in ('X', 'Y', 'Z')):
+                        _range_unsupported_head = 'G92 XYZ coordinate reset before the selected range'
+                if RMOVE_RE.match(_c187) and not _range_absolute and any(
+                        k in parse_params(_c187[2:]) for k in ('X', 'Y', 'Z')):
+                    _range_unsupported_head = 'relative XYZ movement before the selected range'
                 if RMOVE_RE.match(_c187):
                     _mz187 = ZWORD_RE.search(_c187)
                     if _mz187:
                         _pre_z187[0] = i
                         _pre_z187[1] = float(_mz187.group(1))
+                        _pre_z_relative = not _range_absolute
             mc = 0
             if is_mark:
                 marks.append(i)
@@ -2221,6 +2238,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                         m = EWORD_RE.search(c)
                         if m:
                             e_abs = float(m.group(1))
+                        elif c == 'G92':
+                            e_abs = 0.0
                     elif c.startswith('M106'):
                         m = re.search(r'S(\d+)', c)
                         fan = int(m.group(1)) if m else 255
@@ -2260,8 +2279,9 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                         if m:
                             z_mod = float(m.group(1))
                         m = EWORD_RE.search(c)
-                        if m and not e_rel:
-                            e_abs = float(m.group(1))
+                        if m:
+                            ev = float(m.group(1))
+                            e_abs = e_abs + ev if (e_rel or not _range_absolute) else ev
                 if ls.startswith('EXCLUDE_OBJECT_DEFINE'):
                     excludes.append(_eod_compact(ls))
             # first _FILE_INFO line anywhere (goes to the top of the excerpt)
@@ -2270,7 +2290,15 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
             # body trackers: first Z (z0), last Z (z_end), first print position
             if a_idx is not None and i >= a_idx and not body_done:
                 c = _stripped(line)
+                if (c == 'M82' and e_rel) or (c == 'M83' and not e_rel):
+                    _range_unsupported = 'extrusion mode change (M82/M83)'
+                if c.startswith('G92'):
+                    _reset_range = parse_params(c[3:])
+                    if not _reset_range or any(k in _reset_range for k in ('X', 'Y', 'Z')):
+                        _range_unsupported = 'G92 XYZ coordinate reset'
                 if RMOVE_RE.match(c):
+                    if not _range_absolute and any(k in parse_params(c[2:]) for k in ('X','Y','Z','E')):
+                        _range_unsupported = 'relative XYZ/E movement (G91)'
                     _mz187 = ZWORD_RE.search(c)
                     if _mz187:
                         if _z_first_ext187 is None:
@@ -2346,7 +2374,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
             for raw in f:
                 _ls = raw.strip()
                 if _i >= a_idx and _i < _b:
-                    if _ls == 'LAYER_MARK':
+                    if _stripped(_ls) == 'LAYER_MARK' or _i in _markset287:
                         _mk231 += 1
                     # R231: replaced in-window layers never print - their
                     # ink must not enter bstats (a SURFACE-TOP that only
@@ -2467,6 +2495,11 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     if _pre_z187[0] is not None and _z_first_ext187 is not None \
             and not _z_in_body_z187:
         pre_a = _pre_z187[0]
+        if _pre_z_relative:
+            _range_unsupported = 'relative Z move before the selected range'
+    _range_unsupported = _range_unsupported or _range_unsupported_head
+    if _range_unsupported:
+        raise ValueError('Range cannot safely transform %s; select a compatible absolute-coordinate file' % _range_unsupported)
     if z0 is None:
         z0 = z_mod
     if z0 is None:
@@ -2860,6 +2893,11 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
             m = EWORD_RE.search(c)
             if m and not e_rel:
                 e_base[0] = float(m.group(1))
+                # The rebased output's new origin is E0, not the source's
+                # possibly nonzero reset. Preserve all other G92 words.
+                if e_base[0] != 0:
+                    original = EWORD_RE.search(l)
+                    l = l[:original.start(1)] + '0' + l[original.end(1):]
             return l
         if not RMOVE_RE.match(c):
             return l
@@ -25651,7 +25689,8 @@ class _ZScan:
         # The file scanner starts from E0 as a compatibility assumption, not
         # a measured firmware position; G92 and every E move update it.
         self.e_position = 0.0
-        self.modal_z = None     # R111: last Z seen on ANY move (travel too)
+        self.modal_z = None     # physical Z relative to an arbitrary stable origin
+        self.z_origin = 0.0      # G92 offset; coordinate resets are not physical moves
 
     def step(self, i, j, ls):
         command = ls.split(';', 1)[0].strip().split(None, 1)
@@ -25666,9 +25705,20 @@ class _ZScan:
             self.e_relative = True
         elif command == 'G92':
             reset = parse_params(ls[len(command):])
+            if not reset:
+                reset = {'Z': 0.0, 'E': 0.0}
             if 'E' in reset:
                 self.e_position = reset['E']
-        m = MOVE_RE.match(ls)
+            if 'Z' in reset:
+                if self.modal_z is None:
+                    # No earlier absolute Z: this is only an arbitrary origin.
+                    self.modal_z = reset['Z']
+                    self.z_origin = 0.0
+                else:
+                    self.z_origin = self.modal_z - reset['Z']
+        # Linear and arc commands may both carry Z and positive extrusion.
+        # G2/G3 are parsed here without changing how geometry is classified.
+        m = re.match(r'^(G0|G1|G2|G3)\b\s*(.*)$', ls, re.IGNORECASE)
         if not m:
             return
         p = parse_params(m.group(2))
@@ -25684,18 +25734,20 @@ class _ZScan:
         # modal semantics: a hop is 'up, travel, DOWN, extrude' - the last Z
         # before the extrusion is the LOWER one again, so a hop never looks
         # like a raise. Only a Z that STAYS up while extruding counts.
-        if 'Z' in p and self.absolute:
-            self.modal_z = p['Z']
         if 'Z' in p:
-            z_eff = p['Z']
-        elif self.modal_z is not None:
-            z_eff = self.modal_z
-        else:
+            if self.absolute:
+                self.modal_z = p['Z'] + self.z_origin
+            elif self.modal_z is not None:
+                self.modal_z += p['Z']
+            # A relative Z with no known origin stays unknown until G90/G92.
+        if self.modal_z is None:
             return
-        extruding = e_delta is not None and e_delta > 0 and ('X' in p or 'Y' in p)
-        if not extruding or not self.absolute:
+        is_arc = command in ('G2', 'G3')
+        extruding = (e_delta is not None and e_delta > 0 and
+                     ('X' in p or 'Y' in p or (is_arc and ('I' in p or 'J' in p))))
+        if not extruding:
             return
-        z = z_eff
+        z = self.modal_z
         if self.z_first_ext is None:
             self.z_first_ext = z
         if self.prev_z is None:
@@ -27146,7 +27198,7 @@ def _peek_file_info(path):
     first_layer = True
     for l in head.split('\n'):
         ls = l.strip()
-        if ls.startswith(';LAYER_CHANGE') or ls == 'LAYER_MARK':
+        if ls.startswith(';LAYER_CHANGE') or _stripped(ls) == 'LAYER_MARK':
             first_layer = False
         m = re.match(r'M(104|109|140|190)\s+S(\d+(?:\.\d+)?)', ls)
         if m:
