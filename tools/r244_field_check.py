@@ -267,7 +267,7 @@ check('C4: web page embed matches the export (sha + sections)',
 print('--- D) version consistency (dynamic since V1: R2-YYYY-MM-DD.n) ------')
 
 st = rd('macros', '01_state.cfg')
-_m = re.search(r"variable_version:\s*'(R2-\d{4}-\d{2}-\d{2}\.\d+)'", st)
+_m = re.search(r"variable_version:\s*'(R2-\d{4}-\d{2}-\d{2}\.\d+[a-z]*)'", st)
 _ver = _m.group(1) if _m else None
 check('D1: the CURRENT version is consistent everywhere (01_state == engine '
       '== MANUAL), no dead .13x/.14x scheme in live cfg lines',
