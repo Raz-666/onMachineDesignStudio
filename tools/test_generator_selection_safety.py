@@ -60,6 +60,61 @@ class GeneratedSelection(unittest.TestCase):
                 self.assertEqual(mode == 'waiting', 'CANCEL_PRINT_BASE' in names)
                 self.assertEqual('waiting', r.p['gcode_macro _STATE']['mode'])
 
+    def test_generated_reselection_keeps_guard_when_old_reader_is_still_held(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = Rig(d)
+            r.p['gcode_macro _STATE']['mode'] = 'waiting'
+            r.p['save_variables']['variables']['start_confirm'] = True
+            r.p['extruder']['target'], r.p['heater_bed']['target'] = 180, 60
+            path = Path(d, 'old.gcode'); path.write_text('G1 X1\n')
+            r.sd.current_file = path.open('r')
+            r.stats.state = 'paused'
+            try:
+                r.cmd('_SELECT_FILE FILE="new.gcode"')
+                self.assertEqual('recovery', r.p['gcode_macro _STATE']['mode'])
+                self.assertTrue(r.p['gcode_macro _STATE']['dialog_guard'])
+                self.assertIsNotNone(r.sd.current_file)
+                self.assertEqual((180, 60), (r.p['extruder']['target'], r.p['heater_bed']['target']))
+                self.assertEqual([], r.moves)
+            finally:
+                r.sd.current_file.close(); r.sd.current_file = None
+
+    def test_generated_reselection_base_failure_never_releases_guard(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = self.rig(d, 'waiting', True)
+            def fail(_):
+                raise r.g.error('native cancel failed')
+            r.register('CANCEL_PRINT_BASE', fail, extended=True)
+            with self.assertRaises(r.g.error):
+                r.cmd('_SELECT_FILE FILE="new.gcode"')
+            self.assertEqual('recovery', r.p['gcode_macro _STATE']['mode'])
+            self.assertTrue(r.p['gcode_macro _STATE']['dialog_guard'])
+            self.assertFalse(any(n == 'BASE_SDCARD_PRINT_FILE' for n, _ in r.calls))
+
+    def test_internal_finishers_cannot_release_unrelated_recovery(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = self.rig(d, 'recovery', True)
+            state = r.p['gcode_macro _STATE']
+            state['dialog_guard'] = True
+            r.cmd('_DIALOG_FINISH_CANCEL')
+            r.cmd('_SELECT_FILE_AFTER_CANCEL FILE="new.gcode"')
+            self.assertTrue(state['dialog_guard'])
+            self.assertEqual('recovery', state['mode'])
+            self.assertEqual([], r.calls)
+
+    def test_file_fix_does_not_cancel_dialog_or_queue_during_recovery(self):
+        for mode, guard in (('waiting', False), ('homing', True), ('recovery', True), ('idle', True)):
+            with self.subTest(mode=mode, guard=guard), tempfile.TemporaryDirectory() as d:
+                r = Rig(d)
+                r.p['gcode_macro _STATE']['mode'] = mode
+                r.p['gcode_macro _STATE']['dialog_guard'] = guard
+                before = deepcopy(r.p['save_variables']['variables'])
+                r.cmd('FIX_FILE WHAT=RETRACT FILE="old.gcode"')
+                self.assertEqual(before, r.p['save_variables']['variables'])
+                self.assertFalse(any(n == 'CANCEL_PRINT_BASE' for n, _ in r.events))
+                self.assertEqual(mode, r.p['gcode_macro _STATE']['mode'])
+                self.assertEqual(guard, r.p['gcode_macro _STATE']['dialog_guard'])
+
     def test_user_explicit_start_with_confirmation_off_is_unchanged(self):
         with tempfile.TemporaryDirectory() as d:
             r = self.rig(d, 'idle', False)
@@ -302,6 +357,61 @@ class GeneratedSelection(unittest.TestCase):
                 if r.sd.current_file:
                     r.sd.current_file.close()
 
+    def test_waiting_cancel_cannot_claim_idle_with_held_reader(self):
+        # Run both direct cancel and the real delayed waiter, using native
+        # reference SD/pause code with a manually driven reactor yield.
+        for waiter in (False, True):
+            with self.subTest(waiter=waiter), tempfile.TemporaryDirectory() as d:
+                Path(d, 'chosen.gcode').write_text('G1 X123\n')
+                r = Rig(d)
+                r.p['gcode_macro _STATE']['mode'] = 'idle'
+                r.p['toolhead']['homed_axes'] = 'xyz'
+                r.p['save_variables']['variables'].update(start_confirm=True, preheat_on=True)
+                for name in ('_DIALOG_PEEK', '_OPT_PROMPT_RESOLVE', 'NOTIFY',
+                             '_RESTORE_IDLE_TIMEOUT', '_PRINT_CLEANUP'):
+                    r.register(name, lambda c: None, extended=True)
+                r.reactor.pause = lambda _: r.sd.work_handler(0)
+                try:
+                    r.cmd('SDCARD_PRINT_FILE FILENAME="chosen.gcode"')
+                    self.assertEqual('waiting', r.p['gcode_macro _STATE']['mode'])
+                    self.assertFalse(r.p['gcode_macro _STATE']['dialog_guard'])
+                    if waiter:
+                        r.cmd('CANCEL_PENDING_PRINT')
+                        r.render('_START_CONFIRM_WAITER', kind='delayed_gcode')
+                    else:
+                        r.cmd('CANCEL_PRINT')
+                    self.assertEqual('recovery', r.p['gcode_macro _STATE']['mode'])
+                    self.assertTrue(r.p['gcode_macro _STATE']['dialog_guard'])
+                    self.assertIsNotNone(r.sd.current_file)
+                    self.assertEqual((0, 0), (r.p['extruder']['target'], r.p['heater_bed']['target']))
+                finally:
+                    if r.sd.current_file:
+                        r.sd.current_file.close()
+
+    def test_waiting_cancel_clears_guard_only_after_fresh_empty_reader_check(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = Rig(d)
+            r.p['gcode_macro _STATE']['mode'] = 'waiting'
+            for name in ('_RESTORE_IDLE_TIMEOUT', '_PRINT_CLEANUP'):
+                r.register(name, lambda c: None, extended=True)
+            r.cmd('CANCEL_PRINT')
+            self.assertEqual('idle', r.p['gcode_macro _STATE']['mode'])
+            self.assertFalse(r.p['gcode_macro _STATE']['dialog_guard'])
+
+    def test_waiting_cancel_base_failure_keeps_lock_and_turns_off_heaters(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = Rig(d)
+            r.p['gcode_macro _STATE']['mode'] = 'waiting'
+            r.p['extruder']['target'], r.p['heater_bed']['target'] = 205, 55
+            def fail(_):
+                raise r.g.error('native cancel failed')
+            r.register('CANCEL_PRINT_BASE', fail, extended=True)
+            with self.assertRaises(r.g.error):
+                r.cmd('CANCEL_PRINT')
+            self.assertEqual('recovery', r.p['gcode_macro _STATE']['mode'])
+            self.assertTrue(r.p['gcode_macro _STATE']['dialog_guard'])
+            self.assertEqual((0, 0), (r.p['extruder']['target'], r.p['heater_bed']['target']))
+
     def test_m24_homing_failure_also_preserves_existing_targets(self):
         for targets in ((0, 0), (205, 55)):
             with self.subTest(targets=targets), tempfile.TemporaryDirectory() as d:
@@ -388,7 +498,7 @@ class GeneratedSelection(unittest.TestCase):
                         r.cmd('CANCEL_PRINT')
                     self.assertEqual('recovery', r.p['gcode_macro _STATE']['mode'])
                     self.assertTrue(r.p['gcode_macro _STATE']['dialog_guard'])
-                    self.assertEqual((205, 55), (r.p['extruder']['target'], r.p['heater_bed']['target']))
+                    self.assertEqual((0, 0), (r.p['extruder']['target'], r.p['heater_bed']['target']))
                 else:
                     r.cmd('CANCEL_PRINT')
                     self.assertEqual('recovery', r.p['gcode_macro _STATE']['mode'])

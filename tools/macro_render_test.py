@@ -5955,10 +5955,11 @@ import importlib.util as _ilu79
 _sf79 = get_body('macros/08_print_start_stop.cfg', '_SELECT_FILE')
 state_vars['mode'] = 'waiting'
 out = render(_sf79, {'FILE': 'part_L3-5.gcode'})
-tests.append(('R79 _SELECT_FILE: waiting -> releases old selection + selects new (R115: preheat stays!)',
+tests.append(('R79 _SELECT_FILE: waiting -> latch and verify old reader before selecting (preheat stays)',
     'CANCEL_PRINT_BASE' in out and 'TURN_OFF_HEATERS' not in out
-    and 'SDCARD_PRINT_FILE FILENAME="part_L3-5.gcode"' in out
-    and 'takes over' in out, out[:150]))
+    and 'VARIABLE=dialog_guard VALUE=True' in out
+    and '_SELECT_FILE_AFTER_CANCEL FILE="part_L3-5.gcode"' in out
+    and 'SDCARD_PRINT_FILE FILENAME=' not in out, out[:150]))
 state_vars['mode'] = 'idle'
 out = render(_sf79, {'FILE': 'Label_X_70x25.gcode'})
 tests.append(('R79 _SELECT_FILE: idle -> selects the generated file (dialog asks anew)',
@@ -6628,12 +6629,10 @@ tests.append(('R216 FIX_FILE: an unknown WHAT refuses with the full help',
     and 'VARIABLE=quality_fix_nonce' not in out, out[:120]))
 state_vars['mode'] = 'waiting'
 out = render(_ff85, {'WHAT': 'RETRACT'})
-tests.append(('R85 FIX_FILE: held start dialog is RELEASED first (file changes on disk)',
-    'VARIABLE=start_decision VALUE=\'""\'' in out
-    and 'VARIABLE=mode VALUE=\'"idle"\'' in out
-    and 'CANCEL_PRINT_BASE' in out and '_WAIT_IDLE_RESTORE' in out
-    and 'VARIABLE=retract_fix_file' in out
-    and 'VARIABLE=fix_reselect' in out, out[:150]))
+tests.append(('R85 FIX_FILE: held dialog must be resolved before a fix is queued',
+    'File fix not started' in out and 'CANCEL_PRINT_BASE' not in out
+    and 'VARIABLE=retract_fix_file' not in out
+    and 'VARIABLE=fix_reselect' not in out, out[:150]))
 state_vars['mode'] = 'printing'
 out = render(_ff85, {'WHAT': 'RETRACT'})
 tests.append(('R85 FIX_FILE: blocked during a print',
@@ -11539,7 +11538,7 @@ _body115 = get_body('macros/08_print_start_stop.cfg', '_SELECT_FILE')
 state_vars['mode'] = 'waiting'
 _out115 = render(_body115, {'FILE': '00_x.gcode'})
 tests.append(('R115 _SELECT_FILE: generator takeover does NOT kill the preheat',
-    'TURN_OFF_HEATERS' not in _out115 and 'CANCEL_PRINT_BASE' in _out115 and 'SDCARD_PRINT_FILE FILENAME="00_x.gcode"' in _out115, _out115.strip()[:160]))
+    'TURN_OFF_HEATERS' not in _out115 and 'CANCEL_PRINT_BASE' in _out115 and '_SELECT_FILE_AFTER_CANCEL FILE="00_x.gcode"' in _out115, _out115.strip()[:160]))
 state_vars['mode'] = 'printing'
 
 _fl115 = get_body('macros/17_generator.cfg', 'FRAME_LOAD_PRESET')
@@ -17750,7 +17749,7 @@ tests.append(('R160 start poller: quiet cancel - the dialog closes without '
     'r2_sad when a generation took over',
     'VARIABLE=start_quiet_cancel VALUE=0' in out
     and 'SOUND=r2_sad' not in out and '_UI_SOUND NAME=r2_sad' not in out
-    and 'generation takes over' in out and 'CANCEL_PRINT_BASE' in out, out[:140]))
+    and 'CANCEL_PRINT' in out and 'CANCEL_PRINT_BASE' not in out, out[:140]))
 
 # (5) CONFIRM flow on a generator: unarmed -> arm only; armed -> GO + nonce
 _p160a = build_printer()
@@ -18049,7 +18048,7 @@ tests.append(('File-fix admission requires a positive idle snapshot and motion '
     'check; this is not an exclusive reservation',
     'def _file_fix_idle_snapshot(' in _src160b
     and 'admitted = _file_fix_idle_snapshot(st) and not _printer_moving()' in _src160b
-    and 'File fix: start dialog released' in open(
+    and 'File fix not started - cancel or resolve the start dialog first' in open(
         'macros/08_print_start_stop.cfg', encoding='utf-8').read(), ''))
 
 tests.append(('R162/R223 generator job gates: busy-probe RETRY (a timeout must '

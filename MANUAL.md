@@ -256,7 +256,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.107b`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107c`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -4243,7 +4243,7 @@ is a switch you can turn off.
 | "Minimum cruise ratio not applied" | it IS passed (SET_VELOCITY_LIMIT, Klipper ≥ v0.12) — the console confirms: "[OK] minimum cruise ratio … -> Klipper" + "Machine limits -> Klipper: …" at start |
 | SYNC_GANTRY needs force_move | [force_move] enable_force_move: True |
 | KAMP meshes the whole bed | check KAMP_Settings.cfg margin |
-| Dialog/menus "did nothing", start recovery shown | If dialog setup fails, new selection and resume are blocked by a recovery latch. Use Cancel to request stop and heater shutdown; inspect the machine and SD state. The recovery menu can clear the latch only after explicit confirmation, no active/loaded SD file and zero heater targets. The latch does not close an unknown reader and is lost on restart; earlier heater targets are not automatically cleared if cancel fails. Other start/error paths remain unverified. |
+| Dialog/menus "did nothing", start recovery shown | If dialog setup fails, new selection and resume are blocked by a recovery latch. Cancel requests heater shutdown before native cancellation; inspect the machine and SD state. If heater shutdown itself fails, targets can remain set. The recovery menu can clear the latch only after explicit confirmation, no active/loaded SD file and zero heater targets. The latch does not close an unknown reader and is lost on restart. Other start/error paths remain unverified. |
 | "Extrude below minimum temp" at a legacy file's start | same .31 root cause + M109 no longer waits in the background; AS SLICED now homes, waits for the file's temps and purges before the file continues |
 | Pause + L1 temps mid-object ("next object" from nowhere) | z-hop ratcheted the Z mark — fixed in: hops <= 1 mm are un-ratcheted, trigger zone tightened to < 0.75 mm |
 | Hotend at full temp during bed + mesh (oozing) | the AS LEGACY prep drops it to 170C standby and re-heats for the purge |
@@ -4511,7 +4511,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-492 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **304 public + 157 internal macros exist in total** (461 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+494 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **304 public + 159 internal macros exist in total** (463 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4630,7 +4630,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _TOGGLE_OV_RETRACT | NAME | Toggle one valid saved retraction preference only, not current firmware |
 | _V07_CONFIRM |  | Version sentinel of 07_start_confirm.cfg |
 
-### Print start / stop — 08_print_start_stop.cfg (33)
+### Print start / stop — 08_print_start_stop.cfg (34)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **FILE_AS_PRESET** |  | Take the previewed file parameters as Pre-Print values (temps/fan/PA) - with beep |
@@ -4663,11 +4663,12 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _PROBE_STOW |  | Hook - stow/dock the probe before the purge line (EDIT for dockable probes!) |
 | _RUN_PRINT_START | APPLY=0, LEGACY=0 | the actual start sequence after confirmation (APPLY=1 applies overrides, LEGACY=1 hands over to a self-heating file) |
 | _SELECT_FILE | FILE='' | Swap the held/selected file for a freshly GENERATED one |
+| _SELECT_FILE_AFTER_CANCEL | FILE='' | Verify reader state before replacing a canceled generated-file selection |
 | _UNIVERSAL_START_INTERCEPT |  | Intended start interception: hold the file + ask how to proceed; coverage unverified |
 | _V08_STARTSTOP |  | Version sentinel of 08_print_start_stop.cfg |
 | _WAIT_IDLE_RESTORE |  | Restore the configured idle_timeout after the start dialog |
 
-### Pause & filament — 09_pause_filament.cfg (20)
+### Pause & filament — 09_pause_filament.cfg (21)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **CANCEL_PRINT** |  | 1st press arms (expires 60 s, also while paused), 2nd press cancels + _PRINT_CLEANUP |
@@ -4681,6 +4682,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **PURGE_MORE** |  | purge 15 mm more (after change/resume) |
 | **QUICK_PAUSE** |  | alias for PAUSE |
 | **RESUME** |  | the full resume sequence (ch. 6) |
+| _DIALOG_FINISH_CANCEL |  | — |
 | _DIALOG_RECOVERY_STATUS |  | — |
 | _FILAMENT_INSERTED |  | (Insert) Filament detected - acknowledge |
 | _FILAMENT_RUNOUT |  | (Runout) Filament empty - alarm + pause at the next layer boundary |

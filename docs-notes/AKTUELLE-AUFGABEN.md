@@ -6,6 +6,11 @@ nachfolgenden .107- und älteren Abschnitte sind Stichtage; sie werden nicht
 rückwirkend umgedeutet. Ein vorhandener Eintrag oder ein `[x]` allein ist kein
 Nachweis für den gesamten heutigen Funktionsumfang oder eine Feldfreigabe.
 
+## Laufender Kernblock nach .107b
+
+- **Dialog-Abbruch (T):** Auch ein regulärer Abbruch im wartenden Dialog wird vor nativen Befehlen gesperrt; Heizeraus wird vor BASE-Cancel angefordert. Erst ein frisch gerenderter Helfer darf nach leerem SD, inaktivem Druck und Null-Heizzielen Idle melden. Bei unklarem Reader bleibt Recovery bestehen. Dies schließt noch keinen unidentifizierten Reader und überlebt keinen Neustart. Dateifix verweigert einen offenen Dialog statt ihn ungeprüft auf idle zu setzen; Generatortausch prüft die Reader-Nachbedingung vor Neuauswahl. Gegen Direct-BASE/API-Bypässe, unabhängige Writer und alle weiteren Startpfade kein lückenloser Vertrag.
+- **Update-Transaktion (T):** `tools/r2_update_transaction.py` ist ein separater, ausdrücklich zu bestätigender Wartungshelfer: kopiert und prüft ein konkret benanntes ZIP mit erwartetem SHA, bereitet eine Kopie des bestehenden Pakets vor und behält das alte Paket nach dem Verzeichnistausch. Er startet keine Dienste und prüft nicht selbst, ob der Drucker tatsächlich stillsteht. Die zwei Umbenennungen sind kein atomarer Austausch; bei Absturz oder Rollbackfehler ist manuelle Wiederherstellung nötig. Fremdprozesse werden nicht ausgesperrt, Links/Spezialdateien und Git-Checkouts als Ziel abgelehnt. Tempdir-Tests umfassen Negativ- und Rollbackfälle, kein Drucker- oder Bootstrapnachweis. Der alte installierte `update.sh` wird dadurch nicht ersetzt oder automatisch sicher.
+
 ## Kernblock .107b im Arbeitsbaum
 
 - **Start/Abbruch (T):** Inkomplette Dialogeinrichtung hält eine flüchtige Sperre; regulärer Start, Entscheidung und Resume bleiben gesperrt. Cancel meldet Recovery statt unbewiesenen Erfolgs. Explizites Entsperren prüft gemeldeten Reader-, Druck- und Heizungszustand. Kein Eigentumsnachweis für Reader, keine automatische Readerbereinigung, kein Restart-/Direkt-BASE-Schutz; fehlgeschlagenes BASE-Cancel kann vorhandene Heizziele stehen lassen. Nicht als vollständigen Lifecycle-Fix oder Gerätefreigabe verstehen.

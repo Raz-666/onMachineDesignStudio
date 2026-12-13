@@ -33,6 +33,7 @@ echo '==== unified engine and legacy entry point'
 echo '==== generated-file selection safety (requires shapely)'
 "$PYTHON" tools/test_generator_selection_safety.py
 "$PYTHON" tools/test_live_accel_atomic.py
+"$PYTHON" tools/test_update_transaction.py
 "$PYTHON" tools/test_file_fix_paths.py
 "$PYTHON" tools/test_release_preflight.py
 # PDF text checks are in CI; they additionally require pypdf.
