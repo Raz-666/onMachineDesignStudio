@@ -262,7 +262,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 
 For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_safe_update.py` bootstrap for an older installation) as described in `docs-notes/UPDATE-TRANSAKTION.md`. Stop the printer and all package writers first; no services are restarted by this path. The legacy updater remains separate.
 
-**Version:** this manual describes the current release, `R2-2026-11-30.107f`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107g`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -4025,23 +4025,16 @@ python3 tools/r2_postproc.py --file-check ~/printer_data/gcodes
 freezes — and the heated bed seems to stay ON until you press
 FIRMWARE_RESTART. That feels dangerous — here is the proof + the safety net.
 
-**How Klipper is built:** on an MCU shutdown klippy turns **every heater
-OFF by design** — the host must confirm each heater activation every 3 s,
-and the heater pins default to `shutdown_value: 0` with a max-duration
-watchdog. That holds even when the host itself crashes. Your bed is 24 V DC
-at the board — when klippy stops confirming, the MOSFET closes.
+**Heater safety:** Klipper normally commands heaters off during shutdown,
+but configuration, wiring or hardware faults can defeat that protection.
+If heating appears unsafe, use the physical emergency/power controls; the
+software log and a falling temperature do not prove electrical safety.
 
-**What the watcher does now (your choices):** it polls klippy's state every
-2 s. On `shutdown` it opens a **10-minute evidence window**: bed + hotend
-temperatures (target vs. actual) land in
-`logs/r2_shutdown_watchdog.log` every 5 s — if the bed curve DECAYS, power
-was cut (evidence in writing); if it ever HOLDS at target, power is flowing
-and you have a wiring/SSR fault worth fixing. Note the limits of that
-evidence: it confirms the observed wiring behaved correctly during the
-logged window — it is never a hardware clearance or a substitute for
-measuring the actual installation. After **5 minutes** in
-shutdown it sends the **FIRMWARE_RESTART itself** (max 2 per boot of the
-watcher, at least 1 h apart — no restart loops). Every step is logged.
+**Evidence:** the watcher records an observation window with bed and hotend
+temperatures in `logs/r2_shutdown_watchdog.log`. This evidence watchdog no
+longer sends a restart. The separate MCU recovery mechanism can still restart
+eligible shutdowns if enabled; `SET_RECOVERY MODE=off` disables that mechanism.
+This behaviour applies to the updated watcher, not to an older installation.
 
 ### 19a2. Sending evidence: the Log pack (no SSH, no hunting for files)
 

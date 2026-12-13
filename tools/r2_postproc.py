@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107f'
+POSTPROC_RELEASE = 'R2-2026-11-30.107g'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -31621,11 +31621,11 @@ def watch(directory, interval=5.0, once=False):
             # ---- R170: MCU-shutdown watchdog --------------------------------------
             # (field report .128: the bed seemed to stay ON until a manual
             # FIRMWARE_RESTART). Klipper turns heaters OFF by design on an
-            # MCU shutdown (3s-confirm watchdog in the firmware) - so this
-            # PROVES the real behavior with a 10-minute temperature curve
-            # and recovers the printer after 5 minutes (user choice).
-            # If the bed temp HOLDS at target -> power is flowing (danger,
-            # wiring/SSR fault). If it decays -> it was off all along.
+            # MCU shutdown (3s-confirm watchdog in the firmware). Record a
+            # 10-minute temperature curve without triggering any restart.
+            # Recovery decisions belong exclusively to _recovery_tick, which
+            # checks the shutdown class and the explicit recovery setting.
+            # Temperature is not proof of power state or wiring safety.
             try:
                 if time.monotonic() - _sd170['last_poll'] >= 2.0:
                     _sd170['last_poll'] = time.monotonic()
@@ -31641,8 +31641,8 @@ def watch(directory, interval=5.0, once=False):
                     with open(_wdlog170, 'a') as _f170:
                         _f170.write(
                             '[%s] SHUTDOWN no.%d detected - 10min evidence '
-                            'window (bed/hotend curve every 5s), auto '
-                            'FIRMWARE_RESTART after 5min\n'
+                            'window (bed/hotend curve every 5s), '
+                            'no restart from evidence watchdog\n'
                             % (time.strftime('%Y-%m-%d %H:%M:%S'),
                                _sd170['events']))
                     print('[watchdog] MCU shutdown detected - evidence '
@@ -31672,20 +31672,6 @@ def watch(directory, interval=5.0, once=False):
                                    _hb170.get('target', -1.0),
                                    _he170.get('temperature', -1.0),
                                    _he170.get('target', -1.0)))
-                    if (not _sd170['restarted'] and _ks170 == 'shutdown'
-                            and _now170 - _sd170['t0'] >= 300.0
-                            and _sd170['events'] <= 2
-                            and _now170 - _sd170['last_auto'] > 3600.0):
-                        _sd170['restarted'] = True
-                        _sd170['last_auto'] = _now170
-                        with open(_wdlog170, 'a') as _f170:
-                            _f170.write('[%s] auto FIRMWARE_RESTART after '
-                                        '5min in shutdown (user choice '
-                                        'R170)\n'
-                                        % time.strftime('%Y-%m-%d %H:%M:%S'))
-                        _moonraker_json('/printer/firmware_restart', body={})
-                        print('[watchdog] auto FIRMWARE_RESTART sent',
-                              flush=True)
                     if _now170 - _sd170['t0'] >= 600.0:
                         _sd170['active'] = False
                         with open(_wdlog170, 'a') as _f170:

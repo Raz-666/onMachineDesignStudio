@@ -764,6 +764,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Re-frozen from the CURRENT module (26.11); r81 now 23/23 byte-identical
 # (md5 AND summaries). A stamp bump must ALWAYS be followed by a re-freeze
 # here - the goldens are version-stamp-sensitive by design.
+# .107g: .107f reference reproduced 23/23; A/B confirms only version-derived
+# range metadata changed; 10 process outputs and all summaries unchanged.
 # .107f: .107 reference reproduced 23/23 with that stamp in memory.
 # Separate A/B: 13 ranges differ only in core/version, derived identify date
 # and metadata signature; 10 process outputs identical, nl unchanged.
@@ -774,19 +776,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': 'fd21c6a0f59219e082cf32d029594cfd',
- 'mr02': '4ce44f2ec6ca879f498678caa13c7aec',
- 'mr03': '1ac4dfd5dc7fcb3329221cfd1bcfc797',
- 'mr04': 'cad2ff4ffa2948ee7a9b293e2455f54a',
- 'mr05': '94025bbf6c69a5698e47ac8d233dc4e0',
- 'mr06': '668018406d6c0377422f82cab529ecb7',
- 'mr07': 'b2d8638d2e7f67f8a92aabafed72251c',
- 'mr08': '8c691b17e3491133f79334b628923dec',
- 'mr09': '1f282d172046808ae896566d69d07e41',
- 'mr10': 'bbb532535f5d27de0492bb8ee6ad5449',
- 'mr11': '9debfa5b703936aa1f0982ddad91d090',
- 'mr12': 'bc3a41a68ce96e1cf0c363a16cb95f67',
- 'mr13': '93e441bc9c98231dc2ccab9d4200059d',
+REF_MD5 = {'mr01': '46da21b7e7d20a8f328ba2ea511aba58',
+ 'mr02': '7b9f21f32b5216ed987e2517ed4a4816',
+ 'mr03': '96f41b03def7a7b59060357ccc7a3808',
+ 'mr04': '7ba03a09f32428eaccb63a72e8f7cb38',
+ 'mr05': 'd48bdaa48c80ed91ab65ad12778826ce',
+ 'mr06': '8fe48ecc3772f66669efbdacc5ee90b0',
+ 'mr07': '7af983262ac7b85920cb3d3e48131978',
+ 'mr08': '40fcfd4bcb72d077bd1fa907af118ee6',
+ 'mr09': '80011a63f21e53d3cc11c82a9f72a544',
+ 'mr10': '50d6df73ec810ae921dc93aab34d3537',
+ 'mr11': '0d30cc0799a89cedbacef5dd32fb7c80',
+ 'mr12': '57fd1f04f51008c2ce49856229e4ea16',
+ 'mr13': '7b374c702ad807ebcf82badb54c5cb21',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

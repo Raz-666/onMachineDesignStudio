@@ -10752,13 +10752,15 @@ tests.append(('R170 watcher: cfg parser + kwargs builder + moonraker json '
           'stroke': 0.0, 'mode': 'grow', 'hole_side': 1.0, 'hole_d': 5.0}, {}],
     ''))
 _w170 = open('tools/r2_postproc.py', encoding='utf-8').read()
-tests.append(('R170 watchdog: 10min evidence curve + FIRMWARE_RESTART after '
-              '5min + restart caps (max 2, 1h cooldown)',
+_wd_start170 = _w170.index('# ---- R170: MCU-shutdown watchdog')
+_wd_end170 = _w170.index("            nonce = rv.get('range_nonce'", _wd_start170)
+_wd_code170 = _w170[_wd_start170:_wd_end170]
+tests.append(('R170 watchdog: 10min evidence only; no independent restart',
     'r2_shutdown_watchdog.log' in _w170
-    and "t+%.0fs bed %.1f/%.1fC hotend %.1f/%.1fC" in _w170
-    and "/printer/firmware_restart" in _w170
-    and ">= 300.0" in _w170 and ">= 600.0" in _w170
-    and "_sd170['events'] <= 2" in _w170, ''))
+    and "t+%.0fs bed %.1f/%.1fC hotend %.1f/%.1fC" in _wd_code170
+    and ">= 600.0" in _wd_code170
+    and '/printer/firmware_restart' not in _wd_code170
+    and "_moonraker_gcode('FIRMWARE_RESTART')" not in _wd_code170, ''))
 tests.append(('R170 live fit: the loop pushes label_w_now/h_now/caps + '
               'min W 12 / min H 10 (the 1cm labels)',
     "label_w_now" in _w170 and "label_caps_now" in _w170
