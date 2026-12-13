@@ -399,6 +399,13 @@ if [ -n "${CFG_DIR}" ] && [ -f "${CFG_DIR}/macros/01_state.cfg" ] \
     echo "    printer.cfg and variables.cfg are never part of a zip and stay untouched."
 fi
 
+# Install the extra before any Klipper restart. Never replace another extra.
+# Abort on failure; continuing could boot without the SD listing protection.
+if ! python3 "${DIR}/tools/r2_install_sd_guard.py"; then
+    echo "[!] SD guard was not installed; update stopped before restart."
+    exit 1
+fi
+
 # --- 3) version check ------------------------------------------------------------------
 V="$(sed -n "s/^[[:space:]]*variable_version: *'\(R2-[0-9-]*\.[0-9]*[a-z]*\)'.*/\1/p" \
        "${DIR}/macros/01_state.cfg" 2>/dev/null | head -1)"

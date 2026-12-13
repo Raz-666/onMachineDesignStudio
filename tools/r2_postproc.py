@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107g'
+POSTPROC_RELEASE = 'R2-2026-11-30.107h'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -10209,6 +10209,29 @@ def _is_flow_sd(path):
             return source.readline(64) in (b'; R2 FLOW SD schema=1\n', b'; R2 SMOOTH SD schema=1\n', b'; R2 PA SD schema=1\n', b'; R2 RETRACT SD schema=1\n', b'; R2 TEMP SD schema=1\n', b'; R2 IRON SD schema=1\n')
     except OSError:
         return False
+
+
+def _gen_file_mirror_mismatch(expected):
+    """Compare the volatile generated-file list, only on a confirmed response.
+
+    None means unavailable/invalid, not an empty list and not a restart.
+    The caller rate-limits this query and requires confirmed printer idle.
+    """
+    try:
+        status = _moonraker_status(objs=['gcode_macro _SDM'])
+        mirror = status.get('gcode_macro _SDM') if isinstance(status, dict) else None
+        actual = mirror.get('gen_files') if isinstance(mirror, dict) else None
+        if not isinstance(actual, list) or not all(isinstance(x, str) for x in actual):
+            return None
+        return actual != expected
+    except Exception:
+        return None
+
+
+def _gen_file_safe_path(rel):
+    # These paths enter a Klipper command, not shell-escaped arguments.
+    return (isinstance(rel, str) and rel and all(
+        ch not in "'\"\\;#" and ord(ch) >= 32 and ord(ch) != 127 for ch in rel))
 
 
 def _is_gen_name(name):
@@ -29609,40 +29632,111 @@ def _recovery_l3_mark():
 
 
 def _recovery_archive(directory):
-    """R244: snapshot klippy.log into gcodes/crash_archive/ BEFORE any
-    restart rotates it away - the stall composition (reactor busy lines,
-    the shutdown dump) is the evidence the next fix is
-    built on. The folder shows up in the SD browser like every other
-    folder; capped at 7 snapshots (oldest first)."""
+    """Capture a raw log and publish a comment-only, downloadable .gcode.
+
+    The .log is the raw forensic copy; the sibling .log.gcode escapes control
+    and non-ASCII bytes and prefixes every bounded line with '; '. Never
+    overwrite an existing file. Keep seven timestamped raw/companion pairs.
+    A failed companion leaves the raw snapshot available and is reported.
+    """
+    import glob
+    import shutil
+    import tempfile
+    import stat
+    raw_temp = view_temp = None
     try:
-        import glob as _g244
-        import shutil as _sh244
         src = None
-        for _cand in ([os.path.expanduser('~/printer_data/logs/klippy.log')]
-                      + sorted(_g244.glob('/home/*/printer_data/logs/klippy.log'))
-                      + [os.path.expanduser('~/klipper/klippy.log')]):
-            if _cand and os.path.isfile(_cand):
-                src = _cand
+        for candidate in ([os.path.expanduser('~/printer_data/logs/klippy.log')]
+                          + sorted(glob.glob('/home/*/printer_data/logs/klippy.log'))
+                          + [os.path.expanduser('~/klipper/klippy.log')]):
+            if candidate and os.path.isfile(candidate):
+                src = candidate
                 break
         if src is None:
-            print('[recovery] klippy.log not found - nothing archived',
-                  flush=True)
+            print('[recovery] klippy.log not found - nothing archived', flush=True)
             return
         dst_dir = os.path.join(directory, 'crash_archive')
         os.makedirs(dst_dir, exist_ok=True)
-        dst = os.path.join(dst_dir,
-                           time.strftime('mcu-%Y%m%d-%H%M%S.log'))
-        _sh244.copy2(src, dst)
-        _olds = sorted(
-            fn for fn in os.listdir(dst_dir) if fn.endswith('.log'))
-        for _old in _olds[:-7]:
+        fd, raw_temp = tempfile.mkstemp(prefix='.r2-crash-', dir=dst_dir)
+        with os.fdopen(fd, 'wb') as out, open(src, 'rb') as source:
+            shutil.copyfileobj(source, out, length=1024 * 1024)
+            out.flush()
+        stem = time.strftime('mcu-%Y%m%d-%H%M%S')
+        dst = None
+        for number in range(1000):
+            suffix = '' if not number else '-%d' % number
+            candidate = os.path.join(dst_dir, stem + suffix + '.log')
+            if os.path.lexists(candidate + '.gcode'):
+                continue
             try:
-                os.unlink(os.path.join(dst_dir, _old))
-            except OSError:
-                pass
+                os.link(raw_temp, candidate)
+                dst = candidate
+                break
+            except FileExistsError:
+                continue
+        if dst is None:
+            raise OSError('no free crash snapshot name')
         print('[recovery] klippy.log snapshot -> %s' % dst, flush=True)
-    except Exception as e:                              # noqa: BLE001
-        print('[recovery] archive failed: %r' % e, flush=True)
+        try:
+            fd, view_temp = tempfile.mkstemp(prefix='.r2-crash-view-', dir=dst_dir)
+            with os.fdopen(fd, 'wb') as view, open(dst, 'rb') as raw:
+                view.write(b'; R2 crash log - evidence only, not a print job\n')
+                while True:
+                    chunk = raw.readline(4096)
+                    if not chunk:
+                        break
+                    if chunk.endswith(b'\n'):
+                        chunk = chunk[:-1]
+                    # repr(bytes) escapes CR/control bytes, including any
+                    # untrusted newline-like data, keeping every line a comment.
+                    safe = repr(chunk)[2:-1].encode('ascii')
+                    view.write(b'; ' + safe + b'\n')
+                view.flush()
+            os.link(view_temp, dst + '.gcode')
+            print('[recovery] downloadable comment-only snapshot -> %s.gcode' % dst, flush=True)
+        except Exception as exc:
+            print('[recovery] download copy failed (raw snapshot retained): %r' % exc, flush=True)
+        # Only timestamped regular snapshots belonging to this naming scheme;
+        # no arbitrary .log files, symlinks, directories or user entries.
+        matches = []
+        for name in os.listdir(dst_dir):
+            if not re.fullmatch(r'mcu-\d{8}-\d{6}(?:-\d+)?\.log', name):
+                continue
+            path = os.path.join(dst_dir, name)
+            try:
+                st = os.stat(path, follow_symlinks=False)
+                if stat.S_ISREG(st.st_mode):
+                    matches.append((st.st_mtime_ns, name))
+            except OSError:
+                continue
+        for _, name in sorted(matches)[:-7]:
+            path = os.path.join(dst_dir, name)
+            try:
+                os.unlink(path)
+                companion = path + '.gcode'
+                try:
+                    st = os.stat(companion, follow_symlinks=False)
+                    if stat.S_ISREG(st.st_mode):
+                        # Do not delete a pre-existing, unrelated companion
+                        # merely because its name matches a rotated raw log.
+                        with open(companion, 'rb') as view:
+                            header = view.readline(128)
+                        if header == b'; R2 crash log - evidence only, not a print job\n':
+                            os.unlink(companion)
+                except FileNotFoundError:
+                    pass
+            except OSError as exc:
+                print('[recovery] snapshot retention failed: %r' % exc, flush=True)
+    except Exception as exc:                              # noqa: BLE001
+        print('[recovery] archive failed: %r' % exc, flush=True)
+    finally:
+        for path in (raw_temp, view_temp):
+            if path:
+                try:
+                    os.unlink(path)
+                except OSError as exc:
+                    print('[recovery] temporary-file cleanup failed: %r' % exc, flush=True)
+
 
 
 def _recovery_mode_on():
@@ -30433,6 +30527,7 @@ def watch(directory, interval=5.0, once=False):
     last_cake_nonce = None           # R177: cake cut (plane split)
     last_stringart_nonce = None      # R178: string art (R171 live)
     gen_files_pushed = ['']          # R133f: generator outputs for the LCD
+    gen_files_last_check = [0.0]    # volatile mirror verification (independent of parked SD browser)
     sd_tree_pushed = [None]          # R154/R247: folder tree (daemon-side now)
     sd_cur_pushed = [None]           # R247: last sd_cur pushed (current folder)
     sd_gen_n = [0]                   # R247: mirror generation, bumped per push
@@ -35304,19 +35399,27 @@ def watch(directory, interval=5.0, once=False):
                 # listed. The LCD shows the basename (the template splits it).
                 # R160 (.120): Vnn_ leads (no 00_), legacy names still listed.
                 _gfe146 = []
+                def _add_gen146(folder, name, rel):
+                    if not _is_gen_name(name) or not _gen_file_safe_path(rel):
+                        return
+                    path = os.path.join(folder, name)
+                    try:
+                        # Never index a dangling link, directory or special file.
+                        # A concurrent delete affects only this entry, not the
+                        # complete generated-files and browser refresh.
+                        import stat
+                        st = os.stat(path, follow_symlinks=False)
+                        if stat.S_ISREG(st.st_mode):
+                            _gfe146.append((st.st_mtime, rel))
+                    except FileNotFoundError:
+                        pass
                 for _f146 in os.listdir(directory):
-                    if _is_gen_name(_f146) and not os.path.islink(
-                            os.path.join(directory, _f146)):
-                        _gfe146.append((os.path.getmtime(
-                            os.path.join(directory, _f146)), _f146))
+                    _add_gen146(directory, _f146, _f146)
                 for _sub146 in GEN_FOLDER_NAMES:
                     _sp146 = os.path.join(directory, _sub146)
                     if os.path.isdir(_sp146):
                         for _f146 in os.listdir(_sp146):
-                            if _is_gen_name(_f146):
-                                _gfe146.append((os.path.getmtime(
-                                    os.path.join(_sp146, _f146)),
-                                    _sub146 + '/' + _f146))
+                            _add_gen146(_sp146, _f146, _sub146 + '/' + _f146)
                 _gf = sorted(_gfe146, reverse=True)[:24]
                 _gfl = [f for _, f in _gf]
                 # R215 (.136l field log): equal mtimes made the top entries
@@ -35413,6 +35516,17 @@ def watch(directory, interval=5.0, once=False):
                 # refresh mid-print, klippy needs the CPU.
                 if not _printer_idle_strict():
                     raise _SkipPush215()
+                # The stock-browser configuration does not push sd_gen, so
+                # its restart sentinel is unavailable. Verify the independent
+                # volatile generated list, rate-limited and only while idle.
+                # Unknown status never counts as a mismatch and never causes
+                # a re-push storm. A failed push leaves the cache unlatched.
+                _now_gf = time.monotonic()
+                if (_gfl == gen_files_pushed[0]
+                        and _now_gf - gen_files_last_check[0] >= 30.0):
+                    gen_files_last_check[0] = _now_gf
+                    if _gen_file_mirror_mismatch(_gfl) is True:
+                        gen_files_pushed[0] = None
                 # R216b (.136n, the .136m klippy 'Timer too close' dump):
                 # .136m sent tree, view and gen_files as THREE scripts back
                 # to back - every SAVE_VARIABLE rewrites the WHOLE variables

@@ -71,6 +71,18 @@ class ReleasePreflight(unittest.TestCase):
         files = base(); files['web/index.html'] += files['web/index.html']; digest = self.make(files)
         with self.assertRaisesRegex(pf.PreflightError, 'marker'): pf.inspect_zip(self.archive, digest, VERSION)
 
+    def test_guard_configuration_requires_both_files(self):
+        files = base()
+        files['macros/01_state.cfg'] += b'[r2_sd_file_guard]\n'
+        digest = self.make(files)
+        with self.assertRaisesRegex(pf.PreflightError, 'guard'): pf.inspect_zip(self.archive, digest, VERSION)
+        files['tools/r2_sd_file_guard.py'] = b'# guard\n'
+        digest = self.make(files)
+        with self.assertRaisesRegex(pf.PreflightError, 'guard'): pf.inspect_zip(self.archive, digest, VERSION)
+        files['tools/r2_install_sd_guard.py'] = b'# installer\n'
+        digest = self.make(files)
+        self.assertEqual(pf.inspect_zip(self.archive, digest, VERSION)['sha256'], digest)
+
     def test_paths_duplicates_and_file_directory_conflicts_refused(self):
         for name in (PREFIX + '../outside', PREFIX + '/empty', PREFIX + './x',
                      PREFIX + 'dir/../../x', PREFIX + 'C:/file', PREFIX + 'a\\b',

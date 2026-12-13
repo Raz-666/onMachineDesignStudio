@@ -93,7 +93,7 @@ class _FakeTime:
         return self.t + 1700000000.0
 
     def strftime(self, fmt, *a):
-        return 'mcu-sim.log'
+        return 'mcu-20261213-111111'
 
 
 _ft = _FakeTime()
@@ -308,9 +308,10 @@ try:
     pp._recovery_archive(_gdir)
 finally:
     pp.os.path.expanduser = _exp_orig
-_snaps = sorted(os.listdir(_arch))
-check('E1: klippy.log copied into gcodes/crash_archive/, capped at 7',
-      len(_snaps) == 7 and all(s.endswith('.log') for s in _snaps))
+_snaps = sorted(s for s in os.listdir(_arch) if s.endswith('.log'))
+_views = [s for s in os.listdir(_arch) if s.endswith('.log.gcode')]
+check('E1: raw klippy.log snapshots capped at 7 and download copy present',
+      len(_snaps) == 7 and len(_views) == 1)
 _newest = open(os.path.join(_arch, _snaps[-1])).read() \
     if _snaps else ''
 check('E2: the snapshot is the CURRENT klippy.log',

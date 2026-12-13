@@ -31,9 +31,9 @@ WHERE IT LANDS
   ~/printer_data/gcodes/crash_archive/R2-DOCTOR-<stamp>.txt   (the evidence)
   ~/printer_data/gcodes/crash_archive/R2-DOCTOR-<stamp>.gcode (the SAME file
       with a .gcode name - Mainsail/moonraker only LIST files it considers
-      printable, which is why the old .log snapshots were invisible; the
-      post-processor skips every R2-DOCTOR-* file, so it can never be
-      printed or tagged by accident)
+      printable, which is why the old .log snapshots were invisible. The
+      post-processor skips R2-DOCTOR-*; this does NOT prevent a user or an
+      external client from selecting or attempting to print the file.)
 
 Read-only by design: nothing outside crash_archive/ is written, no sudo, no
 service is touched. Safe while a print runs (only file reads), but the
@@ -305,10 +305,12 @@ def build_pack(gcodes_dir=None, out_dir=None, quiet=False):
     # ---- MCU snapshots --------------------------------------------------
     parts.append(_section('8 MCU SNAPSHOTS (crash_archive)'))
     arch = os.path.join(P['gcodes'], 'crash_archive')
-    snaps = sorted(glob.glob(os.path.join(arch, 'mcu-*')))
+    entries = sorted(glob.glob(os.path.join(arch, 'mcu-*.log*')))
+    snaps = [s for s in entries if s.endswith('.log')]
     parts.append('folder: %s\n%d file(s):\n%s' % (
-        arch, len(snaps), '\n'.join('  ' + os.path.basename(s) +
-                                    '  %d B' % os.path.getsize(s) for s in snaps[-15:])))
+        arch, len(entries), '\n'.join('  ' + os.path.basename(s) +
+                                      '  %d B' % os.path.getsize(s) for s in entries[-30:])))
+    # Read the raw forensic logs, not the escaped download companions.
     for s in snaps[-2:]:
         parts.append('--- %s (tail 3000 lines) ---' % os.path.basename(s))
         t = _read(s, 900000).split('\n')

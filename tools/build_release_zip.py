@@ -188,6 +188,10 @@ def build_zip(version,ref='HEAD',output_dir=None):
     if not selected:raise ValueError('No product files in committed reference')
     if needs_root_links and 'tools/r2_root_links.py' not in selected:
         raise ValueError('Committed postprocessor requires missing tools/r2_root_links.py')
+    state = subprocess.check_output(['git', 'show', revision + ':macros/01_state.cfg'], cwd=REPO)
+    if (re.search(rb'(?m)^\s*\[r2_sd_file_guard\]\s*$', state) and
+            not {'tools/r2_sd_file_guard.py', 'tools/r2_install_sd_guard.py'} <= selected):
+        raise ValueError('Committed SD guard configuration requires guard and installer')
     fd,temp=tempfile.mkstemp(prefix='.release-',suffix='.zip',dir=root);os.close(fd)
     try:
         # Stream git archive to avoid a second RAM-sized copy of audio/assets.

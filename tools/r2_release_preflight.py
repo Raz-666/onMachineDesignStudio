@@ -157,6 +157,10 @@ def inspect_zip(path, expected_sha256, version):
                     found = re.findall(pattern, markers[name])
                     if len(found) != 1 or found[0] != version.encode('ascii'):
                         raise PreflightError('release marker mismatch: ' + name)
+                if (re.search(rb'(?m)^\s*\[r2_sd_file_guard\]\s*$',
+                              markers['macros/01_state.cfg']) and
+                        not {'tools/r2_sd_file_guard.py', 'tools/r2_install_sd_guard.py'} <= files):
+                    raise PreflightError('SD guard configured but required files missing')
                 legacy = markers['tools/r2_postproc_next.py']
                 legacy_versions = re.findall(rb"(?m)^POSTPROC_RELEASE\s*=\s*'([^']+)'", legacy)
                 shim = (b'R2_POSTPROC_COMPAT_SHIM = 1' in legacy and

@@ -56,6 +56,25 @@ class WatchdogSafety(unittest.TestCase):
             self.assertTrue((root/'stale.gcode').is_symlink())
             self.assertEqual('; untouched\n',(root/'valid.gcode').read_text())
 
+    def test_klipper_listing_also_fails_if_live_alias_is_removed_mid_scan(self):
+        reference=Path(__file__).resolve().parents[1]/'analyse/klipper-referenz/virtual_sdcard.py'
+        spec=importlib.util.spec_from_file_location('pinned_virtual_sd_race',reference)
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); (root/'Frames').mkdir()
+            source=root/'Frames'/'V01_Frame.gcode'; source.write_text('; valid source\n')
+            alias=root/'Frames_V01_Frame.gcode'; alias.symlink_to('Frames/V01_Frame.gcode')
+            sd=module.VirtualSD.__new__(module.VirtualSD); sd.sdcard_dirname=d
+            real_getsize=module.os.path.getsize; removed=[]
+            def remove_during_listing(path):
+                if path == str(alias) and not removed:
+                    alias.unlink(); removed.append(True)
+                return real_getsize(path)
+            with mock.patch.object(module.os.path,'getsize',side_effect=remove_during_listing):
+                with self.assertRaises(FileNotFoundError): sd.get_file_list(check_subdirs=True)
+            self.assertEqual(removed,[True])
+            self.assertEqual(source.read_text(),'; valid source\n')
+
     def test_recovery_off_blocks_independent_escalation(self):
         state=dict(active=False,t0=0.,msg='',safe=False,l1=0,l2=False,l3=False,
                    archived=False,gave_up=False,noticed='',history=[])

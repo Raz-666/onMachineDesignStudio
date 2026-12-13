@@ -156,6 +156,21 @@ else
     fi
 fi
 
+# The included state config now requires the SD file-list guard extra.
+# setup --check is read-only; interactive setup only installs with consent.
+_SD_EXTRA="${R2_KLIPPER_DIR:-${HOME_DIR}/klipper}/klippy/extras/r2_sd_file_guard.py"
+if [ -L "${_SD_EXTRA}" ] && [ "$(readlink -f "${_SD_EXTRA}")" = "$(readlink -f "${DIR}/tools/r2_sd_file_guard.py")" ]; then
+    ok "R2 SD file-list guard is installed"
+else
+    warn "R2 SD file-list guard is missing; Klipper will not load this configuration"
+    ask_yn "Install the R2 SD guard link now (will not overwrite another extra)?" n
+    if [ "${ASK_ANSWER}" = y ]; then
+        python3 "${DIR}/tools/r2_install_sd_guard.py" || warn "SD guard install failed; do not restart Klipper"
+    else
+        info "run python3 ${DIR}/tools/r2_install_sd_guard.py before starting Klipper"
+    fi
+fi
+
 # =====================================================================================
 #  1) environment
 # =====================================================================================

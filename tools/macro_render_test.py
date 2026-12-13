@@ -21353,11 +21353,9 @@ try:
             _allposts = '\n'.join(_posts247)
             _sdmq = [q for q in _queries247 if '_SDM' in q]
             _log247 = open(_logf247, errors='replace').read()
-            tests.append(('R248 LIVE parked browser: the watcher never asks '
-                          'klippy for gcode_macro _SDM and never pushes '
-                          'sd_cur / sd_view / sd_gen - the query+push pair '
-                          'that cost the reactor is simply not there',
-                _ready247 and not _sdmq
+            tests.append(('R248 LIVE parked browser: at most one bounded '
+                          'generated-list verification, no folder mirror pushes',
+                _ready247 and len(_sdmq) <= 1
                 and 'VARIABLE=sd_cur' not in _allposts
                 and 'VARIABLE=sd_view' not in _allposts
                 and 'VARIABLE=sd_gen' not in _allposts,
@@ -21506,7 +21504,8 @@ tests.append(('R249: the scan NEVER processes a root link - it would re-tag '
               'the output through the link and list it twice',
     'if os.path.islink(p):' in _pp249
     and 'Links are display only' in _pp249
-    and 'and not os.path.islink(' in _pp249, ''))
+    and 'os.stat(path, follow_symlinks=False)' in _pp249
+    and 'stat.S_ISREG(st.st_mode)' in _pp249, ''))
 tests.append(('R249: M23 (the stock SD list\'s file tap) is TAKEN OVER - it '
               'routes into the same start dialog as the browser did, instead '
               'of only selecting the file and leaving the user stuck',

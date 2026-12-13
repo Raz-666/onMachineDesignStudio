@@ -13,6 +13,8 @@ import os
 from pathlib import Path
 import shutil
 import stat
+import subprocess
+import sys
 import tempfile
 import zipfile
 
@@ -150,6 +152,13 @@ def main(argv=None):
     except (UpdateError, PreflightError, OSError) as exc:
         parser.exit(1, 'REFUSED/FAILED: ' + str(exc) + '\n')
     print('Package swapped. Previous package and validated ZIP retained at: ' + str(recovery))
+    guard = Path(args.package_dir) / 'tools' / 'r2_install_sd_guard.py'
+    if guard.is_file():
+        result = subprocess.call([sys.executable, str(guard)])
+        if result:
+            print('SD guard installation failed; DO NOT restart Klipper. Previous package: '
+                  + str(recovery / 'previous-package'), file=sys.stderr)
+            return result
     print('No service restart was performed. Check configuration and machine state before restarting.')
     return 0
 

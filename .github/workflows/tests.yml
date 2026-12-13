@@ -56,6 +56,8 @@ jobs:
           python3 tools/test_image_selection_block.py
           python3 tools/test_image_decode_safety.py
           python3 tools/test_shutdown_watchdog_safety.py
+          python3 tools/test_crash_archive_genfiles.py
+          python3 tools/test_sd_file_guard.py
           python3 tools/test_queue_lifecycle_block.py
           python3 tools/test_update_transaction.py
           python3 tools/test_file_fix_paths.py
