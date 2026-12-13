@@ -358,3 +358,8 @@ Grenzen bleiben nach den Writer-Sperren naechster M01-Schritt.
 - Bildtests 11/11, Queue-/Bildregressionen, Renderer 2085/2085, R81 23/23 und beide Golden-Engines erfolgreich.
 - Offline-Gesamtprüfung stoppte bei R165 mit acht bereits vor diesem Block dokumentierten Prüferbefunden: `S0` als Befehl missverstanden und delegierte `{rawparams}` nicht erkannt; restliche Prüfungen danach separat erfolgreich. Kein vollständiges grünes Gesamtprüfergebnis behaupten.
 - GitHub-CI für Quellencommit zum Prüfzeitpunkt noch laufend; keine Hardware- oder Installationsfreigabe.
+
+### .107g Sicherheits-Zwischenstand
+- Diagnose: `docs-notes/SHUTDOWN-DIAGNOSE-20261213.md`; Klipper-Dateilistenfehler noch **nicht** behoben, nicht als Druckfreigabe verstehen.
+- Quellencommit `2d7304c`; SHA-256 `ba4231d573dfc88a171ee52f4929cd9f9559e91d142811e410978ebbee533d93`. Builder/R199, CRC, Vorprüfung und 4778/4778 Dateivergleich bestanden.
+- Watchdogtests 3/3, Root-Links 12/12, Renderer 2085/2085, R81 23/23, Selection 30/30, Queue 9/9; Recovery-Field-Check 24/26: die zwei Versionschecks akzeptieren keinen Buchstabensuffix, alle sonstigen Checks bestanden. Keine physische Prüfung.
