@@ -32,6 +32,12 @@ EXCLUDE_DIRS = {'.git', 'analyse', 'manual_work', '__pycache__', 'r2_backups', '
 EXCLUDE_FILES = ['*.zip', '*.zip.sha256', '*.log', '.env', '.env.*', '*catalog-secrets*.json']
 
 
+def is_postproc_shim(source):
+    return ("R2_POSTPROC_COMPAT_SHIM = 1" in source
+            and ".with_name('r2_postproc.py')" in source
+            and "exec(_compat_loader.get_code('r2_postproc'), globals())" in source)
+
+
 def bump_version(version):
     new_ver = 'R2-%s' % version
     errors = []
@@ -59,6 +65,8 @@ def bump_version(version):
                        "POSTPROC_RELEASE = '%s'" % new_ver, s)
             Path(p).write_text(s, encoding='utf-8')
             print('[bump] %s: %s -> %s' % (pp, old, new_ver))
+        elif pp.endswith('r2_postproc_next.py') and is_postproc_shim(s):
+            print('[bump] %s: compatibility shim uses canonical version' % pp)
         else:
             errors.append('POSTPROC_RELEASE not found in %s' % pp)
 
@@ -149,6 +157,7 @@ def build_zip(version,ref='HEAD',output_dir=None):
     """All product files from git archive, never working-tree or diff bytes."""
     revision=subprocess.check_output(['git','rev-parse','--verify',ref+'^{commit}'],cwd=REPO,text=True).strip()
     expected='R2-'+version
+    needs_root_links = False
     for rel,pattern in [('macros/01_state.cfg',r"variable_version:\s*'([^']+)'"),
                         ('tools/r2_postproc.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'"),
                         ('tools/r2_postproc_next.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'"),
@@ -156,7 +165,10 @@ def build_zip(version,ref='HEAD',output_dir=None):
         raw=subprocess.check_output(['git','show',revision+':'+rel],cwd=REPO).decode('utf-8')
         marker=re.search(pattern,raw)
         if not marker or marker[1]!=expected:
-            raise ValueError('Committed version does not match filename: '+rel)
+            if not (rel == 'tools/r2_postproc_next.py' and not marker and is_postproc_shim(raw)):
+                raise ValueError('Committed version does not match filename: '+rel)
+        if rel in ('tools/r2_postproc.py', 'tools/r2_postproc_next.py'):
+            needs_root_links |= 'from r2_root_links import' in raw
     # The immutable source ref must also pass the same review cap as CI.
     # Checking worktree-only gates missed late committed evidence in .72.
     from build_review_bundle import check_committed_budget
@@ -174,6 +186,8 @@ def build_zip(version,ref='HEAD',output_dir=None):
         if product_path(rel):modes[rel]=int(header.split()[0],8)
     selected=set(modes)
     if not selected:raise ValueError('No product files in committed reference')
+    if needs_root_links and 'tools/r2_root_links.py' not in selected:
+        raise ValueError('Committed postprocessor requires missing tools/r2_root_links.py')
     fd,temp=tempfile.mkstemp(prefix='.release-',suffix='.zip',dir=root);os.close(fd)
     try:
         # Stream git archive to avoid a second RAM-sized copy of audio/assets.

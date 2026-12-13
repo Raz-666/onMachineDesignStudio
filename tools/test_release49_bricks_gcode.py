@@ -303,10 +303,9 @@ class IntegrationTests(unittest.TestCase):
         self.assertNotIn('SAVE_VARIABLE',render(macro,printer,dict(CONFIRM='1')))
 
     def test_both_engines_wire_existing_queue_and_existing_print_controls_retained(self):
-        for engine in ('tools/r2_postproc.py','tools/r2_postproc_next.py'):
-            text=Path(engine).read_text();self.assertIn('_catalog_poll(catalog_state',text)
-            self.assertIn('_moonraker_gcode, _job_tick',text)
-        self.assertEqual(Path('tools/r2_postproc.py').read_bytes(),Path('tools/r2_postproc_next.py').read_bytes())
+        text=Path('tools/r2_postproc.py').read_text();self.assertIn('_catalog_poll(catalog_state',text)
+        self.assertIn('_moonraker_gcode, _job_tick',text)
+        self.assertIn('R2_POSTPROC_COMPAT_SHIM = 1', Path('tools/r2_postproc_next.py').read_text())
         menu=Path('menus/lcd_menues.cfg').read_text();self.assertIn('gcode: CATALOG_GCODE CONFIRM=1',menu)
         # Reuse normal PRINT_START and virtual SD lifecycle, not a fake mode flag.
         for command in ('PRINT_START','PRINT_END'):

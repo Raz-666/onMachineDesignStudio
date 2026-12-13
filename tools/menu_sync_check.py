@@ -31,18 +31,13 @@ COMMITTED = os.path.join(REPO, 'web', 'menu_structure.json')
 
 def export_to_temp():
     """Run menu_json_export.py and return the regenerated JSON bytes."""
-    fd, tmp = tempfile.mkstemp(suffix='.json', prefix='menu_sync_')
-    os.close(fd)
-    # the tool writes to web/menu_structure.json by default; redirect by
-    # capturing its output dir via --out if supported, else copy+restore.
-    subprocess.run([sys.executable, EXPORT_TOOL],
-                   cwd=REPO, check=True,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    # the tool just rewrote the real file - read it back, we will restore
-    data = open(os.path.join(REPO, 'web', 'menu_structure.json'),
-                'rb').read()
-    os.unlink(tmp)
-    return data
+    with tempfile.TemporaryDirectory(prefix='menu_sync_') as directory:
+        tmp = os.path.join(directory, 'menu.json')
+        subprocess.run([sys.executable, EXPORT_TOOL, '--cfg', LCD_MENU,
+                        '--out', tmp], cwd=REPO, check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        with open(tmp, 'rb') as exported:
+            return exported.read()
 
 
 def sha(b):
@@ -57,7 +52,8 @@ def main():
         print('[FAIL] committed export missing: %s' % COMMITTED)
         return 1
 
-    committed = open(COMMITTED, 'rb').read()
+    with open(COMMITTED, 'rb') as current:
+        committed = current.read()
     regenerated = export_to_temp()
 
     c_sha, r_sha = sha(committed), sha(regenerated)

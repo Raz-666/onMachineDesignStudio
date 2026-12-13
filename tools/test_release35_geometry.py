@@ -168,7 +168,7 @@ class BrickTests(unittest.TestCase):
                     if width==2:self.assertTrue(all(v<2.9 for v in near.values()),near)
 
     def test_engine_parity(self):
-        self.assertEqual((ROOT/'tools/r2_postproc.py').read_bytes(),(ROOT/'tools/r2_postproc_next.py').read_bytes())
+        self.assertIn('R2_POSTPROC_COMPAT_SHIM = 1', (ROOT/'tools/r2_postproc_next.py').read_text())
 
 
 class IntroTests(unittest.TestCase):

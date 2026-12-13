@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107'
+POSTPROC_RELEASE = 'R2-2026-11-30.107a'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -9945,86 +9945,14 @@ def _link_is_ours(path, root):
 
 
 def _sync_root_links(directory, quiet=True):
-    """R249: expose every printable file from the subfolders in the gcodes
-    ROOT as a symlink, so Klipper's flat SD list can select and print it.
-    Returns (added, removed, dup) - dup = basename collisions resolved.
+    """Expose bounded subfolder files without taking ownership of user links.
+
+    Legacy/unrecorded links are never deleted or retargeted. New aliases use
+    a persisted ownership manifest; cap/depth remain explicit limitations.
     """
-    added = removed = dup = 0
-    root = directory
-    rroot = os.path.realpath(root)
-    # 1) collect candidates: (mtime, relpath) per basename, subfolders only
-    cand = {}
-    base_depth = root.rstrip(os.sep).count(os.sep)
-    for dp, dns, fns in os.walk(root):
-        dns[:] = [d for d in dns if not d.startswith('.') and d != 'crash_archive']
-        if dp.rstrip(os.sep).count(os.sep) - base_depth >= LINK_MAX_DEPTH:
-            dns[:] = []
-        if os.path.realpath(dp) == rroot:
-            continue                      # the root itself is not a source
-        for fn in fns:
-            if not fn.endswith('.gcode') or fn.lower().endswith(('.stl.gcode', '.obj.gcode')):
-                continue
-            if fn.startswith('.') or "'" in fn or '"' in fn:
-                continue
-            fp = os.path.join(dp, fn)
-            try:
-                if os.path.islink(fp) or not os.path.isfile(fp):
-                    continue
-                cand.setdefault(fn, []).append(
-                    (os.path.getmtime(fp), os.path.relpath(fp, root)))
-            except OSError:
-                continue
-    # 2) decide the link name per candidate (newest wins a contested name)
-    want = {}
-    for fn, lst in cand.items():
-        lst.sort(reverse=True)
-        want[fn] = lst[0][1]
-        for _mt, rel in lst[1:]:
-            dup += 1
-            sub = rel.split(os.sep)[0].replace('/', '_')
-            alt = '%s_%s' % (sub, fn)
-            if alt not in want and not os.path.exists(os.path.join(root, alt)):
-                want[alt] = rel
-    if len(want) > LINK_CAP:
-        newest = sorted(want.items(),
-                        key=lambda kv: max(c[0] for c in cand.get(
-                            os.path.basename(kv[0]), [(0, '')])), reverse=True)
-        want = dict(newest[:LINK_CAP])
-        if not quiet:
-            print('[links] capped at %d of %d' % (LINK_CAP, len(cand)),
-                  flush=True)
-    try:
-        present = os.listdir(root)
-    except OSError:
-        return (0, 0, 0)
-    # 3) create/refresh
-    for name, rel in want.items():
-        lp = os.path.join(root, name)
-        try:
-            if os.path.islink(lp):
-                if os.readlink(lp) == rel:
-                    continue
-                os.unlink(lp)
-            elif os.path.exists(lp):
-                continue                  # real file - the user's, hands off
-            os.symlink(rel, lp)
-            added += 1
-        except OSError as e:
-            if not quiet:
-                print('[links] %s: %r' % (name, e), flush=True)
-    # 4) drop stale links of ours
-    for name in present:
-        lp = os.path.join(root, name)
-        if not _link_is_ours(lp, root):
-            continue
-        tgt = os.path.join(root, os.readlink(lp))
-        if name not in want or not os.path.isfile(tgt):
-            try:
-                os.unlink(lp)
-                removed += 1
-            except OSError:
-                pass
-    return (added, removed, dup)
+    from r2_root_links import sync_root_links
+    return sync_root_links(directory, cap=LINK_CAP,
+                           max_depth=LINK_MAX_DEPTH, quiet=quiet)
 
 
 # R253 (.142i, REAL field file): everything our generators write carries an
@@ -27681,8 +27609,9 @@ def _gen_out(rv):
     """R109: what generators do with a finished file.
     1 (default) = QUEUE: fresh files get selected, files derived from the
     pending selection (range excerpt, texture) REPLACE it - the start dialog
-    asks AS SLICED / AS LEGACY as usual. 0 = PREVIEW ONLY: the file just
-    appears in the file list (check it in the 3D viewer first)."""
+    asks AS SLICED / AS LEGACY. When start confirmation is off, _SELECT_FILE
+    leaves the finished file for an explicit start instead of starting it.
+    0 = PREVIEW ONLY: the file just appears in the file list."""
     try:
         v = int(float(rv.get('gen_out', 1)))
     except (TypeError, ValueError):
@@ -27696,6 +27625,78 @@ def _sel_line(rv, rel):
         return ''
     _r = str(rel).replace('"', '').replace(';', '').replace("'", '')
     return '\n_SELECT_FILE FILE="%s"' % _r
+
+
+def _file_fix_target(directory, name):
+    """Resolve a file-fix request inside the SD root, preserving its alias.
+
+    The returned path is the resolved target, so an in-root LCD alias is not
+    replaced by the fixer's atomic rewrite. This check is not a defense
+    against an uncooperative process changing directory entries afterwards.
+    """
+    rel = str(name).strip().lstrip('/')
+    if (not rel or any(ord(ch) < 32 or ch in '\\";' for ch in rel)
+            or '..' in rel.split('/')):
+        raise ValueError('invalid file-fix path')
+    root = os.path.realpath(directory)
+    target = os.path.realpath(os.path.join(root, rel))
+    if os.path.commonpath((root, target)) != root or target == root:
+        raise ValueError('file-fix target outside SD root')
+    return rel, target
+
+
+def _file_fix_source_allowed(path):
+    """Reject known data exports and sealed calibration headers; I/O errors deny.
+
+    This first-line check is not a complete proof of file type or integrity.
+    """
+    if _is_data_file(path):
+        return False
+    try:
+        with open(path, 'rb') as source:
+            header = source.readline(128)
+    except OSError:
+        return False
+    return re.match(rb'^;\s*R2\s+(?:FLOW|SMOOTH|PA|RETRACT|TEMP|IRON)\s+SD\b',
+                    header, re.IGNORECASE) is None
+
+
+def _file_fix_idle_snapshot(status):
+    """Conservative admission filter, NOT a reservation or a motion fence.
+
+    Missing, contradictory, malformed or active states deny the operation.
+    The caller must still cope with state changing after this snapshot; other
+    start paths and external writers are not fenced by this predicate.
+    """
+    if not isinstance(status, dict):
+        return False
+    state = status.get('gcode_macro _STATE')
+    stats = status.get('print_stats')
+    sd = status.get('virtual_sdcard')
+    pause = status.get('pause_resume')
+    flow = status.get('gcode_macro _FLOW_SD')
+    webhooks = status.get('webhooks')
+    saved = status.get('save_variables')
+    if not all(isinstance(x, dict) for x in (state, stats, sd, pause, flow, webhooks, saved)):
+        return False
+    variables = saved.get('variables')
+    if not isinstance(variables, dict) or 'gen_busy' not in variables:
+        return False
+    busy = variables['gen_busy']
+    if busy is not False and not (type(busy) is int and busy == 0):
+        return False
+    if state.get('mode') != 'idle' or webhooks.get('state') != 'ready':
+        return False
+    if stats.get('state') not in ('standby', 'complete', 'cancelled'):
+        return False
+    if (sd.get('is_active') is not False or 'file_path' not in sd
+            or sd['file_path'] is not None or pause.get('is_paused') is not False):
+        return False
+    for key in ('file_position', 'file_size'):
+        value = sd.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value != 0:
+            return False
+    return all(flow.get(key) is False for key in ('active', 'abort_pending', 'cleanup_pending'))
 
 
 def _meta_finalize(p, src=None, force=False):
@@ -29522,7 +29523,7 @@ def watch(directory, interval=5.0, once=False):
                      'the next file selection' if '404' in str(e) else ''),
                   flush=True)
 
-    FIX_DONE = []          # R132: files fixed this pass (auto re-select)
+    FIX_DONE = []          # Files fixed this pass (readiness notification)
 
     def file_fix(kind, name):
         """R85: fix a file IN PLACE - no re-upload (LCD: Pre-Print > File >
@@ -29544,8 +29545,12 @@ def watch(directory, interval=5.0, once=False):
             _moonraker_gcode('RESPOND MSG="File fix: no file selected"\n'
                              'M117 Fix: no file\n_SOUND_LIB NAME=r2_error')
             return
-        rel = name.strip().lstrip('/')
-        p = os.path.join(directory, rel)
+        try:
+            rel, p = _file_fix_target(directory, name)
+        except (OSError, TypeError, ValueError):
+            _moonraker_gcode('RESPOND MSG="File fix: invalid path - request blocked"\n'
+                             'M117 Fix: bad path\n_SOUND_LIB NAME=r2_error')
+            return
         if not os.path.isfile(p):
             _drop147 = ('\nSAVE_VARIABLE VARIABLE=%s VALUE=\'\"\"\''
                         % _chan147) if _chan147 else ''
@@ -29554,42 +29559,40 @@ def watch(directory, interval=5.0, once=False):
                              'M117 Fix: no file\n_SOUND_LIB NAME=r2_error'
                              % rel + _drop147)
             return
-        # never touch a file while a print runs (the macro released the
-        # start dialog before queueing - this catches console races).
-        # R162 (.121 field log): the ONE-SHOT check killed the fix 3s after
-        # the macro had already released the dialog + CANCEL_PRINT_BASE -
-        # on the memory-pressured Pi the moonraker status lagged behind.
-        # Now: the R2 mode is the authority (mode idle = OUR system knows
-        # no print) and a contradicting print_stats gets re-checked for
-        # up to 10 s before the fix gives up.
-        def _fix_busy162():
-            try:
-                st = _moonraker_status()
-            except Exception:                               # noqa: BLE001
-                return None   # unknown - the macro side already guarded
-            if (st.get('print_stats') or {}).get('state') \
-                    not in ('printing', 'paused'):
-                return False
-            _m162 = (st.get('gcode_macro _STATE') or {}).get('mode', '')
-            if _m162 not in ('waiting', 'starting', 'printing', 'paused',
-                             'filament'):
-                return 'stale'   # R2 idle but print_stats busy -> winding down
-            return True
-        _busy162 = _fix_busy162()
-        _wait162 = 0.0
-        while _busy162 == 'stale' and _wait162 < 10.0:
-            time.sleep(1.0)
-            _wait162 += 1.0
-            _busy162 = _fix_busy162()
-        if _busy162 is True:
-            _moonraker_gcode('RESPOND MSG="File fix: blocked - a print is '
-                             'running"\nM117 Fix: printing\n_SOUND_LIB NAME=r2_error')
+        # This snapshot is an admission filter, not a reservation or a
+        # guarantee against a concurrent start or external writer. Never turn
+        # a timeout, missing field, or inconsistent status into permission.
+        try:
+            st = _moonraker_status(objs=['webhooks', 'print_stats',
+                'gcode_macro _STATE', 'gcode_macro _FLOW_SD',
+                'virtual_sdcard', 'pause_resume', 'save_variables'])
+            admitted = _file_fix_idle_snapshot(st) and not _printer_moving()
+        except Exception:                               # noqa: BLE001
+            admitted = False
+        if not admitted:
+            _moonraker_gcode('RESPOND MSG="File fix blocked: idle state not '
+                             'confirmed - select and request again when safe"\n'
+                             'M117 Fix: not ready\n_SOUND_LIB NAME=r2_error')
             return
-        # R188 (.134): the fix is LIVE work now - gen_busy=1 blocks every
-        # print start while the file is mid-rewrite (LCD sees 'Wait:
-        # generating'), gen_busy=0 at the end - on the error path too.
-        _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=1\n'
-                         'M117 Fix running: %s' % kind)
+        # Header I/O failures deny; don't rewrite known sealed calibration
+        # jobs or object-export data through the general file-fix path.
+        if not _file_fix_source_allowed(p):
+            _moonraker_gcode('RESPOND MSG="File fix blocked: data, calibration '
+                             'file or unreadable source"\nM117 Fix: protected\n'
+                             '_SOUND_LIB NAME=r2_error')
+            return
+        # gen_busy is a best-effort flag, not an ownership-bound fence.
+        # Start/resume paths and external writers still need a real reservation.
+        try:
+            sent_busy = _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=1\n'
+                                        'M117 Fix running: %s' % kind)
+        except Exception:                               # noqa: BLE001
+            sent_busy = False
+        if not sent_busy:
+            # A timeout can also mean the command was applied without an ACK.
+            # Do not write, and do not blindly clear someone else's flag.
+            print('[filefix] busy flag delivery uncertain; fix not started', flush=True)
+            return
         try:
             base = os.path.basename(rel)
             if kind == 'retract':
@@ -29761,8 +29764,8 @@ def watch(directory, interval=5.0, once=False):
                              'M117 Fix error\n_SOUND_LIB NAME=r2_error' % e)
             print(f'[filefix] {rel}: {e!r}', flush=True)
         else:
-            # R132: completed without error -> eligible for the auto
-            # re-select (the start dialog was released before the fix)
+            # Completed without error -> eligible for the readiness notice.
+            # A released start dialog is not reselected automatically.
             FIX_DONE.append(rel)
         finally:
             # R188: always release the busy flag - a stuck gen_busy would
@@ -30765,16 +30768,13 @@ def watch(directory, interval=5.0, once=False):
             # update script queries it to PROVE the restart took effect;
             # rate-limited to 10s so a down klippy cannot stall the loop
             # (the push is retried on a later pass until it sticks).
-            # R252: publish WHICH engine runs (stable / experimental copy)
-            # so the LCD row and the update script can prove it.
-            if str(rv.get('postproc_engine', '')) != os.environ.get(
-                    'R2_PP_ENGINE_ACTIVE', 'stable'):
+            # Keep the existing stable status value for compatibility. Ignore
+            # the old environment switch; this process always runs one engine.
+            if str(rv.get('postproc_engine', '')) != 'stable':
                 if time.monotonic() - _pe252_t['t'] >= 10.0:
                     _pe252_t['t'] = time.monotonic()
                     _moonraker_gcode(
-                        'SAVE_VARIABLE VARIABLE=postproc_engine VALUE="\\"%s\\""'
-                        % ('next' if os.environ.get('R2_PP_ENGINE_ACTIVE') == 'next'
-                           else 'stable'))
+                        'SAVE_VARIABLE VARIABLE=postproc_engine VALUE="\\"stable\\""')
             if not _pb216_done[0] \
                     and str(rv.get('postproc_build', '')) != _pb166 \
                     and time.monotonic() - _pb166_t['t'] >= 10.0:
@@ -31782,29 +31782,28 @@ def watch(directory, interval=5.0, once=False):
         except Exception as e:                              # noqa: BLE001
             print(f'[del] error: {e!r}', flush=True)
 
-        # R132 field log .92: a fix during the start dialog released the
-        # dialog (the file changes on disk) - after fixing, the file comes
-        # BACK ON ITS OWN: re-select it so only the confirmation is left.
+        # A completed fix is not a new print-start authorization. In
+        # particular, start_confirm may be OFF or the user may have selected
+        # another file while the fix ran. Report readiness without reselecting.
         try:
             frs = str(rv.get('fix_reselect', '') or '').strip()
             if frs:
                 if frs in FIX_DONE:
                     _moonraker_gcode(
                         'SAVE_VARIABLE VARIABLE=fix_reselect VALUE=\'""\'\n'
-                        'RESPOND MSG="[OK] {0} fixed - re-loaded, just '
-                        'confirm the start"\n'
-                        'M117 Fixed - confirm?\n'
-                        '_SOUND_LIB NAME=r2_done\n'
-                        'SDCARD_PRINT_FILE FILENAME="{1}"'.format(frs, frs))
-                    print(f'[fixreselect] {frs} re-selected after fix',
+                        'RESPOND MSG="[OK] File fix finished - select the file '
+                        'explicitly from the file list when ready"\n'
+                        'M117 Fix done: select file\n'
+                        '_SOUND_LIB NAME=r2_done')
+                    print(f'[fixreselect] {frs} fixed; explicit selection required',
                           flush=True)
                     reselect_wait.pop(frs, None)
                 else:
                     # R133: BE PATIENT - the fix may still be queued or
                     # running (the macro writes the nonce after the file
                     # vars, paced). Clearing on the first glance killed
-                    # every auto-reload in the field. 12 passes (~1 min)
-                    # without completion = genuinely stale.
+                    # the completion notice. After 12 passes the pending
+                    # notification is dropped as stale; no print is started.
                     reselect_wait[frs] = reselect_wait.get(frs, 0) + 1
                     if reselect_wait[frs] >= 12:
                         _moonraker_gcode(
@@ -34943,8 +34942,8 @@ def watch(directory, interval=5.0, once=False):
                     print('[links] %d added, %d removed (folder outputs in '
                           'the gcodes root)' % (_la249, _lr249), flush=True)
                 if _ld249:
-                    print('[links] %d basename collision(s) - the newest '
-                          'output owns the root name' % _ld249, flush=True)
+                    print('[links] %d basename collision(s) - stable aliases retained'
+                          % _ld249, flush=True)
             except Exception as e:                  # noqa: BLE001
                 print('[links] sync failed: %r' % e, flush=True)
             try:
@@ -35369,145 +35368,12 @@ def watch(directory, interval=5.0, once=False):
 
 
 # =====================================================================================
-#  R252 (.142h) - TWO THINGS THE USER ASKED FOR IN THE .142g FIELD ROUND
-#
-#  (1) ENGINE SWITCH. Instruction, word for word: do not keep rebuilding the
-#      post-processor we run today - keep it, make a COPY of it and work on
-#      the copy, and put a switch on the LCD (System menu) so the stable or
-#      the experimental one runs, with an instant way back.
-#      This file stays the ONLY entry point the service starts. Before it
-#      does anything in --watch mode it reads the switch (save_variables
-#      'pp_engine', read from the FILE so it works with klippy down) and, if
-#      it says 'next', hands over to r2_postproc_next.py - the copy. A
-#      syntax error, a missing copy or a handover that blew up in the last
-#      15 minutes keeps the STABLE engine running and says so loudly. Nothing
-#      about the print flow, the macros or the menus depends on this.
-#      `--engine=stable|next` on the command line beats the switch.
-#
-#  (2) EVIDENCE PACK ("Doctor"). Every shutdown round started with "how do I
-#      get you the log?". r2_collect.py builds ONE file (versions, host,
-#      services, watcher state, settings, the klippy incident digest, the log
-#      tail, the newest MCU snapshot, printer.cfg) into
-#      gcodes/crash_archive/ - as .txt AND as .txt.gcode, because
-#      Mainsail/the stock SD list only show files they consider printable
-#      (that is why the old .log snapshots were invisible). Started from the
-#      LCD (System > Diagnostics > "Log pack") via doctor_nonce, or by hand:
-#      python3 tools/r2_collect.py
+#  The former stable/experimental handover has been retired. Both CLI names
+#  execute this implementation; saved pp_engine values and old --engine flags
+#  cannot redirect the watcher to an outdated copy on an existing installation.
+#  The diagnostic evidence-pack hook below is independent of engine choice.
 # =====================================================================================
 _TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
-PP_NEXT_FILE = os.path.join(_TOOLS_DIR, 'r2_postproc_next.py')
-_PP_FAIL_FILE = os.path.join(_TOOLS_DIR, 'pp_engine_fail.json')   # gitignored,
-                                                       # like watch_state.json
-_PP_FAIL_BRAKE = 900.0          # 15 min: a handover that died is not repeated
-
-
-def _pp_var_path(argv):
-    """The variables file the gate must read. watch() computes it from the
-    gcodes dir's parent - the gate runs BEFORE watch(), so it derives the
-    same path from the command line itself (VAR_PATH is still None there)."""
-    for i, a in enumerate(argv):
-        if a == '--watch' and i + 1 < len(argv):
-            return os.path.join(
-                os.path.dirname(os.path.abspath(argv[i + 1].rstrip('/'))),
-                'variables.cfg')
-    return VAR_PATH
-
-
-def _pp_engine_choice(argv):
-    """-> (engine, source). Command line beats the LCD switch beats stable."""
-    for a in argv:
-        if a.startswith('--engine='):
-            v = (a.split('=', 1)[1] or 'stable').strip().lower()
-            return ('next' if v in ('next', 'experimental', 'new', 'copy')
-                    else 'stable'), 'command line'
-    try:
-        _vp = _pp_var_path(argv)
-        if _vp and os.path.isfile(_vp):
-            rv = _read_vars(_vp) or {}
-            v = str(rv.get('pp_engine', 'stable') or 'stable').strip().lower()
-            if v in ('next', 'experimental', 'new', 'copy'):
-                return 'next', 'LCD switch'
-            return 'stable', 'LCD switch'
-    except Exception:                                   # noqa: BLE001
-        pass
-    return 'stable', 'default'
-
-
-def _pp_fail_write(reason):
-    try:
-        import json
-        with open(_PP_FAIL_FILE, 'w') as f:
-            json.dump({'t': time.time(), 'reason': str(reason)[:400]}, f)
-    except Exception:                                   # noqa: BLE001
-        pass
-
-
-def _pp_fail_age():
-    try:
-        return time.time() - os.path.getmtime(_PP_FAIL_FILE)
-    except Exception:                                   # noqa: BLE001
-        return 1e9
-
-
-def _pp_engine_gate(argv):
-    """Hand over to the experimental copy when the switch says so.
-
-    Returns the engine this process is running as. Called from main() for
-    --watch only: the diagnostics (--file-check, --obj, generators) always
-    run on the STABLE code, so a broken experiment can never take the
-    troubleshooting tools down with it.
-    """
-    if os.environ.get('R2_PP_ENGINE_ACTIVE') == 'next':
-        return 'next'
-    eng, src = _pp_engine_choice(argv)
-    if eng != 'next':
-        return 'stable'
-    if not os.path.isfile(PP_NEXT_FILE):
-        _pp_fail_write('copy missing: %s' % PP_NEXT_FILE)
-        print('[engine] switch says EXPERIMENTAL but %s is missing - staying '
-              'on the stable engine' % PP_NEXT_FILE, flush=True)
-        return 'stable'
-    age = _pp_fail_age()
-    if age < _PP_FAIL_BRAKE:
-        print('[engine] switch says EXPERIMENTAL but the last handover failed '
-              '%.0fs ago - staying on stable (fix it, then press the switch '
-              'again in %.0fs)' % (age, _PP_FAIL_BRAKE - age), flush=True)
-        return 'stable'
-    try:
-        with open(PP_NEXT_FILE, encoding='utf-8') as f:
-            compile(f.read(), PP_NEXT_FILE, 'exec')
-    except SyntaxError as e:
-        _pp_fail_write('syntax error: %r' % (e,))
-        print('[engine] the experimental copy does not even parse (%r) - '
-              'staying on stable' % (e,), flush=True)
-        return 'stable'
-    print('[engine] %s says EXPERIMENTAL -> handing over to %s'
-          % (src, os.path.basename(PP_NEXT_FILE)), flush=True)
-    _moonraker_gcode(
-        'RESPOND MSG="[i] Post-processor: EXPERIMENTAL engine (%s). Back any '
-        'time: System > Post-Processor > Use stable."' % POSTPROC_BUILD)
-    os.environ['R2_PP_ENGINE_ACTIVE'] = 'next'
-    try:
-        import runpy
-        runpy.run_path(PP_NEXT_FILE, run_name='__main__')
-    except SystemExit:
-        raise
-    except BaseException as e:                          # noqa: BLE001
-        _pp_fail_write('handover failed: %r' % (e,))
-        print('[engine] the experimental engine died: %r - falling back to '
-              'stable' % (e,), flush=True)
-        try:
-            _moonraker_gcode(
-                'RESPOND MSG="[!] Experimental post-processor failed - back on '
-                'the STABLE one. System > Post-Processor shows the state."')
-        except Exception:                               # noqa: BLE001
-            pass
-        return 'stable'
-    # The experimental engine returned without exiting: do NOT start a second
-    # watch loop in this process.
-    print('[engine] the experimental engine returned - exiting instead of '
-          'running a second watch loop', flush=True)
-    sys.exit(0)
 
 
 _DOCTOR_STATE = {'nonce': None}
@@ -35543,9 +35409,10 @@ def main():
         if len(args) < 2:
             print('usage: r2_postproc.py --watch DIRECTORY [--once]')
             sys.exit(1)
-        # R252: the engine switch (see the block above main()). Only the
-        # daemon hands over - the diagnostics never do.
-        _pp_engine_gate(args)
+        # Accept historical --engine=... flags, but never hand off to a
+        # separate implementation, including with old saved pp_engine values.
+        if any(a.startswith('--engine=') for a in args[2:]):
+            print('[engine] legacy engine option ignored; single post-processor active', flush=True)
         watch(args[1], once='--once' in args)
         return
     if args[0] == '--label':

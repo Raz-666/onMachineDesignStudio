@@ -256,7 +256,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.107`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107a`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -433,19 +433,18 @@ Inspect the printer regularly.
 
 ## 2. The system in five minutes
 
-**One idea carries the whole system: every file gets intercepted before it
-prints.** A small Python service watches the gcodes folder and enriches every
-arriving file; the macro layer catches every print start and holds it until you
-have decided how it should run. Between the two, the printer always knows what
-a file contains — material, layers, features, speeds — and can take over any
-parameter without re-slicing.
+**Intended file-to-print flow.** A Python service watches eligible G-code and
+can add markers and file information. Start macros offer a decision dialog on
+supported paths. Coverage of every file type and start path is not proven:
+check the selected file, detected features and start mode before printing.
+Offline tests are not an approval of the installed firmware or printer.
 
 **The Python tools (tools/)**
 
 | Tool | What it does | When it runs |
 |---|---|---|
-| `r2_postproc.py` | THE interceptor: watches the gcodes folder (systemd service, 1 s heartbeat). Tags every new G-code with `LAYER_MARK` layer markers, an `APPLY_TYPE` marker after every `;TYPE:` comment and a `_FILE_INFO` parameter block (material, layer height × count, line widths, flow ratio, PA, by-object, nozzle, wall loops, measured per-feature speeds and accels). Contains the generators (Range, Labels, calibration towers, bridging test, resonance plates) and the plot converters (PNG/JPEG/SVG/PDF/TXT → pen-plotter G-code). | continuously (service) |
-| `r2_postproc_next.py` | **the experimental copy** of the post-processor: byte for byte the same code as `r2_postproc.py` from .142h on, and from now on the file where new development happens. Never started directly — the stable file hands over when the LCD switch (System > PP engine) says `next`; a broken copy falls back to stable by itself (ch. 19a3) | selected by the switch |
+| `r2_postproc.py` | THE interceptor: watches the gcodes folder (systemd service, 1 s heartbeat). Can tag eligible G-code with `LAYER_MARK` layer markers, an `APPLY_TYPE` marker after every `;TYPE:` comment and a `_FILE_INFO` parameter block (material, layer height × count, line widths, flow ratio, PA, by-object, nozzle, wall loops, measured per-feature speeds and accels). Contains the generators (Range, Labels, calibration towers, bridging test, resonance plates) and the plot converters (PNG/JPEG/SVG/PDF/TXT → pen-plotter G-code). | continuously (service) |
+| `r2_postproc_next.py` | Compatibility entry point for old imports and CLI calls. Executes `r2_postproc.py`; it is not another engine or fallback. Both files must be installed together. | legacy callers |
 | `r2_collect.py` | **the evidence pack**: one file with versions, host health, services + journals, the watcher state, `variables.cfg`, `printer.cfg`, a compact incident digest out of `klippy.log` (shutdowns, probe failures, the worst Reactor stalls with stacks, MCU statistics), the log tail and the newest MCU snapshot — written to `gcodes/crash_archive/` as `.txt` + `.txt.gcode` so Mainsail lists it for download (ch. 19a2) | on demand (LCD System > Diagnostics, or SSH) |
 | `make_label_fonts.py` | builds the label fonts (stroke skeletons) that are baked into `r2_postproc.py` — SMOOTH, MONO and the small-text fonts COND, NARROW, CAPS. | build time only (not needed on the Pi) |
 | `macro_render_test.py` | the 900+ test battery the package is built against | after edits |
@@ -524,14 +523,12 @@ every `;TYPE:` comment. The console logs one line per file, e.g.
 folder is processed, foreign downloads included. Files already carrying the
 tag are skipped (nothing is double-processed).
 
-**Selecting on the LCD.** The printer's file list (M24 path) opens the start
-dialog before anything moves (see 3.5). At the moment you SELECT a file, its
-`_FILE_INFO` is replayed to the system: Pre-Print > File info + Live Tuning > File (G-code) immediately.
-Since .135 it also carries `SEQWARN=n` — the sequence audit's count of impossible feature
-orders (ironing on layer 1 or before the layer's first top, brim outside the first layers,
-top surface on layer 1). It is a FLAG only: tagged data always wins, nothing is rewritten.
-shows THAT file's values — material, layers, speeds, features — never
-leftovers from the previous print.
+**Selecting on the LCD.** Supported selection paths can open the start dialog;
+homing and preheat may occur before the decision. The watcher attempts to
+replay `_FILE_INFO` to Pre-Print > File info and Live Tuning > File (G-code).
+Selection/preview identity and error handling are not fully verified; do not
+assume displayed values always match the currently held file. `SEQWARN=n`
+is a sequence-audit flag, not a rewrite.
 
 **What the selection preview tells you** (Pre-Print > File info, same data as the
 Live Tuning > File (G-code) panel):
@@ -544,14 +541,13 @@ Live Tuning > File (G-code) panel):
 | By-object | sequential printing detected (several objects, Z falls) |
 | Feat | R220: the features this file really contains, as compact codes (WO WI = walls, IS/IL = infill, ST/SB = surfaces, BR/BM = bridge/brim, SU support, IR ironing, C1..C9 custom blocks). Press = the full TYPES list. Same row in Start? > File info |
 
-**Preheat on select (182 °C):** the moment a file is
-selected the nozzle preheats to **182 °C** and the bed to 60 °C — the
-nozzle value is the **filament-swap level**: hot enough to change filament
-(the extruder needs ≥180 °C) while the start dialog still asks AS SLICED /
-AS LEGACY, still below serious ooze. Editable: Pre-Print > Preheat (OFF)
-there → **the selection stays cold** (no preheat at selection); after you
-decide, the start sequence heats the usual way — home, mesh, target temps,
-purge — the "last few degrees" shortcut only applies to the standby preheat.
+**Preheat on select:** when enabled, the dialog path requests saved standby
+targets (defaults: nozzle 182 °C, bed 60 °C). On the `SDCARD_PRINT_FILE`
+dialog path, new preheat follows loading, holding and the initial homing; on
+the fresh `M24` dialog path it follows the initial intercept too. Other start
+paths and failures have not been fully verified. Pre-Print > Preheat can
+disable this request; OFF does **not** prove the machine is cold or clear
+previous targets. Homing may happen before the decision.
 
 **Two file quirks the system flags and FIXES for you — in place, no
 re-upload:**
@@ -592,7 +588,9 @@ insert ~100 ms micro-pauses between the disk writes — the Pi Zero never faces
 a write burst. While a print runs the pauses no-op (a dwell would stutter
 motion).
 
-### 3.2 What the tools do with every file — the flow
+### 3.2 Intended file-to-print flow
+
+The diagram illustrates supported paths, not a guarantee for every file or start path.
 
 ```
 upload / copy / scp ──►  gcodes folder
@@ -625,8 +623,8 @@ skippable, and the print can be ended normally at any planned layer (ch. 6.5).
 
 ### 3.3 G-code file types and how the system tells them apart
 
-The system classifies every file — this decides what the start dialog offers
-and which automatic rules apply:
+The system attempts to classify eligible files. Detection can be incomplete;
+check the classification and the start dialog before printing:
 
 | File type | How it is detected | What the system does |
 |---|---|---|
@@ -743,7 +741,8 @@ report what they did.
 
 ### 3.5 The start dialog — AS LEGACY or AS SLICED
 
-Every print start (print button, LCD list, PRINT_START) stops at the dialog:
+Supported print-start paths are intended to reach the dialog. Complete coverage
+of all entry points has not been verified; check the selected start path:
 
 | Mode | LCD / console | What rules |
 |---|---|---|
@@ -1038,8 +1037,8 @@ normalizes 12 slicer families' dialects into one language (layer comments →
 `LAYER_MARK`, feature names → the 16 internal codes, header → file info), the
 interceptors translate Marlin habits on the fly (M104/M106/M140/M109/M204/
 M220/SET_RETRACTION/SET_PRESSURE_ADVANCE are OUR macros), and PRINT_START/
-PRINT_END wrap every file in the same choreography. What the system cannot
-translate it DETECTS and offers a fix for (volumetric E, Bowden-era retracts).
+PRINT_END provide the supported choreography. Unsupported commands and file
+types are not guaranteed to be detected or converted; inspect unfamiliar G-code.
 
 **What you get when you slice the RIGHT way — the full package:**
 
@@ -1309,8 +1308,8 @@ override it once:
 
 | Mode | What happens |
 |---|---|
-| **QUEUE** (default) | the new file lands in the print queue: it is selected for printing right away — the LCD start selection jumps to it, you press Print and the start dialog opens. If the generator worked ON a selected file (range excerpt, texture), the new file REPLACES the selection |
-| **PREVIEW** | the file is only written and selected for the 3-D preview on the Pi (Mainsail/Fluidd) — nothing is queued, the current selection stays untouched |
+| **QUEUE** (default) | with start confirmation enabled, the generator requests selection and the start dialog; a derived file may replace the pending selection. With confirmation disabled, automatic selection is skipped: the output stays on disk and must be started explicitly from the file list. |
+| **PREVIEW** | the file is written for inspection in the file list; the generator does not request automatic selection. |
 
 Console/Mainsail: `_GEN_OUT_SET OUT=QUEUE` (or `OUT=PREVIEW`,
 `OUT=SELECT`, `OUT=1/0`), per run e.g. `GEN_CABLE_TIES COUNT=8 OUT=PREVIEW`.
@@ -2322,10 +2321,11 @@ slicer-true and the file header says so. Regression-tested: at depth
 5. **check it in the 3D viewer** — nothing auto-starts, by design,
 6. print the `_TX` file like any other (AS SLICED keeps the texture).
 
- Steps 5–6 follow **After gen** (ch. 5.0): QUEUE selects the `_TX`
-result for printing and REPLACES the source file's selection (the source
-itself stays on disk, untouched); PREVIEW ONLY leaves the selection alone.
-In both modes nothing ever starts printing by itself.
+ Steps 5–6 follow **After gen** (ch. 5.0): with start confirmation enabled,
+QUEUE can select the `_TX` result and replace the pending source selection
+(the source stays on disk). With confirmation disabled, automatic selection is
+skipped; PREVIEW ONLY also leaves selection to the user. Select and start the
+file explicitly when ready.
 
 | Parameter | Range | Meaning |
 |---|---|---|
@@ -3559,17 +3559,16 @@ Start/Resume/Pause/Cancel), **Control** and **Tune** stay. Start dialog and
 live tuning sit right at the top. Every line fits the 16 characters
 of the 12864 display — the value you edit is always visible (test-enforced).
 
-**SD Card = Klipper's list, with EVERY folder in it.** The folder browser we
-built stays PARKED (it kept its own copy of the whole folder tree inside
-Klipper, and the display side of it could block the Reactor at exactly the
-wrong moment at print start) - but the flat stock `vsdlist` is not a
-limitation any more: the post-processor mirrors **every printable file of a
-subfolder as a link in the gcodes root** (up to 200, three levels deep,
-`<subfolder>_<name>.gcode` on a name clash; a real root file always wins, dead
-links are swept, `.stl.gcode` exports never appear). Klipper opens the link
-directly, so the stock list holds the whole library and M23 (our takeover of
-the file tap) routes the pick into the normal start dialog. Nothing is copied
-and nothing is moved - the file keeps its folder. Additionally, the two
+**SD Card = Klipper's flat list, with bounded folder aliases.** The folder
+browser stays PARKED: it could block Klipper's Reactor at print start. The
+post-processor exposes eligible files from subfolders as links in the gcodes
+root, but this is **not complete library coverage**: at most 200 managed links,
+three levels deep, subject to filesystem errors and name restrictions. It logs
+when discovered files or deeper folders are omitted. A real root file always
+wins; `.stl.gcode` exports are excluded. Klipper opens the link directly and
+M23 routes the pick into the start dialog. Nothing is copied or moved.
+Link selection has offline tests against the pinned Klipper reference, not a
+field validation of the installed firmware. Additionally, the two
 folders a print actually comes from are one press away as submenus of SD
 Card:
 **Optimized** (the tuned library, 40 slots) and **Generated** (every
@@ -3602,19 +3601,23 @@ What follows from that:
   rebuilt every scan). To really delete, delete the file in its folder —
   on the LCD: the SD Card submenu (**Optimized** / **Generated**), or in
   Mainsail under **Dateien → folder**.
-- **Deleting the file makes the link dead.** The watcher sweeps dead links
-  every pass, so the stale entry cleans itself up. Nothing else breaks.
+- **Deleting the file makes the link dead.** The watcher removes a stale link
+  only when its ownership manifest still records the same target and the scan
+  was complete. Older unmarked links and user links are deliberately left
+  alone; inspect them manually rather than assuming every dead link is swept.
 - **Editing/starting a link edits/starts the original** — that is the point:
   one file, shown in two places. Do not be surprised that the mtime of the
   original changes after a print.
 - **A real file with the same name always wins.** If you ever put a real
   `Frames_V05….gcode` in the root, the link is not created; the root copy is
   what prints.
-- **Limits on purpose:** max 200 links, three folder levels deep, name clash
-  → `<subfolder>_<name>.gcode`, `.stl.gcode` exports never appear (they are
-  not print jobs). The watcher never processes a link (it would re-tag the
-  original through the link on every pass) — the original is processed in its
-  own folder, once.
+- **Limits:** max 200 managed links and three folder levels; on a name clash
+  a stable alternate is used. Other generator lists have their own limits.
+  `.stl.gcode` exports are excluded. The watcher skips links instead of
+  processing the original again through them. The hidden manifest and lock
+  file are needed for safe ownership tracking; do not remove them while a
+  watcher runs. A crash before saving the manifest can leave an unmarked
+  alias, which is preserved rather than automatically deleted.
 - **Mainsail/Auto-refresh:** yes, the file list refreshes constantly — that
   is moonraker's file-manager metadata (every print start/end, every
   upload, every link rebuild changes it). The flip-flop you may see in the
@@ -3709,7 +3712,7 @@ The old hold setter remains a compatibility interface to fixed output.
 | Bed Mesh | Level old files · Mesh ON/AUTO/OFF · Save after · Adaptive · Travel cap · Calibrate now · Load…/Delete… |
 | Range/Stop | Stop@ layer + From/To (capped to the selected file's layer count!) + Floor/Top (each FOOTPRINT or OUTLINE, each GRID or SOLID fill) + Brim + Create excerpt (ch. C.1) |
 | Filament | Load / Load length / Unload / Unload length / Change (M600) — available BEFORE the print too |
-| File fixes (in File menu) | **Ret:** verdict line (FIX!/can/fixed/fw) · RetFix ON/OFF — auto-treats every NEW upload's clean retract pairs into G10/G11 (old Bowden-era files) · RetFix file (offered only for fix/can) + Vol->mm fix + Fix flow cap (Cap value) + Fix travel accel (TAcc value) — repair the SELECTED file directly on disk (start beep + done beep, markers survive) |
+| File fixes (in File menu) | **Ret:** verdict line (FIX!/can/fixed/fw) · RetFix ON/OFF — auto-treats every NEW upload's clean retract pairs into G10/G11 (old Bowden-era files) · RetFix file (offered only for fix/can) + Vol->mm fix + Fix flow cap (Cap value) + Fix travel accel (TAcc value) — repair the SELECTED file directly on disk. After a fix, explicitly select the file again; completion does not start or reselect it. A fix is refused when the required idle/SD/calibration status is missing or inconsistent, when motion is detected, or for known protected calibration/data files. This status check is not an exclusive reservation: concurrent starts or external file writers are not ruled out. |
 | OBJ: object only | **G-code → OBJ** of the selected file: every extrusion move becomes a ribbon of measured width + layer height — a mesh of the PURE OBJECT. Supports, skirt, brim, prime tower, custom helper blocks and the ironing pass are skipped (the summary names what went out). Result: an OBJ object-shell export — view it, re-slice it, share it. Idle only (the watcher reads the whole source). Console: `OBJ_EXPORT FILE=…` |
 | Plotter | only when a plot file is selected: PEN FILE · pen speed % · Pen Z · Shift X/Y · Reset overrides — at the very END of Pre-Print |
 | Texture | acts on the SELECTED file: File (shows the target) · Mode OFF/Fuzzy/Bumps · Fuz thick · Fuz dens · Pattern (**library of 21 + MAP**, 3 pages, seamless snap) · Around · Height · Depth · Seed · Img (MAP source) · **Fixed presets** (Orca/Hide/Subtle/Grip) · **Vorlagen** (.136m: the LIBRARY, 27 looks since R253 — appearance names like Rattan/Sandstein/Seil; one press loads ALL settings and the answer names them: pattern, size, depth, direction; delete refuses, your own save under such a name numbers itself; own page counter) + **My presets** · > Apply (2×) · How it works — writes a NEW `_TX` file (ch. 5.9), never auto-starts |
@@ -3818,8 +3821,7 @@ R/G/B + presets.
 
 **System:** File check (+ Retag old 2×), **Gen jobs** (queue state + clear,
 .136u), restarts (2×), Pi shutdown (2×), **Force end print**, save config
-(2×, warns that the LCD goes dark), **PP engine** (stable ⇄ experimental
-post-processor, one press, plus an explain row), **Diagnostics > Log pack**
+(2×, warns that the LCD goes dark), **PP engine** (single-engine status and build, no switch), **Diagnostics > Log pack**
 (collects the evidence file for a support round — nothing to type), **MCU
 Recovery** (auto-recovery
 ON/OFF — see ch. 19), status, 
@@ -3929,9 +3931,9 @@ Print running (legacy file) - live tuning and overwrites ACTIVE
 | EMERGENCY_STOP | immediate halt |
 | FILE_CHECK | **g-code inventory**: scans every file's tag version — how many are current, old (upgradeable), untouched (never processed) or plotter files — each file listed on the console with age + size. `FILE_CHECK RETAG=1` (2×/CONFIRM=1) additionally upgrades old + untouched files to the current markers: **.r2bak backup first**, never while printing, max 20 per run. LCD: System > File check + STALE (v4: functional, pre-.86 info line — RETAG adds the new keys) |
 | SET_RECOVERY MODE=on/off | **MCU-shutdown auto-recovery** switch (default ON). Console only; no MCU Recovery LCD entry is shipped. Reads from the variables FILE — no macro can run while klippy is dead, so the switch must survive outside klippy's RAM |
-| SET_PP_ENGINE MODE=stable\|next | **which post-processor runs**: `stable` = `tools/r2_postproc.py` (the engine of today), `next` = `tools/r2_postproc_next.py` (a byte-for-byte COPY of it — all new work happens there). The service always starts the stable file; it reads this switch from the variables FILE and hands over. A missing/broken copy, or a handover that died in the last 15 min, keeps the stable engine running. LCD: System > PP engine (one press flips it) — no restart needed |
-| PP_ENGINE_INFO | shows switch / actually running engine / build, and how to go back |
-| DOCTOR_PACK | **evidence pack** for a support round: one file with build stamps, host health, the three services + journals, the watcher state files, variables.cfg, printer.cfg, a compact **incident digest** cut out of klippy.log (every shutdown/probe failure, the worst Reactor stalls **with their stacks**, the MCU statistics around each shutdown), the last 3 MB of the raw log and the newest MCU snapshot. Lands in `gcodes/crash_archive/R2-DOCTOR-<date>.txt.gcode` (+ `.txt` twin) — Mainsail only lists printable files, hence the `.gcode` tail; the post-processor skips every `R2-DOCTOR-*` file, so it can never be printed. Idle-gated. LCD: System > Diagnostics > Log pack. No display: `python3 tools/r2_collect.py`. R253: the macro was called R2_DOCTOR in .142h, and that name halted the boot (Klipper rejects a digit in position 2); the old spelling still forwards here, so nothing that was written against .142h breaks |
+| SET_PP_ENGINE MODE=stable\|next | **Compatibility command:** reports the single engine and stores `unified`; old choices no longer switch or provide fallback. LCD: System > PP engine shows status. |
+| PP_ENGINE_INFO | shows the single-engine status and build; no switch or automatic fallback |
+| DOCTOR_PACK | **evidence pack** for a support round: one file with build stamps, host health, the three services + journals, the watcher state files, variables.cfg, printer.cfg, a compact **incident digest** cut out of klippy.log (every shutdown/probe failure, the worst Reactor stalls **with their stacks**, the MCU statistics around each shutdown), the last 3 MB of the raw log and the newest MCU snapshot. Lands in `gcodes/crash_archive/R2-DOCTOR-<date>.txt.gcode` (+ `.txt` twin) — Mainsail only lists printable files, hence the `.gcode` tail; the post-processor skips `R2-DOCTOR-*` files; do not select the log pack for printing. Idle-gated. LCD: System > Diagnostics > Log pack. No display: `python3 tools/r2_collect.py`. R253: the macro was called R2_DOCTOR in .142h, and that name halted the boot (Klipper rejects a digit in position 2); the old spelling still forwards here, so nothing that was written against .142h breaks |
 
 All destructive paths need TWO presses (60 s window). Serial link: UART (ch. B.5).
 
@@ -4014,8 +4016,8 @@ When something fails, the only thing that is ever needed is **one file**:
 Why it is built this way: moonraker/Mainsail only LIST files they consider
 printable, which is exactly why the old crash snapshots (`mcu-*.log`) were in
 that folder and invisible. The pack therefore carries the `.gcode` tail, and
-the post-processor skips every `R2-DOCTOR-*` name, so the file can never be
-printed or tagged by accident. The `.txt` twin sits next to it for the case
+the post-processor skips `R2-DOCTOR-*` names. This is not a print lock;
+do not select the log-pack G-code for printing. The `.txt` twin sits next to it for the case
 that you read it on a PC.
 
 What is inside (that is why one file is enough): build stamps of macros,
@@ -4029,32 +4031,16 @@ MCU snapshot from `crash_archive/` · the file inventory of the gcodes folder.
 It only reads — nothing is changed, no `sudo`, no service is touched — and it
 waits for idle because it copies logs off the SD card.
 
-### 19a3. Two post-processors: the switch (stable ⇄ experimental)
+### 19a3. One post-processor and the legacy entry point
 
-The post-processor (`tools/r2_postproc.py`) is the one part that rewrites your
-G-code, so it is the one part that must never be "rebuilt while you are
-printing". From .142h there are two files:
-
-| File | Role |
-|---|---|
-| `tools/r2_postproc.py` | **stable** — the engine you have been printing with. Stays the entry point the service starts. |
-| `tools/r2_postproc_next.py` | **experimental** — a byte-for-byte copy of it. Every new development happens here from now on. |
-
-LCD: **System > PP engine: stable** — one press flips it to **EXPERIMENTAL**;
-the row shows `runs: …` with what is really running, so you can see that the
-switch took effect. **No restart, no `sudo`.** The way back is the same press:
-
-- The service always starts the **stable** file. It reads the switch and hands
-  over to the copy only when the switch says so.
-- The copy is checked before the handover: **a syntax error keeps the stable
-  engine running**, and a handover that actually died is **braked for 15
-  minutes** (so a broken experiment cannot loop the daemon).
-- `--engine=stable` on the command line beats the switch, for the case that
-  the display is unreachable:
-  `python3 tools/r2_postproc.py --watch ~/printer_data/gcodes --engine=stable`
-- The diagnostics (`--file-check`, generators, `--stl`) always run on the
-  **stable** code, so the troubleshooting tools work even while an experiment
-  is broken.
+`tools/r2_postproc.py` is the sole implementation and the systemd service
+entry point. `tools/r2_postproc_next.py` is a compatibility entry point for
+older imports and commands; it executes the canonical file, so both must be
+installed together. It is not a separate fallback. Saved `pp_engine` values
+and legacy `--engine=stable|next` flags no longer change the running code.
+The LCD status reports the engine/build; it does not switch engines. Updating
+or rolling back still requires a complete matching package and the normal
+service restart. No automatic fallback to an older engine is promised.
 
 ### 19b. setup.sh / update.sh — wizards, backups, change modes
 
@@ -4257,11 +4243,11 @@ is a switch you can turn off.
 | "Minimum cruise ratio not applied" | it IS passed (SET_VELOCITY_LIMIT, Klipper ≥ v0.12) — the console confirms: "[OK] minimum cruise ratio … -> Klipper" + "Machine limits -> Klipper: …" at start |
 | SYNC_GANTRY needs force_move | [force_move] enable_force_move: True |
 | KAMP meshes the whole bed | check KAMP_Settings.cfg margin |
-| Dialog/menus "did nothing", mode stuck 'waiting' | .30 bug, fixed in .31 (dialog schedules its decision waiter, PRINT_START heals stale modes); dead watcher: .32 _WATCHDOG re-arms it every 5 s |
+| Dialog/menus "did nothing", mode stuck 'waiting' | Error cleanup is not fully verified. In an offline model, a load failure left waiting mode without the decision waiter; this start path now delays new preheat until after load, hold and initial homing, but earlier heater targets are not automatically cleared. Do not assume the watchdog always repairs the state. |
 | "Extrude below minimum temp" at a legacy file's start | same .31 root cause + M109 no longer waits in the background; AS SLICED now homes, waits for the file's temps and purges before the file continues |
 | Pause + L1 temps mid-object ("next object" from nowhere) | z-hop ratcheted the Z mark — fixed in: hops <= 1 mm are un-ratcheted, trigger zone tightened to < 0.75 mm |
 | Hotend at full temp during bed + mesh (oozing) | the AS LEGACY prep drops it to 170C standby and re-heats for the purge |
-| Movement file (no heating, no start gcode) runs cold / file ran during the start dialog | every print is caught — reliably (M25 holds the file at position 0, nothing runs before the decision); after the decision the net probe gives movement files home + heat (preset/overwrites) + purge automatically |
+| Movement file (no heating, no start gcode) runs cold / file ran during the start dialog | The dialog path uses M25 to hold a loaded file; coverage of all start paths and error cases is not proven. Preheat and homing can occur before the decision. |
 | 'switch_sensor' is not valid for SENSOR | SET_FILAMENT_SENSOR takes the SECTION name (filament_sensor / encoder_sensor) — the BTT example was copied 1:1 although your section is named differently; corrected block: ch. 7 |
 | "Save config froze the printer" (LCD dark after Save config) | NOT a crash by design: SAVE_CONFIG restarts Klipper and the LCD keeps its last image until the MCU reconnects — on the Pi Zero 2 W that can take up to ~2 min (big config).: System > Save config warns first ("LCD goes dark"), refuses during prints, restarts anyway when nothing is pending (your R2 settings save instantly), and the boot beep + "R2 ready" confirm a SUCCESSFUL restart. Still dark + Mainsail error after 2 min → FIRMWARE_RESTART from Mainsail or `sudo service klipper restart`, then send ~/printer_data/logs/klippy.log (never power-cycle the Pi!) |
 | Question came only after the bed heated | M190/M109 do not block while the decision is pending — bed preheats in background, question within seconds |
@@ -4525,17 +4511,17 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-480 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **301 public + 148 internal macros exist in total** (449 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+490 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **303 public + 156 internal macros exist in total** (459 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **DOCTOR_PACK** |  | Build the evidence pack (logs + system state) for support - one downloadable file |
-| **PP_ENGINE_INFO** |  | Show which post-processor engine runs and what the difference is |
-| **SET_PP_ENGINE** | MODE='' | Choose the post-processor engine: stable (today's) or next (the experimental copy) |
+| **PP_ENGINE_INFO** |  | Show single-engine status and build |
+| **SET_PP_ENGINE** | MODE='' | Compatibility command: report the single engine, ignore the old choice |
 | **SET_RECOVERY** | MODE='' | Enable/disable the MCU-shutdown auto-recovery (MODE=on/off) |
-| **TOGGLE_PP_ENGINE** |  | Flip between the stable and the experimental post-processor (menu hook) |
+| **TOGGLE_PP_ENGINE** |  | Compatibility command: report the single engine, no switch |
 | **TOGGLE_RECOVERY** |  | Toggle the MCU-shutdown auto-recovery (menu hook) |
 | _CHECK_INSTALL |  | Verify all macro modules are loaded and current (runs at boot) |
 | _INIT_DEFAULTS |  | seed the live values from save_variables at boot (PA smoothing, recovery flags) |
@@ -4629,10 +4615,10 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _SPEED_COMBINED |  | apply the effective speed factor - clean global x the CURRENT feature override |
 | _V06_TEMPS |  | Version sentinel of 06_temp_controls.cfg |
 
-### Start confirm — 07_start_confirm.cfg (10)
+### Start confirm — 07_start_confirm.cfg (11)
 | Macro | Parameters | Purpose |
 |---|---|---|
-| **CANCEL_PENDING_PRINT** |  | start dialog: cancel (nothing is hot yet) |
+| **CANCEL_PENDING_PRINT** |  | Request cancellation in the waiting start dialog; preheat or homing may already have occurred. Error cleanup is not fully proven. |
 | **CLEAR_OVERRIDES** |  | all switches OFF (values stay stored) |
 | **PRINT_AS_LEGACY** |  | start dialog: AS LEGACY |
 | **PRINT_AS_SLICED** |  | start dialog: answer AS SLICED |
@@ -4641,6 +4627,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **TOGGLE_FIRST_LAYER_RULES** |  | First-layer rules also in AS SLICED on/off |
 | **TOGGLE_OVERRIDE** | NAME='' | flip one override switch |
 | **TOGGLE_START_CONFIRMATION** |  | start dialog on/off (persisted: start_confirm) |
+| _TOGGLE_OV_RETRACT | NAME | Toggle one valid saved retraction preference only, not current firmware |
 | _V07_CONFIRM |  | Version sentinel of 07_start_confirm.cfg |
 
 ### Print start / stop — 08_print_start_stop.cfg (33)
@@ -4649,7 +4636,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **FILE_AS_PRESET** |  | Take the previewed file parameters as Pre-Print values (temps/fan/PA) - with beep |
 | **FIX_FILE** | WHAT=RETRACT/VOL/FLOWCAP/TRAVELACC/QUALITY/SPEED, CAP=(12), ACCEL=(8000) | repair the SELECTED file in place: retract pairs → G10/G11 · volumetric E → mm · flow cap mm³/s · travel accel · QUALITY = travel golden rule (.136n, ch. 3.4b) · SPEED = direct ways + ironing skipped (.136n) |
 | **G28** |  | Home - tells the host that the machine is moving |
-| **M23** | `filename` (rawparams) | the stock SD list's file tap (real: M9923): selects the file via SDCARD_PRINT_FILE **and** opens the start dialog — a folder link picked there prints exactly like a browser pick; the stripped `_fn` also takes the plain `/name.gcode` Klipper passes |
+| **M23** | `filename` (rawparams) | Stock SD list tap forwards to SDCARD_PRINT_FILE; the dialog depends on start confirmation. Full path coverage and load-error cleanup are not proven. |
 | **M24** |  | Start/resume SD print - fresh starts ask first |
 | **OBJ_EXPORT** | FILE=printer.print_stats.filename/default('' | Export the selected file's object geometry as OBJ (the ONLY object export since the STL removal, vertex-deduped) |
 | **PRINT_END** |  | end choreography: heaters/fans per settings, stats, sound, then full _PRINT_CLEANUP |
@@ -4676,7 +4663,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _PROBE_STOW |  | Hook - stow/dock the probe before the purge line (EDIT for dockable probes!) |
 | _RUN_PRINT_START | APPLY=0, LEGACY=0 | the actual start sequence after confirmation (APPLY=1 applies overrides, LEGACY=1 hands over to a self-heating file) |
 | _SELECT_FILE | FILE='' | Swap the held/selected file for a freshly GENERATED one |
-| _UNIVERSAL_START_INTERCEPT |  | Catch EVERY print start: hold the file + ask how to proceed |
+| _UNIVERSAL_START_INTERCEPT |  | Intended start interception: hold the file + ask how to proceed; coverage unverified |
 | _V08_STARTSTOP |  | Version sentinel of 08_print_start_stop.cfg |
 | _WAIT_IDLE_RESTORE |  | Restore the configured idle_timeout after the start dialog |
 
@@ -4702,18 +4689,19 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _RESUME_COMMON | UNRETRACT=-1.0 | shared resume path: XY at safe height first, refill the park retract, then Z down |
 | _V09_PAUSE |  | Version sentinel of 09_pause_filament.cfg |
 
-### Live tuning — 10_live_tuning.cfg (54)
+### Live tuning — 10_live_tuning.cfg (56)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **APPLY_TYPE** | TYPE='' | feature switch: sets current_type + applies the active overrides for THIS feature (speed % x clean global via M99220, absolute accel via M99204, ironing flow via M99221) — injected after every ;TYPE: by the post-processor |
-| **BABYSTEP_DOWN** |  | Z --0 mm live |
-| **BABYSTEP_DOWN_FINE** |  | Z --0 mm — quick rescue step |
-| **BABYSTEP_UP** |  | Z offset +0.04mm (full step, live, with move) |
-| **BABYSTEP_UP_FINE** |  | Z +0 mm — quick rescue step |
+| **BABYSTEP_DOWN** |  | Z offset -0.04 mm (live, with move) |
+| **BABYSTEP_DOWN_FINE** |  | Z offset -0.12 mm (live, with move) |
+| **BABYSTEP_UP** |  | Z offset +0.04 mm (live, with move) |
+| **BABYSTEP_UP_FINE** |  | Z offset +0.12 mm (live, with move) |
 | **G10** |  | Firmware retract + optional Z-hop lift |
 | **G11** |  | Optional Z-hop lower + firmware unretract |
 | **PARAM_SOURCES** |  | Value provenance - file vs your override vs LIVE now, for every parameter |
-| **SET_EXTRUDER_DRIVE** | TYPE=DIRECT\ | BOWDEN |
+| **RELEASE_LIVE_RETRACTION** | FIELD='' | Release LIVE retraction FIELD=ALL/LENGTH/SPEED/UNRETRACT_SPEED/EXTRA; no native reset |
+| **SET_EXTRUDER_DRIVE** | TYPE=DIRECT or TYPE=BOWDEN | Validate and apply the chosen starting-point profile; values remain editable. |
 | **SET_FAN_CLAMP** | ON=-1, MIN=-1, MAX=-1, BRIDGE=-1 | fan curve compatibility storage only; retired clamp and bridge values no longer change fan output |
 | **SET_FAN_HARD** | PERCENT=100, ON=-1 | HARD fan mode - fixed % override for EVERY M106 (SET_FAN_HARD PERCENT=80, ON=0 returns control to the file) |
 | **SET_FAN_HOLD** | PERCENT=0 | Hold the part fan at a fixed % - replaces the file's M106 values (SET_FAN_HOLD PERCENT=40, 0 = file rules again) |
@@ -4727,12 +4715,12 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **SET_GLOBAL_SPEED** | PERCENT=100 | global speed % (M220 style, never capped); the running feature stays on top — re-applied immediately |
 | **SET_INFILL_ACCEL** | ACCEL=0 | Infill accel mm/s2, 0=global (SET_INFILL_ACCEL ACCEL=5000) |
 | **SET_INFILL_SPEED** | PERCENT=100 | Infill speed in % (SET_INFILL_SPEED PERCENT=120) |
-| **SET_INNER_WALL_ACCEL** |  | (compat no-op) per-feature tuning removed in .38 - use the global setter |
-| **SET_INNER_WALL_SPEED** |  | (compat no-op) per-feature tuning removed in .38 - use the global setter |
-| **SET_IRONING_ACCEL** |  | (compat no-op) per-feature tuning removed in .38 - use the global setter |
+| **SET_INNER_WALL_ACCEL** |  | Compatibility no-op; per-feature tuning removed. Use the global setter. |
+| **SET_INNER_WALL_SPEED** |  | Compatibility no-op; per-feature tuning removed. Use the global setter. |
+| **SET_IRONING_ACCEL** |  | Compatibility no-op; per-feature tuning removed. Use the global setter. |
 | **SET_IRONING_FLOW** | PERCENT=100 | ironing-only flow override |
 | **SET_IRONING_SPEED** | PERCENT=100 | Ironing speed in %% ON TOP of the global factor |
-| **SET_IRONING_TEMP** |  | (compat no-op) per-feature tuning removed in .38 - use the global setter |
+| **SET_IRONING_TEMP** |  | Compatibility no-op; per-feature tuning removed. Use the global setter. |
 | **SET_LIVE_ACCEL** | ACCEL=4000 | Global acceleration cap in mm/s2 - every move, travels included (SET_LIVE_ACCEL ACCEL=4000) |
 | **SET_LIVE_MINIMUM_CRUISE_RATIO** | VALUE=0.5 | minimum cruise ratio, live |
 | **SET_LIVE_PA_SMOOTH** | TIME=0 | PA smooth time, live |
@@ -4744,8 +4732,8 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **SET_OUTER_WALL_SPEED** | PERCENT= / ACCEL= | legacy-friendly per-feature setters: forward to feat_spd/feat_acc + ON — % sits on top of the CLEAN global |
 | **SET_PRESSURE_ADVANCE** | ADVANCE, SMOOTH_TIME | interceptor — with the PA override ON your value wins |
 | **SET_RETRACTION** | RETRACT_LENGTH=0.75, RETRACT_SPEED=35, UNRETRACT_SPEED | firmware retraction — interceptor, override-aware |
-| **SET_SOLID_INFILL_ACCEL** |  | (compat no-op) per-feature tuning removed in .38 - use the global setter |
-| **SET_SOLID_INFILL_SPEED** |  | (compat no-op) per-feature tuning removed in .38 - use the global setter |
+| **SET_SOLID_INFILL_ACCEL** |  | Compatibility no-op; per-feature tuning removed. Use the global setter. |
+| **SET_SOLID_INFILL_SPEED** |  | Compatibility no-op; per-feature tuning removed. Use the global setter. |
 | **SET_SUPPORT_ACCEL** | ACCEL=0 | Support acceleration mm/s^2 - only this feature |
 | **SET_SUPPORT_SPEED** | PERCENT=100 | Support speed in %% ON TOP of the global factor - only this feature |
 | **SET_UNRETRACT_EXTRA** | EXTRA=-1 | every unretract adds EXTRA mm — seals the dot after a travel; 0 = off |
@@ -4754,6 +4742,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _FAN_CHAIN_NOW |  | The fan computation path right now, as one line (internal, R175c) |
 | _FEAT_TUNING_RESTORE |  | safety net - restore global PA + input shaper after a feature tuning left them on |
 | _LIVE_RESET |  | Reset all live tuning values to default (100%/off) |
+| _SET_OV_RETRACT | NAME, VALUE | Validate generic retract edit, apply natively, mirror, then persist |
 | _SET_PA | ADVANCE, SMOOTH_TIME | Set PA once - repeat values are swallowed |
 | _START_RETRACTION | CHECK='0', APPLY='' | Internal decided start retraction; CHECK=1 preflight, APPLY=0/1, native acceptance before RAM |
 | _SYNC_OV_ACCEL |  | Mirror the pre-print accel override into _STATE |
@@ -4772,7 +4761,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **Z_TILT_INFO** |  | lists the probe points, horizontal move Z, retries + tolerance (console) |
 | _V11_GANTRY |  | Version sentinel of 11_gantry_sync.cfg |
 
-### Maintenance — 12_maintenance.cfg (120)
+### Maintenance — 12_maintenance.cfg (126)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **BED_SCREWS_CANCEL** |  | Bed screws - cancel |
@@ -4855,6 +4844,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _BED_SCREWS_UI |  | holder object of the screw-leveling assistant (round, current screw, last measurement) |
 | _BELT_TENSION_UI |  | — |
 | _CAL_END |  | End a calibration like a print (heaters off, cooldown, idle) |
+| _FLOW_CAL_CONTEXT | APPLY, TARGET, MEASURE, BASE | Internal declared manual calculation context, not print provenance |
 | _FLOW_PLAN_UI |  | Internal FLOW preflight capability, acknowledgement and LCD status state |
 | _FLOW_SD |  | — |
 | _FLOW_SD_ABORT |  | — |
@@ -4874,24 +4864,29 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _FLOW_SD_STAGE | NAME | — |
 | _FLOW_SD_STOP | RESULT='Abgebrochen' | Heaters off and latched stop BEFORE fallible native cancel; clear only after ACK |
 | _IRON_SD_BEGIN | CARDS=0, BASE=0, TOOL='', LAYERS=0, MINEXTRUDE=-1, VMAX, JOB | Validate frozen card snapshot before shared heater/motion setup |
+| _IRON_SD_CONTEXT | CAPTURE='0', CARD='' | Internal provenance capture or guarded Iron SD result selection |
 | _IRON_SD_FINISH |  | — |
 | _IRON_SD_VALUE | N=0, FLOW=-1, SPEED=-1 | One guarded frozen flow/speed pair per measuring card |
 | _MESH_DEL_SLOT | INDEX=-1 | Delete mesh number n from the profile list (2-press, LCD slots) |
 | _NOZZLE_WIPE | PASSES=2, TEMP=180 | Heat + zigzag wipe on the front-left pad, ends parked HIGH |
 | _PA_SD_BEGIN | START=-1, STEP=-1, LINES=0, TOOL='', JOB | Validate PA range before entering the shared safe SD lifecycle |
+| _PA_SD_CONTEXT | CAPTURE='0', SEG='' | Internal provenance capture or guarded PA SD result selection |
 | _PA_SD_FINISH |  | — |
 | _PA_SD_VALUE | ADVANCE=-1, TIME=-1, N=0 | Apply only the next PA value from the frozen streamed measurement |
 | _PLOT_END |  | Plot file end: heaters off, speed back to 100 |
 | _PLOT_NAME_SET_CHAR | POS, CH | plot text file editor |
 | _PLOT_START | EXTRUDE=0 | Plot file start: home + optional heat, then the pen rules |
 | _RETRACT_SD_BEGIN | START=-1, STEP=-1, BLOCKS=0, TOOL='', JOB | Validate frozen Retract range before any shared heater/motion setup |
+| _RETRACT_SD_CONTEXT | CAPTURE='0', BLOCK='' | Internal provenance capture or guarded Retract SD result selection |
 | _RETRACT_SD_FINISH |  | — |
 | _RETRACT_SD_VALUE | LENGTH=-1, N=0 | One guarded frozen retract value per streamed measurement block |
 | _RUN_PID_TUNE | HEATER='extruder', TARGET=210, AUTOSAVE=1, FAN=printer['save_variables'].variables.pid_fan_percent | default(100 |
 | _SMOOTH_SD_BEGIN | START=-1, STEP=-1, LINES=0, TOOL='', JOB | Require new Smooth firmware before any heater or movement command |
+| _SMOOTH_SD_CONTEXT | CAPTURE='0', SEG='' | Internal provenance capture or guarded Smooth SD result selection |
 | _SMOOTH_SD_FINISH |  | — |
 | _SMOOTH_SD_VALUE | PA=-1, TIME=-1, N=0 | One guarded Smooth test value per streamed measurement line |
 | _TEMP_SD_BEGIN | START=-1, STEP=0, BLOCKS=0, LPB=0, TOOL='', LAYERS=0, HOT=-1, MINEXTRUDE=-1, JOB | Require new Temp firmware and the frozen hardware temperature floor |
+| _TEMP_SD_CONTEXT | CAPTURE='0', BLOCK='' | Internal provenance capture or guarded Temp SD result selection |
 | _TEMP_SD_FINISH |  | — |
 | _TEMP_SD_VALUE | TEMP=-1, N=0 | One guarded frozen temperature per streamed block, before its heat/cool gate |
 | _V12_MAINT |  | Version sentinel of 12_maintenance.cfg |
@@ -4939,7 +4934,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 ### Labels — 16_labels.cfg (14)
 | Macro | Parameters | Purpose |
 |---|---|---|
-| **GEN_LABELS** | TEXT, W, H, FONT, BASE_LAYERS, TEXT_LAYERS, LAYER_H, FIRST_H, IRONING, HOLE, HOLE_D, BRIM, GAP, COLOR2 | console/Mainsail label job: `GEN_LABELS TEXT="A\ |
+| **GEN_LABELS** | TEXT, W, H, FONT, BASE_LAYERS, TEXT_LAYERS, LAYER_H, FIRST_H, IRONING, HOLE, HOLE_D, BRIM, GAP, COLOR2 | Console/Mainsail label job; separate multiple label texts with a vertical bar. |
 | **LABEL_ADD** |  | append the edited text to the queue (max 24) |
 | **LABEL_CLEAR_ALL** | CONFIRM=0 | clear the whole queue (2x) |
 | **LABEL_CLEAR_TEXT** |  | clear the edit buffer |
@@ -5024,7 +5019,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _COLORPIC_SWAP | IDX=0, TOTAL=0, NAME='?', R=1, G=1, B=1 | ColorPic: announce the next color |
 | _V18_COLORPIC |  | Version sentinel of 18_colorpic.cfg |
 
-### Bricks — 19_bricks.cfg (20)
+### Bricks — 19_bricks.cfg (21)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **BRICK_ADD** | CODE='B2x4', COUNT=2 | add COUNT × CODE to the queue (same codes merge; unknown code or count outside 1–99 rejected) |
@@ -5039,9 +5034,10 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **GEN_BLOCKS** | SRC=selected, X=3, Y=3, Z=3, ALL=0, CONFIRM=0 | Export Blocks STL model only; inspect, re-slice and regenerate supports |
 | **GEN_BOTANICALS** | PLANT=rose, POSTURE=gerade, QTY=1, CONFIRM=0 | Export original-reference audit and catalogue draft only; original replicas blocked, no substitutes |
 | **GEN_BRICKKIT** | SRC='box.gcode', INDEX=0–4, DETAIL=AUTO/MICRO/SMALL/BIG, MODE=BY_LAYER/BY_OBJECT, COLORS=1–8 | sliced file → stylized kit (source = the file selected in the file list, like Texture; Mainsail: SRC=name or INDEX=0–4 = recent jobs; no silent newest-job fallback) |
-| **GEN_BRICKS** | CODES='B2x4:3\ | P2x2:2' |
+| **GEN_BRICKS** | CODES, MODE, COLORS, BRIM | Build bricks from code:count entries separated by vertical bars. |
 | **GEN_FIGURES** | SCALE=25–300, COUNT=1–24 | figures at % scale — 5 parts each, assembly without glue; only 100 % mates with the system |
 | **GEN_QUEUE_CANCEL** |  | Drop all queued generator jobs (a running job finishes) |
+| **PARTS_NOZZLE_INFO** |  | Feinteile-Duese und reale Konfiguration anzeigen, keine Konfigaenderung |
 | _BRICKS |  | Bricks module state |
 | _BRICKS_COLOR_CHANGE | COLOR='' | Bricks Originalfarbe pausiert laden (nur im aktiven SD-Druck) |
 | _BRICKS_COLOR_READY | COLOR='' | Bricks Farbhinweis nach tatsaechlich ausgefuehrter Pause |

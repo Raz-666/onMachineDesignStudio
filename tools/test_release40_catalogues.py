@@ -307,7 +307,7 @@ class CatalogTests(unittest.TestCase):
         engine=(ROOT/'tools/r2_postproc.py').read_text()
         self.assertIn('_catalog_poll(catalog_state, rv, directory, _spawn_job,',engine)
         self.assertIn("catalog_state.update(started=True, nonce=_np.get('catalog_nonce')",engine)
-        self.assertEqual((ROOT/'tools/r2_postproc.py').read_bytes(),(ROOT/'tools/r2_postproc_next.py').read_bytes())
+        self.assertIn('R2_POSTPROC_COMPAT_SHIM = 1', (ROOT/'tools/r2_postproc_next.py').read_text())
 
     def test_http_scope_key_no_redirect_no_sticky_error_marker(self):
         http=core.HTTP(self.root,config={'rebrickable_key':'LOCAL_FIXTURE_ONLY'})

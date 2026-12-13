@@ -123,9 +123,11 @@ class DriveProfile(unittest.TestCase):
 
     def test_actual_lcd_toggle_is_unchanged_and_both_directions_use_guarded_command(self):
         text=(ROOT/'menus/lcd_menues.cfg').read_bytes()
-        # .96 adds only explicit LIVE-release actions; ALL old menu bytes stay frozen.
-        text=re.sub(rb'\[menu __main __live __lmo __lrm __free_(?:len|spd|unret|extra|all)\]\n.*?(?=\[menu)',b'',text,flags=re.S)
-        self.assertEqual('29e8e116dd673b11aa8087975131fac21ff11b44731da7a2a687fde643b6fe79',hashlib.sha256(text).hexdigest())
+        # Freeze the actual drive toggle, not unrelated future menu edits.
+        # This section's bytes match the .90 shipped archive (SHA below).
+        matches=re.findall(rb'\[menu __main __preprint __motion __ret __drv\]\n.*?(?=\[menu|\Z)',text,flags=re.S)
+        self.assertEqual(1,len(matches))
+        self.assertEqual('7bd1a08165a160845d69e1c7086950a0a719d840f0118f0a9f058f285811276f',hashlib.sha256(matches[0]).hexdigest())
         actions=[n['gcode']for n in menu.parse_menu_cfg(ROOT/'menus/lcd_menues.cfg')if 'SET_EXTRUDER_DRIVE'in n.get('gcode','')]
         self.assertEqual(1,len(actions))
         with tempfile.TemporaryDirectory()as d:

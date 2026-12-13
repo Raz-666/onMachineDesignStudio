@@ -103,8 +103,8 @@ class NozzleParts(unittest.TestCase):
             with patch('r2_blocks_print.make_print',wraps=blocks.make_print) as make:
                 chain.system_step_runner('blocks',{},bed=(0,0,220,220),nozzle=.2)({},str(src),str(out))
             self.assertEqual(make.call_args.kwargs['nozzle'],.2);self.assertIn('NOZZLE=0.2',out.read_text())
-        for name in ('r2_postproc.py','r2_postproc_next.py'):
-            self.assertIn('bed=_bed259, nozzle=_chain_nozzle259)',(ROOT/'tools'/name).read_text())
+        self.assertIn('bed=_bed259, nozzle=_chain_nozzle259)',(ROOT/'tools/r2_postproc.py').read_text())
+        self.assertIn('R2_POSTPROC_COMPAT_SHIM = 1',(ROOT/'tools/r2_postproc_next.py').read_text())
 
     def test_host_config_includes_no_fallback_and_no_stale_cache(self):
         from r2_nozzle import configured_nozzle

@@ -1,3 +1,13 @@
+## Aktueller Einstieg und Aufgabenpflege (2026-12-12)
+
+Für den aktuellen Arbeitsstand und alle neuen Aufgaben zuerst
+[`docs-notes/AKTUELLE-AUFGABEN.md`](docs-notes/AKTUELLE-AUFGABEN.md) lesen
+und nach den dortigen Regeln aktualisieren. Historische Briefings, Übergaben
+und Belege bleiben erhalten; alte Statusmeldungen unten sind Stichtage. Eine
+vollständige Einzelverifikation aller historischen Anforderungen steht noch aus.
+Parallele Agenten brauchen ausdrücklich abgegrenzte Aufgaben; keine implizite
+Synchronisierung voraussetzen. Keine Hardwareänderungen ohne separates Go.
+
 ## .107: Mehr echte Stücklisten, Quellen und fortsetzbare Druckproduktion
 
 56 von 61 Katalogeinträgen haben jetzt eine eingefrorene Stückliste (vorher48).

@@ -236,7 +236,7 @@ class PostprocPaket4Tests(unittest.TestCase):
 
     # ---- 4d: C4 cross-slicer aliases, no duplicate keys, inert non-print --
     def test_4d_type_map_has_no_duplicate_keys_and_resolves_c4_aliases(self):
-        tree = ast.parse(ENGINES[SELECTED_ENGINE].read_text(encoding='utf-8'))
+        tree = ast.parse(Path(PP.__file__).read_text(encoding='utf-8'))
         found = False
         for node in tree.body:
             if (isinstance(node, ast.Assign)

@@ -93,9 +93,9 @@ def saeubere(t):
     if not t:
         return t
     t = re.sub(r'\s*\([^)]*\bR\d{2,3}\b[^)]*\)', '', t)      # (… R167 …)
-    t = re.sub(r'\s*\([^)]*\.\d{2,3}[a-d]?\b[^)]*\)', '', t)  # (… .135 …)
+    t = re.sub(r'\s*\([^)]*(?<!\d)\.\d{2,3}[a-d]?\b[^)]*\)', '', t)  # (… .135 …), not 0.12
     t = re.sub(r'\bR\d{2,3}\b[\s:,-]*', '', t)                  # führendes R167
-    t = re.sub(r'\b\.\d{2,3}[a-d]?\b', '', t)                   # nacktes .142d
+    t = re.sub(r'(?<![\w\d])\.\d{2,3}[a-d]?\b', '', t)          # naked .142d, not 0.04
     t = re.sub(r'\(\s*(internal|see below)\s*\)', '', t)         # leere Hülle
     t = re.sub(r'\s{2,}', ' ', t).strip(' -,:;')
     return t

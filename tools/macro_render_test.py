@@ -2785,9 +2785,9 @@ if _updir and _os58.path.isdir(_updir):
     tests.append(('R59 postproc: gap infill is its own APPLY_TYPE=GAPS',
         'APPLY_TYPE TYPE=GAPS' in _t59g and 'SPEED_GAPS=30' in _t59g and 'SPEED_SOLID=45' in _t59g,
         (_r59g.stdout.strip()[:80] or _t59g[:120])))
-    _fi58 = [l for l in _t58.split('\n') if l.startswith('_FILE_INFO')][0]
+    _fi58 = next((l for l in _t58.split('\n') if l.startswith('_FILE_INFO')), '')
     tests.append(('R58 _FILE_INFO carries speeds/accels/nozzle',
-        'SPEED_OUTER=60' in _fi58 and 'SPEED_FIRST=20' in _fi58 and 'ACCEL_OUTER=500' in _fi58 and 'NOZZLE=0.6' in _fi58 and 'FLOW_RATIO=1 ' in _fi58, _fi58[:130]))
+        'SPEED_OUTER=60' in _fi58 and 'SPEED_FIRST=20' in _fi58 and 'ACCEL_OUTER=500' in _fi58 and 'NOZZLE=0.6' in _fi58 and 'FLOW_RATIO=1 ' in _fi58, (_fi58 or _r58.stderr or _r58.stdout)[:130]))
     _sh58.rmtree(_d58, ignore_errors=True)
     # v1 -> v2 upgrade: existing files keep their marks, get APPLY_TYPE + new info
     if _updir and _os58.path.isdir(_updir):
@@ -18042,12 +18042,10 @@ tests.append(('R160b/R162 worker sounds: a queued job chirps when it ACTUALLY '
     and 'MB RAM free, image builds ' in _src160b
     and 'ABORTED' in _src160b and '_SOUND_LIB NAME=r2_error' in _src160b, ''))
 
-tests.append(('R162 file-fix busy check: patient (stale status re-checked '
-    'up to 10s) + the R2 mode is the authority - the .121 field log: the '
-    'fix died on a lagging moonraker status right after the dialog release',
-    '_fix_busy162' in _src160b and "return 'stale'" in _src160b
-    and '_wait162 < 10.0' in _src160b
-    and 'not in (\'printing\', \'paused\')' in _src160b
+tests.append(('File-fix admission requires a positive idle snapshot and motion '
+    'check; this is not an exclusive reservation',
+    'def _file_fix_idle_snapshot(' in _src160b
+    and 'admitted = _file_fix_idle_snapshot(st) and not _printer_moving()' in _src160b
     and 'File fix: start dialog released' in open(
         'macros/08_print_start_stop.cfg', encoding='utf-8').read(), ''))
 
@@ -21453,6 +21451,15 @@ try:
 
     _add249 = _pp._sync_root_links(_gc249)
     _lk249 = _links249()
+    # Check the actual aliases, rather than implementation-specific source
+    # strings: link management may live outside the postprocessor module.
+    _flat_ok249 = bool(_lk249) and all(
+        name.endswith('.gcode')
+        and os.path.isfile(os.path.join(_gc249, name))
+        and os.path.realpath(os.path.join(_gc249, name)).endswith('.gcode')
+        and os.path.commonpath((os.path.realpath(_gc249),
+             os.path.realpath(os.path.join(_gc249, name)))) == os.path.realpath(_gc249)
+        for name in _lk249)
     tests.append(('R249 LIVE root links: every printable file of a subfolder '
                   'is reachable in the FLAT stock SD list - one level deep, '
                   'three levels deep, and the optimized library',
@@ -21507,9 +21514,7 @@ tests.append(('R249: M23 (the stock SD list\'s file tap) is TAKEN OVER - it '
 tests.append(('R249: Klipper\'s flat list rules are honoured - the link ends '
               'in .gcode, points at a .gcode (never a directory), and lives '
               'inside the gcodes root (virtual_sdcard opens it directly)',
-    'def _link_is_ours(path, root):' in _pp249
-    and "fn.endswith('.gcode')" in _pp249
-    and 'os.path.commonpath' in _pp249, ''))
+    _flat_ok249, 'See also test_root_file_links.py for pinned Klipper selection'))
 
 # ---- R252 (.142h): engine switch + evidence pack ----------------------------
 _lcd252 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
@@ -21534,20 +21539,13 @@ tests.append(('R252: the evidence pack has an LCD home (System > Diagnostics) '
     and 'crash_archive' in _m252['__main __system __diag __where'], ''))
 _p252 = open('tools/r2_postproc.py', encoding='utf-8').read()
 _n252 = open('tools/r2_postproc_next.py', encoding='utf-8').read()
-tests.append(('R252: the stable post-processor is STILL the entry point '
-              '(user directive: NO parallel engines - r2_postproc_next.py is '
-              'a legacy artifact, never to be mirrored)',
-    _p252.count('def _pp_engine_gate(') == 1
-    and "_pp_engine_gate(args)" in _p252, ''))
-tests.append(('R252: the handover is failure-proof - a missing/broken copy '
-              'stays on stable, a failed handover is braked for 15 min, and '
-              'only --watch hands over (the diagnostics never do)',
-    'if not os.path.isfile(PP_NEXT_FILE)' in _p252
-    and 'compile(f.read(), PP_NEXT_FILE' in _p252
-    and 'age < _PP_FAIL_BRAKE' in _p252
-    and '_pp_fail_write(' in _p252
-    and 'runpy.run_path(PP_NEXT_FILE' in _p252
-    and "--engine=stable" in open('tools/r2_postproc.py', encoding='utf-8').read(), ''))
+tests.append(('R252: one implementation with a legacy compatibility entry point',
+    "R2_POSTPROC_COMPAT_SHIM = 1" in _n252
+    and ".with_name('r2_postproc.py')" in _n252
+    and 'def main():' in _p252, ''))
+tests.append(('R252: old selections cannot hand off to another engine',
+    'runpy.run_path(PP_NEXT_FILE' not in _p252
+    and 'legacy engine option ignored' in _p252, ''))
 _c252 = open('tools/r2_collect.py', encoding='utf-8').read()
 tests.append(('R252: the pack is one downloadable file in crash_archive - as '
               '.txt AND .txt.gcode (Mainsail only lists printable files, that '
@@ -21559,7 +21557,7 @@ tests.append(('R252: the pack is one downloadable file in crash_archive - as '
 tests.append(('R252: the post-processor never touches an R2-DOCTOR file - the '
               '.gcode twin exists to be SEEN, not printed or tagged',
     "if fn.startswith('R2-DOCTOR-'):" in _p252
-    and "if fn.startswith('R2-DOCTOR-'):" in _n252, ''))
+    and 'R2_POSTPROC_COMPAT_SHIM = 1' in _n252, ''))
 tests.append(('R252: the pack carries what a shutdown round needs - the '
               'incident digest (events, worst stalls WITH stacks, MCU stats '
               'around each shutdown), host, services, settings, snapshots',
@@ -21576,7 +21574,7 @@ _out252 = render(_m252a, {'MODE': 'next'})
 tests.append(('R252 SET_PP_ENGINE MODE=next: R269 unified - no switch, reports '
               'the one engine (no restart needed, nothing to switch)',
     'ONE unified engine' in _out252
-    and 'byte-identical' in _out252
+    and 'compatibility entry point' in _out252
     and "pp_engine VALUE=\"'unified'\"" in _out252,
     _out252[:160]))
 _out252 = render(_m252a, {'MODE': 'stable'})

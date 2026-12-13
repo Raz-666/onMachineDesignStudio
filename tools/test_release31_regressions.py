@@ -152,6 +152,18 @@ class Release31Regressions(unittest.TestCase):
             value = cfg.get('menu __main __live __temp __' + key, 'enable')
             self.assertEqual('{False}', value)
 
+    def test_index_sanitizer_preserves_decimal_motion_values(self):
+        from r266_manual_index import saeubere
+        self.assertEqual('Z offset -0.04mm (full step)', saeubere('Z offset -0.04mm (full step)'))
+        self.assertEqual('Z offset +0.12mm (3 steps)', saeubere('Z offset +0.12mm (3 steps)'))
+        self.assertEqual('old here', saeubere('old (.135) here'))
+        self.assertEqual('old text', saeubere('old .142d text'))
+        manual = (ROOT / 'MANUAL.md').read_text()
+        self.assertIn('Z offset -0.04 mm', manual)
+        self.assertIn('Z offset -0.12 mm', manual)
+        self.assertIn('Z offset +0.12 mm', manual)
+        self.assertNotIn('start dialog: cancel (nothing is hot yet)', manual)
+
     def test_pdf_index_has_every_macro(self):
         from r266_manual_index import zellen_aus_handbuch
         text = (ROOT / 'MANUAL.md').read_text().split('## 25. Complete macro index', 1)[1].split('## 26.', 1)[0]

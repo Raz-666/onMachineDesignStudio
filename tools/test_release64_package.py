@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 import build_release_zip as builder
+import r2_release_preflight as preflight
 
 
 class FullPackage(unittest.TestCase):
@@ -85,6 +86,36 @@ class FullPackage(unittest.TestCase):
         self.git('add','.');self.git('commit','-qm','Missing committed Web display')
         with self.assertRaisesRegex(ValueError,'version.*web/index.html'):self.build()
         self.assertFalse((self.root/'release').exists())
+
+    def test_unified_shim_uses_canonical_version_and_is_packaged(self):
+        shim = (Path(__file__).parent/'r2_postproc_next.py').read_text()
+        self.put('tools/r2_postproc_next.py', shim)
+        self.git('add', '.'); self.git('commit', '-qm', 'Unified compatibility shim')
+        with zipfile.ZipFile(self.build()) as z:
+            self.assertEqual(z.read(builder.PREFIX+'tools/r2_postproc_next.py'), shim.encode())
+            self.assertIn(b'POSTPROC_RELEASE', z.read(builder.PREFIX+'tools/r2_postproc.py'))
+
+    def test_root_link_dependency_must_be_in_committed_package(self):
+        self.put('tools/r2_postproc.py', self.files['tools/r2_postproc.py'] +
+                 'from r2_root_links import sync_root_links\n')
+        self.git('add', '.'); self.git('commit', '-qm', 'Postprocessor needs links')
+        # An untracked worktree copy must not mask the incomplete committed ref.
+        self.put('tools/r2_root_links.py', '# required dependency\n')
+        with self.assertRaisesRegex(ValueError, 'missing tools/r2_root_links.py'):
+            self.build()
+        self.assertFalse(list((self.root/'release').glob('*.zip')))
+        self.git('add', 'tools/r2_root_links.py'); self.git('commit', '-qm', 'Include dependency')
+        with zipfile.ZipFile(self.build()) as z:
+            self.assertEqual(z.read(builder.PREFIX+'tools/r2_root_links.py'), b'# required dependency\n')
+
+    def test_offline_preflight_accepts_actual_builder_fixture(self):
+        self.put('tools/r2_root_links.py', '# required by current candidate contract\n')
+        self.git('add', 'tools/r2_root_links.py'); self.git('commit', '-qm', 'Include root links')
+        path = self.build()
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        result = preflight.inspect_zip(path, digest, 'R2-2026-11-26.64')
+        self.assertEqual(digest, result['sha256'])
+        self.assertGreaterEqual(result['members'], 7)
 
     def test_existing_archive_and_checksum_are_never_overwritten(self):
         path=self.build();before=path.read_bytes()

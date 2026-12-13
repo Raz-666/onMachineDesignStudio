@@ -80,6 +80,26 @@ class DocumentVersionTests(unittest.TestCase):
             self.assertIn('*Stand: R2-2026-11-26.36',(root/'docs/TOOLS_INVENTORY.md').read_text())
             self.assertIn('History: R2-2026-11-26.35',(root/'docs/TOOLS_INVENTORY.md').read_text())
 
+    def test_version_bump_keeps_unified_compatibility_entry(self):
+        import build_release_zip as builder
+        shim=(Path(__file__).parent/'r2_postproc_next.py').read_text()
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            files={
+                'macros/01_state.cfg':"variable_version: 'R2-2026-11-26.35'\n",
+                'tools/r2_postproc.py':"POSTPROC_RELEASE = 'R2-2026-11-26.35'\nPOSTPROC_BUILD = 'R285'\n",
+                'tools/r2_postproc_next.py':shim,
+                'web/index.html':"<span id=\"ver\">old</span> evalEnable:evalEnable,ver:'R285'}",
+                'MANUAL.md':"**Version:** current `R2-2026-11-26.35`.\n",
+                'docs/TOOLS_INVENTORY.md':"*Stand: R2-2026-11-26.35 (R285).*\n",
+            }
+            for name,text in files.items():
+                p=root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
+            with patch.object(builder,'REPO',d):
+                self.assertTrue(builder.bump_version('2026-11-26.36'))
+            self.assertEqual(shim, (root/'tools/r2_postproc_next.py').read_text())
+            self.assertIn("POSTPROC_RELEASE = 'R2-2026-11-26.36'", (root/'tools/r2_postproc.py').read_text())
+
 
 class PublicationTests(unittest.TestCase):
     def test_concurrent_identical_plan_atomic_and_distinct(self):

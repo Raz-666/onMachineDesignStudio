@@ -450,7 +450,7 @@ def _font_lines(m, text, fname, x0, base, cap_px, stroke=0.8, col=None):
 
 def d_file_flow():
     d = Drawing(480, 205)
-    d.add(String(240, 195, 'Every file gets intercepted — the flow from upload to print', fontName='DVSB', fontSize=9.5, textAnchor='middle', fillColor=BLUE))
+    d.add(String(240, 195, 'Intended flow from upload to print — check each file', fontName='DVSB', fontSize=9.5, textAnchor='middle', fillColor=BLUE))
     def box(x, y, w, h, t1, t2='', c=BLUE, fs=7.2):
         d.add(Rect(x, y, w, h, rx=5, fill=1, stroke=0, fillColor=c))
         d.add(String(x + w / 2, y + h / 2 + (2.4 if t2 else 0), t1, fontName='DVSB', fontSize=fs, textAnchor='middle', fillColor=colors.white))
@@ -1270,20 +1270,20 @@ chapter('1','Safety first — fire &amp; hardware',
 
 chapter('2','The system in five minutes',
   CENT(d_state_machine()),CAP("The mode state machine — the watcher re-syncs it from printer.print_stats every second"),
-  H2('One idea: every file gets intercepted'),
-  P("A small Python service watches the gcodes folder and enriches every arriving file; the macro layer catches "
-    "every print start and holds it until you have decided how it should run. Between the two, the printer always "
-    "knows what a file contains — material, layers, features, speeds — and can take over any parameter without "
-    "re-slicing. This is also why the SAME file prints in a different material: load another preset, start AS LEGACY."),
+  H2('The intended file-to-print flow'),
+  P("A Python service watches eligible G-code and can add markers and file information. The start macros "
+    "provide a decision dialog on supported paths. Coverage of all file types and start paths is not proven: "
+    "check the selected file, detected features and start mode before printing. Offline tests are not a "
+    "physical printer or firmware approval."),
   TBL(['Tool','What it does','When it runs'],[
-   ['r2_postproc.py','THE interceptor: tags every new G-code (LAYER_MARK, APPLY_TYPE, _FILE_INFO with measured '
+   ['r2_postproc.py','The watcher tags eligible G-code (LAYER_MARK, APPLY_TYPE, _FILE_INFO with measured '
     'per-feature speeds/accels), contains the generators (Range, Labels, towers, bridging, resonance) and the '
     'plot converters (PNG/JPEG/SVG/PDF/TXT)','continuously (service, 1 s)'],
    ['make_label_fonts.py','builds the label fonts baked into r2_postproc.py (SMOOTH, MONO, COND, NARROW, CAPS)','build time only'],
    ['macro_render_test.py / config_validator.py / r81_golden_check.py','the test battery the package is built against','after edits'],
   ],[34*mm,100*mm,26*mm]),
-  P("Files are never destroyed: tagging rewrites a file once when it arrives (already-tagged files skip); "
-    "generators and converters always write NEW files."),
+  P("Tagging can rewrite an eligible file in place; keep verified backups. Already-tagged files may skip. "
+    "Generator and conversion outputs have their own publication rules; verify their destinations."),
   H2('The watcher (macro side, 1-second heartbeat)'),
   *B('catches prints started WITHOUT PRINT_START (legacy files) and activates overrides + live tuning',
      'counts layers via Z when the file has no LAYER_MARK markers (and in AS LEGACY mode)',
@@ -1343,7 +1343,7 @@ chapter('3','From file to print — the daily workflow',
   TBL(['Entry','Contents'],[
    ['Offset X/Y/Z','SET_GCODE_OFFSET X/Y/Z at the very top: 0.1 mm steps + fine rows 0.05 mm (halved), realtime (MOVE=1)'],
    ['File info','pure information: full slicer summary + measured values + temps (material preset fallback for generated files) + 16 feature activator rows - OW [on] 60mm/s SAPF style, the markers >/* say what a press does'],
-   ['Fixes','everything that REWRITES the file, one self-explaining menu: retract verdict + Retract fix + RetFix ON/OFF + Vol->mm + Segment fix + flow cap (Cap + Fix) + travel (speed/TAcc/Fix)'],
+   ['Fixes','file repair: retract verdict, Retract fix, RetFix ON/OFF, Vol->mm, Segment fix, flow cap and travel. After a fix, explicitly select the file again; completion does not start or reselect it. Missing or inconsistent idle, SD or calibration status blocks a fix, as does detected motion. This filter is not an exclusive reservation against concurrent starts or external writers.'],
    ['Material','LOAD NOW + all values + Save as preset — active-material edits apply live'],
    ['Temperatures / Velocity','L1/L2 bed+hotend, fan L2 · Velocity: retraction, accel, velocity, MCR, corner, Z-Hop (global PA moved to PA per feat, .104)'],
    ['Features','16 submenus: file original + ON + speed percent + accel per feature'],
@@ -1377,8 +1377,13 @@ chapter('3','From file to print — the daily workflow',
   TBL(['Mode','What rules'],[
    ['AS SLICED','the FILE, truly 1:1 — no overrides, no first-layer brake beyond the L1/L2 rules. First-layer rules shape LAYER 1; from layer 2 the file runs 1:1 — only YOUR armed L2 override still wins. Live commands still apply'],
    ['AS LEGACY','takeover with YOUR parameters: overrides ON, mesh + purge, Z layer tracking, sequential handling'],
-   ['CANCEL','aborts cleanly — nothing was heated'],
+   ['CANCEL','requests cancellation; preheat or homing may already have occurred, and error cleanup is not fully verified'],
   ],[30*mm,130*mm]),
+  P("On the SDCARD_PRINT_FILE dialog path, new preheat follows successful file loading, hold and initial homing. "
+    "On the fresh M24 dialog path it also follows the initial intercept. "
+    "A load or hold failure may still leave the dialog state waiting without its decision timer; "
+    "a homing failure can leave the guard mode active and any earlier heater targets remain. "
+    "Other failures can leave targets set. These paths have not been validated on the installed printer."),
   P("How to decide: sliced with this system profile and values as wanted — either mode works. Foreign file, old "
     "profile, or your material preset / feature speeds / first-layer brake should apply — <b>AS LEGACY</b> "
     "(recommended default). Range and label files announce it in their header comment. start_confirm OFF = "
@@ -1411,8 +1416,8 @@ chapter('3','From file to print — the daily workflow',
   P("Why does G-code for other firmware or machines print here at all? Because the system does not "
     "trust the file — it READS it: 12 slicer families' dialects are normalized (layer comments to "
     "LAYER_MARK, feature names to the 16 codes, header to file info), the interceptors translate "
-    "Marlin habits on the fly, PRINT_START/PRINT_END wrap every file in the same choreography. What "
-    "cannot be translated is DETECTED and offered a fix (volumetric E, Bowden retracts)."),
+    "some Marlin commands. PRINT_START/PRINT_END provide the supported choreography; not every file or "
+    "unsupported command is guaranteed to be detected or converted. Inspect unfamiliar G-code."),
   TBL(['Slice it like this','What it unlocks'],[
    [';TYPE: feature comments (slicer default)','the 16 feature overrides + Live Tuning showing the feature printing NOW'],
    ['layer comments (LAYER_CHANGE / LAYER: / CHANGE_LAYER)','layer counting, L1/L2 temps, fan from layer 2, Pause@, Stop@, the Range generator'],
@@ -1561,13 +1566,12 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "The frame's old numbered slots remain loadable."),
   P("Every generator (range, labels, plotter, cable ties, angles, lithophane, gasket, frame, texture, "
     "bridging test, resonance plots) finishes by asking what should happen with the new file. "
-    "<b>Tools > After gen</b> holds the sticky answer - QUEUE (default): the new file is selected for "
-    "printing right away and, when the generator worked ON a selected file (range excerpt, texture), "
-    "REPLACES that selection - or PREVIEW: the file is written and selected for the 3-D preview only, "
-    "Generated files are named Vnn_Name.gcode (version first, one number per output folder, "
-    "never reused - two generations never look alike on the 15-character display), "
-    "nothing queued. Every generator also takes a per-run OUT= (example below). The setting survives a "
-    "reboot; QUEUE is the pre-.84 behavior."),
+    "<b>Tools > After gen</b> holds the sticky answer. With start confirmation enabled, QUEUE "
+    "requests selection and the start dialog; a derived file may replace the pending selection. "
+    "With start confirmation disabled, auto-selection is skipped and the file remains in the list "
+    "for an explicit start. PREVIEW writes the file without requesting automatic selection. "
+    "Generated files are named Vnn_Name.gcode. Every generator also takes a per-run OUT= "
+    "(example below); the setting survives a reboot."),
   CODE('_GEN_OUT_SET OUT=PREVIEW\n'
        'GEN_CABLE_TIES COUNT=8 OUT=PREVIEW    (this run only)'),
   H2('5.1 Range — print a section of an existing file'),
@@ -1778,7 +1782,8 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "holes, cable slot) and those retract."),
   P("Bed fit is checked while generating (real bed from [r2_postproc]): frame + backplate side by side "
     "fit = one file; they don't but the frame alone fits = TWO PLATES (R90.1a): Part A = frame, Part B = "
-    "backplate + stand — Part A auto-selects (never auto-starts), the generation beeps once per plate, "
+    "backplate + stand — Part A follows the After gen and start-confirmation settings, "
+    "the generation beeps once per plate, "
     "and the end of Part A says on console + LCD which file is next; even the frame alone too big and "
     "RECT = 4-strip glue kit (strips on plate A, plate on B, every part an exclude object, glue the "
     "butt joints with wood glue); still too big or OVAL = a clear message with the border limit — the "
@@ -2403,19 +2408,20 @@ chapter('13','Maintenance &amp; care',
 
 
 chapter('14','LCD menu reference',
-  CENT(d_menu()),CAP('Seven top groups in LCD order — Start Print? (waiting), Live Tuning (printing), then Pre-Print, Quick Macros, Tools (the part generators: Cable ties · Angles+Flat · Lithophane · ColorPic · Gaskets · Frames · Labels · Bricks (source catalogue, sets, Botanicals), RC Modellbau · Plotter · String art), Maintenance, System. Klipper\'s stock menus OctoPrint / Temperature / Setup are HIDDEN — everything lives in the R2 menus; SD Card (Klipper\'s own flat list — and it holds EVERY folder, because the post-processor mirrors each printable subfolder file as a link in the gcodes root; stock Start/Resume/Pause/Cancel, plus the Optimized and Generated submenus), Control and Tune stay. The menu order inside: Pre-Print = File info, Fixes, Tools (Offset/Texture/Range/Scale X/Y/Cake cut/Plotter), Temps, Motion, Features, utilities, Profiles last; Live Tuning = Temps & Fan first, then the four quick lists (Spd / Acc / PA / Flow per feature) directly under it, Motion, Sources/File, Exclude/Pause last — the separate Live > Features submenu no longer exists, its regulators are those four lists. The R2 folder browser (nested folders, paging, delete) is parked: the root links give the full library in the stock list, and creating/deleting folders lives in Mainsail.'),
+  CENT(d_menu()),CAP('Seven top groups in LCD order — Start Print? (waiting), Live Tuning (printing), then Pre-Print, Quick Macros, Tools (the part generators: Cable ties · Angles+Flat · Lithophane · ColorPic · Gaskets · Frames · Labels · Bricks (source catalogue, sets, Botanicals), RC Modellbau · Plotter · String art), Maintenance, System. Klipper\'s stock menus OctoPrint / Temperature / Setup are HIDDEN — everything lives in the R2 menus; SD Card (Klipper\'s own flat list — eligible subfolder files may be exposed as bounded root links; stock Start/Resume/Pause/Cancel, plus the Optimized and Generated submenus), Control and Tune stay. The menu order inside: Pre-Print = File info, Fixes, Tools (Offset/Texture/Range/Scale X/Y/Cake cut/Plotter), Temps, Motion, Features, utilities, Profiles last; Live Tuning = Temps & Fan first, then the four quick lists (Spd / Acc / PA / Flow per feature) directly under it, Motion, Sources/File, Exclude/Pause last — the separate Live > Features submenu no longer exists, its regulators are those four lists. The R2 folder browser (nested folders, paging, delete) is parked: root links are limited and do not guarantee full coverage; folder management lives in Mainsail.'),
   P('Every line fits the 16 characters of the 12864 display — the value you edit is always visible '
     '(test-enforced). Pattern: first line = ON/OFF toggle (value stays stored), then the values.'),
   H2('Links in the gcodes root - what they are'),
-  P("The post-processor shows every printable file of a subfolder as a <b>symbolic link</b> in the "
-    "gcodes root - a tiny pointer, not a copy. Your print stays in its folder, untouched; the link is "
-    "only a second name for it. Deleting the LINK does not delete the file (the watcher rebuilds it on "
-    "the next pass) - to really delete, delete the file in its folder (LCD: SD Card &gt; Optimized / "
-    "Generated; Mainsail: Dateien &rarr; folder). Deleting the FILE makes the link dead, and dead links "
-    "are swept automatically. A real file with the same name always wins the slot. Limits on purpose: "
-    "200 links, three levels deep, <subfolder>_<name>.gcode on a clash, .stl.gcode never appears, links "
-    "are never processed (the original is, once, in its own folder). A constantly refreshing file list "
-    "in Mainsail is moonraker's file metadata, not a fault."),
+  P("Eligible subfolder files can be shown by a <b>symbolic link</b> in the gcodes root. "
+    "A link is not a copy: deleting it does not delete the source. At most 200 managed links "
+    "and three folder levels are scanned, with further limits in generator lists. "
+    "Collisions get stable alternate names, while real root files win. An incomplete scan "
+    "or filesystem error can leave files unlisted; check the watcher log and Mainsail. "
+    "Only links recorded in the ownership manifest with the unchanged target are removed "
+    "when stale after a complete scan. User and older unmarked links are left alone. "
+    "Do not remove the hidden manifest or lock while the watcher runs. A crash before "
+    "saving the manifest can leave an unmarked link. These rules have offline tests, "
+    "not validation on the installed printer firmware."),
   H2('Sending evidence: the Log pack'),
   P("When something fails, one file is all that is needed: <b>System &gt; Diagnostics &gt; Log pack</b> "
     "(or on SSH: <i>python3 tools/r2_collect.py</i>). It lands in "
@@ -2426,16 +2432,14 @@ chapter('14','LCD menu reference',
     "their journals, the watcher state, variables.cfg, printer.cfg, an incident digest cut out of "
     "klippy.log (shutdowns, probe failures, the worst Reactor stalls <b>with their stacks</b>, MCU "
     "statistics), the last 3 MB of the log and the newest MCU snapshot. Read-only, no sudo, idle-gated; "
-    "the post-processor skips every R2-DOCTOR-* name, so it can never be printed."),
-  H2('Two post-processors: stable and experimental'),
-  P("The post-processor is the one part that rewrites your G-code, so it is never rebuilt while you "
-    "print. <b>tools/r2_postproc.py</b> is the stable engine you have been printing with and stays the "
-    "file the service starts. <b>tools/r2_postproc_next.py</b> is a byte-for-byte copy of it where new "
-    "work happens from now on. The engine is unified; compatibility switches do not select different engines. "
-    "EXPERIMENTAL, the row shows what is really running, no restart and no sudo. The stable file reads "
-    "the switch from the variables file and hands over; a missing or broken copy keeps the stable engine "
-    "running, a failed handover is braked for 15 minutes, and the diagnostics always run on the stable "
-    "code. Back any time: the same press (or --engine=stable on the command line)."),
+    "the post-processor skips R2-DOCTOR-* names. Do not select the log-pack G-code for printing."),
+  H2('One post-processor and its legacy entry point'),
+  P("The sole implementation is <b>tools/r2_postproc.py</b>, which the service starts. "
+    "<b>tools/r2_postproc_next.py</b> is a compatibility entry point that executes the "
+    "same implementation and requires the canonical file beside it. It is not a separate "
+    "engine or fallback. Old pp_engine values and --engine options cannot select another "
+    "engine. The LCD row reports status and build, not a switch. Updates and rollbacks "
+    "require a complete matching package and the normal service restart."),
   TBL(['Live Tuning (during print)','Contents'],[
    ['Z +0.04 / +0.12 / −0.04 / −0.12','babystepping right at the top'],
    ['Hot / Bed / Fan / Zoff','cockpit: temperatures, fan %, Z-offset display — one click deep. The fan row is the LIVE dial: your absolute % beats hold, scale, clamp AND the layer-1 rule; How? prints the chain'],
@@ -2462,7 +2466,7 @@ chapter('14','LCD menu reference',
    ['Bed Mesh','Level old files ON/OFF · Mesh ON/AUTO/OFF · Save after · Adaptive · Travel cap (mm/s while meshing, 0 = off) · Calibrate now · Load… / Delete… (2×)'],
    ['Range/Stop','Stop@ + From/To (capped to the file) + Floor/Top (FOOTPRINT or OUTLINE, GRID or SOLID) + Brim + Create - builds Vnn_src_La-b.gcode (running number first, never overwrites), ends with a proper PRINT_END '],
    ['Defaults','Save the current settings as Default 1-8 (lowest free slot, never overwrites) + Load + Delete '],
-   ['Preheat','ON/OFF + nozzle/bed standby levels - preheats the moment you select a file '],
+   ['Preheat','ON/OFF + saved nozzle/bed standby levels; on the dialog print-file path new preheat follows loading, hold and initial homing. OFF does not prove the machine is cold.'],
   ],[42*mm,122*mm]),
   TBL(['Labels (in Tools)','Contents'],[
    ['Text','L1-L5 pickers (up to 5 lines per label) · Show text · Pos 1-N (N = character limit of the label size) · Chr (A-Z a-z 0-9 space ÄÖÜäöüß + symbols) · Delete char · Clear text'],
@@ -2649,7 +2653,7 @@ chapter('20','Variables &amp; editing',
 
 chapter('21','What happens when a macro executes',
   P("<b>The idea in one sentence: the printer understands its files.</b> Four building blocks: (1) a service on "
-    "the Pi READS every file that lands in the gcodes folder — layer comments, ;TYPE: feature comments, slicer "
+    "the Pi scans eligible files in the gcodes folder — layer comments, ;TYPE: feature comments, slicer "
     "header, object definitions, temperatures, speeds; (2) it TAGS the file — ; R2-POSTPROC v4, a _FILE_INFO "
     "parameter block, LAYER_MARK before every layer, APPLY_TYPE after every ;TYPE:; (3) the markers carry "
     "FEATURE knowledge — selecting the file replays _FILE_INFO into the preview, volumetric Marlin files get "
@@ -3081,6 +3085,6 @@ chapter('R','Current release: offline corrections',
   P('The R2 LED subsystem is removed. Hardware appendix wiring is legacy electrical reference only. '
     'Current-release notes supersede older historical UI descriptions. See MANUAL.md for the current detailed reference.'))
 
-doc=Doc(os.path.join(os.path.dirname(__file__),'..','MANUAL.pdf'))
+doc=Doc(os.environ.get('R2_MANUAL_PDF_OUTPUT') or os.path.join(os.path.dirname(__file__),'..','MANUAL.pdf'))
 doc.build(E)
 print('MANUAL.pdf built (illustrated user handbook, %s)' % _R2VER)

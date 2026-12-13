@@ -270,7 +270,7 @@ class AdaptersTests(unittest.TestCase):
         self.assertNotIn('VARIABLE=blocks_nonce',render(body,p,dict(SRC='evil;G28.gcode')))
 
     def test_engines_identical(self):
-        self.assertEqual((ROOT/'tools/r2_postproc.py').read_bytes(),(ROOT/'tools/r2_postproc_next.py').read_bytes())
+        self.assertIn('R2_POSTPROC_COMPAT_SHIM = 1', (ROOT/'tools/r2_postproc_next.py').read_text())
 
 
 if __name__=='__main__':unittest.main(verbosity=2)
