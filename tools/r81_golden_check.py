@@ -10,6 +10,12 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-11-30.107n): recovered spiral-range marks.
+With the .107l stamp restored in memory all 23 fixtures matched the old
+references; these cases do not exercise the new sparse-marker reconstruction.
+The latter has dedicated extrusion and floor/cap assertions. The references
+were re-frozen only for the .107n output stamp.
+
 RE-FREEZE HISTORY (R2-2026-11-30.107l): Live menu presentation only.
 All 23 .107k outputs and reference summaries reproduced with the previous
 stamp in memory; 23/23 after stamp-only re-freeze.
@@ -788,19 +794,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': 'e815e258bbcffbb06a94febdc5e79010',
- 'mr02': 'd8e9a0a9458f1a8be8362009155578ec',
- 'mr03': '13b914f5ec5d756c9df1ec0b8c4bc7f1',
- 'mr04': '844c3c669db7a41aa6d482391cb92fff',
- 'mr05': '60b2de73f5888123f64b0e45acf7d89b',
- 'mr06': 'c7d646e9b7d36b2f33b5394a7c44d0ca',
- 'mr07': '828e3b572523e1f3f80552f84f3f1617',
- 'mr08': '876f22a25ee3e0e3918cd075114bb14a',
- 'mr09': '4e49e43f2c67209739db84e86be2ff6f',
- 'mr10': '80bfe64b59d34d0ed217d04d322921cf',
- 'mr11': '59129b794db79f8448bdb38a8e3e7e55',
- 'mr12': '2397b921caedf2da62307a1abd17c615',
- 'mr13': 'b2a0e508519f37d4f960ba3ac04fa19c',
+REF_MD5 = {'mr01': '2cd68324f17874eb09a85cc1f3f06be3',
+ 'mr02': 'c56461493ab1bbec1b45e5bf2b4489e8',
+ 'mr03': '97803eec78b647d3608a4534418abbcf',
+ 'mr04': '02f78132b92e3781e257e8f81cd937cd',
+ 'mr05': '3577111c6ff91fec733ec6105b97339b',
+ 'mr06': '810ec511ab29ff5cd742e8c58a6b140f',
+ 'mr07': 'a884d54b839d33637270cdd2ba248464',
+ 'mr08': '49f9cd1789555a8c48001dca316b9d0b',
+ 'mr09': 'c9cdd4353cc89f0430c6925215f1c688',
+ 'mr10': '848f252cb6ed438f97d30f4ecf9c519b',
+ 'mr11': '6676c9bbce7a46c2179b3a1c3d268dbe',
+ 'mr12': '44cca87efce35aff3080d8b5336ae769',
+ 'mr13': '4aaafa72c9866fea8d43cdebe623947e',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',

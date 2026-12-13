@@ -54,9 +54,15 @@ class GeneratedRegression(unittest.TestCase):
             where=old.index('LAYER_MARK')+1
             old[where:where]=['G0 Z10 F1200','G0 Z0.28 F1200']
             legacy=Path(d)/'old-vase.gcode';legacy.write_text('\n'.join(old)+'\n')
-            out, data=pp.make_range(str(legacy),20,25,out_dir=d)
-            self.assertEqual(6,data)
-            self.assertTrue(Path(out).is_file())
+            for floor,top in ((0,0),(1,1)):
+                out, data=pp.make_range(str(legacy),20,25,floor=floor,top=top,out_dir=d)
+                self.assertEqual(6,data)
+                self.assertTrue(Path(out).is_file())
+                output=Path(out).read_text().splitlines()
+                self.assertEqual(6,sum(line.split(';',1)[0].strip() == 'LAYER_MARK' for line in output))
+                for i,line in enumerate(output):
+                    if line.split(';',1)[0].strip() == 'LAYER_MARK':
+                        self.assertTrue(any(x.startswith('G1 X') and ' E' in x for x in output[i+1:i+35]))
 
     def test_floor_comments_and_spiral_tail_get_combined(self):
         with tempfile.TemporaryDirectory() as d:

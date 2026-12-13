@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107m'
+POSTPROC_RELEASE = 'R2-2026-11-30.107n'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -2920,7 +2920,15 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                 # Z survives the cut instead of printing at the park height
                 _a_eff187 = pre_a if pre_a is not None else a
                 _ledmrs = [0, max(1, b)]           # R240: [lines seen, end]
-                for raw in f:
+                def _range_marked_stream():
+                    # Guessed spiral boundaries must be real commands in the
+                    # excerpt, not just indices used for measuring the window.
+                    # Yield the original line too: it is an extruding move.
+                    for source_index, source_line in enumerate(f):
+                        if source_index in _markset287:
+                            yield source_index, 'LAYER_MARK\n'
+                        yield source_index, source_line
+                for idx, raw in _range_marked_stream():
                     if idx >= b:
                         break
                     if not _ledmrs[0] % 8192:
