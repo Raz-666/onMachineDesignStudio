@@ -2148,6 +2148,10 @@ chapter('9','Speed, acceleration &amp; machine limits',
      'switching a feature OFF restores speed 100% / the file\'s accel / the slicer ironing flow. Only features the '
      'file really contains are editable (TYPES= guard; unprocessed files stay fully editable)',
      'SET_GLOBAL_SPEED is never capped; without overrides the file rules 1:1'),
+  P('Live Tuning keeps the familiar adjustment rows first. Optional Live overrides or Temp overrides '
+    'submenus contain release actions. Releasing does not reset a value: it removes live priority, so a '
+    'later applicable file or profile command can take control. What is this? shows an LCD hint and '
+    'an explanation in the console. Acccap options contains the separate acceleration-cap release.'),
   H2('Machine limits (Klipper toolhead limits)'),
   TBL(['Parameter','Override (Pre-Print &gt; Velocity)','Live command (Live &gt; Velocity)','Klipper setting'],[
    ['Acceleration cap','Acccap (independent limit)','SET_LIVE_ACCEL','max_accel shows effective value'],

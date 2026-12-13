@@ -1,0 +1,301 @@
+{
+  "menu __main __live __lmo __vel __spd": {
+    "type": "input",
+    "name": "Speed: {'%3d' % menu.input} %",
+    "input": "{printer['gcode_macro _STATE'].g_speed_clean|default(100)}",
+    "input_min": "10",
+    "input_max": "400",
+    "input_step": "5",
+    "gcode": "\nSET_GLOBAL_SPEED PERCENT={menu.input|round|int}"
+  },
+  "menu __main __live __lmo __vel __mv": {
+    "type": "input",
+    "name": "Velcap: {'%4d' % menu.input}",
+    "input": "{printer.toolhead.max_velocity|default(300)}",
+    "input_min": "{50 if printer.toolhead.max_velocity|default(300)|float >= 50 else printer.toolhead.max_velocity|default(300)|float}",
+    "input_max": "{500 if printer.toolhead.max_velocity|default(300)|float <= 500 else printer.toolhead.max_velocity|default(300)|float}",
+    "input_step": "10",
+    "gcode": "\nSET_LIVE_VELOCITY VELOCITY={menu.input|round|int}"
+  },
+  "menu __main __live __lmo __vel __acc": {
+    "type": "input",
+    "name": "Acccap: {'%5d' % menu.input}",
+    "input": "{printer['gcode_macro _STATE'].live_accel_cap|int if printer['gcode_macro _STATE'].live_accel_cap|default(0)|float > 0 else printer.toolhead.max_accel|default(4000)|int}",
+    "input_min": "100",
+    "input_max": "20000",
+    "input_step": "100",
+    "gcode": "\nSET_LIVE_ACCEL ACCEL={menu.input|round|int}"
+  },
+  "menu __main __live __lmo __vel __acceffective": {
+    "type": "command",
+    "name": "Acc now: {printer.toolhead.max_accel|default(0)|round|int}",
+    "gcode": "\nRESPOND MSG=\"Klipper acceleration now {printer.toolhead.max_accel|default(0)|round|int} - same current value as Mainsail. Acccap is a separate upper bound.\""
+  },
+  "menu __main __live __lmo __vel __accrelease": {
+    "type": "command",
+    "name": "Acccap release",
+    "gcode": "\nRELEASE_LIVE_ACCEL_CAP"
+  },
+  "menu __main __live __lmo __vel __mcr": {
+    "type": "input",
+    "name": "MCR: {'%4.2f' % menu.input}",
+    "input": "{printer.toolhead.minimum_cruise_ratio|default(0.5)}",
+    "input_min": "0",
+    "input_max": "{0.95 if printer.toolhead.minimum_cruise_ratio|default(0.5)|float <= 0.95 else printer.toolhead.minimum_cruise_ratio|default(0.5)|float}",
+    "input_step": "0.05",
+    "gcode": "\nSET_LIVE_MINIMUM_CRUISE_RATIO VALUE={menu.input|float}"
+  },
+  "menu __main __live __lmo __vel __scv": {
+    "type": "input",
+    "name": "Corner: {'%4.1f' % menu.input}",
+    "input": "{printer.toolhead.square_corner_velocity|default(5)}",
+    "input_min": "{0 if printer.toolhead.square_corner_velocity|default(5)|float >= 0 else printer.toolhead.square_corner_velocity|default(5)|float}",
+    "input_max": "{15 if printer.toolhead.square_corner_velocity|default(5)|float <= 15 else printer.toolhead.square_corner_velocity|default(5)|float}",
+    "input_step": "0.5",
+    "gcode": "\nSET_LIVE_SQUARE_CORNER VALUE={menu.input|float}"
+  },
+  "menu __main __live __lmo __extr __lpa": {
+    "type": "input",
+    "name": "PA: {'%.3f' % menu.input}",
+    "input": "{printer.extruder.pressure_advance|default(0)}",
+    "input_min": "0",
+    "input_max": "0.2",
+    "input_step": "0.005",
+    "gcode": "\nSET_LIVE_PRESSURE_ADVANCE VALUE={menu.input|round(4)}"
+  },
+  "menu __main __live __lmo __extr __lpasm": {
+    "type": "input",
+    "name": "PA smooth: {'%.2f'|format(menu.input)}",
+    "input": "{printer.extruder.smooth_time|default(printer['gcode_macro _STATE'].pa_smooth|default(0.04))}",
+    "input_min": "0.01",
+    "input_max": "0.1",
+    "input_step": "0.01",
+    "gcode": "\nSET_LIVE_PA_SMOOTH TIME={menu.input|round(2)}"
+  },
+  "menu __main __live __lmo __extr __parelease": {
+    "type": "command",
+    "name": "Release LIVE PA",
+    "gcode": "RELEASE_LIVE_PA FIELD=ADVANCE"
+  },
+  "menu __main __live __lmo __extr __smoothrelease": {
+    "type": "command",
+    "name": "Release LIVE smooth",
+    "gcode": "RELEASE_LIVE_PA FIELD=SMOOTH"
+  },
+  "menu __main __live __lmo __extr __pareleaseall": {
+    "type": "command",
+    "name": "Release both PA pins",
+    "gcode": "RELEASE_LIVE_PA FIELD=ALL"
+  },
+  "menu __main __live __lmo __extr __flow": {
+    "type": "input",
+    "name": "Flow: {'%3d' % menu.input} %",
+    "input": "{(printer.gcode_move.extrude_factor|default(1)*100)|round|int}",
+    "input_min": "1",
+    "input_max": "300",
+    "input_step": "1",
+    "realtime": "True",
+    "gcode": "\nSET_FLOW_RATE PERCENT={menu.input|round|int}"
+  },
+  "menu __main __live __lmo __extr __fsrc": {
+    "type": "command",
+    "name": "Flow sources",
+    "gcode": "\n{% set s = printer['gcode_macro _STATE'] %}\n{% set sv = printer['save_variables'].variables %}\n{% set gflw = s.live_flow|default(0)|float if s.live_flow|default(0)|float > 0 else (sv.ov_flow|default(100)|float if sv.ov_flow_on|default(False) else 100.0) %}\n{% set c = s.current_type|default('')|replace('-','')|lower %}\n{% set fflw = sv['ovf_' ~ c ~ '_flw']|default(100)|float if c != '' else 100.0 %}\nRESPOND MSG=\"Flow sources - GLOBAL {gflw|round|int}% (the one regulator){% if s.live_flow|default(0)|float > 0 %} (your LIVE value){% endif %}\"\n{% if c != '' and sv['ovf_' ~ c ~ '_on']|default(False) and (fflw != 100 or gflw != 100) %}\nRESPOND MSG=\"  current feature {s.current_type}: {fflw|round|int}% x global {gflw|round|int}% = {(gflw * fflw / 100)|round|int}% effective\"\n{% else %}\nRESPOND MSG=\"  current feature: 1:1 with the global (no feature flow override)\"\n{% endif %}"
+  },
+  "menu __main __live __lmo __extr __src": {
+    "type": "command",
+    "name": "Src: PA + flow",
+    "gcode": "\n{% set s = printer['gcode_macro _STATE'] %}\n{% set sv = printer['save_variables'].variables %}\nRESPOND MSG=\"Extrusion sources - file: PA {s.file_pa} | flow ratio {s.file_flow_ratio} | your overwrites: PA {sv.ov_pa|default(0)|round(3)} {'ON' if sv.ov_pa_on|default(False) else 'off'}, smooth {sv.ov_pa_smooth|default(0.04)} {'ON' if sv.ov_pa_smooth_on|default(False) else 'off'}, flow {sv.ov_flow|default(100)|round|int}% {'ON' if sv.ov_flow_on|default(False) else 'off'} | LIVE: PA {printer.extruder.pressure_advance|default(0)|float|round(4)}, flow {(printer.gcode_move.extrude_factor|default(1)*100)|round|int}%\""
+  },
+  "menu __main __live __lmo __extr __irfl": {
+    "type": "input",
+    "name": "IronFl: {'%3d' % menu.input} %",
+    "input": "{printer['save_variables'].variables.ov_ironing_flow|default(15)}",
+    "input_min": "5",
+    "input_max": "100",
+    "input_step": "1",
+    "gcode": "\nSET_OVERRIDE_VALUE NAME=ironing_flow VALUE={menu.input|round|int}\n{% if printer['gcode_macro _STATE'].current_type == 'IRONING' %}APPLY_TYPE TYPE=IRONING{% endif %}"
+  },
+  "menu __main __live __lmo __lrm __lret": {
+    "type": "input",
+    "name": "RetLen: {'%.2f' % menu.input}",
+    "input": "{printer['firmware_retraction'].retract_length|default(0.75) if 'firmware_retraction' in printer else printer['gcode_macro _STATE'].ret_len|default(0.75)}",
+    "input_min": "0",
+    "input_max": "3",
+    "input_step": "0.05",
+    "gcode": "\nSET_LIVE_RETRACTION LENGTH={menu.input|round(3)}"
+  },
+  "menu __main __live __lmo __lrm __lretspd": {
+    "type": "input",
+    "name": "RetSpd: {'%2d' % menu.input}",
+    "input": "{printer['firmware_retraction'].retract_speed|default(35) if 'firmware_retraction' in printer else printer['gcode_macro _STATE'].ret_spd|default(35)}",
+    "input_min": "5",
+    "input_max": "80",
+    "input_step": "5",
+    "gcode": "\nSET_LIVE_RETRACTION SPEED={menu.input|round|int}"
+  },
+  "menu __main __live __lmo __lrm __lunret": {
+    "type": "input",
+    "name": "Unret: {'%2d' % menu.input}",
+    "input": "{printer['firmware_retraction'].unretract_speed|default(35) if 'firmware_retraction' in printer else printer['gcode_macro _STATE'].ret_unret|default(35)}",
+    "input_min": "5",
+    "input_max": "80",
+    "input_step": "5",
+    "gcode": "\nSET_LIVE_RETRACTION UNRETRACT_SPEED={menu.input|round|int}"
+  },
+  "menu __main __live __lmo __lrm __lunretx": {
+    "type": "input",
+    "name": "UnretExt: {'%.2f' % menu.input}",
+    "input": "{printer['firmware_retraction'].unretract_extra_length|default(0) if 'firmware_retraction' in printer else printer['gcode_macro _STATE'].ret_unretx|default(0)}",
+    "input_min": "0",
+    "input_max": "1.5",
+    "input_step": "0.01",
+    "gcode": "\nSET_LIVE_RETRACTION EXTRA={menu.input|round(3)}"
+  },
+  "menu __main __live __lmo __lrm __free_len": {
+    "type": "command",
+    "name": "LIVE frei: Laenge",
+    "gcode": "RELEASE_LIVE_RETRACTION FIELD=LENGTH"
+  },
+  "menu __main __live __lmo __lrm __free_spd": {
+    "type": "command",
+    "name": "LIVE frei: Ret-Spd",
+    "gcode": "RELEASE_LIVE_RETRACTION FIELD=SPEED"
+  },
+  "menu __main __live __lmo __lrm __free_unret": {
+    "type": "command",
+    "name": "LIVE frei: Unret-Spd",
+    "gcode": "RELEASE_LIVE_RETRACTION FIELD=UNRETRACT_SPEED"
+  },
+  "menu __main __live __lmo __lrm __free_extra": {
+    "type": "command",
+    "name": "LIVE frei: Extra",
+    "gcode": "RELEASE_LIVE_RETRACTION FIELD=EXTRA"
+  },
+  "menu __main __live __lmo __lrm __free_all": {
+    "type": "command",
+    "name": "LIVE frei: Alle",
+    "gcode": "RELEASE_LIVE_RETRACTION FIELD=ALL"
+  },
+  "menu __main __live __temp __hotend": {
+    "type": "input",
+    "name": "Hotend: {'%3d' % menu.input}C",
+    "input": "{printer.extruder.target}",
+    "input_min": "0",
+    "input_max": "280",
+    "input_step": "5",
+    "gcode": "\nSET_LIVE_HOTEND_TEMP T={menu.input|round|int}"
+  },
+  "menu __main __live __temp __bed": {
+    "type": "input",
+    "name": "Bed: {'%3d' % menu.input}C",
+    "input": "{printer.heater_bed.target}",
+    "input_min": "0",
+    "input_max": "120",
+    "input_step": "5",
+    "gcode": "\nSET_LIVE_BED_TEMP T={menu.input|round|int}"
+  },
+  "menu __main __live __temp __hotrelease": {
+    "type": "command",
+    "name": "Release LIVE hotend",
+    "gcode": "RELEASE_LIVE_TEMP FIELD=HOTEND"
+  },
+  "menu __main __live __temp __bedrelease": {
+    "type": "command",
+    "name": "Release LIVE bed",
+    "gcode": "RELEASE_LIVE_TEMP FIELD=BED"
+  },
+  "menu __main __live __temp __tempsrelease": {
+    "type": "command",
+    "name": "Release both temps",
+    "gcode": "RELEASE_LIVE_TEMP FIELD=ALL"
+  },
+  "menu __main __live __temp __fan": {
+    "type": "input",
+    "name": "Fan: {'%3d' % menu.input}% (LIVE)",
+    "input": "{printer['gcode_macro _STATE'].f_fan_live|default(0)}",
+    "input_min": "0",
+    "input_max": "100",
+    "input_step": "5",
+    "gcode": "\nSET_FAN_LIVE PERCENT={menu.input|round|int}"
+  },
+  "menu __main __live __temp __fon": {
+    "type": "command",
+    "name": "{('LIVE: ON' if printer['gcode_macro _STATE'].f_fan_live_on|default(False) else 'LIVE: off')}",
+    "gcode": "\nSET_FAN_LIVE ON={0 if printer['gcode_macro _STATE'].f_fan_live_on|default(False) else 1}"
+  },
+  "menu __main __live __temp __fnow": {
+    "type": "command",
+    "name": "How? (fan math)",
+    "gcode": "\n_FAN_CHAIN_NOW"
+  },
+  "menu __main __live __temp __fscale": {
+    "type": "input",
+    "name": "Scale: {'%d' % menu.input}% file",
+    "input": "{printer['gcode_macro _STATE'].f_fan_scale|default(1)*100|round|int}",
+    "input_min": "25",
+    "input_max": "150",
+    "input_step": "5",
+    "gcode": "\nSET_FAN_SCALE PERCENT={menu.input|round|int}"
+  },
+  "menu __main __live __temp __fclamp": {
+    "enable": "{False}",
+    "type": "command",
+    "name": "Clamp: {('ON ' ~ printer['save_variables'].variables.ov_fan_min|default(0)|round(0)|int ~ '-' ~ printer['save_variables'].variables.ov_fan_max|default(100)|round(0)|int ~ '%') if printer['save_variables'].variables.ov_fan_clamp_on|default(False) else 'off'}",
+    "gcode": "\nSET_FAN_CLAMP ON={1 if not printer['save_variables'].variables.ov_fan_clamp_on|default(False) else 0}"
+  },
+  "menu __main __live __temp __fmin": {
+    "enable": "{False}",
+    "type": "input",
+    "name": "FMin: {'%3d' % menu.input}%",
+    "input": "{printer['save_variables'].variables.ov_fan_min|default(10)}",
+    "input_min": "0",
+    "input_max": "100",
+    "input_step": "1",
+    "gcode": "\nSET_FAN_CLAMP MIN={menu.input|round|int}"
+  },
+  "menu __main __live __temp __fmax": {
+    "enable": "{False}",
+    "type": "input",
+    "name": "FMax: {'%3d' % menu.input}%",
+    "input": "{printer['save_variables'].variables.ov_fan_max|default(90)}",
+    "input_min": "0",
+    "input_max": "100",
+    "input_step": "1",
+    "gcode": "\nSET_FAN_CLAMP MAX={menu.input|round|int}"
+  },
+  "menu __main __live __temp __fbr": {
+    "enable": "{False}",
+    "type": "input",
+    "name": "FBr: {'%3d' % menu.input}% 0=off",
+    "input": "{printer['save_variables'].variables.ov_fan_bridge|default(0)}",
+    "input_min": "0",
+    "input_max": "100",
+    "input_step": "1",
+    "gcode": "\nSET_FAN_CLAMP BRIDGE={menu.input|round|int}"
+  },
+  "menu __main __live __temp __fhold": {
+    "enable": "{False}",
+    "type": "input",
+    "name": "Hold: {'%3d' % menu.input}%",
+    "input": "{printer['gcode_macro _STATE'].f_fan_hold|default(0)}",
+    "input_min": "0",
+    "input_max": "100",
+    "input_step": "1",
+    "gcode": "\nSET_FAN_HOLD PERCENT={menu.input|round|int}"
+  },
+  "menu __main __live __temp __fhard": {
+    "type": "input",
+    "name": "HARD: {'%3d' % menu.input}%",
+    "input": "{100 if not printer['gcode_macro _STATE'].f_fan_live_on|default(False) else printer['gcode_macro _STATE'].f_fan_live|default(100)|round|int}",
+    "input_min": "0",
+    "input_max": "100",
+    "input_step": "5",
+    "gcode": "\nSET_FAN_HARD PERCENT={menu.input|round|int}"
+  },
+  "menu __main __live __temp __fhardoff": {
+    "type": "command",
+    "name": "HARD off (file rules)",
+    "gcode": "\nSET_FAN_LIVE ON=0\nRESPOND MSG=\"Fan HARD off - the file rules again (SCALE)\""
+  }
+}

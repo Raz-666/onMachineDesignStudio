@@ -266,7 +266,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-11-30.107k`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107l`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -3136,7 +3136,7 @@ purpose; hotend fan cool-down (cooldown_fan_time, 30 s default).
   applied to the base, feature, Travel and file M204 candidates, including
   as-sliced operation. Setting/raising the cap does not raise the current native
   value; the next applicable acceleration command can do so up to the cap.
-  `RELEASE_LIVE_ACCEL_CAP` (or Live > Motion > Velocity > Acccap release) removes only
+  `RELEASE_LIVE_ACCEL_CAP` (or Live > Motion > Velocity > Acccap options > Release cap) removes only
   the cap, without immediately changing the native value. The cap survives normal
   start/end/cancel resets but not a Klipper restart unless restored from a saved
   profile. An external `SET_VELOCITY_LIMIT ACCEL=...` sets the cap and reapplies
@@ -3175,6 +3175,14 @@ to the file's M204 (0 if the file sends none). Only features that really
 occur in the file are editable — the activator rows of absent features show
 "n/a" and every input refuses with "not in this file" (unknown/legacy files
 without TYPES data stay fully editable as before).
+
+**Live Tuning menu:** The normal Velocity, Extrusion, Retraction and
+Temps & Fan controls appear first, in their familiar order. The optional
+**Live overrides** / **Temp overrides** submenus contain the release actions.
+These do not reset a value: they remove the selected live priority so a later
+applicable file or profile command can take control. The current value stays
+unchanged until then. **What is this?** also shows a short LCD hint and logs
+an explanation. Acccap is separate under **Acccap options**.
 
 **Machine limits**
 

@@ -17226,6 +17226,15 @@ _ADDED135 += ['__main __preprint __motion __vel __machine_acc', '__main __prepri
 # Prior PA and thermal release controls, explicitly retained in the inventory.
 _ADDED135 += ['__main __live __temp __'+k for k in ('hotrelease','bedrelease','tempsrelease')]
 _ADDED135 += ['__main __live __lmo __extr __'+k for k in ('parelease','smoothrelease','pareleaseall')]
+# Live release commands moved under clearly labelled priority submenus.
+for _par135, _items135 in (
+    ('__main __live __lmo __lrm', ['__free_len','__free_spd','__free_unret','__free_extra','__free_all']),
+    ('__main __live __lmo __extr', ['__parelease','__smoothrelease','__pareleaseall']),
+    ('__main __live __temp', ['__hotrelease','__bedrelease','__tempsrelease']),
+    ('__main __live __lmo __vel', ['__accrelease'])):
+    _ADDED135 = [p for p in _ADDED135 if p not in [_par135+' '+x for x in _items135]]
+    _ADDED135 += [_par135+' __priority', _par135+' __priority __help']
+    _ADDED135 += [_par135+' __priority '+x for x in _items135]
 _ADDED135 = sorted(set(_ADDED135))
 tests.append(('R135 menu inventory: NOTHING lost - every vanished path is a '
               'documented merge/rename, every new one planned (golden = '
@@ -17253,10 +17262,9 @@ tests.append(('R240/R250 Live Motion mirrors Pre-Print Motion: Velocity '
               '(caps + cruise + corner) -> Extrusion (PA/smooth/flow/ironing) '
               '-> Retraction - the per-feature lists are SIBLINGS now (B1), '
               'they are no longer Motion children',
-              _kids135('__live __lmo __vel') == ['__spd', '__mv', '__acc', '__acceffective', '__accrelease', '__mcr',
-                                                 '__scv']
+              _kids135('__live __lmo __vel') == ['__spd', '__mv', '__acc', '__mcr', '__scv', '__acceffective', '__priority']
               and _kids135('__live __lmo __extr') == [
-                  '__lpa', '__lpasm', '__parelease', '__smoothrelease', '__pareleaseall', '__flow', '__fsrc', '__src', '__irfl'],
+                  '__lpa', '__lpasm', '__flow', '__fsrc', '__src', '__irfl', '__priority'],
               str(_kids135('__live __lmo __vel'))))
 _lmo135 = _kids135('__live __lmo')
 tests.append(('R175b Live Motion submenu: Velocity -> Extrusion (PA+smooth '
@@ -17264,8 +17272,7 @@ tests.append(('R175b Live Motion submenu: Velocity -> Extrusion (PA+smooth '
               _lmo135 == ['__vel', '__extr', '__lrm']
               and _kids135('__live __lmo __extr')[:2] == ['__lpa', '__lpasm']
               and _kids135('__live __lmo __lrm') == [
-                  '__lret', '__lretspd', '__lunret', '__lunretx',
-                  '__free_len', '__free_spd', '__free_unret', '__free_extra', '__free_all']
+                  '__lret', '__lretspd', '__lunret', '__lunretx', '__priority']
               and _kids135('__live __zhop') == ['__lzh', '__lzhh'],
               str(_lmo135)))
 _pre135 = _kids135('__preprint')

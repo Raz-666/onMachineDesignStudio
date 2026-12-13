@@ -422,3 +422,11 @@ Druckresets erhalten den Cap; nach Klipper-Neustart ist er flüchtig und kann
 über ein gespeichertes Profil wiederhergestellt werden. Kalibrierung/Meshing
 können temporär andere native Werte setzen; interne BASE-Befehle umgehen die
 Makropolitik. Die Tests simulieren den Toolhead, nicht den realen Drucker.
+
+### Live-Tuning-Menü: verständliche Reihenfolge
+
+Die üblichen Eingaben stehen wieder vor den optionalen Freigaben, in der
+bisherigen Reihenfolge. Die Freigaben bleiben funktionsgleich unter englisch
+bezeichneten Untermenüs; ihre Erklärung nennt ausdrücklich, dass keine Werte
+sofort zurückgesetzt werden. LCD und Web-Menü werden aus derselben Struktur
+erzeugt. Verhalten der Bewegungs- und Prioritätsmakros wurde nicht geändert.
