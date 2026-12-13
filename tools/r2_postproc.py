@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107a'
+POSTPROC_RELEASE = 'R2-2026-11-30.107b'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -27952,8 +27952,11 @@ def _preview_dup_skip(pfn, ppath, now=None):
     if now - _preview_last['t'] > _PREVIEW_DEDUP_WIN:
         return False
     try:
-        st_prev = _moonraker_status()
+        st_prev = _moonraker_status(objs=['gcode_macro _PREVIEW', 'gcode_macro _STATE'])
         prev_m = st_prev.get('gcode_macro _PREVIEW') or {}
+        state_m = st_prev.get('gcode_macro _STATE')
+        if not isinstance(state_m, dict) or 'total_layers' not in state_m:
+            return False
         held = prev_m.get('name', '')
         # Do not skip the re-peek if _LIVE_RESET wiped _STATE.total_layers to 0
         # while _PREVIEW already knows a positive layer count for this file.

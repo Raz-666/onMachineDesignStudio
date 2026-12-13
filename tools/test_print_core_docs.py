@@ -55,8 +55,8 @@ class PrintCoreDocumentation(unittest.TestCase):
 
     def test_manual_qualifies_start_error_and_preheat(self):
         for text in ('new preheat follows successful file loading, hold and initial homing',
-                     'any earlier heater targets remain', 'a homing failure can leave',
-                     'Other failures can leave targets set'):
+                     'any earlier heater targets remain', 'A homing failure can leave',
+                     'Other failures can leave targets set', 'The latch is volatile'):
             self.assertIn(text, self.manual_text)
         self.assertNotIn('aborts cleanly — nothing was heated', self.manual_text)
 

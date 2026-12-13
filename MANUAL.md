@@ -256,7 +256,7 @@ FlowPlan/preflight descriptions below remain true only of that separate action.
 **Package:** `klipper-e3-r2d2` · Ender-3 + BTT SKR mini E3 + Pi Zero 2 W (Mainsail) ·
 12864 LCD (16 characters per line)
 
-**Version:** this manual describes the current release, `R2-2026-11-30.107a`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107b`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -4243,7 +4243,7 @@ is a switch you can turn off.
 | "Minimum cruise ratio not applied" | it IS passed (SET_VELOCITY_LIMIT, Klipper ≥ v0.12) — the console confirms: "[OK] minimum cruise ratio … -> Klipper" + "Machine limits -> Klipper: …" at start |
 | SYNC_GANTRY needs force_move | [force_move] enable_force_move: True |
 | KAMP meshes the whole bed | check KAMP_Settings.cfg margin |
-| Dialog/menus "did nothing", mode stuck 'waiting' | Error cleanup is not fully verified. In an offline model, a load failure left waiting mode without the decision waiter; this start path now delays new preheat until after load, hold and initial homing, but earlier heater targets are not automatically cleared. Do not assume the watchdog always repairs the state. |
+| Dialog/menus "did nothing", start recovery shown | If dialog setup fails, new selection and resume are blocked by a recovery latch. Use Cancel to request stop and heater shutdown; inspect the machine and SD state. The recovery menu can clear the latch only after explicit confirmation, no active/loaded SD file and zero heater targets. The latch does not close an unknown reader and is lost on restart; earlier heater targets are not automatically cleared if cancel fails. Other start/error paths remain unverified. |
 | "Extrude below minimum temp" at a legacy file's start | same .31 root cause + M109 no longer waits in the background; AS SLICED now homes, waits for the file's temps and purges before the file continues |
 | Pause + L1 temps mid-object ("next object" from nowhere) | z-hop ratcheted the Z mark — fixed in: hops <= 1 mm are un-ratcheted, trigger zone tightened to < 0.75 mm |
 | Hotend at full temp during bed + mesh (oozing) | the AS LEGACY prep drops it to 170C standby and re-heats for the purge |
@@ -4511,7 +4511,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-490 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **303 public + 156 internal macros exist in total** (459 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+492 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **304 public + 157 internal macros exist in total** (461 `gcode_macro` + 31 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4667,12 +4667,13 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _V08_STARTSTOP |  | Version sentinel of 08_print_start_stop.cfg |
 | _WAIT_IDLE_RESTORE |  | Restore the configured idle_timeout after the start dialog |
 
-### Pause & filament — 09_pause_filament.cfg (18)
+### Pause & filament — 09_pause_filament.cfg (20)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **CANCEL_PRINT** |  | 1st press arms (expires 60 s, also while paused), 2nd press cancels + _PRINT_CLEANUP |
 | **CHANGE_FILAMENT** |  | M600 for humans — works from idle too (heats) |
 | **CHANGE_FILAMENT_RESUME** |  | internal continuation after the load |
+| **CLEAR_DIALOG_RECOVERY** | CONFIRM=0 | Confirm recovery after inspecting the machine and releasing the SD reader |
 | **M0** |  | slicer pause — mapped to PAUSE |
 | **M1** |  | slicer pause — mapped to PAUSE |
 | **M600** |  | filament change (park, unload, wait for load) |
@@ -4680,6 +4681,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **PURGE_MORE** |  | purge 15 mm more (after change/resume) |
 | **QUICK_PAUSE** |  | alias for PAUSE |
 | **RESUME** |  | the full resume sequence (ch. 6) |
+| _DIALOG_RECOVERY_STATUS |  | — |
 | _FILAMENT_INSERTED |  | (Insert) Filament detected - acknowledge |
 | _FILAMENT_RUNOUT |  | (Runout) Filament empty - alarm + pause at the next layer boundary |
 | _PARK_HEAD |  | park the head at a safe point before a pause (retract stored for the resume) |

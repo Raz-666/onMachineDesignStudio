@@ -7204,7 +7204,7 @@ tests.append(('R87/R169 LCD: 15 top-level R2 menus (.43 FLOW SD controls) (+ R16
               '(OctoPrint/Temperature/Setup R135 + the R151 SD Card browser)',
     _top87 == ['__endq', '__flowprint', '__gen', '__live', '__macros', '__maint',
                '__octoprint', '__preprint', '__queue',
-               '__sdcard', '__setup', '__start', '__system', '__temp'],
+               '__sdcard', '__setup', '__start', '__start_recovery', '__system', '__temp'],
     str(_top87)))
 tests.append(('R87 LCD: container Tools + all four trees re-parented, old roots gone',
     '[menu __main __gen]\ntype: list\nname: Tools' in _lcd87
@@ -17214,6 +17214,9 @@ _ADDED135 += [parent+' '+row for parent in (
 # .106: exactly six practical slicing/minifig actions, separate from strict mode.
 _ADDED135 += ['__main __gen __bricks __online __jobs __'+p for p in ('practical','practical_info')]
 _ADDED135 += ['__main __gen __bricks __uploadfig']+['__main __gen __bricks __uploadfig __'+p for p in ('generate','count','info')]
+# .107b: explicit recovery list and its three controls, no removed path.
+_ADDED135 += ['__main __start_recovery'] + [
+    '__main __start_recovery __' + p for p in ('status', 'cancel', 'clear')]
 _ADDED135 = sorted(set(_ADDED135))
 tests.append(('R135 menu inventory: NOTHING lost - every vanished path is a '
               'documented merge/rename, every new one planned (golden = '
@@ -17775,7 +17778,7 @@ tests.append(('R160 LCD: 65 rows confirm (.77 adds explicit Iron SD creation) by
     'R240: +the 6 profile actions +queue stop; R259: +Toolchain; R267: '
     '+the 10 stencil image slots; R270: +the mold build; R273: +the '
     'blank mold build; R287/26.29: +Range Create)',
-    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG'))]) == 65
+    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG', 'CLEAR_DIALOG_RECOVERY'))]) == 65
     and 'FLOW_PRINT_CREATE CONFIRM=1' in _lcd160 and 'FLOW_SD_START CONFIRM=1' in _lcd160
     and 'FLOW_PLAN_CREATE CONFIRM=1' in _lcd160
     and 'RETRACT_PRINT_CREATE CONFIRM=1' in _lcd160

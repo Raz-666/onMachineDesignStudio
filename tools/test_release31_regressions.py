@@ -71,6 +71,18 @@ class Release31Regressions(unittest.TestCase):
         self.assertFalse(any(line.startswith('M99106 ') for line in lines))
         self.assertIn('VARIABLE=f_fan_scale VALUE=1.5', '\n'.join(lines))
 
+    def test_scale_uses_file_value_and_never_invents_255_baseline(self):
+        body = load_macro('macros/10_live_tuning.cfg', 'gcode_macro SET_FAN_SCALE')
+        paused = self.printer(mode='paused', file_fan=128)
+        paused['print_stats']['state'] = 'paused'
+        self.assertFalse(any(x.startswith('M99106 ') for x in render_gcode(body, paused, {'PERCENT': 50})))
+        self.assertIn('M99106 S0', render_gcode(body, self.printer(file_fan=0), {'PERCENT': 50}))
+        self.assertIn('M99106 S142', render_gcode(body, self.printer(file_fan=178), {'PERCENT': 80}))
+        for printer in (self.printer(layer=1, file_fan=0),
+                        self.printer(f_fan_live_on=True, f_fan_live=0),
+                        self.printer(f_fan_live_on=True, f_fan_live=80)):
+            self.assertFalse(any(x.startswith('M99106 ') for x in render_gcode(body, printer, {'PERCENT': 50})))
+
     def test_file_fan_tracks_curves_and_hard_off_respects_first_layer(self):
         body = load_macro('macros/06_temp_controls.cfg', 'gcode_macro M106')
         for value in (0, 100, 255):

@@ -1381,9 +1381,11 @@ chapter('3','From file to print — the daily workflow',
   ],[30*mm,130*mm]),
   P("On the SDCARD_PRINT_FILE dialog path, new preheat follows successful file loading, hold and initial homing. "
     "On the fresh M24 dialog path it also follows the initial intercept. "
-    "A load or hold failure may still leave the dialog state waiting without its decision timer; "
-    "a homing failure can leave the guard mode active and any earlier heater targets remain. "
-    "Other failures can leave targets set. These paths have not been validated on the installed printer."),
+    "If setup fails, a recovery latch blocks ordinary file selection and resume. Cancel requests native cancel and heater shutdown; "
+    "the recovery menu requires an explicit acknowledgement and a clear SD and heater state. "
+    "A homing failure can leave the guard mode active and any earlier heater targets remain. "
+    "Other failures can leave targets set. The latch is volatile and does not own or close an unknown reader. "
+    "These paths have not been validated on the installed printer."),
   P("How to decide: sliced with this system profile and values as wanted — either mode works. Foreign file, old "
     "profile, or your material preset / feature speeds / first-layer brake should apply — <b>AS LEGACY</b> "
     "(recommended default). Range and label files announce it in their header comment. start_confirm OFF = "
