@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107d'
+POSTPROC_RELEASE = 'R2-2026-11-30.107e'
 POSTPROC_BUILD = 'R285'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -3111,6 +3111,56 @@ def _read_vars(var_path):
     return vals
 
 
+# Resource ceilings for the pure-Python image readers. These are input
+# limits, not a measured Pi-wide RAM/CPU guarantee or image provenance check.
+IMAGE_MAX_FILE_BYTES = 16 * 1024 * 1024
+IMAGE_MAX_SOURCE_PIXELS = 2_000_000
+IMAGE_MAX_SIDE = 8192
+IMAGE_MAX_OUTPUT_PIXELS = 1_000_000
+
+
+def _image_dimensions_checked(w, h, max_dim=0):
+    if (not isinstance(w, int) or not isinstance(h, int) or w <= 0 or h <= 0
+            or w > IMAGE_MAX_SIDE or h > IMAGE_MAX_SIDE
+            or w * h > IMAGE_MAX_SOURCE_PIXELS):
+        raise ValueError('image dimensions exceed the supported resource limit')
+    step = max(1, -(-max(w, h) // max_dim)) if max_dim and max_dim > 0 else 1
+    if ((w + step - 1) // step) * ((h + step - 1) // step) > IMAGE_MAX_OUTPUT_PIXELS:
+        raise ValueError('decoded image is too large - resize it before generating')
+    return step
+
+
+def _read_image_bytes(path):
+    """Bounded read of a regular file without following the final symlink.
+
+    Detect ordinary size/mtime/inode changes during the read. No parent-path
+    reservation, immutable snapshot or defence against all concurrent writers.
+    """
+    import stat
+    if not all(hasattr(os, n) for n in ('O_NOFOLLOW', 'O_NONBLOCK')):
+        raise OSError('safe image read is unsupported on this platform')
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError('image source is not a regular file')
+        if before.st_size > IMAGE_MAX_FILE_BYTES:
+            raise ValueError('image file exceeds 16 MiB - resize or compress it')
+        with os.fdopen(fd, 'rb') as f:
+            fd = -1
+            data = f.read(IMAGE_MAX_FILE_BYTES + 1)
+            after = os.fstat(f.fileno())
+        if len(data) > IMAGE_MAX_FILE_BYTES:
+            raise ValueError('image file exceeds 16 MiB - resize or compress it')
+        identity = lambda st: (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+        if identity(before) != identity(after) or len(data) != before.st_size:
+            raise OSError('image changed while being read')
+        return data
+    finally:
+        if fd >= 0:
+            os.close(fd)
+
+
 def _png_to_rgb(data, max_dim=0):
     """Minimal pure-python PNG reader (8-bit gray/RGB/palette/alpha). -> w, h, rows[R,G,B]
     R223: max_dim caps the output resolution (step subsampling, same idea
@@ -3120,45 +3170,80 @@ def _png_to_rgb(data, max_dim=0):
     import zlib
     if data[:8] != b'\x89PNG\r\n\x1a\n':
         raise ValueError('not a PNG file')
+    if len(data) > IMAGE_MAX_FILE_BYTES:
+        raise ValueError('image file exceeds 16 MiB')
     pos = 8
-    w = h = None
-    bd = ct = None
+    w = h = bd = ct = None
     plte = None
-    idat = b''
+    idat_parts = []
+    saw_idat = saw_end = idat_closed = False
+    chunks = 0
     while pos < len(data):
+        chunks += 1
+        if chunks > 4096:
+            raise ValueError('PNG has too many chunks')
+        if len(data) - pos < 12:
+            raise ValueError('truncated PNG chunk')
         ln, typ = struct.unpack('>I4s', data[pos:pos + 8])
         pos += 8
+        if ln > len(data) - pos - 4:
+            raise ValueError('truncated PNG chunk')
         chunk = data[pos:pos + ln]
+        stored_crc = struct.unpack('>I', data[pos + ln:pos + ln + 4])[0]
+        if zlib.crc32(typ + chunk) & 0xffffffff != stored_crc:
+            raise ValueError('PNG chunk checksum mismatch')
         pos += ln + 4
         if typ == b'IHDR':
-            w, h, bd, ct = struct.unpack('>IIBB', chunk[:10])
-            if chunk[12]:
-                raise ValueError('interlaced PNG not supported - save it non-interlaced')
+            if w is not None or pos != 33 or ln != 13:
+                raise ValueError('invalid PNG header')
+            w, h, bd, ct, compression, filtering, interlace = struct.unpack('>IIBBBBB', chunk)
+            if compression or filtering or interlace:
+                raise ValueError('unsupported PNG compression/filter/interlace')
+        elif w is None:
+            raise ValueError('PNG must start with IHDR')
         elif typ == b'PLTE':
-            plte = [tuple(chunk[i:i + 3]) for i in range(0, len(chunk), 3)]
+            if saw_idat or plte is not None or not ln or ln > 768 or ln % 3:
+                raise ValueError('invalid PNG palette')
+            plte = [tuple(chunk[i:i + 3]) for i in range(0, ln, 3)]
         elif typ == b'IDAT':
-            idat += chunk
+            if idat_closed:
+                raise ValueError('PNG IDAT chunks must be contiguous')
+            saw_idat = True
+            idat_parts.append(chunk)
         elif typ == b'IEND':
+            if ln or not saw_idat or pos != len(data):
+                raise ValueError('invalid PNG end')
+            saw_end = True
             break
+        else:
+            if saw_idat:
+                idat_closed = True
+            if not typ[0] & 0x20:
+                raise ValueError('unsupported PNG critical chunk')
+    if not saw_end:
+        raise ValueError('truncated PNG image')
     if bd != 8:
         raise ValueError('only 8-bit PNG is supported (convert: 8-bit RGB/gray/palette)')
     nch = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(ct)
-    if nch is None:
-        raise ValueError(f'unsupported PNG color type {ct}')
-    raw = zlib.decompress(idat)
+    if nch is None or (ct == 3 and plte is None):
+        raise ValueError('unsupported or invalid PNG color type/palette')
+    step = _image_dimensions_checked(w, h, max_dim)
     stride = w * nch
-    # R223: step subsampling (see _jpeg_to_rgb). Unfiltering still runs on
-    # EVERY scanline (it is sequential) but only kept rows are expanded to
-    # (r,g,b) tuples - the byte lines are cheap, the tuple rows were the
-    # RAM mountain.
-    step = 1
-    if max_dim and max(w, h) > max_dim:
-        step = -(-max(w, h) // max_dim)
+    expected = (stride + 1) * h
+    try:
+        decoder = zlib.decompressobj()
+        raw = decoder.decompress(b''.join(idat_parts), expected + 1)
+    except zlib.error as exc:
+        raise ValueError('invalid PNG compressed data') from exc
+    if len(raw) != expected or not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
+        raise ValueError('PNG decompressed data length mismatch')
     rows = []
     prev = bytearray(stride)
     p = 0
     for y in range(h):
         ft = raw[p]
+        if ft not in (0, 1, 2, 3, 4):
+            raise ValueError('invalid PNG row filter')
         p += 1
         line = bytearray(raw[p:p + stride])
         p += stride
@@ -3180,11 +3265,15 @@ def _png_to_rgb(data, max_dim=0):
                 pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
                 pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
                 line[i] = (line[i] + pr) & 255
+        if ct == 3 and any(index >= len(plte) for index in line):
+            raise ValueError('PNG palette index out of range')
         row = []
         if step == 1 or y % step == 0:
             for x in range(0, w, step):
                 i = x * nch
                 if ct == 3:
+                    if line[i] >= len(plte):
+                        raise ValueError('PNG palette index out of range')
                     r, g, b = plte[line[i]]
                     al = 255
                 elif ct == 0:
@@ -3368,51 +3457,59 @@ class _JpegBitReader:
         self.bitbuf = 0
         self.nbits = 0
 
-    def _fill(self):
-        while self.nbits <= 24:
+    def _fill(self, needed=1):
+        while self.nbits < needed:
             if self.pos >= len(self.data):
-                self.bitbuf = (self.bitbuf << 8) | 0
-                self.nbits += 8
-                continue
+                raise ValueError('truncated JPEG entropy stream')
             b = self.data[self.pos]
             self.pos += 1
             if b == 0xFF:
-                nxt = self.data[self.pos] if self.pos < len(self.data) else 0
-                if nxt == 0x00:
-                    self.pos += 1          # stuffed byte
-                elif 0xD0 <= nxt <= 0xD7:
-                    # restart marker inside the stream - handled by the caller,
-                    # here: stop filling (byte was not consumed)
+                if self.pos >= len(self.data):
+                    raise ValueError('truncated JPEG marker')
+                nxt = self.data[self.pos]
+                if nxt != 0x00:
                     self.pos -= 1
-                    b = 0
-                else:
-                    b = 0
+                    raise ValueError('unexpected JPEG marker in entropy stream')
+                self.pos += 1
             self.bitbuf = (self.bitbuf << 8) | b
             self.nbits += 8
 
     def bit(self):
         if self.nbits == 0:
-            self._fill()
+            self._fill(1)
         self.nbits -= 1
-        return (self.bitbuf >> self.nbits) & 1
+        result = (self.bitbuf >> self.nbits) & 1
+        self.bitbuf &= (1 << self.nbits) - 1
+        return result
 
     def bits(self, n):
-        while self.nbits < n:
-            self._fill()
+        self._fill(n)
         self.nbits -= n
-        return (self.bitbuf >> self.nbits) & ((1 << n) - 1)
+        result = (self.bitbuf >> self.nbits) & ((1 << n) - 1)
+        self.bitbuf &= (1 << self.nbits) - 1
+        return result
 
     def skip_to_byte(self):
         self.nbits = 0
+        self.bitbuf = 0
 
 
 def _jpeg_to_rgb(data, max_dim=0):
+    try:
+        return _jpeg_to_rgb_impl(data, max_dim)
+    except (IndexError, KeyError, struct.error, OverflowError, ZeroDivisionError) as exc:
+        raise ValueError('invalid or truncated JPEG') from exc
+
+
+def _jpeg_to_rgb_impl(data, max_dim=0):
     """Minimal baseline JPEG decoder -> (w, h, rows[[(r,g,b)..]..]).
     R223: max_dim caps the output resolution (step subsampling) - a 12MP
     phone photo no longer materialises 300MB of pixel rows on a 512MB Pi
     (field log .136s: klippy starved, 'Timer too close' MCU shutdowns).
     step=1 / max_dim=0 is byte-identical to the old decoder."""
     from array import array
+    if len(data) > IMAGE_MAX_FILE_BYTES:
+        raise ValueError('image file exceeds 16 MiB')
     if data[:2] != b'\xff\xd8':
         raise ValueError('not a JPEG file')
     pos = 2
@@ -3427,31 +3524,48 @@ def _jpeg_to_rgb(data, max_dim=0):
         if data[pos] != 0xFF:
             pos += 1
             continue
+        if pos + 1 >= len(data):
+            raise ValueError('truncated JPEG marker')
         m = data[pos + 1]
         pos += 2
         if m in (0xD8, 0x01) or 0xD0 <= m <= 0xD7:
             continue
         if m == 0xD9:
             break
+        if pos + 2 > len(data):
+            raise ValueError('truncated JPEG segment')
         ln = (data[pos] << 8) | data[pos + 1]
+        if ln < 2 or pos + ln > len(data):
+            raise ValueError('invalid JPEG segment length')
         seg = data[pos + 2: pos + ln]
         if m == 0xDB:                      # DQT
             i = 0
             while i < len(seg):
                 pq = seg[i] >> 4
                 tq = seg[i] & 15
+                if pq not in (0, 1) or i + 1 + (64 if pq == 0 else 128) > len(seg):
+                    raise ValueError('invalid JPEG quantization table')
                 i += 1
                 qt[tq] = list(seg[i:i + 64]) if pq == 0 else [((seg[i + 2 * k] << 8) | seg[i + 2 * k + 1]) for k in range(64)]
                 i += 64 if pq == 0 else 128
         elif m in (0xC0, 0xC1, 0xC2):      # SOF
             if m == 0xC2:
                 raise ValueError('progressive JPEG not supported - save/export the image as PNG (e.g. screenshot or convert)')
+            if sof is not None or len(seg) < 6:
+                raise ValueError('invalid JPEG frame header')
             prec, h, w, nc = seg[0], (seg[1] << 8) | seg[2], (seg[3] << 8) | seg[4], seg[5]
+            _image_dimensions_checked(w, h, max_dim)
+            if prec != 8 or nc not in (1, 3) or len(seg) != 6 + 3 * nc:
+                raise ValueError('unsupported JPEG frame')
             sof = (w, h)
             comps = []
             for c in range(nc):
                 cid, hv, tq = seg[6 + 3 * c], seg[7 + 3 * c], seg[8 + 3 * c]
+                if not (1 <= hv >> 4 <= 4 and 1 <= (hv & 15) <= 4) or any(c['id'] == cid for c in comps):
+                    raise ValueError('invalid JPEG component sampling')
                 comps.append({'id': cid, 'h': hv >> 4, 'v': hv & 15, 'tq': tq})
+            if sum(c['h'] * c['v'] for c in comps) > 10:
+                raise ValueError('JPEG sampling exceeds baseline limit')
         elif m == 0xC4:                    # DHT
             i = 0
             while i < len(seg):
@@ -3459,6 +3573,8 @@ def _jpeg_to_rgb(data, max_dim=0):
                 th = seg[i] & 15
                 counts = list(seg[i + 1:i + 17])
                 i += 17
+                if len(counts) != 16 or sum(counts) > 256 or i + sum(counts) > len(seg):
+                    raise ValueError('invalid JPEG Huffman table')
                 vals = list(seg[i:i + sum(counts)])
                 i += sum(counts)
                 # build (code length -> {code: value})
@@ -3476,6 +3592,8 @@ def _jpeg_to_rgb(data, max_dim=0):
             restart_interval = (seg[0] << 8) | seg[1]
         elif m == 0xDA:                    # SOS
             ns = seg[0]
+            if ns != len(comps) or len(seg) != 1 + 2 * ns + 3 or seg[-3:] != b'\x00\x3f\x00':
+                raise ValueError('unsupported JPEG scan')
             for k in range(ns):
                 cid = seg[1 + 2 * k]
                 sel = seg[2 + 2 * k]
@@ -3489,6 +3607,9 @@ def _jpeg_to_rgb(data, max_dim=0):
     if sof is None or scan is None:
         raise ValueError('unsupported JPEG (no baseline scan found)')
     w, h = sof
+    _image_dimensions_checked(w, h, max_dim)
+    if b'\xff\xd9' not in data[scan:]:
+        raise ValueError('JPEG end marker missing')
     # R223: step subsampling - every step-th pixel row/column survives the
     # decode (same values, fewer of them). The consumers grid images down
     # to <=220 cells anyway, so full resolution was pure RAM waste.
@@ -3499,6 +3620,11 @@ def _jpeg_to_rgb(data, max_dim=0):
     vmax = max(c['v'] for c in comps)
     mcux = (w + 8 * hmax - 1) // (8 * hmax)
     mcuy = (h + 8 * vmax - 1) // (8 * vmax)
+    if mcux * mcuy * sum(c['h'] * c['v'] for c in comps) > 50000:
+        raise ValueError('JPEG coefficient planes exceed resource limit - resize image')
+    if any(c.get('td') not in huff_dc or c.get('ta') not in huff_ac
+           or c['tq'] not in qt for c in comps):
+        raise ValueError('JPEG missing scan or coding tables')
 
     br = _JpegBitReader(data, scan)
 
@@ -3533,12 +3659,10 @@ def _jpeg_to_rgb(data, max_dim=0):
     while mcus_done < total_mcus:
         if restart_interval and mcus_done and mcus_done % restart_interval == 0:
             br.skip_to_byte()
-            # skip the RSTn marker
-            while br.pos < len(data) - 1:
-                if data[br.pos] == 0xFF and 0xD0 <= data[br.pos + 1] <= 0xD7:
-                    br.pos += 2
-                    break
-                br.pos += 1
+            # A restart marker must occur exactly here and in sequence.
+            if data[br.pos:br.pos + 2] != bytes((0xFF, 0xD0 + rst % 8)):
+                raise ValueError('missing or invalid JPEG restart marker')
+            br.pos += 2
             for pl in planes.values():
                 pl['pred'] = 0
             rst += 1
@@ -3573,6 +3697,8 @@ def _jpeg_to_rgb(data, max_dim=0):
                     gy = my * c['v'] + by
                     pl['blocks'][gy * pl['w'] + gx] = array('i', blk)
         mcus_done += 1
+    if data[br.pos:br.pos + 2] != b'\xff\xd9':
+        raise ValueError('invalid or truncated JPEG end marker')
 
     def idct8(blk):
         # R232 RAM/CPU round: the 2-D IDCT is SEPARABLE - one 1-D pass over
@@ -3863,8 +3989,11 @@ def plot_convert(path, var_path=None, out=None):
     bmin_x, bmin_y = _v('plot_bed_min_x', 5), _v('plot_bed_min_y', 5)
     bmax_x, bmax_y = _v('plot_bed_max_x', 239), _v('plot_bed_max_y', 233)
 
-    with open(path, 'rb') as f:
-        data = f.read()
+    if kind in ('png', 'jpg', 'jpeg'):
+        data = _read_image_bytes(path)
+    else:
+        with open(path, 'rb') as f:
+            data = f.read()
 
     # ---------------- raster input (png / jpg) ----------------
     raster = None
@@ -9685,6 +9814,18 @@ def _root_image_entries(directory):
     return sorted(rows, reverse=True)
 
 
+def _copy_image_limited(src, out):
+    copied = 0
+    while True:
+        block = src.read(min(1024 * 1024, IMAGE_MAX_FILE_BYTES + 1 - copied))
+        if not block:
+            return
+        copied += len(block)
+        if copied > IMAGE_MAX_FILE_BYTES:
+            raise ValueError('image file exceeds 16 MiB during copy')
+        out.write(block)
+
+
 def _copy_picked_image(directory, relative):
     """Copy a selected image into the root without replacing existing files.
 
@@ -9722,6 +9863,8 @@ def _copy_picked_image(directory, relative):
             before = os.fstat(src_fd)
             if not stat.S_ISREG(before.st_mode):
                 raise ValueError('image source is not a regular file')
+            if before.st_size > IMAGE_MAX_FILE_BYTES:
+                raise ValueError('image file exceeds 16 MiB - resize or compress it')
         except Exception:
             os.close(src_fd)
             raise
@@ -9743,7 +9886,7 @@ def _copy_picked_image(directory, relative):
             else:
                 raise OSError('cannot create an exclusive image staging file')
             with os.fdopen(temp_fd, 'wb') as out:
-                shutil.copyfileobj(src, out, length=1024 * 1024)
+                _copy_image_limited(src, out)
                 out.flush()
                 after = os.fstat(src.fileno())
                 if ((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
@@ -11367,8 +11510,7 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
                              '(got %r)' % ext)
         if not os.path.isfile(src):
             raise ValueError('image not found: %s' % src)
-        with open(src, 'rb') as f:
-            data = f.read()
+        data = _read_image_bytes(src)
         # R232: the cap dropped 512 -> 288 - the planner grid is <=220x220
         # cells, anything above ~256px of source is invisible to the thread
         # plan. Combined with the row-wise luma handoff this roughly
@@ -14416,15 +14558,20 @@ def _img_header_dims(path):
     never raises, never allocates pixel planes (the early-PC rule: read 24
     bytes, not the picture)."""
     try:
-        with open(path, 'rb') as f:
-            head = f.read(64)
+        import stat
+        if not all(hasattr(os, n) for n in ('O_NOFOLLOW', 'O_NONBLOCK')):
+            return ''
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, 'rb') as f:
+            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+                return ''
+            data = f.read(65536)
+        head = data[:64]
         if head[:8] == b'\x89PNG\r\n\x1a\n' and len(head) >= 24:
             w = int.from_bytes(head[16:20], 'big')
             h = int.from_bytes(head[20:24], 'big')
             return '%dx%d' % (w, h) if w and h else ''
         if head[:2] == b'\xff\xd8':
-            with open(path, 'rb') as f:
-                data = f.read(65536)
             i = 2
             while i + 9 < len(data):
                 if data[i] != 0xFF:
@@ -14682,8 +14829,7 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
         raise ValueError('lithophane source must be .png/.jpg/.jpeg (got %r)' % ext)
     if not os.path.isfile(src):
         raise ValueError('image not found: %s' % src)
-    with open(src, 'rb') as f:
-        data = f.read()
+    data = _read_image_bytes(src)
     w, h, lum = _img_luma(data, kind, max_dim=768)   # R223 RAM cap (see _img_luma)
 
     wid = max(0.4, nozzle * 1.08)
@@ -15362,8 +15508,7 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
         raise ValueError('stencil source must be .png/.jpg/.jpeg (got %r)' % ext)
     if not os.path.isfile(src):
         raise ValueError('image not found: %s' % src)
-    with open(src, 'rb') as f:
-        data = f.read()
+    data = _read_image_bytes(src)
     w, h, lum = _img_luma(data, kind, max_dim=768)
 
     wid = max(0.4, nozzle * 1.08)
@@ -18561,8 +18706,7 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
         raise ValueError('lithophane source must be .png/.jpg/.jpeg (got %r)' % ext)
     if not os.path.isfile(src):
         raise ValueError('image not found: %s' % src)
-    with open(src, 'rb') as f:
-        data = f.read()
+    data = _read_image_bytes(src)
     w, h, lum = _img_luma(data, kind, max_dim=768)   # R223 RAM cap (see _img_luma)
 
     wid = max(0.4, nozzle * 1.08)
@@ -21884,8 +22028,7 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
         raise ValueError('color picture source must be .png/.jpg/.jpeg (got %r)' % ext)
     if not os.path.isfile(src):
         raise ValueError('image not found: %s' % src)
-    with open(src, 'rb') as f:
-        data = f.read()
+    data = _read_image_bytes(src)
     w, h, lum = _img_luma(data, kind, max_dim=768)   # R223 RAM cap (see _img_luma)
 
     # ---- colors: palette codes, light -> dark --------------------------------

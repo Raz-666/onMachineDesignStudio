@@ -2264,7 +2264,16 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                              % (map_file, ' | '.join(_cands237)))
         # R238 (master prompt): Otsu background -> alpha, soft feathered
         # foreground (bump-mapping - layer adhesion survives)
-        img = _map_prepare(Image.open(_mp).convert('L'))
+        # Read a bounded, stable regular file before Pillow allocates pixels.
+        # Import lazily to share the active watcher's limits (also in CLI use).
+        import io
+        from r2_postproc import _read_image_bytes, _image_dimensions_checked
+        try:
+            with Image.open(io.BytesIO(_read_image_bytes(_mp))) as source_image:
+                _image_dimensions_checked(*source_image.size)
+                img = _map_prepare(source_image.convert('L'))
+        except (OSError, SyntaxError) as exc:
+            raise ValueError('cannot decode MAP image: %s' % exc) from exc
         map_mode = str(map_mode).upper()
         map_pos = str(map_pos).upper()
         if map_mode not in ('TILE', 'ONCE'):

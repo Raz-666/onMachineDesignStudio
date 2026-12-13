@@ -88,7 +88,9 @@ class ImagePickTests(unittest.TestCase):
 
     def test_copy_failure_keeps_original_and_leaves_no_partial_output(self):
         (self.root / 'photo.png').write_bytes(b'original')
-        with mock.patch.object(pp.shutil, 'copyfileobj', side_effect=OSError(errno.ENOSPC, 'full')):
+        with mock.patch.object(pp if hasattr(pp, '_copy_image_limited') else pp.shutil,
+                               '_copy_image_limited' if hasattr(pp, '_copy_image_limited') else 'copyfileobj',
+                               side_effect=OSError(errno.ENOSPC, 'full')):
             with self.assertRaises(OSError):
                 pp._copy_picked_image(str(self.root), 'sub/photo.png')
         self.assertEqual(b'original', (self.root / 'photo.png').read_bytes())
@@ -104,11 +106,13 @@ class ImagePickTests(unittest.TestCase):
         self.assertEqual([], self.staging())
 
     def test_source_changed_mid_copy_is_not_published(self):
-        copy = pp.shutil.copyfileobj
-        def alter(src, dst, length):
-            copy(src, dst, length)
+        active = hasattr(pp, '_copy_image_limited')
+        copy = pp._copy_image_limited if active else pp.shutil.copyfileobj
+        def alter(src, dst, *args, **kwargs):
+            copy(src, dst, *args, **kwargs)
             (self.root / 'sub/photo.png').write_bytes(b'changed and longer')
-        with mock.patch.object(pp.shutil, 'copyfileobj', side_effect=alter):
+        with mock.patch.object(pp if active else pp.shutil,
+                               '_copy_image_limited' if active else 'copyfileobj', side_effect=alter):
             with self.assertRaisesRegex(OSError, 'changed while'):
                 pp._copy_picked_image(str(self.root), 'sub/photo.png')
         self.assertFalse((self.root / 'photo.png').exists())
