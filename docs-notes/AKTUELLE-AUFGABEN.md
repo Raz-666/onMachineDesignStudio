@@ -95,6 +95,32 @@ Nachweis für den gesamten heutigen Funktionsumfang oder eine Feldfreigabe.
   wegen dieser Test-Fixture 2084/2085 ergeben. GitHub-CI war beim letzten
   Abruf noch nicht abgeschlossen.
 
+## Paket-Schlankheit und ZIP-Regeln (2026-12-12)
+
+- **Ursache der grossen ZIPs (gemessen an .107ac):** 4817 Dateien / 116 MB
+  unkomprimiert, davon `docs-notes/` **67,4 MB in 4234 Dateien**
+  (Recovery-/Verifikationsdaten), `testfixtures/` 13,8 MB, `tools/` 9,3 MB mit
+  170 `test_*`-Skripten und 183 Alt-Checkskripten `rNNN_*`, plus ein
+  5-MB-DOCTOR-Diagnosedump unter `docs/`. Die zweite Engine
+  (`r2_postproc_next.py`) ist seit dem Umbau nur noch ein 16-zeiliger
+  Kompat-Shim auf `r2_postproc.py` (die eigentliche Zweit-Engine mit ~35.760
+  Zeilen ist entfernt); die Engine-Altsicherungen liegen in `backups/` und
+  wandern nie ins Paket.
+- **Neuer Produktfilter (`tools/build_release_zip.py` + Checkpoint-Builder):**
+  Auslieferung enthaelt nur System (macros, menus, web, tools-Laufzeit,
+  setup/update) plus PDFe und Doku. Draussen bleiben: docs-notes (ausser
+  `docs-notes/*.md` in Arbeitsstand-ZIPs), testfixtures, Tests, Alt-Check-
+  skripte ausser `r168_stampcheck`/`r193_gen_sweep`/`r197_gen_sweep`,
+  Checkpoint-Builder, DOCTOR-Dumps. Ergebnis: **298 Dateien / 26 MB**
+  unkomprimiert (ZIP ~ PDF-gebunden ~15-20 MB). Validiert mit
+  `config_validator.py` (0 Fehler).
+- **Verbleibende Altlast (Aufraeumen am Ende):** ~25 historische
+  Release-Dateien a ~72 MB liegen weiterhin im Projektbaum (sie sind nie Teil
+  der Pakete, muellen aber Repo und Arbeitsbereich).
+- **Standregel: Jedes erzeugte ZIP wird im Antworttext mit Download-Link
+  geliefert** - auch WIP-/Arbeitsstand-ZIPs, klar als NICHT-INSTALLIEREN
+  gekennzeichnet.
+
 ## Queue-Dispatch: lokaler STOP/CLEAR-Block (A38-06)
 
 - Wartende Eintraege bleiben waehrend Busy-/RAM-Abfragen in der FIFO; CLEAR
@@ -107,11 +133,11 @@ Nachweis für den gesamten heutigen Funktionsumfang oder eine Feldfreigabe.
 
 ## Job-Lifecycle: begrenzter Queue-Block (A38-06)
 
-- CLEAR und STOP markieren entfernte wartende Jobs auch im internen Register als abgebrochen; gleiche Schlüssel sind erneut verwendbar. STOP leert wartende Eintraege jetzt auch ohne laufenden Build. Elf Generator-/Export-Callbacks geben Fehler und kooperative Abbrueche an den Worker weiter. Nach Zombie-Ende wird dessen Abbruchsignal nicht an den naechsten Job vererbt. Der Worker loescht keine Outputpfade mehr allein aufgrund eines fremden Pfadnamens; Teildateien koennen bleiben und die Hinweise sagen das. Einzelheiten und Grenzen: [Queue-Lifecycle](QUEUE-LIFECYCLE-BLOCK.md). **Offen:** keine atomare Dispatch-/Cancel-Reservation, kein harter Thread-Abbruch, kein gesamthaft nachgewiesener Ausgabe-/Validierungs-/Registrierungs-/Zustellvertrag und keine Neustart-Recovery.
+- CLEAR und STOP markieren entfernte wartende Jobs auch im internen Register als abgebrochen; gleiche Schlüssel sind erneut verwendbar. STOP leert wartende Eintraege jetzt auch ohne laufenden Build. Elf Generator-/Export-Callbacks geben Fehler und kooperative Abbrueche an den Worker weiter. Nach Zombie-Ende wird dessen Abbruchsignal nicht an den naechsten Job vererbt. Der Worker loescht keine Outputpfade mehr allein aufgrund eines fremden Pfadnamens; Teildateien koennen bleiben und die Hinweise sagen das. Einzelheiten und Grenzen: [Queue-Lifecycle](QUEUE-LIFECYCLE-BLOCK.md). **Implementiert (A38-06, im Arbeitsbaum):** leere Ausgabeliste = `failed`, Queue-Register mit atomarer JSON-Persistenz (`.r2-job-registry.json`, Schema `r2-jobs-persist/1`), Neustart-Recovery setzt unfertige Jobs auf `interrupted` und gibt Dedup-Schluessel frei, `_GEN_QUEUE_SKIP` leitet die Kill-Anfrage IMMER weiter (der Watcher ist die Wahrheit), `_genbusy_selfheal` pusht nur `gen_busy=1`. **Offen:** keine atomare Dispatch-/Cancel-Reservation, kein harter Thread-Abbruch, kein gesamthaft nachgewiesener Zustellvertrag der Callbacks vor der zentralen Validierung.
 
 ## Bildauswahl: begrenzter Schutzblock (A38-05)
 
-- Lithophane, ColorPic und Stencil binden eine Zwei-Tasten-Bestaetigung an den angezeigten Bildnamen statt nur an die Slotnummer. StringArt bindet Muster und Bildnamen; LCD/Web zeigen die Scharfschaltung nur fuer das passende Bild. Unsichere Namen und Symlinks werden im Root-Bildkatalog und an den betroffenen Host-Einstiegen abgelehnt; ColorPic/StringArt und Bildloeschen verweigern aktive Druck-/Pausenzustaende. Tests nutzen temporäre Dateien und den gepinnten Parser, keine Hardware. **Grenze:** Namensbindung ist kein Revisions-/Inode-/Inhaltsnachweis; dieselbe Datei kann zwischen Anzeige, Bestaetigung und Ausfuehrung ausgetauscht werden. Keine Reservation gegen fremde Writer, keine garantierte Zustellung der Fehlermeldung, kein Schutz fuer andere Datei-/Bildpfade; Pixelintegritaet und Ressourcenlimits bleiben offen. [Details](BILDAUSWAHL-SLOT-SCHUTZ.md).
+- Lithophane, ColorPic und Stencil binden eine Zwei-Tasten-Bestaetigung an den angezeigten Bildnamen statt nur an die Slotnummer. StringArt bindet Muster und Bildnamen; LCD/Web zeigen die Scharfschaltung nur fuer das passende Bild. Unsichere Namen und Symlinks werden im Root-Bildkatalog und an den betroffenen Host-Einstiegen abgelehnt; ColorPic/StringArt und Bildloeschen verweigern aktive Druck-/Pausenzustaende. Tests nutzen temporäre Dateien und den gepinnten Parser, keine Hardware. **Revision-Binding (A38-05, implementiert):** Der Watcher pusht pro Slot zusaetzlich die Stat-Revisions `dev:ino:size:mtime:ctime` (`litho_revs`). Die Zwei-Tasten-Bestaetigung bindet jetzt UND den Namen UND diese Revision (Aenderung = erneutes Armen), `_GEN_GO` speichert `<familie>_file_rev` (litho_file_rev gilt fuer Litho+ColorPic, stencil_file_rev, stringart_src_rev), und die Nonce-Handler lehnen ab, wenn die Datei zwischen Armen und Abruf gewechselt hat; die Generatoren pruefen die Revision zusaetzlich beim Lesen. **Verbleibende Grenze:** keine Reservation gegen fremde Writer, keine garantierte Zustellung der Fehlermeldung, kein Schutz fuer andere Datei-/Bildpfade; Pixelintegritaet und Ressourcenlimits bleiben offen. [Details](BILDAUSWAHL-SLOT-SCHUTZ.md).
 
 ## CI-Zwischenstand
 

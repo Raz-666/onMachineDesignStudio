@@ -35,18 +35,21 @@ PROTECTED_IMAGE_EXTENSIONS = frozenset({
 
 JOB_STATES = frozenset({
     'queued', 'running', 'validating',
-    'succeeded', 'failed', 'cancelled', 'stuck',
+    'succeeded', 'failed', 'cancelled', 'stuck', 'interrupted',
 })
-TERMINAL_JOB_STATES = frozenset({'succeeded', 'failed', 'cancelled'})
+TERMINAL_JOB_STATES = frozenset({'succeeded', 'failed', 'cancelled',
+                                 'interrupted'})
 _ALLOWED_TRANSITIONS = {
-    'queued': frozenset({'running', 'cancelled', 'failed'}),
+    'queued': frozenset({'running', 'cancelled', 'failed', 'interrupted'}),
     'running': frozenset({'validating', 'succeeded', 'failed',
-                          'cancelled', 'stuck'}),
-    'validating': frozenset({'succeeded', 'failed', 'cancelled'}),
-    'stuck': frozenset({'failed', 'cancelled'}),
+                          'cancelled', 'stuck', 'interrupted'}),
+    'validating': frozenset({'succeeded', 'failed', 'cancelled',
+                             'interrupted'}),
+    'stuck': frozenset({'failed', 'cancelled', 'interrupted'}),
     'succeeded': frozenset(),
     'failed': frozenset(),
     'cancelled': frozenset(),
+    'interrupted': frozenset(),
 }
 
 _NONFINITE_TOKEN_RE = re.compile(
@@ -554,12 +557,77 @@ def validate_job_output(path, root_dir=None):
 class JobRegistry:
     """Thread-safe structured lifecycle tracker for background/offline jobs."""
 
-    def __init__(self, max_history=64):
+    def __init__(self, max_history=64, persist_path=None):
         self.max_history = max(8, int(max_history))
+        self.persist_path = str(persist_path) if persist_path else None
         self._lock = threading.Lock()
         self._seq = 0
         self._jobs = OrderedDict()     # job_id -> record dict
         self._active_by_key = {}       # key -> job_id
+        if self.persist_path:
+            with self._lock:
+                self._load_unlocked()
+
+    # -- durability (A38-06): the register survives a watcher restart ------
+    # Each mutation writes one atomic JSON snapshot. On load every unfinished
+    # record becomes 'interrupted' - a restart may already have published
+    # output, so nothing is silently replayed and the dedup keys are freed.
+    _PERSIST_SCHEMA = 'r2-jobs-persist/1'
+    _PERSIST_MAX_BYTES = 2 * 1024 * 1024
+
+    def _persist_unlocked(self):
+        if not self.persist_path:
+            return
+        data = {
+            'schema': self._PERSIST_SCHEMA,
+            'seq': self._seq,
+            'jobs': list(self._jobs.values()),
+        }
+        try:
+            atomic_write_bytes(self.persist_path,
+                               json.dumps(data, sort_keys=True).encode('utf-8'))
+        except OSError:
+            pass   # snapshot is best effort; the process copy stays authoritative
+
+    def _load_unlocked(self):
+        try:
+            st = os.stat(self.persist_path)
+            if not stat.S_ISREG(st.st_mode) or st.st_size > self._PERSIST_MAX_BYTES:
+                return
+            with open(self.persist_path, 'r', encoding='utf-8') as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            return
+        if not isinstance(data, dict) or data.get('schema') != self._PERSIST_SCHEMA:
+            return
+        now = round(time.time(), 3)
+        for rec in (data.get('jobs') or []):
+            if not isinstance(rec, dict):
+                continue
+            jid = rec.get('job_id')
+            state = rec.get('state')
+            if (not isinstance(jid, str) or not jid.startswith('job-')
+                    or state not in JOB_STATES or 'key' not in rec):
+                continue
+            rec.setdefault('outputs', [])
+            rec.setdefault('validation', [])
+            if state not in TERMINAL_JOB_STATES:
+                rec['state'] = 'interrupted'
+                rec['error'] = str(rec.get('error') or '') + \
+                    ('; ' if rec.get('error') else '') + \
+                    'watcher restarted before completion; inspect outputs'
+                rec['finished_at'] = now
+            self._jobs[jid] = rec
+            try:
+                self._seq = max(self._seq, int(jid.split('-', 1)[1]))
+            except (IndexError, ValueError):
+                pass
+        for jid, rec in self._jobs.items():
+            if rec['state'] not in TERMINAL_JOB_STATES:
+                self._active_by_key.setdefault(str(rec['key']), jid)
+        self._trim_unlocked()
+        if self._jobs:
+            self._persist_unlocked()
 
     def enqueue(self, name, key, ram_min_mb=60):
         """Register a queued job; returns (job_id, accepted_bool)."""
@@ -589,6 +657,7 @@ class JobRegistry:
             }
             self._active_by_key[key] = jid
             self._trim_unlocked()
+            self._persist_unlocked()
             return jid, True
 
     def _trim_unlocked(self):
@@ -630,6 +699,7 @@ class JobRegistry:
                 rec['finished_at'] = now
                 if self._active_by_key.get(rec['key']) == job_id:
                     self._active_by_key.pop(rec['key'], None)
+            self._persist_unlocked()
             return dict(rec)
 
     def active_job_for_key(self, key):
@@ -676,6 +746,12 @@ class JobRegistry:
             outs = [str(raw_outs)]
         else:
             outs = [str(o) for o in raw_outs if o]
+        if not outs:
+            # A job that announces no artifact never succeeds: the family
+            # contract requires at least one validated output (A38-06).
+            return self.transition(
+                job_id, 'failed', outputs=[],
+                error='job produced no outputs')
         self.transition(job_id, 'validating', outputs=outs)
         checks = [validate_job_output(o, root_dir=root_dir) for o in outs]
         bad = [c for c in checks if not c['ok']]

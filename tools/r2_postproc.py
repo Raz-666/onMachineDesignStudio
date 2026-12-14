@@ -9951,12 +9951,17 @@ _JOB_STATE = {'queue': [], 'keys': set(), 'busy': False, 'aux_busy': False,
               'thread': None, 'zombie': None, 'zombie_notice': 0.0}
 
 
-def _get_job_registry():
+def _get_job_registry(directory=None):
     reg = _JOB_STATE.get('registry')
     if reg is None:
         try:
             from r2_job_service import JobRegistry as _JR
-            reg = _JR(max_history=64)
+            persist = None
+            if directory:
+                persist = os.path.join(
+                    os.path.dirname(os.path.abspath(directory).rstrip('/')),
+                    '.r2-job-registry.json')
+            reg = _JR(max_history=64, persist_path=persist)
             _JOB_STATE['registry'] = reg
         except Exception:                                  # noqa: BLE001
             return None
@@ -10069,8 +10074,35 @@ def _queue_barrier_cutoff(rv, name, nonce):
     return None
 
 
+_GENBUSY_HEAL = {'t': -1e9, 'pushed': False}
+
+
+def _genbusy_selfheal():
+    """A38-06: while a job is dispatched, re-assert gen_busy=1 occasionally.
+
+    Klipper's acquire/finish paths own setting and clearing the external
+    busy mirror; a lost SAVE_VARIABLE used to leave it stale and the macro
+    surface refused SKIP as 'nothing running'. This only ever pushes 1
+    (rate-limited) - release stays with acquire/finish, so a queued job
+    never blocks a print start."""
+    if not (_JOB_STATE.get('busy') or _JOB_STATE.get('zombie')):
+        _GENBUSY_HEAL['pushed'] = False
+        return
+    now = time.monotonic()
+    if _GENBUSY_HEAL['pushed'] and now - _GENBUSY_HEAL['t'] < 20.0:
+        return
+    try:
+        if _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=1',
+                            retries=1):
+            _GENBUSY_HEAL['t'] = now
+            _GENBUSY_HEAL['pushed'] = True
+    except Exception:                                       # noqa: BLE001
+        pass
+
+
 def _genq_push():
     """R236: keep save_variables.gen_queue_cnt == len(job queue)."""
+    _genbusy_selfheal()
     with _JOB_STATE['lock']:
         n = len(_JOB_STATE['queue'])
     if _GENQ_PUSHED[0] == n:
@@ -31905,7 +31937,7 @@ def watch(directory, interval=5.0, once=False):
             th = threading.Thread(target=_run223, daemon=True,
                                   name='r2job-%s' % key.replace(':', '-'))
             _JOB_STATE['thread'] = th        # R224: zombie net + clear check
-            _reg_w = _get_job_registry()
+            _reg_w = _get_job_registry(directory)
             _jid_w = _JOB_STATE.get('job_ids', {}).get(key)
             if _reg_w is not None and _jid_w:
                 try:
@@ -32038,13 +32070,14 @@ def watch(directory, interval=5.0, once=False):
                     if _reg_w is not None and _jid_w:
                         _bad_vc = [c for c in _val_checks if not c['ok']]
                         try:
-                            if _bad_vc:
+                            if _bad_vc or not outs:
                                 _reg_w.transition(
                                     _jid_w, 'failed', outputs=outs,
                                     validation=_val_checks,
                                     error='; '.join(
                                         ', '.join(c['errors'])
-                                        for c in _bad_vc))
+                                        for c in _bad_vc) or
+                                    'job produced no outputs')
                             else:
                                 _reg_w.transition(
                                     _jid_w, 'succeeded', outputs=_valid_outs,
@@ -32250,7 +32283,7 @@ def watch(directory, interval=5.0, once=False):
                 jid = replay_id or journal.enqueue(durable[0], durable[1])
                 _JOB_STATE['durable_jobs'][key] = {'id': jid, 'state': 'queued'}
             _JOB_STATE['keys'].add(key)
-            _reg_s = _get_job_registry()
+            _reg_s = _get_job_registry(directory)
             if _reg_s is not None:
                 try:
                     _jid_s, _ = _reg_s.enqueue(name, key, ram_min_mb=ram_min)
@@ -33913,14 +33946,20 @@ def watch(directory, interval=5.0, once=False):
                 _val89 = '[' + ','.join("'%s'" % fn for fn in _names89) + ']'
                 # R232: per-image WxH from the HEADER only - the string-art
                 # aspect lock reads it at PICK time, no decode involved
+                # A38-05: the arm/confirm flow binds to CONTENT, not just
+                # the name - push a compact stat identity per visible slot.
+                _revs89 = '[' + ','.join(
+                    "'%d:%d:%d:%d:%d'" % tuple(ident)
+                    for ident in _revisions89) + ']'
                 _dims89 = '[' + ','.join(
                     "'%s'" % _img_header_dims(os.path.join(directory, fn))
                     for fn in _names89) + ']'
                 if _moonraker_gcode(
                         'SET_GCODE_VARIABLE MACRO=_SDM VARIABLE=litho_files VALUE="%s"\n'
                         'SET_GCODE_VARIABLE MACRO=_SDM VARIABLE=litho_dims VALUE="%s"\n'
+                        'SET_GCODE_VARIABLE MACRO=_SDM VARIABLE=litho_revs VALUE="%s"\n'
                         'SET_GCODE_VARIABLE MACRO=_SDM VARIABLE=litho_total VALUE=%d'
-                        % (_val89, _dims89, _total89)):
+                        % (_val89, _dims89, _revs89, _total89)):
                     pushed_images = _names89
                     pushed_image_revisions = _revisions89
                     pushed_img_page = _pg89
@@ -33957,6 +33996,9 @@ def watch(directory, interval=5.0, once=False):
                 _src89 = str(rv.get('litho_file', '') or '')
                 _p89 = _root_image_path(directory, _src89)
                 _rev89 = _image_revision(_p89)
+                _armrev89 = str(rv.get('litho_file_rev', '') or '')
+                if _armrev89 and _armrev89 != '%d:%d:%d:%d:%d' % _rev89:
+                    raise ValueError('image changed since it was armed - select it again')
                 _bed89 = _bed_limits(os.path.join(
                     os.path.dirname(os.path.abspath(directory).rstrip('/')),
                     'config', 'printer.cfg'))
@@ -34092,6 +34134,9 @@ def watch(directory, interval=5.0, once=False):
                 _st_src267 = str(rv.get('stencil_file', '') or '')
                 _st_p267 = _root_image_path(directory, _st_src267)
                 _st_rev267 = _image_revision(_st_p267)
+                _armrev267 = str(rv.get('stencil_file_rev', '') or '')
+                if _armrev267 and _armrev267 != '%d:%d:%d:%d:%d' % _st_rev267:
+                    raise ValueError('image changed since it was armed - select it again')
                 _st_bed267 = _bed_limits(os.path.join(
                     os.path.dirname(os.path.abspath(directory).rstrip('/')),
                     'config', 'printer.cfg'))
@@ -34540,6 +34585,9 @@ def watch(directory, interval=5.0, once=False):
                 _csrc120 = str(rv.get('litho_file', '') or '')
                 _cp120 = _root_image_path(directory, _csrc120)
                 _cp_rev120 = _image_revision(_cp120)
+                _armrev120 = str(rv.get('litho_file_rev', '') or '')
+                if _armrev120 and _armrev120 != '%d:%d:%d:%d:%d' % _cp_rev120:
+                    raise ValueError('image changed since it was armed - select it again')
                 _cbed120 = _bed_limits(os.path.join(
                     os.path.dirname(os.path.abspath(directory).rstrip('/')),
                     'config', 'printer.cfg'))
@@ -35876,6 +35924,9 @@ def watch(directory, interval=5.0, once=False):
                 _srev178 = None
                 if _spat178 == 'PHOTO' and _ssrc178:
                     _srev178 = _image_revision(_root_image_path(directory, _ssrc178))
+                _armrev178 = str(rv.get('stringart_src_rev', '') or '')
+                if _armrev178 and _armrev178 != '%d:%d:%d:%d:%d' % _srev178:
+                    raise ValueError('image changed since it was armed - select it again')
                 _sbed178 = _bed_limits(directory)
                 if _spat178 == 'PHOTO' and not _ssrc178:
                     _moonraker_gcode(

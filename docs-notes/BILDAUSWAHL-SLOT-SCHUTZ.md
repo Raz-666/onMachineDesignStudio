@@ -33,3 +33,20 @@ Pixel, Decoder-Speichergrenzen, Jobabschluss, Zustellung, Dateisystem-Crash-
 festigkeit, Druckparameter oder Hardwarewirkung. Bei unbekannter Datei nicht
 loeschen. Tests verwenden temporaere Dateien, gepinnten Dispatcher und simulierte
 Geraete; keine Druckerbewegung oder Installation.
+
+## Stand 2026-12-12: Revisions-Binding (A38-05)
+
+Der beschriebene Restfehler "dieselbe Datei kann zwischen Anzeige,
+Bestaetigung und Ausfuehrung ausgetauscht werden" ist im Arbeitsbaum
+geschlossen: der Watcher pusht pro sichtbarem Slot die Stat-Revisions
+`dev:ino:size:mtime:ctime` (`_SDM.litho_revs`), die Zwei-Tasten-
+Bestaetigung vergleicht UND den Namen UND die Revision (Wechsel = erneutes
+Armen mit Meldung), `_GEN_GO` speichert `<familie>_file_rev`
+(`litho_file_rev` fuer Litho und ColorPic, `stencil_file_rev`,
+`stringart_src_rev`) und die vier Nonce-Handler lehnen ab, wenn die frisch
+gemessene Revision vom gespeicherten Wert abweicht ("image changed since it
+was armed - select it again"). Die Generatoren pruefen die Revision
+zusaetzlich beim Lesen (`source_revision`, Doppelpruefung im Read-Pfad).
+Unveraendert offen: keine Reservation gegen fremde Writer, keine
+Zustellgarantie der Fehlermeldung, Stat-Revisions statt Inhalts-Hashes
+und kein Pixel-/Decoder-Nachweis fuer den Vergleich.

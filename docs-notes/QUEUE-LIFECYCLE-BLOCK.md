@@ -41,6 +41,19 @@ Threadstart. Keine Moonraker-, Klipper- oder Hardwareabnahme.
 
 ## Nicht geloest
 
+**Stand 2026-12-12 (A38-06, Code im Arbeitsbaum - Tests offen):** Teile
+dieses Abschnitts sind implementiert und hier gegenzulesen: leere
+Ausgabeliste = `failed` (Worker UND `run_sync`); Register-Dauerhaftigkeit
+(`.r2-job-registry.json`, atomare JSON-Persistenz, Schema
+`r2-jobs-persist/1`, 2-MiB-Begrenzung) mit Neustart-Recovery (unfertige
+Jobs -> `interrupted`, Dedup-Schluessel frei, `_seq` wiederhergestellt);
+`_GEN_QUEUE_SKIP` leitet IMMER an den Watcher weiter (kein Makro-Busy-Gate,
+der gemeldete Idle-Fall waehrend Builds ist damit behoben, der Kill-Kanal
+des Watchers bleibt die einzige Wahrheit); `_genbusy_selfheal` pusht nur
+`gen_busy=1` (20-s-Ratenlimit). Weiterhin offen sind die folgenden Punkte
+zu atomarer Reservation, hartem Abbruch, Callback-Reihenfolge vor der
+zentralen Validierung und Zustellbeweis.
+
 - Die Sperre ordnet nur Vorgänge dieser lokalen Queue. Ein STOP nach Beginn
   des Build-Callbacks ist weiterhin kooperativ, kein harter Thread-Abbruch und
   kein Rollback. Printstart, gen_busy-Uebertragung/-Reconciliation, unabhängige
