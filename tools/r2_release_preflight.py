@@ -161,6 +161,14 @@ def inspect_zip(path, expected_sha256, version):
                               markers['macros/01_state.cfg']) and
                         not {'tools/r2_sd_file_guard.py', 'tools/r2_install_sd_guard.py'} <= files):
                     raise PreflightError('SD guard configured but required files missing')
+                if (re.search(rb'(?m)^\s*\[r2_queue_intake\]\s*$',
+                              markers['macros/01_state.cfg']) and
+                        not {'tools/r2_queue_intake.py', 'tools/r2_install_sd_guard.py'} <= files):
+                    raise PreflightError('queue intake configured but required files missing')
+                if (re.search(rb'(?m)^\s*(?:import r2_imaging\b|from r2_imaging\s+import\b)',
+                              markers['tools/r2_postproc.py']) and
+                        'tools/r2_imaging.py' not in files):
+                    raise PreflightError('postprocessor imaging module missing')
                 legacy = markers['tools/r2_postproc_next.py']
                 legacy_versions = re.findall(rb"(?m)^POSTPROC_RELEASE\s*=\s*'([^']+)'", legacy)
                 shim = (b'R2_POSTPROC_COMPAT_SHIM = 1' in legacy and

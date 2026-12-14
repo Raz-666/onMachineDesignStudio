@@ -34747,7 +34747,9 @@ def watch(directory, interval=5.0, once=False):
                         _extra_nozzle = _gen_nozzle(directory)
                         def _extra_job(values=_extra_vars, bed=_extra_bed, nozzle=_extra_nozzle):
                             from r2_extra_generators import run_export
-                            paths, message = run_export('botanicals', values, directory, nozzle, bed, tick=_job_tick)
+                            _mode = str(values.get('botanical_export_mode', 'AUDIT') or 'AUDIT').upper()
+                            _kind = 'botanicals_native' if _mode == 'NATIVE' else 'botanicals'
+                            paths, message = run_export(_kind, values, directory, nozzle, bed, tick=_job_tick)
                             _moonraker_gcode('RESPOND MSG="%s"' % message)
                             return paths
                         accepted = _spawn_job('Botanicals', 'botanicals:%s' % _extra_nonce,

@@ -108,6 +108,17 @@ class FullPackage(unittest.TestCase):
         with zipfile.ZipFile(self.build()) as z:
             self.assertEqual(z.read(builder.PREFIX+'tools/r2_root_links.py'), b'# required dependency\n')
 
+    def test_imaging_engine_must_be_in_committed_package(self):
+        self.put('tools/r2_postproc.py', self.files['tools/r2_postproc.py'] +
+                 'def render():\n    import r2_imaging as image\n')
+        self.git('add', '.'); self.git('commit', '-qm', 'Postprocessor needs imaging')
+        self.put('tools/r2_imaging.py', '# required image dependency\n')
+        with self.assertRaisesRegex(ValueError, 'missing tools/r2_imaging.py'):
+            self.build()
+        self.git('add', 'tools/r2_imaging.py'); self.git('commit', '-qm', 'Include imaging')
+        with zipfile.ZipFile(self.build()) as z:
+            self.assertEqual(z.read(builder.PREFIX+'tools/r2_imaging.py'), b'# required image dependency\n')
+
     def test_offline_preflight_accepts_actual_builder_fixture(self):
         self.put('tools/r2_root_links.py', '# required by current candidate contract\n')
         self.git('add', 'tools/r2_root_links.py'); self.git('commit', '-qm', 'Include root links')

@@ -350,7 +350,7 @@ the live print path.
 | `r2_audio_synth.py` / `r2_audio_play.sh` | genehmigte Klangfarbe, benannte Dialoge oder numerische Custom-Tunes, reine Host-Wiedergabe |
 | `botanicals_modul.py` | aktiver 25-Pflanzen-Katalog/Planer, keine organischen Meshes |
 | `r2_botanicals.py` | Bricks-Unterkategorie, Originaltreue erforderlich: Referenz-/Katalogberichte, keine automatischen Ersatz-STLs |
-| `r2_botanical_mesh.py` | historischer nativer R2-Eigenentwurf, erhalten aber nicht als Originalnachbau akzeptiert oder regulär exportiert |
+| `r2_botanical_mesh.py` | nativer R2-Eigenentwurf, separat als STL exportierbar; kein Originalnachbau, kein G-Code, Druckbarkeit ungeprüft |
 | `test_release35_geometry.py` | 75 Varianten: orientierte geschlossene Meshes, Plattenabstände, Röhren/Kits, 226 Presets und optionales Intro |
 | `r2_brick_fit.py` | gemeinsame düsenabhängige Passungsformeln für Bricks/Kit |
 | `gcode_to_blocks.py` | strict-modal Toolpath-Voxelisierung, STL-Modell statt direktem G-Code |

@@ -12,6 +12,34 @@ def run_export(kind, variables, directory, nozzle, bed, tick=lambda:None):
                               float(variables.get('bricks_layer_h',.16)),bed)
         return [str(path),str(path.with_name('assembly.pdf')),
                 str(path.with_name('reference-audit.json'))], 'Botanicals ORIGINAL REPLICA BLOCKED: reference audit only - original set/model, parts and assembly needed, no substitute STL or print selected'
+    if kind == 'botanicals_native':
+        # Explicitly separate from original-fidelity audit; never present the
+        # stylized R2 models as catalogue replicas or printable G-code.
+        import tempfile
+        from r2_botanical_mesh import export_native_kit
+        parent = root / 'Bricks' / 'Botanicals' / 'R2-Eigenentwurf'
+        if not parent.resolve().is_relative_to(root):
+            raise ValueError('Botanicals output escapes gcodes root')
+        parent.mkdir(parents=True, exist_ok=True)
+        plant = str(variables.get('botanical_plant', 'rose'))
+        posture = str(variables.get('botanical_posture', 'gerade'))
+        quantity = int(variables.get('botanical_quantity', 1))
+        layer = float(variables.get('bricks_layer_h', .16))
+        # Restrict temporary prefix independently of caller/config values.
+        from r2_botanical_mesh import SPECS
+        if plant not in SPECS:
+            raise ValueError('Unknown native plant')
+        run = Path(tempfile.mkdtemp(prefix=plant + '-', dir=parent))
+        tick()
+        manifest = export_native_kit(run, plant, posture, quantity, nozzle, layer, bed)
+        tick()
+        files = [run / 'kit.json', run / 'assembly.pdf', run / 'assembly.svg',
+                 run / 'assembly.txt']
+        files.extend(run / p['file'] for p in manifest['parts'])
+        files.extend(run / p['file'] for p in manifest['plate_layout']['plates'])
+        return [str(p) for p in files], (
+            'R2 Botanicals Eigenentwurf: STL und Montage erstellt, '
+            'kein Original-Nachbau, Slicer und Passungspruefung erforderlich')
     if kind=='blocks':
         src=(root/str(variables.get('blocks_src',''))).resolve()
         if not src.is_relative_to(root) or not src.is_file() or src.suffix.lower()!='.gcode':

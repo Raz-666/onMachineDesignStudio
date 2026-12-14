@@ -103,3 +103,27 @@ mehrere frühere JSON-Belege als `.json.gz` und einzelne Logs in Deltaarchiven.
 Auch hier erst Inhalt und Herkunft gegen die ZIP-Mitglieder verifizieren.
 Diesen Abschnitt erst als abgeschlossen markieren, wenn die Änderungen
 inhaltlich zugeordnet und gegebenenfalls integriert oder begründet ersetzt sind.
+
+## Zwischenstand: Erreichbarkeit und Paketabhängigkeiten
+
+Verbindlicher Abgleich: Fertiger Projektcode muss über reale Installation,
+Dienste, Queue und Bedienoberfläche erreichbar sein; ein Archiv oder eine
+Datei allein genügt nicht. Historische Abweichungen bleiben einzeln auf ihre
+Gültigkeit und spätere Nutzerentscheidungen zu prüfen.
+
+- Botanical-Eigenentwürfe sind als getrennt gekennzeichneter STL-Weg über
+  Makro, Watcher und LCD angeschlossen. Der zuvor versteckte übergeordnete
+  Menüpunkt wurde aktiviert. Der ursprüngliche Referenz-Audit bleibt Standard;
+  Eigenentwürfe sind keine Originalnachbauten, erzeugen keinen G-Code und
+  müssen geslicet sowie auf Passung und Druckbarkeit überprüft werden.
+- Paketbuilder und Release-Preflight prüfen das bei Import benötigte
+  Imaging-Modul. Preflight prüft nun auch die bei konfigurierter Queue-Intake
+  notwendigen Dateien, wie zuvor schon der Builder.
+- Gezielt getestet: Botanical-Makrorender und Export, Paket-/Preflight- und
+  Imaging-Tests, ursprünglicher Original-Audit sowie Drive-Profile-Suite;
+  Konfigurationsvalidator und Menü-Synchronisierung erfolgreich. Kein Test am
+  Drucker. Ein älterer Range-Watcher-Test referenziert bereits vor diesen
+  Änderungen eine nicht mehr vorhandene Codezeile und bleibt offen.
+- Projektweiter Abgleich, reale Installation und Druck-/Passungsprüfungen
+  sind nicht abgeschlossen. Geschenkverpackung bleibt Planung, Bildgenerator-
+  Block und historische Abweichungen sind nicht vollständig reconciliert.

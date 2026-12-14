@@ -83,6 +83,30 @@ class ReleasePreflight(unittest.TestCase):
         digest = self.make(files)
         self.assertEqual(pf.inspect_zip(self.archive, digest, VERSION)['sha256'], digest)
 
+    def test_queue_intake_configuration_requires_both_files(self):
+        files = base()
+        files['macros/01_state.cfg'] += b'[r2_queue_intake]\n'
+        digest = self.make(files)
+        with self.assertRaisesRegex(pf.PreflightError, 'queue intake'):
+            pf.inspect_zip(self.archive, digest, VERSION)
+        files['tools/r2_queue_intake.py'] = b'# queue\n'
+        digest = self.make(files)
+        with self.assertRaisesRegex(pf.PreflightError, 'queue intake'):
+            pf.inspect_zip(self.archive, digest, VERSION)
+        files['tools/r2_install_sd_guard.py'] = b'# installer\n'
+        digest = self.make(files)
+        pf.inspect_zip(self.archive, digest, VERSION)
+
+    def test_imaging_import_requires_packaged_module(self):
+        files = base()
+        files['tools/r2_postproc.py'] += b'def render():\n    import r2_imaging as image\n'
+        digest = self.make(files)
+        with self.assertRaisesRegex(pf.PreflightError, 'imaging'):
+            pf.inspect_zip(self.archive, digest, VERSION)
+        files['tools/r2_imaging.py'] = b'# image engine\n'
+        digest = self.make(files)
+        self.assertEqual(pf.inspect_zip(self.archive, digest, VERSION)['sha256'], digest)
+
     def test_paths_duplicates_and_file_directory_conflicts_refused(self):
         for name in (PREFIX + '../outside', PREFIX + '/empty', PREFIX + './x',
                      PREFIX + 'dir/../../x', PREFIX + 'C:/file', PREFIX + 'a\\b',
