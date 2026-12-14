@@ -30172,12 +30172,24 @@ def watch(directory, interval=5.0, once=False):
             if (request['label'] == 'select' and _count is None):
                 _req = dict(request)
                 def _layer_job(req=_req):
-                    if not _preview_request_current(req):
+                    def current_request():
+                        # _DIALOG_PEEK can issue a newer nonce for the SAME
+                        # dialog while this index waits in the FIFO. Refresh
+                        # only that nonce; epoch, file and revision remain
+                        # fenced and _preview_request_current checks them.
+                        current = dict(req)
+                        status = _moonraker_status(objs=['save_variables'])
+                        values = (status.get('save_variables') or {}).get('variables') or {}
+                        current['nonce'] = str(values.get('preview_nonce', ''))
+                        return current if _preview_request_current(current) else None
+                    req = current_request()
+                    if req is None:
                         return []
                     count = _range_preview_count(req['path'])
                     if count <= 0 or _preview_key(req['name'], req['path']) != req['revision']:
                         return []
-                    if not _preview_request_current(req):
+                    req = current_request()
+                    if req is None:
                         return []
                     _layer_index_cache.clear()
                     _layer_index_cache[req['revision']] = count
