@@ -22596,6 +22596,11 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
     else:
         import r2_imaging as _rim
         LV, _ = _rim.quantize(_rim.median3(grid), bands, method=algorithm)
+        # Area-based speckle removal from the recovered imaging work. Preserve
+        # nested cumulative bands; this is not a minimum-width guarantee.
+        _min_cells = max(2, int(round((1.2 / wid) ** 2)))
+        LV = _rim.clean_tone_speckles(LV, bands, _min_cells)
+        notes.append('tone speckles removed below %d cells' % _min_cells)
     notes.append('tone algorithm: ' + algorithm)
     total_layers = bands * n_band
     cx = (ux0 + ux1) / 2.0

@@ -1,0 +1,105 @@
+# Arbeitsstand-Abgleich – WIP, noch nicht abgeschlossen
+
+## Verbindliche Regel
+
+Abweichende Arbeitsstände, Wiederherstellungen und Sicherungsarchive werden
+unverzüglich inventarisiert und gegen den jeweils aktuellen Projektstand und
+spätere Nutzerentscheidungen verglichen. Fehlende weiterhin gewollte Arbeit
+wird in das Projekt übernommen und geprüft; ältere, überholte oder ausdrücklich
+abgelehnte Änderungen dürfen den neueren Stand nicht blind überschreiben.
+Abweichungen und noch ungeklärte Inhalte bleiben einzeln dokumentiert. Eine ZIP
+ist eine Sicherung, kein Ersatz für die Integration. Vor Weiterarbeit nach
+Wiederherstellung wird zusätzlich ein WIP-ZIP mit Downloadlink bereitgestellt.
+
+## Aktuell untersuchte Sicherung
+
+- Basis `d9d1c7b`, vollständiger Stash `stash@{0}` (Commit `489a9ec`) mit
+  veränderten und unversionierten Dateien; vollständige ZIP-Sicherung
+  `R2-ARBEITSSTAND-UNGEPRUEFT-NICHT-INSTALLIEREN.zip`, SHA-256
+  `46418b07a9f101dda4f48c2738768c4f059cf16bc281b45a4eb517a39bdfc03c`.
+- Der aktuelle Branch enthält die Geschichte seit dieser Basis. Die früheren
+  Integrationscommits `d070d49`, `d4d1ef6` und `c5da48e` enthalten bereits
+  einen großen Teil des Stashs; danach folgten weitere Änderungen. Insbesondere
+  Update-Vorprüfung, Transaktionshelfer, Root-Link-Verwaltung und deren Tests
+  sind im Projekt. 43 gezielte Tests dazu liefen beim Abgleich erfolgreich.
+- Alle 16 Quell-/Dokument-/Testdateien aus dem unversionierten Stash-Teil sind
+  unter demselben Pfad im Projekt vorhanden. Einige sind identisch, andere
+  wurden zwischenzeitlich weiterentwickelt. `r2_imaging.py` ist mittlerweile
+  integriert und verändert. Die damalige `.107b`-ZIP liegt bytegleich als
+  versioniertes Archiv im Projekt; SHA-256 `fd142aa015bfdfca66f80a89ab99192ec75ddd4daf0fec521f61f0c90efc6ca1`.
+- `.107b`-ZIP: 4.663 Einträge stimmen bytegleich mit dem heutigen Arbeitsbaum
+  überein, 95 sind unterschiedlich, keiner der verglichenen Dateien fehlt am
+  selben Pfad. Komplettes Stash-WIP-ZIP: 4.831 identisch, 99 unterschiedlich,
+  keine fehlenden Pfade. Byteunterschiede sind **keine** automatische Aussage
+  über überholte oder fehlende Funktion; Untersuchung der Unterschiede nötig.
+- Das ältere Stash enthält einen Recovery-Latch. Dieser wurde auf expliziten
+  Nutzerwunsch später durch Commit `7657609` entfernt und darf nicht blind
+  wiederhergestellt werden. Das ist eine überholte Abweichung, kein Beleg,
+  dass sämtliche Start-/Abbruchprobleme gelöst sind.
+- Die bisher nicht übernommene Colorpic-Splitterbereinigung wurde in diesem
+  Abgleich funktionsbezogen integriert: Komponentenfläche auf kumulativen
+  Bändern bereinigen, verschachtelte Ebenen erhalten. Sie garantiert keine
+  minimale Stegbreite und entfernt möglicherweise echte kleine Details.
+- Die im Stash vorhandene Collage-/Rundmasken-Skizze ist **nicht fertig**:
+  sie beschneidet rechteckige Bilder auf den kleineren Radius; Farbflecken
+  können isoliert sein und die Registrierung ist nicht verifiziert. Nicht
+  unverändert in einen angeblich fertigen Generator einbauen. Diese Arbeit
+  muss gegen die aktuelle Engine zu Ende konstruiert und getestet werden.
+
+## Weitere Sicherungen und offene Prüfung
+
+- Alle 137 im Git geführten ZIP-Dateien wurden auf lesbares ZIP-Verzeichnis
+  und ihre Pfadnamen gegenüber dem Arbeitsbaum inventarisiert, **nicht**
+  inhaltlich als vollständig integriert oder durchgetestet bescheinigt.
+  Die neun Bricks-WIP-ZIPs 26.55–26.63 enthalten keine fehlenden `.py`, `.cfg`
+  oder `.md`-Pfade; zahlreiche Inhalte unterscheiden sich aber vom heutigen
+  Projekt. Ein funktionsweiser Abgleich der Differenzen ist noch offen.
+- 26 ältere Nachweisdateien wurden aus den im Projekt vorhandenen `.delta.xz`-
+  bzw. `.xz`-Darstellungen rekonstruiert und bytegleich mit ihren ZIP-Versionen
+  verglichen. Weitere Nachweise liegen u. a. als `.json.gz` oder gebündelt in
+  `evidence.tar.xz`; deren vollständige Zuordnung ist noch offen. Alte
+  Testlogs und generierte G-Codes nicht ohne Inhaltsprüfung in das schlanke
+  Installations-/WIP-Paket mischen.
+- Historische Font-Quelldateien liegen als `.ttf.xz` samt Manifest vor;
+  frühere `r2_setup_lib.sh` liegt heute unter `tools/`; alte LED-Konfiguration
+  nicht ohne Prüfung wieder aktivieren. Einzelne alte generierte Samples,
+  Status-/Lockdateien und ZIP-Metadaten sind keine neuen Generatorfunktionen.
+- `docs-notes/verification-26.74/README.md` erwähnt eine weitere frühere
+  Sicherung `releases/recovery-before-source-trace` mit 56 einzigartigen
+  Dateien. Dieses Verzeichnis ist im aktuellen Workspace nicht vorhanden,
+  und in den überprüften .74-, .100- und Stash-ZIPs nicht enthalten. Deren
+  Inhalte sind daher noch nicht verifiziert oder integriert. Andere mögliche
+  Quellen und die vorhandenen `docs-notes/recovery-*`-Bestände prüfen; keinen
+  vollständigen Verlust und keine vollständige Integration behaupten.
+- Frühere Bildaufgaben bleiben vor dem Geschenkverpackungsgenerator vorrangig:
+  Collage, Stempel-/Plotter-Konturen, Porträtproblem und ggf. offene Anbindungen.
+  Zuvor diesen Abgleich fortsetzen und einen aktuellen WIP-ZIP-Link ausgeben.
+
+## Zusätzliche ältere Recovery-Bestände (weiter in Prüfung)
+
+Im Projekt liegen außerdem `docs-notes/recovery-26.33`, `.41`, `.47`, `.48`,
+`.51`, `.54`, `.58`, `.61`, `.62` und `.93`. Der komprimierte Altstand
+`recovery-26.47/unique-workspace-before.tar.gz` enthält 56 Dateien: alle 56
+stimmen mit dem zugehörigen Manifest überein und ihre SHA-256 stimmen auch
+mit den entsprechenden 56 Dateien im 71-Dateien-Inventar von `.85` überein.
+Das ist ein nachgewiesener Wiederfund für das .85-Inventar, aber kein Beweis,
+dass jede einzelne Änderung sinnvoll in den aktuellen Code übernommen wurde.
+Ob die unter `.74` erwähnte separate Sicherung exakt derselbe Altstand war,
+ist noch nicht durch deren eigenes vollständiges Inventar belegt.
+
+Für den Vergleich des `.47`-Bestands wurde dessen Ausgangscommit `9cc3896`
+nachgeladen, ohne Branchwechsel oder Reset. Zahlreiche in diesem Altstand
+geänderte Textstellen finden sich wortgleich im aktuellen Projekt; andere sind
+anders oder nicht mehr vorhanden. Besonders einzeln prüfen: Sound-Ablauf,
+Live-Tuning, Scale-/Texturpfade, alte Regressionstests und die beiden alten
+unversionierten Dateien `AUFGABEN_ABGLEICH_BERICHT.md` und
+`tools/test_release_regressions.py`. Manche Unterschiede sind erwartbar
+(Release-Stempel, zwischenzeitlich vereinheitlichte Engine oder spätere
+Nutzerkorrekturen); Wortvergleich allein entscheidet nicht darüber.
+PDF-Binärunterschiede sind noch nicht inhaltlich abgeglichen.
+
+Nachweise der Versionen `.95` und `.96` liegen teils in `evidence.tar.xz`,
+mehrere frühere JSON-Belege als `.json.gz` und einzelne Logs in Deltaarchiven.
+Auch hier erst Inhalt und Herkunft gegen die ZIP-Mitglieder verifizieren.
+Diesen Abschnitt erst als abgeschlossen markieren, wenn die Änderungen
+inhaltlich zugeordnet und gegebenenfalls integriert oder begründet ersetzt sind.

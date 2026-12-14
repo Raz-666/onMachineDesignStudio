@@ -631,3 +631,12 @@ und Vorlagen; finale Maße/Limits anhand der echten Geometrie; G-Code mit
 Außen-/Innenwand, Bottom/Solid/Top, optional Brim/Skirt/Ironing und 30 mm/s
 über die üblichen änderbaren Feature-Konventionen; LCD, Queue, eigener Ordner,
 Dateinamen, Dokumentation und Tests. Keine Druck- oder Funktionsfreigabe.
+
+### Vorrang: Abgleich und Integration von Sicherungen
+
+Vor neuen Ideen und vor Fortsetzung der Bildarbeiten: abweichende Sicherungen
+inventarisieren, fehlende gültige Änderungen integrieren und gegen spätere
+Nutzerentscheidungen prüfen. Aktueller Nachweis und offene Abweichungen:
+[ARBEITSSTAND-ABGLEICH-WIP.md](ARBEITSSTAND-ABGLEICH-WIP.md). Ein ZIP allein
+zählt nicht als Integration. Erst danach WIP-ZIP sichern und Bildblock fortsetzen;
+Geschenkverpackung bleibt bis dahin nachrangig.

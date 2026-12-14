@@ -340,3 +340,29 @@ def douglas_peucker(points, eps=1.2):
             return _dp(pts[:bi + 1])[:-1] + _dp(pts[bi:])
         return [pts[0], pts[-1]]
     return _dp(list(points))
+
+
+def clean_tone_speckles(levels, bands, min_cells):
+    """Remove tiny islands per cumulative tone while preserving nesting.
+
+    This filters component *area*, not minimum width. It may remove real
+    details smaller than min_cells; it does not fill registration holes.
+    Returns new integer levels without mutating the input.
+    """
+    if not levels or not levels[0]:
+        return [list(row) for row in levels]
+    rows, cols = len(levels), len(levels[0])
+    if any(len(row) != cols for row in levels):
+        raise ValueError('tone grid must be rectangular')
+    out = [[0] * cols for _ in range(rows)]
+    previous = [[True] * cols for _ in range(rows)]
+    for level in range(1, int(bands)):
+        mask = [[bool(previous[r][c] and levels[r][c] >= level)
+                 for c in range(cols)] for r in range(rows)]
+        mask = min_feature(mask, max(1, int(min_cells)))
+        for r in range(rows):
+            for c in range(cols):
+                if mask[r][c]:
+                    out[r][c] = level
+        previous = mask
+    return out
