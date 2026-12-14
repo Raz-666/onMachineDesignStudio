@@ -576,3 +576,25 @@ erzeugt. Verhalten der Bewegungs- und Prioritätsmakros wurde nicht geändert.
   (`S100165085`). Verdrahtet: Scale/Twist/Mirror/Range/Texture/Cake/
   Blocks/Frames. Offen (gleiche Regel, Schritt für Schritt): die
   Generator-Alt-Stellen `V%02d_…`.
+
+
+---
+
+## 26.37b – Recherche Displacement/Tiefenmaps/Konturen + DISPLACE-Modus + Flow-Konvention
+
+- **Recherche dokumentiert** (`docs-notes/RESEARCH-DISPLACEMENT-TIEFENMAPS-
+  KONTUREN.md`): Bump vs. Displacement (CG + G-Code-Übersetzung),
+  Tiefenmap-Algorithmen (Bild + G-Code), Anti-Verpixelung (Konturen/
+  Vektorisierung), Color Picture vs. Lithopane (inkl. Pupillen-/Haar-
+  Problem + Lösungsalgorithmen), Schablonen (Sprühen + Collage-Stapel à
+  la Joker/Batman). Leitgedanke: einfache Basisgeometrie + Displacement-
+  Map = Endgeometrie (Pixar-Cars-Prinzip).
+- **DISPLACE-Modus im Texturing-Tool** (Hauptauftrag): echte Geometrie,
+  `texture_delta` 0.5–25 mm (z.B. 20 mm Rinde am 10-cm-Zylinder),
+  Z-kohärent = Schicht auf Schicht, immer unterstützt, keine schwebenden
+  Pfade; Wand bleibt geschlossen (keine Löcher/Risse).
+- **Flow-Konvention** (verbindlich für alles, `NAMENSKONVENTION.md`):
+  Pfadlängenänderung → Flow-Neuberechnung je Segment. Displacement reitet
+  E auf relativen UND absoluten E-Dateien; Scale (Flächenfaktor) und
+  Twist (starr, E×1) sind konform. Offen: Algorithmen-Auswahl für
+  Colorpic/Litho/Stempel/Plotter + Schablonen-Neubau (Recherche steht).

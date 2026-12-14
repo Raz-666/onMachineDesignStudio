@@ -107,8 +107,8 @@ Patterns (all seamless, all seeded where random)
 What it never touches
 - ;TYPE: tags, LAYER_MARK / APPLY_TYPE, EXCLUDE_OBJECT_*, temps, fans,
   retracts, speeds, Z values - the feature system stays intact. E stays
-  untouched too, EXCEPT deep relief on relative-E files (R266: chord E
-  follows the displaced length, totals preserved)
+  untouched too, EXCEPT deep relief/displacement: chord E follows the
+  displaced length on relative AND absolute E (26.37 flow convention)
 - the source file: the result is a NEW file Vnn_name_TX.gcode (one
   folder-global running number, never reused) - never an overwrite, no
   auto-start (viewer hint instead)
@@ -2372,8 +2372,14 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
     mode = str(mode).upper()
     direction = str(direction).upper()
     bump_pattern = str(bump_pattern).upper()
-    if mode not in ('FUZZY', 'BUMPS'):
-        raise ValueError('mode %r must be FUZZY or BUMPS' % mode)
+    # 26.37 DISPLACE: echtes Displacement (Delta bis 25mm) - dieselbe
+    # Engine wie BUMPS, aber Flow wird IMMER mitgefuehrt (Konvention),
+    # und prozedurale Muster laufen Z-kohaerent (immer stuetzbar).
+    _displace273 = (mode == 'DISPLACE')
+    if mode not in ('FUZZY', 'BUMPS', 'DISPLACE'):
+        raise ValueError('mode %r must be FUZZY, BUMPS or DISPLACE' % mode)
+    if _displace273:
+        mode = 'BUMPS'
     if direction not in ('OUT', 'IN'):
         raise ValueError('direction %r must be OUT or IN' % direction)
     if not (0.05 <= float(fuzzy_thick) <= 1.5):
@@ -2396,9 +2402,11 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
     _blur = float(blur)
     if not (0.0 <= _blur <= 2.0):
         raise ValueError('blur %.2fmm out of range (0..2.0)' % _blur)
-    if not (0.05 <= float(bump_amp) <= 4.0):
-        raise ValueError('pattern depth %.2fmm out of range (0.05..4.0)'
-                         % float(bump_amp))
+    if not (0.05 <= float(bump_amp) <= (25.0 if _displace273 else 4.0)):
+        raise ValueError('pattern depth %.2fmm out of range (0.05..%s)'
+                         % (float(bump_amp),
+                            '25.0 - DELTA displacement' if _displace273
+                            else '4.0'))
     # R266 DEEP RELIEF: above 1.0mm the displaced path gets LONGER (and
     # shorter) in places - leaving E untouched would thin the lines on
     # stretched flanks. In deep mode (BUMPS only) every chord's E rides
@@ -2408,7 +2416,8 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
     # smooths it, and the wall stays CLOSED: displacement is continuous
     # and inner walls keep following (R224). Steep flanks print as
     # overhangs - that is physics, not a hole.
-    _deep = (mode == 'BUMPS' and float(bump_amp) > 1.0)
+    _deep = (mode == 'BUMPS' and
+             (float(bump_amp) > 1.0 or _displace273))
     if not os.path.isfile(src):
         raise ValueError('source file not found: %s' % src)
 
@@ -3167,6 +3176,15 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 v = _acc / _wacc
         return v
 
+    if _displace273 and bump_pattern != 'MAP':
+        # 26.37 DISPLACE: Z-kohaerent - dasselbe Muster in jeder Schicht
+        # = vertikale Rippen/Rinnen, stehen immer auf der Schicht darunter
+        # (keine schwebenden Pfade, keine Ueberhaenge, keine Luftluecken).
+        # MAP behaelt Z (Bildplatzierung TOP/CENTER/BOTTOM braucht es -
+        # dort gilt die Ueberhang-Physik des Bildes, siehe Header).
+        _patz273 = pattern
+        def pattern(x, y, z, s_arc=None, _p=_patz273):
+            return _p(x, y, 0.0, s_arc)
     stats = {'moves': 0, 'shifted': 0, 'clamped': 0, 'layers': 0, 'arcs': 0,
              'inner_shifted': 0, 'm204_scrub': 0, 'e_riden': 0,
              'merged_segments': 0}
@@ -3361,11 +3379,14 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 fo.write('; R175 fallback: no wall markers in this file - the '
                          'texture runs on ALL extrusion paths (lithophane mode)\n')
             if _deep:
-                fo.write('; R266 DEEP RELIEF: depth %.2fmm - on relative-E '
-                         'sections every chord E rides its real length '
-                         '(total E can change), steep flanks are subdivided; '
-                         'absolute-E sections stay slicer-true\n'
-                         % float(bump_amp))
+                fo.write('; R266/26.37 DEEP RELIEF: depth %.2fmm - every '
+                         'chord E rides its real length (relative AND '
+                         'absolute E, flow convention - totals can change), '
+                         'steep flanks subdivided%s\n'
+                         % (float(bump_amp),
+                            '; DISPLACE: Z-coherent vertical relief (layer '
+                            'on layer, always supported)' if (_displace273
+                            and bump_pattern != 'MAP') else ''))
             _led240 = [0, 0]                # R240: [bytes seen, lines seen]
             _led240_sz = max(1, os.path.getsize(src))
             for _source_line, line in enumerate(fi):
@@ -3496,7 +3517,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                     _e0 = last_e
                     _edelta = (g[4] if e_rel else g[4] - _e0)
                     _acc_e = 0.0
-                    _tgt_e = 0.0 if (_deep and e_rel) else g[4]
+                    _tgt_e = 0.0 if _deep else g[4]
                     _feed = _tok(ls.split(';', 1)[0], 'F')
                     for _part in range(1, _parts + 1):
                         _f = _part / float(_parts)
@@ -3530,7 +3551,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                                 inner=(cur_inner and not cur_outer
                                        and mode == 'BUMPS'), s_arc=_sar231)
                         _f266 = 1.0
-                        if _deep and e_rel:
+                        if _deep:
                             _lnew266 = (
                                 math.hypot(_sh_out[0] - _wr[0],
                                            _sh_out[1] - _wr[1])
@@ -3550,6 +3571,14 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                                 if not _deep:
                                     _qe = min(_qe, max(0.0, round(_tgt_e, 5) - _acc_e))
                                 _acc_e += _qe
+                            _outtxt = re.sub(r'(?<![A-Z])E-?[\d.]+',
+                                             'E%.5f' % _qe, _outtxt, count=1)
+                        elif _deep:
+                            # 26.37 FLOW-KONVENTION: absolute-E reitet mit -
+                            # jede Sehne bekommt _edelta * _f266, kumuliert
+                            # (der Original-Tracker last_e bleibt im alten
+                            # Frame, die Original-Deltas bleiben korrekt).
+                            _qe = _e0 + _tgt_e
                             _outtxt = re.sub(r'(?<![A-Z])E-?[\d.]+',
                                              'E%.5f' % _qe, _outtxt, count=1)
                         else:
@@ -3587,7 +3616,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                                       for a, b in zip(_all, pts))
                         f_txt = (' F%g' % ga[8]) if ga[8] else ''
                         _accA266 = 0.0
-                        _tgtA266 = 0.0 if (_deep and e_rel) else e_arc
+                        _tgtA266 = 0.0 if _deep else e_arc
                         for _arc_i, ((ax, ay), (qx, qy)) in enumerate(zip(_all, pts)):
                             cl = math.hypot(qx - ax, qy - ay)
                             frac = (cl / arc_len) if arc_len > 1e-9 else 0.0
@@ -3614,7 +3643,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                                 inner=(cur_inner and not cur_outer
                                        and mode == 'BUMPS'),
                                 s_arc=_sar231)
-                            if _deep and e_rel:
+                            if _deep:
                                 # R266: arc chord, same rule as straight moves
                                 _lA266 = (
                                     math.hypot(_sh_out[0] - _wr[0],
@@ -3626,8 +3655,11 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                                     stats['steep'] = stats.get('steep', 0) + 1
                                 _tgtA266 += e_arc * frac * _fA266
                                 stats['e_riden'] += 1
-                                ec = max(0.0, round(_tgtA266, 5) - _accA266)
-                                _accA266 += ec
+                                if e_rel:
+                                    ec = max(0.0, round(_tgtA266, 5) - _accA266)
+                                    _accA266 += ec
+                                else:
+                                    ec = _e_arc_start + _tgtA266
                                 _outA266 = re.sub(r'(?<![A-Z])E-?[\d.]+',
                                                   'E%.5f' % ec, _outA266, count=1)
                             _wr[0], _wr[1] = _sh_out[0], _sh_out[1]
@@ -3676,6 +3708,8 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 'subdivisions': stats.get('subdivisions', 0),
                 'sample_step_mm': 1.5,
                 'deep': bool(_deep),
+                'displace': bool(_displace273),
+                'z_coh': bool(_displace273 and bump_pattern != 'MAP'),
                 'deep_e_compensated': bool(_deep and stats['e_riden'] > 0),
                 'deep_e_chords': stats['e_riden'],
                 'deep_step_mm': (0.4 if _deep else 0.0),

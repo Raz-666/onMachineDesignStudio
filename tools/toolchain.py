@@ -183,7 +183,8 @@ _ANCHOR_MENU_ALIASES = {
               'mid_pos': 'scale_xy_mid_pos',
               'mid_curve': 'scale_xy_mid_curve'},
     'texture': {'scale_mm': 'texture_scale', 'zsize_mm': 'texture_zsize',
-                'depth_mm': 'texture_amp', 'seed': 'texture_seed'},
+                'depth_mm': 'texture_amp', 'delta_mm': 'texture_delta',
+                'seed': 'texture_seed'},
     'twist': {'deg': 'twist_deg'},
     'mirror': {},   # Achse ist Enum (x/y) vs. LCD-Index 0/1: keine
                     # Bereichs-Alteste vergleichbar; Zuordnung im Adapter
@@ -254,6 +255,10 @@ TOOL_REGISTRY = {
                          'required': True},
             'depth_mm': {'type': 'number', 'min': 0.05, 'max': 4.0,
                          'required': True},   # R266: >1.0 = DEEP RELIEF
+            # 26.37 DISPLACE: Delta-Tiefe (0 = aus; >0 = Displacement-Modus,
+            # Flow-Konvention: E reitet die verschobene Sehnenlaenge)
+            'delta_mm': {'type': 'number', 'min': 0.5, 'max': 25.0,
+                         'required': False, 'default': 0.0},
             # lcd_menues.cfg:3458: LCD-Index 1 = OUT, 0 = IN;
             # Engine-Default 'OUT' (r2_postproc.py:28286).
             'direction': {'type': 'enum', 'values': ('IN', 'OUT'),
@@ -1057,6 +1062,7 @@ TOOL_VAR_MAP = {
               'mid_curve': 'scale_xy_mid_curve'},
     'texture': {'pattern': 'texture_pattern', 'scale_mm': 'texture_scale',
                 'zsize_mm': 'texture_zsize', 'depth_mm': 'texture_amp',
+                'delta_mm': 'texture_delta',
                 'direction': 'texture_dir', 'seed': 'texture_seed'},
     'twist': {'deg': 'twist_deg'},
     'mirror': {'axis': 'mirror_axis'},

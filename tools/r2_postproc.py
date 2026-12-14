@@ -30837,8 +30837,10 @@ def _recovery_tick(directory):
 
 def _texture_watch_params(rv, map_path, bed):
     """Translate a saved texture request, including a zero random seed."""
+    _mode273 = str(rv.get('texture_mode', 'FUZZY') or 'FUZZY')
+    # 26.37 DISPLACE: Delta-Tiefe (texture_delta) ist die Amplitude
     return dict(
-        mode=str(rv.get('texture_mode', 'FUZZY') or 'FUZZY'),
+        mode=_mode273,
         fuzzy_thick=float(rv.get('texture_fuzzy_thick', 0.3)
                           or 0.3),
         fuzzy_density=float(rv.get('texture_fuzzy_density', 100)
@@ -30846,7 +30848,9 @@ def _texture_watch_params(rv, map_path, bed):
         bump_pattern=str(rv.get('texture_pattern', 'GRID')
                          or 'GRID'),
         bump_scale=float(rv.get('texture_scale', 10.0) or 10.0),
-        bump_amp=float(rv.get('texture_amp', 0.35) or 0.35),
+        bump_amp=(float(rv.get('texture_delta', 0) or 0)
+                  if _mode273 == 'DISPLACE'
+                  else float(rv.get('texture_amp', 0.35) or 0.35)),
         direction=str(rv.get('texture_dir', 'OUT') or 'OUT'),
         seed=int(float(rv['texture_seed'] if rv.get('texture_seed') not in (None, '') else 91)),
         zsize=float(rv.get('texture_zsize', 0) or 0) or None,

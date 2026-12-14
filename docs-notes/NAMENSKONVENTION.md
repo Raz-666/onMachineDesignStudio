@@ -72,3 +72,30 @@ Format: `<Basis>-<neuester Marker>-…-<ältester Marker>.gcode`
   (werden gelöscht); das ENDERGEBNIS trägt die volle Marker-Kette.
 - Test-Pins der Alt-Formate (`test_release36_names` u. a.) im
   Test-Durchgang nachziehen (Testphase am Ende).
+
+
+---
+
+## Flow-Konvention 26.37 (zweite Grundregel, User-Vorgabe)
+
+> „Wenn sich die Länge der Pfade ändert, muss der Flow neu berechnet
+> werden – als Grundregel und Konvention für aktuelle und zukünftige
+> Generatoren, Modifikationen und Tools einführen und durchsetzen."
+
+**Regel:** Jedes Tool/jede Modifikation, die Pfadgeometrie ändert, MUSS
+E/Flow je betroffenem Segment neu berechnen und sein Modell dokumentieren.
+
+| Werkzeug | Flow-Modell | Status |
+|---|---|---|
+| Scale X/Y | E × sx·sy (Flächenfaktor = exaktes Volumen unter affiner Abbildung; Taper/Middle: lokaler Faktor) | vorhanden |
+| Twist | E × 1.0 – Starrrotation je Schicht, Längen bleiben (verifiziert) | korrekt so |
+| Mirror | E × 1.0 (starr) | ok |
+| Range/Cake | E × 1.0 (Zuschnitt, Längen bleiben) | ok |
+| Texture BUMPS/FUZZY | sub-mm, E bleibt (vernachlässigbar) | ok |
+| **Texture DISPLACE** | **E × new_len/old_len je Sehne – relativ UND absolut (26.37)** | **umgesetzt** |
+| Kette | jeder Schritt wendet sein Modell auf die Eingabe an | Konvention |
+
+Physik: E = Länge × Breite × Höhe. Bleiben Breite/Höhe (Düse/Schicht),
+folgt E der Länge; bei Skalierung wächst die Breite mit → Flächenfaktor.
+Kein Global-Override – pro Modifikator, in dessen Verantwortung.
+Details + Quellen: `docs-notes/RESEARCH-DISPLACEMENT-TIEFENMAPS-KONTUREN.md` §8.

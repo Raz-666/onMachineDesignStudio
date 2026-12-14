@@ -49,7 +49,7 @@ def persist(root, kind, values, request_id):
     source = str(values.get(source_key) or '')
     revision = _revision(root, source)
     map_revision = None
-    if kind == 'texture' and str(values.get('texture_mode', '')).upper() == 'BUMPS' and str(values.get('texture_pattern', '')).upper() == 'MAP':
+    if kind == 'texture' and str(values.get('texture_mode', '')).upper() in ('BUMPS', 'DISPLACE') and str(values.get('texture_pattern', '')).upper() == 'MAP':
         map_revision = _revision(root, str(values.get('texture_map') or ''))
     body = {'schema': 1, 'data': {'values': values, 'source': source,
                                  'revision': revision, 'map_revision': map_revision}}
@@ -186,6 +186,7 @@ class QueueIntake:
                       'texture_fuzzy_density': gcmd.get_float('DENSITY'),
                       'texture_scale': gcmd.get_float('SCALE'),
                       'texture_amp': gcmd.get_float('AMP'),
+                      'texture_delta': gcmd.get_float('DELTA', 0.0),
                       'texture_zsize': gcmd.get_float('ZSIZE'),
                       'texture_seed': gcmd.get_int('SEED'),
                       'texture_map': gcmd.get('MAP', ''),

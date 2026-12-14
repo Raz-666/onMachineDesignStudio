@@ -295,16 +295,21 @@ def system_step_runner(tool, params, bed=None, nozzle=.4):
 
         elif tool == 'texture':
             zsize = _pick(params, 'zsize_mm', 'texture_zsize', default=0)
+            # 26.37 DISPLACE: delta_mm/texture_delta > 0 = echtes
+            # Displacement (Delta-Tiefe, Flow wird mitgefuehrt)
+            _delta273 = float(_pick(params, 'delta_mm', 'texture_delta',
+                                    default=0) or 0)
             out, _info = tex.apply_texture(
                 in_path,
                 out_dir=workspace,
-                mode='BUMPS',
+                mode=('DISPLACE' if _delta273 > 0 else 'BUMPS'),
                 bump_pattern=str(_pick(params, 'pattern', 'bump_pattern',
                                        default='GRID')).upper(),
                 bump_scale=float(_pick(params, 'scale_mm', 'texture_scale',
                                        default=10.0)),
-                bump_amp=float(_pick(params, 'depth_mm', 'texture_amp',
-                                     default=0.35)),
+                bump_amp=(float(_delta273) if _delta273 > 0
+                          else float(_pick(params, 'depth_mm', 'texture_amp',
+                                           default=0.35))),
                 direction=str(_pick(params, 'direction', 'texture_dir',
                                     default='OUT')).upper(),
                 seed=int(float(_pick(params, 'seed', 'texture_seed',
