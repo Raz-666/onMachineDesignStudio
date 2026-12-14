@@ -97,15 +97,16 @@ Nachweis für den gesamten heutigen Funktionsumfang oder eine Feldfreigabe.
 
 ## Feldblock A38-07: ScaleXY-Wiederholung, frische Dateien, MCU-Start (2026-12-12)
 
-- **ScaleXY-Wiederholung auf eigener Ausgabe (interpretiert, bitte gegenlesen):**
-  `SCALE_APPLY` lehnt jetzt eine Quelle aus dem `Scale/`-Ordner ab, solange
-  nicht `AGAIN=1` mitgegeben wird („scaling it again repeats the scale on its
-  own output"). Betroffen war der Auto-Reselect-Pfad: nach jedem Lauf meldet
-  `_SELECT_FILE` die fertige Datei, und ein erneuter Apply-Druck skalierte die
-  Eigenausgabe noch einmal (Flow-Basis verschiebt sich erneut). Falls die
-  Meldung „ScaleXY repeats on own output" etwas anderes meint (z. B.
-  verdoppelter Dateiinhalt – Writer-Loop ist nach Prüfung 1:1), bitte
-  korrigieren.
+- **ScaleXY: Sperre wieder entfernt (Korrektur nach Nutzervorgabe).** Die
+  eingebaute AGAIN=1-Wiederholungssperre war eine Fehlinterpretation und
+  verstoss gegen den Modifikatoren-Vertrag: Pre-Print-Tools sind
+  Modifikatoren für ALLE G-Code-Dateien, beliebig oft, manuell oder als
+  Effektkette, auch auf eigenen Ausgaben – ohne jede Abweisung. Vertrag
+  und Audit-Ergebnis: [PREPRINT-MODIFIKATOREN-VERTRAG.md](PREPRINT-MODIFIKATOREN-VERTRAG.md).
+  Zusätzlich ersetzt: die pauschale Ketten-Sperre für Mehrdatei-Werkzeuge
+  (Cake/Mold) durch die tatsächliche Ausgabemenge je Einstellung – ein
+  explizit gewählter Teil ist jetzt kettenfähig (Adapter-Pfad lebt),
+  BOTH/Stück-Sets bleiben mit Ausweg-Hinweis aus der linearen Kette.
 - **Frische Pre-Print-Dateien vor der Bestätigung auswählbar:** Der
   Ordnerbrowser ist geparkt (`SD_BROWSER_ON = False`), die Stock-Liste zeigt
   nur den gcodes-Root – frische Generator-Dateien in `Scale/`, `Texture/`

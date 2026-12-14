@@ -631,6 +631,31 @@ def _validate_params(tool, params, where, errors, registry):
                               % (where, rule['a'], a, rule['b'], b))
 
 
+def effective_outputs(tool, params, registry=None):
+    """Wirkliche Ausgabemenge eines Kettenschritts.
+
+    cake/mold/mold_blank erzeugen je nach 'part'/'sectors' EINE Datei
+    (explizit gewaehlter Teil) oder mehrere (BOTH / Stueck-Set). Ein Teil
+    ist linear weiterverarbeitbar (1 Ausgabe) und damit KETTENFAEHIG -
+    der Adapter in toolchain_steps erzwingt dasselbe. Die Mehrdatei-Modi
+    gehoeren in das jeweilige Standalone-Generator-Menue. Alle uebrigen
+    Werkzeuge sind ohnehin 1:1 (universal: jede G-Code-Datei, beliebig oft,
+    manuell oder verkettet - Nutzer-Vertrag 2026-12-12)."""
+    reg = (registry or TOOL_REGISTRY).get(tool, {})
+    n = reg.get('outputs', 1)
+    if tool in ('cake', 'mold', 'mold_blank'):
+        p = params or {}
+        part = str(p.get('part', '') or '').strip().upper()
+        try:
+            sec = int(float(p.get('sectors', 0) or 0))
+        except (TypeError, ValueError):
+            sec = 0
+        if sec <= 0 and (part == '' or part in ('UPPER', 'LOWER', 'TOP', 'BOTTOM')):
+            return 1
+        return max(n, 2)
+    return n
+
+
 def validate_preset(preset, registry=None):
     """Prueft ein Toolchain-Preset gegen den Vertrag.
 
@@ -686,9 +711,18 @@ def validate_preset(preset, registry=None):
             errors.append('%s: unbekanntes Werkzeug %r (registriert: %s)'
                           % (where, tool, ', '.join(sorted(registry))))
             continue
-        if registry[tool].get('outputs', 1) != 1:
-            errors.append('%s: Werkzeug "%s" erzeugt mehrere Ausgaben — '
-                          'in Ketten (noch) nicht zulaessig' % (where, tool))
+        _eff_out = effective_outputs(tool, step.get('params') or {}, registry)
+        if _eff_out != 1:
+            if tool in ('cake', 'mold', 'mold_blank'):
+                errors.append('%s: %s erzeugt mit diesen Einstellungen %d '
+                              'Dateien - eine lineare Kette braucht genau '
+                              'eine (Teil UPPER/LOWER bzw. TOP/BOTTOM '
+                              'waehlen, sectors=0). Mehrdatei-Modi (BOTH / '
+                              'Stueck-Set) baut das Generator-Menue '
+                              'standalone' % (where, tool, _eff_out))
+            else:
+                errors.append('%s: Werkzeug "%s" erzeugt mehrere Ausgaben '
+                              '- in Ketten nicht zulaessig' % (where, tool))
         if 'params' in step:
             _validate_params(tool, step['params'], where, errors, registry)
         else:
