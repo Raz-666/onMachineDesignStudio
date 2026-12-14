@@ -33,13 +33,21 @@ class QueueLifecycle(unittest.TestCase):
                      job_ids={}, registry=registry)
         messages = []
         def sleep(_): raise StopWorker()
+        clock = [time.monotonic()]
+        def monotonic():
+            clock[0] += 9.0  # simulate the idle settling interval without waiting
+            return clock[0]
+        def send(script, **kwargs):
+            messages.append(script)
+            return True
         env = dict(vars(pp), _JOB_STATE=state, _JOB_YIELD={'on':False, 'n':0},
                    directory=str(root), _spin148={'win':False},
                    _genq_push=lambda:None, _get_job_registry=lambda:registry,
-                   _moonraker_gcode=messages.append, _printer_busy=lambda:False,
+                   _moonraker_gcode=send, _printer_busy=lambda **kwargs:False,
+                   _moonraker_status=lambda **kwargs:{'save_variables': {'variables': {'gen_busy': 1}}},
                    _mem_available_mb=lambda:200, _job_led=lambda *a,**k:None,
                    _job_led_done=lambda:None, _moonraker_filelist_notify=lambda _:None,
-                   threading=threading, time=SimpleNamespace(monotonic=time.monotonic, sleep=sleep))
+                   threading=threading, time=SimpleNamespace(monotonic=monotonic, sleep=sleep))
         nodes = [deepcopy(FUNCTIONS[n]) for n in ('_spawn_job', '_job_worker')]
         exec(compile(ast.fix_missing_locations(ast.Module(body=nodes, type_ignores=[])),
                      '<actual worker>', 'exec'), env)
@@ -134,7 +142,7 @@ class QueueLifecycle(unittest.TestCase):
                 with self.subTest(action=action,busy=busy), tempfile.TemporaryDirectory() as d:
                     state,reg,messages,env=self.make_queue(d)
                     entered=threading.Event();release=threading.Event();calls=[]
-                    def probe():
+                    def probe(**kwargs):
                         if not entered.is_set():
                             entered.set()
                             if not release.wait(5): raise RuntimeError('test gate timed out')
@@ -223,6 +231,32 @@ class QueueLifecycle(unittest.TestCase):
             self.assertEqual('succeeded',reg.get(next_id)['state'])
             self.assertEqual(set(),state['keys'])
             self.assertIsNone(state['kill'])
+
+    def test_failed_durable_clear_never_dispatches_until_cancellation_saved(self):
+        with tempfile.TemporaryDirectory() as d:
+            from r2_durable_queue import DurableQueue
+            state, reg, messages, env = self.make_queue(d)
+            journal = DurableQueue(d)
+            self.addCleanup(journal.close)
+            jid = journal.enqueue('range', {'source': 'part.gcode'})
+            calls = []
+            state.update(durable_journal=journal, durable_ready=True, durable_jobs={})
+            env['_spawn_job']('range', 'persist:' + jid, lambda: calls.append('ran'), replay_id=jid)
+            original = journal.transition
+            def fail(*args, **kwargs):
+                raise OSError('disk unavailable')
+            journal.transition = fail
+            with state['lock']:
+                self.assertEqual(0, pp._job_drop_pending_locked(state))
+            self.assertEqual({'persist:' + jid}, state['cancel_pending'])
+            with self.assertRaises(StopWorker): env['_job_worker']()
+            self.assertEqual([], calls)
+            self.assertEqual(1, len(state['queue']))
+            journal.transition = original
+            with self.assertRaises(StopWorker): env['_job_worker']()
+            self.assertEqual([], calls)
+            self.assertEqual([], journal.queued())
+            self.assertEqual(set(), state['cancel_pending'])
 
     def test_actual_wrapper_propagates_generator_failure_and_cancel(self):
         targets={

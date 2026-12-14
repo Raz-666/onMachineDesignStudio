@@ -19,6 +19,22 @@ class Handoff(unittest.TestCase):
                 tuple(sv[k] for k in ('range_src','range_start','range_end','range_floor','range_top','range_brim',
                                       'range_floor_shape','range_floor_fill','range_top_shape','range_top_fill',
                                       'range_floor_hole','range_top_hole')))
+    def test_range_rejects_unsafe_selected_name_before_writes(self):
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d); r.register('G4',lambda c:None)
+            r.p['gcode_macro _STATE']['mode']='idle'
+            sv=r.p['save_variables']['variables']; sv['preview_file']='bad;name.gcode'
+            r.cmd('SET_LAYER_RANGE START=1 END=1')
+            self.assertNotIn('range_nonce', sv)
+
+    def test_blocks_submit_does_not_abort_after_nonce(self):
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d); r.register('G4',lambda c:None)
+            r.p['gcode_macro _STATE']['mode']='idle'
+            sv=r.p['save_variables']['variables']; sv['preview_file']='part.gcode'
+            r.cmd('GEN_BLOCKS X=3 Y=4 Z=5')
+            self.assertEqual(1, sv['blocks_nonce'])
+
     def test_macro_accepts_single_layer_selection(self):
         with tempfile.TemporaryDirectory() as d:
             r=Rig(d);r.register('G4',lambda c:None)

@@ -81,8 +81,8 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107t'
-POSTPROC_BUILD = 'R285t'
+POSTPROC_RELEASE = 'R2-2026-11-30.107u'
+POSTPROC_BUILD = 'R285u'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
 # and no speed/accel/nozzle parameters. Files carrying an OLD tag are UPGRADED
@@ -9779,8 +9779,12 @@ def _job_finish_key_locked(state, key, final_state, error):
                                                 final_state, error or '')
             state['durable_jobs'].pop(key, None)
         except Exception as exc:
+            # Keep a volatile cancellation intent: until it can be recorded,
+            # this process must never dispatch the supposedly cancelled job.
+            state.setdefault('cancel_pending', set()).add(key)
             print('[queue] durable state could not be saved: %r' % exc, flush=True)
             return False
+    state.setdefault('cancel_pending', set()).discard(key)
     state['keys'].discard(key)
     jid = state.get('job_ids', {}).pop(key, None)
     registry = state.get('registry')
@@ -9795,7 +9799,7 @@ def _job_finish_key_locked(state, key, final_state, error):
 def _job_drop_pending_locked(state):
     """Drop queued items and their dedup keys, preserving any running key.
 
-    Caller must hold state['lock']. No network or filesystem calls here.
+    Caller must hold state['lock']. Durable cancellations commit to disk here.
     """
     pending = state['queue']
     kept, count = [], 0
@@ -11140,7 +11144,7 @@ def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1
             deck(A, B, 'BRIDGE_LONG', li, z)
     a('M107')
     a('M117 Bridge test done')
-    a('RESPOND MSG="[bridge] done - inspect sag + stringing; better bridges: higher speed, more fan, less flow"')
+    a('RESPOND MSG="[bridge] done - inspect sag + stringing - better bridges: higher speed, more fan, less flow"')
     a('PRINT_END')
 
     # Local serialized-geometry rate cap: rotated fill starts can create
@@ -28315,7 +28319,7 @@ def _upgrade_center_excludes(path):
 
 def _sel_note(rv, queued_txt, preview_txt=None):
     """Message suffix: queued or preview, whatever the user picked."""
-    return preview_txt or ' - in the file list; select explicitly'
+    return preview_txt or ' - in the file list - select explicitly'
 
 
 # ---- R242 (.138 field log: 'Timer too close' during homing) ------------------------
@@ -31011,6 +31015,8 @@ def watch(directory, interval=5.0, once=False):
             with _JOB_STATE['lock']:
                 item = _JOB_STATE['queue'][0] if _JOB_STATE['queue'] else None
                 _k238w = _JOB_STATE.get('kill') if item else None
+                if item and item[1] in _JOB_STATE.get('cancel_pending', set()):
+                    _k238w = _k238w or 'SKIP'
                 if _k238w:
                     _JOB_STATE['kill'] = None
                     _JOB_STATE['queue'].pop(0)
@@ -31028,7 +31034,7 @@ def watch(directory, interval=5.0, once=False):
                 continue
             name, key, fn, outs, t_spawn, t_wait, t_notice, ram_min = item
             if _k238w == 'CANCEL_NOT_SAVED':
-                _moonraker_gcode('RESPOND MSG="[queue] Cancel not saved; job remains pending. Check journal/storage."', retries=1)
+                _moonraker_gcode('RESPOND MSG="[queue] Cancel not saved - job remains pending. Check journal/storage."', retries=1)
                 time.sleep(5.0)
                 continue
             if _k238w:
@@ -31380,9 +31386,9 @@ def watch(directory, interval=5.0, once=False):
                             _durable['id'], 'running', _durable_result, _durable_detail)
                         _JOB_STATE['durable_jobs'].pop(key, None)
                         if _durable_result == 'completed':
-                            _moonraker_gcode('RESPOND MSG="[queue] Generator output ready in file list; select explicitly"\nM117 File ready', retries=1)
+                            _moonraker_gcode('RESPOND MSG="[queue] Generator output ready in file list - select explicitly"\nM117 File ready', retries=1)
                         elif _durable_result == 'failed':
-                            _moonraker_gcode('RESPOND MSG="[queue] Generator failed or output invalid; inspect watcher log"\nM117 Generator error', retries=1)
+                            _moonraker_gcode('RESPOND MSG="[queue] Generator failed or output invalid - inspect watcher log"\nM117 Generator error', retries=1)
                     except Exception as exc:
                         # Running remains interrupted on the next boot, never
                         # silently re-executed after an uncertain completion.
@@ -31472,7 +31478,7 @@ def watch(directory, interval=5.0, once=False):
                 print('[texture] %s: %d shifted, %d ambiguous contours' %
                       (info['file'], info['shifted'], info.get('normal_ambiguous', 0)), flush=True)
                 if info.get('normal_ambiguous'):
-                    _moonraker_gcode('RESPOND MSG="Texture: %d open or ambiguous contours use path-side fallback; inspect preview"' %
+                    _moonraker_gcode('RESPOND MSG="Texture: %d open or ambiguous contours use path-side fallback - inspect preview"' %
                                      info['normal_ambiguous'], retries=1)
                 outputs = [output]
             elif kind == 'blocks':
@@ -31527,7 +31533,7 @@ def watch(directory, interval=5.0, once=False):
                 (name, key, fn, outs, time.monotonic(), None, 0.0, ram_min))
         _genq_push()              # R236: the waiting count went up
         if durable is not None:
-            _moonraker_gcode('RESPOND MSG="[queue] %s saved; waits for a safe idle window"' % name, retries=1)
+            _moonraker_gcode('RESPOND MSG="[queue] %s saved - waits for a safe idle window"' % name, retries=1)
         return True
     last_figures_nonce = None        # R126: stylized system figures
     last_plotstatus_nonce = None
@@ -31599,7 +31605,7 @@ def watch(directory, interval=5.0, once=False):
         now = time.monotonic()
         if now - _durable_notice[0] >= 30.0:
             _durable_notice[0] = now
-            _moonraker_gcode('RESPOND MSG="[queue] Queue operation not saved; check source and watcher log"\nM117 Queue error', retries=1)
+            _moonraker_gcode('RESPOND MSG="[queue] Queue operation not saved - check source and watcher log"\nM117 Queue error', retries=1)
 
     while True:
         stats['files'] = 0
@@ -31673,7 +31679,7 @@ def watch(directory, interval=5.0, once=False):
                 _JOB_STATE['durable_ready'] = True
                 if restored or interrupted:
                     print('[queue] restored %d queued; %d interrupted require inspection' % (restored, interrupted), flush=True)
-                    _moonraker_gcode('RESPOND MSG="[queue] %d saved jobs restored; %d interrupted jobs need inspection"' % (restored, interrupted), retries=1)
+                    _moonraker_gcode('RESPOND MSG="[queue] %d saved jobs restored - %d interrupted jobs need inspection"' % (restored, interrupted), retries=1)
             except Exception as exc:
                 print('[queue] persistent journal unavailable: %r' % exc, flush=True)
         # A held start dialog counts as busy, even after homing stops. Let its

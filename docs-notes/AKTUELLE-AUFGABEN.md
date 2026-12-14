@@ -1,3 +1,8 @@
+> **.107u Zwischenstand:** Parserfehler in Meldungen behoben und gezielte
+> Offline-Tests bestanden; keine Druckerfreigabe. Aufnahme vor Queue-Bestätigung
+> und volle Neustartsicherheit weiterer Generatoren bleiben offen. Details:
+> [ZWISCHENSTAND-107u.md](ZWISCHENSTAND-107u.md).
+>
 > **.107t Zwischenpaket, ungetestet:** Vollständiges ZIP aus Quellcommit
 > `be5fd051dd45e66352914378989a630ff10c5055`, SHA-256
 > `dc3a7906efa70a6722ca9d975536bba60feb56fc689bc0b97d7db81dc9c7362a`.
