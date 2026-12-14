@@ -38,6 +38,11 @@ def keep(rel):
     if any(p in EXCLUDE_DIRS for p in parts):
         return False
     name = parts[-1]
+    # Offline test runs can deposit generated G-code and watcher state in the
+    # repository root. They are neither source nor printer installation files.
+    if len(parts) == 1 and (name.lower().endswith(('.gcode', '.gco', '.g')) or
+                            name in {'watch_state.json', 'watcher.lock'}):
+        return False
     if rel.startswith('docs-notes/') and len(parts) > 2:
         return False  # nur docs-notes/*.md (Dokumentation), keine Sub-Artefakte
     if parts[0] == 'tools' and HISTORIC_TOOL_RE.match(name) and name not in RUNTIME_TOOLS:
