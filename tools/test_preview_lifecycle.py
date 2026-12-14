@@ -51,10 +51,11 @@ class PreviewLifecycle(unittest.TestCase):
         self.original_last = pp._preview_last.copy()
         self.addCleanup(lambda: pp._preview_last.update(self.original_last))
         pp._preview_last.update(key=None, ok=False, epoch=None, t=0.0)
-        self.script = lambda p: (['_PREVIEW_SET NAME="a.gcode"'], 1)
+        self.script = lambda p, count=None: (['_PREVIEW_SET NAME="a.gcode"'], 1)
         ns = dict(PENDING_PREVIEW=self.pending, _printer_moving=lambda: self.motion,
                   _preview_request_current=pp._preview_request_current,
-                  _preview_dup_skip=pp._preview_dup_skip, _preview_script=lambda p: self.script(p),
+                  _preview_dup_skip=pp._preview_dup_skip, _preview_script=lambda p, count=None: self.script(p, count),
+                  _layer_index_cache={}, _preview_last=pp._preview_last, _spawn_job=lambda *args, **kwargs: True,
                   _preview_guard_line=pp._preview_guard_line,
                   _moonraker_gcode=lambda s, **kw: self.events.append((s, kw)) or True,
                   _preview_remember=pp._preview_remember, _preview_key=pp._preview_key)
@@ -110,7 +111,7 @@ class PreviewLifecycle(unittest.TestCase):
 
     def test_rechecks_after_scan_and_drops_if_selection_changes(self):
         request = self.request()
-        def slow(path):
+        def slow(path, count=None):
             self.st = status(self.root, 'b.gcode', 2, 2)
             return (['_PREVIEW_SET NAME="a.gcode"'], 1)
         self.script = slow
@@ -219,7 +220,7 @@ class PreviewLifecycle(unittest.TestCase):
             def __exit__(self, *args): pass
             def read(self): return json.dumps({'result': {'status': self.st}}).encode()
         good = {'idle_timeout': {'state': 'Ready'}, 'toolhead': {'print_time': 1.0},
-                'gcode_macro _STATE': {'mode': 'idle'}}
+                'gcode_macro _STATE': {'mode': 'idle'}, 'manual_probe': {'is_active': False}}
         cases = [{}, {'idle_timeout': {'state': 'Ready'}},
                  dict(good, toolhead={}), dict(good, toolhead={'print_time': None}),
                  dict(good, toolhead={'print_time': float('nan')}),

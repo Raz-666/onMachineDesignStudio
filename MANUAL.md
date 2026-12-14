@@ -288,7 +288,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-11-30.107v`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107w`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -3045,7 +3045,7 @@ print starts CLEAN.
   purge. Afterwards the gantry can sync itself (SYNC_GANTRY — [force_move]
   required; toggles for boot/print start).
 - Z offset lives in the probe: Leveling > probe offset (paper method, TESTZ
-  ±0.04/±0.12) → SAVE_CONFIG.
+  ±0.04/±0.12) → ACCEPT → response prüfen → System > Save config? arm → SAVE+RESTART.
 - Babystepping during a print (SET_GCODE_OFFSET Z_ADJUST MOVE=1) is
   runtime-only — the saved offset never changes.
 - Guard rail: every park/move macro checks homed_axes — unhomed axes never
@@ -3260,7 +3260,7 @@ material temperature selection, verify stability and re-tune if needed.
 
 ### 10.2 Leveling (Maintenance > Leveling)
 
-Probe Z offset by the paper method: TESTZ ±0.04/±0.12, accept → SAVE_CONFIG.
+Probe Z offset by the paper method: TESTZ ±0.04/±0.12, then ACCEPT. Check the Klipper response and pending values under System > Save config? arm; use SAVE+RESTART to store them. SAVE_CONFIG writes all pending calibration changes and restarts Klipper. Do not power off during restart. If ACCEPT failed, do not save an older pending value as the new offset.
 Bed screws are guided entirely by the LCD result rows. Start measures all
 screws; the fresh result is split into screw name/index, direction (CW right /
 CCW left), and **full turns:clock minutes**. `01:20` is one turn plus 20 minutes,
@@ -5167,7 +5167,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _BS_EVAL | — | delayed_gcode hook (12_maintenance.cfg) |
 | _COLD_PULL_BEEP | — | delayed_gcode hook (12_maintenance.cfg) |
 | _SHAPER_REPORT | — | delayed_gcode hook (12_maintenance.cfg) |
-| _SAVE_AFTER_CAL | — | delayed_gcode hook (12_maintenance.cfg) |
+| _SAVE_AFTER_CAL | — | compatibility notice only; save explicitly via System > Save config (12_maintenance.cfg) |
 | _FLOW_SD_HEAT_TICK | — | delayed_gcode hook (12_maintenance.cfg) |
 | _FLOW_SD_CANCEL_OFF | — | delayed_gcode hook (12_maintenance.cfg) |
 | _GEN_ARM_CLEAR | — | delayed_gcode hook (17_generator.cfg) |

@@ -2298,7 +2298,7 @@ chapter('10','Calibration — the ladder to good prints',
   P("First — everything temperature-dependent needs stable heaters. Hotend at print temp WITH the part fan "
     "percent it will actually run (own submenu), then bed. TUNE_PID HEATER=extruder TARGET=215 FAN=100 / TUNE_PID HEATER=heater_bed TARGET=60."),
   H2('10.2 Leveling (Maintenance > Leveling)'),
-  P("Probe Z offset: TESTZ then ACCEPT. Screw LCD has separate name, clock (full turns:minutes), direction and nozzle position rows. Legacy context: "
+  P("Probe Z offset: TESTZ then ACCEPT. Check the Klipper response, then System &gt; Save config? arm &gt; SAVE+RESTART to store all pending values. No automatic save. Do not power off during restart. Screw LCD has separate name, clock (full turns:minutes), direction and nozzle position rows. Legacy context: "
     "console report. This is what makes layer 1 look right — before any material calibration."),
   H2('10.3 Bed mesh (Maintenance > Bed Mesh)'),
   P("A fresh adaptive mesh runs at EVERY print start (at bed temp, over the real objects — details in ch. 11). "

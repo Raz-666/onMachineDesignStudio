@@ -11,7 +11,8 @@ import r2_postproc as pp
 BASE = {'print_stats': {'state': 'standby'},
         'idle_timeout': {'state': 'Ready'},
         'toolhead': {'print_time': 12.0},
-        'gcode_macro _STATE': {'mode': 'idle'}}
+        'gcode_macro _STATE': {'mode': 'idle'},
+        'manual_probe': {'is_active': False}}
 
 class Reply:
     def __init__(self, payload): self.payload = payload
@@ -47,7 +48,8 @@ class StatusProbeTest(unittest.TestCase):
             self.assertFalse(pp._printer_moving())
             self.assertTrue(pp._printer_idle_strict())
         expected = {'print_stats': ['state'], 'idle_timeout': ['state'],
-                    'toolhead': ['print_time'], 'gcode_macro _STATE': ['mode']}
+                    'toolhead': ['print_time'], 'gcode_macro _STATE': ['mode'],
+                    'manual_probe': ['is_active']}
         self.assertEqual(expected, self.calls[0])
         self.assertEqual({k:v for k,v in expected.items() if k != 'print_stats'}, self.calls[1])
         self.assertEqual(expected, self.calls[2])
@@ -60,6 +62,18 @@ class StatusProbeTest(unittest.TestCase):
         self.st = deepcopy(BASE); self.st['print_stats']['state'] = 'printing'
         with patch('urllib.request.urlopen', side_effect=self.moonraker):
             self.assertTrue(pp._printer_busy()); self.assertFalse(pp._printer_idle_strict())
+    def test_interactive_probe_blocks_all_gates_and_unknown_is_not_idle(self):
+        for value in (True, None, 'false'):
+            self.st['manual_probe']['is_active'] = value
+            with self.subTest(value=value), patch('urllib.request.urlopen', side_effect=self.moonraker):
+                self.assertTrue(pp._printer_busy())
+                self.assertTrue(pp._printer_moving())
+                self.assertFalse(pp._printer_idle_strict())
+        self.st['manual_probe']['is_active'] = False
+        pp._MOTION_SEEN255[0] = 0
+        with patch('urllib.request.urlopen', side_effect=self.moonraker):
+            self.assertFalse(pp._printer_busy())
+
     def test_missing_bad_and_unknown_states_never_grant_idle(self):
         for obj, key, val in [('toolhead','print_time',None), ('toolhead','print_time',float('nan')),
                               ('idle_timeout','state','unknown'), ('print_stats','state','?'),

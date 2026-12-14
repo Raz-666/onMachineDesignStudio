@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107v'
+POSTPROC_RELEASE = 'R2-2026-11-30.107w'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -9584,7 +9584,7 @@ def _watcher_status_probe(host, port, timeout, need_print_stats):
     import urllib.parse
     import urllib.request
     fields = [('idle_timeout', 'state'), ('toolhead', 'print_time'),
-              ('gcode_macro _STATE', 'mode')]
+              ('gcode_macro _STATE', 'mode'), ('manual_probe', 'is_active')]
     if need_print_stats:
         fields.insert(0, ('print_stats', 'state'))
     url = 'http://%s:%d/printer/objects/query?%s' % (
@@ -9599,6 +9599,9 @@ def _watcher_status_probe(host, port, timeout, need_print_stats):
             or not math.isfinite(head['print_time']) or not isinstance(state, dict)
             or not isinstance(state.get('mode'), str) or not state['mode'].strip()):
         raise ValueError('incomplete printer motion status')
+    probe = st.get('manual_probe')
+    if not isinstance(probe, dict) or type(probe.get('is_active')) is not bool:
+        raise ValueError('incomplete manual probe status')
     if need_print_stats:
         ps = st.get('print_stats')
         if (not isinstance(ps, dict) or ps.get('state') not in
@@ -9619,7 +9622,7 @@ def _printer_busy(host='127.0.0.1', port=7125, allow_offline=False, allow_waitin
             st = _watcher_status_probe(host, port, 1.5, True)
             mode = st['gcode_macro _STATE']['mode'].strip().lower()
             ps = st['print_stats']['state']
-            if _motion_active246d(st, 'busy'):
+            if st['manual_probe']['is_active'] or _motion_active246d(st, 'busy'):
                 return True
             if allow_waiting and mode == 'waiting' and ps in ('standby', 'paused'):
                 more = _moonraker_status(host, port, objs=['virtual_sdcard', 'gcode_macro _FLOW_SD'])
@@ -9694,7 +9697,7 @@ def _printer_moving(host='127.0.0.1', port=7125):
     try:
         st = _watcher_status_probe(host, port, 2.0, False)
         mode = st['gcode_macro _STATE']['mode'].strip().lower()
-        if mode not in ('idle', 'finished', 'waiting', 'printing', 'paused', 'filament'):
+        if st['manual_probe']['is_active'] or mode not in ('idle', 'finished', 'waiting', 'printing', 'paused', 'filament'):
             _MOTION_SEEN255[0] = time.time()
             return True
         return _motion_active246d(st, 'preview')
@@ -9706,7 +9709,7 @@ def _printer_idle_strict(host='127.0.0.1', port=7125):
     """Push to Klipper only when every queried state confirms idle."""
     try:
         st = _watcher_status_probe(host, port, 3.0, True)
-        if st['print_stats']['state'] in ('printing', 'paused', 'error'):
+        if st['manual_probe']['is_active'] or st['print_stats']['state'] in ('printing', 'paused', 'error'):
             return False
         if _motion_active246d(st, 'strict'):
             return False
