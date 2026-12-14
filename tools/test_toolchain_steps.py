@@ -281,10 +281,8 @@ class SystemAdapterTests(unittest.TestCase):
     def test_engine_guard_error_fails_the_chain_traceably(self):
         """Engine-Guard-Fehler wird zum fehlgeschlagenen Schritt mit
         Ursache im Bericht; Stufe 2 bleibt queued. Nebenerkenntnis
-        (verhalten wie geliefert, nicht geraten): make_range klemmt 'end'
-        auf die echte Schichtzahl der Datei — end=99 auf 6 Schichten
-        druckt 2..6; nur ein dadurch leeres Fenster (end < start) ist
-        ein Fehler mit Klartext-Ursache."""
+        Das Range-Gate verweigert inzwischen ein Ende jenseits der
+        erkannten Schichtzahl statt den Bereich stillschweigend zu klemmen."""
         short_input = os.path.join(self.base, 'kurz.gcode')
         with open(short_input, 'w', encoding='utf-8') as handle:
             handle.write(layered_fixture(total_layers=2))
@@ -297,7 +295,7 @@ class SystemAdapterTests(unittest.TestCase):
         self.assertEqual(report['state'], 'failed')
         self.assertEqual([r['state'] for r in report['steps']],
                          ['failed', 'queued'])
-        self.assertIn('LAYERS', report['error'].upper())
+        self.assertIn('RANGE END 4 EXCEEDS DETECTED LAYER COUNT 2', report['error'].upper())
         # und der Gegenbeweis: dieselbe Kette auf der 6-Schicht-Datei
         # (end=3 passt) laeuft durch
         plan_ok = self._plan([

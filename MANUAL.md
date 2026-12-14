@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-11-30.107aa`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107ab`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -2122,7 +2122,7 @@ GEN_FRAME PRESET=9x13 FRONT=HEX S_SIZE=9 S_DIR=IN
 ```
 
 
-### 5.9 Texture: fuzzy skin & shaped bumps (any g-code file)
+### 5.9 Texture: fuzzy skin & shaped bumps (supported G-code files)
 
 **Vorlagen library + full documentation (.136m):** Texture > Vorlagen
 holds **55 ready looks** named after their APPEARANCE — Rattan,
@@ -2416,20 +2416,23 @@ file explicitly when ready.
 | Img | root image | MAP source — pick a picture in the SD browser |
 | Dir | OUT / IN | OUT = grows away from the part, IN = cuts into it |
 
-**What the tool will never do:** overwrite the source file · auto-start
-the result · move anything but outer-wall vertices · leave the bed
-(clamping with a counter) · touch Z/F values (deep relief lets the E of a
-displaced chord ride its real length — the per-move total stays) · run
-without guards (bad mode/pattern/direction, missing file, all 99 versions
-used → clear error, nothing half-done).
+**Safety and limits:** Texture writes a new file and does not start it. BUMPS
+can also move inner-wall paths. Its contour-side and wall-thickness estimates
+are heuristics, not a guarantee of minimum thickness, clear channels, adhesion
+or obstacle clearance. Unclassified contours use a path-relative fallback.
+Inspect the actual output in a viewer before use.
 
-**Special cases (tested):** a file without outer walls (infill-only
-parts) → zero shifts, no crash · the very first outer vertex of a file and
-zero-length restarts after a retract have **no approach direction** — they
-stay untextured instead of guessing one · absolute-E files (M82),
-E-only retract lines, G0 travels and CRLF line endings pass through
-untouched · OrcaSlicer/Bambu spellings (`;TYPE:Outer wall` in any case)
-are recognized.
+A preflight rejects unsupported coordinate states, including relative XYZ
+movement, coordinate resets other than `G92 E`, unit/offset or tool changes,
+arcs without explicit X and Y, and textured single-axis extrusion. Some valid
+slicer files are therefore refused rather than partially textured. Single-axis
+infill remains supported when wall markers identify it as non-textured. The
+source revision and SHA-256 are checked before output publication, but this is
+not an exclusive reservation against other writers. Stop other writers during
+processing. Deep relative-E relief deliberately adjusts extrusion for displaced
+chord length, so total E can change; for ordinary relative-E subdivision the
+original E total is retained within rounding. Offline tests are not a printer
+or adhesion validation.
 
 **Console one-liner (Mainsail):**
 

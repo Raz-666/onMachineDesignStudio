@@ -753,6 +753,15 @@ def main():
         'nach Sehnenlänge (relative E) bzw. interpoliert vom letzten '
         'Wert (absolute E). Die Textur umläuft danach den GANZEN Körper '
         '(Feldlog .74: vorher „nur die Ecken").'))
+    A(P('<b>Sicherheitsgrenzen:</b> Relative XYZ-Bewegungen, Koordinaten-'
+        'Resets ausser G92 E, Units-/Offset-/Toolwechsel, Bögen ohne explizites '
+        'X und Y sowie einachsige Extrusion auf texturierten Wänden werden '
+        'abgewiesen. Auch manche gültige Slicerdateien fallen darunter. Der '
+        'Dateistand wird vor Veröffentlichung anhand Identität und SHA-256 '
+        'geprüft, aber andere Schreiber werden nicht gesperrt. Konturseite, '
+        'Wandstärke und Kanalabstand sind Schätzungen, keine Kollisions- oder '
+        'Druckgarantie. Deep-Relief kann die gesamte Extrusion ändern. Ausgabe '
+        'im Viewer prüfen; keine Hardwarevalidierung durch Offline-Tests.'))
     flow.extend(H2('6.5 Dialekte: Vase, Cura, Prusa (R152)'))
     A(P('Orca/Elegoo schreiben im Normalmodus „;TYPE:Outer wall", im '
         '<b>Vasen-/Spiralmodus</b> aber „;TYPE:Wall outer" - beides wird '

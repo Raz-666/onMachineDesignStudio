@@ -333,7 +333,7 @@ Vollstaendige Herkunft/Abnahmekriterien:
 | A38-17 | T/O | Fachliche PDF-Satz-/Bild-/Codeparitaet, nicht nur Builder/Stempel. |
 | A38-18 | T/O | Explizite Formen/StringArt/Schablonen/Texturideen einzeln disponieren. |
 | A38-19 | T/O | Quality/Speed-Fix: .107aa Modal-/Dateirevisionsschutz und Offline-Teiltests; Linienheuristik und reale Oberflaechen-/Kollisionsabnahme bleiben offen. Siehe `QUALITY-SPEED-107aa.md`. |
-| A38-20 | T/O/F | Innenwand/Kanaele/Loecher/Wandstaerke und Geometrie/E-Erhalt ueber Toolkombinationen. |
+| A38-20 | T/O/F | .107ab: Texture-Modal-/Dateirevisionsschutz, E-Verteilung und synthetische Loch- sowie Scale→Texture-Gegenproben; reale Wandstaerke/Kanaele und weitere Kombinationen offen. Siehe `TEXTUR-GEOMETRIE-107ab.md`. |
 | A38-21 | T/O/R/F | Shutdown mit realen Logs/Versionen: Probe/Host/Strom/Transport getrennt. |
 | A38-22 | D | Universelle STL/Organik geparkt; begrenztes Blocks-Occupancy-STL/OBJ separat. |
 | A38-23 | T/O/F | Host/Beeper/Opt-in erhalten; echte Ausgaenge/Idle, kein neuer Klangwechsel. |

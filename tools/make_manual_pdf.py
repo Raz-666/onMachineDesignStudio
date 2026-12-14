@@ -1861,7 +1861,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "WIDTH=120 BANDS=4 COLORS=WHT,GRY,BLK BANDH=0.8 SWAP=1."),
   )
 
-chapter('5.9','Texture: fuzzy skin & shaped bumps (any g-code file)',
+chapter('5.9','Texture: fuzzy skin & shaped bumps (supported G-code)',
   P("The only generator that does not create a part - it rewrites the OUTER WALL of a file you "
     "already have. FUZZY scatters every outer-wall vertex (seeded - same file + same settings = same "
     "result): matte, grippy, the classic fuzzy skin. BUMPS follows a pattern from the LIBRARY: "
@@ -1882,10 +1882,14 @@ chapter('5.9','Texture: fuzzy skin & shaped bumps (any g-code file)',
     "SEAMLESS BY DESIGN: your mm values are guidelines - the tool lays WHOLE grooves around the "
     "perimeter and WHOLE repeats in Z (the top edge ends flush) and reports the effective size. "
     "Same seed = same look; a lithophane falls back to every-path-is-geometry and says so in "
-    "the header. Everything else stays byte-identical: ;TYPE: tags, EXCLUDE_OBJECT, "
-    "markers, and the E/Z/F of every move the texture does not touch - inner walls, infill, "
-    "ironing and supports print exactly as sliced; on arc-fitted files each flattened chord "
-    "carries its exact share of the arc's E (the total per arc stays)."),
+    "the header. BUMPS may also move inner-wall paths; arc-fitted walls can be flattened "
+    "into chords. Deep relative-E relief adjusts extrusion to displaced length, so total E "
+    "can change. Geometry and thickness estimates are not physical guarantees."),
+  P("<b>Texture preflight:</b> relative XYZ, non-E coordinate resets, unit/offset or tool "
+    "changes, arcs without explicit X and Y, and single-axis textured extrusion are refused. "
+    "Other valid slicer files can also be refused. Source identity and SHA-256 are rechecked "
+    "before publication, but other writers are not locked out. Inspect output and stop "
+    "other writers; offline tests are not printer validation."),
   TBL(['Parameter','Range','Meaning'],[
    ['Mode','OFF / FUZZY / BUMPS','OFF = Apply refuses with a hint'],
    ['Fuz thick','0.05-1.5 mm','scatter radius (fuzzy; Orca-sized window 0.15-0.5)'],
@@ -1902,9 +1906,9 @@ chapter('5.9','Texture: fuzzy skin & shaped bumps (any g-code file)',
     "source is never touched), then CHECK IT IN THE 3D VIEWER - nothing auto-starts, by design. "
     "After gen applies (ch. 5.0): QUEUE selects the _TX result and replaces the source's "
     "selection (the source file itself stays untouched); PREVIEW leaves the selection alone. "
-    "Special cases (tested): files without outer walls get zero shifts, no crash; the first outer "
-    "vertex and zero-length restarts stay untextured (no approach direction); M82 absolute E, E-only "
-    "retracts, G0 travels and CRLF endings pass untouched; OrcaSlicer/Bambu spellings are recognized."),
+    "Files without outer-wall markers can use the all-path fallback; inspect the header. "
+    "The first outer vertex and zero-length restarts have no approach direction. "
+    "OrcaSlicer/Bambu wall spellings are recognized."),
   CODE('TEXTURE_APPLY FILE=myfile.gcode MODE=FUZZY THICK=0.3 DENSITY=100\n'
        'TEXTURE_APPLY FILE=myfile.gcode MODE=BUMPS PATTERN=WAVES SCALE=10 AMP=0.35 DIR=OUT'),
   P("FILE may be omitted - the SELECTED file is the target (same as the LCD). Done = r2_done beeps "
