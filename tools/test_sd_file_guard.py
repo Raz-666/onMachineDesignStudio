@@ -82,9 +82,11 @@ class Install(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);pkg=root/'pkg'; (pkg/'tools').mkdir(parents=True)
             (pkg/'tools/r2_sd_file_guard.py').write_text('# guard')
+            (pkg/'tools/r2_queue_intake.py').write_text('# intake')
             extras=root/'klipper/klippy/extras';extras.mkdir(parents=True)
             (extras/'virtual_sdcard.py').write_text('# ref')
             dest=installer.install(pkg,root/'klipper');self.assertTrue(dest.is_symlink())
+            self.assertTrue((extras/'r2_queue_intake.py').is_symlink())
             self.assertEqual(dest,installer.install(pkg,root/'klipper'))
             dest.unlink();dest.write_text('other person')
             with self.assertRaises(ValueError):installer.install(pkg,root/'klipper')

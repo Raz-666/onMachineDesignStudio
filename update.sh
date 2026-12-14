@@ -402,7 +402,7 @@ fi
 # Install the extra before any Klipper restart. Never replace another extra.
 # Abort on failure; continuing could boot without the SD listing protection.
 if ! python3 "${DIR}/tools/r2_install_sd_guard.py"; then
-    echo "[!] SD guard was not installed; update stopped before restart."
+    echo "[!] R2 SD guard or queue intake was not installed; update stopped before restart."
     exit 1
 fi
 

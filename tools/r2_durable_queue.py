@@ -98,7 +98,46 @@ class DurableQueue:
             cur = db.execute('UPDATE jobs SET state=?,updated=?,detail=? WHERE id=? AND state=?',
                              (target, time.time(), str(detail)[:2000], jid, source))
             if cur.rowcount != 1:
-                raise ValueError('durable job is no longer %s' % source)
+                # A Klipper intake barrier may already have cancelled this
+                # queued record before the watcher consumed its clear nonce.
+                row = db.execute('SELECT state FROM jobs WHERE id=?', (jid,)).fetchone()
+                if not (source == 'queued' and target == 'cancelled' and row and row[0] == target):
+                    raise ValueError('durable job is no longer %s' % source)
+
+    def upgrade_intake(self, jid, kind, payload):
+        """Atomically replace a raw intake snapshot with its executable data."""
+        if kind not in ('range', 'blocks', 'texture'):
+            raise ValueError('unsupported intake kind')
+        text = json.dumps({'schema': self.SCHEMA, 'data': payload},
+                          ensure_ascii=True, sort_keys=True, allow_nan=False)
+        if len(text.encode('utf-8')) > self.MAX_PAYLOAD:
+            raise ValueError('generator request too large')
+        with self._connect() as db:
+            cur = db.execute("UPDATE jobs SET kind=?, payload=?, updated=? "
+                             "WHERE id=? AND kind=? AND state='queued'",
+                             (kind, text, time.time(), jid, 'intake:' + kind))
+            if cur.rowcount != 1:
+                raise ValueError('intake no longer queued')
+
+    def ids_through(self, cutoff):
+        with self._connect() as db:
+            return {row[0] for row in db.execute('SELECT id FROM jobs WHERE rowid<=?', (cutoff,))}
+
+    def cancel_unclaimed(self, owned, cutoff=None):
+        """Cancel waiting jobs not yet transferred to this process's worker."""
+        with self._connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            sql = "SELECT id FROM jobs WHERE state='queued'"
+            params = ()
+            if cutoff is not None:
+                sql += ' AND rowid<=?'
+                params = (cutoff,)
+            ids = [row[0] for row in db.execute(sql, params) if row[0] not in owned]
+            for jid in ids:
+                db.execute("UPDATE jobs SET state='cancelled',updated=?,detail=? "
+                           "WHERE id=? AND state='queued'",
+                           (time.time(), 'removed before watcher transfer', jid))
+            return len(ids)
 
     def interrupted_count(self):
         with self._connect() as db:

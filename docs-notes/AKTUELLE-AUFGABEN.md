@@ -1,3 +1,8 @@
+> **.107v:** Persistente Aufnahme vor dem Watcher für Range, Blocks und
+> Texture, Queue-Abbruchbarriere, Parser-Fix für Generator-Hold sowie Range-
+> Schichtindex nach Tests korrigiert. Einzelheiten und Grenzen:
+> [ZWISCHENSTAND-107v.md](ZWISCHENSTAND-107v.md).
+>
 > **.107u Paket:** Quellcommit `d652b3a63726a1912b0ffdc5041e2323616b54a1`,
 > ZIP SHA-256 `0f7df2673a61b8528c38c0b038653c59902227add2b08c60a18a8ae0fdf30ef0`.
 > Gezielt offline getestet (23 + 11 Tests), Config-Validator und ZIP-CRC OK;

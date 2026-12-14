@@ -1,0 +1,253 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Klipper-side asynchronous, acknowledged intake for Range/Blocks/Texture.
+
+The gcode handler takes a small immutable snapshot only. A single bounded
+background thread validates file revisions and commits to SQLite; only its
+post-commit callback says SAVED. It never invokes printer objects off-reactor.
+"""
+import json
+import logging
+import os
+import queue
+import sqlite3
+import stat
+import threading
+import time
+import uuid
+
+MAX_PENDING = 1000
+MAX_PAYLOAD = 65536
+
+
+def _revision(root, relative):
+    if not isinstance(relative, str) or not relative or os.path.isabs(relative):
+        raise ValueError('invalid source path')
+    if any(part == '..' for part in relative.replace('\\', '/').split('/')):
+        raise ValueError('source outside gcodes')
+    root = os.path.realpath(root)
+    path = os.path.realpath(os.path.join(root, relative))
+    if os.path.commonpath((root, path)) != root or path == root:
+        raise ValueError('source outside gcodes')
+    st = os.stat(path)
+    if not stat.S_ISREG(st.st_mode):
+        raise ValueError('source is not a regular file')
+    return ['', path, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
+
+
+def persist(root, kind, values, request_id):
+    """Write exactly one request; a returned id was committed with FULL sync.
+
+    Repeating the same id before watcher conversion is idempotent. A request
+    whose commit outcome is uncertain must be inspected rather than retried
+    with another id. Source revision is captured at acceptance time.
+    """
+    if kind not in ('range', 'blocks', 'texture') or not isinstance(values, dict):
+        raise ValueError('invalid request')
+    if len(request_id) != 32 or any(c not in '0123456789abcdef' for c in request_id):
+        raise ValueError('invalid request id')
+    source_key = {'range': 'range_src', 'blocks': 'blocks_src', 'texture': 'texture_file'}[kind]
+    source = str(values.get(source_key) or '')
+    revision = _revision(root, source)
+    map_revision = None
+    if kind == 'texture' and str(values.get('texture_mode', '')).upper() == 'BUMPS' and str(values.get('texture_pattern', '')).upper() == 'MAP':
+        map_revision = _revision(root, str(values.get('texture_map') or ''))
+    body = {'schema': 1, 'data': {'values': values, 'source': source,
+                                 'revision': revision, 'map_revision': map_revision}}
+    text = json.dumps(body, ensure_ascii=True, sort_keys=True, allow_nan=False)
+    if len(text.encode('utf-8')) > MAX_PAYLOAD:
+        raise ValueError('request too large')
+    path = os.path.join(os.path.dirname(os.path.abspath(root).rstrip('/')), '.r2-generator-queue.sqlite3')
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+            raise ValueError('unsafe queue database')
+        os.fchmod(fd, 0o600)
+    finally:
+        os.close(fd)
+    db = sqlite3.connect(path, timeout=5)
+    try:
+        db.execute('PRAGMA synchronous=FULL')
+        db.execute('PRAGMA journal_mode=DELETE')
+        db.execute('CREATE TABLE IF NOT EXISTS jobs '
+                   '(id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT NOT NULL, '
+                   'state TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL, '
+                   'detail TEXT NOT NULL DEFAULT "")')
+        db.execute('BEGIN IMMEDIATE')
+        row = db.execute('SELECT kind,payload FROM jobs WHERE id=?', (request_id,)).fetchone()
+        if row:
+            if row != ('intake:' + kind, text):
+                raise ValueError('request id already used')
+        else:
+            count = db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
+            if count >= MAX_PENDING:
+                raise ValueError('queue full')
+            now = time.time()
+            db.execute('INSERT INTO jobs(id,kind,payload,state,created,updated) VALUES(?,?,?,?,?,?)',
+                       (request_id, 'intake:' + kind, text, 'queued', now, now))
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+    return request_id
+
+
+def cancel_saved(root):
+    """Durably cancel saved waiting records. Running jobs are untouched."""
+    path = os.path.join(os.path.dirname(os.path.abspath(root).rstrip('/')), '.r2-generator-queue.sqlite3')
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+            raise ValueError('unsafe queue database')
+        os.fchmod(fd, 0o600)
+    finally:
+        os.close(fd)
+    db = sqlite3.connect(path, timeout=5)
+    try:
+        db.execute('PRAGMA synchronous=FULL')
+        db.execute('PRAGMA journal_mode=DELETE')
+        db.execute('CREATE TABLE IF NOT EXISTS jobs '
+                   '(id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT NOT NULL, '
+                   'state TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL, '
+                   'detail TEXT NOT NULL DEFAULT "")')
+        db.execute('BEGIN IMMEDIATE')
+        cutoff = db.execute('SELECT coalesce(max(rowid),0) FROM jobs').fetchone()[0]
+        cur = db.execute("UPDATE jobs SET state='cancelled',updated=?,detail=? "
+                         "WHERE state='queued' AND rowid<=?",
+                         (time.time(), 'cancelled by intake barrier', cutoff))
+        count = cur.rowcount
+        db.commit()
+        return count, cutoff
+    except BaseException:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+class QueueIntake:
+    def __init__(self, config):
+        self.printer = config.get_printer()
+        self.reactor = self.printer.get_reactor()
+        self.gcode = self.printer.lookup_object('gcode')
+        self.pending = queue.Queue(maxsize=128)
+        self.root = None
+        self.printer.register_event_handler('klippy:connect', self.connect)
+        self.gcode.register_command('_GEN_QUEUE_INTAKE', self.cmd_submit)
+        self.gcode.register_command('_GEN_QUEUE_BARRIER', self.cmd_barrier)
+        threading.Thread(target=self.worker, name='r2-intake', daemon=True).start()
+
+    def connect(self):
+        sd = self.printer.lookup_object('virtual_sdcard', None)
+        if sd is None or not getattr(sd, 'sdcard_dirname', None):
+            raise self.printer.config_error('R2 queue requires virtual_sdcard')
+        self.root = os.path.abspath(sd.sdcard_dirname)
+
+    def cmd_submit(self, gcmd):
+        kind = gcmd.get('KIND', '').lower()
+        if kind not in ('range', 'blocks', 'texture') or not self.root:
+            raise gcmd.error('R2 queue unavailable or unsupported request')
+        # Copy only bounded primitives, never hold Klipper status objects in the
+        # worker. SAVE_VARIABLE commands before this call have already executed.
+        variables = self.printer.lookup_object('save_variables').get_status(self.reactor.monotonic())['variables']
+        prefix = {'range': 'range_', 'blocks': 'blocks_', 'texture': 'texture_'}[kind]
+        values = {str(k): v for k, v in variables.items()
+                  if str(k).startswith(prefix) or k in ('material', 'gen_version')}
+        if kind == 'range':
+            values = {'range_src': gcmd.get('SOURCE'),
+                      'range_start': gcmd.get_int('START', minval=1),
+                      'range_end': gcmd.get_int('END', minval=1),
+                      'range_floor': gcmd.get_int('FLOOR', 0, minval=0),
+                      'range_top': gcmd.get_int('TOP', 0, minval=0),
+                      'range_brim': gcmd.get_int('BRIM', 0, minval=0),
+                      'range_floor_shape': gcmd.get_int('FLOOR_SHAPE', 0),
+                      'range_floor_fill': gcmd.get_int('FLOOR_FILL', 0),
+                      'range_top_shape': gcmd.get_int('TOP_SHAPE', 0),
+                      'range_top_fill': gcmd.get_int('TOP_FILL', 1),
+                      'range_floor_hole': gcmd.get_float('FLOOR_HOLE', 0., minval=0.),
+                      'range_top_hole': gcmd.get_float('TOP_HOLE', 0., minval=0.)}
+            if values['range_end'] < values['range_start']:
+                raise gcmd.error('R2 range end precedes start')
+        elif kind == 'blocks':
+            values = {'blocks_src': gcmd.get('SOURCE'),
+                      'blocks_x': gcmd.get_float('X', minval=1., maxval=8.),
+                      'blocks_y': gcmd.get_float('Y', minval=1., maxval=8.),
+                      'blocks_z': gcmd.get_float('Z', minval=1., maxval=8.),
+                      'blocks_include_all': gcmd.get_int('ALL', 0, minval=0, maxval=1),
+                      'material': variables.get('material', 'PLA')}
+        else:
+            values = {'texture_file': gcmd.get('SOURCE'),
+                      'texture_mode': gcmd.get('MODE'),
+                      'texture_pattern': gcmd.get('PATTERN'),
+                      'texture_fuzzy_thick': gcmd.get_float('THICK'),
+                      'texture_fuzzy_density': gcmd.get_float('DENSITY'),
+                      'texture_scale': gcmd.get_float('SCALE'),
+                      'texture_amp': gcmd.get_float('AMP'),
+                      'texture_zsize': gcmd.get_float('ZSIZE'),
+                      'texture_seed': gcmd.get_int('SEED'),
+                      'texture_map': gcmd.get('MAP', ''),
+                      'texture_map_mode': gcmd.get('MAPMODE', 'TILE'),
+                      'texture_map_pos': gcmd.get('MAPPOS', 'CENTER'),
+                      'texture_tilt': gcmd.get_int('TILT', 0, minval=0, maxval=1),
+                      'texture_blur': gcmd.get_float('BLUR', 0.),
+                      'texture_dir': gcmd.get('DIR', 'OUT'),
+                      'gen_version': gcmd.get_int('VERSION', 1, minval=1, maxval=99)}
+        if any(not isinstance(v, (str, int, float, bool, type(None))) for v in values.values()):
+            raise gcmd.error('R2 queue request contains unsupported value')
+        if len(json.dumps(values, ensure_ascii=True, allow_nan=False)) > MAX_PAYLOAD:
+            raise gcmd.error('R2 queue request too large')
+        jid = uuid.uuid4().hex
+        try:
+            self.pending.put_nowait((self.root, kind, values, jid))
+        except queue.Full:
+            raise gcmd.error('R2 intake full - request NOT saved')
+        gcmd.respond_info('[queue] %s %s pending storage - wait for saved confirmation' % (kind, jid))
+
+    def cmd_barrier(self, gcmd):
+        mode = gcmd.get('MODE', '').upper()
+        if mode not in ('CLEAR', 'STOP') or not self.root:
+            raise gcmd.error('R2 queue cancellation unavailable')
+        try:
+            self.pending.put_nowait((self.root, 'barrier', mode, uuid.uuid4().hex))
+        except queue.Full:
+            raise gcmd.error('R2 intake full - cancellation NOT saved')
+        gcmd.respond_info('[queue] %s requested - waiting for storage' % mode)
+
+    def worker(self):
+        try:
+            os.nice(10)
+        except OSError:
+            pass
+        while True:
+            root, kind, values, jid = self.pending.get()
+            try:
+                if kind == 'barrier':
+                    count, cutoff = cancel_saved(root)
+                    def finish(eventtime, mode=values, count=count, cutoff=cutoff):
+                        try:
+                            self.gcode.run_script('_GEN_QUEUE_BARRIER_DONE MODE=%s CUTOFF=%d' % (mode, cutoff))
+                            self.gcode.respond_info('[queue] %s saved - %d waiting records cancelled' % (mode, count))
+                        except Exception:
+                            logging.exception('R2 queue barrier callback failed')
+                            self.gcode.respond_info('[queue] cancellation saved but watcher notification failed')
+                    self.reactor.register_async_callback(finish)
+                else:
+                    persist(root, kind, values, jid)
+                    message = '[queue] %s %s saved - waits for safe idle' % (kind, jid)
+                    self.reactor.register_async_callback(lambda eventtime, msg=message: self.gcode.respond_info(msg))
+            except Exception:
+                logging.exception('R2 queue intake operation failed for %s', jid)
+                message = '[queue] %s %s NOT confirmed - inspect queue before retry' % (kind, jid)
+                try:
+                    self.reactor.register_async_callback(lambda eventtime, msg=message: self.gcode.respond_info(msg))
+                except Exception:
+                    logging.exception('R2 queue confirmation unavailable for %s', jid)
+            finally:
+                self.pending.task_done()
+
+
+def load_config(config):
+    return QueueIntake(config)

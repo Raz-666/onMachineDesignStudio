@@ -192,6 +192,9 @@ def build_zip(version,ref='HEAD',output_dir=None):
     if (re.search(rb'(?m)^\s*\[r2_sd_file_guard\]\s*$', state) and
             not {'tools/r2_sd_file_guard.py', 'tools/r2_install_sd_guard.py'} <= selected):
         raise ValueError('Committed SD guard configuration requires guard and installer')
+    if (re.search(rb'(?m)^\s*\[r2_queue_intake\]\s*$', state) and
+            not {'tools/r2_queue_intake.py', 'tools/r2_install_sd_guard.py'} <= selected):
+        raise ValueError('Committed queue intake configuration requires extra and installer')
     fd,temp=tempfile.mkstemp(prefix='.release-',suffix='.zip',dir=root);os.close(fd)
     try:
         # Stream git archive to avoid a second RAM-sized copy of audio/assets.

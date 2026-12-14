@@ -3098,7 +3098,9 @@ chapter('R','Current release: offline corrections',
   P('Live Speed (%) scales feed rates; Velcap (mm/s) is independent. FILE_INFO reports length-weighted '
     'dominant feature feeds, not guaranteed physical speed. Fan modes: SCALE and HARD. Clamp/bridge boost '
     'are retired; legacy settings are retained only for compatibility.'),
-  H2('Zwischenstand .107u - limited offline tests only'),
+  H2('Zwischenstand .107v - limited offline tests only'),
+  P('Range, Blocks and Texture now use an asynchronous durable intake before the watcher. Only the saved confirmation acknowledges a commit. Other generators are not covered. The Range spiral index and generator hold were corrected. See docs-notes/ZWISCHENSTAND-107v.md. No printer or power-loss validation.'),
+  H2('Historical intermediate .107u'),
   P('Selected offline tests cover parser, queue recovery and one synthetic spiral. This is not printer validation. Pre-confirmation queue intake remains lossy. See docs-notes/ZWISCHENSTAND-107u.md.'),
   H2('Historical intermediate .107t'),
   P('Range, Blocks and Texture use a partial persistent queue after the saved confirmation. An interrupted running job is not replayed. Before confirmation and for other generators requests can still be lost. Inspect generated paths before printing; no hardware validation has been performed.'),

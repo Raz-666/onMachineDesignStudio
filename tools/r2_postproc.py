@@ -81,8 +81,8 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107u'
-POSTPROC_BUILD = 'R285u'
+POSTPROC_RELEASE = 'R2-2026-11-30.107v'
+POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
 # and no speed/accel/nozzle parameters. Files carrying an OLD tag are UPGRADED
@@ -9796,20 +9796,61 @@ def _job_finish_key_locked(state, key, final_state, error):
     return True
 
 
-def _job_drop_pending_locked(state):
-    """Drop queued items and their dedup keys, preserving any running key.
+def _job_drop_pending_locked(state, cutoff=None):
+    """Cancel waiting jobs, respecting a durable barrier's rowid cutoff.
 
-    Caller must hold state['lock']. Durable cancellations commit to disk here.
+    Caller holds state['lock']. A failed journal operation keeps affected
+    requests blocked until the cancellation can be recorded.
     """
     pending = state['queue']
+    journal = state.get('durable_journal')
+    eligible = None
+    uncertain = False
+    if cutoff is not None:
+        try:
+            if journal is None:
+                raise RuntimeError('journal unavailable')
+            eligible = journal.ids_through(cutoff)
+        except Exception as exc:
+            uncertain = True
+            print('[queue] cancellation boundary unavailable: %r' % exc, flush=True)
     kept, count = [], 0
     for item in pending:
-        if _job_finish_key_locked(state, item[1], 'cancelled', 'removed from queue'):
+        durable = state.get('durable_jobs', {}).get(item[1])
+        if durable and cutoff is not None and (uncertain or durable['id'] not in eligible):
+            kept.append(item)
+        elif _job_finish_key_locked(state, item[1], 'cancelled', 'removed from queue'):
             count += 1
         else:
             kept.append(item)
     pending[:] = kept
+    if journal is not None and not uncertain:
+        try:
+            owned = {v['id'] for v in state.get('durable_jobs', {}).values()}
+            count += journal.cancel_unclaimed(owned, cutoff)
+            state['cancel_unclaimed_pending'] = False
+            state.pop('pending_cancel_cutoff', None)
+        except Exception as exc:
+            uncertain = True
+            print('[queue] unclaimed cancellation not saved: %r' % exc, flush=True)
+    else:
+        uncertain = True
+    if uncertain:
+        if state.get('cancel_unclaimed_pending'):
+            previous = state.get('pending_cancel_cutoff')
+            cutoff = None if previous is None or cutoff is None else max(previous, cutoff)
+        state['cancel_unclaimed_pending'] = True
+        state['pending_cancel_cutoff'] = cutoff
     return count
+
+
+def _queue_barrier_cutoff(rv, name, nonce):
+    try:
+        if str(rv.get(name + '_cutoff_nonce', '')) == str(nonce):
+            return max(0, int(rv[name + '_cutoff']))
+    except (TypeError, ValueError, KeyError):
+        pass
+    return None
 
 
 def _genq_push():
@@ -24991,6 +25032,14 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
     type_at = {}             # (raw idx, filtered idx) -> canonical feature
     custom_blocks = 0        # R180: ;TYPE: blocks that stayed CUSTOM
     scan = _ZScan()
+    # Slicer settings can be in the footer. The scanner must know layer
+    # height before the first spiral move, just like the Range index.
+    _scan_height = _range_layer_height(path)
+    if _scan_height:
+        scan.spiral_threshold = _scan_height
+        scan.max_layer_step = min(0.6, max(0.35, _scan_height * 2 + 0.001))
+    _pending_layer_comment = False
+    _comment_covered_inserts = set()
     geom = _GeomScan()       # R111: rate/seam (always) + untagged classifier
     # feat_stats machine (R44): runs inline over the stream - filtered lines
     # (old tags / _FILE_INFO / APPLY_TYPE) never match a feature or move, so
@@ -25080,12 +25129,18 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
             # decide afterwards, exactly like the old two-branch code.
             if LAYER_COMMENT.match(line):
                 comment_matches.append((i, j))
+                _pending_layer_comment = True
                 geom.mark_comment()
                 _cm_fresh_c2 = True
             _mo_c2 = _obj_start_c2.match(line)
             if _mo_c2:
                 _seen_objs_c2.add(_mo_c2.group(1))
+            _prior_inserts = len(scan.inserts)
             scan.step(i, j, ls)
+            if scan.last_extrusion_index == i:
+                if _pending_layer_comment and len(scan.inserts) > _prior_inserts:
+                    _comment_covered_inserts.add(i)
+                _pending_layer_comment = False
             geom.step(i, j, ls)
             m = zre.match(line)
             if m:
@@ -25267,12 +25322,14 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
             # inject after every layer-change comment
             insert_at = [('after', _aw(p)) for p in comment_matches]
             summary['method'] = 'layer comments'
-            # Some slicers mark only the solid floor of a spiral. Preserve
-            # every real marker and extend only a long continuous tail.
+            # Markers can stop at the solid floor even for a short spiral.
+            # Infer every later depositing boundary rather than using a size
+            # or segment-count threshold. Never duplicate the first extrusion
+            # belonging to a real comment; sequential objects remain cautious.
             _last_comment = comment_matches[-1][0]
             _tail = [(kind, j if had_v1 else i) for kind, i, j in scan.inserts
-                     if i > _last_comment]
-            if scan.obj_changes == 0 and scan.small_rises >= 40 and len(_tail) >= 3:
+                     if i > _last_comment and i not in _comment_covered_inserts]
+            if scan.obj_changes == 0 and _tail:
                 insert_at += _tail
                 insert_at.sort(key=lambda item: item[1])
                 comment_layers += len(_tail)
@@ -28538,6 +28595,7 @@ def _range_boundaries(path):
     inferred = set()
     pending_mark = False
     last_mark = -1
+    last_inferred = None  # (boundary position, triggering extrusion index)
     with open(path, 'r', errors='replace') as src:
         for i, raw in enumerate(src):
             if i % 2048 == 0:
@@ -28559,6 +28617,14 @@ def _range_boundaries(path):
                     scan.spiral_threshold = h
                     scan.max_layer_step = min(0.6, max(0.35, h * 2 + 0.001))
             if _stripped(line) == 'LAYER_MARK':
+                # Some slicers place the marker just AFTER the last move of
+                # a spiral turn. Discard the provisional boundary associated
+                # with that very move instead of counting both as layers.
+                if (last_inferred and last_inferred[1] == scan.last_extrusion_index
+                        and scan.modal_z is not None and scan.prev_z is not None
+                        and abs(scan.modal_z - scan.prev_z) < 1e-7):
+                    inferred.discard(last_inferred[0])
+                    last_inferred = None
                 real.add(i)
                 pending_mark = True
                 last_mark = i
@@ -28568,9 +28634,12 @@ def _range_boundaries(path):
             if scan.last_extrusion_index == i:
                 if prev_first is None and not pending_mark:
                     inferred.add(scan.range_first_prep)
+                    last_inferred = (scan.range_first_prep, i)
                 if len(scan.range_inserts) > prev_count and not pending_mark:
                     _, prep = scan.range_inserts[-1]
-                    inferred.add(prep if prep > last_mark else i)
+                    position = prep if prep > last_mark else i
+                    inferred.add(position)
+                    last_inferred = (position, i)
                 pending_mark = False
             if len(scan.inserts) > 100000 or len(real) > 100000:
                 raise ValueError('Layer index exceeds 100000 boundaries')
@@ -30172,6 +30241,47 @@ def _texture_watch_params(rv, map_path, bed):
             rv.get('gen_version', 1) or 1)), 99)))
 
 
+def _intake_payload(kind, snapshot, directory):
+    """Convert the saved Klipper snapshot without refreshing its revisions."""
+    values = dict(snapshot['values'])
+    rel, source = _file_fix_target(directory, snapshot['source'])
+    revision = tuple(snapshot['revision'])
+    if not revision or _preview_key('', source) != revision:
+        raise ValueError('Queued source changed after acceptance')
+    payload = {'source': rel, 'revision': list(revision)}
+    if kind == 'range':
+        def flag(key, default):
+            return str(values.get(key, default)).strip().lower() in ('1', 'true', 'on', 'yes')
+        payload.update(start=int(float(values['range_start'])), end=int(float(values['range_end'])),
+            args=dict(floor=int(float(values.get('range_floor', 0))),
+                      top=int(float(values.get('range_top', 0))),
+                      brim=int(float(values.get('range_brim', 0))),
+                      floor_shape='outline' if flag('range_floor_shape', 0) else 'hull',
+                      floor_fill='solid' if flag('range_floor_fill', 0) else 'grid',
+                      top_shape='outline' if flag('range_top_shape', 0) else 'hull',
+                      top_fill='solid' if flag('range_top_fill', 1) else 'grid',
+                      floor_hole=float(values.get('range_floor_hole', 0)),
+                      top_hole=float(values.get('range_top_hole', 0)), version=1))
+        if payload['start'] < 1 or payload['end'] < payload['start']:
+            raise ValueError('invalid layer interval')
+    elif kind == 'blocks':
+        payload['values'] = {k: values[k] for k in ('blocks_x', 'blocks_y', 'blocks_z',
+                             'blocks_include_all', 'material') if k in values}
+    elif kind == 'texture':
+        map_revision = tuple(snapshot.get('map_revision') or ())
+        map_path = None
+        if map_revision:
+            _, map_path = _file_fix_target(directory, str(values.get('texture_map', '')))
+            if _preview_key('', map_path) != map_revision:
+                raise ValueError('Queued texture image changed after acceptance')
+        cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+        payload['args'] = _texture_watch_params(values, map_path, _bed_limits(cfg))
+        payload['map_revision'] = list(map_revision) if map_revision else None
+    else:
+        raise ValueError('unknown intake kind')
+    return payload
+
+
 def watch(directory, interval=5.0, once=False):
     """Daemon: process every new/changed .gcode file under DIRECTORY.
 
@@ -31025,7 +31135,7 @@ def watch(directory, interval=5.0, once=False):
                         _JOB_STATE['queue'].insert(0, item)
                         _k238w = 'CANCEL_NOT_SAVED'
                     elif _k238w == 'STOP':
-                        _job_drop_pending_locked(_JOB_STATE)
+                        _job_drop_pending_locked(_JOB_STATE, _JOB_STATE.get('kill_cutoff'))
             if item is None:
                 # No busy sampling occurs without an item. Force a fresh idle
                 # window for the next job instead of trusting an old sample.
@@ -31118,7 +31228,7 @@ def watch(directory, interval=5.0, once=False):
             _job_led(1, force=True)
             # Acquire in Klipper's G-code serialization context: if the user
             # already decided to print, never start work based on a stale poll.
-            _held = _moonraker_gcode('_R2_ACQUIRE_GEN', retries=1)
+            _held = _moonraker_gcode('_GEN_ACQUIRE_HOLD', retries=1)
             if _held:
                 try:
                     _status = _moonraker_status(objs=['save_variables'])
@@ -31516,6 +31626,8 @@ def watch(directory, interval=5.0, once=False):
                     pass
                 return False
             if durable is not None or replay_id is not None:
+                if _JOB_STATE.get('cancel_unclaimed_pending'):
+                    raise RuntimeError('persistent cancellation not yet saved')
                 journal = _JOB_STATE.get('durable_journal')
                 if journal is None or (replay_id is None and not _JOB_STATE.get('durable_ready')):
                     raise RuntimeError('persistent generator queue unavailable or restoring; request not accepted')
@@ -31645,9 +31757,9 @@ def watch(directory, interval=5.0, once=False):
             continue
         # Do not open/replay the persistent journal during motion or print.
         # A held position-zero source is permitted after homing has settled.
-        if (not _JOB_STATE.get('durable_ready') and
-                (not busy or not _printer_busy(allow_waiting=True)) and
-                time.monotonic() - _durable_try[0] >= 30.0):
+        if ((not busy or not _printer_busy(allow_waiting=True)) and
+                time.monotonic() - _durable_try[0] >=
+                (5.0 if _JOB_STATE.get('durable_ready') else 30.0)):
             _durable_try[0] = time.monotonic()
             try:
                 journal = _JOB_STATE.get('durable_journal')
@@ -31656,14 +31768,26 @@ def watch(directory, interval=5.0, once=False):
                     journal = DurableQueue(os.path.dirname(os.path.abspath(directory).rstrip('/')))
                     _JOB_STATE['durable_journal'] = journal
                     atexit.register(journal.close)
+                with _JOB_STATE['lock']:
+                    if _JOB_STATE.get('cancel_unclaimed_pending'):
+                        cutoff = _JOB_STATE.get('pending_cancel_cutoff')
+                        removed = _job_drop_pending_locked(_JOB_STATE, cutoff)
+                        if _JOB_STATE.get('cancel_unclaimed_pending'):
+                            raise RuntimeError('persistent cancellation still pending')
+                        print('[queue] deferred cancellation saved (%d removed)' % removed, flush=True)
                 records = journal.queued()
                 restored = 0
+                _durable_seen.intersection_update(row[0] for row in records)
                 for jid, kind, payload in records:
                     if jid in _durable_seen:
                         continue
                     try:
+                        if kind.startswith('intake:'):
+                            kind = kind.split(':', 1)[1]
+                            payload = _intake_payload(kind, payload, directory)
+                            journal.upgrade_intake(jid, kind, payload)
                         fn = _durable_job(kind, payload)
-                    except (ValueError, KeyError, TypeError) as exc:
+                    except (ValueError, KeyError, TypeError, OSError) as exc:
                         journal.transition(jid, 'queued', 'failed', str(exc))
                         _durable_seen.add(jid)
                         print('[queue] invalid saved request %s: %r' % (jid, exc), flush=True)
@@ -31675,7 +31799,7 @@ def watch(directory, interval=5.0, once=False):
                         restored += 1
                     else:
                         raise RuntimeError('could not restore persistent job %s' % jid)
-                interrupted = journal.interrupted_count()
+                interrupted = journal.interrupted_count() if not _JOB_STATE.get('durable_ready') else 0
                 _JOB_STATE['durable_ready'] = True
                 if restored or interrupted:
                     print('[queue] restored %d queued; %d interrupted require inspection' % (restored, interrupted), flush=True)
@@ -32755,14 +32879,16 @@ def watch(directory, interval=5.0, once=False):
             if _gc223 and _gc223 != last_gclear_nonce:
                 last_gclear_nonce = _gc223
                 with _JOB_STATE['lock']:
-                    _dropped223 = _job_drop_pending_locked(_JOB_STATE)
+                    _dropped223 = _job_drop_pending_locked(_JOB_STATE, _queue_barrier_cutoff(rv, 'gen_clear', _gc223))
                     _running223 = bool(_JOB_STATE.get('busy'))
                     _remaining223 = len(_JOB_STATE['queue'])
                 _genq_push()
-                if _remaining223:
+                if _remaining223 or _JOB_STATE.get('cancel_unclaimed_pending'):
                     _durable_warn()
                 try:
-                    if _running223:
+                    if _JOB_STATE.get('cancel_unclaimed_pending'):
+                        _moonraker_gcode('RESPOND MSG="[queue] Clear not fully saved - waiting for journal storage"', retries=1)
+                    elif _running223:
                         _moonraker_gcode(
                             'RESPOND MSG="[queue] clear requested '
                             '(%d queued dropped) - the RUNNING build keeps '
@@ -32796,16 +32922,20 @@ def watch(directory, interval=5.0, once=False):
                     _km238 = 'SKIP'
                 with _JOB_STATE['lock']:
                     _run238 = bool(_JOB_STATE.get('busy'))
-                    _drop238 = (_job_drop_pending_locked(_JOB_STATE)
+                    _cutoff238 = _queue_barrier_cutoff(rv, 'genq_kill', _kn238)
+                    _drop238 = (_job_drop_pending_locked(_JOB_STATE, _cutoff238)
                                 if _km238 == 'STOP' else 0)
                     if _run238:
                         # STOP dominates a later SKIP during the same job.
                         if _JOB_STATE.get('kill') != 'STOP':
                             _JOB_STATE['kill'] = _km238
+                            _JOB_STATE['kill_cutoff'] = _cutoff238
                 if _km238 == 'STOP':
                     _genq_push()
                 try:
-                    if _run238:
+                    if _km238 == 'STOP' and _JOB_STATE.get('cancel_unclaimed_pending'):
+                        _moonraker_gcode('RESPOND MSG="[queue] STOP not fully saved - waiting for journal storage"', retries=1)
+                    elif _run238:
                         _moonraker_gcode(
                             'RESPOND MSG="[queue] cancelling the current '
                             'job (%s)%s - it stops at the next safe point, '

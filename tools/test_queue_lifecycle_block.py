@@ -31,6 +31,10 @@ class QueueLifecycle(unittest.TestCase):
         state = dict(queue=[], keys=set(), busy=False, lock=threading.Lock(),
                      thread=None, zombie=None, zombie_notice=0, kill=None,
                      job_ids={}, registry=registry)
+        class EmptyJournal:
+            def cancel_unclaimed(self, owned, cutoff=None): return 0
+            def ids_through(self, cutoff): return set()
+        state['durable_journal'] = EmptyJournal()
         messages = []
         def sleep(_): raise StopWorker()
         clock = [time.monotonic()]
@@ -42,7 +46,7 @@ class QueueLifecycle(unittest.TestCase):
             return True
         env = dict(vars(pp), _JOB_STATE=state, _JOB_YIELD={'on':False, 'n':0},
                    directory=str(root), _spin148={'win':False},
-                   _genq_push=lambda:None, _get_job_registry=lambda:registry,
+                   _genq_push=lambda:None, _durable_warn=lambda:None, _get_job_registry=lambda:registry,
                    _moonraker_gcode=send, _printer_busy=lambda **kwargs:False,
                    _moonraker_status=lambda **kwargs:{'save_variables': {'variables': {'gen_busy': 1}}},
                    _mem_available_mb=lambda:200, _job_led=lambda *a,**k:None,

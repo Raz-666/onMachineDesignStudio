@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the R2 Klipper SD guard link without changing Klipper source files."""
+"""Install the R2 Klipper SD guard and queue links without changing Klipper sources."""
 import os
 from pathlib import Path
 import sys
@@ -21,6 +21,17 @@ def install(package, klipper):
         os.symlink(str(source), str(dest))
     if Path(os.path.realpath(dest)) != source:
         raise ValueError('Klipper guard link verification failed')
+    intake = package / 'tools' / 'r2_queue_intake.py'
+    intake_dest = extras / 'r2_queue_intake.py'
+    if not intake.is_file() or intake.is_symlink():
+        raise ValueError('R2 queue intake source is missing or is a symlink')
+    if os.path.lexists(intake_dest):
+        if not intake_dest.is_symlink() or Path(os.path.realpath(intake_dest)) != intake:
+            raise ValueError('refusing to replace existing Klipper extra: ' + str(intake_dest))
+    else:
+        os.symlink(str(intake), str(intake_dest))
+    if Path(os.path.realpath(intake_dest)) != intake:
+        raise ValueError('R2 queue intake link verification failed')
     return dest
 
 
@@ -32,7 +43,7 @@ def main():
     except (OSError, ValueError) as exc:
         print('[ERROR] R2 SD guard installation failed: %s' % exc, file=sys.stderr)
         return 1
-    print('[ok] R2 SD guard linked: %s' % dest)
+    print('[ok] R2 SD guard and queue intake linked: %s' % dest)
     return 0
 
 if __name__ == '__main__':
