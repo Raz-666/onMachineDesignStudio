@@ -28,8 +28,18 @@ PREFIX = 'klipper-e3-r2d2/'
 EXCLUDE_DIRS = {'.git', 'analyse', 'manual_work', '__pycache__', 'r2_backups', 'backups',
                 'testprotokolle', '.mypy_cache', '.ruff_cache',
                 '.pytest_cache', '.audio_cache', '.venv', 'uploads_ref', 'releases',
-                'node_modules', 'dist', 'build', '.cache', '.local', '.config'}
-EXCLUDE_FILES = ['*.zip', '*.zip.sha256', '*.log', '.env', '.env.*', '*catalog-secrets*.json']
+                'node_modules', 'dist', 'build', '.cache', '.local', '.config',
+                # Auslieferung = System + PDFe + Endanwender-Doku. Entwickler-
+                # notizen, Recovery-/Verifikationsdaten und Testfixtures gehoeren
+                # nicht in den Endanwender-Update (waren ~80 MB der ~72 MB ZIP).
+                'docs-notes', 'testfixtures'}
+EXCLUDE_FILES = ['*.zip', '*.zip.sha256', '*.log', '.env', '.env.*', '*catalog-secrets*.json',
+                 # Testskripte, Checkpoint-Builder und Alt-Diagnosedumps bleiben draussen.
+                 'test_*.py', '*_test.py', 'checkpoint_zip_*.py', 'R2-DOCTOR-*']
+# Historische Alt-Release-Checkskripte (rNNN_*): nur die zur Laufzeit referenzierten
+# wandern ins Produkt (aus setup.sh/update.sh/macros/Watcher referenziert).
+HISTORIC_TOOL_RE = re.compile(r'^r\d{3}_[a-z0-9_]+\.(py|sh)$')
+RUNTIME_TOOLS = {'r168_stampcheck.py', 'r193_gen_sweep.py', 'r197_gen_sweep.py'}
 
 
 def is_postproc_shim(source):
@@ -149,8 +159,14 @@ def run_gates():
 
 def product_path(rel):
     parts=Path(rel).parts
-    return bool(parts) and not any(p in EXCLUDE_DIRS for p in parts[:-1]) and not any(
-        fnmatch.fnmatch(parts[-1],pat) for pat in EXCLUDE_FILES) and not parts[-1].endswith(('.r2bak','.r2tmp'))
+    if not parts:
+        return False
+    if any(p in EXCLUDE_DIRS for p in parts[:-1]):
+        return False
+    name = parts[-1]
+    if parts[0] == 'tools' and HISTORIC_TOOL_RE.match(name) and name not in RUNTIME_TOOLS:
+        return False
+    return not any(fnmatch.fnmatch(name, pat) for pat in EXCLUDE_FILES) and not name.endswith(('.r2bak','.r2tmp'))
 
 
 def build_zip(version,ref='HEAD',output_dir=None):
