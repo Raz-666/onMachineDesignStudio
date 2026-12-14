@@ -84,7 +84,7 @@ class ImageSafety(unittest.TestCase):
         for fn,kwargs in configs:
             with self.subTest(generator=fn.__name__,kwargs=kwargs), tempfile.TemporaryDirectory() as d:
                 src=Path(d,'good.png'); Image.new('L',(8,8),100).save(src)
-                result=fn(str(src),out_dir=d,**kwargs)
+                result=fn(str(src),out_dir=d,source_revision=pp._image_revision(src),**kwargs)
                 paths=list(Path(d).glob('*.gcode'))
                 self.assertTrue(result); self.assertTrue(paths)
 

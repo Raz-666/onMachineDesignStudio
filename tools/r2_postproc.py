@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107y'
+POSTPROC_RELEASE = 'R2-2026-11-30.107z'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -3212,7 +3212,22 @@ def _image_dimensions_checked(w, h, max_dim=0):
     return step
 
 
-def _read_image_bytes(path):
+def _image_stat_identity(st):
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+
+def _image_revision(path):
+    """Capture a bounded, non-symlink regular image revision without reading pixels."""
+    import stat
+    st = os.lstat(path)
+    if not stat.S_ISREG(st.st_mode):
+        raise ValueError('image source is not a regular file')
+    if st.st_size > IMAGE_MAX_FILE_BYTES:
+        raise ValueError('image file exceeds 16 MiB - resize or compress it')
+    return _image_stat_identity(st)
+
+
+def _read_image_bytes(path, expected_revision=None):
     """Bounded read of a regular file without following the final symlink.
 
     Detect ordinary size/mtime/inode changes during the read. No parent-path
@@ -3228,15 +3243,18 @@ def _read_image_bytes(path):
             raise ValueError('image source is not a regular file')
         if before.st_size > IMAGE_MAX_FILE_BYTES:
             raise ValueError('image file exceeds 16 MiB - resize or compress it')
+        if expected_revision is not None and _image_stat_identity(before) != tuple(expected_revision):
+            raise ValueError('image changed since request - select it again')
         with os.fdopen(fd, 'rb') as f:
             fd = -1
             data = f.read(IMAGE_MAX_FILE_BYTES + 1)
             after = os.fstat(f.fileno())
         if len(data) > IMAGE_MAX_FILE_BYTES:
             raise ValueError('image file exceeds 16 MiB - resize or compress it')
-        identity = lambda st: (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
-        if identity(before) != identity(after) or len(data) != before.st_size:
+        if _image_stat_identity(before) != _image_stat_identity(after) or len(data) != before.st_size:
             raise OSError('image changed while being read')
+        if expected_revision is not None and _image_revision(path) != tuple(expected_revision):
+            raise ValueError('image changed during request - select it again')
         return data
     finally:
         if fd >= 0:
@@ -11558,7 +11576,8 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
                     first_h=0.28, line_w=0.0, brim=True, material='PLA',
                     bed=None, bed_margin=6.0, nozzle=0.6, out_dir='.',
                     version=1, seed=170, grid=100, n_cand=240,
-                    shape='ROUND', size_w=180.0, size_h=130.0, arc=2.0):
+                    shape='ROUND', size_w=180.0, size_h=130.0, arc=2.0,
+                    source_revision=None):
     """R171: STRING ART - the proven StringArt3D scheme as a native
     generator (field print .128: a 180mm/600-anchor/1700-line portrait
     printed beautifully - this reproduces its architecture exactly).
@@ -11640,7 +11659,7 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
                              '(got %r)' % ext)
         if not os.path.isfile(src):
             raise ValueError('image not found: %s' % src)
-        data = _read_image_bytes(src)
+        data = _read_image_bytes(src, expected_revision=source_revision)
         # R232: the cap dropped 512 -> 288 - the planner grid is <=220x220
         # cells, anything above ~256px of source is invisible to the thread
         # plan. Combined with the row-wise luma handoff this roughly
@@ -14908,7 +14927,7 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                      version=1, border=0.0, corner_r=0.0, col_mode='OFF',
                      contrast=True, mirror_x=0, mirror_y=0, contour=0,
                      stamp=0, stamp_base=5.0, stamp_tol=0.25, handle=0,
-                     stamp_infill=10.0, invert=False):
+                     stamp_infill=10.0, invert=False, source_revision=None):
     """R128 (field report): photo -> lithophane printed FLAT as clean STEPS.
 
     The old terraced thickness map printed wavy Z relief - the nozzle dove
@@ -14989,7 +15008,7 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
         raise ValueError('lithophane source must be .png/.jpg/.jpeg (got %r)' % ext)
     if not os.path.isfile(src):
         raise ValueError('image not found: %s' % src)
-    data = _read_image_bytes(src)
+    data = _read_image_bytes(src, expected_revision=source_revision)
     w, h, lum = _img_luma(data, kind, max_dim=768)   # R223 RAM cap (see _img_luma)
 
     wid = max(0.4, nozzle * 1.08)
@@ -15639,7 +15658,7 @@ def _stencil_bridges267(mask, bw):
 def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
                  frame_w=8.0, hole_d=4.2, negative=False, brim_loops=4,
                  material='PLA', bed=None, bed_margin=6.0, nozzle=0.4,
-                 out_dir='.', version=1):
+                 out_dir='.', version=1, source_revision=None):
     """R267 (J9): image -> SPRAY STENCILS, one flat plate per tone band.
 
     The image is contrast-stretched, quantized into `steps` tone bands
@@ -15671,7 +15690,7 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
         raise ValueError('stencil source must be .png/.jpg/.jpeg (got %r)' % ext)
     if not os.path.isfile(src):
         raise ValueError('image not found: %s' % src)
-    data = _read_image_bytes(src)
+    data = _read_image_bytes(src, expected_revision=source_revision)
     w, h, lum = _img_luma(data, kind, max_dim=768)
 
     wid = max(0.4, nozzle * 1.08)
@@ -18809,7 +18828,7 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                     col_layers=0, border=0.0, corner_r=0.0, col_mode='OFF',
                     contrast=True, mirror_x=0, mirror_y=0, contour=0,
                     stamp=0, stamp_base=5.0, stamp_tol=0.25, handle=0,
-                    stamp_infill=10.0, stands=1, invert=False):
+                    stamp_infill=10.0, stands=1, invert=False, source_revision=None):
     """R89: photo -> lithophane g-code, printed STANDING (vertical).
 
     Why standing (the field recipe from itslitho/3dp.rocks research): the
@@ -18851,6 +18870,8 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
         raise ValueError('Handle=1 (on the plate) works with LABEL stamps - '
                          'Litho: 2 = separate handle file, 3 = handle only')
     if _or106 == 'FLAT' and _hd168 == 3:
+        if source_revision is not None and _image_revision(src) != tuple(source_revision):
+            raise ValueError('image changed since request - select it again')
         # handle ONLY (reprint): no picture processing at all
         _bed168 = bed if bed else (0.0, -3.0, 244.0, 238.0)
         _fit168 = _StampFit168(tol=stamp_tol, layer_h=layer_h)
@@ -18876,7 +18897,8 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                                 mirror_x=_mx168, mirror_y=_my168,
                                 contour=_ct168, stamp=_st168,
                                 stamp_base=stamp_base, stamp_tol=stamp_tol,
-                                handle=_hd168, stamp_infill=stamp_infill, invert=invert)
+                                handle=_hd168, stamp_infill=stamp_infill, invert=invert,
+                                source_revision=source_revision)
     height_mm = max(30.0, min(float(height_mm or 100.0), 200.0))
     layer_h = max(0.08, min(float(layer_h or 0.12), 0.2))
     levels = max(0, min(int(levels or 0), 16))
@@ -18891,7 +18913,7 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
         raise ValueError('lithophane source must be .png/.jpg/.jpeg (got %r)' % ext)
     if not os.path.isfile(src):
         raise ValueError('image not found: %s' % src)
-    data = _read_image_bytes(src)
+    data = _read_image_bytes(src, expected_revision=source_revision)
     w, h, lum = _img_luma(data, kind, max_dim=768)   # R223 RAM cap (see _img_luma)
 
     wid = max(0.4, nozzle * 1.08)
@@ -22187,7 +22209,8 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
 def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
                   band_h=0.8, ironing=True, brim_loops=3, gamma=1.0,
                   material='PLA', bed=None, bed_margin=6.0, nozzle=0.6,
-                  out_dir='.', version=1, contrast=True, swap=True, invert=False):
+                  out_dir='.', version=1, contrast=True, swap=True, invert=False,
+                  source_revision=None):
     """R120: photo -> COLOR picture (settings mirror the lithophane generator).
 
     invert = str(invert).strip().lower() in ('1', 'true', 'on', 'yes')
@@ -22217,7 +22240,7 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
         raise ValueError('color picture source must be .png/.jpg/.jpeg (got %r)' % ext)
     if not os.path.isfile(src):
         raise ValueError('image not found: %s' % src)
-    data = _read_image_bytes(src)
+    data = _read_image_bytes(src, expected_revision=source_revision)
     w, h, lum = _img_luma(data, kind, max_dim=768)   # R223 RAM cap (see _img_luma)
 
     # ---- colors: palette codes, light -> dark --------------------------------
@@ -24942,7 +24965,7 @@ def rederive_apply_types(path):
     behind a ';TYPE:' line is re-derived from the slicer's own comment -
     ';TYPE:Wall outer' + 'APPLY_TYPE TYPE=CUSTOM' (the old exact-lookup miss)
     becomes WALL-OUTER. Only these pairs change, everything else streams
-    through byte-identical. The CALLER makes the .r2bak backup. Returns the
+    through byte-identical. The caller must preserve the original. Returns the
     number of corrected markers."""
     tmp = path + '.r172tmp'
     fixed = 0
@@ -28777,6 +28800,54 @@ class _SkipHandler(Exception):
 
 
 
+def _file_check_rewrite_batch(directory, rows, refix=False):
+    """Guarded explicit bulk rewrite. An admission snapshot is not a reservation.
+
+    Every selected source is archived and revision-checked before rewriting.
+    Failures stop the batch; previously completed files are not rolled back.
+    """
+    from r2_job_service import OriginalArchive, sha256_file
+    status = _moonraker_status(objs=['webhooks', 'print_stats',
+        'gcode_macro _STATE', 'gcode_macro _FLOW_SD', 'virtual_sdcard',
+        'pause_resume', 'save_variables'])
+    if not _file_fix_idle_snapshot(status) or _printer_moving():
+        raise RuntimeError('idle state not confirmed')
+    if not _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=1\nM117 File check running'):
+        raise RuntimeError('busy hold delivery uncertain')
+    result = {'processed': 0, 'skipped': 0, 'markers': 0, 'remaining': max(0, len(rows) - 20), 'last_name': ''}
+    try:
+        archive = OriginalArchive(directory)
+        for row in rows[:20]:
+            result['last_name'] = row['name']
+            rel, path = _file_fix_target(directory, row['name'])
+            # Scanner entries are not authoritative: recheck the final path.
+            original_path = os.path.join(directory, rel)
+            if os.path.islink(original_path) or not _file_fix_source_allowed(path):
+                result['skipped'] += 1
+                continue
+            revision = _preview_key('', path)
+            if revision is None:
+                raise OSError('file changed or disappeared before archive')
+            saved = archive.preserve(path, record_revision=True)
+            if (sha256_file(path) != (saved['sha256'], saved['bytes'])
+                    or _preview_key('', path) != revision):
+                raise OSError('file changed while preserving original')
+            if refix:
+                result['markers'] += rederive_apply_types(path)
+            else:
+                outcome = process(path)
+                if outcome.get('skipped', False):
+                    result['skipped'] += 1
+                    continue
+            result['processed'] += 1
+    finally:
+        try:
+            _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=0')
+        except Exception as exc:
+            print('[file-check] busy release failed: %r' % exc, flush=True)
+    return result
+
+
 def file_check_scan(directory):
     """R93: version census over every .gcode in DIRECTORY.
 
@@ -31005,8 +31076,11 @@ def watch(directory, interval=5.0, once=False):
     last_frame_nonce = None         # R90: picture frame / display case
     last_texture_nonce = None       # R91: fuzzy skin / bumps on an existing file
     last_file_check_nonce = None   # R93: file version census / retag
+    file_check_cursor = ''        # continue bounded explicit batches, never auto-run
+    file_check_cursor_mode = ''
     last_litho_del_nonce = None
     pushed_images = None             # R89: last image list pushed to the LCD
+    pushed_image_revisions = None    # refresh header dimensions after replacement
     pushed_img_page = -1        # R216: image list page state
     pushed_img_total = -1       # R216: full image count
     last_fit_nonce = None
@@ -33291,7 +33365,10 @@ def watch(directory, interval=5.0, once=False):
             # a print runs waits for the next idle pass - nothing lost.
             if not _printer_idle_strict():
                 raise _SkipImg89()
+            _revisions89 = [_image_stat_identity(os.lstat(os.path.join(directory, fn)))
+                            for fn in _names89]
             if (_names89 != pushed_images
+                    or _revisions89 != pushed_image_revisions
                     or _pg89 != pushed_img_page
                     or _total89 != pushed_img_total):
                 _val89 = '[' + ','.join("'%s'" % fn for fn in _names89) + ']'
@@ -33306,6 +33383,7 @@ def watch(directory, interval=5.0, once=False):
                         'SET_GCODE_VARIABLE MACRO=_SDM VARIABLE=litho_total VALUE=%d'
                         % (_val89, _dims89, _total89)):
                     pushed_images = _names89
+                    pushed_image_revisions = _revisions89
                     pushed_img_page = _pg89
                     pushed_img_total = _total89
                     _moonraker_gcode(
@@ -33339,6 +33417,7 @@ def watch(directory, interval=5.0, once=False):
 
                 _src89 = str(rv.get('litho_file', '') or '')
                 _p89 = _root_image_path(directory, _src89)
+                _rev89 = _image_revision(_p89)
                 _bed89 = _bed_limits(os.path.join(
                     os.path.dirname(os.path.abspath(directory).rstrip('/')),
                     'config', 'printer.cfg'))
@@ -33346,6 +33425,7 @@ def watch(directory, interval=5.0, once=False):
                 if _or106 not in ('STANDING', 'FLAT'):
                     _or106 = 'STANDING'
                 _params89 = dict(
+                    source_revision=_rev89,
                     height_mm=_vfl89('litho_height', 100.0),
                     layer_h=_vfl89('litho_layer_h', 0.12),
                     levels=max(0, min(int(_vfl89('litho_levels', 0)), 16)),
@@ -33380,7 +33460,7 @@ def watch(directory, interval=5.0, once=False):
                     bed=_bed89, nozzle=_gen_nozzle(directory), out_dir=_gensub(directory, 'litho'),
                     version=max(1, min(int(_vfl89('gen_version', 1)), 99)))
 
-                def _litho_job89(p=_p89, params=_params89, src=_src89):
+                def _litho_job89(p=_p89, params=_params89, src=_src89, rvq=dict(rv)):
                     try:
                         out_l, info_l = make_lithophane(p, **params)
                         _rel89 = os.path.relpath(
@@ -33422,7 +33502,7 @@ def watch(directory, interval=5.0, once=False):
                         _moonraker_gcode(
                             'RESPOND MSG="%s"\nM117 Litho ready\n'
                             '_SOUND_LIB NAME=r2_done' % _msg89
-                            + _sel_line(rv, _rel89))
+                            + _sel_line(rvq, _rel89))
                         _outs89 = [os.path.join(directory, info_l['file'])]
                         if info_l.get('handle_file'):
                             _outs89.append(os.path.join(
@@ -33472,10 +33552,12 @@ def watch(directory, interval=5.0, once=False):
 
                 _st_src267 = str(rv.get('stencil_file', '') or '')
                 _st_p267 = _root_image_path(directory, _st_src267)
+                _st_rev267 = _image_revision(_st_p267)
                 _st_bed267 = _bed_limits(os.path.join(
                     os.path.dirname(os.path.abspath(directory).rstrip('/')),
                     'config', 'printer.cfg'))
                 _st_par267 = dict(
+                    source_revision=_st_rev267,
                     steps=max(1, min(int(_vfl267('stencil_steps', 3)), 4)),
                     size_mm=_vfl267('stencil_size', 100.0),
                     layer_h=_vfl267('stencil_layer_h', 0.2),
@@ -33489,7 +33571,7 @@ def watch(directory, interval=5.0, once=False):
                     version=max(1, min(int(_vfl267('gen_version', 1)), 99)))
 
                 def _stl_job267(p=_st_p267, params=_st_par267,
-                                src=_st_src267):
+                                src=_st_src267, rvq=dict(rv)):
                     try:
                         _first, _si = make_stencil(p, **params)
                         _files267 = [os.path.join(directory, fn)
@@ -33511,7 +33593,7 @@ def watch(directory, interval=5.0, once=False):
                         _moonraker_gcode(
                             'RESPOND MSG="%s"\nM117 Stencil ready\n'
                             '_SOUND_LIB NAME=r2_done' % _msg267
-                            + _sel_line(rv, _rel267))
+                            + _sel_line(rvq, _rel267))
                         return _files267
                     except _JobCancelled:
                         raise
@@ -33918,6 +34000,7 @@ def watch(directory, interval=5.0, once=False):
 
                 _csrc120 = str(rv.get('litho_file', '') or '')
                 _cp120 = _root_image_path(directory, _csrc120)
+                _cp_rev120 = _image_revision(_cp120)
                 _cbed120 = _bed_limits(os.path.join(
                     os.path.dirname(os.path.abspath(directory).rstrip('/')),
                     'config', 'printer.cfg'))
@@ -33925,6 +34008,7 @@ def watch(directory, interval=5.0, once=False):
                 if any(c in _ccols120 for c in '"\\'):
                     _ccols120 = ''
                 _cparams120 = dict(
+                    source_revision=_cp_rev120,
                     width_mm=_vfc120('colorpic_width', 120.0),
                     layer_h=_vfc120('colorpic_layer_h', 0.2),
                     bands=max(2, min(int(_vfc120('colorpic_bands', 4)), 8)),
@@ -33939,7 +34023,7 @@ def watch(directory, interval=5.0, once=False):
                     bed=_cbed120, nozzle=_gen_nozzle(directory), out_dir=_gensub(directory, 'colorpic'),
                     version=max(1, min(int(_vfc120('gen_version', 1)), 99)))
 
-                def _colorpic_job120(p=_cp120, params=_cparams120, src=_csrc120):
+                def _colorpic_job120(p=_cp120, params=_cparams120, src=_csrc120, rvq=dict(rv)):
                     try:
                         out_c, info_c = make_colorpic(p, **params)
                         _crel120 = os.path.relpath(
@@ -33958,7 +34042,7 @@ def watch(directory, interval=5.0, once=False):
                         _moonraker_gcode(
                             'RESPOND MSG="%s"\nM117 ColorPic ready\n'
                             '_SOUND_LIB NAME=r2_done' % _cmsg120
-                            + _sel_line(rv, _crel120))
+                            + _sel_line(rvq, _crel120))
                         return [os.path.join(directory, info_c['file'])]
                     except _JobCancelled:
                         raise
@@ -35250,8 +35334,9 @@ def watch(directory, interval=5.0, once=False):
                 except (TypeError, ValueError):
                     _sarc178 = 2.0
                 _ssrc178 = str(rv.get('stringart_src', '') or '')
+                _srev178 = None
                 if _spat178 == 'PHOTO' and _ssrc178:
-                    _root_image_path(directory, _ssrc178)
+                    _srev178 = _image_revision(_root_image_path(directory, _ssrc178))
                 _sbed178 = _bed_limits(directory)
                 if _spat178 == 'PHOTO' and not _ssrc178:
                     _moonraker_gcode(
@@ -35265,13 +35350,13 @@ def watch(directory, interval=5.0, once=False):
                                           src=_ssrc178, bed=_sbed178,
                                           shp=_ssh178, sw=_sw178,
                                           sh=_sh178, srh=_srh178,
-                                          sarc=_sarc178, rvq=rv):
+                                          sarc=_sarc178, rev=_srev178, rvq=dict(rv)):
                         out_sa, info_sa = make_string_art(
                             src=(os.path.join(directory, src)
                                  if pat == 'PHOTO' else None),
                             pattern=pat, diameter=dia, anchors=anc,
                             lines=lin, shape=shp, size_w=sw, size_h=sh,
-                            ring_h=srh, arc=sarc,
+                            ring_h=srh, arc=sarc, source_revision=rev,
                             out_dir=_gensub(directory, 'stringart'),
                             bed=bed)
                         _msg = ('String art: %s (%s, %.0fmm ring, %d '
@@ -35295,9 +35380,10 @@ def watch(directory, interval=5.0, once=False):
                               flush=True)
                         return [out_sa]
 
-                    _spawn_job('StringArt', 'stringart:%s:%s/%s/%s' % (
-                        _spat178, _sdia178, _sanc178, _slin178),
-                        _stringart_job178, ram_min=64)
+                    _spawn_job('StringArt', 'stringart:%r' % ((
+                        _spat178, _ssrc178, _srev178, _sdia178, _sanc178,
+                        _slin178, _ssh178, _sw178, _sh178, _srh178, _sarc178,
+                        _sbed178, _gen_out(rv)),), _stringart_job178, ram_min=64)
                     # R223: photo jobs used to die during the decode (110MB
                     # headroom). R234 (.136ae field log): the R232 planner
                     # needs a MEASURED ~37MB peak (separable IDCT, 288px
@@ -35317,9 +35403,9 @@ def watch(directory, interval=5.0, once=False):
             print(f'[scale] poll error: {e!r}', flush=True)
 
         # R93: FILE CHECK (file_check_nonce) - version census over every
-        # g-code file. RETAG additionally upgrades old/untouched files:
-        # .r2bak backup first, never while a print runs, max 20 per run
-        # (Pi-friendly - run again for the rest).
+        # g-code file. Explicit RETAG/RE-FIX use the same conservative idle
+        # admission and verified original archive as individual file fixes.
+        # Up to 20 files per invocation; no transactional rollback.
         try:
             _fc93 = rv.get('file_check_nonce', '')
             if _fc93 and _fc93 != last_file_check_nonce:
@@ -35339,56 +35425,38 @@ def watch(directory, interval=5.0, once=False):
                              ' [texture]' if _r93['tex'] else ''), flush=True)
                 _up93 = [r for r in rows93 if r['status'] in ('OLD', 'STALE', 'UNTOUCHED')]
                 _extra93 = ''
-                if _retag93:
-                    _st93 = {}
-                    try:
-                        _st93 = _moonraker_status()
-                    except Exception:                          # noqa: BLE001
-                        pass
-                    if ((_st93.get('print_stats') or {}).get('state')
-                            in ('printing', 'paused')):
-                        _extra93 = ' | RETAG refused: printing'
-                    elif not _up93 and not _refix172:
-                        _extra93 = ' | RETAG: nothing to do'
-                    elif _refix172:
-                        _n93 = 0
-                        _fixes93 = 0
-                        for _r93 in rows93[:20]:
-                            _p93 = os.path.join(directory, _r93['name'])
-                            try:
-                                shutil.copy2(_p93, _p93 + '.r2bak')
-                                _f93 = rederive_apply_types(_p93)
-                                _n93 += 1
-                                _fixes93 += _f93
-                                if _f93:
-                                    print('[file-check] re-fix: %s (%d '
-                                          'markers healed)' % (_r93['name'],
-                                                               _f93),
-                                          flush=True)
-                            except OSError as _oe93:
-                                print('[file-check] re-fix failed: %s (%r)'
-                                      % (_r93['name'], _oe93), flush=True)
-                        _extra93 = (' | RE-FIX: %d files, %d markers healed '
-                                    '(backup .r2bak)' % (_n93, _fixes93))
-                        if len(rows93) > 20:
-                            _extra93 += ' - run again for the rest'
+                _sound93 = 'r2_done'
+                if _retag93 or _refix172:
+                    _mode93 = 'refix' if _refix172 else 'retag'
+                    if file_check_cursor_mode != _mode93:
+                        file_check_cursor = ''
+                        file_check_cursor_mode = _mode93
+                    _candidates93 = sorted((r for r in (rows93 if _refix172 else _up93)
+                                            if r['status'] != 'PLOT'), key=lambda r: r['name'])
+                    _candidates93 = [r for r in _candidates93 if r['name'] > file_check_cursor]
+                    if not _candidates93:
+                        file_check_cursor = ''
+                        _extra93 = ' | %s: nothing to do' % ('RE-FIX' if _refix172 else 'RETAG')
                     else:
-                        _n93 = 0
-                        for _r93 in _up93[:20]:
-                            _p93 = os.path.join(directory, _r93['name'])
+                        try:
+                            if not _take_aux():
+                                raise RuntimeError('another local file or generator job is active')
                             try:
-                                shutil.copy2(_p93, _p93 + '.r2bak')
-                                process(_p93)
-                                _n93 += 1
-                                print('[file-check] retag: %s -> current'
-                                      % _r93['name'], flush=True)
-                            except OSError as _oe93:
-                                print('[file-check] retag failed: %s (%r)'
-                                      % (_r93['name'], _oe93), flush=True)
-                        _extra93 = (' | RETAG: %d/%d upgraded (backup .r2bak)'
-                                    % (_n93, len(_up93)))
-                        if len(_up93) > 20:
-                            _extra93 += ' - run again for the rest'
+                                _result93 = _file_check_rewrite_batch(directory, _candidates93, _refix172)
+                            finally:
+                                _release_aux()
+                            file_check_cursor = (_result93['last_name']
+                                                 if _result93['remaining'] else '')
+                            _extra93 = (' | %s: %d processed, %d protected/skipped, %d remaining; '
+                                        'original snapshots in .r2_originals' %
+                                        ('RE-FIX' if _refix172 else 'RETAG', _result93['processed'],
+                                         _result93['skipped'], _result93['remaining']))
+                            if _refix172:
+                                _extra93 += ' (%d markers)' % _result93['markers']
+                        except Exception as _e93:
+                            print('[file-check] rewrite stopped: %r' % _e93, flush=True)
+                            _extra93 = ' | rewrite stopped - see host log; earlier files may have changed'
+                            _sound93 = 'r2_error'
                 _msg93 = ('File check: %d files (root + generator folders) - '
                           '%d current, %d stale '
                           '(v4: RETAG=1 adds the .86 info), %d old, %d '
@@ -35397,10 +35465,11 @@ def watch(directory, interval=5.0, once=False):
                              tot93['old'], tot93['untouched'], tot93['plot']))
                 try:
                     _moonraker_gcode(
-                        'RESPOND MSG="%s%s"\nM117 Files: %dcur %dold %dnew\n'
-                        '_SOUND_LIB NAME=r2_done'
-                        % (_msg93, _extra93, tot93['current'], tot93['old'],
-                           tot93['untouched']))
+                        'RESPOND MSG="%s%s"\nM117 %s\n_SOUND_LIB NAME=%s'
+                        % (_msg93, _extra93,
+                           ('File check error' if _sound93 == 'r2_error' else
+                            'Files: %dcur %dold %dnew' % (tot93['current'], tot93['old'], tot93['untouched'])),
+                           _sound93))
                 except Exception as me93:                      # noqa: BLE001
                     print(f'[file-check] moonraker unreachable '
                           f'({me93.__class__.__name__})', flush=True)

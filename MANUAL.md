@@ -63,6 +63,13 @@ Inventar;13 Inventare fehlen.** Nicht bloss zwei Teile fuer alle Saetze offen.
 Keine Druck-/Passungs-/Montagefreigabe. Fruehere .104-Grenzen unten sind Historie.
 
 
+> **.107z File and image jobs:** Queued Litho, Stencil, ColorPic and
+> StringArt PHOTO jobs reject an image changed after the watcher accepted it.
+> FILE_CHECK RETAG / RE-FIX archives originals before rewriting, only after
+> idle checks, with up to 20 entries per request. This is not an exclusive
+> reservation: stop other writers and do not start a print during the operation.
+> Recovery and remaining limits: `docs-notes/DATEI-BILD-WORKFLOWS-107z.md`.
+>
 > **.107y Profile:** Beim Laden werden verwendete Profilwerte und beim
 > Material-Preset die Eingaben vor dem Anwenden auf Format und wichtige Grenzen
 > geprueft. Bei Ablehnung wird kein Erfolg gemeldet. Das ist keine Garantie fuer
@@ -295,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-11-30.107y`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107z`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -744,9 +751,10 @@ stored for the selected file.
 
 ### 3.4b Pre-Print > Fixes — repair instead of re-slicing
 
-Six in-place repairs for the SELECTED file (a `.r2bak`-style numbered copy
-stays in the folder; nothing runs during a print, the start dialog steps
-aside): **RetFix** (slicer retracts → G10/G11 — your live rules), **Vol →
+In-place repairs for the SELECTED file require idle checks and preserve a
+verified original snapshot in `.r2_originals` before rewriting. Stop other
+writers and do not start a print during a fix; the checks are not an exclusive
+reservation, and a later failure may leave partial changes: **RetFix** (slicer retracts → G10/G11 — your live rules), **Vol →
 mm** (Marlin volumetric E), **Flow cap** (moves over your mm³/s limit get a
 lower F), **Travel / TAcc** (travel speed + accel, live markers), **Segments**
 (micro-move flood merged — MCU safe), **File check** (retag old files).
@@ -1060,7 +1068,7 @@ also explains itself in the console when clicked.
 | a normal Klipper file from any of the 13 slicers | tags it, previews it, offers the start dialog | PRINT |
 | a file with NO `;TYPE:` tags at all | geometry classifier derives walls/infill/surfaces (marked DERIVED, 0.7 confidence) — live tuning works on it | PRINT |
 | a file asking more flow than your hotend does | file info shows MAXRATE + a hint | `Fix flow cap` with a sane cap |
-| a v4-tagged file (tagged before .86) | fully functional — but the info line predates MAXRATE/SEAM/CFG replay/retract verdict (file check lists it as STALE) | System > File check > `RETAG` (2×) — 20 files per run, `.r2bak` backup each, never during a print |
+| a v4-tagged file (tagged before .86) | fully functional — but the info line predates MAXRATE/SEAM/CFG replay/retract verdict (file check lists it as STALE) | System > File check > `RETAG` (2×) — 20 files per run, verified original snapshot first, only when idle |
 | a Marlin-flavor file, no volumetric, normal retracts | same — LEGACY flow (mesh, purge, L1/L2) | AS LEGACY |
 | a Marlin-volumetric file | flags it loudly (file info + alarm at start) | `Vol->mm fix`, then PRINT |
 | an old Bowden-era file | tags it; long retracts stay as-is until you say so | `RetFix file` (or Pre-Print > Fixes > RetFix ON for all future uploads) |
@@ -4023,7 +4031,7 @@ Print running (legacy file) - live tuning and overwrites ACTIVE
 | SYS_SAVE_CONFIG | guarded SAVE_CONFIG: refuses during a print, skips when nothing is pending, warns that the LCD goes DARK for up to 2 min before restarting (2×) |
 | HOST_CHECK | **Pi health report**: throttle/undervoltage flags (now + since boot), CPU temp, load **vs. core count**, **RAM + swap**, disk, **iowait**, **TOP CPU/RAM processes (top 5)** and **who sits IN the swap** (VmSwap per process — names the RAM eater even when the top-RAM list looks innocent) + **service states** (klipper/moonraker/avahi/crowsnest/sonar/OctoEverywhere/pigpiod, with warnings: double webcam stack, avahi still on, cloud relay) — honest verdict: THROTTLED / SWAPPING / OVERLOADED / OK. The swap verdict measures **activity** (vmstat swap-in/out): quietly parked pages after boot are **OK** (normal on a small Pi), only real swap traffic counts as SWAPPING. LCD: System > Host check. Since .136 it also flags DUPLICATE r2-postproc watcher processes (they double every state push) with the fix command. Since .136m it counts **klippy's own load symptoms** from klippy.log — "Reactor: N stall(s) up to X s + N failed LED updates": many stalls mean the host repeatedly blocked klippy's reactor and the next homing can hit 'Timer too close' even with load/throttle looking fine |
 | EMERGENCY_STOP | immediate halt |
-| FILE_CHECK | **g-code inventory**: scans every file's tag version — how many are current, old (upgradeable), untouched (never processed) or plotter files — each file listed on the console with age + size. `FILE_CHECK RETAG=1` (2×/CONFIRM=1) additionally upgrades old + untouched files to the current markers: **.r2bak backup first**, never while printing, max 20 per run. LCD: System > File check + STALE (v4: functional, pre-.86 info line — RETAG adds the new keys) |
+| FILE_CHECK | **g-code inventory**: scans every file's tag version — how many are current, old (upgradeable), untouched (never processed) or plotter files — each file listed on the console with age + size. `FILE_CHECK RETAG=1` (2×/CONFIRM=1) additionally upgrades old + untouched files to the current markers: **verified original snapshot first**, only when idle, max 20 per run. LCD: System > File check + STALE (v4: functional, pre-.86 info line — RETAG adds the new keys) |
 | SET_RECOVERY MODE=on/off | **MCU-shutdown auto-recovery** switch (default ON). Console only; no MCU Recovery LCD entry is shipped. Reads from the variables FILE — no macro can run while klippy is dead, so the switch must survive outside klippy's RAM |
 | SET_PP_ENGINE MODE=stable\|next | **Compatibility command:** reports the single engine and stores `unified`; old choices no longer switch or provide fallback. LCD: System > PP engine shows status. |
 | PP_ENGINE_INFO | shows the single-engine status and build; no switch or automatic fallback |
@@ -4598,7 +4606,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-504 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **309 public + 163 internal macros exist in total** (472 `gcode_macro` + 32 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+506 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **309 public + 165 internal macros exist in total** (474 `gcode_macro` + 32 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4718,7 +4726,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _TOGGLE_OV_RETRACT | NAME | Toggle one valid saved retraction preference only, not current firmware |
 | _V07_CONFIRM |  | Version sentinel of 07_start_confirm.cfg |
 
-### Print start / stop — 08_print_start_stop.cfg (36)
+### Print start / stop — 08_print_start_stop.cfg (35)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **FILE_AS_PRESET** |  | Take the previewed file parameters as Pre-Print values (temps/fan/PA) - with beep |
@@ -4757,7 +4765,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _V08_STARTSTOP |  | Version sentinel of 08_print_start_stop.cfg |
 | _WAIT_IDLE_RESTORE |  | Restore the configured idle_timeout after the start dialog |
 
-### Pause & filament — 09_pause_filament.cfg
+### Pause & filament — 09_pause_filament.cfg (18)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **CANCEL_PRINT** |  | 1st press arms (expires 60 s, also while paused), 2nd press cancels + _PRINT_CLEANUP |
@@ -4779,7 +4787,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _RESUME_COMMON | UNRETRACT=-1.0 | shared resume path: XY at safe height first, refill the park retract, then Z down |
 | _V09_PAUSE |  | Version sentinel of 09_pause_filament.cfg |
 
-### Live tuning — 10_live_tuning.cfg (61)
+### Live tuning — 10_live_tuning.cfg (63)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **APPLY_TYPE** | TYPE='' | feature switch: sets current_type + applies the active overrides for THIS feature (speed % x clean global via M99220, absolute accel via M99204, ironing flow via M99221) — injected after every ;TYPE: by the post-processor |
@@ -4807,13 +4815,14 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **SET_GLOBAL_SPEED** | PERCENT=100 | global speed % (M220 style, never capped); the running feature stays on top — re-applied immediately |
 | **SET_INFILL_ACCEL** | ACCEL=0 | Infill accel mm/s2, 0=global (SET_INFILL_ACCEL ACCEL=5000) |
 | **SET_INFILL_SPEED** | PERCENT=100 | Infill speed in % (SET_INFILL_SPEED PERCENT=120) |
-| **SET_INNER_WALL_ACCEL** |  | Compatibility no-op; per-feature tuning removed. Use the global setter. |
-| **SET_INNER_WALL_SPEED** |  | Compatibility no-op; per-feature tuning removed. Use the global setter. |
-| **SET_IRONING_ACCEL** |  | Compatibility no-op; per-feature tuning removed. Use the global setter. |
+| **SET_INNER_WALL_ACCEL** | ACCEL=0 | Compatibility no-op; per-feature tuning removed. Use the global setter. |
+| **SET_INNER_WALL_SPEED** | PERCENT=100 | Compatibility no-op; per-feature tuning removed. Use the global setter. |
+| **SET_IRONING_ACCEL** | ACCEL=0 | Compatibility no-op; per-feature tuning removed. Use the global setter. |
 | **SET_IRONING_FLOW** | PERCENT=100 | ironing-only flow override |
 | **SET_IRONING_SPEED** | PERCENT=100 | Ironing speed in %% ON TOP of the global factor |
 | **SET_IRONING_TEMP** |  | Compatibility no-op; per-feature tuning removed. Use the global setter. |
 | **SET_LIVE_ACCEL** | ACCEL=4000 | Global acceleration cap in mm/s2 - every move, travels included (SET_LIVE_ACCEL ACCEL=4000) |
+| **SET_LIVE_IRONING_FLOW** | PERCENT=none | Set the ironing share during this print; follows file share when unset |
 | **SET_LIVE_MINIMUM_CRUISE_RATIO** | VALUE=0.5 | minimum cruise ratio, live |
 | **SET_LIVE_PA_SMOOTH** | TIME=0 | PA smooth time, live |
 | **SET_LIVE_PRESSURE_ADVANCE** | VALUE=0.045 | pressure advance, live |
@@ -4824,8 +4833,8 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **SET_OUTER_WALL_SPEED** | PERCENT= / ACCEL= | legacy-friendly per-feature setters: forward to feat_spd/feat_acc + ON — % sits on top of the CLEAN global |
 | **SET_PRESSURE_ADVANCE** | ADVANCE, SMOOTH_TIME | interceptor — with the PA override ON your value wins |
 | **SET_RETRACTION** | RETRACT_LENGTH=0.75, RETRACT_SPEED=35, UNRETRACT_SPEED | firmware retraction — interceptor, override-aware |
-| **SET_SOLID_INFILL_ACCEL** |  | Compatibility no-op; per-feature tuning removed. Use the global setter. |
-| **SET_SOLID_INFILL_SPEED** |  | Compatibility no-op; per-feature tuning removed. Use the global setter. |
+| **SET_SOLID_INFILL_ACCEL** | ACCEL=0 | Compatibility no-op; per-feature tuning removed. Use the global setter. |
+| **SET_SOLID_INFILL_SPEED** | PERCENT=100 | Compatibility no-op; per-feature tuning removed. Use the global setter. |
 | **SET_SUPPORT_ACCEL** | ACCEL=0 | Support acceleration mm/s^2 - only this feature |
 | **SET_SUPPORT_SPEED** | PERCENT=100 | Support speed in %% ON TOP of the global factor - only this feature |
 | **SET_UNRETRACT_EXTRA** | EXTRA=-1 | every unretract adds EXTRA mm — seals the dot after a travel; 0 = off |
@@ -4833,6 +4842,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **SET_Z_HOP** | ENABLE=-1, HEIGHT=0 | Z-hop on firmware retracts: SET_Z_HOP ENABLE=1 HEIGHT=0.4 |
 | _APPLY_OV_RETRACT |  | Push the armed retraction overrides into the firmware |
 | _FAN_CHAIN_NOW |  | The fan computation path right now, as one line (internal, R175c) |
+| _FEATURE_COMPAT_SET | FIELD, FEATURE, VALUE | Route a historic feature command through the current override path |
 | _FEAT_TUNING_RESTORE |  | safety net - restore global PA + input shaper after a feature tuning left them on |
 | _LIVE_FEATURE_EDIT | FEATURE='', FIELD='', VALUE=0 | — |
 | _LIVE_RESET | RESTORE_ACCEL=0 | Reset all live tuning values to default (100%/off) |
@@ -4856,7 +4866,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **Z_TILT_INFO** |  | lists the probe points, horizontal move Z, retries + tolerance (console) |
 | _V11_GANTRY |  | Version sentinel of 11_gantry_sync.cfg |
 
-### Maintenance — 12_maintenance.cfg (126)
+### Maintenance — 12_maintenance.cfg (128)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **BED_SCREWS_CANCEL** |  | Bed screws - cancel |
@@ -4877,6 +4887,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **CALIBRATE_PROBE_OFFSET** |  | probe Z offset — paper method, TESTZ, SAVE_CONFIG |
 | **CALIBRATE_SHAPER** | AXIS='BOTH', FREQ_START, FREQ_END, MAX_SMOOTHING, AUTOSAVE | input shaper measurement (ADXL; ISHAPER.md) |
 | **CALIBRATE_STEPS** | AXIS='', DIST=0, MEASURED=0 | XYZ travel deviation only; verify hardware, never auto-trim axes |
+| **CALIBRATION_ACCEPT** |  | Accept manual probe - review pending config before saving |
 | **CLEAN_NOZZLE** | PASSES=2, TEMP=180 | Clean the nozzle: heat + zigzag wipe on the front-left pad (PASSES=2) |
 | **COLD_PULL** | STEP='run', HOT=240, PULL=100 | cold pull wizard (2 steps + alarm) |
 | **DELETE_MESH** | PROFILE='' | delete a profile (2x confirm) |
@@ -4938,6 +4949,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _BED_SCREWS_SHOW | INDEX=ui.idx, MOVE=0 | Internal: separate screw/turn/direction LCD feedback; optional bounded nozzle positioning |
 | _BED_SCREWS_UI |  | holder object of the screw-leveling assistant (round, current screw, last measurement) |
 | _BELT_TENSION_UI |  | — |
+| _CALIBRATION_ACCEPT_RESULT |  | — |
 | _CAL_END |  | End a calibration like a print (heaters off, cooldown, idle) |
 | _FLOW_CAL_CONTEXT | APPLY, TARGET, MEASURE, BASE | Internal declared manual calculation context, not print provenance |
 | _FLOW_PLAN_UI |  | Internal FLOW preflight capability, acknowledgement and LCD status state |
@@ -4986,11 +4998,11 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _TEMP_SD_VALUE | TEMP=-1, N=0 | One guarded frozen temperature per streamed block, before its heat/cool gate |
 | _V12_MAINT |  | Version sentinel of 12_maintenance.cfg |
 
-### System — 13_system.cfg (15)
+### System — 13_system.cfg (16)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **EMERGENCY_STOP** |  | immediate full halt |
-| **FILE_CHECK** | RETAG=0, CONFIRM=0 | g-code inventory: tag version census (current/old/untouched/plotter) on console + LCD; `RETAG=1 CONFIRM=1` upgrades old files (.r2bak backup, never while printing) |
+| **FILE_CHECK** | RETAG=0, CONFIRM=0 | g-code inventory: tag version census (current/old/untouched/plotter) on console + LCD; `RETAG=1 CONFIRM=1` upgrades old files (original snapshot in .r2_originals, only when idle) |
 | **FORCE_END_PRINT** | CONFIRM=0 | emergency: ALWAYS ends the print cleanly, even from a wedged state |
 | **HOST_RESTART_INFO** |  | explains what a host restart does |
 | **HW_INFO** |  | Report the hardware profile (build volume, probe, positions) |
@@ -5003,6 +5015,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **SYS_PI_REBOOT** | CONFIRM=0 | Reboot the Pi (press twice / CONFIRM=1) - like Mainsail's button |
 | **SYS_SAVE_CONFIG** | CONFIRM=0 | guarded SAVE_CONFIG: print guard + pending guard + dark-LCD warning (2x) |
 | **SYS_SHUTDOWN** | CONFIRM=0 | heaters/fans off, then Pi shutdown (2x) |
+| _SYS_SAVE_CONFIG_COMMIT |  | Recheck state after motion completes before saving config |
 | _V13_SYSTEM |  | Version sentinel of 13_system.cfg |
 
 ### KAMP — 14_kamp.cfg (8)
@@ -5044,7 +5057,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _LABEL_SET_CHAR | POS=sv.label_pos | default(1, CH=0 |
 | _V17_LABELS |  | Version sentinel of 16_labels.cfg |
 
-### Generators — 17_generator.cfg (55)
+### Generators — 17_generator.cfg (57)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **ANGLE_GENERATE** | CONFIRM=0, OUT | create the plate file from the stored settings (bumps angle_nonce) |
@@ -5092,10 +5105,12 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **TWIST_APPLY** | DEG=90, FILE= | twist the selected file around Z (.136n): 0° at the bottom → DEG at the top, E verbatim, output in Twist/ |
 | _FRAME_PLATE_UI |  | — |
 | _GENERATORS |  | Part generator limits (cable ties + angle plates, internal) |
+| _GEN_ACQUIRE_HOLD |  | Acquire generator hold only while idle or at the untouched start dialog |
 | _GEN_ARM | KEY='', WHAT='the generation' | Generators: arm the 2-press confirm for KEY |
 | _GEN_GO |  | Generators: the armed second press - dialog cancel + start sound |
 | _GEN_OUT_SET | OUT=QUEUE/PREVIEW (SELECT/ONLY/1/0) (int.) | the sticky generator output switch (ch. 5.0) — every `*_GENERATE` macro also takes a per-run `OUT=` |
 | _GEN_PRESET | GEN='', ACTION='', NAME='preset', SRC='user', SLOT=0, DELTA=1 | User preset engine for all generators |
+| _GEN_QUEUE_BARRIER_DONE | MODE='', CUTOFF=0 | — |
 | _GEN_QUEUE_CLEAR | CONFIRM=0 | Drop queued/stuck generator jobs (press twice / CONFIRM=1) |
 | _GEN_QUEUE_SKIP |  | Cancel the RUNNING generator job - the next one starts |
 | _GEN_QUEUE_STOP | CONFIRM=0 | Cancel the running job AND clear the whole queue |
@@ -5156,6 +5171,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _LEGACY_HOME2 | — | delayed_gcode hook (08_print_start_stop.cfg) |
 | _LEGACY_PREP2 | — | delayed_gcode hook (08_print_start_stop.cfg) |
 | _OBJECT_PREP | — | delayed_gcode hook (08_print_start_stop.cfg) |
+| _START_LOAD_CHECK | — | delayed_gcode hook (08_print_start_stop.cfg) |
 | _START_NET_PROBE | — | delayed_gcode hook (08_print_start_stop.cfg) |
 | _OPT_PROMPT_HINT | — | delayed_gcode hook (08_print_start_stop.cfg) |
 | _END_FAN_OFF | — | delayed_gcode hook (08_print_start_stop.cfg) |
@@ -5174,7 +5190,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _BS_EVAL | — | delayed_gcode hook (12_maintenance.cfg) |
 | _COLD_PULL_BEEP | — | delayed_gcode hook (12_maintenance.cfg) |
 | _SHAPER_REPORT | — | delayed_gcode hook (12_maintenance.cfg) |
-| _SAVE_AFTER_CAL | — | compatibility notice only; save explicitly via System > Save config (12_maintenance.cfg) |
+| _SAVE_AFTER_CAL | — | delayed_gcode hook (12_maintenance.cfg) |
 | _FLOW_SD_HEAT_TICK | — | delayed_gcode hook (12_maintenance.cfg) |
 | _FLOW_SD_CANCEL_OFF | — | delayed_gcode hook (12_maintenance.cfg) |
 | _GEN_ARM_CLEAR | — | delayed_gcode hook (17_generator.cfg) |

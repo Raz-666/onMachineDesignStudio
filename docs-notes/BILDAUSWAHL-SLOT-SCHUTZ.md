@@ -1,3 +1,7 @@
+> .107z erweitert ausschliesslich die Jobannahme und das anschliessende Lesen um
+> eine Dateirevisionspruefung; Auswahl/erster Klick selbst sind weiterhin nur an
+> den Namen gebunden. Details: [DATEI-BILD-WORKFLOWS-107z.md](DATEI-BILD-WORKFLOWS-107z.md).
+
 # Bildauswahl: Slot-, Namen- und Hostgrenzen
 
 Die zehn sichtbaren Bildslots koennen beim Blaettern, Upload oder Sortieren

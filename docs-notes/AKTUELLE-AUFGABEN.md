@@ -1,3 +1,8 @@
+> **.107z Datei-/Bildblock:** Bildjobs binden die beim Watcher angenommene
+> Revision, FILE_CHECK sichert vor Rewrite Originale und RETAG=2 ist wieder
+> erreichbar. Umfang, Wiederherstellung und Grenzen:
+> [DATEI-BILD-WORKFLOWS-107z.md](DATEI-BILD-WORKFLOWS-107z.md).
+>
 > **.107y Profil-/Material-Ladepruefung:** Begrenzter Preflight fuer
 > verbrauchte Felder, sichere Fehlermeldung und spaetere Erfolgsmeldung; kein
 > globaler M01-Abschluss und keine Transaktion. Grenzen und Testumfang:

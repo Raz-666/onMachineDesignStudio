@@ -103,7 +103,7 @@ class Release31Regressions(unittest.TestCase):
                          _moonraker_gcode=lambda script: events.append(('ready', script)),
                          _sel_line=pp._sel_line)
         callback = nested_function('_stl_job267', namespace)
-        self.assertEqual(['/jobs/a.gcode', '/jobs/b.gcode'], callback('image.png', {}, 'image.png'))
+        self.assertEqual(['/jobs/a.gcode', '/jobs/b.gcode'], callback('image.png', {}, 'image.png', {'gen_out': 0}))
         self.assertEqual(['meta', 'meta', 'ready'], [e[0] for e in events])
 
     def test_toolchain_metadata_precedes_ready_and_selection(self):

@@ -10,6 +10,7 @@ from functools import lru_cache
 import os
 from pathlib import Path
 import tempfile
+import threading
 import unittest
 
 import r2_postproc as pp
@@ -19,8 +20,9 @@ import r2_postproc as pp
 def file_fix_code():
     tree = ast.parse((Path(__file__).parent / 'r2_postproc.py').read_text())
     watch = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'watch')
-    func = next(n for n in watch.body if isinstance(n, ast.FunctionDef) and n.name == 'file_fix')
-    module = ast.fix_missing_locations(ast.Module(body=[func], type_ignores=[]))
+    names = ('_take_aux', '_release_aux', '_file_fix_inline', 'file_fix')
+    funcs = [next(n for n in watch.body if isinstance(n, ast.FunctionDef) and n.name == name) for name in names]
+    module = ast.fix_missing_locations(ast.Module(body=funcs, type_ignores=[]))
     return compile(module, '<actual file_fix>', 'exec')
 
 
@@ -50,6 +52,7 @@ class FileFixPaths(unittest.TestCase):
             events.append(str(target))
             return (1, 14.)
         ns = dict(os=os, directory=str(root), rv={}, FIX_DONE=done,
+                  _JOB_STATE={'lock': threading.Lock(), 'busy': False, 'aux_busy': False},
                   _file_fix_target=pp._file_fix_target, _file_fix_idle_snapshot=pp._file_fix_idle_snapshot,
                   _file_fix_source_allowed=pp._file_fix_source_allowed,
                   _moonraker_status=lambda **kw: idle_status() if status is None else status,
