@@ -1,3 +1,7 @@
+> **Arbeitsstand nach .107s:** Gehaltener SD-Abbruch, Create/Queue, Blocks,
+> Range-Index und Texture-Normale bearbeitet; nicht getestet und nicht als
+> Drucker-Update freigegeben. Offene Punkte: [ZWISCHENSTAND-107t-WIP.md](ZWISCHENSTAND-107t-WIP.md).
+>
 > **Korrektur .107s:** Das unaufgefordert eingeführte Start-Recovery-Menü
 > und die zugehörige Dialogsperre wurden auf Nutzerwunsch entfernt. Die
 > alten Auswahl-/Abbruchpfade sind wiederhergestellt; vor einem erneuten Start

@@ -1,3 +1,11 @@
+> **Arbeitsstand nach .107s (ungetestet):** Erzeugen erhält den bisherigen
+> Startdialog. Fertige Generatorausgaben werden nicht mehr automatisch
+> ausgewählt oder ausgetauscht: Bei Bedarf den bisherigen Dialog abbrechen und
+> die neue Datei ausdrücklich in der Dateiliste wählen. Die Layeranzeige ist
+> ein geometrischer Index und bei mehrdeutigen Dateien nur eine Schätzung.
+> Der Warteschlangeninhalt ist weiterhin nicht neustartfest. Hinweise und
+> offene Sicherheitsgrenzen: `docs-notes/ZWISCHENSTAND-107t-WIP.md`.
+>
 # R2-D2 Macro System — The User Manual
 
 ## .107: Mehr echte Stücklisten, Quellen und fortsetzbare Druckproduktion
@@ -3775,7 +3783,7 @@ The old hold setter remains a compatibility interface to fixed output.
 | Features | 16 submenus + the file's own C1..C9 custom slots (.136l): outer/inner wall, overhang wall, sparse/solid infill, top/bottom surface, bridge, internal bridge, gap fill, support, ironing (+flow), skirt, brim, prime tower, custom code — each shows the file's ORIGINAL (File:) + own ON switch + speed % (× global) + accel; only features the file really contains are editable — **a feature the file does not contain disappears from the menu entirely, an available-but-inactive one stays visible for live activation**; switching OFF resets the stored values to the file original — never touches the global values · PA input per feature + ShpOff toggle at the top · Custom Code submenu: How-it-works row + one slot per CUSTOMGROUP the file carries (On/Spd/Acc/Flw/PA) |
 | Spd/Acc/PA/Flw per feat | four quick lists with the globals merged in: 1st-layer speed % (0 = off, default 75) · global accel + ON · global PA + smooth + File PA · global flow + ON · Now: the active feature — the former top-level Speeds/Accels/Flow menus, one level deeper but with everything in ONE place each |
 | Bed Mesh | Level old files · Mesh ON/AUTO/OFF · Save after · Adaptive · Travel cap · Calibrate now · Load…/Delete… |
-| Range/Stop | Stop@ layer + From/To (capped to the selected file's layer count!) + Floor/Top (each FOOTPRINT or OUTLINE, each GRID or SOLID fill) + Brim + Create excerpt (ch. C.1) |
+| Range/Stop | Stop@ layer + From/To (checked by the Range generator) + Floor/Top (each FOOTPRINT or OUTLINE, each GRID or SOLID fill) + Brim + Create excerpt (ch. C.1) |
 | Filament | Load / Load length / Unload / Unload length / Change (M600) — available BEFORE the print too |
 | File fixes (in File menu) | **Ret:** verdict line (FIX!/can/fixed/fw) · RetFix ON/OFF — auto-treats every NEW upload's clean retract pairs into G10/G11 (old Bowden-era files) · RetFix file (offered only for fix/can) + Vol->mm fix + Fix flow cap (Cap value) + Fix travel accel (TAcc value) — repair the SELECTED file directly on disk. After a fix, explicitly select the file again; completion does not start or reselect it. A fix is refused when the required idle/SD/calibration status is missing or inconsistent, when motion is detected, or for known protected calibration/data files. This status check is not an exclusive reservation: concurrent starts or external file writers are not ruled out. |
 | OBJ: object only | **G-code → OBJ** of the selected file: every extrusion move becomes a ribbon of measured width + layer height — a mesh of the PURE OBJECT. Supports, skirt, brim, prime tower, custom helper blocks and the ironing pass are skipped (the summary names what went out). Result: an OBJ object-shell export — view it, re-slice it, share it. Idle only (the watcher reads the whole source). Console: `OBJ_EXPORT FILE=…` |

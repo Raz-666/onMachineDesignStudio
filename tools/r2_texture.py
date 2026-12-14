@@ -3064,8 +3064,9 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
         if ln <= 0.01:
             _sh_out[0], _sh_out[1] = x, y
             return txt
-        # left-hand normal of the move direction (consistent sign)
-        ox, oy = -dy / ln, dx / ln
+        # Reverse the prior texture orientation relative to the path.
+        # The physical material side still depends on each contour's winding.
+        ox, oy = dy / ln, -dx / ln
         nx = ny = 0.0
         if mode == 'FUZZY':
             if rng.random() <= dens:

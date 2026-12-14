@@ -2152,68 +2152,10 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     # Replaces 'lines = f.read().split(chr(10))' (the R81 RAM killer).
     marks = []
     n_stream = 0
-    _lh287 = _zmin287 = _zmax287 = None
-    _realmarks287 = _claim287 = 0
-    _markset287 = set()
-    with open(src, 'r', errors='replace') as _pf:
-        for _raw287 in _pf:
-            _ls287 = _raw287.strip()
-            if _claim287 == 0 and _ls287.startswith('_FILE_INFO'):
-                _mcl287 = re.search(r'TOTAL_LAYERS=(\d+)', _ls287)
-                if _mcl287:
-                    _claim287 = int(_mcl287.group(1))
-                _mlh287 = re.search(r'LAYER_HEIGHT=([\d.]+)', _ls287)
-                if _mlh287:
-                    _lh287 = float(_mlh287.group(1))
-            if _stripped(_ls287) == 'LAYER_MARK':
-                _realmarks287 += 1
-            _mz287 = re.search(r'^;Z:([\d.]+)', _ls287)
-            if _mz287:
-                _z287 = float(_mz287.group(1))
-                if _zmin287 is None:
-                    _zmin287 = _z287
-                _zmax287 = _z287
-            _mzm287 = re.search(r'\bZ([\d.]+)', _ls287)
-            if _mzm287 and _ls287.startswith(('G0', 'G1', 'G2', 'G3')):
-                _z287 = float(_mzm287.group(1))
-                if _zmin287 is None:
-                    _zmin287 = _z287
-                _zmax287 = _z287
-    # Some older vase files contain floor marks but no spiral marks.
-    # Recover only a strongly evidenced, monotonic extruding spiral AFTER
-    # the final real mark. Never use travel/hop Z values as layer evidence,
-    # and do not combine guessed marks with sequential-object restarts.
-    if (_realmarks287 == 0 or end_raw > _realmarks287 or
-            (_claim287 and _realmarks287 < _claim287 * 0.75)):
-        _scan287 = _ZScan()
-        if _lh287 and 0.04 <= _lh287 <= 0.6:
-            _scan287.spiral_threshold = max(0.035, _lh287 - 0.002)
-            _scan287.max_layer_step = min(0.6, max(0.35, _lh287 * 2 + 0.001))
-        _last287 = -1
-        _steps_at_last287 = 0
-        _first_wet_after_mark287 = None
-        with open(src, 'r', errors='replace') as _pf2:
-            for _li287, _raw287 in enumerate(_pf2):
-                _ls287 = _raw287.strip()
-                if _stripped(_ls287) == 'LAYER_MARK':
-                    _last287 = _li287
-                    _steps_at_last287 = _scan287.small_rises
-                    _first_wet_after_mark287 = None
-                _scan287.step(_li287, _li287, _ls287)
-                if (_last287 >= 0 and _first_wet_after_mark287 is None and
-                        _scan287.last_extrusion_index == _li287):
-                    _first_wet_after_mark287 = _li287
-        # The first extrusion after an existing marker belongs to that very
-        # layer, even if its Z rose relative to the preceding layer.
-        _tail287 = [prep if prep > _last287 else i
-                    for i, prep in _scan287.range_inserts
-                    if i > _last287 and i != _first_wet_after_mark287]
-        if _scan287.obj_changes == 0 and (_tail287 or not _realmarks287):
-            # Discrete print layers and continuous spirals are both physical
-            # extrusion evidence; travel hops are excluded by _ZScan.
-            _markset287.update(_tail287)
-            if not _realmarks287 and _scan287.first_index is not None:
-                _markset287.add(_scan287.range_first_prep)
+    # The same physical boundaries drive the display and the actual excerpt.
+    # Keep real markers and synthesized markers separate: emission must not
+    # inject a second LAYER_MARK at an existing marker line.
+    _, _markset287 = _range_boundaries(src)
     trailing_empty = False
     a_idx = None
     pre_a = None       # R187: a Z-only move directly BEFORE the start mark -
@@ -9649,7 +9591,7 @@ def _watcher_status_probe(host, port, timeout, need_print_stats):
     return st
 
 
-def _printer_busy(host='127.0.0.1', port=7125, allow_offline=False):
+def _printer_busy(host='127.0.0.1', port=7125, allow_offline=False, allow_waiting=False):
     """Unknown means busy: queued generators wait and retry, not discard.
 
     The explicit --once offline scan retains its old development behaviour
@@ -9659,11 +9601,22 @@ def _printer_busy(host='127.0.0.1', port=7125, allow_offline=False):
     for attempt in (1, 2):
         try:
             st = _watcher_status_probe(host, port, 1.5, True)
-            if st['print_stats']['state'] in ('printing', 'paused', 'error'):
-                return True
+            mode = st['gcode_macro _STATE']['mode'].strip().lower()
+            ps = st['print_stats']['state']
             if _motion_active246d(st, 'busy'):
                 return True
-            return st['gcode_macro _STATE']['mode'].strip().lower() not in ('idle', 'finished')
+            if allow_waiting and mode == 'waiting' and ps in ('standby', 'paused'):
+                more = _moonraker_status(host, port, objs=['virtual_sdcard', 'gcode_macro _FLOW_SD'])
+                sd, flow = more.get('virtual_sdcard'), more.get('gcode_macro _FLOW_SD')
+                if not isinstance(sd, dict) or not isinstance(flow, dict):
+                    return True
+                if any(flow.get(k, True) for k in ('active', 'abort_pending', 'cleanup_pending')):
+                    return True
+                return not (sd.get('is_active') is False and sd.get('file_path') and
+                            type(sd.get('file_position')) in (int, float) and sd['file_position'] == 0)
+            if ps in ('printing', 'paused', 'error'):
+                return True
+            return mode not in ('idle', 'finished')
         except urllib.error.HTTPError:
             return True  # a server error is not an offline transport failure
         except (OSError, TimeoutError):
@@ -10008,9 +9961,9 @@ def _job_tick(step=1, every=25, pause=0.02):
     _JOB_YIELD['n'] += step
     if _JOB_YIELD['n'] >= every:
         _JOB_YIELD['n'] = 0
-        if _JOB_YIELD.get('busy_aware', True) and _printer_busy():
+        if _JOB_YIELD.get('busy_aware', True) and _printer_busy(allow_waiting=True):
             # hold (not abort): the print start has absolute priority
-            while _printer_busy():
+            while _printer_busy(allow_waiting=True):
                 # .40 / A38-06: STOP/SKIP must work while yielding to a
                 # print too, not only after the printer becomes idle.
                 if _JOB_STATE.get('kill'):
@@ -28021,11 +27974,8 @@ def _label_job_kwargs(rv, directory):
 
 def _gen_out(rv):
     """R109: what generators do with a finished file.
-    1 (default) = QUEUE: fresh files get selected, files derived from the
-    pending selection (range excerpt, texture) REPLACE it - the start dialog
-    asks AS SLICED / AS LEGACY. When start confirmation is off, _SELECT_FILE
-    leaves the finished file for an explicit start instead of starting it.
-    0 = PREVIEW ONLY: the file just appears in the file list."""
+    1 (default) = QUEUE and 0 = PREVIEW both keep completed output in the
+    file list. Completion never replaces a potentially changed selection."""
     try:
         v = int(float(rv.get('gen_out', 1)))
     except (TypeError, ValueError):
@@ -28328,7 +28278,7 @@ def _upgrade_center_excludes(path):
 
 def _sel_note(rv, queued_txt, preview_txt=None):
     """Message suffix: queued or preview, whatever the user picked."""
-    return queued_txt if _gen_out(rv) else (preview_txt or ' - in the file list (preview it first)')
+    return preview_txt or ' - in the file list; select explicitly'
 
 
 # ---- R242 (.138 field log: 'Timer too close' during homing) ------------------------
@@ -28494,7 +28444,72 @@ def _preview_remember(pfn, ppath, ok, epoch=None):
     _preview_last['epoch'] = epoch
 
 
-def _preview_script(ppath):
+def _range_boundaries(path):
+    """Return existing and inferred layer positions for Range and preview.
+
+    Infer between sparse markers as well as after the last marker. A marker
+    encountered since the previous depositing move owns the next boundary,
+    preventing a second inferred marker for the same physical rise. For
+    sequential-object restarts inferred positions are discarded rather than
+    combining different objects into a misleading global sequence.
+    """
+    scan = _ZScan()
+    real = set()
+    inferred = set()
+    pending_mark = False
+    last_mark = -1
+    with open(path, 'r', errors='replace') as src:
+        for i, raw in enumerate(src):
+            if i % 2048 == 0:
+                _job_tick(step=25)
+            line = raw.strip()
+            if scan.first_index is None:
+                h = None
+                m = re.search(r'\bLAYER_HEIGHT=([\d.]+)', line) if line.startswith('_FILE_INFO') else None
+                if m:
+                    h = float(m.group(1))
+                else:
+                    m = CFG_RE.match(raw)
+                    if m and m.group(1).lower() == 'layer_height':
+                        try:
+                            h = float(first_value(m.group(2)))
+                        except (ValueError, TypeError):
+                            pass
+                if h and 0.04 <= h <= 0.6:
+                    scan.spiral_threshold = max(0.035, h - 0.002)
+                    scan.max_layer_step = min(0.6, max(0.35, h * 2 + 0.001))
+            if _stripped(line) == 'LAYER_MARK':
+                real.add(i)
+                pending_mark = True
+                last_mark = i
+            prev_first = scan.first_index
+            prev_count = len(scan.range_inserts)
+            scan.step(i, i, line)
+            if scan.last_extrusion_index == i:
+                if prev_first is None and not pending_mark:
+                    inferred.add(scan.range_first_prep)
+                if len(scan.range_inserts) > prev_count and not pending_mark:
+                    _, prep = scan.range_inserts[-1]
+                    inferred.add(prep if prep > last_mark else i)
+                pending_mark = False
+            if len(scan.inserts) > 100000 or len(real) > 100000:
+                raise ValueError('Layer index exceeds 100000 boundaries')
+    if scan.obj_changes:
+        inferred.clear()
+    elif real:
+        # Start/purge extrusion before the first explicit layer marker is not
+        # model geometry and must not turn into extra initial layers.
+        inferred = {i for i in inferred if i > min(real)}
+    inferred.discard(None)
+    return real, inferred - real
+
+
+def _range_preview_count(path):
+    real, inferred = _range_boundaries(path)
+    return len(real) + len(inferred)
+
+
+def _preview_script(ppath, range_count=None):
     """R74/R75: the moonraker script that makes the LCD show THIS file the moment
     it is selected - not the values of the last print (the .57 field log:
     'always the same file info, as if stored as a preset').
@@ -28515,6 +28530,15 @@ def _preview_script(ppath):
     """
     pv = _peek_file_info(ppath)
     raw = pv.pop('_RAW', '')
+    if range_count is not None:
+        pv['TOTAL_LAYERS'] = str(range_count)
+        if raw:
+            if re.search(r'\bTOTAL_LAYERS=\d+', raw):
+                raw = re.sub(r'\bTOTAL_LAYERS=\d+', 'TOTAL_LAYERS=%d' % range_count, raw, count=1)
+            else:
+                raw += ' TOTAL_LAYERS=%d' % range_count
+        else:
+            raw = '_FILE_INFO TOTAL_LAYERS=%d' % range_count
     busy = False
     excl_ok = False
     try:
@@ -30121,6 +30145,7 @@ def watch(directory, interval=5.0, once=False):
     last_dup_sweep = 0.0     # R133i: runtime duplicate sweep (1st pass now)
     NEW_PREVIEW = []          # R73: freshly processed files -> LCD preview push
     PENDING_PREVIEW = []      # R246d: preview pushes deferred while moving
+    _layer_index_cache = {}    # revision-keyed estimates, discarded on restart
 
     def push_preview(request):
         """Apply or defer one versioned request without replaying old selections.
@@ -30143,10 +30168,31 @@ def watch(directory, interval=5.0, once=False):
             return
         try:
             name, path = request['name'], request['path']
-            if request['label'] == 'select' and _preview_dup_skip(name, path, epoch=request['epoch']):
+            _count = _layer_index_cache.get(request['revision'])
+            if (request['label'] == 'select' and _count is None):
+                _req = dict(request)
+                def _layer_job(req=_req):
+                    if not _preview_request_current(req):
+                        return []
+                    count = _range_preview_count(req['path'])
+                    if count <= 0 or _preview_key(req['name'], req['path']) != req['revision']:
+                        return []
+                    if not _preview_request_current(req):
+                        return []
+                    _layer_index_cache.clear()
+                    _layer_index_cache[req['revision']] = count
+                    _moonraker_gcode(_preview_guard_line(req) +
+                        '\nSET_GCODE_VARIABLE MACRO=_PREVIEW VARIABLE=total_layers VALUE=%d' % count +
+                        '\nSET_GCODE_VARIABLE MACRO=_STATE VARIABLE=total_layers VALUE=%d' % count +
+                        '\nRESPOND MSG="[layers] Range index: %d layers (estimate)"' % count,
+                        retries=1)
+                    return []
+                _spawn_job('Layer index', 'layerindex:%s:%s' % (request['epoch'], name), _layer_job)
+            if (request['label'] == 'select' and _preview_last.get('layers') == _count and
+                    _preview_dup_skip(name, path, epoch=request['epoch'])):
                 print('[preview] %s: matching re-peek skipped' % name, flush=True)
                 return
-            lines, nvals = _preview_script(path)
+            lines, nvals = _preview_script(path, _count)
             # This runs inside Klipper's serialized G-code script. If the
             # context changed while the HTTP request waited, abort the whole
             # script before any preview or profile command is executed.
@@ -30171,6 +30217,7 @@ def watch(directory, interval=5.0, once=False):
                 _preview_remember(name, path, ok and
                                   _preview_key(name, path) == request['revision'],
                                   epoch=request['epoch'])
+                _preview_last['layers'] = _count
             print('[preview:%s] %s: %d values sent%s' %
                   (request['label'], name, nvals,
                    '' if ok else ' (moonraker unreachable)'), flush=True)
@@ -30874,7 +30921,7 @@ def watch(directory, interval=5.0, once=False):
                 continue
             _spin148['win'] = True      # R236: CPU window is contaminated
             _ram162 = _mem_available_mb()
-            _worker_busy = _printer_busy()
+            _worker_busy = _printer_busy(allow_waiting=True)
             if _worker_busy:
                 worker_idle_since = None
             elif worker_idle_since is None:
@@ -30945,15 +30992,30 @@ def watch(directory, interval=5.0, once=False):
                 except Exception:                           # noqa: BLE001
                     pass
             _job_led(1, force=True)
-            # R188 (.134): LIVE work begins - gen_busy=1 blocks print
-            # starts (LCD: 'Wait: generating') until the post-job stamping
-            # is done too (the moverate scan is exactly the CPU spike that
-            # must not collide with a homing print start - field log .133)
-            try:
-                _moonraker_gcode(
-                    'SAVE_VARIABLE VARIABLE=gen_busy VALUE=1')
-            except Exception:                               # noqa: BLE001
-                pass
+            # Acquire in Klipper's G-code serialization context: if the user
+            # already decided to print, never start work based on a stale poll.
+            _held = _moonraker_gcode('_R2_ACQUIRE_GEN', retries=1)
+            if _held:
+                try:
+                    _status = _moonraker_status(objs=['save_variables'])
+                    _vars = (_status.get('save_variables') or {}).get('variables') or {}
+                    _held = _vars.get('gen_busy') in (True, 1) and not _printer_busy(allow_waiting=True)
+                except Exception:
+                    _held = False
+            if not _held:
+                with _JOB_STATE['lock']:
+                    if _JOB_STATE.get('kill'):
+                        _job_finish_key_locked(_JOB_STATE, key, 'cancelled', 'cancelled before start')
+                        _JOB_STATE['kill'] = None
+                    else:
+                        _JOB_STATE['queue'].insert(0, item)
+                    _JOB_STATE['busy'] = False
+                    _JOB_YIELD['on'] = False
+                # If an HTTP timeout raised the hold, the regular stale-hold
+                # reconciliation clears it once no worker owns it.
+                _genq_push()
+                time.sleep(5.0)
+                continue
             # R223: the build runs in its own thread so a wedged one can be
             # abandoned (header note above). fn() never blocks the worker.
             box = {}
@@ -31638,7 +31700,16 @@ def watch(directory, interval=5.0, once=False):
             if busy:
                 # generator nonces stay at their last value -> the jobs run
                 # on the first IDLE pass, nothing is lost, nothing races
-                rv = {k: v for k, v in rv.items() if k not in _freeze133}
+                # A fully held, motionless source is usable by explicit
+                # pre-print modifiers; other jobs remain frozen during print.
+                _dialog_ready = not _printer_busy(allow_waiting=True)
+                _dialog_jobs = ('range_nonce', 'blocks_nonce', 'texture_nonce',
+                                'scale_nonce', 'twist_nonce', 'mirror_nonce',
+                                'cake_nonce', 'stringart_nonce', 'toolchain_nonce',
+                                'toolchain_add_nonce', 'toolchain_load_nonce',
+                                'toolchain_op_nonce', 'toolchain_save_nonce')
+                rv = {k: v for k, v in rv.items()
+                      if k not in _freeze133 or (_dialog_ready and k in _dialog_jobs)}
             rrw = str(rv.get('retract_rewrite', '')).strip().lower() in ('true', '1', 'on', 'yes')
             # R62: file preview request - SDCARD_PRINT_FILE stored the selected
             # name; we read the file's parameters NOW and push them to Klipper
@@ -32076,9 +32147,15 @@ def watch(directory, interval=5.0, once=False):
                             # their LAYER_MARK/physical-Z stream has hundreds.
                             # make_range performs the authoritative layer scan.
 
+                            _range_revision = _preview_key('', src_path)
                             def _range_job62(sp=src_path, a=_rargs62,
-                                             s=_rs62, e=_re62, rvq=rv):
+                                             s=_rs62, e=_re62, rvq=rv,
+                                             revision=_range_revision):
+                                if revision is None or _preview_key('', sp) != revision:
+                                    raise ValueError('Range source changed while queued; select it again')
                                 out, nl = make_range(sp, s, e, **a)
+                                if _preview_key('', sp) != revision:
+                                    raise ValueError('Range source changed during generation; inspect output and retry')
                                 print(f'[range] {os.path.basename(out)}: '
                                       f'layers {s}..{e} ({nl} layers)', flush=True)
                                 # R79: the generated excerpt REPLACES the pending
