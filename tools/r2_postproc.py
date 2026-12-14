@@ -15047,7 +15047,8 @@ def _img_luma(data, kind, max_dim=0):
     return w, h, lum
 
 
-def _litho_grid(lum, w, h, cols, rows, gamma=1.0, levels=0, mirror=True, edge_aware=False):
+def _litho_grid(lum, w, h, cols, rows, gamma=1.0, levels=0, mirror=True, edge_aware=False,
+                mapping='LINEAR', t_min=0.8, t_max=3.0):
     """R89: the 'always beautiful without visual feedback' image pipeline.
 
     1. robust contrast stretch (2..98 percentiles - a dark photo or a washed
@@ -15132,6 +15133,17 @@ def _litho_grid(lum, w, h, cols, rows, gamma=1.0, levels=0, mirror=True, edge_aw
                            + 4.0 / 16.0 * yc[x]))
         blur.append(br)
     grid = blur
+    mapping = str(mapping or 'LINEAR').upper()
+    if mapping not in ('LINEAR', 'BEER'):
+        raise ValueError('lithophane mapping must be LINEAR or BEER')
+    if mapping == 'BEER':
+        import r2_imaging as _rim
+        if t_max <= t_min:
+            raise ValueError('Beer mapping requires positive thickness range')
+        thickness = _rim.beer_thickness(grid, t_min=t_min, t_max=t_max,
+                                        levels_stretch_on=False)
+        grid = [[1.0 - (v - t_min) / (t_max - t_min) for v in row]
+                for row in thickness]
     if levels >= 2:
         n1 = float(levels - 1)
         grid = [[round(v * n1) / n1 for v in row] for row in grid]
@@ -15145,6 +15157,8 @@ def _litho_grid(lum, w, h, cols, rows, gamma=1.0, levels=0, mirror=True, edge_aw
               ', mirrored' if mirror else ''))
     if levels >= 2:
         rep += ', %d brightness levels' % levels
+    if mapping == 'BEER':
+        rep += ', Beer-Lambert mapping (estimated material)'
     return grid, rep
 
 
@@ -15196,7 +15210,7 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                      version=1, border=0.0, corner_r=0.0, col_mode='OFF',
                      contrast=True, mirror_x=0, mirror_y=0, contour=0,
                      stamp=0, stamp_base=5.0, stamp_tol=0.25, handle=0,
-                     stamp_infill=10.0, invert=False, source_revision=None):
+                     stamp_infill=10.0, invert=False, source_revision=None, mapping='LINEAR'):
     """R128 (field report): photo -> lithophane printed FLAT as clean STEPS.
 
     The old terraced thickness map printed wavy Z relief - the nozzle dove
@@ -15304,7 +15318,7 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
     # R133g: no mirror (top view reads straight) + image top at the BACK
     # of the bed, so the picture reads correct from the printer's front.
     grid, rep = _litho_grid(lum, w, h, cols, rows, gamma=gamma, levels=0,
-                            mirror=False)
+                            mirror=False, mapping=mapping, t_min=base, t_max=base+dyn)
     grid = grid[::-1]
     if invert:
         grid = _invert_grid(grid)
@@ -15927,7 +15941,7 @@ def _stencil_bridges267(mask, bw):
 def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
                  frame_w=8.0, hole_d=4.2, negative=False, brim_loops=4,
                  material='PLA', bed=None, bed_margin=6.0, nozzle=0.4,
-                 out_dir='.', version=1, source_revision=None):
+                 out_dir='.', version=1, source_revision=None, algorithm='LINEAR'):
     """R267 (J9): image -> SPRAY STENCILS, one flat plate per tone band.
 
     The image is contrast-stretched, quantized into `steps` tone bands
@@ -16062,9 +16076,18 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     def _thin267(cc):
         return any(k < rows * cols * 0.02 for k in cc)
 
-    LV = _lin267(S)
+    algorithm = str(algorithm or 'LINEAR').upper()
+    if algorithm not in ('LINEAR', 'KMEANS', 'ADAPTIVE'):
+        raise ValueError('stencil algorithm must be LINEAR, KMEANS or ADAPTIVE')
+    def _select267(n):
+        if algorithm == 'LINEAR':
+            return _lin267(n)
+        import r2_imaging as _rim
+        return _rim.quantize(grid, n, method=algorithm)[0]
+
+    LV = _select267(S)
     _cnt267 = _cnt267f(LV, S)
-    if _thin267(_cnt267) and len(set(_vals267)) >= S:
+    if algorithm == 'LINEAR' and _thin267(_cnt267) and len(set(_vals267)) >= S:
         _lv2 = _recut267(S)
         _cc2 = _cnt267f(_lv2, S) if _lv2 is not None else [0] * S
         if _lv2 is not None and not _thin267(_cc2):
@@ -16073,9 +16096,9 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
                          'cuts left a band under 2%)')
     while S > 2 and _thin267(_cnt267):
         S -= 1
-        LV = _lin267(S)
+        LV = _select267(S)
         _cnt267 = _cnt267f(LV, S)
-        if _thin267(_cnt267) and len(set(_vals267)) >= S:
+        if algorithm == 'LINEAR' and _thin267(_cnt267) and len(set(_vals267)) >= S:
             _lv2 = _recut267(S)
             _cc2 = _cnt267f(_lv2, S) if _lv2 is not None else [0] * S
             if _lv2 is not None and not _thin267(_cc2):
@@ -16083,6 +16106,7 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
         notes.append('steps reduced to %d - the image cannot fill more '
                      'healthy tone bands (a band under 2%% of the area '
                      'is not worth its own plate)' % S)
+    notes.append('tone algorithm: ' + algorithm)
     notes.append('tone band cells: ' + ', '.join(
         'band %d=%d' % (k, _cnt267[k]) for k in range(S)))
 
@@ -19097,7 +19121,7 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                     col_layers=0, border=0.0, corner_r=0.0, col_mode='OFF',
                     contrast=True, mirror_x=0, mirror_y=0, contour=0,
                     stamp=0, stamp_base=5.0, stamp_tol=0.25, handle=0,
-                    stamp_infill=10.0, stands=1, invert=False, source_revision=None):
+                    stamp_infill=10.0, stands=1, invert=False, source_revision=None, mapping='LINEAR'):
     """R89: photo -> lithophane g-code, printed STANDING (vertical).
 
     Why standing (the field recipe from itslitho/3dp.rocks research): the
@@ -19166,7 +19190,7 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                                 mirror_x=_mx168, mirror_y=_my168,
                                 contour=_ct168, stamp=_st168,
                                 stamp_base=stamp_base, stamp_tol=stamp_tol,
-                                handle=_hd168, stamp_infill=stamp_infill, invert=invert,
+                                handle=_hd168, stamp_infill=stamp_infill, invert=invert, mapping=mapping,
                                 source_revision=source_revision)
     height_mm = max(30.0, min(float(height_mm or 100.0), 200.0))
     layer_h = max(0.08, min(float(layer_h or 0.12), 0.2))
@@ -19217,7 +19241,8 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
         notes.append('too tall - height clamped %.0f -> %.0fmm' % (old_h, height_real))
     width_mm = cols * wid
 
-    grid, rep = _litho_grid(lum, w, h, cols, rows, gamma=gamma, levels=levels)
+    grid, rep = _litho_grid(lum, w, h, cols, rows, gamma=gamma, levels=levels,
+                            mapping=mapping, t_min=base, t_max=base+dyn)
     if invert:
         grid = _invert_grid(grid)
         rep += ' + inverted'
@@ -22479,7 +22504,7 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
                   band_h=0.8, ironing=True, brim_loops=3, gamma=1.0,
                   material='PLA', bed=None, bed_margin=6.0, nozzle=0.6,
                   out_dir='.', version=1, contrast=True, swap=True, invert=False,
-                  source_revision=None):
+                  source_revision=None, algorithm='LINEAR'):
     """R120: photo -> COLOR picture (settings mirror the lithophane generator).
 
     invert = str(invert).strip().lower() in ('1', 'true', 'on', 'yes')
@@ -22562,8 +22587,16 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
     # quantize into band levels: 0 = lightest ... bands-1 = darkest
     # R133g: NEAREST level (not floor) - clean multi-tone images keep
     # their middle tones even with the contrast boost on
-    LV = [[min(bands - 1, _tone_level(grid[r][c], bands))
-           for c in range(cols)] for r in range(rows)]
+    algorithm = str(algorithm or 'LINEAR').upper()
+    if algorithm not in ('LINEAR', 'KMEANS', 'ADAPTIVE'):
+        raise ValueError('colorpic algorithm must be LINEAR, KMEANS or ADAPTIVE')
+    if algorithm == 'LINEAR':
+        LV = [[min(bands - 1, _tone_level(grid[r][c], bands))
+               for c in range(cols)] for r in range(rows)]
+    else:
+        import r2_imaging as _rim
+        LV, _ = _rim.quantize(_rim.median3(grid), bands, method=algorithm)
+    notes.append('tone algorithm: ' + algorithm)
     total_layers = bands * n_band
     cx = (ux0 + ux1) / 2.0
     cy = (uy0 + uy1) / 2.0
@@ -34004,6 +34037,7 @@ def watch(directory, interval=5.0, once=False):
                     _or106 = 'STANDING'
                 _params89 = dict(
                     source_revision=_rev89,
+                    mapping=str(rv.get('litho_mapping', 'LINEAR') or 'LINEAR').upper(),
                     height_mm=_vfl89('litho_height', 100.0),
                     layer_h=_vfl89('litho_layer_h', 0.12),
                     levels=max(0, min(int(_vfl89('litho_levels', 0)), 16)),
@@ -34139,6 +34173,7 @@ def watch(directory, interval=5.0, once=False):
                     'config', 'printer.cfg'))
                 _st_par267 = dict(
                     source_revision=_st_rev267,
+                    algorithm=str(rv.get('stencil_algorithm', 'LINEAR') or 'LINEAR').upper(),
                     steps=max(1, min(int(_vfl267('stencil_steps', 3)), 4)),
                     size_mm=_vfl267('stencil_size', 100.0),
                     layer_h=_vfl267('stencil_layer_h', 0.2),
@@ -34593,6 +34628,7 @@ def watch(directory, interval=5.0, once=False):
                     _ccols120 = ''
                 _cparams120 = dict(
                     source_revision=_cp_rev120,
+                    algorithm=str(rv.get('colorpic_algorithm', 'LINEAR') or 'LINEAR').upper(),
                     width_mm=_vfc120('colorpic_width', 120.0),
                     layer_h=_vfc120('colorpic_layer_h', 0.2),
                     bands=max(2, min(int(_vfc120('colorpic_bands', 4)), 8)),

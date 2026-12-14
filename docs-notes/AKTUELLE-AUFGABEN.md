@@ -598,3 +598,19 @@ erzeugt. Verhalten der Bewegungs- und Prioritätsmakros wurde nicht geändert.
   E auf relativen UND absoluten E-Dateien; Scale (Flächenfaktor) und
   Twist (starr, E×1) sind konform. Offen: Algorithmen-Auswahl für
   Colorpic/Litho/Stempel/Plotter + Schablonen-Neubau (Recherche steht).
+
+### 26.37c – Zwischenstand Bildverfahren (nicht abgeschlossen)
+
+- Lithophane: LINEAR/BEER über LCD und Watcher wählbar; BEER ist eine
+  Näherung mit angenommener PLA-Lichtabsorption, keine Materialkalibrierung.
+  Ein Helligkeitsbild liefert keine echte semantische Tiefe von Gesichtern,
+  Haaren oder Pupillen. Ein Porträt-Fix durch Regionserkennung ist offen.
+- ColorPic und Sprühschablonen: LINEAR/KMEANS/ADAPTIVE über LCD/Watcher;
+  LINEAR bleibt für bestehende Einstellungen Standard. Adaptive Tonstufen
+  sind lokal und nicht mit physikalischer Objekttiefe gleichzusetzen.
+- Noch offen: eigenständiger runder Collage-Stapelmodus mit belastbarer
+  Passung und Montage; weitere Konturbereinigung für Stempel/Plotter;
+  Materialkalibrierung und Druckerprobung. Keine Druckfreigabe.
+- Sicherung: Der ältere abweichende Arbeitsbaum wurde vor dem Wiederherstellen
+  des aktuellen Branches in einem Git-Stash und einem vollständigen WIP-ZIP
+  gesichert; weder die alten Änderungen noch die Archive sind ein Release.
