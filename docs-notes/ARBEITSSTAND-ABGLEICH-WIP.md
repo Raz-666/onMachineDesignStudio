@@ -127,3 +127,21 @@ Gültigkeit und spätere Nutzerentscheidungen zu prüfen.
 - Projektweiter Abgleich, reale Installation und Druck-/Passungsprüfungen
   sind nicht abgeschlossen. Geschenkverpackung bleibt Planung, Bildgenerator-
   Block und historische Abweichungen sind nicht vollständig reconciliert.
+
+### Weitere Prüfung: echter Botanical-Queuepfad
+
+Der Queue-Ausgabevalidator schützt SVG als Bilddatei und hätte den neuen
+Eigenentwurf trotz vorhandener Dateien als fehlgeschlagen markiert. Die
+Montage-SVG bleibt im Exportordner verfügbar, wird aber nicht mehr als
+Queue-Ausgabe gemeldet; Manifest, PDF, Text und STL durchlaufen weiterhin den
+Validator. Abbruchkontrollen laufen nun auch während der Plattenbelegung;
+bei Fehler/Abbruch wird nur das für diesen Lauf neu angelegte Verzeichnis
+entfernt. Ein vorheriger Export bleibt erhalten.
+
+Die Service-Datei startet den kanonischen Watcher aus dem installierten
+`tools`-Verzeichnis; der Release-Filter selektiert dessen Botanical-Module,
+und der vorherige WIP-Snapshot enthielt sie. Das ist keine Bestätigung einer
+Installation am Gerät. Offline: 32 gezielte Queue-/Geometrie-/Paketprüfungen,
+zusätzlich 75 Varianten auf geschlossene, orientierte Meshes und weitere vier
+Tests erfolgreich; Validator und Menü-Synchronisierung ebenfalls erfolgreich.
+Ein Mesh-Test ist keine Slicer-, Passungs- oder Druckfreigabe.

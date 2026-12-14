@@ -22,6 +22,7 @@ class BotanicalIntegrationTests(unittest.TestCase):
                                         (0, -3, 220, 217))
             self.assertIn('Eigenentwurf', message)
             self.assertTrue(all(Path(p).is_file() for p in paths))
+            self.assertTrue(Path(paths[0]).with_name('assembly.svg').is_file())
             kit = json.loads(Path(paths[0]).read_text())
             self.assertFalse(kit['print_ready'])
             self.assertEqual(kit['plant'], 'rose')
@@ -33,6 +34,25 @@ class BotanicalIntegrationTests(unittest.TestCase):
             paths2, _ = run_export('botanicals_native', values, d, .6,
                                    (0, -3, 220, 217))
             self.assertNotEqual(Path(paths[0]).parent, Path(paths2[0]).parent)
+
+    def test_queue_validation_and_cancel_cleanup(self):
+        from r2_job_service import validate_job_output
+        with tempfile.TemporaryDirectory() as d:
+            paths, _ = run_export('botanicals_native', {'botanical_plant': 'rose'}, d, .6, (0, 0, 220, 220))
+            for path in paths:
+                result = validate_job_output(path, root_dir=d)
+                self.assertTrue(result['ok'], result)
+            existing = Path(paths[0]).parent
+            calls = [0]
+            def cancel():
+                calls[0] += 1
+                if calls[0] == 11:
+                    raise RuntimeError('cancel requested')
+            with self.assertRaisesRegex(RuntimeError, 'cancel requested'):
+                run_export('botanicals_native', {'botanical_plant': 'rose', 'botanical_quantity': 12},
+                           d, .6, (0, 0, 220, 220), tick=cancel)
+            self.assertTrue(existing.exists())
+            self.assertEqual(list(existing.parent.iterdir()), [existing])
 
     def test_lcd_macro_mode_is_frozen_before_nonce(self):
         source = (ROOT / 'macros/19_bricks.cfg').read_text()
