@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-11-30.107z`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107aa`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -760,31 +760,36 @@ lower F), **Travel / TAcc** (travel speed + accel, live markers), **Segments**
 (micro-move flood merged — MCU safe), **File check** (retag old files).
 **.136n adds two more:**
 
-- **Fix: Quality — the travel golden rule on a sliced file.** A travel
-  keeps its retract + Z-hop **only when it crosses ink the nozzle would
-  hit**: plastic of the **same layer** (the layer height is measured from
-  the file itself) — endpoint touches and parallel neighbor lines never
-  count — or **sacred ink of any layer** (outer wall, top/bottom surface,
-  ironing: the faces you look at). Every other retract/hop block **drops**
-  and its travel prints directly; that is where the time comes from. A
-  crossing that rides **without any retract at all** (the slicer never
-  armored it) gets the file's **own** retract values — length and F copied
-  from the first retract in the file — and **never an invented Z-hop**;
-  files without any retract are honestly reported instead (nothing is
-  invented). The feature recognition contributes ONLY the travel detection
-  here — no feature is re-tagged, nothing but travels is touched.
-- **Fix: Speed — direct ways + ironing skipped.** Consecutive travel
-  lines (no extrusion between them) merge into ONE move to the final
-  target — the deceleration ramps of the intermediate stops were pure
-  time; the position after the block stays exactly the same. And the
-  whole **ironing pass is skipped** (the slowest, cosmetic-only pass of
-  the file): its extrusion moves drop, the feature boundaries stay, and
-  absolute-E files get a `G92` stitch so every following move keeps its
-  meaning.
+- **Fix: Quality — protect travels near printed lines.** The offline
+  geometric heuristic keeps retract/hop blocks when a travel intersects
+  indexed same-layer plastic or indexed outer-wall/top/bottom/ironing lines
+  from other layers. Endpoint and collinear touches count conservatively.
+  A clearly non-intersecting block can lose its retract and hop; where a
+  paired file retract and feed are known, an unprotected crossing can be
+  given that retract, without inventing a Z-hop. A reported unprotected
+  crossing is not silently declared fixed. This is a line-segment estimate,
+  not a model of bead width, the nozzle, obstacles, or the physical printer.
+- **Fix: Speed — direct ways + guarded ironing skip.** Consecutive bare XY
+  travel lines can be replaced by a direct line, so intermediate waypoints
+  and their obstacle avoidance are lost. Ironing extrusion is skipped only
+  when the later G-code first re-establishes **both X and Y with an explicit
+  feed**; absolute extrusion receives a `G92 E` stitch. Do not use Speed
+  where bypassing waypoints can hit a printed part, clamp or other obstacle.
 
-Console: `FIX_FILE WHAT=QUALITY` / `FIX_FILE WHAT=SPEED`. Both fixes
-stamp `; R2-QUALITYFIX:` / `; R2-SPEEDFIX:` lines into the file and
-report what they did.
+Both fixes conservatively reject files whose state they cannot model rather
+than rewriting them: for example relative XYZ, unknown commands, arcs,
+coordinate resets other than `G92 E`, ambiguous retract sequences, and
+unsafe ironing exits. Quality also requires relative extrusion (`M83`).
+Explicit `G90` and `M82`/`M83` must be established after a start macro. This
+intentionally excludes some valid slicer files. On rejection, see the file-fix
+error and keep the original; do not strip commands merely to pass the check.
+When a rewrite is needed, a same-directory temporary file is published only if
+file identity and SHA-256 still match. This detects ordinary edits, not every
+race: stop other writers and do not start printing while fixing. No physical
+printer validation is implied by the offline checks.
+
+Console: `FIX_FILE WHAT=QUALITY` / `FIX_FILE WHAT=SPEED`. Successful changes
+are marked with `; R2-QUALITYFIX:` / `; R2-SPEEDFIX:` and reported.
 
 ### 3.5 The start dialog — AS LEGACY or AS SLICED
 

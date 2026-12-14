@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107z'
+POSTPROC_RELEASE = 'R2-2026-11-30.107aa'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -24070,19 +24070,236 @@ QF_TYPES = {';TYPE:': None}
 def _qf_type_of(line):
     """feature type of a raw line (slicer comments + our own markers)"""
     _l = line.strip()
-    if _l.startswith(';TYPE:'):
-        _t = _l[6:].strip()
-    elif _l.startswith('APPLY_TYPE'):
-        _t = _l.split('TYPE=', 1)[-1].strip().split()[0] \
-            if 'TYPE=' in _l else ''
-    elif _l.startswith(';FEATURE:'):
-        _t = _l[9:].strip()
+    m = TYPE_RE.match(_l)
+    if m:
+        _t = m.group(1).strip()
+    elif _l.startswith('APPLY_TYPE') and 'TYPE=' in _l:
+        _t = _l.split('TYPE=', 1)[1].strip().split()[0]
     else:
         return None
     return _t.upper().replace(' ', '').replace('_', '-'), _t
 
 
+def _qf_segments_touch(p, q, a, b):
+    """Conservatively count intersections, including collinear and endpoint touches."""
+    def orient(x, y, z):
+        return (y[0] - x[0]) * (z[1] - x[1]) - (y[1] - x[1]) * (z[0] - x[0])
+    def on(x, y, z):
+        return (min(x[0], y[0]) - 1e-9 <= z[0] <= max(x[0], y[0]) + 1e-9 and
+                min(x[1], y[1]) - 1e-9 <= z[1] <= max(x[1], y[1]) + 1e-9)
+    d1, d2, d3, d4 = orient(p, q, a), orient(p, q, b), orient(a, b, p), orient(a, b, q)
+    if ((d1 > 1e-9 and d2 < -1e-9) or (d1 < -1e-9 and d2 > 1e-9)) and \
+       ((d3 > 1e-9 and d4 < -1e-9) or (d3 < -1e-9 and d4 > 1e-9)):
+        return True
+    return ((abs(d1) <= 1e-9 and on(p, q, a)) or
+            (abs(d2) <= 1e-9 and on(p, q, b)) or
+            (abs(d3) <= 1e-9 and on(a, b, p)) or
+            (abs(d4) <= 1e-9 and on(a, b, q)))
+
+
+def _motion_fix_preflight(path, mode):
+    """Reject modal/sequence cases the in-place travel transforms cannot model.
+
+    A bounded streaming pass runs before any temporary output is created.
+    This is deliberately narrower than the G-code accepted by Klipper.
+    """
+    xy_absolute = False
+    e_mode = None
+    known_x = known_y = False
+    moved = False
+    ended = False
+    z = None
+    armor = None
+    iron = False
+    iron_displaced = False
+    e_position = None
+    n = 0
+    word = re.compile(r'([A-Za-z])\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+))')
+
+    def fail(line, why):
+        raise ValueError('%s fix: unsupported line %d (%s); file unchanged' % (mode, line, why))
+
+    with open(path, 'r', errors='strict', encoding='utf-8') as src:
+        for n, raw in enumerate(src, 1):
+            if len(raw) > 65536:
+                fail(n, 'line too long')
+            stripped = raw.strip()
+            typ = _qf_type_of(stripped)
+            if typ is not None:
+                if armor:
+                    fail(n, 'feature change inside retract')
+                iron = _canon_type(typ[1]) == 'IRONING'
+                continue
+            code = raw.split(';', 1)[0].strip()
+            if not code:
+                continue
+            tokens = code.split(None, 1)
+            cmd = tokens[0]
+            args = tokens[1] if len(tokens) > 1 else ''
+            if cmd != cmd.upper():
+                fail(n, 'lowercase command')
+            if ended:
+                fail(n, 'command after print end')
+            if cmd in ('G0', 'G1'):
+                parsed = list(word.finditer(args))
+                rest = word.sub('', args)
+                if rest.strip():
+                    fail(n, 'unrecognised motion parameter')
+                values = {}
+                for match in parsed:
+                    key = match.group(1).upper()
+                    value = float(match.group(2))
+                    if key not in 'XYZEF' or key in values or not math.isfinite(value):
+                        fail(n, 'invalid or duplicate motion parameter')
+                    values[key] = value
+                has_xy = 'X' in values or 'Y' in values
+                if (has_xy or 'Z' in values) and not xy_absolute:
+                    fail(n, 'absolute XYZ not established')
+                if 'E' in values and e_mode is None:
+                    fail(n, 'extruder mode not established')
+                if mode == 'quality' and 'E' in values and e_mode != 'relative':
+                    fail(n, 'absolute extrusion is not supported')
+                if 'X' in values:
+                    known_x = True
+                if 'Y' in values:
+                    known_y = True
+                if mode == 'quality' and has_xy and not (known_x and known_y):
+                    fail(n, 'initial XY position is incomplete')
+                if mode == 'quality' and has_xy and values.get('E', 0) > 0 and z is None and 'Z' not in values:
+                    fail(n, 'extrusion Z position is unknown')
+                if mode == 'quality' and armor and has_xy and 'Z' in values:
+                    fail(n, 'combined XY and Z inside retract')
+                if mode == 'speed' and iron_displaced:
+                    if not (iron and 'E' in values):
+                        if not ('X' in values and 'Y' in values and 'E' not in values and 'Z' not in values and 'F' in values):
+                            fail(n, 'ironing requires a full XY travel with F before later motion')
+                        iron_displaced = False
+                if mode == 'speed' and iron and 'E' in values:
+                    delta = values['E'] if e_mode == 'relative' else (values['E'] - e_position if e_position is not None else None)
+                    if delta is None or delta <= 0 or not has_xy or 'Z' in values:
+                        fail(n, 'ironing contains retraction, prime or Z motion')
+                    iron_displaced = True
+                if 'E' in values:
+                    if e_mode == 'absolute':
+                        e_position = values['E']
+                    elif e_position is not None:
+                        e_position += values['E']
+                if mode == 'quality' and 'E' in values and values['E'] < 0:
+                    if has_xy or 'Z' in values:
+                        fail(n, 'combined wipe and retract')
+                    if armor is not None:
+                        fail(n, 'multiple retract moves')
+                    if armor is None:
+                        armor = {'kind': 'explicit', 'e': 0.0, 'z': z}
+                    if armor['kind'] != 'explicit':
+                        fail(n, 'mixed firmware and explicit retract')
+                    armor['e'] += values['E']
+                elif mode == 'quality' and 'E' in values and values['E'] > 0 and armor:
+                    if armor['kind'] != 'explicit' or has_xy or 'Z' in values:
+                        fail(n, 'unpaired retract or prime')
+                    if abs(armor['e'] + values['E']) > 1e-6:
+                        fail(n, 'retract and prime differ')
+                    if z != armor['z']:
+                        fail(n, 'retract changes final Z')
+                    armor = None
+                if 'Z' in values:
+                    z = values['Z']
+                moved = moved or has_xy or 'E' in values or 'Z' in values
+                continue
+            if cmd in ('G10', 'G11') and mode == 'speed':
+                if args or iron:
+                    fail(n, 'unsupported firmware retract in ironing')
+                continue
+            if cmd in ('G10', 'G11') and mode == 'quality':
+                if args:
+                    fail(n, 'parameterised firmware retract')
+                if cmd == 'G10':
+                    if armor:
+                        fail(n, 'nested retract')
+                    armor = {'kind': 'firmware', 'z': z}
+                else:
+                    if not armor or armor['kind'] != 'firmware' or armor['z'] != z:
+                        fail(n, 'unpaired firmware retract or changed Z')
+                    armor = None
+                continue
+            if armor:
+                fail(n, 'command inside retract')
+            if mode == 'speed' and iron_displaced:
+                fail(n, 'command before safe post-ironing XY travel')
+            if cmd in ('G90', 'G91', 'M82', 'M83') and args:
+                fail(n, 'parameters on modal command')
+            if cmd == 'G90':
+                xy_absolute = True
+            elif cmd == 'G91':
+                xy_absolute = False
+            elif cmd == 'M82':
+                e_mode = 'absolute'
+            elif cmd == 'M83':
+                e_mode = 'relative'
+            elif cmd == 'G92':
+                m = re.fullmatch(r'E\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+))', args)
+                if not m:
+                    fail(n, 'only an explicit G92 E reset is supported')
+                e_position = float(m.group(1))
+                if not math.isfinite(e_position):
+                    fail(n, 'invalid extruder reset')
+            elif cmd in ('G2', 'G3', 'G20', 'M200', 'SET_GCODE_OFFSET',
+                          'ACTIVATE_EXTRUDER', 'SET_KINEMATIC_POSITION', 'G28'):
+                if cmd != 'G28' or moved:
+                    fail(n, 'unsupported motion, units, offset or tool change')
+            elif cmd == 'PRINT_END':
+                ended = True
+            elif cmd in ('M104', 'M109', 'M140', 'M190', 'M106', 'M107',
+                         'M204', 'M220', 'M221', 'M400', 'M117', 'M73',
+                         'SET_VELOCITY_LIMIT', 'SET_PRESSURE_ADVANCE',
+                         'SET_RETRACTION', 'RESPOND'):
+                pass
+            elif cmd in ('START_PRINT', 'PRINT_START') and not moved:
+                xy_absolute = False
+                e_mode = None
+                e_position = None
+            else:
+                fail(n, 'unknown command may alter motion state')
+        if armor:
+            fail(n, 'unterminated retract')
+        if iron_displaced:
+            fail(n, 'ironing lacks safe post-ironing XY travel')
+
+
+def _motion_fix_atomic(path, transform, mode):
+    import tempfile
+    from r2_job_service import sha256_file
+    revision = _preview_key('', path)
+    if revision is None or os.path.islink(path):
+        raise ValueError('%s fix: invalid source' % mode)
+    digest = sha256_file(path)
+    _motion_fix_preflight(path, mode)
+    fd, tmp = tempfile.mkstemp(prefix='.r2-fix-', suffix='.tmp', dir=os.path.dirname(os.path.abspath(path)))
+    os.close(fd)
+    try:
+        os.chmod(tmp, os.stat(path).st_mode & 0o777)
+        return transform(path, tmp, revision, digest)
+    finally:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+
+
+def _motion_fix_publish(path, tmp, revision, digest):
+    from r2_job_service import sha256_file
+    if _preview_key('', path) != revision or sha256_file(path) != digest or _preview_key('', path) != revision:
+        raise OSError('source changed during fix; original not replaced')
+    os.replace(tmp, path)
+
+
 def _quality_fix_file(path):
+    if _is_data_file(path):
+        raise ValueError('quality fix: data file refused')
+    return _motion_fix_atomic(path, _quality_fix_transform, 'quality')
+
+
+def _quality_fix_transform(path, tmp, revision, digest):
     """R249: QUALITY fix on a sliced file - protect the skin, never the run.
 
     A travel keeps (or gets) retract + hop when its straight line meets ink
@@ -24096,7 +24313,6 @@ def _quality_fix_file(path):
     if _is_data_file(path):      # R253: binary data
         return 0, 0, 0, 0
 
-    tmp = path + '.qty'
     dropped = kept = injected = naked = 0
     cs = 2.0
     # ink index: {(cx, cy): [(ax, ay, bx, by, z, sacred), ...]} - ALL layers,
@@ -24113,9 +24329,13 @@ def _quality_fix_file(path):
     z_hist = []
     ret_e = None                   # retract length seen in this file
     unret_e = None                 # matching unretract
-    ret_f = 3600.0
+    ret_f = None
+    feed = None
 
     def _reg(ax, ay, bx, by, zz, sacred):
+        cells = (int(max(ax, bx) // cs) - int(min(ax, bx) // cs) + 1) * (int(max(ay, by) // cs) - int(min(ay, by) // cs) + 1)
+        if cells > 100000:
+            raise ValueError('quality fix: extrusion span too large; file unchanged')
         for cx in range(int(min(ax, bx) // cs), int(max(ax, bx) // cs) + 1):
             for cy in range(int(min(ay, by) // cs),
                             int(max(ay, by) // cs) + 1):
@@ -24126,10 +24346,10 @@ def _quality_fix_file(path):
         """-> (crosses_same_layer, crosses_sacred) for the travel line"""
         tvx, tvy = x1 - x0, y1 - y0
         tl = math.hypot(tvx, tvy)
-        if tl < 0.25 or not ink:
+        if tl < 1e-9 or not ink:
             # nothing known yet (first travel of a layer/file) -> treat as
             # DANGEROUS. Being wrong here costs a blob, not a scratched skin.
-            return (True, True) if not ink else (False, False)
+            return (True, True)
         tvx, tvy = tvx / tl, tvy / tl
         step = cs * 0.5
         seen = set()
@@ -24148,13 +24368,19 @@ def _quality_fix_file(path):
                         continue
                     seen.add(key)
                     for (ax, ay, bx, by, zz, sac) in ink.get(key, ()):
-                        if _segs_cross((x0, y0), (x1, y1), (ax, ay), (bx, by)):
+                        if _qf_segments_touch((x0, y0), (x1, y1), (ax, ay), (bx, by)):
                             if sac:
                                 sacred = True
                             if zz is not None and abs(zz - _lay) <= _tol:
                                 near = True
             i += 1
         return near, sacred
+
+    def _keep_block_feed(ls):
+        for key, value in PARAM_RE.findall(ls.split(';', 1)[0]):
+            if key.upper() == 'F':
+                block['travel_lines'].append('G1 F%s\n' % value)
+                break
 
     def _flush(fo):
         nonlocal kept, dropped, block
@@ -24174,6 +24400,15 @@ def _quality_fix_file(path):
             if block['travel_lines']:
                 for line in block['travel_lines']:
                     fo.write(line)
+            # Removed hop/prime moves may have changed the modal feed rate.
+            # Restore the last explicit F from the original block.
+            last_f = None
+            for item in block['lines']:
+                for key, value in PARAM_RE.findall(item.split(';', 1)[0]):
+                    if key.upper() == 'F':
+                        last_f = value
+            if last_f is not None:
+                fo.write('G1 F%s\n' % last_f)
         block = None
 
     with open(path, 'r', errors='replace') as fi, \
@@ -24190,11 +24425,19 @@ def _quality_fix_file(path):
                 _flush(fo)
                 fo.write(line)
                 continue
-            if raw_ln.startswith(';'):
-                fo.write(line)
+            if ls.startswith(';'):
+                if block is not None:
+                    block['lines'].append(line)
+                    block['travel_lines'].append(line)
+                else:
+                    fo.write(line)
                 continue
             if not ls:
-                fo.write(line)
+                if block is not None:
+                    block['lines'].append(line)
+                    block['travel_lines'].append(line)
+                else:
+                    fo.write(line)
                 continue
             if not ls.startswith(('G0', 'G1', 'G10', 'G11')):
                 fo.write(line)
@@ -24219,6 +24462,8 @@ def _quality_fix_file(path):
                 continue
             pr = parse_params(ls)
             has_xy = 'X' in pr or 'Y' in pr
+            if 'F' in pr:
+                feed = pr['F']
             de = 0.0
             if 'E' in pr:
                 de = pr['E'] if e_rel else pr['E'] - e
@@ -24249,23 +24494,23 @@ def _quality_fix_file(path):
                 # naked crossing with the same numbers the file uses elsewhere
                 if has_xy is False and ret_e is None:
                     ret_e = abs(de)
-                    _mf = re.search(r'F(\d+(?:\.\d+)?)', ls)
-                    if _mf:
-                        ret_f = float(_mf.group(1))
+                    ret_f = feed
                 if block is None:
                     block = {'lines': [line], 'travel_lines': [],
                              'travels': []}
                 else:
                     block['lines'].append(line)
+                _keep_block_feed(ls)
                 if has_xy:
                     x = pr.get('X', x)
                     y = pr.get('Y', y)
                 continue
             if de > 0 and not has_xy:
-                if ret_e is not None and unret_e is None:
+                if block is not None and ret_e is not None and unret_e is None:
                     unret_e = de
                 if block is not None:
                     block['lines'].append(line)
+                    _keep_block_feed(ls)
                     _flush(fo)
                 else:
                     fo.write(line)
@@ -24273,6 +24518,7 @@ def _quality_fix_file(path):
             if not has_xy:
                 if block is not None:
                     block['lines'].append(line)
+                    _keep_block_feed(ls)
                 else:
                     fo.write(line)
                 continue
@@ -24281,15 +24527,17 @@ def _quality_fix_file(path):
             ny = pr.get('Y', y)
             if block is None:
                 _n, _s = _scan_travel(x, y, nx, ny)
-                if (_n or _s) and ret_e:
-                    # NAKED crossing over the skin: the slicer gave it no
-                    # armor, we give it the file's own retract. Never a hop
-                    # (that would fight the file's Z handling).
+                if (_n or _s) and ret_e and ret_f is not None and feed is not None:
+                    # Inject only when both the known retract and the original
+                    # travel feed are known. Restore F after the added prime.
                     fo.write(';R2-QF-ARMOR naked %s crossing\n'
                              % ('skin' if _s else 'same-layer'))
-                    fo.write('G1 E-%.4f F%.0f\n' % (ret_e, ret_f))
+                    fo.write('G1 E-%.15g F%.15g\n' % (ret_e, ret_f))
+                    if 'F' not in pr:
+                        fo.write('G1 F%.15g\n' % feed)
                     fo.write(line)
-                    fo.write('G1 E%.4f F%.0f\n' % (unret_e or ret_e, ret_f))
+                    fo.write('G1 E%.15g F%.15g\n' % (unret_e or ret_e, ret_f))
+                    fo.write('G1 F%.15g\n' % feed)
                     injected += 1
                 else:
                     if _n or _s:
@@ -24309,7 +24557,7 @@ def _quality_fix_file(path):
                      'file\'s own retract, %d crossing(s) left as they were '
                      '(no retract in this file)\n'
                      % (dropped, kept, injected, naked))
-        os.replace(tmp, path)
+        _motion_fix_publish(path, tmp, revision, digest)
         return dropped, kept, injected, naked
     try:
         os.remove(tmp)
@@ -24319,6 +24567,12 @@ def _quality_fix_file(path):
 
 
 def _speed_fix_file(path):
+    if _is_data_file(path):
+        raise ValueError('speed fix: data file refused')
+    return _motion_fix_atomic(path, _speed_fix_transform, 'speed')
+
+
+def _speed_fix_transform(path, tmp, revision, digest):
     """R216 (.136n) + R249 (.142e): SPEED fix - the user's definition, exactly.
 
     Speed means SPEED, and it is allowed to be ugly: the nozzle may run over
@@ -24333,7 +24587,6 @@ def _speed_fix_file(path):
         meaning; relative-E files need nothing.
 
     Returns (merged_travels, iron_lines_dropped)."""
-    tmp = path + '.spd'
     merged = 0
     ironed = 0
     e_rel = True
@@ -24359,8 +24612,10 @@ def _speed_fix_file(path):
         pend = None
 
     def _praw(ls, key, cur):
-        m = re.search(r'(?i)[\s]' + key + r'(-?\d*\.?\d+)', ls)
-        return m.group(1) if m else cur
+        for name, value in PARAM_RE.findall(ls[2:]):
+            if name.upper() == key:
+                return value
+        return cur
 
     with open(path, 'r', errors='replace') as fi, open(tmp, 'w') as fo:
         for raw in fi:
@@ -24372,38 +24627,23 @@ def _speed_fix_file(path):
                 e_rel = True
             elif up == 'M82':
                 e_rel = False
+            elif up.startswith('G92 ') and 'E' in parse_params(up):
+                e_val = parse_params(up)['E']
             # a ;TYPE:/;FEATURE: line is a COMMENT - ls is empty for it,
             # the regex needs the raw line
-            tm = TYPE_RE.match(raw_ln)
-            if tm is not None:
+            feature = _qf_type_of(raw_ln)
+            if feature is not None:
                 _flush_travel(fo)
                 was_iron = in_iron
-                in_iron = (_canon_type(tm.group(1)) == 'IRONING')
+                in_iron = (_canon_type(feature[1]) == 'IRONING')
                 if in_iron:
                     e_before_iron = e_val
                     iron_e = None
                 elif was_iron:
                     if not e_rel and iron_e is not None \
                             and e_before_iron is not None \
-                            and abs(iron_e - e_before_iron) > 1e-9:
+                            and iron_e != e_before_iron:
                         fo.write('G92 E%s\n' % iron_e)
-                # the boundary line itself STAYS (an empty ironing block
-                # is honest: the pass was skipped, the structure remains)
-                fo.write(line + '\n')
-                continue
-            if ls.startswith('APPLY_TYPE'):
-                _flush_travel(fo)
-                was_iron = in_iron
-                in_iron = ('TYPE=IRONING' in up)
-                if in_iron:
-                    e_before_iron = e_val
-                    iron_e = None
-                elif was_iron:
-                    if not e_rel and iron_e is not None \
-                            and e_before_iron is not None \
-                            and abs(iron_e - e_before_iron) > 1e-9:
-                        fo.write('G92 E%s\n' % iron_e)
-                # the marker line stays - same rule as ;TYPE: above
                 fo.write(line + '\n')
                 continue
             if not ls or not ls.startswith(('G0', 'G1')) \
@@ -24434,6 +24674,11 @@ def _speed_fix_file(path):
                 _flush_travel(fo)
                 fo.write(line + '\n')
                 continue
+            # Keep annotated travels intact; their comments may be meaningful.
+            if ';' in line:
+                _flush_travel(fo)
+                fo.write(line + '\n')
+                continue
             # pure travel line - extend the chain
             if pend is None:
                 pend = {'x': None, 'y': None, 'f': None, 'n': 0}
@@ -24450,7 +24695,7 @@ def _speed_fix_file(path):
             fo.write('\n; R2-SPEEDFIX: %d travel line(s) merged into '
                      'direct ways, %d ironing move(s) skipped\n'
                      % (merged, ironed))
-        os.replace(tmp, path)
+        _motion_fix_publish(path, tmp, revision, digest)
         return merged, ironed
     try:
         os.remove(tmp)
@@ -30715,10 +30960,14 @@ def watch(directory, interval=5.0, once=False):
                         msg += (', %d crossing(s) stayed as they were (this '
                                 'file has no retract to copy)' % nn)
                     snd = 'r2_done'
+                elif nn:
+                    msg = ('Quality fix: %s unchanged - %d protected block(s); '
+                           '%d possible unprotected crossing(s) left unchanged '
+                           '(no usable retract to copy)' % (base, nk, nn))
+                    snd = 'r2_notice'
                 else:
-                    msg = ('Quality fix: %s needs nothing - %d travel '
-                           'block(s) already protect the skin, no naked '
-                           'crossing found' % (base, nk))
+                    msg = ('Quality fix: %s unchanged - %d protected travel '
+                           'block(s), no unprotected crossing found' % (base, nk))
                     snd = 'r2_notice'
                 _moonraker_gcode('RESPOND MSG=\"%s\"\nM117 QualFix done\n'
                                  '_SOUND_LIB NAME=%s' % (msg, snd))

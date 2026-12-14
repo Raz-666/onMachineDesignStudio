@@ -121,7 +121,7 @@ ck('quality: sacred ink counts across layers - the layer-2 travel over '
 
 # the DROP path: a travel far outside any ink loses its armor
 src = qual_fixture('q5.gcode', [
-    'G1 X60 Y60 E5 F1800',
+    'G1 X60 Y60 E5 F1800', 'G0 X65 Y60 F9000',
     'G10', 'G1 Z0.6 F600', 'G0 X90 Y20 F9000', 'G1 Z0.2 F600', 'G11',
     'G1 X92 Y20 E6 F1800',
 ])
@@ -142,6 +142,7 @@ lines = [
     ';TYPE:Ironing',
     'G1 X12 Y12 E8.4 F300', 'G1 X48 Y12 E8.8', 'G1 X48 Y48 E9.2',
     ';TYPE:Top surface',
+    'G0 X50 Y50 F9000',
     'G1 X50 Y50 E9.6 F1200',
     'G0 X10 Y10 F9000', 'G0 X60 Y60',
     'G1 X80 Y60 E10.0 F1800',
@@ -175,6 +176,7 @@ lines = [
     ';TYPE:Ironing',
     'G1 X12 Y12 E0.1 F300', 'G1 X48 Y12 E0.1',
     ';TYPE:Wall inner',
+    'G0 X50 Y50 F9000',
     'G1 X50 Y50 E0.4 F1800',
     'M107', 'PRINT_END',
 ]
@@ -192,6 +194,7 @@ lines = [
     'APPLY_TYPE TYPE=IRONING',
     'G1 X12 Y12 E0.1 F300', 'G1 X48 Y12 E0.1',
     'APPLY_TYPE TYPE=WALL-OUTER',
+    'G0 X50 Y50 F9000',
     'G1 X50 Y50 E0.4 F1800',
     'M107', 'PRINT_END',
 ]

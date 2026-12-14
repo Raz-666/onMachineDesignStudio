@@ -1357,6 +1357,12 @@ chapter('3','From file to print — the daily workflow',
    ['RETAG','System > File check (2x): upgrades STALE v4 files in place - same markers, new info line (MAXRATE/SEAM/CFG keys/retract verdict), verified original snapshot, idle only, 20 per run'],
    ['Click pacing','multi-value actions (material, presets, range, fixes) insert ~100ms pauses between disk writes - Pi Zero burst protection; no-ops while printing'],
   ],[34*mm,126*mm]),
+  P("<b>Quality / Speed fixes:</b> these reject unsupported or ambiguous motion before rewriting. "
+    "Quality requires G90 and relative extrusion (M83); Speed requires a safe explicit XY and feed "
+    "move after skipped ironing. Unknown macros, arcs and unsafe retract sequences are rejected. "
+    "Quality uses a line-segment heuristic, not a nozzle or obstacle model. Speed removes travel "
+    "waypoints and may cross obstacles. Stop other writers and do not start printing during a fix: "
+    "the revision check is not an exclusive reservation. Offline tests are not a printer test."),
   P("<b>The golden rule:</b> overrides only apply when they are ON. A stored value without ON never touches the "
     "print; the file rules until you switch something on."),
   H2('3.3a Per-file profiles — the memory of every print'),

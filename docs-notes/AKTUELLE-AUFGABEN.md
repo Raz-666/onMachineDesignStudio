@@ -332,7 +332,7 @@ Vollstaendige Herkunft/Abnahmekriterien:
 | A38-16 | T/O/F | LCD/Web/Display: Aktionen/Fehler/Bestaetigung/Ausfall/Neustart. |
 | A38-17 | T/O | Fachliche PDF-Satz-/Bild-/Codeparitaet, nicht nur Builder/Stempel. |
 | A38-18 | T/O | Explizite Formen/StringArt/Schablonen/Texturideen einzeln disponieren. |
-| A38-19 | T/O | Quality/Speed-Fix: echte Oberflaechen/Infill/Ironing-Kreuzungen, Retract/Hop-Orakel. |
+| A38-19 | T/O | Quality/Speed-Fix: .107aa Modal-/Dateirevisionsschutz und Offline-Teiltests; Linienheuristik und reale Oberflaechen-/Kollisionsabnahme bleiben offen. Siehe `QUALITY-SPEED-107aa.md`. |
 | A38-20 | T/O/F | Innenwand/Kanaele/Loecher/Wandstaerke und Geometrie/E-Erhalt ueber Toolkombinationen. |
 | A38-21 | T/O/R/F | Shutdown mit realen Logs/Versionen: Probe/Host/Strom/Transport getrennt. |
 | A38-22 | D | Universelle STL/Organik geparkt; begrenztes Blocks-Occupancy-STL/OBJ separat. |
