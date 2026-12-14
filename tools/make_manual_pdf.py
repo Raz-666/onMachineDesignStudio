@@ -3098,10 +3098,12 @@ chapter('R','Current release: offline corrections',
   P('Live Speed (%) scales feed rates; Velcap (mm/s) is independent. FILE_INFO reports length-weighted '
     'dominant feature feeds, not guaranteed physical speed. Fan modes: SCALE and HARD. Clamp/bridge boost '
     'are retired; legacy settings are retained only for compatibility.'),
+  H2('Ungetesteter Zwischenstand .107t'),
+  P('Range, Blocks and Texture use a partial persistent queue after the saved confirmation. An interrupted running job is not replayed. Before confirmation and for other generators requests can still be lost. Inspect generated paths before printing; no hardware validation has been performed.'),
   H2('Generators, textures, Range and Web'),
   P('Eight active label fonts; retired PIXEL maps to SMOOTH. No Label Flip. Frame backplate is exactly '
-    'three layers; fit uses 0.15 mm clearance per side. Spiral-vase angle unwrap, per-object texture state, '
-    '5x5 blur and MAP tiling are repaired. Range fields are numeric and clamped. WebSocket uses JSON-RPC 2.0, '
+    'three layers; fit uses 0.15 mm clearance per side. Spiral-vase angle unwrap and per-object texture state are implemented but not printer-validated; '
+    '5x5 blur and MAP tiling are available. Range layer detection is an estimate; end layers beyond the detected count are rejected. WebSocket uses JSON-RPC 2.0, '
     'full object names and merged deltas; HTTP fallback after a missing 3-second handshake.'),
   P('The R2 LED subsystem is removed. Hardware appendix wiring is legacy electrical reference only. '
     'Current-release notes supersede older historical UI descriptions. See MANUAL.md for the current detailed reference.'))

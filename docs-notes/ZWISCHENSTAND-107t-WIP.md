@@ -1,7 +1,7 @@
 # Zwischenstand nach .107s – nicht geprüft
 
 Auf ausdrücklichen Wunsch wurden keine Tests oder Testsuiten ausgeführt.
-Dies ist ein Arbeitsstand, keine Druckerfreigabe und kein fertiges Update.
+Dieser Arbeitsstand wird als .107t-Zwischenpaket bereitgestellt; er ist nicht getestet und keine Druckerfreigabe.
 
 ## Logbefund und Änderungen
 
@@ -40,13 +40,13 @@ Dies ist ein Arbeitsstand, keine Druckerfreigabe und kein fertiges Update.
   den Start zeitweise sperren. Dateien werden für die Indexierung nicht
   überschrieben. Ein Range-Quellwechsel zwischen Queue und Ende wird erkannt,
   aber bereits erzeugte Ausgaben können als Teildatei zurückbleiben.
-* Die Textur-Normale wurde gegenüber dem früheren Pfad umgekehrt. Ob OUT
+* Historischer Stand vor dem Konturblock unten: die Textur-Normale wurde gegenüber dem früheren Pfad umgekehrt. Ob OUT
   für beide Umlaufrichtungen, Löcher und offene Konturen nach außen weist,
   ist weiterhin nicht garantiert.
 
-## Weiter offen
+## Weiter offen (historischer Stand vor dem Journal unten)
 
-Die FIFO speichert flüchtige Callbacks und ist nicht rebootpersistent. Bei
+Die ursprüngliche FIFO speichert flüchtige Callbacks und ist nicht rebootpersistent. Bei
 Busy eingefrorene Nonces können mehrere Anfragen desselben Kanals auf den
 letzten Wert reduzieren; nach Neustart werden alte Nonces nicht automatisch
 wiederholt. Andere externe Schreiber/Startbefehle sind nicht vollständig
@@ -82,3 +82,36 @@ an Drucker, Heizungen oder Motoren ist hierdurch bestätigt.
   Spiralpfade, Modi und Loch-/Texturorientierung sind weiterhin offen.
 - Keine Tests oder Druckerprüfung ausgeführt. Dies ist keine installierbare
   Freigabe; frühere Timer-/MCU-Maßnahmen sind ebenfalls nicht verifiziert.
+
+## Weiterer Block: Range, Textur und gemeinsame Hold-Nutzung
+
+- Der Range-Index liest die Layerhöhe begrenzt aus Datei-Anfang **und -Ende**;
+  Orca-/Prusa-Konfiguration steht häufig erst am Schluss. Bei Spiralbewegungen
+  wird der verbleibende Z-Anteil zwischen Indexgrenzen mitgenommen, und
+  Kommentare werden nicht mehr als XYZ-/E-Parameter interpretiert. Das ist
+  weiterhin eine Schätzung, insbesondere bei unbekannter/variabler Layerhöhe
+  oder sequentiellen Objekten; keine pauschale Ablehnung von G91/G92/M82/M83.
+- Textur verwendet einen begrenzten Vorlauf pro Kontur: Umlaufrichtung und
+  Verschachtelung geschlossener Außenkonturen unterscheiden Außenfläche und
+  Löcher, nahe Innenwände können auch bei offenen Konturen die Seite anzeigen.
+  Ohne eindeutige Nachbargeometrie bleibt der Fallback pfadrichtungsbezogen;
+  Dateiheader und Meldung weisen darauf hin. Die winkelbasierte Kopplung
+  mehrerer Innen-/Außenwände und die mechanische Druckbarkeit bleiben Grenzen.
+  Absolute Extrusionswerte werden beim Ausgeben nach ihrer Änderung statt
+  ihrem Vorzeichen bewertet, und aufgelöste Spiralbögen behalten interpoliertes Z.
+- Texturaufträge gehören jetzt nach Speicherbestätigung ebenfalls zum Journal;
+  Quelldatei und MAP-Bild werden vor/nach Ausführung auf Revision geprüft.
+  Vor der Bestätigung sowie für andere Generatoren gelten die oben genannten
+  Eingangs-/Neustartlücken weiterhin.
+- Watcher-Dateiscan, Datei-Fixes, Warteschlangen-Worker und Bereinigung eines
+  verwaisten `gen_busy` nutzen eine gemeinsame lokale Ablauf-Sperre. So kann
+  ein in diesem Prozess noch laufender Scan/Fix nicht mehr gleichzeitig mit
+  einem Generator seinen Hold freigeben. Ein abgebrochener HTTP-Aufruf kann
+  trotzdem unklar bleiben; externe Prozesse sind nicht von dieser lokalen
+  Sperre umfasst. Während eines Drucks bleiben die Fix-Nonces bis Idle liegen.
+- Range und Textur geben in langen Leseläufen kooperativ nach und prüfen
+  STOP. Toolchain-Schritte teilen, wenn möglich, den laufenden Watcherzustand
+  statt eine unabhängige Kopie zu importieren. Nicht alle Generatoren haben
+  kooperative Haltepunkte. Eine Lösung für jeden Timer-Absturz ist dies nicht.
+- Nur statische Syntaxprüfung der bearbeiteten Python-Dateien; keine Tests,
+  kein Hardwarelauf und keine bestätigte Klipper-Installationsprüfung.

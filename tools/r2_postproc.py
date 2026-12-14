@@ -81,8 +81,8 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107s'
-POSTPROC_BUILD = 'R285'
+POSTPROC_RELEASE = 'R2-2026-11-30.107t'
+POSTPROC_BUILD = 'R285t'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
 # and no speed/accel/nozzle parameters. Files carrying an OLD tag are UPGRADED
@@ -1997,7 +1997,9 @@ def _range_needs_modal_normalization(src):
     absolute = True
     e_mode = None
     with open(src, errors='replace') as stream:
-        for line in stream:
+        for _line_i, line in enumerate(stream):
+            if _line_i % 2048 == 0:
+                _job_tick(step=25)
             c = _stripped(line)
             if c == 'G90':
                 absolute = True
@@ -2031,7 +2033,9 @@ def _range_write_modal_normalized(src, target):
     e_absolute = True
     with open(src, errors='replace') as source, open(target, 'w') as out:
         out.write('G90\nM83\n')
-        for raw in source:
+        for _line_i, raw in enumerate(source):
+            if _line_i % 2048 == 0:
+                _job_tick(step=25)
             line = raw.rstrip('\n')
             code, sep, comment = line.partition(';')
             command = code.strip().upper()
@@ -2206,6 +2210,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     _z_in_body_z187 = False    # R187: Z move inside the body before first ink
     with open(src, 'r', errors='replace') as f:
         for raw in f:
+            if n_stream % 2048 == 0:
+                _job_tick(step=25)
             trailing_empty = raw.endswith('\n')
             line = raw[:-1] if trailing_empty else raw
             i = n_stream
@@ -2421,6 +2427,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         with open(src, 'r', errors='replace') as f:
             _i = 0
             for raw in f:
+                if _i % 2048 == 0:
+                    _job_tick(step=25)
                 _ls = raw.strip()
                 if _i >= a_idx and _i < _b:
                     if _stripped(_ls) == 'LAYER_MARK' or _i in _markset287:
@@ -2819,7 +2827,10 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     # the whole range print). Runs as the first command after the TAG, before
     # PRINT_START, with the corrected layer count.
     if file_info_line:
-        file_info_line = re.sub(r'TOTAL_LAYERS=\d+', f'TOTAL_LAYERS={n_layers}', file_info_line)
+        if re.search(r'\bTOTAL_LAYERS=\d+', file_info_line):
+            file_info_line = re.sub(r'\bTOTAL_LAYERS=\d+', f'TOTAL_LAYERS={n_layers}', file_info_line, count=1)
+        else:
+            file_info_line = file_info_line.rstrip() + f' TOTAL_LAYERS={n_layers}'
         # R94 (field log .73): TYPES=/FS_/FA_ described the WHOLE source -
         # features whose layers lie outside the range showed as activatable
         # but never printed. Replace them with what the EXCERPT really
@@ -2855,8 +2866,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         + (f', brim {brim}' if brim else '')
         + ((', floor hole d%gmm' % (fh['r'] * 2.0)) if fh else '')
         + ((', cap hole d%gmm bridge-first' % (th['r'] * 2.0)) if th else ''),
-        '; R79: this file AUTO-SELECTS itself after generation (the source file',
-        '; selection is replaced - nothing is deleted). AS LEGACY = mesh + purge',
+        '; The source selection remains held. Select this derived file explicitly.',
+        '; Nothing is auto-started. AS LEGACY = mesh + purge',
         '; + YOUR pre-print settings (recommended) | AS SLICED = 1:1 (source temps)',
         '; first layer rules apply: 0.2mm layer 1, fan off, L1 temps (Pre-Print)',
         TAG,
@@ -2979,6 +2990,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                     # excerpt, not just indices used for measuring the window.
                     # Yield the original line too: it is an extruding move.
                     for source_index, source_line in enumerate(f):
+                        if source_index % 2048 == 0:
+                            _job_tick(step=25)
                         if source_index in _markset287:
                             yield source_index, 'LAYER_MARK\n'
                         yield source_index, source_line
@@ -9709,7 +9722,7 @@ def _printer_idle_strict(host='127.0.0.1', port=7125):
 # loops, klipper always wins the CPU (os.nice on the watcher).
 _JOB_YIELD = {'on': False, 'n': 0}
 import threading as _threading133
-_JOB_STATE = {'queue': [], 'keys': set(), 'busy': False,
+_JOB_STATE = {'queue': [], 'keys': set(), 'busy': False, 'aux_busy': False,
               'lock': _threading133.Lock(),
               # R224 (.136v field review): the CURRENT build thread (normal
               # or abandoned-stuck) + the zombie marker. gen_busy and the
@@ -9802,8 +9815,8 @@ def _genq_push():
     if _GENQ_PUSHED[0] == n:
         return
     try:
-        _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_queue_cnt VALUE=%d' % n)
-        _GENQ_PUSHED[0] = n
+        if _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_queue_cnt VALUE=%d' % n):
+            _GENQ_PUSHED[0] = n
     except Exception:                                       # noqa: BLE001
         pass
 
@@ -25054,7 +25067,7 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
                         try:
                             _lh_scan = float(cfg['layer_height'])
                             if 0.04 <= _lh_scan <= 0.6:
-                                scan.spiral_threshold = max(0.035, _lh_scan - 0.002)
+                                scan.spiral_threshold = _lh_scan
                                 scan.max_layer_step = min(0.6, max(0.35, _lh_scan * 2 + 0.001))
                         except ValueError:
                             pass
@@ -25741,7 +25754,10 @@ class _ZScan:
         self.z_origin = 0.0      # G92 offset; coordinate resets are not physical moves
 
     def step(self, i, j, ls):
-        command = ls.split(';', 1)[0].strip().split(None, 1)
+        # Slicer comments may contain axis-like words; never treat them as
+        # motion parameters or positive extrusion for the layer index.
+        ls = ls.split(';', 1)[0].strip()
+        command = ls.split(None, 1)
         command = command[0].upper() if command else ''
         if command == 'G90':
             self.absolute = True
@@ -25820,10 +25836,12 @@ class _ZScan:
         elif 0 < dz <= 0.05:
             self.small_rises += 1
             self.acc += dz
-            if self.acc >= self.spiral_threshold:
+            if self.acc + 1e-9 >= self.spiral_threshold:
                 self.inserts.append(('before', i, j))
                 self.rises += 1
-                self.acc = 0.0
+                # Keep fractional excess: throwing it away on every turn
+                # systematically undercounts long continuous vase paths.
+                self.acc = max(0.0, self.acc - self.spiral_threshold)
         elif dz > self.max_layer_step:
             # Unusually large extrusion jumps remain physical estimates,
             # but are too ambiguous to insert a live layer marker safely.
@@ -28463,6 +28481,41 @@ def _preview_remember(pfn, ppath, ok, epoch=None):
     _preview_last['epoch'] = epoch
 
 
+def _range_layer_height(path):
+    """Read bounded header/footer metadata without scanning on the reactor.
+
+    Prusa/Orca often put their slicer configuration at the *end* of the file,
+    after all extrusion. Looking only until first extrusion misses it and made
+    vase layer indexing silently fall back to 0.18 mm.
+    """
+    try:
+        with open(path, 'rb') as stream:
+            head = stream.read(131072)
+            stream.seek(0, os.SEEK_END)
+            size = stream.tell()
+            stream.seek(max(0, size - 262144))
+            tail = stream.read(262144)
+        chunks = [head.decode('utf-8', 'replace'), tail.decode('utf-8', 'replace')]
+        for text in chunks:
+            for line in text.splitlines():
+                if line.lstrip().startswith('_FILE_INFO'):
+                    match = re.search(r'\bLAYER_HEIGHT=([\d.]+)', line)
+                    if match:
+                        height = float(match.group(1))
+                        if 0.04 <= height <= 0.6:
+                            return height
+        for text in chunks:
+            for line in text.splitlines():
+                match = CFG_RE.match(line)
+                if match and match.group(1).lower() == 'layer_height':
+                    height = float(first_value(match.group(2)))
+                    if 0.04 <= height <= 0.6:
+                        return height
+    except (OSError, ValueError, TypeError):
+        pass
+    return None
+
+
 def _range_boundaries(path):
     """Return existing and inferred layer positions for Range and preview.
 
@@ -28473,6 +28526,10 @@ def _range_boundaries(path):
     combining different objects into a misleading global sequence.
     """
     scan = _ZScan()
+    height = _range_layer_height(path)
+    if height:
+        scan.spiral_threshold = height
+        scan.max_layer_step = min(0.6, max(0.35, height * 2 + 0.001))
     real = set()
     inferred = set()
     pending_mark = False
@@ -28482,7 +28539,7 @@ def _range_boundaries(path):
             if i % 2048 == 0:
                 _job_tick(step=25)
             line = raw.strip()
-            if scan.first_index is None:
+            if height is None and scan.first_index is None:
                 h = None
                 m = re.search(r'\bLAYER_HEIGHT=([\d.]+)', line) if line.startswith('_FILE_INFO') else None
                 if m:
@@ -28495,7 +28552,7 @@ def _range_boundaries(path):
                         except (ValueError, TypeError):
                             pass
                 if h and 0.04 <= h <= 0.6:
-                    scan.spiral_threshold = max(0.035, h - 0.002)
+                    scan.spiral_threshold = h
                     scan.max_layer_step = min(0.6, max(0.35, h * 2 + 0.001))
             if _stripped(line) == 'LAYER_MARK':
                 real.add(i)
@@ -30259,7 +30316,21 @@ def watch(directory, interval=5.0, once=False):
 
     FIX_DONE = []          # Files fixed this pass (readiness notification)
 
-    def file_fix(kind, name):
+    def _take_aux():
+        # The watcher scanner/file fixes and the worker all used the same
+        # unowned gen_busy bit. Serialize their hold lifetimes locally so one
+        # cannot clear another's flag or rewrite its input concurrently.
+        with _JOB_STATE['lock']:
+            if _JOB_STATE['busy'] or _JOB_STATE.get('aux_busy'):
+                return False
+            _JOB_STATE['aux_busy'] = True
+            return True
+
+    def _release_aux():
+        with _JOB_STATE['lock']:
+            _JOB_STATE['aux_busy'] = False
+
+    def _file_fix_inline(kind, name):
         """R85: fix a file IN PLACE - no re-upload (LCD: Pre-Print > File >
         RetFix file / Vol->mm fix queues itself via a save_variables nonce).
         Sound protocol: r2_confirm comes from the macro (start), this end
@@ -30508,6 +30579,15 @@ def watch(directory, interval=5.0, once=False):
             # block every print start forever
             _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=0')
 
+    def file_fix(kind, name):
+        if not _take_aux():
+            return False
+        try:
+            _file_fix_inline(kind, name)
+            return True
+        finally:
+            _release_aux()
+
     def data_head_if_text(p):
         try:
             with open(p, 'rb') as f:
@@ -30549,7 +30629,7 @@ def watch(directory, interval=5.0, once=False):
             except Exception:                             # noqa: BLE001
                 return None
 
-        def _work_file281(p, fn, key):
+        def _work_file281_inline(p, fn, key):
             # R281: EVERY per-file rewrite (center-exclude upgrade, meta
             # finalize, the tagging pass - which now also VERIFIES the
             # file's tags against its geometry) runs under the gen_busy
@@ -30749,7 +30829,14 @@ def watch(directory, interval=5.0, once=False):
                           'and the rest retry on the next pass' % fn,
                           flush=True)
                     return
-                _work_file281(p, fn, key)
+                if not _take_aux():
+                    # Leave unseen so the next idle scan picks it up.
+                    stats['deferred'] += 1
+                    return
+                try:
+                    _work_file281_inline(p, fn, key)
+                finally:
+                    _release_aux()
         # R98 (field log .75): backlog bookkeeping - the initial message
         # reports what is deferred, the last chunk reports completion
         if stats['deferred']:
@@ -31008,26 +31095,20 @@ def watch(directory, interval=5.0, once=False):
             with _JOB_STATE['lock']:
                 if not _JOB_STATE['queue'] or _JOB_STATE['queue'][0] is not item:
                     continue
-                _JOB_STATE['queue'].pop(0)
-                _JOB_STATE['busy'] = True
-                _JOB_YIELD['on'] = True
-                _n236 = len(_JOB_STATE['queue'])
+                _aux_wait = bool(_JOB_STATE.get('aux_busy'))
+                if not _aux_wait:
+                    _JOB_STATE['queue'].pop(0)
+                    _JOB_STATE['busy'] = True
+                    _JOB_YIELD['on'] = True
+                    _n236 = len(_JOB_STATE['queue'])
+            if _aux_wait:
+                # Never spin on a long file rewrite: Klipper needs the CPU.
+                time.sleep(0.5)
+                continue
             # The worker does not sample motion while a job runs.
             # Require a new idle window before starting the next one.
             worker_idle_since = None
             _genq_push()
-            if time.monotonic() - t_spawn > 3.0:
-                # queued behind another job / a busy phase: this build STARTS
-                # now - say so (the .120 field log: sounds got lost when
-                # several generations ran back to back)
-                try:
-                    _moonraker_gcode(
-                        'RESPOND MSG="[queue] %s: building now%s"\n'
-                        'M117 %s building\n_PLAY_JOB_START'
-                        % (name, (' - %d waiting' % _n236) if _n236 else '',
-                           name))
-                except Exception:                           # noqa: BLE001
-                    pass
             _job_led(1, force=True)
             # Acquire in Klipper's G-code serialization context: if the user
             # already decided to print, never start work based on a stale poll.
@@ -31069,6 +31150,18 @@ def watch(directory, interval=5.0, once=False):
                     _genq_push()
                     time.sleep(5.0)
                     continue
+            if time.monotonic() - t_spawn > 3.0:
+                # queued behind another job / a busy phase: this build STARTS
+                # now - say so (the .120 field log: sounds got lost when
+                # several generations ran back to back)
+                try:
+                    _moonraker_gcode(
+                        'RESPOND MSG="[queue] %s: building now%s"\n'
+                        'M117 %s building\n_PLAY_JOB_START'
+                        % (name, (' - %d waiting' % _n236) if _n236 else '',
+                           name))
+                except Exception:                           # noqa: BLE001
+                    pass
             # R223: the build runs in its own thread so a wedged one can be
             # abandoned (header note above). fn() never blocks the worker.
             box = {}
@@ -31363,6 +31456,25 @@ def watch(directory, interval=5.0, once=False):
                 args['out_dir'] = _gensub(directory, 'range')
                 out, _ = make_range(src, int(payload['start']), int(payload['end']), **args)
                 outputs = [out]
+            elif kind == 'texture':
+                from r2_texture import apply_texture
+                args = dict(payload['args'])
+                map_revision = tuple(payload.get('map_revision') or ())
+                map_path = args.get('map_file')
+                if map_revision and (not map_path or _preview_key('', map_path) != map_revision):
+                    raise ValueError('Queued texture image changed or disappeared; submit again')
+                output, info = apply_texture(src, out_dir=_gensub(directory, 'texture'),
+                                             progress=_job_led,
+                                             tick=lambda: _job_tick(step=25), **args)
+                if map_revision and _preview_key('', map_path) != map_revision:
+                    raise ValueError('Texture image changed during generation; inspect output and retry')
+                _meta_finalize(output, src=src)
+                print('[texture] %s: %d shifted, %d ambiguous contours' %
+                      (info['file'], info['shifted'], info.get('normal_ambiguous', 0)), flush=True)
+                if info.get('normal_ambiguous'):
+                    _moonraker_gcode('RESPOND MSG="Texture: %d open or ambiguous contours use path-side fallback; inspect preview"' %
+                                     info['normal_ambiguous'], retries=1)
+                outputs = [output]
             elif kind == 'blocks':
                 from r2_extra_generators import run_export
                 from r2_nozzle import configured_nozzle
@@ -31551,7 +31663,7 @@ def watch(directory, interval=5.0, once=False):
                         print('[queue] invalid saved request %s: %r' % (jid, exc), flush=True)
                         continue
                     if _spawn_job(kind.title(), 'persist:' + jid, fn,
-                                  ram_min=110 if kind == 'blocks' else 60,
+                                  ram_min=110 if kind in ('blocks', 'texture') else 60,
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1
@@ -31588,6 +31700,9 @@ def watch(directory, interval=5.0, once=False):
                 # missing entirely. The r143 audit parses this tuple
                 # comment-safe since R186, parentheses are fine.
                 'range_nonce',
+                'retract_fix_nonce', 'vol_fix_nonce', 'flowcap_fix_nonce',
+                'travelacc_fix_nonce', 'segments_fix_nonce',
+                'quality_fix_nonce', 'speed_fix_nonce',
                 # R169: optimized-copy jobs wait for idle too (disk I/O
                 # during a print is the .125 shutdown lesson)
                 'opt_nonce', 'opt_load_nonce',
@@ -31657,39 +31772,20 @@ def watch(directory, interval=5.0, once=False):
             # the flag healthy (or a real job owns it).
             _gb227 = str(rv.get('gen_busy', '0')).strip().strip('\'"') \
                 .lower() in ('1', 'true', 'on', 'yes')
-            if _gb227 \
-                    and not _JOB_STATE.get('busy') \
-                    and (_JOB_STATE.get('thread') is None
-                         or not _JOB_STATE['thread'].is_alive()):
-                # R228 (.136y field log): rate-limit EVERYTHING to one
-                # attempt per 10 s (the announce as well as the silent
-                # retries - the print-start backlog scan runs tight passes
-                # and amplified the pushes 8x in 8 s), and GATE on klippy
-                # being ready: every push into a shutdown klippy re-printed
-                # the whole 'MCU shutdown: Timer too close' banner to every
-                # client (the field log stormed it 2x per 6 s after the
-                # crash). Klippy down/error -> silent skip, retry later.
-                if time.monotonic() - _JOB_STATE.get('gb227_t', 0.0) >= 10.0:
-                    _JOB_STATE['gb227_t'] = time.monotonic()
-                    _inf228 = _moonraker_json('/server/info')
-                    if _inf228 \
-                            and str(_inf228.get('klippy_state', '')) == 'ready':
-                        if not _JOB_STATE.get('stale_gb227'):
-                            _JOB_STATE['stale_gb227'] = True
-                            _moonraker_gcode(
-                                'SAVE_VARIABLE VARIABLE=gen_busy VALUE=0\n'
-                                'RESPOND MSG="[queue] stale gen_busy cleared (no '
-                                'generator is running - the flag survived a '
-                                'restart/error) - print starts are free"\n'
-                                'M117 Queue free')
-                            print('[queue] stale gen_busy cleared (reconciled)',
-                                  flush=True)
-                        else:
-                            # announced already - silent retry
-                            _moonraker_gcode(
-                                'SAVE_VARIABLE VARIABLE=gen_busy VALUE=0')
-            else:
-                # flag healthy (or a real job owns it) - rearm the latch
+            if _gb227 and _take_aux():
+                try:
+                    if time.monotonic() - _JOB_STATE.get('gb227_t', 0.0) >= 10.0:
+                        _JOB_STATE['gb227_t'] = time.monotonic()
+                        _inf228 = _moonraker_json('/server/info')
+                        if _inf228 and str(_inf228.get('klippy_state', '')) == 'ready':
+                            ok = _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=0', retries=1)
+                            if ok and not _JOB_STATE.get('stale_gb227'):
+                                _JOB_STATE['stale_gb227'] = True
+                                _moonraker_gcode('RESPOND MSG="[queue] stale generator hold cleared"', retries=1)
+                                print('[queue] stale gen_busy cleared (reconciled)', flush=True)
+                finally:
+                    _release_aux()
+            elif not _gb227:
                 _JOB_STATE['stale_gb227'] = False
             # R166: publish which core is running (postproc_build). The
             # update script queries it to PROVE the restart took effect;
@@ -32415,15 +32511,15 @@ def watch(directory, interval=5.0, once=False):
         try:
             rfn85 = rv.get('retract_fix_nonce', '')
             if rfn85 and rfn85 != last_retract_fix_nonce:
-                last_retract_fix_nonce = rfn85
-                file_fix('retract', str(rv.get('retract_fix_file', '')).strip())
+                if file_fix('retract', str(rv.get('retract_fix_file', '')).strip()):
+                    last_retract_fix_nonce = rfn85
         except Exception as e:                              # noqa: BLE001
             print(f'[retractfix] poll error: {e!r}', flush=True)
         try:
             vfn85 = rv.get('vol_fix_nonce', '')
             if vfn85 and vfn85 != last_vol_fix_nonce:
-                last_vol_fix_nonce = vfn85
-                file_fix('vol', str(rv.get('vol_fix_file', '')).strip())
+                if file_fix('vol', str(rv.get('vol_fix_file', '')).strip()):
+                    last_vol_fix_nonce = vfn85
         except Exception as e:                              # noqa: BLE001
             print(f'[volfix] poll error: {e!r}', flush=True)
         # R133 (field log .93): these two blocks were MISSING - the macros
@@ -32434,41 +32530,38 @@ def watch(directory, interval=5.0, once=False):
         try:
             fcn85 = rv.get('flowcap_fix_nonce', '')
             if fcn85 and fcn85 != last_flowcap_nonce:
-                last_flowcap_nonce = fcn85
-                file_fix('flowcap', str(rv.get('flowcap_fix_file', '')).strip())
+                if file_fix('flowcap', str(rv.get('flowcap_fix_file', '')).strip()):
+                    last_flowcap_nonce = fcn85
         except Exception as e:                              # noqa: BLE001
             print(f'[flowcap] poll error: {e!r}', flush=True)
         try:
             tan85 = rv.get('travelacc_fix_nonce', '')
             if tan85 and tan85 != last_travelacc_nonce:
-                last_travelacc_nonce = tan85
-                file_fix('travelacc', str(rv.get('travelacc_fix_file', '')).strip())
+                if file_fix('travelacc', str(rv.get('travelacc_fix_file', '')).strip()):
+                    last_travelacc_nonce = tan85
         except Exception as e:                              # noqa: BLE001
             print(f'[travelacc] poll error: {e!r}', flush=True)
         try:
             sgn85 = rv.get('segments_fix_nonce', '')
             if sgn85 and sgn85 != last_segments_nonce:
-                last_segments_nonce = sgn85
-                file_fix('segments',
-                         str(rv.get('segments_fix_file', '')).strip())
+                if file_fix('segments', str(rv.get('segments_fix_file', '')).strip()):
+                    last_segments_nonce = sgn85
         except Exception as e:                              # noqa: BLE001
             print(f'[segfix] poll error: {e!r}', flush=True)
         # R216 (.136n): QUALITY fix - the golden rule on a sliced file
         try:
             qfn216 = rv.get('quality_fix_nonce', '')
             if qfn216 and qfn216 != last_quality_nonce:
-                last_quality_nonce = qfn216
-                file_fix('quality',
-                         str(rv.get('quality_fix_file', '')).strip())
+                if file_fix('quality', str(rv.get('quality_fix_file', '')).strip()):
+                    last_quality_nonce = qfn216
         except Exception as e:                              # noqa: BLE001
             print(f'[qualfix] poll error: {e!r}', flush=True)
         # R216 (.136n): SPEED fix - direct ways + ironing skipped
         try:
             sfn216 = rv.get('speed_fix_nonce', '')
             if sfn216 and sfn216 != last_speed_nonce:
-                last_speed_nonce = sfn216
-                file_fix('speed',
-                         str(rv.get('speed_fix_file', '')).strip())
+                if file_fix('speed', str(rv.get('speed_fix_file', '')).strip()):
+                    last_speed_nonce = sfn216
         except Exception as e:                              # noqa: BLE001
             print(f'[spdfix] poll error: {e!r}', flush=True)
         # R133c: GEN_QUEUE_CANCEL - drop everything still waiting (the
@@ -34199,108 +34292,40 @@ def watch(directory, interval=5.0, once=False):
         except Exception as e:                              # noqa: BLE001
             print(f'[seal] poll error: {e!r}', flush=True)
 
-        # R91: TEXTURE tool (texture_nonce) - fuzzy skin / bumps on an EXISTING
-        # file. Separate script, lazy import; writes a NEW _TX file - never an
-        # overwrite, never auto-started (the user checks it in the 3D viewer).
-        # R160b (.120 field log): (1) the source keeps its SUBFOLDER path -
-        # the old basename strip broke every texture on a file from Texture/,
-        # Labels/ ... (the TX output auto-selects itself, so a follow-up
-        # texture always hit 'source file not found' = one error beep, no
-        # file). (2) The build runs as a QUEUED JOB (it used to freeze the
-        # whole poller) with the per-job start/done/abort sounds.
+        # Texture requests use the same durable, revision-checked queue as
+        # Range/Blocks. A request is consumed only after journal acceptance.
         try:
             _tx91 = rv.get('texture_nonce', '')
             if _tx91 and _tx91 != last_texture_nonce:
-                last_texture_nonce = _tx91
-                from r2_texture import apply_texture          # lazy (R91 rule)
-                _rel91 = str(rv.get('texture_file', '') or '').strip().lstrip('/')
-                if '..' in _rel91 or _rel91.startswith('/'):
-                    _rel91 = os.path.basename(_rel91)
+                _rel91, _src91 = _file_fix_target(directory, str(rv.get('texture_file', '') or '').strip())
+                _rev91 = _preview_key('', _src91)
+                if _rev91 is None:
+                    raise ValueError('Texture source does not exist')
                 _bed91 = _bed_limits(os.path.join(
-                    os.path.dirname(os.path.abspath(directory.rstrip('/'))),
-                    'config', 'printer.cfg'))
-                # R237 (.136ah field report 'cannot load images as MAP'):
-                # texture_map is a RELATIVE name (bare root copy or subfolder
-                # pick) - the texture script resolves relatives against the
-                # SOURCE file's folder, which breaks for sources from
-                # Texture/, Labels/ ... Resolve to an ABSOLUTE path here:
-                # the subfolder pick first, then its root copy.
+                    os.path.dirname(os.path.abspath(directory.rstrip('/'))), 'config', 'printer.cfg'))
                 _map91 = str(rv.get('texture_map', '') or '').strip().lstrip('/')
-                if _map91 and '..' not in _map91.split('/'):
-                    _mapc91 = [os.path.join(directory, _map91),
-                               os.path.join(directory, os.path.basename(_map91))]
-                    _map91 = next((c for c in _mapc91 if os.path.isfile(c)),
-                                  _mapc91[0])
-                elif _map91:
-                    _map91 = os.path.basename(_map91)
-                # NOTE: fuzzy/bump values are ABSOLUTE mm - no hidden scaling
-                # (blind-safe parameter rule)
+                if _map91:
+                    _map_rel, _map91 = _file_fix_target(directory, _map91)
+                    if not os.path.isfile(_map91):
+                        _, _map91 = _file_fix_target(directory, os.path.basename(_map_rel))
                 _tpar91 = _texture_watch_params(rv, _map91, _bed91)
-
-                def _texture_job91(rel=_rel91, par=_tpar91, rvq=rv):
-                    out_t, info_t = apply_texture(
-                        os.path.join(directory, rel),
-                        out_dir=_gensub(directory, 'texture'), progress=_job_led,
-                        **par)
-                    _meta_finalize(out_t,
-                                   src=os.path.join(directory, rel))  # R212
-                    _snap175 = ''
-                    if info_t.get('mode') == 'BUMPS':
-                        _snap175 = (' [seamless: %d ridges x %d Z-repeats '
-                                    '(eff. %.1f / %.1f mm)]'
-                                    % (info_t.get('ridges', 0),
-                                       info_t.get('z_repeats', 0),
-                                       info_t.get('eff_size', 0.0),
-                                       info_t.get('eff_zsize', 0.0)))
-                        if info_t.get('tilt'):
-                            _snap175 += (' [optional tilt %.1f deg]'
-                                         % info_t['tilt'])
-                        if info_t.get('map_mode') == 'ONCE':
-                            _snap175 += (' [MAP once around, %s]'
-                                         % info_t.get('map_pos', 'CENTER'))
-                        if info_t.get('subdivisions'):
-                            _snap175 += (' [resampled %d segments at <=%.1fmm]'
-                                         % (info_t['subdivisions'],
-                                            info_t.get('sample_step_mm', 1.5)))
-                    _snap237 = ''
-                    if info_t.get('m204_scrub'):
-                        _snap237 = (' [legacy _M204 renamed: %d]'
-                                    % info_t['m204_scrub'])
-                    _msg = ('Texture: %s -> %s (%s%s, %d outer-wall points '
-                            'shifted, %d layers)%s%s'
-                            % (info_t['src'], info_t['file'],
-                               info_t['mode'], _snap175,
-                               info_t['shifted'],
-                               info_t['layers'],
-                               _snap237,
-                               _sel_note(rvq, ' - selected for printing '
-                                             '(replaces the source selection)',
-                                         ' - check it in the 3D viewer, '
-                                         'nothing auto-starts')))
-                    try:
-                        _moonraker_gcode(
-                            'RESPOND MSG="%s"\nM117 Texture ready\n'
-                            '_SOUND_LIB NAME=r2_done' % _msg
-                            + _sel_line(rvq, os.path.relpath(out_t,
-                                                             directory)))
-                    except Exception as me:                   # noqa: BLE001
-                        print(f'[texture] moonraker unreachable '
-                              f'({me.__class__.__name__})', flush=True)
-                    print(f'[texture] {info_t["file"]}: OK '
-                          f'({info_t["shifted"]} pts, {info_t["secs"]}s)',
-                          flush=True)
-                    return [out_t]
-
-                _spawn_job('Texture', 'texture:%s:%s' % (
-                    _rel91, sorted(_tpar91.items())), _texture_job91)
-        except ValueError as ve91:
-            try:
-                _moonraker_gcode(
-                    'RESPOND MSG="Texture: %s"\nM117 Texture error\n'
-                    '_SOUND_LIB NAME=r2_error' % ve91)
-            except Exception:                               # noqa: BLE001
-                pass
-            print(f'[texture] guard: {ve91}', flush=True)
+                _map_revision = None
+                if str(_tpar91['mode']).upper() == 'BUMPS' and str(_tpar91['bump_pattern']).upper() == 'MAP':
+                    _map_revision = _preview_key('', _map91) if _map91 else None
+                    if _map_revision is None:
+                        raise ValueError('Texture map image does not exist')
+                else:
+                    _tpar91['map_file'] = None
+                _payload91 = {'source': _rel91, 'revision': list(_rev91),
+                              'args': _tpar91,
+                              'map_revision': list(_map_revision) if _map_revision else None}
+                if _spawn_job('Texture', 'texture-request:%s' % _tx91,
+                              _durable_job('texture', _payload91), ram_min=110,
+                              durable=('texture', _payload91)):
+                    last_texture_nonce = _tx91
+        except Exception as exc:
+            print('[texture] request not queued: %r' % exc, flush=True)
+            _durable_warn()
 
         # R176 (.130 wish list): SCALE X/Y - the wish list wanted the flow
         # recomputed with it. The engine rescales E per move (the 100%

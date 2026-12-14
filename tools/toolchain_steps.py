@@ -32,6 +32,7 @@
 
 import importlib.util
 import os
+import sys
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _PP = None
@@ -48,10 +49,18 @@ def _engines():
     """Lazy-Import der aktiven Engines (kostet nichts, solange nicht gebraucht)."""
     global _PP, _TEX
     if _PP is None:
-        spec = importlib.util.spec_from_file_location(
-            'r2_postproc_steps', os.path.join(_ROOT, 'tools', 'r2_postproc.py'))
-        _PP = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(_PP)
+        # Reuse the active watcher module so its STOP flag and yield state are
+        # shared with chain steps. A second import silently created another
+        # _JOB_STATE and made cooperative cancellation ineffective.
+        engine = os.path.realpath(os.path.join(_ROOT, 'tools', 'r2_postproc.py'))
+        for candidate in (sys.modules.get('__main__'), sys.modules.get('r2_postproc')):
+            if candidate and os.path.realpath(getattr(candidate, '__file__', '') or '') == engine:
+                _PP = candidate
+                break
+        if _PP is None:
+            spec = importlib.util.spec_from_file_location('r2_postproc_steps', engine)
+            _PP = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(_PP)
         spec2 = importlib.util.spec_from_file_location(
             'r2_texture_steps', os.path.join(_ROOT, 'tools', 'r2_texture.py'))
         _TEX = importlib.util.module_from_spec(spec2)
@@ -301,7 +310,7 @@ def system_step_runner(tool, params, bed=None, nozzle=.4):
                 seed=int(float(_pick(params, 'seed', 'texture_seed',
                                      default=91))),
                 zsize=float(zsize) if zsize else None,
-                bed=limits)
+                bed=limits, tick=lambda: pp._job_tick(step=25))
             _relocate(out, out_path)
 
         return None

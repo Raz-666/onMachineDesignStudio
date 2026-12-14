@@ -61,7 +61,7 @@ class DurableQueue:
             self._fd = None
 
     def enqueue(self, kind, payload):
-        if kind not in ('range', 'blocks') or not isinstance(payload, dict):
+        if kind not in ('range', 'blocks', 'texture') or not isinstance(payload, dict):
             raise ValueError('unsupported durable generator job')
         text = json.dumps({'schema': self.SCHEMA, 'data': payload},
                           ensure_ascii=True, sort_keys=True, allow_nan=False)
@@ -109,7 +109,7 @@ def main():
     """Read-only inspection; the live watcher retains its exclusive owner lock."""
     import argparse
     from pathlib import Path
-    parser = argparse.ArgumentParser(description='Show persistent Range/Blocks jobs (read only)')
+    parser = argparse.ArgumentParser(description='Show persistent Range/Blocks/Texture jobs (read only)')
     parser.add_argument('--data-dir', default=os.path.expanduser('~/printer_data'))
     args = parser.parse_args()
     path = Path(args.data_dir).expanduser().resolve() / '.r2-generator-queue.sqlite3'
