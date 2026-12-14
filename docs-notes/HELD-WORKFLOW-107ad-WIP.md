@@ -26,8 +26,14 @@ Ursache; elektrische, mechanische und Host-Ursachen bleiben offen.
   E-Basis am Übergang und übernimmt den dort aktiven Feature-Typ. Bereits mit
   dem alten Verfahren erzeugte betroffene Dateien nicht unbesehen drucken.
 * Die Feature-Zuordnung wertet E-Deltas und markierte XY-Bewegungen statt nur
-  des Vorzeichens absoluter E-Koordinaten aus. Generator-Header verwenden die
-  beobachteten Typen und grob streckengewichtete angeforderte Werte. Dies ist
+  des Vorzeichens absoluter E-Koordinaten aus. Die zugrunde liegende
+  Modalgrammatik (G90/G91/M82/M83/G92, kompakte Wortformen, Ablehnung ganzer
+  Zeilen) folgt seit Teilblock A38-09 per Zeilenorakel der gepinnten
+  Klipper-Referenz; Feature-Ink verlangt bewegte XY-Strecke oder I/J-Bogen
+  und Generator-Header gewichten echte Pfadlängen inkl. Bogenlänge - Details:
+  [FEATURE-MODAL-ORAKEL.md](FEATURE-MODAL-ORAKEL.md). Generator-Header
+  verwenden die beobachteten Typen und die gewichteten angeforderten Werte.
+  Dies ist
   keine Simulation der tatsächlich durch Makros veränderten Geschwindigkeit oder
   des physischen Materialflusses; unmarkierte alte Dateien behalten ihre
   ungeprüften Angaben. Vollkreis-Bögen ohne weitere auswertbare G1-Geometrie

@@ -1266,6 +1266,42 @@ def parse_params(code):
     return out
 
 
+# klippy/gcode.py args_r of the pinned Klipper reference (9ef7a5b): words are
+# upper-case letter runs; spacing is optional ('G1X10E5' parses like
+# 'G1 X10 E5'), values are the raw text between word letters and may be
+# empty or garbage ('G1 E-').
+_KLIPPER_ARGS_RE = re.compile('([A-Z_]+|[A-Z*])')
+
+# Line forms of gcode commands that the spaced-word regexes downstream
+# (' E5', ' Z0.4', '^(G0|G1|G2|G3)\b') cannot translate: tabs, whitespace
+# inside a word ('X 10'), compact command/word or digit-letter junctions
+# ('G1X10E5', 'G92E0', 'X10e5' which the firmware reads as X=10 plus an E
+# word). Such lines must go through the canonical normalizer first.
+_GCODE_NONCANON_RE = re.compile(r'[\t]|(?<=[A-Za-z])\s+[+\-.\d]|\d[A-Za-z]')
+
+
+def _klipper_command_words(code):
+    """Command name + raw word strings, faithful to pinned klippy/gcode.py.
+
+    Returns (cmd, words) with the exact command name the firmware would look
+    up ('G1', not 'G01' - leading-zero aliases are unknown commands there and
+    move nothing), optional N line numbers skipped, and word letters mapped to
+    their raw value text ('' when no value follows). words is empty when the
+    line carries no command.
+    """
+    code = code.split(';', 1)[0].strip().upper()
+    if not code:
+        return None, {}
+    parts = _KLIPPER_ARGS_RE.split(code)
+    if len(parts) > 1 and ''.join(parts[:2]) == 'N':
+        head, tail = parts[3:5], parts[5:]
+    else:
+        head, tail = parts[:3], parts[3:]
+    cmd = ''.join(head).strip()
+    words = {tail[i]: tail[i + 1].strip() for i in range(0, len(tail) - 1, 2)}
+    return cmd, words
+
+
 def first_value(raw):
     """Orca writes multi-extruder values as '0.055,0.1' or 'PLA;PLA' - first."""
     return re.split(r'[,;]', raw)[0].strip()
@@ -1993,7 +2029,16 @@ _RANGE_FLOOR_SPD = 40.0        # mm/s, the honest _FILE_INFO twin
 
 
 def _range_needs_modal_normalization(src):
-    """Detect modal moves that the original Range shifter cannot translate."""
+    """Detect moves the original Range shifter cannot translate faithfully.
+
+    Triggers: modal commands the shifter rewrites by exact string, G92 that
+    changes XYZ origins (or zeroes all axes when no X/Y/Z/E word is present),
+    relative XYZ/E moves - plus every non-canonical line form of these
+    commands (compact junctions 'G1X10E5', tabs, whitespace inside a word
+    'X 10', digit-letter value junctions 'X10e5' which the firmware reads as
+    X=10 with an E word), because the downstream word regexes assume spaced
+    words and must never see those lines.
+    """
     absolute = True
     e_mode = None
     with open(src, errors='replace') as stream:
@@ -2001,22 +2046,33 @@ def _range_needs_modal_normalization(src):
             if _line_i % 2048 == 0:
                 _job_tick(step=25)
             c = _stripped(line)
-            if c == 'G90':
+            cmd, raw = _klipper_command_words(c)
+            if cmd == 'G90':
                 absolute = True
-            elif c == 'G91':
+            elif cmd == 'G91':
                 absolute = False
-            elif c in ('M82', 'M83'):
-                if e_mode is not None and e_mode != c:
+            elif cmd in ('M82', 'M83'):
+                if e_mode is not None and e_mode != cmd:
                     return True
-                e_mode = c
-            elif re.match(r'^G92(?:\s|$)', c):
-                axes = parse_params(c[3:])
-                if not axes or any(k in axes for k in 'XYZ'):
+                e_mode = cmd
+            elif cmd == 'G92':
+                if not any(k in raw for k in 'XYZE') or any(k in raw for k in 'XYZ'):
                     return True
-            elif not absolute and RMOVE_RE.match(c):
-                if any(k in parse_params(c[2:]) for k in 'XYZE'):
+            elif cmd in ('G0', 'G1', 'G2', 'G3'):
+                if not absolute and any(k in raw for k in 'XYZE'):
                     return True
+            if (cmd in ('G0', 'G1', 'G2', 'G3', 'G90', 'G91', 'G92', 'M82', 'M83')
+                    and _GCODE_NONCANON_RE.search(c)):
+                return True
     return False
+
+
+def _gcode_word_items(code):
+    """(letter, raw value text) word pairs in written order, firmware parse."""
+    code = code.split(';', 1)[0].strip().upper()
+    parts = _KLIPPER_ARGS_RE.split(code)
+    tail = parts[5:] if (len(parts) > 1 and ''.join(parts[:2]) == 'N') else parts[3:]
+    return [(tail[i], tail[i + 1].strip()) for i in range(0, len(tail) - 1, 2)]
 
 
 def _range_write_modal_normalized(src, target):
@@ -2024,8 +2080,12 @@ def _range_write_modal_normalized(src, target):
 
     G92 changes coordinate origins, not the position. Relative XYZ and E
     moves accumulate position; M82/M83 switch only the extruder mode. Klipper
-    also makes E relative while G91 is active, regardless of M82. Arc I/J
-    offsets and all non-modal fields are kept unchanged.
+    also makes E relative while G91 is active, regardless of M82. Commands
+    and words are parsed as the pinned firmware does (compact words, N line
+    numbers, bare G92 zeroes all four axes) and rewritten in canonical spaced
+    form; F/I/J/R and other non-position words are kept as written. A line
+    the firmware would reject outright ('G1 E-') passes through verbatim -
+    it executes nothing there either.
     """
     pos = dict.fromkeys('XYZE', 0.0)
     origin = dict.fromkeys('XYZE', 0.0)
@@ -2038,77 +2098,172 @@ def _range_write_modal_normalized(src, target):
                 _job_tick(step=25)
             line = raw.rstrip('\n')
             code, sep, comment = line.partition(';')
-            command = code.strip().upper()
-            if command in ('G90', 'G91', 'M82', 'M83'):
-                if command in ('G90', 'G91'):
-                    xyz_absolute = command == 'G90'
+            cmd, words = _klipper_command_words(code)
+            if cmd in ('G90', 'G91', 'M82', 'M83'):
+                if cmd in ('G90', 'G91'):
+                    xyz_absolute = cmd == 'G90'
                 else:
-                    e_absolute = command == 'M82'
+                    e_absolute = cmd == 'M82'
                 out.write('; Range modal: ' + line + '\n')
                 continue
-            if re.match(r'^G92(?:\s|$)', command):
-                values = parse_params(code.strip()[3:])
-                if not values:
-                    values = dict.fromkeys('XYZE', 0.0)
-                for axis in 'XYZE':
-                    if axis in values:
-                        origin[axis] = pos[axis] - values[axis]
+            if cmd == 'G92':
+                if any(k in words for k in 'XYZE'):
+                    try:
+                        values = {k: float(words[k]) for k in words if k in 'XYZE'}
+                    except ValueError:
+                        out.write(line + '\n')   # rejected wholesale - no change
+                        continue
+                    for axis in 'XYZE':
+                        if axis in values:
+                            origin[axis] = pos[axis] - values[axis]
+                else:
+                    for axis in 'XYZE':
+                        origin[axis] = pos[axis]
                 out.write('; Range coordinate origin: ' + line + '\n')
                 continue
-            m = re.match(r'^(\s*G(?:0|1|2|3)\b)(.*)$', code, re.I)
-            if not m:
+            if cmd not in ('G0', 'G1', 'G2', 'G3'):
                 out.write(line + '\n')
                 continue
-            def convert(word):
-                axis = word.group(1).upper()
-                if axis not in pos:
-                    return word.group(0)
-                value = float(word.group(2))
-                relative = not xyz_absolute or (axis == 'E' and not e_absolute)
-                previous = pos[axis]
-                pos[axis] = previous + value if relative else origin[axis] + value
-                rendered = pos[axis] - previous if axis == 'E' else pos[axis]
-                return axis + ('%.8f' % rendered).rstrip('0').rstrip('.')
-            rest = PARAM_RE.sub(convert, m.group(2))
-            out.write(m.group(1) + rest + (sep + comment if sep else '') + '\n')
+            keys = 'XYZEFIJR' if cmd in ('G2', 'G3') else 'XYZEF'
+            try:
+                values = {k: float(words[k]) for k in words if k in keys}
+            except ValueError:
+                out.write(line + '\n')   # rejected wholesale - executes nothing
+                continue
+            rebuilt = [cmd]
+            emitted = set()
+            for letter, rawval in _gcode_word_items(code):
+                if letter not in 'XYZE':
+                    if letter not in emitted:
+                        rebuilt.append(letter + rawval)
+                        emitted.add(letter)
+                    continue
+                if letter in emitted:
+                    continue          # duplicate word - firmware keeps the last
+                emitted.add(letter)
+                value = values[letter]
+                relative = not xyz_absolute or (letter == 'E' and not e_absolute)
+                previous = pos[letter]
+                pos[letter] = previous + value if relative else origin[letter] + value
+                rendered = pos[letter] - previous if letter == 'E' else pos[letter]
+                rebuilt.append(letter + ('%.8f' % rendered).rstrip('0').rstrip('.'))
+            out.write(' '.join(rebuilt) + (sep + comment if sep else '') + '\n')
 
 
 class _FeatureExtrusionState:
-    """Track Klipper modal E deltas for feature scans and Range boundaries."""
+    """Track Klipper modal E deltas and reported XY for feature/Range scans.
+
+    Semantics follow the pinned klippy/gcode_move.py (9ef7a5b):
+    - E is absolute ONLY while both G90 and M82 are active - G91 or M83 each
+      force relative E ('relative = not xyz_absolute or not e_absolute').
+    - G92 sets per-axis origins; a line with NO X/Y/Z/E words at all (bare
+      'G92', also 'G92 A5') zeroes all four reported axes.
+    - 'G01'/'G02'... are unknown commands and move nothing; 'G1X10E5' and
+      'N12 G1 X10 E5' parse and execute like the spaced form.
+    - A present garbage word value ('G1 E-') rejects the whole move/G92
+      before any state change - nothing executes.
+    Per feed() the attributes last_cmd, xy_moved and last_length describe the
+    line: xy_moved is True only for proven physical XY motion (nonzero
+    reported displacement, or a G2/G3 arc with positive I/J radius including
+    full circles), with a word-presence fallback while the position is still
+    unknown. last_length is the physical XY path length (arc length r*sweep
+    for I/J arcs, chord otherwise; 0 when the position is unknown).
+    """
     def __init__(self):
         self.xyz_absolute = True
         self.e_absolute = True
         self.e = 0.0
+        self.x = self.y = None        # reported coordinates (M114 frame)
+        self.last_cmd = None
+        self.xy_moved = False
+        self.last_length = 0.0
 
     def feed(self, line):
-        code = line.split(';', 1)[0].strip().upper()
-        if code == 'G90': self.xyz_absolute = True
-        elif code == 'G91': self.xyz_absolute = False
-        elif code == 'M82': self.e_absolute = True
-        elif code == 'M83': self.e_absolute = False
-        elif code == 'G92': self.e = 0.0
-        elif code.startswith('G92 '):
-            words = parse_params(code[3:])
-            if 'E' in words: self.e = words['E']
-        elif re.match(r'^G0*[0123](?:\s|$)', code):
-            words = parse_params(code[code.find(' ')+1:]) if ' ' in code else {}
-            if 'E' in words:
-                value = words['E']
+        self.last_cmd = None
+        self.xy_moved = False
+        self.last_length = 0.0
+        cmd, raw = _klipper_command_words(line)
+        self.last_cmd = cmd
+        if cmd == 'G90': self.xyz_absolute = True
+        elif cmd == 'G91': self.xyz_absolute = False
+        elif cmd == 'M82': self.e_absolute = True
+        elif cmd == 'M83': self.e_absolute = False
+        elif cmd == 'G92':
+            if any(k in raw for k in 'XYZE'):
+                try:
+                    values = {k: float(raw[k]) for k in raw if k in 'XYZE'}
+                except ValueError:
+                    return None
+                if 'E' in values: self.e = values['E']
+                if 'X' in values: self.x = values['X']
+                if 'Y' in values: self.y = values['Y']
+            else:
+                self.e = self.x = self.y = 0.0
+            return None
+        elif cmd in ('G0', 'G1', 'G2', 'G3'):
+            keys = 'XYZEF'
+            if cmd in ('G2', 'G3'):
+                keys = 'XYZEFIJR'
+            if any(k in raw for k in keys):
+                try:
+                    values = {k: float(raw[k]) for k in raw if k in keys}
+                except ValueError:
+                    return None
+            else:
+                values = {}
+            delta = None
+            if 'E' in values:
+                value = values['E']
                 relative = not self.xyz_absolute or not self.e_absolute
                 delta = value if relative else value - self.e
                 self.e = self.e + value if relative else value
-                return delta
+            nx, ny = self.x, self.y
+            if 'X' in values and (self.xyz_absolute or self.x is not None):
+                nx = values['X'] if self.xyz_absolute else self.x + values['X']
+            if 'Y' in values and (self.xyz_absolute or self.y is not None):
+                ny = values['Y'] if self.xyz_absolute else self.y + values['Y']
+            arc_r = 0.0
+            if cmd in ('G2', 'G3') and ('I' in values or 'J' in values):
+                arc_r = math.hypot(values.get('I', 0.0), values.get('J', 0.0))
+                if (arc_r > 1e-9 and None not in (self.x, self.y, nx, ny)):
+                    cx = self.x + values.get('I', 0.0)
+                    cy = self.y + values.get('J', 0.0)
+                    a0x, a0y = self.x - cx, self.y - cy
+                    a1x, a1y = nx - cx, ny - cy
+                    ang = math.atan2(a0x * a1y - a0y * a1x, a0x * a1x + a0y * a1y)
+                    if cmd == 'G3' and ang < 0: ang += 2.0 * math.pi
+                    elif cmd == 'G2' and ang > 0: ang -= 2.0 * math.pi
+                    if abs(ang) < 1e-12: ang = 2.0 * math.pi   # full circle
+                    self.last_length = arc_r * abs(ang)
+            if self.last_length == 0.0 and None not in (self.x, self.y, nx, ny):
+                self.last_length = math.hypot(nx - self.x, ny - self.y)
+            if None not in (self.x, self.y, nx, ny):
+                self.xy_moved = self.last_length > 1e-9 or arc_r > 1e-9
+            else:
+                self.xy_moved = 'X' in raw or 'Y' in raw or arc_r > 1e-9
+            self.x, self.y = nx, ny
+            return delta
         return None
 
 
 def _feature_has_xy_motion_command(code):
-    """Recognize commanded XY and full-circle I/J arcs, not filament-only moves."""
-    code = code.split(';', 1)[0].strip().upper()
-    if re.search(r'(?:^|\s)[XY][-+]?[\d.]', code):
+    """Recognize commanded XY and full-circle I/J arcs, not filament-only moves.
+
+    Stateless word-level fallback (no displacement proof); feature scans use
+    _FeatureExtrusionState.xy_moved which proves physical motion when the
+    position is known.
+    """
+    cmd, raw = _klipper_command_words(code)
+    if cmd not in ('G0', 'G1', 'G2', 'G3'):
+        return False
+    if 'X' in raw or 'Y' in raw:
         return True
-    if re.match(r'^G[23](?:\s|$)', code):
-        vals = parse_params(code[2:])
-        return math.hypot(vals.get('I', 0), vals.get('J', 0)) > 1e-9
+    if cmd in ('G2', 'G3'):
+        try:
+            return math.hypot(float(raw.get('I', 0) or 0),
+                              float(raw.get('J', 0) or 0)) > 1e-9
+        except ValueError:
+            return False
     return False
 
 
@@ -2400,9 +2555,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                         if z0 is None:
                             z0 = _z_eff187
                         z_end_body = _z_eff187
-                    _me187 = EWORD_RE.search(c)
-                    if _me187 and _e_delta_a is not None and _e_delta_a > 0.0 \
-                            and _feature_has_xy_motion_command(c):
+                    if _e_delta_a is not None and _e_delta_a > 0.0 \
+                            and _e_pass_a.xy_moved:
                         if _z_first_ext187 is None:
                             _z_first_ext187 = _z_eff187
                         _z_last_ext187 = _z_eff187
@@ -2462,7 +2616,6 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         _fv = f_mod      # modal F (mm/min) at the cut
         _acc = acc_mod   # last M204 (mm/s2) in effect there
         _fvre = re.compile(r'F(\d+(?:\.\d+)?)')
-        _evre = re.compile(r'\bE(-?\d*\.?\d+)')
         _mk231 = 0          # R231: LAYER_MARKs inside the window
         _nwin231 = end - start + 1
         _e_scan94 = _FeatureExtrusionState()
@@ -2496,18 +2649,20 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                         _mp94 = re.search(r'[PS](\d+(?:\.\d+)?)', _ls)
                         if _mp94:
                             _acc = float(_mp94.group(1))
-                    elif _ls.startswith(('G0 ', 'G1 ', 'G2 ', 'G3 ')):
+                    elif _e_scan94.last_cmd in ('G0', 'G1', 'G2', 'G3'):
                         # R231: G2/G3 arcs carry ink too - a revolved vase
                         # walls almost entirely on arcs, the G1-only scan
-                        # saw a body with (almost) no feature ink
+                        # saw a body with (almost) no feature ink. The scan
+                        # proves physical XY motion via the tracker (full
+                        # circles count; a redundant XY word with zero
+                        # displacement does not).
                         _mf94 = _fvre.search(_ls)
                         if _mf94:
                             _fv = float(_mf94.group(1))
-                        _me94 = _evre.search(_ls)
-                        _xy94 = _feature_has_xy_motion_command(_ls)
-                        if _me94 and _xy94 and _de94 is not None and _de94 > 0:
+                        _xy94 = _e_scan94.xy_moved
+                        if _xy94 and _de94 is not None and _de94 > 0:
                             _ink180 += 1
-                        if (not _repl231 and _me94 and _xy94 and _frun
+                        if (not _repl231 and _xy94 and _frun
                                 and _de94 is not None and _de94 > 0):
                             _sp94 = round(_fv / 60.0, 2) if _fv else 0.0
                             d = bstats.setdefault(_frun, {'f': {}, 'acc': None})
@@ -3131,9 +3286,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                                     held_key = _canon_type(mty.group(1))
                                 else:
                                     if _g11_231:
-                                        _me231 = re.search(r'\bE(-?[\d.]+)', c)
-                                        if (_me231 and _output_delta is not None and _output_delta > 0
-                                                and _feature_has_xy_motion_command(c)):
+                                        if (_output_delta is not None and _output_delta > 0
+                                                and _e_output.xy_moved):
                                             # R231: end the floor->body transition
                                             # retract at the body's first wet move
                                             fo.write('G11   ; R231: unretract '
@@ -25093,45 +25247,38 @@ def _travel_fix_file(path, accel=0, speed=0.0, markers=True):
 
 
 def _reconcile_generated_feature_header(path):
-    """Summarize marked XY extrusion and chord-weighted emitted F/accel.
+    """Summarize marked XY extrusion and path-weighted emitted F/accel.
 
-    Unknown, unmarked legacy files retain their original declarations. This is
-    not a simulation of macro-altered feed, nozzle pressure or actual motion.
+    The physical XY path length per marked extruding move weights the values:
+    linear moves and R-form arcs count their chord, I/J arcs their true arc
+    length r*sweep (full circles 2*pi*r). Unknown, unmarked legacy files
+    retain their original declarations; while the start position is unknown
+    a move cannot be weighted. This is not a simulation of macro-altered
+    feed, nozzle pressure or actual deposition.
     """
     import tempfile
     state = _FeatureExtrusionState()
     active = None
     feed = acceleration = None
-    absolute = True
-    x = y = None
     stats = {}
     saw_marker = False
     with open(path, encoding='utf-8', errors='strict') as source:
         for i, raw in enumerate(source):
             if i % 2048 == 0: _job_tick(step=25)
             code = raw.split(';', 1)[0].strip()
-            de = state.feed(code)
-            if code == 'G90': absolute = True
-            elif code == 'G91': absolute = False
-            elif code.startswith('APPLY_TYPE '):
+            de = state.feed(raw)
+            up = code.upper()
+            if up.startswith('APPLY_TYPE '):
                 saw_marker = True
-                m = re.search(r'(?:^|\s)TYPE=([^\s]+)', code)
+                m = re.search(r'(?:^|\s)TYPE=([^\s]+)', up)
                 active = m.group(1).upper() if m else None
-            elif code.startswith('M204 '):
-                vals = parse_params(code[4:])
+            elif state.last_cmd == 'M204':
+                vals = parse_params(code)
                 acceleration = vals.get('S', vals.get('P', acceleration))
-            elif RMOVE_RE.match(code):
-                vals = parse_params(code[2:])
+            elif state.last_cmd in ('G0', 'G1', 'G2', 'G3'):
+                vals = parse_params(code)
                 if 'F' in vals and vals['F'] > 0: feed = vals['F'] / 60.0
-                nx, ny = vals.get('X', x), vals.get('Y', y)
-                if not absolute:
-                    nx = x + vals['X'] if x is not None and 'X' in vals else x
-                    ny = y + vals['Y'] if y is not None and 'Y' in vals else y
-                length = math.hypot(nx-x, ny-y) if None not in (x, y, nx, ny) else 0.0
-                if (length <= 1e-9 and None not in (x, y, nx, ny)
-                        and re.match(r'^G[23](?:\s|$)', code)
-                        and ('I' in vals or 'J' in vals)):
-                    length = 2 * math.pi * math.hypot(vals.get('I', 0), vals.get('J', 0))
+                length = state.last_length
                 if (de is not None and de > 0 and length > 1e-9 and active
                         and 'FS_' + active.replace('-', '_') in _FS_KEYS_R160):
                     data = stats.setdefault(active, {'feed': {}, 'accel': {}})
@@ -25139,7 +25286,6 @@ def _reconcile_generated_feature_header(path):
                         if value is not None:
                             key = round(value, 2)
                             data[field][key] = data[field].get(key, 0.0) + length
-                x, y = nx, ny
     if not saw_marker:
         return
     fd, temp = tempfile.mkstemp(prefix='.r2-gen-features-', dir=os.path.dirname(os.path.abspath(path)))

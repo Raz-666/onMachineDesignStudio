@@ -1,3 +1,10 @@
+> **Feature-/Range-Modalsprache – Teilblock A38-09/A38-04:** E-/Bewegungs-/
+> G92-Zustand folgt jetzt per Zeilenorakel der gepinnten Klipper-Referenz;
+> kompakte Wortformen, G92-Familie, Bewegungsbeweis für Feature-Ink, kanon.
+> Normalizer und Bogenlängen-Gewichtung. 15 Orakeltests bestanden und gegen
+> den alten Stand als Gegenprobe gescheitert; keine Hardwarefreigabe. Details:
+> [FEATURE-MODAL-ORAKEL.md](FEATURE-MODAL-ORAKEL.md).
+>
 > **Archiv-Sperre – Teilblock A38-04:** Nach dem Warten auf den vorhandenen
 > kooperativen Prozesslock werden Lock- und Archivverzeichnis-Identität erneut
 > geprüft. Mehrprozess- und Gegenmutations-Tests offline bestanden; keine
@@ -147,6 +154,7 @@ Meldungserwartungen nach Bild- und Queueaenderungen; Korrekturlauf schliesslich 
 
 - **Dialog-Abbruch (T):** Auch ein regulärer Abbruch im wartenden Dialog wird vor nativen Befehlen gesperrt; Heizeraus wird vor BASE-Cancel angefordert. Erst ein frisch gerenderter Helfer darf nach leerem SD, inaktivem Druck und Null-Heizzielen Idle melden. Bei unklarem Reader bleibt Recovery bestehen. Dies schließt noch keinen unidentifizierten Reader und überlebt keinen Neustart. Dateifix verweigert einen offenen Dialog statt ihn ungeprüft auf idle zu setzen; Generatortausch prüft die Reader-Nachbedingung vor Neuauswahl. Gegen Direct-BASE/API-Bypässe, unabhängige Writer und alle weiteren Startpfade kein lückenloser Vertrag.
 - **Update-Transaktion (T):** `tools/r2_update_transaction.py` ist ein separater, ausdrücklich zu bestätigender Wartungshelfer: kopiert und prüft ein konkret benanntes ZIP mit erwartetem SHA, bereitet eine Kopie des bestehenden Pakets vor und behält das alte Paket nach dem Verzeichnistausch. Er startet keine Dienste und prüft nicht selbst, ob der Drucker tatsächlich stillsteht. Die zwei Umbenennungen sind kein atomarer Austausch; bei Absturz oder Rollbackfehler ist manuelle Wiederherstellung nötig. Fremdprozesse werden nicht ausgesperrt, Links/Spezialdateien und Git-Checkouts als Ziel abgelehnt. Tempdir-Tests umfassen Negativ- und Rollbackfälle, kein Drucker- oder Bootstrapnachweis. Der alte installierte `update.sh` wird dadurch nicht ersetzt oder automatisch sicher.
+- **Feature-/Range-Modalsprache (T):** Der E-/Bewegungs-/G92-Zustand der Feature-Ink-Zählung, Range-Grenzen und Generatorkopf-Gewichtung folgt per Zeilenorakel der gepinnten Klipper-Referenz: G92-Familie inkl. Achs-Reset ohne XYZE-Wörter, kompakte/nummerierte Wortformen, Ablehnung ganzer Zeilen bei Wortfehlern, Bewegungsbeweis für Ink (Null-Strecken-Primes zählen nicht, Vollkreise schon) und Bogenlängen-Gewichtung im Kopf. Nicht-kanonische Zeilenformen laufen durch den kanonischen Normalizer. Kein SAVE/RESTORE-Modell, R-Bögen als Sehne, keine Ablagemessung; drei Testfälle des Ausgangsstands bleiben rot. Details: [FEATURE-MODAL-ORAKEL.md](FEATURE-MODAL-ORAKEL.md).
 
 ## Kernblock .107b im Arbeitsbaum
 
