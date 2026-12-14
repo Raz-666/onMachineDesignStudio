@@ -1,3 +1,9 @@
+> **Archiv-Sperre – Teilblock A38-04:** Nach dem Warten auf den vorhandenen
+> kooperativen Prozesslock werden Lock- und Archivverzeichnis-Identität erneut
+> geprüft. Mehrprozess- und Gegenmutations-Tests offline bestanden; keine
+> vollständige Fremdwriter-, Crash- oder Druckerabsicherung. Details:
+> [ARCHIV-SPERRE-WIP.md](ARCHIV-SPERRE-WIP.md).
+>
 > **.107z Datei-/Bildblock:** Bildjobs binden die beim Watcher angenommene
 > Revision, FILE_CHECK sichert vor Rewrite Originale und RETAG=2 ist wieder
 > erreichbar. Umfang, Wiederherstellung und Grenzen:
@@ -317,7 +323,7 @@ Vollstaendige Herkunft/Abnahmekriterien:
 | A38-01 | T/O | Jede Briefing-/Masterkonzeptforderung mit Code/Test/Grenze/Entscheidung; keine geerbten E-Flags. |
 | A38-02 | T/O/R/F | ALLE Original-Botanicals; Lily-Softwarepaket ist keine allgemeine Montagefreigabe. |
 | A38-03 | T/O/R/F | Original-Clips/Gelenke/Finnen/Supportkontakte und reale Entfernung, keine Ersatzteile. |
-| A38-04 | T/O | .107ac: Scale/Twist/Mirror private Ausgabe, No-Clobber und Revisionspruefung; uebrige Writer, exklusive Sperre und Crash/Restore bleiben offen. |
+| A38-04 | T/O | Scale/Twist/Mirror: private Ausgabe, No-Clobber und Revisionspruefung; Originalarchiv: kooperativer Prozesslock und Identitaetspruefung nach Sperrwartezeit, Mehrprozess-Tests. Fremdwriter, gepinnte Verzeichniszugriffe, uebrige Writer und Crash/Restore bleiben offen. [Details](ARCHIV-SPERRE-WIP.md). |
 | A38-05 | T/O/F | PIC-Wechsel/Unterordner/Namen, grosse/defekte Decoderinputs, Ausgabe/Fehlerzustellung. |
 | A38-06 | T/O/F | Alle Jobfamilien: Cancel/STOP/SKIP/Zombie/Registrierung/Meldung/Neustart. Alte Fixes erhalten. |
 | A38-07 | T/O | .107ac: Objektpolygone/Identitaet fuer Scale/Twist/Mirror und synthetische Kette geprueft; allgemeine Instanz-/Helferidentitaet und weitere Kombinationen bleiben offen. |

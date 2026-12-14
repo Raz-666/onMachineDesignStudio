@@ -200,6 +200,18 @@ class OriginalArchive:
                         raise ValueError('unsafe archive lock')
                     fcntl.flock(fd, fcntl.LOCK_EX)
                     try:
+                        # Another process may have replaced the path while we
+                        # waited. A flock on the old inode would otherwise
+                        # falsely appear to protect the current archive.
+                        locked = os.fstat(fd)
+                        current = os.stat('.lock', dir_fd=dfd, follow_symlinks=False)
+                        opened_dir = os.fstat(dfd)
+                        current_dir = os.stat(self.archive_dir, follow_symlinks=False)
+                        if (not stat.S_ISREG(current.st_mode) or locked.st_nlink != 1
+                                or (locked.st_dev, locked.st_ino) != (current.st_dev, current.st_ino)
+                                or not stat.S_ISDIR(current_dir.st_mode)
+                                or (opened_dir.st_dev, opened_dir.st_ino) != (current_dir.st_dev, current_dir.st_ino)):
+                            raise ValueError('archive lock or directory changed while waiting')
                         yield
                     finally:
                         fcntl.flock(fd, fcntl.LOCK_UN)

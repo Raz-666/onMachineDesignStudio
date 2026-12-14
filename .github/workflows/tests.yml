@@ -44,6 +44,7 @@ jobs:
           trap 'echo "::error title=Host contract failed::$BASH_COMMAND"' ERR
           python3 tools/test_task_consolidation.py
           python3 tools/test_job_safety_and_menu_sync.py
+          python3 tools/test_archive_concurrency.py
           python3 tools/test_root_file_links.py
           python3 tools/test_unified_postproc.py
           python3 tools/test_print_core_docs.py
