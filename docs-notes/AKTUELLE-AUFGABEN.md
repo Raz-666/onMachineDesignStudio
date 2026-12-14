@@ -614,3 +614,20 @@ erzeugt. Verhalten der Bewegungs- und Prioritätsmakros wurde nicht geändert.
 - Sicherung: Der ältere abweichende Arbeitsbaum wurde vor dem Wiederherstellen
   des aktuellen Branches in einem Git-Stash und einem vollständigen WIP-ZIP
   gesichert; weder die alten Änderungen noch die Archive sind ein Release.
+
+### 26.37d – Geschenkverpackung: Maßplanung (WIP)
+
+`tools/r2_giftbox_plan.py` enthält den ersten Schritt für einen neuen
+Faltverpackungs-Generator: Bettfläche inklusive Sicherheitsrand/Brim und
+konservativ geschätzter Laschen-/Verschlussreserve, Drehung um 90 Grad,
+gekoppelte Maßanpassung mit Reihenfolge der zuletzt geänderten Maße und
+je drei Entwurfsgrößen für Schachtel und Tasche. Maße: Breite/Tiefe/Höhe.
+Die Hüllfläche ist ein Planungsmodell und noch kein konstruiertes Faltmuster.
+Die Prioritätenhistorie muss später von der Bedienoberfläche übergeben werden.
+
+Offen: tatsächlich faltbare, einteilige Schnitte und ohne Klebstoff schließende
+Verschlüsse konstruieren und physisch verifizieren; sinnvolle weitere Varianten
+und Vorlagen; finale Maße/Limits anhand der echten Geometrie; G-Code mit
+Außen-/Innenwand, Bottom/Solid/Top, optional Brim/Skirt/Ironing und 30 mm/s
+über die üblichen änderbaren Feature-Konventionen; LCD, Queue, eigener Ordner,
+Dateinamen, Dokumentation und Tests. Keine Druck- oder Funktionsfreigabe.
