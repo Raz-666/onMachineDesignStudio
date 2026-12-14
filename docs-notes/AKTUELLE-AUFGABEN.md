@@ -1,3 +1,8 @@
+> **.107y Profil-/Material-Ladepruefung:** Begrenzter Preflight fuer
+> verbrauchte Felder, sichere Fehlermeldung und spaetere Erfolgsmeldung; kein
+> globaler M01-Abschluss und keine Transaktion. Grenzen und Testumfang:
+> [PROFILE-VALIDATION-107y.md](PROFILE-VALIDATION-107y.md).
+>
 > **.107v Paket:** Quellcommit `490eae4c350e14bd22e70a2b2b62659b70c8588c`,
 > ZIP SHA-256 `b0ada4888ee9d8be7633a70b145df15dbdd81043dc6d4193a023af1ff82b9495`.
 > 61 gezielte Offline-Tests, Config-Validator und ZIP-CRC bestanden; keine
@@ -390,8 +395,8 @@ Firmwarefreigabe; vollstaendiges .96-Softwarepaket nicht ersetzt.
 kein automatischer Druck-/Passungsnachweis. Blocks weiter bearbeiten: begrenzte
 Occupancy-/Saeulenwege vorhanden, Nozzle-/Linien-/Z-/Supportvertrag weiter O.
 32607/93061 anhand Originalquelle weiter, kein Teilsatz. Forma/Sculta recherchiert,
-isolierte Evaluierung vor Produktionsintegration. Profilvalidierung/numerische
-Grenzen bleiben nach den Writer-Sperren naechster M01-Schritt.
+isolierte Evaluierung vor Produktionsintegration. Weitere Writer-/Quellen- und Hardwaregrenzen bleiben nach dem begrenzten
+.107y-Ladepreflight M01-Arbeit; siehe PROFILE-VALIDATION-107y.md.
 
 ### .107f Paketnachweis (nach Paketbau, nicht im Paket)
 - Quellencommit: `25b67e8`; SHA-256: `9a0a7f295ddcb585acb565efa920741439bcdb75e02b60972623dd7ac63288b8`.

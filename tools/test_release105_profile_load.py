@@ -77,10 +77,13 @@ class ProfileLoadGuard(unittest.TestCase):
     for mode in ('idle','printing','paused','finished'):
      for x in(r,o):x.stats.state=mode;x.stats.filename='Flow/user.gcode';x.p['gcode_macro _STATE']['mode']=mode
      for name in NAMES:
+      # Load callers now clear confirmation/refresh display only after apply.
+      if name in ('LOAD_DEPOT_PRESET','FILE_PROFILE_LOAD','FILE_PROFILE_AUTO'):continue
       for params in ({},{'N':'1','SRC':'default','FILE':'part.gcode','WHICH':'pre','SNAP':"{'material':'ABS'}",'IDX':'1'},{'CONFIRM':'1','FORCE':'1'}):
        self.assertEqual(render_gcode(o.cfg.get('gcode_macro '+name,'gcode'),o.p,params),render_gcode(r.cfg.get('gcode_macro '+name,'gcode'),r.p,params))
  def test_unlocked_dispatch_write_order_values_and_ui_equal_historic(self):
   for cmd in COMMANDS:
+   if cmd.startswith(('LOAD_DEPOT_PRESET','FILE_PROFILE_LOAD','FILE_PROFILE_AUTO')):continue
    with self.subTest(cmd=cmd),idle()as(r,fr),idle(old=True)as(o,fo):
     before=fr.get_status(0);r.cmd(cmd);o.cmd(cmd);self.assertEqual(o.events,r.events);self.assertEqual(snapshot(o,fo),snapshot(r,fr));self.assertEqual(before,fr.get_status(0))
  def test_confirm_first_press_arms_only_outside_guard_and_second_press_loads(self):

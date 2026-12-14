@@ -115,7 +115,7 @@ class MaterialProfiles(unittest.TestCase):
 
  def test_explicit_preset_capture_does_not_select_material_and_saved_values_win_on_reload(self):
   with tempfile.TemporaryDirectory()as d:
-   r=Rig(d);fr=install(r);sv=seed(r);r.cmd('SAVE_MATERIAL_TEMPS MATERIAL=PETG');self.assertEqual('PLA',sv['material']);self.assertEqual(42.,sv['mat_petg_retlen']);sv['ov_retract_len']=9.;r.cmd('SET_MATERIAL MATERIAL=petg');self.assertEqual('PETG',sv['material']);self.assertEqual(42.,sv['ov_retract_len']);self.assertEqual(.75,fr.retract_length)
+   r=Rig(d);fr=install(r);sv=seed(r);sv['ov_pa_smooth']=.04;r.cmd('SAVE_MATERIAL_TEMPS MATERIAL=PETG');self.assertEqual('PLA',sv['material']);self.assertEqual(42.,sv['mat_petg_retlen']);sv['ov_retract_len']=9.;r.cmd('SET_MATERIAL MATERIAL=petg');self.assertEqual('PETG',sv['material']);self.assertEqual(42.,sv['ov_retract_len']);self.assertEqual(.75,fr.retract_length)
 
  def test_all_six_paused_reject_without_native_ram_preference_or_move_changes(self):
      for case in CASES:
