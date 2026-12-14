@@ -123,7 +123,7 @@ def build(jobs,bed,root,tick=lambda:None):
         chunks.append(sections)
     layers=max(len(c) for c in chunks);job=jobs[0]
     out=Path(root)/'Frames';out.mkdir(parents=True,exist_ok=True)
-    name=make_name('Frames',next_version(out),'Plate',['N%d'%len(jobs)])
+    name=make_name('Frames','Plate',['N%d'%len(jobs)])
     manifest=json.dumps(dict(schema='r2-frame-plate/1',jobs=jobs,bed=bed,placements=positions),sort_keys=True)
     with Output(out,name) as result:
         with open(result.path,'w') as fh:

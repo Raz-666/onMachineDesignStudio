@@ -1,0 +1,74 @@
+# Namenskonvention 26.37 – verbindlich für alles (User-Vorgabe)
+
+> „Diese Namens Konvention kannst du generell als Grundregel für jede Art
+> von modifikator Tool und Generator festlegen." Ziel: auch bei den
+> längsten Verarbeitungs-Schritten und Kombinationen bleibt erkennbar,
+> **was gemacht wurde und was ursprünglich die Ausgangsdatei war**.
+
+## Die Regel (Wortlaut des Users, umgesetzt)
+
+1. **Namen generell kurz; alle Unterstriche raus** – kein `_` in
+   generierten Namen (Basis-Sanitizer ersetzt ihn durch `-`, Marker sind
+   ohnehin unterstrichfrei).
+2. **Textur-Marker = der Textur-/Preset-Name**, der zum Generieren benutzt
+   wurde (nicht ein generisches Tool-Kürzel): `TexWellblech`,
+   `TexSandsteinGrob`. **Keine fortlaufenden Versionsnummern** – der
+   eindeutige Textur-Name macht den Dateinamen eindeutig. Bei Kollision
+   wird **ein großes `B` an das Textur-Kürzel** gehängt
+   (`TexWellblechB`, `TexWellblechBB`, …).
+3. **ScaleXY extrem kurz**: nur die ersten Werte der verwendeten Punkte
+   und Skalierungen, 3-stellig, aus `S100x100_165x165_85x85` wird
+   **`S100165085`**. Einheitsfaktor `S110`, Taper `S120060`,
+   Middle `S100165085` (Beispiel des Users). Weicht Y ab, hängt seine
+   eigene 3-stellige Gruppe an (nichts geht verloren).
+4. **Marker-Reihenfolge**: das Kürzel des gerade angewendeten Tools wird
+   **nicht am Ende** angehängt, sondern **direkt nach dem Basisnamen, VOR
+   der bisherigen Kürzel-Kette** eingefügt. Erstes Kürzel = zuletzt
+   benutztes Tool; nach hinten (Dateiende) folgen die älteren; **am
+   Dateiende steht das Kürzel des ERSTEN Modifikators**. Die Datei heißt
+   die Werkzeug-Historie: `Vase-TexWellblech-S100165085-T45.gcode` = zuerst
+   Twist 45°, dann Scale, zuletzt Textur „Wellblech".
+5. **Keine fortlaufenden Versionsnummern** (überflüssig, seit die Marker
+   eindeutig sind) – auch nicht „überall" bei anderen Tools.
+6. **Grundregel für alle aktuellen und zukünftigen Generatoren, Tools und
+   Modifikatoren**; Abläufe werden als einheitliche Konvention geführt
+   (Konsistenz/Übersicht/Einfachheit).
+
+## Implementierung (Kern: `tools/r2_output_names.py`)
+
+Format: `<Basis>-<neuester Marker>-…-<ältester Marker>.gcode`
+
+| Werkzeug | Marker | Beispiel |
+|---|---|---|
+| Scale (Einheit/Taper/Middle) | `S` + 3-stellige Gruppen | `S110`, `S120060`, `S100165085` |
+| Twist | `T` + Grad | `T45` |
+| Mirror | `Mx` / `My` | `Mx` |
+| Range | `R<from>to<to>` (+`F`/`K`) | `R2to8` |
+| Cake-Cut | `CutU` / `CutL` | `CutU` |
+| Textur | `Tex<PresetName>` (Camel) | `TexWellblech` |
+| Blocks / Frames | `Blk…` / `Frm…` | `BlkX12Y34Z5N2` |
+
+- `insert_marker(stem, mk)` setzt das neue Kürzel nach der Basis,
+  `b_suffix(name)` hängt bei Kollision das große `B` an das NEUESTE
+  Kürzel; `split_stem` liest Basis + Kette und migriert Altnamen
+  (`V01_…`-Köpfe, `_TX`/`_S110-100`/`_TWR45`/`_MIRX`/`_CUT-U`/`_L2-8`-
+  Endungen) in die Historie – alte Dateien hängen sauber an.
+- Verdrahtet: Scale/Twist/Mirror (`r2_postproc`), Range, Texture
+  (`name_hint` = gespeicherter Preset-Name, sonst Muster-Name), Cake
+  (`r2_cake`), Blocks (`r2_blocks_print`), Frames (`r2_frame_plate`).
+- Texture-Presets merken ihren Namen (`texture_preset_name`,
+  SAVE_VARIABLE bei Load/Save) – der Marker ist also wirklich der
+  Preset, mit dem generiert wurde.
+- Ablage weiterhin überschreibsicher (atomarer `Output`-Hardlink,
+  Kollision → B-Regel, nie Zähler, nie Überschreiben).
+
+## Offene Abarbeitung (Fein-Reinigung, gleiche Regel)
+
+- Generator-Alt-Stellen (rund 20× `V%02d_…` + `_next_gen_version`):
+  Litho/Label/Plot/Ties/Angle/Shape/… auf die Konvention umstellen
+  (keine V-Nummern, keine `_`, Marker-Kette). **Die Regel gilt ab
+  jetzt auch für sie** – Schritt-folgt-Schritt, wie besprochen.
+- Toolchain-Zwischennamen (`V%02d_`-Job-Arbeitsstände) sind intern
+  (werden gelöscht); das ENDERGEBNIS trägt die volle Marker-Kette.
+- Test-Pins der Alt-Formate (`test_release36_names` u. a.) im
+  Test-Durchgang nachziehen (Testphase am Ende).

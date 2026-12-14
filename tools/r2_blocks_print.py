@@ -46,7 +46,7 @@ def make_print(src, out_dir, x=3, y=3, z=3, layer_h=None, nozzle=.4,
     if layers>1500:raise ValueError('Blocks layer budget exceeded')
     if cols*rows*bands>MAX_GRID_WORK:raise ValueError('Blocks grid work budget exceeded')
     out=Path(out_dir);out.mkdir(parents=True,exist_ok=True)
-    name=lambda v:make_name('Blocks',v,Path(src).stem,['X%g-Y%g-Z%g'%(x,y,z),'N%g'%nozzle])
+    name=lambda v=None:make_name('Blocks',Path(src).stem,['X%g-Y%g-Z%g'%(x,y,z),'N%g'%nozzle])
     moves=0
     def emit(paths,pen,e_per_mm,feed):
         nonlocal moves
@@ -56,7 +56,7 @@ def make_print(src, out_dir, x=3, y=3, z=3, layer_h=None, nozzle=.4,
             if any(not(x0<=px<=x1 and y0<=py<=y1) for px,py in path):raise ValueError('Blocks path outside bed')
             pen.travel(*path[0])
             for a,b in zip(path,path[1:]):pen.extrude(*b,math.dist(a,b)*e_per_mm,feed)
-    with Output(out,name(next_version(out))) as result:
+    with Output(out,name()) as result:
         with open(result.path,'w') as fh:
             sink=pp._Sink(fh);a=sink.append;pen=pp._Pen(sink,jump_d=6)
             a('; R2 BLOCKS supported occupancy print; source SHA256 '+converter.source_sha256)

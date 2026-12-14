@@ -3135,10 +3135,9 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     # R160b (.120 field): 10 source chars instead of 3, the source's own
     # version prefix stripped - 'V07_Vaseklein_L7-355' names the OBJECT, the
     # leading Vnn_ keeps it unique
-    from r2_output_names import make_name, next_version, Output
+    from r2_output_names import make_name, Output
     _od146 = out_dir if out_dir else (os.path.dirname(stem) or '.')
-    _range_name = make_name('Range', next_version(_od146), src,
-                            ['L%s-%s' % (start,end)])
+    _range_name = make_name('Range', src, ['L%s-%s' % (start, end)])
     # body (E rebased to start at 0) + EXCLUDE_OBJECT cleanup, streamed
     lm_seen = 0
     # R224 in-window floor/top: the body SKIPS its first 'floor' and its last
@@ -29800,18 +29799,13 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     # fine, yet the LCD browser skips names with quotes and the file was
     # unreachable from the display (exactly the 'files I know are there
     # but cannot see' class).
-    stem = re.sub(r'[^A-Za-z0-9._-]+', '_', stem).strip('_') or 'MODEL'
-    if taper:
-        fname = '%s_S%d-%dT%d-%d.gcode' % (stem, round(sx * 100),
-                                            round(sy * 100),
-                                            round(sxt * 100),
-                                            round(syt * 100))
-    else:
-        fname = '%s_S%d-%d.gcode' % (stem, round(sx * 100), round(sy * 100))
-    _n176 = 2
+    # 26.37 NAMING: marker directly after the base, newest first
+    from r2_output_names import insert_marker, b_suffix, scale_marker
+    fname = insert_marker(stem, scale_marker(
+        sx, sy, sxt if taper else None, syt if taper else None,
+        scale_xy_mid_x or None, scale_xy_mid_y or None)) + '.gcode'
     while os.path.exists(os.path.join(out_dir, fname)):
-        fname = '%s_%d.gcode' % (os.path.splitext(fname)[0], _n176)
-        _n176 += 1
+        fname = b_suffix(fname)
     out = os.path.join(out_dir, fname)
 
     e_rel = False
@@ -30091,12 +30085,10 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
                          % (maxx - minx, maxy - miny, 2 * r216, 2 * r216,
                             bx1 - bx0, by1 - by0))
 
-    stem = re.sub(r'[^A-Za-z0-9._-]+', '_', stem).strip('_') or 'MODEL'
-    fname = '%s_TWR%d.gcode' % (stem, round(deg))
-    _n216t = 2
+    from r2_output_names import insert_marker, b_suffix
+    fname = insert_marker(stem, 'T%d' % round(deg)) + '.gcode'
     while os.path.exists(os.path.join(out_dir, fname)):
-        fname = '%s_TWR%d_%d.gcode' % (stem, round(deg), _n216t)
-        _n216t += 1
+        fname = b_suffix(fname)
     out = os.path.join(out_dir, fname)
 
     _c216t = _m216t.cos(_m216t.radians(deg) / 2.0)   # define has no Z: mid
@@ -30334,12 +30326,10 @@ def _apply_mirror_unchecked(src, axis='x', out_dir=None, bed=None, obj=None):
     # symmetric to the center) - no bed-fit check needed, the object
     # stays at its place
 
-    stem = re.sub(r'[^A-Za-z0-9._-]+', '_', stem).strip('_') or 'MODEL'
-    fname = '%s_MIR%s.gcode' % (stem, axis.upper())
-    _n224m = 2
+    from r2_output_names import insert_marker, b_suffix
+    fname = insert_marker(stem, 'M%s' % axis.lower()) + '.gcode'
     while os.path.exists(os.path.join(out_dir, fname)):
-        fname = '%s_MIR%s_%d.gcode' % (stem, axis.upper(), _n224m)
-        _n224m += 1
+        fname = b_suffix(fname)
     out = os.path.join(out_dir, fname)
 
     def _mx(x):
@@ -30873,6 +30863,9 @@ def _texture_watch_params(rv, map_path, bed):
         # by the TEXTURE_APPLY BLUR param and the LCD __blur row,
         # passed through to apply_texture(blur=...).
         blur=float(rv.get('texture_blur', 0.0) or 0.0),
+        # 26.37 NAMING: the preset NAME becomes the file marker (Tex..)
+        name_hint=str(rv.get('texture_preset_name', '') or '')
+                  .strip("'\"") or None,
         bed=bed,
         version=max(1, min(int(float(
             rv.get('gen_version', 1) or 1)), 99)))

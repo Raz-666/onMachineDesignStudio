@@ -1,115 +1,305 @@
-"""Shared additive filename migration (26.36).
+"""Shared filename convention (26.37, user's binding naming rules).
 
-Pilot writers: Range and Texture. Legacy generators are intentionally not
-silently renamed. New: Tool-V01a-Object--parameters--older-tags.gcode.
-Publication is a no-clobber hard link of a fully written sibling temporary file.
-Unsupported filesystems fail closed, never fall back to replacing user data.
+The ONE truth for every generated name - current and future tools,
+modifiers and generators alike:
+
+  <Basis>-<neuester Marker>-<...>-<aeltester Marker>.gcode
+
+  - The BASE is the original source stem (what the file was before any
+    tool ran). It survives untouched into every derived name.
+  - Every applied tool inserts its marker DIRECTLY AFTER the base,
+    i.e. BEFORE all older markers: the name reads newest -> oldest,
+    the OLDEST operation stands at the end. The name is the tool
+    history ("was wurde gemacht, was war die Ausgangsdatei").
+  - NO underscores in generated names (component() transliterates
+    umlauts and folds every other separator to '-').
+  - NO sequential version numbers: a unique marker chain makes the
+    name unique. On collision one big 'B' is appended to the NEWEST
+    marker (B, BB, ...) - never a counter, never an overwrite.
+  - Markers are short and hyphen-free so one '-' separates tokens:
+        S100165085    Scale: 3-digit groups, first value per used
+                      point/scaling (bottom, middle, top); X-only as
+                      long as X==Y, a differing Y adds its own group.
+                      Examples: uniform 110% = S110; taper 120->60 =
+                      S120060; middle 100/165/85 = S100165085.
+        T45           Twist (degrees)
+        Mx / My       Mirror (axis)
+        R2to8         Range window (From..To layers); R2to8F1K2 adds
+                      Floor/Top window counts when set.
+        CutU / CutL   Cake cut (upper / lower part)
+        TexWellblech  Texture: the PRESET NAME (or texture
+                      designation) used to generate it, CamelCase,
+                      collision appends B to the texture marker.
+        Blk.. / Frm.. Blocks / Frames compact params.
+
+Publication is the no-clobber hard link of a fully written sibling
+temporary file (r2_output_names.Output). Unsupported filesystems fail
+closed and never fall back to replacing user data.
+
+Legacy names (V01_.. heads, 00_.._V02 tails, _TX/_S110-100/_TWR45/
+_MIRX/_CUT-U/_L2-8 tails) parse too: their tags migrate into the
+marker history, so an old file chains on cleanly.
 """
 import os
 from pathlib import Path
 import re
 import tempfile
 
-TOOLS = ('Range', 'Texture', 'Blocks', 'Frames')
-NEW_NAME = re.compile(r'^(Range|Texture|Blocks|Frames)-V([0-9]+)([a-z]+)-([A-Za-z0-9.-]+)\.gcode$')
-LEGACY_HEAD = re.compile(r'^(?:00_)?V([0-9]+)[a-z]?_(.+)$')
-LEGACY_TAIL = re.compile(r'^00_(.+)_V([0-9]+)[a-z]?\.gcode$')
+# One marker per applied operation. Shape-distinctive so the chain
+# parses right-to-left: stop at the first token that is NOT a marker.
+RE_S = re.compile(r'^S\d{3,}$')
+RE_T = re.compile(r'^T\d{1,4}$')
+RE_M = re.compile(r'^M[xy]$')
+RE_R = re.compile(r'^R\d+to\d+(F\d+)?(K\d+)?$')
+RE_CUT = re.compile(r'^Cut[UL]$')
+RE_TEX = re.compile(r'^Tex[A-Z].*$')
+RE_BLK = re.compile(r'^Blk[A-Z0-9].*$')
+RE_FRM = re.compile(r'^Frm[A-Z0-9].*$')
+MARKER_RES = (RE_S, RE_T, RE_M, RE_R, RE_CUT, RE_TEX, RE_BLK, RE_FRM)
+
+_LEGACY_TAIL = re.compile(
+    r'_(TX|L[0-9]+-[0-9]+|CUT-[UL]|S\d+-\d+(T\d+-\d+)?|TWR\d+|MIR[XY])$')
+_LEGACY_HEAD = re.compile(r'^(?:00_)?V([0-9]+)[a-z]?_(.+)$')
+_LEGACY_TAIL_V = re.compile(r'^00_(.+)_V([0-9]+)[a-z]?$')
+# 26.36 pilot names: Tool-V07a-Object--param--older.gcode
+_PILOT = re.compile(r'^(Range|Texture|Blocks|Frames)-V([0-9]+)([a-z]+)-(.+)\.gcode$')
 
 
 def component(text, fallback='MODEL'):
-    for a,b in {'ä':'ae','ö':'oe','ü':'ue','Ä':'Ae','Ö':'Oe','Ü':'Ue','ß':'ss'}.items():
-        text=str(text).replace(a,b)
-    clean=re.sub(r'[^A-Za-z0-9.-]+','-',str(text))
-    return re.sub('-+','-',clean).strip('.-') or fallback
+    """Umlauts out, every other separator folded to '-', no underscores."""
+    for a, b in {'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe',
+                 'Ü': 'Ue', 'ß': 'ss'}.items():
+        text = str(text).replace(a, b)
+    clean = re.sub(r'[^A-Za-z0-9.-]+', '-', str(text))
+    return re.sub('-+', '-', clean).strip('.-') or fallback
 
 
-def version_of(name):
-    name=Path(name).name
-    m=NEW_NAME.fullmatch(name)
-    if m:return int(m[2])
-    m=LEGACY_HEAD.fullmatch(name)
-    if m and name.endswith('.gcode'):return int(m[1])
-    m=LEGACY_TAIL.fullmatch(name)
-    return int(m[2]) if m else None
+def marker(text):
+    """One hyphen-free marker token from tool text/params."""
+    out = re.sub(r'[^A-Za-z0-9]+', '', str(text))
+    return out or 'X'
 
 
-def next_version(directory):
-    # Do not turn permission/I/O failure into a guessed version 1.
-    return 1+max((version_of(p.name) or 0 for p in Path(directory).iterdir()),default=0)
+def is_marker(token):
+    return any(r.match(token) for r in MARKER_RES)
 
 
-def source_parts(source):
-    """Object stem + ordered prior operations; unrecognized names stay object text.
+def scale_marker(sx=1.0, sy=None, sxt=None, syt=None,
+                 mid_x=None, mid_y=None):
+    """S<groups>: one 3-digit group per used point (X only while X==Y).
 
-    Preserve full object names, never the old Range ten-character truncation.
-    Known suffix tags are moved behind the current operation's parameters.
-    No parsing of arbitrary uppercase words as tool names.
+    Points = bottom (sx), middle (mid), top (taper). A differing Y
+    adds its own 3-digit group after its X so nothing is lost.
     """
-    base=Path(source).name
-    m=NEW_NAME.fullmatch(base)
-    if m:
-        chunks=m[4].split('--')
-        return chunks[0], (['TX'] if m[1]=='Texture' else [])+chunks[1:]
-    if base.lower().endswith('.gcode'):base=base[:-6]
-    m=LEGACY_HEAD.fullmatch(base)
-    if m:base=m[2]
-    elif base.startswith('00_'):
-        base=re.sub(r'_V[0-9]+[a-z]?$','',base[3:])
-    tags=[]
-    while True:
-        m=re.search(r'_(TX|L[0-9]+-[0-9]+|CUT-[UL])$',base)
-        if not m:break
-        tags.insert(0,m[1]);base=base[:m.start()]
-    return component(base),tags
-
-
-def make_name(tool, version, source, parameters=(), variant='a'):
-    if tool not in TOOLS or isinstance(version,bool) or not isinstance(version,int) or version<1:
-        raise ValueError('Unknown tool or invalid output version')
-    if not re.fullmatch('[a-z]+',variant):raise ValueError('Invalid output variant')
-    stem,history=source_parts(source)
-    # Double hyphens are structural delimiters; object punctuation is escaped
-    # by component(), so a source named 'Part-L2-5' is not mistaken for history.
-    name=tool+'-V%02d%s-'%(version,variant)+stem
-    for tag in list(parameters)+history:name+='--'+component(tag)
-    name+='.gcode'
-    # Fail explicitly rather than collide by truncating long object names.
-    if len(name.encode())>240:raise ValueError('Generated filename exceeds 240 bytes; shorten source name')
-    return name
-
-
-def letters(number):
-    """1=a, 26=z, 27=aa: unbounded deterministic collision variants."""
-    out=''
-    while number:
-        number,rem=divmod(number-1,26);out=chr(97+rem)+out
+    pts = [(sx, sx if sy is None else sy)]
+    if mid_x:
+        pts.append((mid_x, mid_x if mid_y is None else mid_y))
+    if sxt is not None:
+        pts.append((sxt, sxt if syt is None else syt))
+    out = 'S'
+    for x, y in pts:
+        xi = max(0, min(999, round(float(x) * 100)))
+        out += '%03d' % xi
+        yi = max(0, min(999, round(float(y) * 100)))
+        if yi != xi:
+            out += '%03d' % yi
     return out
 
 
+def tex_marker(name):
+    """Tex<PresetName>: the preset/texture designation used to generate."""
+    words = re.sub(r'[^A-Za-z0-9äöüÄÖÜß]+', ' ', str(name)).split()
+    camel = ''.join(w[0].upper() + w[1:] for w in words if w)
+    for a, b in {'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe',
+                 'Ü': 'Ue', 'ß': 'ss'}.items():
+        camel = camel.replace(a, b)
+    return 'Tex' + (camel or 'X')
+
+
+def split_stem(stem):
+    """(base, [newest .. oldest]) - parse the marker chain right-to-left.
+
+    Legacy tails (_TX, _S110-100, _TWR45, _MIRX, _CUT-U, _L2-8) migrate
+    into the history; V01_/00_.._V02 heads strip; unknown text stays
+    object text (never guessed tool names).
+    """
+    base = Path(stem).name
+    if base.lower().endswith('.gcode'):
+        base = base[:-6]
+    tags = []
+    m = _PILOT.fullmatch(base + '.gcode')
+    if m:
+        # 26.36 pilot: Tool-Vnn<v>-Object--param--older
+        chunks = m.group(4).split('--')
+        base = chunks[0]
+        tags = [_range_marker([c]) if re.match(r'L\d+-\d+', c) else marker(c)
+                for c in chunks[1:]]
+        return base, tags
+    m = _LEGACY_HEAD.fullmatch(base)
+    if m:
+        base = m.group(2)
+    elif base.startswith('00_'):
+        base = re.sub(r'_V[0-9]+[a-z]?$', '', base[3:])
+    while True:
+        m = _LEGACY_TAIL.search(base)
+        if not m:
+            break
+        tags.insert(0, _legacy_tag_to_marker(m.group(1)))
+        base = base[:m.start()]
+    # new-style chain: Base-m1-m2-... (tokens right-to-left while markers)
+    parts = base.split('-')
+    while len(parts) > 1 and is_marker(parts[-1]):
+        tags.insert(0, parts.pop())
+    base = '-'.join(parts)
+    return component(base), tags
+
+
+def _legacy_tag_to_marker(tag):
+    if tag == 'TX':
+        return 'TexX'
+    if tag.startswith('L'):
+        return 'R' + tag[1:].replace('-', 'to')
+    if tag == 'CUT-U':
+        return 'CutU'
+    if tag == 'CUT-L':
+        return 'CutL'
+    if tag.startswith('S'):
+        mm = re.match(r'S(\d+)-(\d+)(?:T(\d+)-(\d+))?', tag)
+        if mm:
+            if mm.group(3):
+                return 'S%03d%03d%03d%03d' % tuple(
+                    min(999, int(v)) for v in mm.groups())
+            return 'S%03d%03d' % (min(999, int(mm.group(1))),
+                                  min(999, int(mm.group(2))))
+    if tag.startswith('TWR'):
+        return 'T' + tag[3:]
+    if tag.startswith('MIR'):
+        return 'M' + tag[3:].lower()
+    return marker(tag)
+
+
+def insert_marker(stem, new_marker):
+    """Insert new_marker DIRECTLY AFTER the base, before older markers."""
+    base, tags = split_stem(stem)
+    return '-'.join([base, new_marker] + tags)
+
+
+def make_name(tool, source, parameters=(), name_hint=None):
+    """Build the full new-style filename for `tool` applied to `source`.
+
+    `name_hint` (optional) overrides the tool's marker text (e.g. the
+    texture preset name). `parameters` are folded into the marker
+    (hyphen-free). Version numbers do NOT exist here on purpose.
+    """
+    markers_by_tool = {
+        'Range': 'R', 'Texture': 'Tex', 'Blocks': 'Blk', 'Frames': 'Frm',
+        'Twist': 'T', 'Mirror': 'M', 'Scale': 'S', 'Cake': 'Cut',
+    }
+    if name_hint:
+        mk = marker(name_hint) if not str(name_hint).startswith('Tex') \
+            else tex_marker(str(name_hint)[3:] or 'X')
+        if tool == 'Texture' and not mk.startswith('Tex'):
+            mk = tex_marker(name_hint)
+    else:
+        base_mk = markers_by_tool.get(tool)
+        if base_mk is None:
+            raise ValueError('Unknown tool %r' % (tool,))
+        if tool == 'Range':
+            mk = _range_marker(parameters)
+        elif tool == 'Texture':
+            mk = tex_marker(parameters[0]) if parameters else 'TexX'
+        else:
+            mk = marker(base_mk + ''.join(str(p) for p in parameters))
+    stem, tags = split_stem(source)
+    name = '-'.join([stem, mk] + tags) + '.gcode'
+    if len(name.encode()) > 240:
+        raise ValueError('Generated filename exceeds 240 bytes; '
+                         'shorten source name')
+    return name
+
+
+def _range_marker(parameters):
+    if not parameters:
+        return 'R0to0'
+    m = re.match(r'L(\d+)-(\d+)', str(parameters[0]))
+    if m:
+        return 'R%sto%s' % (m.group(1), m.group(2))
+    return 'R' + marker(parameters[0])
+
+
+def b_suffix(name):
+    """Append one big B to the NEWEST marker (collision escape)."""
+    stem = name[:-6] if name.lower().endswith('.gcode') else name
+    base, tags = split_stem(stem)
+    if tags:
+        tags[0] = tags[0] + 'B'
+    else:
+        base = base + 'B'
+    return '-'.join([base] + tags) + '.gcode'
+
+
 class Output:
-    """Private build, then atomic no-overwrite publication; old files untouched."""
-    def __init__(self,directory,name):
-        if not NEW_NAME.fullmatch(name):raise ValueError('Invalid new output name')
-        self.directory=Path(directory);self.name=name;self.path=None;self.published=None
+    """Private build, then atomic no-overwrite publication.
+
+    Collisions append B to the newest marker (B, BB, ...) - the
+    naming rule; nothing is ever overwritten.
+    """
+
+    def __init__(self, directory, name):
+        if not name.lower().endswith('.gcode') or '/' in name or \
+                '--' in name or '_' in name:
+            raise ValueError('Invalid output name %r' % (name,))
+        self.directory = Path(directory)
+        self.name = name
+        self.path = None
+        self.published = None
+
     def __enter__(self):
-        fd,path=tempfile.mkstemp(prefix='.r2pending-',suffix='.r2tmp',dir=self.directory)
-        os.close(fd);self.path=path
+        fd, path = tempfile.mkstemp(prefix='.r2pending-', suffix='.r2tmp',
+                                    dir=self.directory)
+        os.close(fd)
+        self.path = path
         return self
+
     def publish(self):
-        if self.published:return self.published
-        with open(self.path,'rb') as f:os.fsync(f.fileno())
-        match=NEW_NAME.fullmatch(self.name)
-        # Start at a even if the caller supplied a later variant. All existing
-        # variants, directories and dangling symlinks block their own slot.
-        for i in range(1,10001):
-            name=f'{match[1]}-V{int(match[2]):02d}{letters(i)}-{match[4]}.gcode'
-            target=self.directory/name
-            try:os.link(self.path,target)
-            except FileExistsError:continue
-            self.published=str(target)
+        if self.published:
             return self.published
-        raise FileExistsError('10,000 output variants occupied; no files overwritten')
-    def __exit__(self,kind,error,tb):
+        with open(self.path, 'rb') as f:
+            os.fsync(f.fileno())
+        name = self.name
+        for _ in range(10000):
+            target = self.directory / name
+            try:
+                os.link(self.path, target)
+            except FileExistsError:
+                name = b_suffix(name)
+                continue
+            self.published = str(target)
+            return self.published
+        raise FileExistsError('10,000 output variants occupied; '
+                              'no files overwritten')
+
+    def __exit__(self, kind, error, tb):
         if self.path:
-            try:os.unlink(self.path)
-            except FileNotFoundError:pass
+            try:
+                os.unlink(self.path)
+            except FileNotFoundError:
+                pass
+
+
+def version_of(name):
+    """Legacy helper - names carry no versions anymore (kept for old files)."""
+    name = Path(name).name
+    m = _PILOT.fullmatch(name)
+    if m:
+        return int(m.group(2))
+    m = _LEGACY_HEAD.fullmatch(name[:-6] if name.endswith('.gcode') else name)
+    if m:
+        return int(m.group(1))
+    m = _LEGACY_TAIL_V.fullmatch(name[:-6] if name.endswith('.gcode') else name)
+    return int(m.group(2)) if m else None
+
+
+def next_version(directory):
+    return 1 + max((version_of(p.name) or 0
+                    for p in Path(directory).iterdir()), default=0)

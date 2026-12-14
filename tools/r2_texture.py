@@ -2348,7 +2348,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                   bump_amp=0.35, direction='OUT', bed=None, version=1,  # version: retired (R158, folder-global auto)
                   seed=91, zsize=None, map_file=None,
                   map_mode='TILE', map_pos='CENTER', tilt=False, progress=None,
-                  blur=0.0, tick=None):
+                  blur=0.0, tick=None, name_hint=None):
     """Returns (new_path, info). Raises ValueError on bad parameters.
 
     R175 parameter semantics (the LCD speaks these names):
@@ -2472,9 +2472,8 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
 
     base = os.path.basename(src)
     stem = base[:-6] if base.lower().endswith('.gcode') else base
-    from r2_output_names import make_name, next_version, Output
-    _version = next_version(out_dir)
-    fname = make_name('Texture', _version, src)
+    from r2_output_names import make_name, Output
+    fname = make_name('Texture', src, name_hint=name_hint or bump_pattern)
 
     rng = random.Random(seed)
     sign = 1.0 if direction == 'OUT' else -1.0

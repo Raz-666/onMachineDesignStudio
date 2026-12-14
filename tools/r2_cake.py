@@ -489,11 +489,11 @@ def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
 
     # ---- pass 2: write the parts to streaming temp files, finalize atomic
     def fname(tag):
-        f = '%s_CUT-%s.gcode' % (stem, tag)
-        k = 2
+        # 26.37 NAMING: CutU/CutL marker right after the base, B on collision
+        from r2_output_names import insert_marker, b_suffix
+        f = insert_marker(stem, 'Cut%s' % tag) + '.gcode'
         while os.path.exists(os.path.join(out_dir, f)):
-            f = '%s_CUT-%s_%d.gcode' % (stem, tag, k)
-            k += 1
+            f = b_suffix(f)
         return f
 
     dst_up = os.path.abspath(os.path.join(out_dir, fname('U'))) if want_up else None

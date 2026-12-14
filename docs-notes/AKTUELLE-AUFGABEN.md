@@ -550,3 +550,29 @@ bisherigen Reihenfolge. Die Freigaben bleiben funktionsgleich unter englisch
 bezeichneten Untermenüs; ihre Erklärung nennt ausdrücklich, dass keine Werte
 sofort zurückgesetzt werden. LCD und Web-Menü werden aus derselben Struktur
 erzeugt. Verhalten der Bewegungs- und Prioritätsmakros wurde nicht geändert.
+
+
+---
+
+## 26.37 – Textur-Presets + Z-Naht-Menü + NAMENSKONVENTION (User-Auftrag)
+
+- **Preset-Bestand**: Die Library (`variable_texture_lib`) hatte 226
+  Einträge ohne echte Dubletten (geprüft: Name + Werte); die „etliche
+  doppelten" sitzen im Geräte-User-Store (doppelter Auftrag / alte
+  R232-Lib-Kopien). Lösung: **`_GEN_PRESET ACTION=cleanup`** (Menü:
+  Pre-Print > Texture > My presets > Bestand bereinigen, 2 Klicks):
+  entfernt (1) exakte Bibliothekskopien, (2) Look-Kopien (Werte bis auf
+  den Seed gleich), (3) Nutzer-Dubletten (Name/Inhalt) – eigene
+  Varianten mit abweichenden Werten bleiben immer.
+- **Z-Naht-Vorlagen**: die 10 SEAM_*-Looks (`Naht-Rinde/Kante/Niet/
+  Naht/Zipp`, je hart/sanft) sind in die eigene Schiene
+  `variable_texture_lib_seam` + eigenes Menü **„Z-Naht Vorlagen"**
+  umgezogen (Kaschierung: wirkt nur um die Z-Naht, verläuft in die
+  Oberfläche) – unter den normalen Vorlagen nicht mehr gelistet.
+- **NAMENSKONVENTION** umgesetzt (Kern `tools/r2_output_names.py`,
+  Details `docs-notes/NAMENSKONVENTION.md`): keine Unterstriche, keine
+  Versionsnummern, Marker-Kette neu→alt (neuestes direkt nach der
+  Basis), Textur-Marker = Preset-Name (+B bei Kollision), ScaleXY kurz
+  (`S100165085`). Verdrahtet: Scale/Twist/Mirror/Range/Texture/Cake/
+  Blocks/Frames. Offen (gleiche Regel, Schritt für Schritt): die
+  Generator-Alt-Stellen `V%02d_…`.
