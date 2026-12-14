@@ -56,3 +56,29 @@ Aktuelles Doctor-Paket mit `klippy.log`, Versionsständen, Zeitpunkt und exaktem
 Bedienelement sowie betroffene Quelldateien und Feature-Erwartungen bleiben für
 die Ursachenanalyse erforderlich. Ohne diese Daten und reale Hardwaretests
 kann insbesondere der Shutdown nicht als behoben gelten.
+
+## Weitere Prüfung: bestätigter Abbruch nach Homing-Fehler
+
+Beim Vergleich der alten Sicherheitsprüfungen mit dem aktuellen Verhalten
+wurde ein weiterer konkreter Zustand nachvollzogen: Nach fehlgeschlagenem
+Homing kann ein über M25 gehaltener Leser noch offen sein, obwohl der native
+Pause/Resume-Cancel keinen SD-Pausezustand erkannt hat. Auch der bestätigte
+Abbruch außerhalb des Wartedialogs setzt einen zuvor geladenen Leser jetzt
+explizit zurück und prüft anschließend frisch, ob Leser und Druckstatus wirklich
+frei sind, bevor er Leerlauf meldet. Heizungsaus bleibt vor dem nativen Abbruch.
+Offline-Tests decken den echten gepinnten SD-/PauseResume-Pfad und einen
+zurückgegebenen, aber wirkungslosen Reset ab. Der zweite bestätigende Tastendruck
+bleibt erforderlich; die Tests beweisen kein Verhalten am physischen Gerät.
+
+Die alte Makro-Megasuite wurde an zwei Stellen gegen aktuelle Verträge
+weitergeführt: Ein ungültiges Range-Ende muss abgewiesen statt still gekürzt
+werden; nach Bewegung auftretendes Homing muss der Texture-Guard abweisen, und
+eine getrennte synthetische Datei testet anschließend die Feature-Übergabe.
+Ein veralteter Sound-Worker-Quelltexttest meldet weiterhin einen Fehler statt
+bei einem fehlenden Namen die gesamte Suite abzubrechen. Der spätere Voll-Lauf
+hat nach 480 Sekunden noch nicht abgeschlossen und wurde beendet; es liegt
+kein Gesamtergebnis vor. Der Testlauf löscht außerdem nicht mehr pauschal alle
+`V*.gcode`-Dateien im Arbeitsverzeichnis, weil deren Eigentümer nicht feststeht.
+Die historischen Recovery-/Autoselect-Tests bleiben unverändert und rot;
+ihre alten Vertragsannahmen dürfen nicht einfach ohne gleichwertige
+Sicherheitsprüfung entfernt werden.

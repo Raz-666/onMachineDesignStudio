@@ -5149,8 +5149,15 @@ tests.append(('R74 range: ends with PRINT_END (nozzle parks, no dead stop)',
 tests.append(('R74 range: _FILE_INFO at the TOP (live file info correct from layer 1)',
     _t74.index('_FILE_INFO') < _t74.index('PRINT_START')
     and _t74.count('_FILE_INFO ') == 1, ''))
-tests.append(('R74 range: END beyond the file clamps to the last layer',
-    (_mod73.make_range(_v74, 3, 99)[1]) == 4 and '--L3-6' in _mod73.make_range(_v74, 3, 99)[0], ''))
+# Out-of-range windows must fail closed; silently clamping a stale preview
+# can generate and print a different selection than the operator requested.
+try:
+    _mod73.make_range(_v74, 3, 99)
+except ValueError as _range_err74:
+    tests.append(('R74 range: END beyond file is rejected, never clamped',
+                  'exceeds detected layer count' in str(_range_err74), str(_range_err74)))
+else:
+    tests.append(('R74 range: END beyond file is rejected, never clamped', False, 'no error'))
 tests.append(('R74 range: top-only (floor=0, brim=0) builds (old NameError; '
               'R224: the cap layer counts INSIDE - 3-layer window stays 3)',
     _mod73.make_range(_v74, 2, 4, floor=0, top=1, brim=0)[1] == 3, ''))
@@ -8363,20 +8370,20 @@ _o94, _ = _mod73.make_range(_src94(_d94), 3, 12, floor=2, brim=3, version=1)
 _t94 = open(_o94).read()
 _l94 = _t94.splitlines()
 _i_cut = next((i for i, l in enumerate(_l94)
-               if 'was active at the cut' in l), -1)
-tests.append(('R94 vase: body OPENS with the cut feature (WALL-OUTER), not the raft type',
-    _i_cut > 0 and 'WALL-OUTER' in _l94[_i_cut]
-    and _l94[_i_cut - 1].strip() == 'LAYER_MARK'
-    and 'APPLY_TYPE TYPE=WALL-OUTER' in _l94[_i_cut + 1]
-    and _t94.index('APPLY_TYPE TYPE=WALL-OUTER') < _t94.index('APPLY_TYPE TYPE=GAPS'),
-    _l94[_i_cut][:70] if _i_cut > 0 else 'MISSING'))
+               if 'feature at retained body' in l and 'TYPE=WALL-OUTER' in l), -1)
+tests.append(('R94 vase: body OPENS with retained WALL-OUTER, not the raft type',
+    _i_cut > 0 and _l94[_i_cut - 1].strip() == 'LAYER_MARK'
+    and any('APPLY_TYPE TYPE=GAPS' in l for l in _l94[_i_cut + 1:]),
+    _l94[_i_cut][:100] if _i_cut > 0 else 'MISSING'))
 
-# the body's own WALL-OUTER marker sits AFTER the raft's last INFILL-SOLID
-# (the 'back to the raft' return after the brim) - and BEFORE any body move
-tests.append(('R94 vase: the body does not inherit INFILL-SOLID from the raft',
-    _t94.index('APPLY_TYPE TYPE=INFILL-SOLID   ; R2-RANGE: back to the raft')
-    < _t94.index('APPLY_TYPE TYPE=WALL-OUTER   ; R2-RANGE: active at the cut')
-    < _t94.index('G1 X140.000 Y107.000'), ''))
+# Test the physical order without assuming the type active at the cut is
+# still active after floor layers have been replaced.
+_i_raft = next((i for i, l in enumerate(_l94)
+                if 'APPLY_TYPE TYPE=INFILL-SOLID   ; R2-RANGE: back to the raft' in l), -1)
+_i_move = next((i for i, l in enumerate(_l94)
+                if l.startswith('G1 X140.000 Y107.000') and i > _i_cut), -1)
+tests.append(('R94 vase: retained body does not inherit INFILL-SOLID from the raft',
+    0 <= _i_raft < _i_cut < _i_move, (_i_raft, _i_cut, _i_move)))
 
 # brim ON layer 1: after 'raft layer 1' + its Z line, BEFORE 'raft layer 2'
 _i_r1 = next(i for i, l in enumerate(_l94) if 'raft layer 1' in l)
@@ -10935,8 +10942,23 @@ _spec172t = _ilu172.spec_from_file_location(
     'r2t172', _os172.path.join('tools', 'r2_texture.py'))
 _r2t172 = _ilu172.module_from_spec(_spec172t)
 _spec172t.loader.exec_module(_r2t172)
+# Texture's conservative preflight intentionally rejects mid/late homing.
+# Assert the rejection first, then use a separate, homing-free synthetic copy
+# to exercise the feature handoff rather than weakening the production guard.
+_before172 = open(_src172, 'rb').read()
+try:
+    _r2t172.apply_texture(_src172, out_dir=_d172, mode='FUZZY',
+                          fuzzy_thick=0.3, seed=91, bed=(0.0, -3.0, 244.0, 238.0))
+except ValueError as _err172:
+    tests.append(('R172 texture rejects homing after motion without modifying input',
+                  'homing after movement' in str(_err172) and open(_src172, 'rb').read() == _before172,
+                  str(_err172)))
+else:
+    tests.append(('R172 texture rejects homing after motion without modifying input', False, 'no error'))
+_safe172 = _os172.path.join(_d172, 'without-final-homing.gcode')
+open(_safe172, 'wb').write(_before172.replace(b'G28 X Y\n', b'; test fixture: final homing omitted\n'))
 _out172t, _ = _r2t172.apply_texture(
-    _src172, out_dir=_d172, mode='FUZZY', fuzzy_thick=0.3, seed=91,
+    _safe172, out_dir=_d172, mode='FUZZY', fuzzy_thick=0.3, seed=91,
     bed=(0.0, -3.0, 244.0, 238.0))
 _out172r, _ = _pp61.make_range(_out172t, 2, 5, floor=6,
                                floor_shape='outline', floor_fill='grid',
@@ -18706,8 +18728,13 @@ tests.append(('R175 LCD: self-explaining names (Around/Height/Depth/Seed) + '
 tests.append(('R175 presets: texture user presets carry zsize + seed (R174c '
     'key list extended)',
     "'texture_zsize'" in _ta175 and "'texture_seed'" in _ta175, ''))
-_rj175 = _pp175[_pp175.index('def _range_job62'):]
-_rj175 = _rj175[:_rj175.index('\ndef ') + 1]
+# Keep this historical sound contract visible even when the old per-range
+# worker has been replaced by the durable queue; do not abort the entire sweep.
+_rj_start175 = _pp175.find('def _range_job62')
+_rj175 = _pp175[_rj_start175:] if _rj_start175 >= 0 else ''
+_rj_end175 = _rj175.find('\ndef ')
+if _rj_end175 >= 0:
+    _rj175 = _rj175[:_rj_end175 + 1]
 tests.append(('R175 sounds: the RANGE job finally confirms with r2_done '
     '(the .129 field log: no sound when the excerpt was ready)',
     'M117 Range ready' in _rj175
@@ -22340,18 +22367,8 @@ for name, ok, info in tests:
 
 print(f"\n{len(tests)-fails}/{len(tests)} passed")
 
-# ================== R185: workspace hygiene ==================
-# Generators called with their default out_dir='.' during the battery write
-# V*_-numbered gcode files into the repo root - gitignored test artifacts
-# ("never ship"). This sweep removes them after every run so the root stays
-# clean (900+ had piled up over the rounds before .132).
-import glob as _gl185
-_art185 = _gl185.glob('V[0-9]*_*.gcode')
-for _f185 in _art185:
-    try:
-        _os185b.remove(_f185)
-    except OSError:
-        pass
-print('[R185] workspace hygiene: %d generated test artifact(s) swept from the repo root'
-      % len(_art185))
+# Do not glob-delete V*.gcode: a test runner cannot distinguish its outputs
+# from pre-existing user files or files created by another process. Tests
+# should direct generated fixtures to owned temporary directories instead.
+print('[R185] retained root G-code files (not safe to identify ownership)')
 raise SystemExit(1 if fails else 0)
