@@ -145,3 +145,37 @@ Installation am Gerät. Offline: 32 gezielte Queue-/Geometrie-/Paketprüfungen,
 zusätzlich 75 Varianten auf geschlossene, orientierte Meshes und weitere vier
 Tests erfolgreich; Validator und Menü-Synchronisierung ebenfalls erfolgreich.
 Ein Mesh-Test ist keine Slicer-, Passungs- oder Druckfreigabe.
+
+### Altstand .47: Sound, Live und Textur – Teilabgleich
+
+Die .47-Änderungen zur Audioquellenübergabe, SOURCE/SRC, Audio-Wizard,
+Hardware-Survey, Layer-2-HARD-Lüfter und Range-Bestätigung sind im aktuellen
+Projekt vorhanden bzw. weiterentwickelt. Der heutige 16-Bit-Roboterstimmenpfad
+ist neuer als die ältere 8-Bit-Fassung; deshalb diese nicht pauschal
+zurückkopieren. Sound-Ausgabe verwendet nun für ihre kurzlebige WAV-Datei den
+System-Temporärordner statt eines Schreibordners innerhalb der Installation;
+das behebt die Abhängigkeit von einem beschreibbaren Paketverzeichnis. Eine
+simulierte ALSA-Ausgabe und Audio-Konfigurationspfade wurden offline geprüft;
+ob ein konkreter Pi-Ausgang tatsächlich hörbar ist, bleibt offen.
+
+Beim Vergleich der Texturänderungen wurden u. a. MAP-Z-Wiederholung,
+Objekt-/Layer-Erkennung und Loop-Erfassung im aktuellen Code wiedergefunden;
+die vollständige semantische Prüfung der Unterschiede ist weiterhin offen.
+Dabei wurde ein realer Fehler nach der Namensumstellung behoben: eine nicht
+mehr existierende Versionsvariable ließ `apply_texture` vor der Ausgabe in
+allen drei Modi FUZZY, BUMPS und DISPLACE scheitern. Die Metadaten tragen für
+die nicht mehr verwendete laufende Version nun `None`; Namen und Kollisionen
+folgen weiterhin der B-Regel. Alle drei Modi wurden mit tatsächlicher Ausgabe
+und Kollision offline geprüft. Der ältere ScaleXY/Textur-Check berücksichtigt
+nun die getrennte Z-Naht-Bibliothek statt fälschlich deren Mischung in die
+normalen Vorlagen zu verlangen: 16/16 erfolgreich. 34 gezielte Tests,
+Konfigurationsvalidator und Menü-Synchronisierung erfolgreich.
+
+Nicht als Gesamtprüfung ausgeben: Ein erweiterter Image-Decode-Testlauf hatte
+44 Erfolge und einen Fehler in einem Queue-Testdouble mit veralteter
+Aufrufsignatur. Der vollständige historische Makro-Renderlauf brach zunächst
+wegen fehlendem Pillow ab; Pillow wurde anschließend lokal installiert, der
+lange Gesamtlauf aber nicht erneut ausgeführt. Drucker und physische
+Audio-/Textur-Ausgabe wurden nicht geprüft. Alte generische Bricks-/Figuren-
+Menüs waren laut .40 ausdrücklich zugunsten originalbezogener Katalogrouten
+deaktiviert; nicht ungeprüft als Originalteile reaktivieren.

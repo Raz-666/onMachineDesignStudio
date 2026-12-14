@@ -7989,13 +7989,14 @@ _pr91 = _disp_profile(_p91f)
 tests.append(('R91 bumps GRID: seamless - identical positions, identical shift',
     len(_pr91) > 40 and len(set(_pr91.values())) > 10, str(len(_pr91))))
 
-# special cases: version bump when _TX exists, file without outer walls
+# special cases: collision without overwrite, file without outer walls
 _d91v = _tf91.mkdtemp(prefix='r91v_')
-_at91(_p91, out_dir=_d91v, mode='FUZZY')
+_first91, _ = _at91(_p91, out_dir=_d91v, mode='FUZZY')
 _t91g, _ti91g = _at91(_p91, out_dir=_d91v, mode='FUZZY')
-tests.append(('R91: existing _TX file -> next free version (never overwritten)',
-    _os91.path.basename(_t91g) == 'Texture-V02a-Frame-9x13-FLATx8.gcode'
-    and _ti91g['version'] == 2, str(_ti91g)))
+tests.append(('R91: collision appends B, no version and no overwrite',
+    _os91.path.splitext(_os91.path.basename(_t91g))[0] ==
+        _os91.path.splitext(_os91.path.basename(_first91))[0] + 'B'
+    and _ti91g['version'] is None and _os91.path.isfile(_first91), str(_ti91g)))
 def _guard91(fn):
     try:
         fn()

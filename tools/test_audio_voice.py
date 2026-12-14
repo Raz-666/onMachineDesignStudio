@@ -47,6 +47,29 @@ class VoiceTests(unittest.TestCase):
             result = subprocess.run(['bash', str(ROOT/'tools/r2_audio_play.sh'), 'klinke', '1500', '100'], env=env, capture_output=True)
             self.assertNotEqual(result.returncode, 0)
 
+    def test_audio_does_not_require_writable_installed_source_tree(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            package = root / 'package'
+            package.mkdir()
+            for name in ('r2_audio_play.sh', 'r2_audio_synth.py', 'r2_voice_library.py'):
+                shutil.copy(ROOT / 'tools' / name, package / name)
+            # Old implementation required this path to be a writable directory.
+            (package / '.audio_cache').write_text('not a directory')
+            player = root / 'aplay'
+            player.write_text('#!/bin/sh\nexit 0\n')
+            player.chmod(0o755)
+            scratch = root / 'scratch'
+            scratch.mkdir()
+            env = dict(os.environ, PATH=d + ':' + os.environ['PATH'], TMPDIR=str(scratch),
+                       R2_AUDIO_HDMI_DEVICE='test-hdmi')
+            result = subprocess.run(['bash', str(package / 'r2_audio_play.sh'),
+                                     'hdmi', 'voice', 'r2_done'], env=env,
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(list(scratch.iterdir()), [])
+
     def test_html_diagnostic_fails_without_changes(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d)/'module.py';p.write_text('\n'*8+'<!DOCTYPE html>')

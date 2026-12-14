@@ -3690,7 +3690,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
             fo.flush()
 
         info = {'normal_loops': len(_normal_spans), 'normal_ambiguous': _normal_ambiguous,
-                'file': fname, 'src': base, 'mode': mode, 'version': _version,
+                'file': fname, 'src': base, 'mode': mode, 'version': None,  # no sequential versions
                 'fuzzy_thick': float(fuzzy_thick) if mode == 'FUZZY' else 0.0,
                 'fuzzy_density': float(fuzzy_density) if mode == 'FUZZY' else 0.0,
                 'pattern': bump_pattern if mode == 'BUMPS' else '',

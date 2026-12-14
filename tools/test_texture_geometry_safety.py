@@ -62,6 +62,23 @@ class TextureTests(unittest.TestCase):
         self.root=Path(self.tmp.name);self.src=self.root/'part.gcode'
         self.src.write_text(fixture())
 
+    def test_all_modes_publish_and_collision_uses_marker_not_version(self):
+        for mode in ('FUZZY', 'BUMPS', 'DISPLACE'):
+            with self.subTest(mode=mode):
+                first, info = tx.apply_texture(str(self.src), out_dir=str(self.root),
+                                               mode=mode, name_hint=mode)
+                second, again = tx.apply_texture(str(self.src), out_dir=str(self.root),
+                                                  mode=mode, name_hint=mode)
+                self.assertTrue(Path(first).is_file())
+                self.assertTrue(Path(second).is_file())
+                self.assertNotEqual(first, second)
+                self.assertEqual(info['file'], Path(first).name)
+                self.assertEqual(again['file'], Path(second).name)
+                self.assertIsNone(info['version'])
+                self.assertNotIn('_', Path(first).name)
+                self.assertTrue(Path(second).stem.endswith('B'))
+                self.assertEqual(info['displace'], mode == 'DISPLACE')
+
     def test_outer_and_hole_move_opposite_directions_and_conserve_e(self):
         with mock.patch.object(tx,'_build_patterns',return_value={'GRID':lambda s,t:1.0,'RIDGES':lambda s,t:1.0}):
             path,info=tx.apply_texture(str(self.src),out_dir=str(self.root),mode='BUMPS',bump_amp=.35,direction='OUT')

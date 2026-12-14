@@ -76,10 +76,15 @@ from collections import Counter
 from pathlib import Path
 _libtext = (Path(__file__).resolve().parent.parent/'macros/17_generator.cfg').read_text()
 _lib = ast.literal_eval(re.search(r'^variable_texture_lib: (.+)$',_libtext,re.M)[1])
+_seamlib = ast.literal_eval(re.search(r'^variable_texture_lib_seam: (.+)$',_libtext,re.M)[1])
 _counts = Counter(v['texture_pattern'] for v in _lib.values())
-check('3b >=2 echte Presets je Muster',
-      set(_counts)==set(T.PATTERN_NAMES) and min(_counts.values())>=2,
-      '(%d Presets / %d Muster)' % (len(_lib),len(_counts)))
+_seamcounts = Counter(v['texture_pattern'] for v in _seamlib.values())
+check('3b >=2 echte Presets je Muster, Z-Naht getrennt',
+      set(_counts).isdisjoint(_seamcounts) and
+      set(_counts) | set(_seamcounts) == set(T.PATTERN_NAMES) and
+      min(_counts.values()) >= 2 and min(_seamcounts.values()) >= 2 and
+      all(k.startswith('SEAM_') for k in _seamcounts),
+      '(%d normale / %d Z-Naht-Presets)' % (len(_lib), len(_seamlib)))
 
 
 # ---- 4. nahtlose Muster ----

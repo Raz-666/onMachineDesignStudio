@@ -32,8 +32,6 @@
 set -u
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WAV_DIR="${SELF_DIR}/.audio_cache"
-mkdir -p "$WAV_DIR" 2>/dev/null || true
 
 # --- parse PARAMS (from one quoted argument OR separate KIAUH arguments, or stdin) --------------------------------
 ARGS="$*"
@@ -65,7 +63,7 @@ done
 fi
 
 # Use a private temporary WAV: simultaneous calls must not overwrite playback.
-WAV_PATH="$(mktemp "${WAV_DIR}/r2_voice.XXXXXX.wav")" || exit 1
+WAV_PATH="$(mktemp "${TMPDIR:-/tmp}/r2_voice.XXXXXX.wav")" || exit 1
 trap 'rm -f "$WAV_PATH"' EXIT
 python3 "${SELF_DIR}/r2_audio_synth.py" "$WAV_PATH" "${TOKENS[@]}" || exit 1
 
