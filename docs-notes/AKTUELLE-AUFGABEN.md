@@ -1,3 +1,8 @@
+> **.107v Paket:** Quellcommit `490eae4c350e14bd22e70a2b2b62659b70c8588c`,
+> ZIP SHA-256 `b0ada4888ee9d8be7633a70b145df15dbdd81043dc6d4193a023af1ff82b9495`.
+> 61 gezielte Offline-Tests, Config-Validator und ZIP-CRC bestanden; keine
+> Druckerfreigabe. Siehe [ZWISCHENSTAND-107v.md](ZWISCHENSTAND-107v.md).
+>
 > **.107v:** Persistente Aufnahme vor dem Watcher für Range, Blocks und
 > Texture, Queue-Abbruchbarriere, Parser-Fix für Generator-Hold sowie Range-
 > Schichtindex nach Tests korrigiert. Einzelheiten und Grenzen:
