@@ -1,3 +1,9 @@
+> **.107t Zwischenpaket, ungetestet:** Vollständiges ZIP aus Quellcommit
+> `be5fd051dd45e66352914378989a630ff10c5055`, SHA-256
+> `dc3a7906efa70a6722ca9d975536bba60feb56fc689bc0b97d7db81dc9c7362a`.
+> Nur statische Python-Syntax geprüft, keine Tests oder Druckerfreigabe.
+> Einzelheiten und Grenzen: [ZWISCHENSTAND-107t-WIP.md](ZWISCHENSTAND-107t-WIP.md).
+>
 > **Arbeitsstand nach .107s:** Gehaltener SD-Abbruch, Create/Queue, Blocks,
 > Range-Index und Texture-Normale bearbeitet; nicht getestet und nicht als
 > Drucker-Update freigegeben. Offene Punkte: [ZWISCHENSTAND-107t-WIP.md](ZWISCHENSTAND-107t-WIP.md).
