@@ -95,6 +95,34 @@ Nachweis für den gesamten heutigen Funktionsumfang oder eine Feldfreigabe.
   wegen dieser Test-Fixture 2084/2085 ergeben. GitHub-CI war beim letzten
   Abruf noch nicht abgeschlossen.
 
+## Feldblock A38-07: ScaleXY-Wiederholung, frische Dateien, MCU-Start (2026-12-12)
+
+- **ScaleXY-Wiederholung auf eigener Ausgabe (interpretiert, bitte gegenlesen):**
+  `SCALE_APPLY` lehnt jetzt eine Quelle aus dem `Scale/`-Ordner ab, solange
+  nicht `AGAIN=1` mitgegeben wird („scaling it again repeats the scale on its
+  own output"). Betroffen war der Auto-Reselect-Pfad: nach jedem Lauf meldet
+  `_SELECT_FILE` die fertige Datei, und ein erneuter Apply-Druck skalierte die
+  Eigenausgabe noch einmal (Flow-Basis verschiebt sich erneut). Falls die
+  Meldung „ScaleXY repeats on own output" etwas anderes meint (z. B.
+  verdoppelter Dateiinhalt – Writer-Loop ist nach Prüfung 1:1), bitte
+  korrigieren.
+- **Frische Pre-Print-Dateien vor der Bestätigung auswählbar:** Der
+  Ordnerbrowser ist geparkt (`SD_BROWSER_ON = False`), die Stock-Liste zeigt
+  nur den gcodes-Root – frische Generator-Dateien in `Scale/`, `Texture/`
+  usw. waren am LCD unsichtbar und damit vor der Bestätigung nicht wählbar.
+  Neu: `_SELECT_FILE` merkt sich die letzten 3 frischen Ausgaben
+  (`_STATE.gen_ready_files`), der Startdialog zeigt bis zu 3 Zeilen
+  `> Use fresh: <Datei>`, die über den bestehenden sicheren Switch-Zweig von
+  `SDCARD_PRINT_FILE` (Gates: Position 0, kein Pending-Decision) auf die
+  frische Datei umschalten. Nichts wird automatisch ausgewählt (die
+  explizite Auswahl bleibt Pflicht).
+- **MCU-Shutdown „force and print":** reines Code-Audit
+  [MCU-SHUTDOWN-FORCE-PRINT-AUDIT.md](MCU-SHUTDOWN-FORCE-PRINT-AUDIT.md) –
+  vier Startpfade kartiert, Lastspitzen-Kandidaten (Rang 1: SYNC_GANTRY
+  `FORCE=1` Bump + TMC-Stromumstellung + G28 neben Heizramp), **keine
+  Ursache, keine Hardwareaussage, kein Nachtest**. Capture-Liste steht,
+  sobald Logs möglich sind.
+
 ## Paket-Schlankheit und ZIP-Regeln (2026-12-12)
 
 - **Ursache der grossen ZIPs (gemessen an .107ac):** 4817 Dateien / 116 MB
