@@ -458,22 +458,35 @@ if [ -f "${DIR}/tools/r2_setup_lib.sh" ]; then
 fi
 
 # --- 5) restart Klipper via Moonraker (works in the red config-error state too) --------
+# A timeout or connection reset does NOT prove the server failed to execute
+# the restart. Never send a second restart after an ambiguous outcome. Only a
+# definite unsupported endpoint (404/405) permits the legacy G-code route.
+r2_request_firmware_restart() {
+    local status rc
+    status="$(curl -sS -o /dev/null -w '%{http_code}' -m 10 -X POST \
+        "${MOONRAKER}/printer/firmware_restart" \
+        -H 'Content-Type: application/json' -d '{}' 2>/dev/null)"; rc=$?
+    if [ "$rc" -eq 0 ] && [[ "$status" =~ ^2[0-9][0-9]$ ]]; then
+        return 0
+    fi
+    if [ "$rc" -eq 0 ] && { [ "$status" = 404 ] || [ "$status" = 405 ]; }; then
+        status="$(curl -sS -o /dev/null -w '%{http_code}' -m 10 -X POST \
+            "${MOONRAKER}/printer/gcode/script" \
+            -H 'Content-Type: application/json' \
+            -d '{"script": "FIRMWARE_RESTART"}' 2>/dev/null)"; rc=$?
+        if [ "$rc" -eq 0 ] && [[ "$status" =~ ^2[0-9][0-9]$ ]]; then
+            return 0
+        fi
+    fi
+    return 1
+}
 echo "[i] sending FIRMWARE_RESTART via Moonraker..."
-SENT=1
-if curl -s -f -m 10 -X POST "${MOONRAKER}/printer/firmware_restart" \
-        -H 'Content-Type: application/json' -d '{}' >/dev/null 2>&1; then
-    SENT=0
-elif curl -s -f -m 10 -X POST "${MOONRAKER}/printer/gcode/script" \
-        -H 'Content-Type: application/json' \
-        -d '{"script": "FIRMWARE_RESTART"}' >/dev/null 2>&1; then
-    SENT=0
-fi
-if [ "${SENT}" -eq 0 ]; then
-    echo "[ok] FIRMWARE_RESTART sent - the LCD goes DARK for ~10-60 s,"
-    echo "     the boot beep + 'R2 ready' confirm success. Check the console for"
-    echo "     'Macro system OK: all 19 modules loaded and current (build ${V:-?})'"
+if r2_request_firmware_restart; then
+    echo "[ok] FIRMWARE_RESTART request acknowledged - wait for Klipper to become ready."
+    echo "     The LCD may go dark. Do not power off during the restart."
 else
-    echo "[!] Moonraker unreachable - run FIRMWARE_RESTART in the Mainsail console yourself."
+    echo "[!] Restart response was not confirmed. It may already be running."
+    echo "    Do NOT send another restart immediately. Check Klipper status/log first."
 fi
 
 # --- 6) restart the post-processor ------------------------------------------------------
