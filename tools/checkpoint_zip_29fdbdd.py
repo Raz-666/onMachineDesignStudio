@@ -10,11 +10,11 @@ KEIN Installationspaket, KEINE Druckfreigabe.
 import hashlib, os, re, sys, fnmatch, zipfile
 import subprocess
 from pathlib import Path, PurePosixPath
-BASE_COMMIT = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True, cwd=REPO).strip()
-if not BASE_COMMIT.startswith('29fdbdd'):
-    raise SystemExit('Unexpected HEAD; refusing to package')
 
-NAME = 'R2-ARBEITSSTAND-29fdbdd-2-NICHT-INSTALLIEREN.zip'
+REPO = Path(__file__).resolve().parent.parent
+BASE_COMMIT = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True, cwd=REPO).strip()
+
+NAME = 'R2-ARBEITSSTAND-%s-NICHT-INSTALLIEREN.zip' % BASE_COMMIT[:7]
 path = REPO / NAME
 side = REPO / (NAME + '.sha256')
 if path.exists() or side.exists():
