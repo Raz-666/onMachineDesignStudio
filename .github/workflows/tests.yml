@@ -47,6 +47,7 @@ jobs:
           python3 tools/test_root_file_links.py
           python3 tools/test_unified_postproc.py
           python3 tools/test_print_core_docs.py
+          python3 tools/test_held_workflow.py
           python3 tools/test_generator_selection_safety.py
           python3 tools/test_preview_lifecycle.py
           python3 tools/test_watcher_status_probe.py

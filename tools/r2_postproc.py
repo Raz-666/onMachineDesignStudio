@@ -2073,6 +2073,45 @@ def _range_write_modal_normalized(src, target):
             out.write(m.group(1) + rest + (sep + comment if sep else '') + '\n')
 
 
+class _FeatureExtrusionState:
+    """Track Klipper modal E deltas for feature scans and Range boundaries."""
+    def __init__(self):
+        self.xyz_absolute = True
+        self.e_absolute = True
+        self.e = 0.0
+
+    def feed(self, line):
+        code = line.split(';', 1)[0].strip().upper()
+        if code == 'G90': self.xyz_absolute = True
+        elif code == 'G91': self.xyz_absolute = False
+        elif code == 'M82': self.e_absolute = True
+        elif code == 'M83': self.e_absolute = False
+        elif code == 'G92': self.e = 0.0
+        elif code.startswith('G92 '):
+            words = parse_params(code[3:])
+            if 'E' in words: self.e = words['E']
+        elif re.match(r'^G0*[0123](?:\s|$)', code):
+            words = parse_params(code[code.find(' ')+1:]) if ' ' in code else {}
+            if 'E' in words:
+                value = words['E']
+                relative = not self.xyz_absolute or not self.e_absolute
+                delta = value if relative else value - self.e
+                self.e = self.e + value if relative else value
+                return delta
+        return None
+
+
+def _feature_has_xy_motion_command(code):
+    """Recognize commanded XY and full-circle I/J arcs, not filament-only moves."""
+    code = code.split(';', 1)[0].strip().upper()
+    if re.search(r'(?:^|\s)[XY][-+]?[\d.]', code):
+        return True
+    if re.match(r'^G[23](?:\s|$)', code):
+        vals = parse_params(code[2:])
+        return math.hypot(vals.get('I', 0), vals.get('J', 0)) > 1e-9
+    return False
+
+
 def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                floor_shape='hull', floor_fill='grid',
                top_shape='hull', top_fill='solid',
@@ -2208,6 +2247,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     _z_first_ext187 = None     # R187: Z at the body's first extruding move
     _z_last_ext187 = None      # R187: Z at the body's last extruding move
     _z_in_body_z187 = False    # R187: Z move inside the body before first ink
+    _e_pass_a = _FeatureExtrusionState()
     with open(src, 'r', errors='replace') as f:
         for raw in f:
             if n_stream % 2048 == 0:
@@ -2218,6 +2258,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
             n_stream += 1
             ls = line.strip()
             _code_range = _stripped(line)
+            _e_delta_a = _e_pass_a.feed(line)
             if _code_range == 'G90':
                 _range_absolute = True
             elif _code_range == 'G91':
@@ -2360,8 +2401,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                             z0 = _z_eff187
                         z_end_body = _z_eff187
                     _me187 = EWORD_RE.search(c)
-                    if _me187 and float(_me187.group(1)) > 0.0 \
-                            and re.search(r'\bX', c):
+                    if _me187 and _e_delta_a is not None and _e_delta_a > 0.0 \
+                            and _feature_has_xy_motion_command(c):
                         if _z_first_ext187 is None:
                             _z_first_ext187 = _z_eff187
                         _z_last_ext187 = _z_eff187
@@ -2424,12 +2465,14 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         _evre = re.compile(r'\bE(-?\d*\.?\d+)')
         _mk231 = 0          # R231: LAYER_MARKs inside the window
         _nwin231 = end - start + 1
+        _e_scan94 = _FeatureExtrusionState()
         with open(src, 'r', errors='replace') as f:
             _i = 0
             for raw in f:
                 if _i % 2048 == 0:
                     _job_tick(step=25)
                 _ls = raw.strip()
+                _de94 = _e_scan94.feed(raw)
                 if _i >= a_idx and _i < _b:
                     if _stripped(_ls) == 'LAYER_MARK' or _i in _markset287:
                         _mk231 += 1
@@ -2461,10 +2504,11 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                         if _mf94:
                             _fv = float(_mf94.group(1))
                         _me94 = _evre.search(_ls)
-                        if _me94 and float(_me94.group(1)) > 0:
+                        _xy94 = _feature_has_xy_motion_command(_ls)
+                        if _me94 and _xy94 and _de94 is not None and _de94 > 0:
                             _ink180 += 1
-                        if (not _repl231 and _me94 and _frun
-                                and float(_me94.group(1)) > 0):
+                        if (not _repl231 and _me94 and _xy94 and _frun
+                                and _de94 is not None and _de94 > 0):
                             _sp94 = round(_fv / 60.0, 2) if _fv else 0.0
                             d = bstats.setdefault(_frun, {'f': {}, 'acc': None})
                             d['f'][_sp94] = d['f'].get(_sp94, 0) + 1
@@ -2804,21 +2848,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
             bstats['BRIDGE'] = {'f': {21.6: 1}, 'acc': None}
         if 'INTERNAL-BRIDGE' not in bstats:
             bstats['INTERNAL-BRIDGE'] = {'f': {20.0: 1}, 'acc': None}
-    # R231 (.136ab field log): the body ALWAYS opens with the re-asserted
-    # cut feature ('APPLY_TYPE ... active at the cut' below) - whatever Live
-    # tuning sees, the Pre-Print feature list must show too. When the body
-    # scan counted no ink under cut_key, _FILE_INFO said TYPES=INFILL-SOLID,
-    # BRIM only: the wall row vanished and with it every feature speed but
-    # the raft's - the user saw 'only brim and solid, everything 20 mm/s'
-    # while the live menu showed the wall. The re-asserted opening segment
-    # runs at f_mod, so seeding the speed from it is honest, not a guess.
-    if cut_key and cut_key not in bstats:
-        bstats[cut_key] = {
-            'f': {round(f_mod / 60.0, 2) if f_mod else 0.0: 1},
-            'acc': acc_mod}
-        notes.append('R231: %s re-added to the file info - the body opens '
-                     'with it (active at the cut), the pre-print list must '
-                     'match the live features' % cut_key)
+    # A cut-active declaration alone is not evidence of retained deposition.
 
     # ---- prologue: a NORMAL file head with PRINT_START -> full start flow ----
     n_layers = end - start + 1 + (0 if inside else floor + top)   # R224: floor/top inside
@@ -2826,6 +2856,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     # END of the print - Live > File showed the PREVIOUS print's values during
     # the whole range print). Runs as the first command after the TAG, before
     # PRINT_START, with the corrected layer count.
+    if not file_info_line:
+        file_info_line = '_FILE_INFO'
     if file_info_line:
         if re.search(r'\bTOTAL_LAYERS=\d+', file_info_line):
             file_info_line = re.sub(r'\bTOTAL_LAYERS=\d+', f'TOTAL_LAYERS={n_layers}', file_info_line, count=1)
@@ -2967,7 +2999,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     open_obj = None
     held_type = None     # R87.2: a ;TYPE: line held back one line - synthesized
     held_key = None      # APPLY_TYPE follows only when the source has none
-    cut_pending = cut_key is not None   # R94: re-assert the cut feature right
+    cut_pending = cut_key in bstats     # only features with retained ink
+    _source_feature = cut_key          # track changes inside skipped layers
     body_open = False                   # after the body's first line
     with Output(_od146, _range_name) as _output:
         out = _output.path
@@ -2995,7 +3028,9 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                         if source_index in _markset287:
                             yield source_index, 'LAYER_MARK\n'
                         yield source_index, source_line
+                _e_output = _FeatureExtrusionState()
                 for idx, raw in _range_marked_stream():
+                    _output_delta = _e_output.feed(raw)
                     if idx >= b:
                         break
                     if not _ledmrs[0] % 8192:
@@ -3017,6 +3052,12 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                         # that do not exist). bstats = the features with real ink
                         # IN the window, so anything else is dropped here.
                         _oty180 = TYPE_RE.match(l)
+                        if _oty180:
+                            _source_feature = _canon_type(_oty180.group(1))
+                        elif c.startswith('APPLY_TYPE'):
+                            _seen_type = re.match(r'APPLY_TYPE\s+TYPE=(\S+)', c)
+                            if _seen_type:
+                                _source_feature = _seen_type.group(1)
                         if _oty180:
                             if _canon_type(_oty180.group(1)) not in bstats:
                                 idx += 1
@@ -3050,14 +3091,13 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                                             fo.write(f'M106 S{fan}   ; R2-RANGE: fan state carried over from the source layers (layer 2+)' + '\n')
                                             _fan_done224 = True
                                         if not body_open:
-                                            # R94: open the body exactly like the
-                                            # unskipped path - the cut feature is
-                                            # re-asserted right AT the first
-                                            # printed body line, not one line late
+                                            # The skipped floor advances absolute E
+                                            # and may change the active feature.
+                                            if not e_rel:
+                                                e_base[0] = _e_output.e
                                             body_open = True
-                                            if cut_pending:
-                                                fo.write('; R2-RANGE: %s was active at the cut (layer %d)\n' % (cut_key, start))
-                                                fo.write('APPLY_TYPE TYPE=%s   ; R2-RANGE: active at the cut\n' % cut_key)
+                                            if _source_feature in bstats:
+                                                fo.write('APPLY_TYPE TYPE=%s   ; R2-RANGE: feature at retained body\n' % _source_feature)
                                             cut_pending = False
                                 idx += 1
                                 continue
@@ -3092,7 +3132,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                                 else:
                                     if _g11_231:
                                         _me231 = re.search(r'\bE(-?[\d.]+)', c)
-                                        if _me231 and float(_me231.group(1)) > 0:
+                                        if (_me231 and _output_delta is not None and _output_delta > 0
+                                                and _feature_has_xy_motion_command(c)):
                                             # R231: end the floor->body transition
                                             # retract at the body's first wet move
                                             fo.write('G11   ; R231: unretract '
@@ -10347,6 +10388,49 @@ def _gen_file_mirror_mismatch(expected):
         return actual != expected
     except Exception:
         return None
+
+
+def _waiting_generated_files(directory, limit=12, scan_cap=4000):
+    """Bounded read-only generated index; never walk or alter aliases."""
+    rows = []
+    count = 0
+    root = os.path.realpath(directory)
+    for sub in ('', *GEN_FOLDER_NAMES):
+        folder = os.path.join(root, sub)
+        try:
+            if sub and (os.path.islink(folder) or not os.path.isdir(folder)):
+                continue
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    count += 1
+                    if count > scan_cap:
+                        raise ValueError('generated-file index scan limit exceeded')
+                    name = entry.name
+                    rel = sub + '/' + name if sub else name
+                    if (not name.lower().endswith('.gcode') or name.startswith('.')
+                            or name.lower().endswith(('.stl.gcode', '.obj.gcode'))
+                            or not _gen_file_safe_path(rel)
+                            or any(ch not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-./()[]+' for ch in rel)
+                            or len(rel) > 110 or (not sub and not _is_gen_name(name))):
+                        continue
+                    try:
+                        if entry.is_file(follow_symlinks=False):
+                            rows.append((entry.stat(follow_symlinks=False).st_mtime_ns, rel))
+                    except FileNotFoundError:
+                        continue
+        except FileNotFoundError:
+            if not sub: raise
+    rows.sort(key=lambda item: (-item[0], item[1]))
+    return [name for _, name in rows[:limit]]
+
+
+def _push_waiting_generated(directory, previous=None):
+    """One bounded refresh; the Klipper macro rechecks the held state."""
+    if _printer_busy(allow_waiting=True): return previous
+    rows = _waiting_generated_files(directory)
+    if rows == previous: return previous
+    command = '_GEN_INDEX_SET FILES="%s"' % '|'.join(rows)
+    return rows if _moonraker_gcode(command, timeout=10.0, retries=1) else previous
 
 
 def _gen_file_safe_path(rel):
@@ -25008,6 +25092,78 @@ def _travel_fix_file(path, accel=0, speed=0.0, markers=True):
     return n
 
 
+def _reconcile_generated_feature_header(path):
+    """Summarize marked XY extrusion and chord-weighted emitted F/accel.
+
+    Unknown, unmarked legacy files retain their original declarations. This is
+    not a simulation of macro-altered feed, nozzle pressure or actual motion.
+    """
+    import tempfile
+    state = _FeatureExtrusionState()
+    active = None
+    feed = acceleration = None
+    absolute = True
+    x = y = None
+    stats = {}
+    saw_marker = False
+    with open(path, encoding='utf-8', errors='strict') as source:
+        for i, raw in enumerate(source):
+            if i % 2048 == 0: _job_tick(step=25)
+            code = raw.split(';', 1)[0].strip()
+            de = state.feed(code)
+            if code == 'G90': absolute = True
+            elif code == 'G91': absolute = False
+            elif code.startswith('APPLY_TYPE '):
+                saw_marker = True
+                m = re.search(r'(?:^|\s)TYPE=([^\s]+)', code)
+                active = m.group(1).upper() if m else None
+            elif code.startswith('M204 '):
+                vals = parse_params(code[4:])
+                acceleration = vals.get('S', vals.get('P', acceleration))
+            elif RMOVE_RE.match(code):
+                vals = parse_params(code[2:])
+                if 'F' in vals and vals['F'] > 0: feed = vals['F'] / 60.0
+                nx, ny = vals.get('X', x), vals.get('Y', y)
+                if not absolute:
+                    nx = x + vals['X'] if x is not None and 'X' in vals else x
+                    ny = y + vals['Y'] if y is not None and 'Y' in vals else y
+                length = math.hypot(nx-x, ny-y) if None not in (x, y, nx, ny) else 0.0
+                if (length <= 1e-9 and None not in (x, y, nx, ny)
+                        and re.match(r'^G[23](?:\s|$)', code)
+                        and ('I' in vals or 'J' in vals)):
+                    length = 2 * math.pi * math.hypot(vals.get('I', 0), vals.get('J', 0))
+                if (de is not None and de > 0 and length > 1e-9 and active
+                        and 'FS_' + active.replace('-', '_') in _FS_KEYS_R160):
+                    data = stats.setdefault(active, {'feed': {}, 'accel': {}})
+                    for value, field in ((feed, 'feed'), (acceleration, 'accel')):
+                        if value is not None:
+                            key = round(value, 2)
+                            data[field][key] = data[field].get(key, 0.0) + length
+                x, y = nx, ny
+    if not saw_marker:
+        return
+    fd, temp = tempfile.mkstemp(prefix='.r2-gen-features-', dir=os.path.dirname(os.path.abspath(path)))
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as out, open(path, encoding='utf-8') as source:
+            for i, raw in enumerate(source):
+                if i % 2048 == 0: _job_tick(step=25)
+                if raw.startswith('_FILE_INFO'):
+                    line = re.sub(r'\s+(?:TYPES|FS_[A-Z0-9_-]+|FA_[A-Z0-9_-]+)=\S+', '', raw.rstrip('\n'))
+                    for key, data in stats.items():
+                        suffix = key.replace('-', '_')
+                        for label, field in (('FS_', 'feed'), ('FA_', 'accel')):
+                            if data[field]:
+                                value = max(data[field], key=data[field].get)
+                                line += ' %s%s=%g' % (label, suffix, value)
+                    if stats: line += ' TYPES=' + ','.join(stats)
+                    raw = line + '\n'
+                out.write(raw)
+        os.replace(temp, path)
+    finally:
+        try: os.unlink(temp)
+        except FileNotFoundError: pass
+
+
 def _gen_normalize_speeds(path, print_f=3600, travel_f=10800,
                           accel=1500, travel_accel=8000, max_rate=400.0):
     """R159 (.119): ONE uniform speed image for a generated PRINT file -
@@ -25195,6 +25351,7 @@ def _gen_normalize_speeds(path, print_f=3600, travel_f=10800,
                 _parts159=ln.split(';',1)
                 ln=_parts159[0].rstrip()+' F%d'%_f159+(' ;'+_parts159[1] if len(_parts159)>1 else '')
             fo.write(ln + '\n')
+    _reconcile_generated_feature_header(tmp)
     os.replace(tmp, path)
     return True
 
@@ -31343,6 +31500,8 @@ def watch(directory, interval=5.0, once=False):
     last_cake_nonce = None           # R177: cake cut (plane split)
     last_stringart_nonce = None      # R178: string art (R171 live)
     gen_files_pushed = ['']          # R133f: generator outputs for the LCD
+    waiting_gen_last = [0.0]
+    waiting_gen_pushed = [None]
     gen_files_last_check = [0.0]    # volatile mirror verification (independent of parked SD browser)
     sd_tree_pushed = [None]          # R154/R247: folder tree (daemon-side now)
     sd_cur_pushed = [None]           # R247: last sd_cur pushed (current folder)
@@ -31823,6 +31982,8 @@ def watch(directory, interval=5.0, once=False):
                 # low RAM (one batched SAVE_VARIABLE, no print collision -
                 # busy still wins).
                 if outs:
+                    waiting_gen_pushed[0] = None
+                    waiting_gen_last[0] = 0.0
                     _JOB_STATE['dirty'] = True
                     # R236 (.136af field log): moonraker's file manager
                     # missed the files the watcher wrote (the web UI
@@ -36200,7 +36361,14 @@ def watch(directory, interval=5.0, once=False):
         # and a clean mid-job pass defers too (R133b).
         if busy:
             if _dirty224:
-                _JOB_STATE['dirty'] = True      # keep it for the idle pass
+                _JOB_STATE['dirty'] = True      # retain full idle refresh
+                if (not _JOB_STATE['busy'] and not _ram_low148 and
+                        time.monotonic() - waiting_gen_last[0] >= 15.0):
+                    waiting_gen_last[0] = time.monotonic()
+                    try:
+                        waiting_gen_pushed[0] = _push_waiting_generated(directory, waiting_gen_pushed[0])
+                    except Exception as exc:
+                        print('[sdfiles] held-dialog index deferred: %r' % exc, flush=True)
             pass
         elif _JOB_STATE['busy'] and not _dirty224:
             # R133: while klippy streams g-code the SD card and the CPU
