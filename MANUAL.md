@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-11-30.107ab`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-11-30.107ac`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -2653,11 +2653,12 @@ Pre-Print > Spd/Acc/feature row can slow them live if your filament
 strings), leave the fan to the file (first layer off, then a ramp per
 band), no ironing. My presets saves every value.
 
-### 5.15 Scale X/Y — resize with honest flow (with the TAPER option)
+### 5.15 Scale X/Y — resize with estimated flow (with the TAPER option)
 
-Scale the SELECTED file per axis, **25–300 %** — and the flow stays honest:
-E is recomputed **per move** as (L′/L)·(w′/w) — axis moves scale with X·Y,
-45° moves with (X²+Y²)/2, uniform scaling gives X² everywhere. Layer
+Scale the SELECTED file per axis, **25–300 %**. Deposited XY moves use
+the local area factor X·Y (also for diagonals); retracts and E-only moves
+are not scaled. This is an affine volume estimate, not a slicer or a
+guarantee of nozzle width, bonding or printability. Layer
 height stays untouched, the result is centered on the bed, G2/G3 arcs
 flatten to scaled chords, and the **new 100 % flow baseline is the new
 file** (`name_SXXX-YYY.gcode` in the `Scale/` folder, numbered copies,
@@ -2671,7 +2672,7 @@ explains the math, `> Apply` (2×). Console:
 the object while X/Y stay the bottom scale. The factor interpolates
 **linearly in Z over the extruding span** — travel hops do not water
 the top factor down — and E is recomputed **per move** with the local
-factor, so a taper to 60 % really prints 60 % walls at the top. Output
+factor. Actual wall width and bonding require a print check. Output
 name: `name_S100-100T60-60.gcode` (bottom-bottom-top-top). The bed
 guard checks with the LARGER of the two factors. Console:
 `SCALE_APPLY X=100 Y=100 TOP_X=60 TOP_Y=60`.
@@ -2703,16 +2704,17 @@ Twist the SELECTED file around its own axis: **Deg** (−720…720, sign =
 direction) — 0° at the bottom, your angle at the top, everything in
 between rotates linearly in Z. Every layer rotates **around the
 object's own center** and the object lands **centered on the bed**;
-**E stays verbatim** — a rotation is isometric, the extrusion lengths
-never change. G2/G3 arcs flatten to chords first (each chord carries
-its exact length share of the arc's E). The bed guard checks the
+**Linear-move E stays unchanged**; G2/G3 arcs flatten to chords with
+rounded E shares. A single-layer rotation is isometric, but changing-Z
+moves are not subdivided into a continuous twist, so their path is an
+approximation. The bed guard checks the
 **circumscribed circle** (the diagonal), because a twisted corner
 sweeps wider than the object. Output: `name_TWR90.gcode` in the
 `Twist/` folder, numbered copies, never overwrites. LCD: Pre-Print >
 Tools > Twist — Deg input, `How? (E stays)`, `> Apply` (2×). Console:
-`TWIST_APPLY DEG=90 FILE=myfile.gcode`. Combine freely: scale/taper
-first, twist the result (or the other way round) — both tools pass
-E honestly through.
+`TWIST_APPLY DEG=90 FILE=myfile.gcode`. Scale/taper and twist can be
+chained, subject to the modal restrictions below; inspect the resulting
+path before printing.
 
 ### 5.18 Geometry — triangles, polygons, cylinders & vases (.136n)
 
@@ -2757,6 +2759,16 @@ the rest stays untouched. Output: `name_MIRX.gcode` /
 overwrites. LCD: Pre-Print > Tools > Mirror — axis X/Y, `How? (E
 stays)`, `> Apply` (2×). Console: `MIRROR_APPLY AXIS=Y FILE=myfile.gcode
 OBJ=LEFT`.
+
+**Transform safety (.107ac):** Scale, Twist and Mirror require explicit
+G90 and M82/M83; absolute E additionally needs G92 E before extrusion.
+Relative XYZ, unresolved arcs and unsupported coordinate-state commands
+are rejected. Selective Mirror requires explicit XY travel at object
+transitions. Object polygons become conservative envelopes for changing
+scale/twist. Temporary output is published without overwriting, and source
+revision/hash changes detected during processing abort it. This is not a
+lock against independent writers or a collision, wall-thickness or hardware
+safety proof; review the output before printing.
 
 ### 5.21 Toolchain — chain the tools with a preset file (R259)
 

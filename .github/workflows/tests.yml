@@ -61,6 +61,7 @@ jobs:
           python3 tools/test_range_texture_handoff.py
           python3 tools/test_texture_contour_normals.py
           python3 tools/test_texture_geometry_safety.py
+          python3 tools/test_transform_safety.py
           python3 tools/test_motion_fix_safety.py
           python3 tools/test_image_tones.py
           python3 tools/test_cancel_safety.py

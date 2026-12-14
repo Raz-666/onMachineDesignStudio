@@ -81,7 +81,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107ab'
+POSTPROC_RELEASE = 'R2-2026-11-30.107ac'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -29255,16 +29255,16 @@ def _mem_available_mb():
 
 
 
-def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
+def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                 sxt=None, syt=None, scale_xy_mid_x=0.0,
                 scale_xy_mid_y=0.0, scale_xy_mid_pos=50.0,
                 scale_xy_curve='bezier'):
-    """R176 (.130 wish list): scale a file in X/Y with honest extrusion.
+    """R176 (.130 wish list): scale a file in X/Y with estimated extrusion.
 
-    A print road is L x w x h; the layer height h stays, so every move's
-    E scales with (L'/L) * (w'/w): an X or Y move scales sx*sy, a 45-degree
-    move (sx^2+sy^2)/2, a uniform s gives s^2 everywhere - the flow stays
-    right WITHOUT touching the global flow %. The scaled object is
+    Extrusion on deposited XY moves follows the local XY area factor
+    sx*sy with layer height unchanged. This affine-volume model is not a
+    slicer or a guarantee of real nozzle width, bonding or printability.
+    The scaled object is
     CENTERED on the bed (deterministic position - two runs, same spot),
     G2/G3 arcs flatten to scaled chords, the output is name_SXXX-YYY.gcode
     and never overwrites. Returns (new_path, info).
@@ -29273,7 +29273,7 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     Scale X/Y tool - NOT its own tool): sxt/syt are the factors at the
     TOP of the object; the factor interpolates LINEARLY in Z from sx/sy at
     the bottom. A 100 -> 60%% taper turns a cylinder into a cone with the
-    E math still per-move exact (the factor is evaluated at every move's
+    E math still a local area estimate (the factor is evaluated at every move's
     own Z). Without taper the output is byte-identical to the classic
     uniform scale.
 
@@ -29283,8 +29283,8 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     are the factors at scale_xy_mid_pos % of the Z span, the segment
     interpolation uses bezier (smoothstep) easing by default, 'linear'
     for a straight line. 0 = off per axis - with no middle set the
-    output stays byte-identical to the classic taper. The E math stays
-    per-move exact (the factor pair is evaluated at every move's own
+    output uses the classic two-point taper. The E math remains
+    a local area estimate (the factor pair is evaluated at every move's own
     Z).
     """
     import math as _m176
@@ -29308,6 +29308,8 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
         scale_xy_mid_pos = float(scale_xy_mid_pos)
     except (TypeError, ValueError):
         scale_xy_mid_pos = 50.0
+    if not math.isfinite(scale_xy_mid_pos):
+        raise ValueError('scale middle position must be finite')
     scale_xy_mid_pos = max(0.0, min(100.0, scale_xy_mid_pos))
     scale_xy_curve = str(scale_xy_curve or 'bezier').strip().lower()
     if scale_xy_curve not in ('bezier', 'linear'):
@@ -29346,17 +29348,26 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     ezmax = -1e9
     px1 = py1 = None
     pz1 = None
+    from r2_texture import _TextureExtrusionState, _tok
+    e_scan = _TextureExtrusionState()
     with open(src, errors='replace') as fi:
-        for line in fi:
+        for _line_no, line in enumerate(fi):
+            if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.split(';', 1)[0]
+            _e_delta = e_scan.feed(ls)
             ga176 = None
             g = _pm176(ls)
             mpts = []
             gz = None
             if g is not None:
                 gz = g[3]
-                if g[1] is not None:
-                    mpts = [(g[1], g[2] if g[2] is not None else py1)]
+                if g[1] is not None or g[2] is not None:
+                    nx = g[1] if g[1] is not None else px1
+                    ny = g[2] if g[2] is not None else py1
+                    if nx is not None and ny is not None:
+                        mpts = [(nx, ny)]
+                    else:
+                        px1, py1 = nx, ny
             else:
                 ga176 = _pa176(ls)
                 if ga176 is not None:
@@ -29375,10 +29386,7 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                 zmax = max(zmax, pz1)
             # R216 taper: the interpolation range is the EXTRUDING Z span -
             # travel hops (z+0.4) would water the top factor down
-            _e176 = g[4] if g is not None else None
-            if _e176 is None and ga176 is not None:
-                _e176 = ga176[7]
-            if _e176 is not None and _e176 > 0 and pz1 is not None:
+            if _e_delta is not None and _e_delta > 0 and mpts and pz1 is not None:
                 ezmin = min(ezmin, pz1)
                 ezmax = max(ezmax, pz1)
             for x, y in mpts:
@@ -29441,18 +29449,15 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     ty = (by0 + by1) / 2.0
 
     def _f176(x0, y0, x1, y1, fx=None, fy=None):
-        """E factor of one move: (L'/L) * (w'/w). fx/fy: the R216 taper
-        factors of THIS move's Z (default = the uniform factors)."""
+        """XY affine area determinant, assuming layer height is unchanged.
+
+        The transformed normal is generally not perpendicular to the
+        transformed direction; multiplying their lengths overestimates
+        diagonal extrusion under anisotropy.
+        """
         fx = sx if fx is None else fx
         fy = sy if fy is None else fy
-        dx, dy = x1 - x0, y1 - y0
-        ln = _m176.hypot(dx, dy)
-        if ln < 1e-9:
-            return 1.0
-        ux, uy = dx / ln, dy / ln
-        lp = _m176.hypot(fx * ux, fy * uy)        # L'/L for a unit move
-        wp = _m176.hypot(fx * uy, fy * ux)        # w'/w perpendicular
-        return lp * wp
+        return 1.0 if _m176.hypot(x1-x0, y1-y0) < 1e-9 else fx * fy
 
     # R187 (.133 collision audit): the scale output sits NEXT to its source
     # and shares its stem - but the stem must be BROWSER-SAFE. A source
@@ -29474,12 +29479,11 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
         _n176 += 1
     out = os.path.join(out_dir, fname)
 
-    _excl176 = re.compile(r'^(EXCLUDE_OBJECT(?:_DEFINE\s+\S+)?\s+CENTER=)'
-                          r'(-?[\d.]+),(-?[\d.]+)')
-
     e_rel = False
-    last_e = None
-    new_e = None
+    xyz_abs = True
+    e_abs = True
+    last_e = 0.0
+    new_e = 0.0
     px = py = None
     cur_z = None
     n_moves = 0
@@ -29509,29 +29513,37 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                  'centered on the bed (%.1f,%.1f)\n' % (sx * 100, sy * 100,
                                                          tx, ty))
         fo.write('; old %.1f x %.1f mm -> new %.1f x %.1f mm - E rescaled '
-                 'per move ((L\'/L) x (w\'/w), layer height untouched), '
+                 'per move (local XY area factor, layer height unchanged), '
                  'arcs flattened\n' % (w0, h0, w1, h1))
         fo.write('; the 100%% flow baseline is THIS file now - live flow % '
                  'tuning starts fresh from it\n')
-        for line in fi:
+        for _line_no, line in enumerate(fi):
+            if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.rstrip('\n')
             if ls.startswith('; R2-GEN core '):
                 continue     # R186: re-stamped fresh at the top above
-            _me = _excl176.match(ls)
-            if _me:
-                # R216 taper: the define carries no Z - use the MEAN factor
-                _exfx = (sx + sxt) / 2.0 if taper else sx
-                _exfy = (sy + syt) / 2.0 if taper else sy
-                fo.write('%s%.3f,%.3f\n' % (_me.group(1),
-                                             tx + (float(_me.group(2)) - cx) * _exfx,
-                                             ty + (float(_me.group(3)) - cy) * _exfy))
+            if ls.startswith('EXCLUDE_OBJECT_DEFINE '):
+                from r2_transform_safety import metadata, envelope
+                fx_values = [sx, sxt] + ([scale_xy_mid_x] if scale_xy_mid_x > 0 else [])
+                fy_values = [sy, syt] + ([scale_xy_mid_y] if scale_xy_mid_y > 0 else [])
+                variable = max(fx_values) - min(fx_values) > 1e-9 or max(fy_values) - min(fy_values) > 1e-9
+                def _map_center(ex, ey):
+                    fx, fy = _fac176((zmin + zmax) / 2.0)
+                    return tx + (ex - cx) * fx, ty + (ey - cy) * fy
+                def _map_polygon(points):
+                    if not variable:
+                        return [(tx + (x-cx)*sx, ty + (y-cy)*sy) for x, y in points]
+                    candidates = [(tx + (x-cx)*fx, ty + (y-cy)*fy)
+                                  for x, y in points for fx in (min(fx_values), max(fx_values))
+                                  for fy in (min(fy_values), max(fy_values))]
+                    return envelope(candidates)
+                fo.write(metadata(ls, _map_center, _map_polygon) + '\n')
                 continue
-            if ls == 'M83':
-                e_rel = True
-                fo.write(ls + '\n')
-                continue
-            if ls == 'M82':
-                e_rel = False
+            _mode = ls.split(';', 1)[0].strip()
+            if _mode in ('M82', 'M83', 'G90', 'G91'):
+                if _mode in ('M82', 'M83'): e_abs = (_mode == 'M82')
+                else: xyz_abs = (_mode == 'G90')
+                e_rel = not xyz_abs or not e_abs
                 fo.write(ls + '\n')
                 continue
             if ls.startswith('G92'):
@@ -29550,19 +29562,28 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                 mfx, mfy = _fac176(cur_z)
                 e_val = None
                 if g[4] is not None:
-                    f176 = _f176(px, py, x if x is not None else px, ay,
-                                 mfx, mfy) \
-                        if (px is not None and (x is not None or y is not None)) else 1.0
+                    delta = g[4] if e_rel else g[4] - last_e
+                    # Retract/wipe E and E-only moves are material handling,
+                    # not deposited roads, and must never be scaled.
+                    f176 = (_f176(px, py, x if x is not None else px, ay, mfx, mfy)
+                            if delta > 0 and px is not None and py is not None
+                            and (x is not None or y is not None) else 1.0)
+                    scaled_delta = delta * f176
+                    last_e += delta
                     if e_rel:
-                        e_val = g[4] * f176
+                        e_val = round(scaled_delta, 5)
+                        new_e = round(new_e + e_val, 5)
                     else:
-                        delta = (g[4] - last_e) if last_e is not None else 0.0
-                        base_e = new_e if new_e is not None else g[4]
-                        e_val = base_e + delta * f176
-                        last_e = g[4]
-                        new_e = e_val
-                fo.write(_fmt_move(g[0], x, y, g[3], e_val, None,
-                                   mfx, mfy) + '\n')
+                        new_e = round(new_e + scaled_delta, 5)
+                        e_val = new_e
+                _comment = (' ;' + ls.split(';', 1)[1]) if ';' in ls else ''
+                # A variable scale couples a previously unchanged axis to Z.
+                # Emit both transformed coordinates whenever XY moves.
+                ox = x if x is not None else px
+                oy = y if y is not None else py
+                fo.write(_fmt_move(g[0], ox if x is not None or y is not None else None,
+                                   oy if x is not None or y is not None else None,
+                                   g[3], e_val, _tok(ls, 'F'), mfx, mfy) + _comment + '\n')
                 if x is not None or y is not None:
                     px = x if x is not None else px
                     py = y if y is not None else py
@@ -29583,7 +29604,6 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                         lens = [_m176.hypot(b[0] - a[0], b[1] - a[1])
                                 for a, b in zip(chain, chain[1:])]
                         tot = sum(lens) or 1.0
-                        f_txt = (' F%g' % ga[8]) if ga[8] else ''
                         if ga[7] is not None and ga[7] > 0 and not e_rel:
                             d_total = ga[7] - (last_e if last_e is not None
                                                else 0.0)
@@ -29591,34 +29611,16 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                             d_total = ga[7]
                         else:
                             d_total = None
-                        done_e = 0.0
-                        for (ax, ayv), (bx, byv), ln in zip(chain, chain[1:],
-                                                            lens):
-                            frac = ln / tot
-                            if d_total is None:
-                                fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                   None, None, afx, afy)
-                                         + f_txt + '\n')
-                            else:
-                                f_i = _f176(ax, ayv, bx, byv, afx, afy)
-                                if e_rel:
-                                    e_i = d_total * frac * f_i
-                                    done_e += e_i
-                                    fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                       e_i, None, afx, afy)
-                                             + f_txt + '\n')
-                                else:
-                                    d_i = d_total * frac
-                                    e_i = (new_e if new_e is not None
-                                           else 0.0) + done_e + d_i * f_i
-                                    done_e += d_i * f_i
-                                    fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                       e_i, None, afx, afy)
-                                             + f_txt + '\n')
-                        if d_total is not None and not e_rel:
-                            last_e = ga[7]
-                            new_e = (new_e if new_e is not None
-                                     else 0.0) + done_e
+                        from r2_transform_safety import arc_extrusion
+                        weights = [(ln / tot) * _f176(ax, ayv, bx, byv, afx, afy)
+                                   for (ax, ayv), (bx, byv), ln in zip(chain, chain[1:], lens)]
+                        values, next_e = arc_extrusion(d_total, weights, relative=e_rel, output_e=new_e)
+                        for i, ((bx, byv), e_i) in enumerate(zip(chain[1:], values)):
+                            comment = (' ;' + ls.split(';', 1)[1]) if i == len(values)-1 and ';' in ls else ''
+                            fo.write(_fmt_move('G1', bx, byv, ga[3], e_i, ga[8], afx, afy) + comment + '\n')
+                        if d_total is not None:
+                            last_e += d_total
+                            new_e = next_e
                         px, py = ga[1], ay2
                         continue
             fo.write(ls + '\n')
@@ -29635,7 +29637,7 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
             'bed_center': (tx, ty)}
     return out, info
 
-def apply_twist(src, deg=30.0, out_dir=None, bed=None):
+def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
     """R216 (.136n): twist a file around its Z axis - its OWN tool in
     Pre-Print > Tools (unlike the taper, which is an option in Scale X/Y).
 
@@ -29653,7 +29655,7 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
         _parse_arc as _pa216t
 
     deg = float(deg)
-    if abs(deg) < 0.5 or abs(deg) > 720.0:
+    if not math.isfinite(deg) or abs(deg) < 0.5 or abs(deg) > 720.0:
         raise ValueError('twist %.1f deg out of range (0.5..720, sign = '
                          'direction)' % deg)
     if not os.path.isfile(src):
@@ -29674,17 +29676,26 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
     ezmax = -1e9
     px1 = py1 = None
     pz1 = None
+    from r2_texture import _TextureExtrusionState, _tok
+    e_scan = _TextureExtrusionState()
     with open(src, errors='replace') as fi:
-        for line in fi:
+        for _line_no, line in enumerate(fi):
+            if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.split(';', 1)[0]
+            _e_delta = e_scan.feed(ls)
             ga216t = None
             g = _pm216t(ls)
             mpts = []
             gz = None
             if g is not None:
                 gz = g[3]
-                if g[1] is not None:
-                    mpts = [(g[1], g[2] if g[2] is not None else py1)]
+                if g[1] is not None or g[2] is not None:
+                    nx = g[1] if g[1] is not None else px1
+                    ny = g[2] if g[2] is not None else py1
+                    if nx is not None and ny is not None:
+                        mpts = [(nx, ny)]
+                    else:
+                        px1, py1 = nx, ny
             else:
                 ga216t = _pa216t(ls)
                 if ga216t is not None:
@@ -29703,10 +29714,7 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
                 zmax = max(zmax, pz1)
             # R216: twist follows the EXTRUDING Z span - travel hops must
             # not water the top angle down
-            _e216t = g[4] if g is not None else None
-            if _e216t is None and ga216t is not None:
-                _e216t = ga216t[7]
-            if _e216t is not None and _e216t > 0 and pz1 is not None:
+            if _e_delta is not None and _e_delta > 0 and mpts and pz1 is not None:
                 ezmin = min(ezmin, pz1)
                 ezmax = max(ezmax, pz1)
             for x, y in mpts:
@@ -29756,8 +29764,6 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
         _n216t += 1
     out = os.path.join(out_dir, fname)
 
-    _excl216t = re.compile(r'^(EXCLUDE_OBJECT(?:_DEFINE\s+\S+)?\s+CENTER=)'
-                           r'(-?[\d.]+),(-?[\d.]+)')
     _c216t = _m216t.cos(_m216t.radians(deg) / 2.0)   # define has no Z: mid
     _s216t = _m216t.sin(_m216t.radians(deg) / 2.0)
 
@@ -29783,8 +29789,11 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
     n_arcs = 0
     cur_z = None
     e_rel_t = False
-    last_e_t = None
-    new_e_t = None
+    xyz_abs = True
+    e_abs = True
+    last_e_t = 0.0
+    new_e_t = 0.0
+    px1 = py1 = None
     with open(src, errors='replace') as fi, open(out, 'w') as fo:
         fo.write(_core_stamp() + '\n')
         fo.write('; R216 twist: %.1f deg around the object Z axis (0 at the '
@@ -29792,25 +29801,25 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
                  '(%.1f,%.1f)\n' % (deg, deg, tx, ty))
         fo.write('; rotation is isometric - E is copied verbatim, arcs '
                  'flattened to rotated chords\n')
-        for line in fi:
+        for _line_no, line in enumerate(fi):
+            if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.rstrip('\n')
             if ls.startswith('; R2-GEN core '):
                 continue
-            _me = _excl216t.match(ls)
-            if _me:
-                rx = float(_me.group(2)) - cx
-                ry = float(_me.group(3)) - cy
-                fo.write('%s%.3f,%.3f\n'
-                         % (_me.group(1),
-                            tx + rx * _c216t - ry * _s216t,
-                            ty + rx * _s216t + ry * _c216t))
+            if ls.startswith('EXCLUDE_OBJECT_DEFINE '):
+                from r2_transform_safety import metadata, rotate_envelope
+                def _map_center(ex, ey):
+                    rx, ry = ex-cx, ey-cy
+                    return (tx + rx*_c216t - ry*_s216t,
+                            ty + rx*_s216t + ry*_c216t)
+                fo.write(metadata(ls, _map_center,
+                                  lambda points: rotate_envelope(points, cx, cy, tx, ty, deg)) + '\n')
                 continue
-            if ls == 'M83':
-                e_rel_t = True
-                fo.write(ls + '\n')
-                continue
-            if ls == 'M82':
-                e_rel_t = False
+            _mode = ls.split(';', 1)[0].strip()
+            if _mode in ('M82', 'M83', 'G90', 'G91'):
+                if _mode in ('M82', 'M83'): e_abs = (_mode == 'M82')
+                else: xyz_abs = (_mode == 'G90')
+                e_rel_t = not xyz_abs or not e_abs
                 fo.write(ls + '\n')
                 continue
             if ls.startswith('G92'):
@@ -29826,11 +29835,12 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
                     cur_z = g[3]
                 ang = _rot216(cur_z)
                 e_val = g[4]            # verbatim - rotation changes no E
-                if e_val is not None and not e_rel_t:
-                    last_e_t = e_val
-                    new_e_t = e_val
-                fo.write(_fmt_move(g[0], g[1], g[2], g[3], e_val, None,
-                                   ang) + '\n')
+                if e_val is not None:
+                    last_e_t = last_e_t + e_val if e_rel_t else e_val
+                    new_e_t = last_e_t
+                _comment = (' ;' + ls.split(';', 1)[1]) if ';' in ls else ''
+                fo.write(_fmt_move(g[0], g[1], g[2], g[3], e_val, _tok(ls, 'F'),
+                                   ang) + _comment + '\n')
                 if g[1] is not None:
                     px1 = g[1]
                 if g[2] is not None:
@@ -29848,7 +29858,6 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
                             cur_z = ga[3]
                         aang = _rot216(cur_z)
                         n_arcs += 1
-                        f_txt = (' F%g' % ga[8]) if ga[8] else ''
                         # the arc's E splits across the chords by length
                         # (isometric rotation: fractions, no factor)
                         chain = [(px1, py1)] + pts
@@ -29862,32 +29871,15 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
                             d_total = ga[7]
                         else:
                             d_total = None
-                        done_e = 0.0
-                        for (ax, ayv), (bx, byv), ln in zip(chain, chain[1:],
-                                                            lens):
-                            frac = ln / tot
-                            if d_total is None:
-                                fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                   None, None, aang)
-                                         + f_txt + '\n')
-                            elif e_rel_t:
-                                e_i = d_total * frac
-                                done_e += e_i
-                                fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                   e_i, None, aang)
-                                         + f_txt + '\n')
-                            else:
-                                d_i = d_total * frac
-                                e_i = (new_e_t if new_e_t is not None
-                                       else 0.0) + done_e + d_i
-                                done_e += d_i
-                                fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                   e_i, None, aang)
-                                         + f_txt + '\n')
-                        if d_total is not None and not e_rel_t:
-                            last_e_t = ga[7]
-                            new_e_t = (new_e_t if new_e_t is not None
-                                       else 0.0) + done_e
+                        from r2_transform_safety import arc_extrusion
+                        values, next_e = arc_extrusion(d_total, [ln / tot for ln in lens],
+                                                      relative=e_rel_t, output_e=new_e_t)
+                        for i, ((bx, byv), e_i) in enumerate(zip(chain[1:], values)):
+                            comment = (' ;' + ls.split(';', 1)[1]) if i == len(values)-1 and ';' in ls else ''
+                            fo.write(_fmt_move('G1', bx, byv, ga[3], e_i, ga[8], aang) + comment + '\n')
+                        if d_total is not None:
+                            last_e_t += d_total
+                            new_e_t = next_e
                         px1, py1 = ga[1], ay2
                         continue
             fo.write(ls + '\n')
@@ -29897,7 +29889,7 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
     return out, info
 
 
-def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
+def _apply_mirror_unchecked(src, axis='x', out_dir=None, bed=None, obj=None):
     """R224 (.136v wish list): mirror a file on X or Y - the object stays
     EXACTLY where it is (mirrored around its own XY center, not re-centered
     on the bed - the user asked for 'an derselben Stelle').
@@ -29921,7 +29913,7 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
     from r2_texture import _arc_points as _ap224m, _parse_move as _pm224m, \
         _parse_arc as _pa224m
 
-    axis = str(axis or 'x').strip().lower()[:1]
+    axis = str(axis or 'x').strip().lower()
     if axis not in ('x', 'y'):
         raise ValueError('mirror axis must be X or Y (got %r)' % axis)
     if not os.path.isfile(src):
@@ -29931,14 +29923,15 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
     out_dir = out_dir or os.path.dirname(os.path.abspath(src))
 
     # ---- R224 task 10: the file's object roster (EXCLUDE_OBJECT blocks) ---
-    _objdef224 = re.compile(r'^EXCLUDE_OBJECT(?:_DEFINE)?\s+(?:DEFINE\s+)?'
-                            r'NAME=(\S+)')
     objects_224 = []
     with open(src, errors='replace') as fi:
-        for line in fi:
-            _mo224 = _objdef224.match(line.split(';', 1)[0].strip())
-            if _mo224 and _mo224.group(1) not in objects_224:
-                objects_224.append(_mo224.group(1))
+        for _line_no, line in enumerate(fi):
+            if _line_no % 2048 == 0: _job_tick(step=25)
+            code = line.split(';', 1)[0].strip()
+            if code.startswith(('EXCLUDE_OBJECT_DEFINE ', 'EXCLUDE_OBJECT_START ')):
+                name = re.search(r'(?:^|\s)NAME=([^\s;]+)', code)
+                if name and name.group(1) not in objects_224:
+                    objects_224.append(name.group(1))
     obj = (str(obj).strip() if obj else None) or None
     if obj is not None and objects_224 and obj not in objects_224:
         raise ValueError('object %r not in %s (has: %s)'
@@ -29953,10 +29946,11 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
     px1 = py1 = None
     _inobj224 = False
     with open(src, errors='replace') as fi:
-        for line in fi:
+        for _line_no, line in enumerate(fi):
+            if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.split(';', 1)[0]
             if _objstart224 is not None:
-                if ls.strip() == _objstart224:
+                if re.match(r'^EXCLUDE_OBJECT_START\s', ls.strip()) and re.search(r'(?:^|\s)NAME=' + re.escape(obj) + r'(?=\s|$)', ls.strip()):
                     _inobj224 = True
                     continue
                 if ls.strip().startswith('EXCLUDE_OBJECT_END'):
@@ -29968,8 +29962,13 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
             g = _pm224m(ls)
             mpts = []
             if g is not None:
-                if g[1] is not None:
-                    mpts = [(g[1], g[2] if g[2] is not None else py1)]
+                if g[1] is not None or g[2] is not None:
+                    nx = g[1] if g[1] is not None else px1
+                    ny = g[2] if g[2] is not None else py1
+                    if nx is not None and ny is not None:
+                        mpts = [(nx, ny)]
+                    else:
+                        px1, py1 = nx, ny
             else:
                 ga224m = _pa224m(ls)
                 if ga224m is not None and ga224m[1] is not None \
@@ -30008,48 +30007,11 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
         _n224m += 1
     out = os.path.join(out_dir, fname)
 
-    _excl_c224m = re.compile(r'^(EXCLUDE_OBJECT(?:_DEFINE\s+\S+)?\s+'
-                             r'CENTER=)(-?[\d.]+),(-?[\d.]+)')
-
     def _mx(x):
         return 2.0 * cx - x if x is not None else None
 
     def _my(y):
         return 2.0 * cy - y if y is not None else None
-
-    def _mirror_exclude_line(ls):
-        """mirror CENTER= and POLYGON= of an EXCLUDE_OBJECT line (KAMP's
-        adaptive mesh and the object park must find the flipped object -
-        a stale polygon would mesh the empty half of the bed)"""
-        head, rest = '', ls
-        m = _excl_c224m.match(ls)
-        if m:
-            ex, ey = float(m.group(2)), float(m.group(3))
-            head = (m.group(1)
-                    + '%.3f,%.3f' % (_mx(ex) if axis == 'x' else ex,
-                                      ey if axis == 'x' else _my(ey)))
-            rest = ls[m.end():]
-        if 'POLYGON=[' in rest:
-            i0 = rest.index('POLYGON=[') + len('POLYGON=[')
-            tail = rest[i0:].rstrip()
-            _close = ''
-            if tail.endswith(']'):
-                tail = tail[:-1]
-                _close = ']'
-            pts = re.findall(r'\[(-?[\d.]+),(-?[\d.]+)\]', tail)
-            if pts:
-                # R239 (.136ai field log): NO ', ' separators - Klipper's
-                # shlex splits the value at whitespace and the whole line
-                # dies as 'Malformed command' (the R87.2 rule; the spaced
-                # polygon killed every start of a mirrored file)
-                new_pts = ','.join(
-                    '[%.3f,%.3f]' % (
-                        (2.0 * cx - float(a)) if axis == 'x' else float(a),
-                        float(b) if axis == 'x' else (2.0 * cy - float(b)))
-                    for a, b in pts)
-                rest = (rest[:i0 - len('POLYGON=[')]
-                        + 'POLYGON=[' + new_pts + _close)
-        return head + rest
 
     def _fmt_move(cmd, x, y, z, e_val, f_val):
         parts = [cmd]
@@ -30069,9 +30031,13 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
     n_arcs = 0
     cur_z = None
     e_rel_m = False
-    last_e_m = None
-    new_e_m = None
+    xyz_abs = True
+    e_abs = True
+    last_e_m = 0.0
+    new_e_m = 0.0
     _ino224 = False
+    px1 = py1 = None
+    from r2_texture import _tok
     with open(src, errors='replace') as fi, open(out, 'w') as fo:
         fo.write(_core_stamp() + '\n')
         fo.write('; R224 mirror: %s axis, around the object center '
@@ -30082,17 +30048,16 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
         if obj is not None:
             fo.write('; R224: ONLY object %s flips (its own center) - '
                      'every other object stays byte-identical\n' % obj)
-        for line in fi:
+        for _line_no, line in enumerate(fi):
+            if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.rstrip('\n')
             if ls.startswith('; R2-GEN core '):
                 continue
             _lsc224 = ls.split(';', 1)[0].strip()
-            if _lsc224 == 'M83':
-                e_rel_m = True
-                fo.write(ls + '\n')
-                continue
-            if _lsc224 == 'M82':
-                e_rel_m = False
+            if _lsc224 in ('M82', 'M83', 'G90', 'G91'):
+                if _lsc224 in ('M82', 'M83'): e_abs = (_lsc224 == 'M82')
+                else: xyz_abs = (_lsc224 == 'G90')
+                e_rel_m = not xyz_abs or not e_abs
                 fo.write(ls + '\n')
                 continue
             if _lsc224.startswith('G92'):
@@ -30102,16 +30067,19 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
                     new_e_m = last_e_m
                 fo.write(ls + '\n')
                 continue
-            if ls.startswith('EXCLUDE_OBJECT') and ('CENTER=' in ls
-                                                    or 'POLYGON=[' in ls):
-                if obj is None or (('NAME=%s ' % obj) in ls + ' '
-                                   or ls.rstrip().endswith('NAME=' + obj)):
-                    fo.write(_mirror_exclude_line(ls) + '\n')
+            if ls.startswith('EXCLUDE_OBJECT_DEFINE '):
+                from r2_transform_safety import metadata
+                _name_match = re.search(r'(?:^|\s)NAME=([^\s;]+)', ls)
+                if obj is None or (_name_match and _name_match.group(1) == obj):
+                    def _map_point(x, y):
+                        return (_mx(x), y) if axis == 'x' else (x, _my(y))
+                    fo.write(metadata(ls, _map_point,
+                                      lambda points: [_map_point(x, y) for x, y in points]) + '\n')
                 else:
                     fo.write(ls + '\n')
                 continue
             if _objstart224 is not None:
-                if _lsc224 == _objstart224:
+                if re.match(r'^EXCLUDE_OBJECT_START\s', _lsc224) and re.search(r'(?:^|\s)NAME=' + re.escape(obj) + r'(?=\s|$)', _lsc224):
                     _ino224 = True
                     fo.write(ls + '\n')
                     continue
@@ -30126,9 +30094,9 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
                             px1 = _g0m[1]
                         if _g0m[2] is not None:
                             py1 = _g0m[2]
-                        if _g0m[4] is not None and not e_rel_m:
-                            last_e_m = _g0m[4]
-                            new_e_m = _g0m[4]
+                        if _g0m[4] is not None:
+                            last_e_m = last_e_m + _g0m[4] if e_rel_m else _g0m[4]
+                            new_e_m = last_e_m
                     else:
                         _ga0m = _pa224m(ls)
                         if _ga0m is not None:
@@ -30136,20 +30104,21 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
                                 px1 = _ga0m[1]
                             if _ga0m[2] is not None:
                                 py1 = _ga0m[2]
-                            if _ga0m[7] is not None and not e_rel_m:
-                                last_e_m = _ga0m[7]
-                                new_e_m = _ga0m[7]
+                            if _ga0m[7] is not None:
+                                last_e_m = last_e_m + _ga0m[7] if e_rel_m else _ga0m[7]
+                                new_e_m = last_e_m
                     fo.write(ls + '\n')
                     continue
             g = _pm224m(ls)
             if g is not None:
                 if g[3] is not None:
                     cur_z = g[3]
-                if g[4] is not None and not e_rel_m:
-                    last_e_m = g[4]
-                    new_e_m = g[4]
-                fo.write(_fmt_move(g[0], g[1], g[2], g[3], g[4], None)
-                         + '\n')
+                if g[4] is not None:
+                    last_e_m = last_e_m + g[4] if e_rel_m else g[4]
+                    new_e_m = last_e_m
+                _comment = (' ;' + ls.split(';', 1)[1]) if ';' in ls else ''
+                fo.write(_fmt_move(g[0], g[1], g[2], g[3], g[4], _tok(ls, 'F'))
+                         + _comment + '\n')
                 if g[1] is not None:
                     px1 = g[1]
                 if g[2] is not None:
@@ -30166,7 +30135,6 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
                         if ga[3] is not None:
                             cur_z = ga[3]
                         n_arcs += 1
-                        f_txt = (' F%g' % ga[8]) if ga[8] else ''
                         chain = [(px1, py1)] + pts
                         lens = [_m224m.hypot(b[0] - a[0], b[1] - a[1])
                                 for a, b in zip(chain, chain[1:])]
@@ -30178,29 +30146,15 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
                             d_total = ga[7]
                         else:
                             d_total = None
-                        done_e = 0.0
-                        for (ax, ayv), (bx, byv), ln in zip(chain, chain[1:],
-                                                            lens):
-                            frac = ln / tot
-                            if d_total is None:
-                                fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                   None, None) + f_txt + '\n')
-                            elif e_rel_m:
-                                e_i = d_total * frac
-                                done_e += e_i
-                                fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                   e_i, None) + f_txt + '\n')
-                            else:
-                                d_i = d_total * frac
-                                e_i = (new_e_m if new_e_m is not None
-                                       else 0.0) + done_e + d_i
-                                done_e += d_i
-                                fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                   e_i, None) + f_txt + '\n')
-                        if d_total is not None and not e_rel_m:
-                            last_e_m = ga[7]
-                            new_e_m = (new_e_m if new_e_m is not None
-                                       else 0.0) + done_e
+                        from r2_transform_safety import arc_extrusion
+                        values, next_e = arc_extrusion(d_total, [ln / tot for ln in lens],
+                                                      relative=e_rel_m, output_e=new_e_m)
+                        for i, ((bx, byv), e_i) in enumerate(zip(chain[1:], values)):
+                            comment = (' ;' + ls.split(';', 1)[1]) if i == len(values)-1 and ';' in ls else ''
+                            fo.write(_fmt_move('G1', bx, byv, ga[3], e_i, ga[8]) + comment + '\n')
+                        if d_total is not None:
+                            last_e_m += d_total
+                            new_e_m = next_e
                         px1, py1 = ga[1], ay2
                         continue
             fo.write(ls + '\n')
@@ -30208,6 +30162,35 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
             'center': (cx, cy), 'moves': n_moves, 'arcs_flattened': n_arcs,
             'objects': objects_224, 'obj': obj}
     return out, info
+
+
+def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
+                sxt=None, syt=None, scale_xy_mid_x=0.0,
+                scale_xy_mid_y=0.0, scale_xy_mid_pos=50.0,
+                scale_xy_curve='bezier'):
+    from r2_transform_safety import run_transaction
+    from r2_texture import _arc_points
+    return run_transaction(src, out_dir, 'scale',
+        lambda work: _apply_scale_unchecked(src, sx=sx, sy=sy, out_dir=work, bed=bed,
+            sxt=sxt, syt=syt, scale_xy_mid_x=scale_xy_mid_x,
+            scale_xy_mid_y=scale_xy_mid_y, scale_xy_mid_pos=scale_xy_mid_pos,
+            scale_xy_curve=scale_xy_curve), arc_points=_arc_points, tick=lambda: _job_tick(step=25))
+
+
+def apply_twist(src, deg=30.0, out_dir=None, bed=None):
+    from r2_transform_safety import run_transaction
+    from r2_texture import _arc_points
+    return run_transaction(src, out_dir, 'twist',
+        lambda work: _apply_twist_unchecked(src, deg=deg, out_dir=work, bed=bed),
+        arc_points=_arc_points, tick=lambda: _job_tick(step=25))
+
+
+def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
+    from r2_transform_safety import run_transaction
+    from r2_texture import _arc_points
+    return run_transaction(src, out_dir, 'mirror',
+        lambda work: _apply_mirror_unchecked(src, axis=axis, out_dir=work, bed=bed, obj=obj),
+        arc_points=_arc_points, obj=obj, tick=lambda: _job_tick(step=25))
 
 
 # ---- R244 (.140): MCU-shutdown auto-recovery -------------------------------

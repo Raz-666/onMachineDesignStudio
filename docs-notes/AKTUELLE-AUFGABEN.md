@@ -317,12 +317,12 @@ Vollstaendige Herkunft/Abnahmekriterien:
 | A38-01 | T/O | Jede Briefing-/Masterkonzeptforderung mit Code/Test/Grenze/Entscheidung; keine geerbten E-Flags. |
 | A38-02 | T/O/R/F | ALLE Original-Botanicals; Lily-Softwarepaket ist keine allgemeine Montagefreigabe. |
 | A38-03 | T/O/R/F | Original-Clips/Gelenke/Finnen/Supportkontakte und reale Entfernung, keine Ersatzteile. |
-| A38-04 | T/O | Alle Writer: Naming, Originalhash/Restore, atomare Ausgabe, Crash/Cancel/Kollision. |
+| A38-04 | T/O | .107ac: Scale/Twist/Mirror private Ausgabe, No-Clobber und Revisionspruefung; uebrige Writer, exklusive Sperre und Crash/Restore bleiben offen. |
 | A38-05 | T/O/F | PIC-Wechsel/Unterordner/Namen, grosse/defekte Decoderinputs, Ausgabe/Fehlerzustellung. |
 | A38-06 | T/O/F | Alle Jobfamilien: Cancel/STOP/SKIP/Zombie/Registrierung/Meldung/Neustart. Alte Fixes erhalten. |
-| A38-07 | O | Objekt-/Instanz-/Helferidentitaet, Transformationen, By-Layer/By-Object ueber Kombinationen. |
+| A38-07 | T/O | .107ac: Objektpolygone/Identitaet fuer Scale/Twist/Mirror und synthetische Kette geprueft; allgemeine Instanz-/Helferidentitaet und weitere Kombinationen bleiben offen. |
 | A38-08 | T/O/D | Multi-Output/Modellketten, Settings/Handoff/Cancel; kein neuer LCD-Ketteneditor. |
-| A38-09 | T/O | Modal/Tools/Offsets/Units/Arcs/Unknown je Parserpfad mit Zeilenorakeln. |
+| A38-09 | T/O | .107ac: konservativer Modal-/Arc-Vertrag und Zeilenorakel fuer Scale/Twist/Mirror; uebrige Parserpfade und Makroeffekte bleiben offen. |
 | A38-10 | T/O/R | Rollen/Pattern/Support/Events/UNKNOWN mit realen versionierten Slicer-/Negativfaellen. |
 | A38-11 | O/R | Ground-Truth, kalibrierte Konfidenz/Metriken/Ablation/Fehlerbudget statt 100%-Claim. |
 | A38-12 | T/O/F | Pass-0..11-Erhalt/Schema/Truncation, Host/Pi-Ressourcen; Sidecar ist keine Live-Abnahme. |

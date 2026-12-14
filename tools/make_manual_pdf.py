@@ -1948,10 +1948,11 @@ chapter('5.14','String Art: a picture woven from strands',
   CODE('STRINGART_APPLY PATTERN=1 SHAPE=1 W=102 H=152 RING_H=2.4 ARC=2.0 ANCHORS=300 LINES=1700 FILE=photo.png'),
   )
 
-chapter('5.15','Scale X/Y: resize with honest flow',
-  P("Scale the SELECTED file per axis, 25-300% - and the flow stays honest: E is recomputed "
-    "PER MOVE as (L'/L)x(w'/w) - axis moves scale with X*Y, 45-degree moves with (X^2+Y^2)/2, "
-    "uniform scaling gives X^2 everywhere. The layer height stays untouched, the result is "
+chapter('5.15','Scale X/Y: resize with estimated flow',
+  P("Scale the SELECTED file per axis, 25-300%. Deposited XY moves use the local X*Y area "
+    "factor, including diagonals; retracts and E-only moves remain unchanged. This is an "
+    "affine volume estimate, not a guarantee of real nozzle width, bonding or printability. "
+    "The layer height stays untouched, the result is "
     "centered on the bed, G2/G3 arcs flatten to scaled chords, and the NEW 100% flow baseline is "
     "the new file (name_SXXX-YYY.gcode in the Scale/ folder, numbered copies, never overwrites). "
     "The bed guard names the required size if it does not fit."),
@@ -1960,6 +1961,10 @@ chapter('5.15','Scale X/Y: resize with honest flow',
    ['How? (E/flow)','—','prints the flow math'],
    ['> Apply','2 presses','arm, then start - output in Scale/'],
   ],[30*mm,34*mm,100*mm]),
+  P('Scale, Twist and Mirror require explicit G90 and M82/M83; absolute E also requires G92 E. '
+    'Unsupported coordinate modes or arcs are rejected. Selective Mirror requires XY travel '
+    'at object transitions. Private no-clobber output and source-revision checks are not '
+    'a lock, collision check or hardware safety proof. Inspect results before printing.'),
   CODE('SCALE_APPLY X=150 Y=150 FILE=myfile.gcode'),
   )
 
@@ -1983,8 +1988,9 @@ chapter('5.16','Cake cut: split a print with a plane',
 chapter('5.17','Twist, Mirror, Geometry &amp; STL export (.136n)',
   H2('5.17 Twist — rotate around the Z axis'),
   P("Rotates every XY vertex around the object centroid linearly with Z: angle = DEG * (z - z0) / H, "
-    "subdividing long straight segments so walls curve smoothly and scaling E with the new chord length. "
-    "Output lands in Twist/ as Vnn_name_TW...gcode (LCD: Pre-Print > Tools > Twist)."),
+    "preserving linear-move E values; arcs are flattened to chords. Long or changing-Z moves "
+    "are not subdivided to model the continuous twist and should be reviewed. "
+    "Output lands in Twist/ (LCD: Pre-Print > Tools > Twist)."),
   H2('5.18 Geometry — parametric solids &amp; vases'),
   P("Builds standalone shapes (triangle, square/rect, polygon, circle/cylinder, star, vase/shell) directly "
     "into Shapes/ without a slicer (LCD: Tools > Geometry)."),
