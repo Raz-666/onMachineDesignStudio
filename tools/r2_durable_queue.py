@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Persistent, single-owner journal for explicitly supported generator jobs.
+
+Queued records can be reconstructed after a watcher restart. A running record
+is marked interrupted, never silently replayed: the process may already have
+published output. The journal is not a lock on the source file or printer.
+"""
+import fcntl
+from contextlib import contextmanager
+import json
+import os
+import sqlite3
+import stat
+import time
+import uuid
+
+
+class DurableQueue:
+    SCHEMA = 1
+    MAX_PENDING = 1000
+    MAX_PAYLOAD = 65536
+
+    def __init__(self, data_dir):
+        self.path = os.path.join(os.path.abspath(data_dir), '.r2-generator-queue.sqlite3')
+        lock_path = self.path + '.lock'
+        self._fd = os.open(lock_path, os.O_RDWR | os.O_CREAT | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+        try:
+            if not stat.S_ISREG(os.fstat(self._fd).st_mode) or os.fstat(self._fd).st_nlink != 1:
+                raise ValueError('queue lock is not a unique regular file')
+            fcntl.flock(self._fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if os.path.islink(self.path):
+                raise ValueError('queue database is a symlink')
+            with self._connect() as db:
+                db.execute('CREATE TABLE IF NOT EXISTS jobs '
+                           '(id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT NOT NULL, '
+                           'state TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL, '
+                           'detail TEXT NOT NULL DEFAULT "")')
+                db.execute("UPDATE jobs SET state='interrupted', updated=?, "
+                           "detail='watcher restarted while running; inspect outputs before retry' "
+                           "WHERE state='running'", (time.time(),))
+            os.chmod(self.path, 0o600)
+        except BaseException:
+            os.close(self._fd)
+            self._fd = None
+            raise
+
+    @contextmanager
+    def _connect(self):
+        db = sqlite3.connect(self.path, timeout=5)
+        try:
+            db.execute('PRAGMA synchronous=FULL')
+            db.execute('PRAGMA journal_mode=DELETE')
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    def close(self):
+        if self._fd is not None:
+            os.close(self._fd)
+            self._fd = None
+
+    def enqueue(self, kind, payload):
+        if kind not in ('range', 'blocks') or not isinstance(payload, dict):
+            raise ValueError('unsupported durable generator job')
+        text = json.dumps({'schema': self.SCHEMA, 'data': payload},
+                          ensure_ascii=True, sort_keys=True, allow_nan=False)
+        if len(text.encode('utf-8')) > self.MAX_PAYLOAD:
+            raise ValueError('generator request too large')
+        jid, now = uuid.uuid4().hex, time.time()
+        with self._connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            n = db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
+            if n >= self.MAX_PENDING:
+                raise ValueError('persistent generator queue full')
+            db.execute('INSERT INTO jobs(id,kind,payload,state,created,updated) VALUES(?,?,?,?,?,?)',
+                       (jid, kind, text, 'queued', now, now))
+        return jid
+
+    def queued(self):
+        with self._connect() as db:
+            rows = db.execute("SELECT id,kind,payload FROM jobs WHERE state='queued' ORDER BY rowid").fetchall()
+        result = []
+        for jid, kind, text in rows:
+            payload = json.loads(text)
+            if payload.get('schema') != self.SCHEMA or not isinstance(payload.get('data'), dict):
+                raise ValueError('invalid durable job record %s' % jid)
+            result.append((jid, kind, payload['data']))
+        return result
+
+    def transition(self, jid, source, target, detail=''):
+        allowed = {('queued', 'running'), ('queued', 'cancelled'),
+                   ('queued', 'failed'), ('running', 'completed'),
+                   ('running', 'failed'), ('running', 'cancelled')}
+        if (source, target) not in allowed:
+            raise ValueError('invalid durable queue transition')
+        with self._connect() as db:
+            cur = db.execute('UPDATE jobs SET state=?,updated=?,detail=? WHERE id=? AND state=?',
+                             (target, time.time(), str(detail)[:2000], jid, source))
+            if cur.rowcount != 1:
+                raise ValueError('durable job is no longer %s' % source)
+
+    def interrupted_count(self):
+        with self._connect() as db:
+            return db.execute("SELECT count(*) FROM jobs WHERE state='interrupted'").fetchone()[0]
+
+
+def main():
+    """Read-only inspection; the live watcher retains its exclusive owner lock."""
+    import argparse
+    from pathlib import Path
+    parser = argparse.ArgumentParser(description='Show persistent Range/Blocks jobs (read only)')
+    parser.add_argument('--data-dir', default=os.path.expanduser('~/printer_data'))
+    args = parser.parse_args()
+    path = Path(args.data_dir).expanduser().resolve() / '.r2-generator-queue.sqlite3'
+    if not path.is_file() or path.is_symlink():
+        parser.error('queue database missing or unsafe: %s' % path)
+    import urllib.parse
+    uri = 'file:' + urllib.parse.quote(str(path)) + '?mode=ro'
+    db = sqlite3.connect(uri, uri=True, timeout=5)
+    try:
+        rows = db.execute('SELECT id,kind,state,created,detail,payload FROM jobs ORDER BY rowid DESC LIMIT 100').fetchall()
+        for jid, kind, state, created, detail, text in rows:
+            try:
+                source = json.loads(text)['data'].get('source', '?')
+            except (ValueError, KeyError, TypeError):
+                source = '?'
+            print('%s  %-8s %-11s %s  %s%s' %
+                  (jid, kind, state, time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(created)),
+                   source, ('  ' + detail) if detail else ''))
+    finally:
+        db.close()
+
+
+if __name__ == '__main__':
+    main()

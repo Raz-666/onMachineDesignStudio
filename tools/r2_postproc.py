@@ -2382,7 +2382,10 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     floor = max(0, int(floor))
     top = max(0, int(top))
     inside = 1 if str(inside).lower() in ('1', 'true', 'yes', 'on') else 0
-    end = min(end_raw, len(marks))   # R231: clamp before the scan as well
+    if end_raw > len(marks):
+        raise ValueError('range end %d exceeds detected layer count %d; refresh preview' %
+                         (end_raw, len(marks)))
+    end = end_raw
     notes = []
     # R231: the window-overlap clamp must run BEFORE the body scan too - the
     # scan skips layers the floor/cap REPLACE, and it must skip exactly the
@@ -9715,6 +9718,7 @@ _JOB_STATE = {'queue': [], 'keys': set(), 'busy': False,
               # RAM/CPU, so a print could start straight into the overload
               # the flag exists to prevent.
               'job_ids': {}, 'registry': None,
+              'durable_jobs': {}, 'durable_journal': None, 'durable_ready': False,
               'thread': None, 'zombie': None, 'zombie_notice': 0.0}
 
 
@@ -9753,6 +9757,17 @@ class _JobCancelled(Exception):
 
 def _job_finish_key_locked(state, key, final_state, error):
     """Retire an owned key and its in-memory registry record under queue lock."""
+    # Cancellation of a persisted queued job must be recorded before the
+    # in-memory entry is retired. On I/O failure callers keep it queued.
+    durable = state.get('durable_jobs', {}).get(key)
+    if durable and final_state in ('cancelled', 'failed'):
+        try:
+            state['durable_journal'].transition(durable['id'], durable['state'],
+                                                final_state, error or '')
+            state['durable_jobs'].pop(key, None)
+        except Exception as exc:
+            print('[queue] durable state could not be saved: %r' % exc, flush=True)
+            return False
     state['keys'].discard(key)
     jid = state.get('job_ids', {}).pop(key, None)
     registry = state.get('registry')
@@ -9761,6 +9776,7 @@ def _job_finish_key_locked(state, key, final_state, error):
             registry.transition(jid, final_state, error=error)
         except (KeyError, ValueError) as exc:
             print('[queue] registry transition failed: %r' % exc, flush=True)
+    return True
 
 
 def _job_drop_pending_locked(state):
@@ -9769,10 +9785,13 @@ def _job_drop_pending_locked(state):
     Caller must hold state['lock']. No network or filesystem calls here.
     """
     pending = state['queue']
-    count = len(pending)
+    kept, count = [], 0
     for item in pending:
-        _job_finish_key_locked(state, item[1], 'cancelled', 'removed from queue')
-    pending.clear()
+        if _job_finish_key_locked(state, item[1], 'cancelled', 'removed from queue'):
+            count += 1
+        else:
+            kept.append(item)
+    pending[:] = kept
     return count
 
 
@@ -30908,10 +30927,12 @@ def watch(directory, interval=5.0, once=False):
                 if _k238w:
                     _JOB_STATE['kill'] = None
                     _JOB_STATE['queue'].pop(0)
-                    if _k238w == 'STOP':
+                    if not _job_finish_key_locked(
+                            _JOB_STATE, item[1], 'cancelled', 'cancelled before start'):
+                        _JOB_STATE['queue'].insert(0, item)
+                        _k238w = 'CANCEL_NOT_SAVED'
+                    elif _k238w == 'STOP':
                         _job_drop_pending_locked(_JOB_STATE)
-                    _job_finish_key_locked(
-                        _JOB_STATE, item[1], 'cancelled', 'cancelled before start')
             if item is None:
                 # No busy sampling occurs without an item. Force a fresh idle
                 # window for the next job instead of trusting an old sample.
@@ -30919,6 +30940,10 @@ def watch(directory, interval=5.0, once=False):
                 time.sleep(0.4)
                 continue
             name, key, fn, outs, t_spawn, t_wait, t_notice, ram_min = item
+            if _k238w == 'CANCEL_NOT_SAVED':
+                _moonraker_gcode('RESPOND MSG="[queue] Cancel not saved; job remains pending. Check journal/storage."', retries=1)
+                time.sleep(5.0)
+                continue
             if _k238w:
                 try:
                     _moonraker_gcode(
@@ -31017,7 +31042,8 @@ def watch(directory, interval=5.0, once=False):
             if not _held:
                 with _JOB_STATE['lock']:
                     if _JOB_STATE.get('kill'):
-                        _job_finish_key_locked(_JOB_STATE, key, 'cancelled', 'cancelled before start')
+                        if not _job_finish_key_locked(_JOB_STATE, key, 'cancelled', 'cancelled before start'):
+                            _JOB_STATE['queue'].insert(0, item)
                         _JOB_STATE['kill'] = None
                     else:
                         _JOB_STATE['queue'].insert(0, item)
@@ -31028,6 +31054,21 @@ def watch(directory, interval=5.0, once=False):
                 _genq_push()
                 time.sleep(5.0)
                 continue
+            _durable = _JOB_STATE.get('durable_jobs', {}).get(key)
+            if _durable:
+                try:
+                    _JOB_STATE['durable_journal'].transition(_durable['id'], 'queued', 'running')
+                    _durable['state'] = 'running'
+                except Exception as exc:
+                    print('[queue] durable claim failed; job deferred: %r' % exc, flush=True)
+                    with _JOB_STATE['lock']:
+                        _JOB_STATE['queue'].insert(0, item)
+                        _JOB_STATE['busy'] = False
+                        _JOB_YIELD['on'] = False
+                    _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=0', retries=1)
+                    _genq_push()
+                    time.sleep(5.0)
+                    continue
             # R223: the build runs in its own thread so a wedged one can be
             # abandoned (header note above). fn() never blocks the worker.
             box = {}
@@ -31093,9 +31134,13 @@ def watch(directory, interval=5.0, once=False):
                         pass
                 # Retain the key until the zombie net sees this thread end.
                 continue
+            _durable_result = 'failed'
+            _durable_detail = 'worker failed before completion'
             try:
                 if 'err' in box:
                     e = box['err']
+                    _durable_result = 'cancelled' if isinstance(e, _JobCancelled) else 'failed'
+                    _durable_detail = str(e)
                     if _reg_w is not None and _jid_w:
                         try:
                             _reg_w.transition(
@@ -31183,6 +31228,10 @@ def watch(directory, interval=5.0, once=False):
                                     validation=_val_checks)
                         except Exception:                   # noqa: BLE001
                             pass
+                    if outs and len(_valid_outs) == len(outs) and (not _durable or _vjo is not None):
+                        _durable_result, _durable_detail = 'completed', ''
+                    else:
+                        _durable_result, _durable_detail = 'failed', 'missing or invalid output'
                     outs = _valid_outs
                 # R133b: the worker stamps the worst move rate into the
                 # file info (the selection path never measures files -
@@ -31232,6 +31281,19 @@ def watch(directory, interval=5.0, once=False):
                     except Exception:                           # noqa: BLE001
                         pass
             finally:
+                if _durable:
+                    try:
+                        _JOB_STATE['durable_journal'].transition(
+                            _durable['id'], 'running', _durable_result, _durable_detail)
+                        _JOB_STATE['durable_jobs'].pop(key, None)
+                        if _durable_result == 'completed':
+                            _moonraker_gcode('RESPOND MSG="[queue] Generator output ready in file list; select explicitly"\nM117 File ready', retries=1)
+                        elif _durable_result == 'failed':
+                            _moonraker_gcode('RESPOND MSG="[queue] Generator failed or output invalid; inspect watcher log"\nM117 Generator error', retries=1)
+                    except Exception as exc:
+                        # Running remains interrupted on the next boot, never
+                        # silently re-executed after an uncertain completion.
+                        print('[queue] durable completion not saved: %r' % exc, flush=True)
                 # Keep the queue marked busy through finalization and the
                 # release notification; STOP must not target a future job.
                 _job_led_done()     # R240: job ended
@@ -31288,7 +31350,36 @@ def watch(directory, interval=5.0, once=False):
                     _JOB_STATE['keys'].discard(key)
                     _JOB_STATE.get('job_ids', {}).pop(key, None)
 
-    def _spawn_job(name, key, fn, outs=None, ram_min=60):
+    def _durable_job(kind, payload):
+        # Journal records are data, not executable Python. Constrain the source
+        # again after reboot and refuse ordinary file replacement/edits.
+        rel, src = _file_fix_target(directory, payload.get('source', ''))
+        revision = tuple(payload.get('revision') or ())
+        def run():
+            if not revision or _preview_key('', os.path.join(directory, rel)) != revision:
+                raise ValueError('Queued source changed or disappeared; submit again')
+            if kind == 'range':
+                args = dict(payload['args'])
+                args['out_dir'] = _gensub(directory, 'range')
+                out, _ = make_range(src, int(payload['start']), int(payload['end']), **args)
+                outputs = [out]
+            elif kind == 'blocks':
+                from r2_extra_generators import run_export
+                from r2_nozzle import configured_nozzle
+                values = dict(payload['values'])
+                values['blocks_src'] = os.path.relpath(src, os.path.realpath(directory))
+                cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')),
+                                   'config', 'printer.cfg')
+                outputs, _ = run_export('blocks', values, directory,
+                                        configured_nozzle(directory), _bed_limits(cfg), tick=_job_tick)
+            else:
+                raise ValueError('unknown durable generator')
+            if _preview_key('', os.path.join(directory, rel)) != revision:
+                raise ValueError('Source changed during generation; inspect output and retry')
+            return outputs
+        return run
+
+    def _spawn_job(name, key, fn, outs=None, ram_min=60, durable=None, replay_id=None):
         # R223: ram_min - image jobs (string art, litho, color picture)
         # pass 110: their decode + build needs real headroom. The old flat
         # 60MB gate waved a photo build through that then collapsed the
@@ -31306,6 +31397,12 @@ def watch(directory, interval=5.0, once=False):
                 except Exception:                               # noqa: BLE001
                     pass
                 return False
+            if durable is not None or replay_id is not None:
+                journal = _JOB_STATE.get('durable_journal')
+                if journal is None or (replay_id is None and not _JOB_STATE.get('durable_ready')):
+                    raise RuntimeError('persistent generator queue unavailable or restoring; request not accepted')
+                jid = replay_id or journal.enqueue(durable[0], durable[1])
+                _JOB_STATE['durable_jobs'][key] = {'id': jid, 'state': 'queued'}
             _JOB_STATE['keys'].add(key)
             _reg_s = _get_job_registry()
             if _reg_s is not None:
@@ -31317,6 +31414,8 @@ def watch(directory, interval=5.0, once=False):
             _JOB_STATE['queue'].append(
                 (name, key, fn, outs, time.monotonic(), None, 0.0, ram_min))
         _genq_push()              # R236: the waiting count went up
+        if durable is not None:
+            _moonraker_gcode('RESPOND MSG="[queue] %s saved; waits for a safe idle window"' % name, retries=1)
         return True
     last_figures_nonce = None        # R126: stylized system figures
     last_plotstatus_nonce = None
@@ -31338,8 +31437,7 @@ def watch(directory, interval=5.0, once=False):
     _spin148 = {'t': time.monotonic(), 'cpu': _self_cpu(), 'loud': 0.0,
                  'win': False}   # R236: job/print activity in the window
     _ram148 = {'loud': 0.0}
-    # R133b: the single generator worker (daemon - dies with the watcher)
-    threading.Thread(target=_job_worker, daemon=True).start()
+    # The worker starts only after boot nonce priming/stale-hold cleanup.
 
     # R166: stale-daemon siren. If the macros on disk are NEWER than this
     # running process, an update restart failed silently and every
@@ -31357,6 +31455,9 @@ def watch(directory, interval=5.0, once=False):
                             # ends the race.
     _pb_hint202 = {'t': 0.0}   # R202: klippy-down advice rate limiter
     _idle_since167 = None          # R167: busy->idle grace timer
+    _durable_try = [-1e9]          # retry journal ownership without polling
+    _durable_seen = set()          # already restored ids, including finished jobs
+    _durable_notice = [-1e9]       # visible errors, rate limited
     try:
         _mcfg166 = open(os.path.join(
             os.path.dirname(os.path.abspath(__file__)),
@@ -31381,6 +31482,12 @@ def watch(directory, interval=5.0, once=False):
     # speichern" writes the user's own .json into the Toolchain folder,
     # the SD browser pick loads it back into the list.
     _gensub(directory, 'toolchain')
+
+    def _durable_warn():
+        now = time.monotonic()
+        if now - _durable_notice[0] >= 30.0:
+            _durable_notice[0] = now
+            _moonraker_gcode('RESPOND MSG="[queue] Queue operation not saved; check source and watcher log"\nM117 Queue error', retries=1)
 
     while True:
         stats['files'] = 0
@@ -31418,6 +31525,45 @@ def watch(directory, interval=5.0, once=False):
             time.sleep(1.0)
             stats['files'] = 0
             continue
+        # Do not open/replay the persistent journal during motion or print.
+        # A held position-zero source is permitted after homing has settled.
+        if (not _JOB_STATE.get('durable_ready') and
+                (not busy or not _printer_busy(allow_waiting=True)) and
+                time.monotonic() - _durable_try[0] >= 30.0):
+            _durable_try[0] = time.monotonic()
+            try:
+                journal = _JOB_STATE.get('durable_journal')
+                if journal is None:
+                    from r2_durable_queue import DurableQueue
+                    journal = DurableQueue(os.path.dirname(os.path.abspath(directory).rstrip('/')))
+                    _JOB_STATE['durable_journal'] = journal
+                    atexit.register(journal.close)
+                records = journal.queued()
+                restored = 0
+                for jid, kind, payload in records:
+                    if jid in _durable_seen:
+                        continue
+                    try:
+                        fn = _durable_job(kind, payload)
+                    except (ValueError, KeyError, TypeError) as exc:
+                        journal.transition(jid, 'queued', 'failed', str(exc))
+                        _durable_seen.add(jid)
+                        print('[queue] invalid saved request %s: %r' % (jid, exc), flush=True)
+                        continue
+                    if _spawn_job(kind.title(), 'persist:' + jid, fn,
+                                  ram_min=110 if kind == 'blocks' else 60,
+                                  replay_id=jid):
+                        _durable_seen.add(jid)
+                        restored += 1
+                    else:
+                        raise RuntimeError('could not restore persistent job %s' % jid)
+                interrupted = journal.interrupted_count()
+                _JOB_STATE['durable_ready'] = True
+                if restored or interrupted:
+                    print('[queue] restored %d queued; %d interrupted require inspection' % (restored, interrupted), flush=True)
+                    _moonraker_gcode('RESPOND MSG="[queue] %d saved jobs restored; %d interrupted jobs need inspection"' % (restored, interrupted), retries=1)
+            except Exception as exc:
+                print('[queue] persistent journal unavailable: %r' % exc, flush=True)
         # A held start dialog counts as busy, even after homing stops. Let its
         # deferred selection retry while busy; push_preview still requires the
         # motion and exact-reader gates. Upload previews wait for idle.
@@ -31699,7 +31845,7 @@ def watch(directory, interval=5.0, once=False):
                 # (the wedged photo build took the thread down with the
                 # service). Left up, every print start shows 'Wait:
                 # generating' forever. Drop it once at boot, loudly.
-                if rv.get('gen_busy'):
+                if str(rv.get('gen_busy', '0')).strip().lower() in ('1', 'true', 'on', 'yes'):
                     try:
                         _moonraker_gcode(
                             'SAVE_VARIABLE VARIABLE=gen_busy VALUE=0')
@@ -31709,6 +31855,7 @@ def watch(directory, interval=5.0, once=False):
                     except Exception:                           # noqa: BLE001
                         pass
                 first_prime = False
+                threading.Thread(target=_job_worker, daemon=True, name='r2-generator-worker').start()
             if busy:
                 # generator nonces stay at their last value -> the jobs run
                 # on the first IDLE pass, nothing is lost, nothing races
@@ -32103,7 +32250,6 @@ def watch(directory, interval=5.0, once=False):
 
             nonce = rv.get('range_nonce', '')
             if nonce and nonce != last_nonce:
-                last_nonce = nonce
                 rsrc, rs, re_ = rv.get('range_src', ''), rv.get('range_start', ''), rv.get('range_end', '')
                 rflo = rv.get('range_floor', '0') or '0'
                 rtop = rv.get('range_top', '0') or '0'
@@ -32127,73 +32273,26 @@ def watch(directory, interval=5.0, once=False):
                     rth = float(rv.get('range_top_hole', 0) or 0)
                 except (TypeError, ValueError):
                     rth = 0.0
-                src_path = os.path.join(directory, rsrc.strip())
-                if rsrc and os.path.isfile(src_path):
-                    try:
-                        # R186: the 'already up to date - skipped' check is
-                        # GONE. It matched only source+range in the file
-                        # name, NOT the parameters: cutting layers 5..10
-                        # once without a top and then adding top=2 (or a
-                        # hole, or brim, or switching outline/footprint)
-                        # was answered with 'already up to date' and the
-                        # user's new top never printed (field report
-                        # .133). A nonce fire is an EXPLICIT user press
-                        # since R186 primes every stored nonce at start -
-                        # the boot re-fire this check once guarded can no
-                        # longer happen. Always rebuild; the R160b naming
-                        # gives the new settings their own file.
-                        if True:
-                            # R160b (.120 field): the build runs as a QUEUED JOB
-                            # (it froze the whole poller on big files) - one
-                            # worker, per-job sounds, and the selection swap
-                            # fires from the job when the file exists.
-                            _rargs62 = dict(
-                                floor=int(float(rflo)), top=int(float(rtop)),
+                try:
+                    rel, src_path = _file_fix_target(directory, rsrc.strip())
+                    revision = _preview_key('', src_path)
+                    if revision is None:
+                        raise ValueError('Range source does not exist')
+                    args = dict(floor=int(float(rflo)), top=int(float(rtop)),
                                 brim=int(float(rbrim)), floor_shape=rfs,
                                 floor_fill=rff, top_shape=rts, top_fill=rtf,
-                                floor_hole=rfh, top_hole=rth, version=1,
-                                out_dir=_gensub(directory, 'range'))
-                            _rs62, _re62 = int(float(rs)), int(float(re_))
-                            # Do not clamp against ;LAYER_CHANGE comments here:
-                            # spiral/generated files may have only a few while
-                            # their LAYER_MARK/physical-Z stream has hundreds.
-                            # make_range performs the authoritative layer scan.
-
-                            _range_revision = _preview_key('', src_path)
-                            def _range_job62(sp=src_path, a=_rargs62,
-                                             s=_rs62, e=_re62, rvq=rv,
-                                             revision=_range_revision):
-                                if revision is None or _preview_key('', sp) != revision:
-                                    raise ValueError('Range source changed while queued; select it again')
-                                out, nl = make_range(sp, s, e, **a)
-                                if _preview_key('', sp) != revision:
-                                    raise ValueError('Range source changed during generation; inspect output and retry')
-                                print(f'[range] {os.path.basename(out)}: '
-                                      f'layers {s}..{e} ({nl} layers)', flush=True)
-                                # R79: the generated excerpt REPLACES the pending
-                                # selection (field log .62: confirming the dialog
-                                # after generating printed the SOURCE file).
-                                try:
-                                    _rel = os.path.relpath(out, directory)
-                                    _moonraker_gcode(
-                                        'RESPOND MSG="[OK] Range ready: %s%s"'
-                                        % (os.path.basename(out),
-                                           _sel_note(rvq, ' - selected for printing '
-                                                       '(the source selection is released)'))
-                                        + '\nM117 Range ready'
-                                        + '\n_SOUND_LIB NAME=r2_done'
-                                        + _sel_line(rvq, _rel))
-                                except Exception as se:              # noqa: BLE001
-                                    print(f'[range] select-swap unreachable: '
-                                          f'{se.__class__.__name__}', flush=True)
-                                return [out]
-
-                            _spawn_job('Range', 'range:%s:%s-%s' % (rsrc, rs, re_),
-                                       _range_job62)
-                    except Exception as e:              # noqa: BLE001
-                        print(f'[range] {rsrc}: {e!r}', flush=True)
-                else:
-                    print(f'[range] source file not found: {rsrc!r}', flush=True)
+                                floor_hole=rfh, top_hole=rth, version=1)
+                    payload = {'source': rel, 'revision': list(revision),
+                               'start': int(float(rs)), 'end': int(float(re_)), 'args': args}
+                    fn = _durable_job('range', payload)
+                    if _spawn_job('Range', 'range-request:%s' % nonce, fn,
+                                  durable=('range', payload)):
+                        last_nonce = nonce
+                except Exception as e:
+                    # Do not consume the nonce if the journal is unavailable;
+                    # it can be captured on a later poll while this process lives.
+                    print('[range] request not journalled: %r' % e, flush=True)
+                    _durable_warn()
         except Exception as e:                          # noqa: BLE001
             print(f'[range] poll error: {e!r}', flush=True)
 
@@ -32380,8 +32479,11 @@ def watch(directory, interval=5.0, once=False):
                 last_qcancel_nonce = qcn
                 with _JOB_STATE['lock']:
                     nq = _job_drop_pending_locked(_JOB_STATE)
+                    _remain_qcancel = len(_JOB_STATE['queue'])
+                if _remain_qcancel:
+                    _durable_warn()
                 _moonraker_gcode(
-                    'RESPOND MSG="Job queue cleared - %d pending job(s)'
+                    'RESPOND MSG="Queue clear requested - %d pending job(s)'
                     ' dropped. A running job finishes (it is mid-file) -'
                     ' delete its file afterwards if you do not want it"'
                     '\nM117 Queue clear\n_SOUND_LIB NAME=r2_done' % nq)
@@ -32556,18 +32658,21 @@ def watch(directory, interval=5.0, once=False):
                 with _JOB_STATE['lock']:
                     _dropped223 = _job_drop_pending_locked(_JOB_STATE)
                     _running223 = bool(_JOB_STATE.get('busy'))
+                    _remaining223 = len(_JOB_STATE['queue'])
                 _genq_push()
+                if _remaining223:
+                    _durable_warn()
                 try:
                     if _running223:
                         _moonraker_gcode(
-                            'RESPOND MSG="[OK] generator queue cleared '
+                            'RESPOND MSG="[queue] clear requested '
                             '(%d queued dropped) - the RUNNING build keeps '
                             'Wait: generating up until it ends"\n'
                             'M117 Gen queue clear\n_SOUND_LIB NAME=r2_notice'
                             % _dropped223)
                     else:
                         _moonraker_gcode(
-                            'RESPOND MSG="[OK] generator queue cleared '
+                            'RESPOND MSG="[queue] clear requested '
                             '(%d queued dropped)"\nM117 Gen queue clear\n'
                             '_SOUND_LIB NAME=r2_done' % _dropped223)
                 except Exception:                           # noqa: BLE001
@@ -33683,31 +33788,35 @@ def watch(directory, interval=5.0, once=False):
                 _extra_key = _extra_kind + '_nonce'
                 _extra_nonce = rv.get(_extra_key)
                 if _extra_nonce and _extra_nonce != last_extra_nonces.get(_extra_key):
-                    last_extra_nonces[_extra_key] = _extra_nonce
                     _extra_vars = dict(rv)
-                    _extra_bed = _bed_limits(os.path.join(
-                        os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg'))
                     if _extra_kind == 'blocks':
-                        from r2_nozzle import configured_nozzle
-                        _extra_nozzle = configured_nozzle(directory)
+                        rel, source = _file_fix_target(directory, str(rv.get('blocks_src', '')).strip())
+                        revision = _preview_key('', source)
+                        if revision is None:
+                            raise ValueError('Blocks source does not exist')
+                        values = {k: rv.get(k) for k in ('blocks_x', 'blocks_y', 'blocks_z',
+                                                         'blocks_include_all', 'material') if k in rv}
+                        payload = {'source': rel, 'revision': list(revision), 'values': values}
+                        accepted = _spawn_job('Blocks', 'blocks-request:%s' % _extra_nonce,
+                                              _durable_job('blocks', payload), ram_min=110,
+                                              durable=('blocks', payload))
                     else:
+                        _extra_bed = _bed_limits(os.path.join(
+                            os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg'))
                         _extra_nozzle = _gen_nozzle(directory)
-                    def _extra_job(kind=_extra_kind, values=_extra_vars,
-                                   bed=_extra_bed, nozzle=_extra_nozzle):
-                        try:
+                        def _extra_job(values=_extra_vars, bed=_extra_bed, nozzle=_extra_nozzle):
                             from r2_extra_generators import run_export
-                            paths, message = run_export(kind, values, directory, nozzle, bed, tick=_job_tick)
+                            paths, message = run_export('botanicals', values, directory, nozzle, bed, tick=_job_tick)
                             _moonraker_gcode('RESPOND MSG="%s"' % message)
                             return paths
-                        except Exception as exc:
-                            print('[%s] export error: %r' % (kind, exc), flush=True)
-                            # Fixed message: user-controlled exception text never becomes G-code.
-                            _moonraker_gcode('RESPOND MSG="Export failed - see watcher log. No print selected."')
-                            raise
-                    _spawn_job(_extra_kind.title(), '%s:%s' % (_extra_kind, _extra_nonce),
-                               _extra_job, ram_min=110)
+                        accepted = _spawn_job('Botanicals', 'botanicals:%s' % _extra_nonce,
+                                              _extra_job, ram_min=110)
+                    if accepted:
+                        last_extra_nonces[_extra_key] = _extra_nonce
             except Exception as exc:
-                print('[extra-export] poll error: %r' % exc, flush=True)
+                print('[extra-export] request not queued: %r' % exc, flush=True)
+                if _extra_kind == 'blocks':
+                    _durable_warn()
 
         # R121: building bricks request (bricks_nonce) - runs THREADED like
         # the lithophane (a full plate of bricks is a lot of gcode).
