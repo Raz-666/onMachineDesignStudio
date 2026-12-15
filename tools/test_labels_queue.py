@@ -25,7 +25,7 @@ class LabelsQueueTests(unittest.TestCase):
             db.close();db=DurableQueue(data);self.addCleanup(db.close)
             state,registry,messages,env=QueueLifecycle().make_queue(root)
             state.update(durable_journal=db,durable_jobs={},durable_ready=True)
-            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<worker>','exec'),env)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_label_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<worker>','exec'),env)
             ids=[]
             for n,(jid,kind,payload) in enumerate(db.queued()):
                 env['_spawn_job']('Labels',str(n),env['_durable_job'](kind,payload),replay_id=jid);ids.append(state['job_ids'][str(n)])
@@ -47,22 +47,27 @@ class LabelsQueueTests(unittest.TestCase):
                 db=DurableQueue(data);self.addCleanup(db.close)
                 jid,_,snap=db.queued()[0];payload=pp._intake_payload('labels',snap,str(root));db.upgrade_intake(jid,'labels',payload)
                 state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
-                exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<worker>','exec'),env)
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_label_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<worker>','exec'),env)
                 env['_spawn_job']('Labels','one',env['_durable_job']('labels',payload),replay_id=jid);rid=state['job_ids']['one']
+                with self.assertRaises(StopWorker):env['_job_worker']()
+                record=reg.get(rid);self.assertEqual('succeeded',record['state'],record)
+                children=db.queued();self.assertEqual(2,len(children))
+                state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_label_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<worker>','exec'),env)
+                ids=[]
+                for jid,kind,child in children:
+                    env['_spawn_job']('Labels',jid,env['_durable_job'](kind,child),replay_id=jid);ids.append(state['job_ids'][jid])
                 real=os.link
                 def link(src,dst,*a,**kw):
                     if fail and str(dst).endswith('-Handle.gcode'):raise OSError('injected link failure')
                     return real(src,dst,*a,**kw)
                 with patch('r2_output_group.os.link',side_effect=link):
                     with self.assertRaises(StopWorker):env['_job_worker']()
-                record=reg.get(rid)
-                if fail:
-                    self.assertEqual('failed',record['state']);self.assertEqual([],list(root.rglob('*.gcode')))
-                    self.assertFalse(any('_SELECT_FILE' in m for m in msg))
-                else:
-                    self.assertEqual('succeeded',record['state'],record)
-                    self.assertEqual(['Stamp-Stamp.gcode','Stamp-Handle.gcode'],[Path(p).name for p in record['outputs']])
-                    self.assertEqual(2,sum('_SELECT_FILE' in m for m in msg))
+                records=[reg.get(x) for x in ids]
+                self.assertEqual('succeeded',records[0]['state'],records)
+                self.assertEqual('failed' if fail else 'succeeded',records[1]['state'],records)
+                self.assertTrue(Path(records[0]['outputs'][0]).is_file())
+                if not fail:self.assertEqual('Stamp-Handle.gcode',Path(records[1]['outputs'][0]).name)
 
     def test_split_plates_and_cooperative_cancel(self):
         with tempfile.TemporaryDirectory() as data:
@@ -73,12 +78,21 @@ class LabelsQueueTests(unittest.TestCase):
             db=DurableQueue(data);self.addCleanup(db.close)
             jid,_,snap=db.queued()[0];payload=pp._intake_payload('labels',snap,str(root));db.upgrade_intake(jid,'labels',payload)
             state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
-            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<worker>','exec'),env)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_label_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<worker>','exec'),env)
             env['_spawn_job']('Labels','plates',env['_durable_job']('labels',payload),replay_id=jid);rid=state['job_ids']['plates']
             with self.assertRaises(StopWorker):env['_job_worker']()
             record=reg.get(rid);self.assertEqual('succeeded',record['state'],record)
-            self.assertGreater(len(record['outputs']),1)
-            self.assertEqual(len(record['outputs']),sum('_SELECT_FILE' in m for m in msg))
+            children=db.queued();self.assertGreater(len(children),1)
+            db.close();db=DurableQueue(data);self.addCleanup(db.close)
+            state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_label_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<worker>','exec'),env)
+            ids=[]
+            for jid,kind,child in db.queued():
+                env['_spawn_job']('Labels',jid,env['_durable_job'](kind,child),replay_id=jid);ids.append(state['job_ids'][jid])
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            records=[reg.get(x) for x in ids]
+            self.assertTrue(all(x['state']=='succeeded' for x in records),records)
+            self.assertEqual(len(records),sum('_SELECT_FILE' in m for m in msg))
             def stop():raise pp._JobCancelled('SKIP')
             with self.assertRaises(pp._JobCancelled):pp.make_labels(['A'],out_dir=str(root),tick=stop)
 

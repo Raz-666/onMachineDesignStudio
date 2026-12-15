@@ -308,8 +308,60 @@ def _persist_color_plates(root, kind, values, request_id):
     return True
 
 
+def _persist_catalog_preparation(root, values, request_id):
+    """Persist a preparation, never claim its remote geometry is frozen yet."""
+    if not re.fullmatch(r'[0-9a-f]{32}', request_id):raise ValueError('invalid request id')
+    action=str(values.get('action',''))
+    if action not in ('practical','minifig','gcode'):raise ValueError('unsupported catalog preparation')
+    settings=json.loads(values['settings'])
+    if not isinstance(settings,dict):raise ValueError('invalid catalog settings')
+    count=int(values.get('count',1))
+    if not 1<=count<=24:raise ValueError('invalid minifig count')
+    rows=[]
+    if action in ('practical','gcode'):
+        token=str(values.get('snapshot',''))
+        if not re.fullmatch(r'[0-9a-f]{64}',token):raise ValueError('catalog snapshot missing')
+        catalog_home=os.environ.get('R2_CATALOG_HOME',os.path.expanduser('~/.local/share/r2-catalog'))
+        path=os.path.join(catalog_home,'snapshots',token+'.json')
+        with open(path,'rb') as f:raw=f.read(MAX_PAYLOAD+1)
+        if len(raw)>MAX_PAYLOAD or hashlib.sha256(raw).hexdigest()!=token:raise ValueError('catalog snapshot invalid or too large')
+        snapshot=json.loads(raw)
+        if snapshot.get('domain')!='bricks' or not isinstance(snapshot.get('parts'),list):raise ValueError('invalid catalog basket')
+        rows=snapshot['parts']
+        if not rows:raise ValueError('catalog basket is empty')
+    body={'schema':1,'data':{'action':action,'settings':settings,'count':count,'rows':rows}}
+    text=json.dumps(body,ensure_ascii=True,sort_keys=True,allow_nan=False)
+    if len(text.encode())>MAX_PAYLOAD:raise ValueError('catalog preparation exceeds queue size')
+    data_dir=os.path.dirname(os.path.abspath(root).rstrip('/'))
+    path=os.path.join(data_dir,'.r2-generator-queue.sqlite3')
+    fd=os.open(path,os.O_CREAT|os.O_RDWR|getattr(os,'O_NOFOLLOW',0),0o600)
+    try:
+        st=os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:raise ValueError('unsafe queue database')
+        os.fchmod(fd,0o600)
+    finally:os.close(fd)
+    db=sqlite3.connect(path,timeout=5)
+    try:
+        db.execute('PRAGMA synchronous=FULL');db.execute('PRAGMA journal_mode=DELETE')
+        db.execute('CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT NOT NULL, state TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL, detail TEXT NOT NULL DEFAULT "")')
+        db.execute('BEGIN IMMEDIATE')
+        previous=db.execute('SELECT kind,payload FROM jobs WHERE id=?',(request_id,)).fetchone()
+        if previous and previous!=('catalogplan',text):raise ValueError('request id already used')
+        if previous is None:
+            pending=db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
+            if pending>=MAX_PENDING:raise ValueError('queue full')
+            now=time.time();db.execute('INSERT INTO jobs(id,kind,payload,state,created,updated) VALUES(?,?,?,?,?,?)',
+                (request_id,'catalogplan',text,'queued',now,now))
+        db.commit()
+    except BaseException:db.rollback();raise
+    finally:db.close()
+    return request_id
+
+
 def persist(root, kind, values, request_id):
     """Protect a complete intake against concurrent snapshot reconciliation."""
+    if kind == 'catalogplan':
+        return _persist_catalog_preparation(root,values,request_id)
     if kind == 'cake' and str(values.get('part','')).upper() == 'BOTH':
         return _persist_cake_pair(root, values, request_id)
     if kind in ('bricks','figures') and _persist_color_plates(root,kind,values,request_id):
@@ -554,11 +606,22 @@ class QueueIntake:
 
     def cmd_submit(self, gcmd):
         kind = gcmd.get('KIND', '').lower()
-        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized') or not self.root:
+        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized', 'catalogplan') or not self.root:
             raise gcmd.error('R2 queue unavailable or unsupported request')
         # Copy only bounded primitives, never hold Klipper status objects in the
         # worker. SAVE_VARIABLE commands before this call have already executed.
         variables = self.printer.lookup_object('save_variables').get_status(self.reactor.monotonic())['variables']
+        if kind == 'catalogplan':
+            settings=variables.get('catalog_gcode_request')
+            if not isinstance(settings,dict):raise gcmd.error('Praxis settings missing')
+            values={'action':gcmd.get('ACTION','').lower(), 'snapshot':gcmd.get('SNAPSHOT',''),
+                    'count':gcmd.get_int('COUNT',1,minval=1,maxval=24),
+                    'settings':json.dumps(settings,ensure_ascii=True,sort_keys=True,allow_nan=False)}
+            jid=uuid.uuid4().hex
+            try:self.pending.put_nowait((self.root,kind,values,jid))
+            except queue.Full:raise gcmd.error('R2 intake full - preparation NOT saved')
+            gcmd.respond_info('[queue] Praxis preparation pending storage - source not yet accepted')
+            return
         prefix = {'range': 'range_', 'blocks': 'blocks_', 'texture': 'texture_',
                   'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_', 'stringart': 'stringart_', 'giftbox': 'giftbox_', 'shape': 'shape_', 'seal': 'seal_', 'ties': 'tie_', 'angles': 'angle_', 'moldblank': 'mold_', 'frame': 'frame_', 'bricks': 'brick_', 'figures': 'figures_', 'brickkit': 'brickkit_', 'labels': 'label_', 'botanicals': 'botanical_', 'filefix': 'filefix_', 'obj': 'obj_', 'optimized': 'opt_'}[kind]
         values = {str(k): v for k, v in variables.items()
@@ -735,13 +798,25 @@ class QueueIntake:
                     self.reactor.register_async_callback(finish)
                 else:
                     persist(root, kind, values, jid)
-                    message = ('[queue] Cake: 2 independent halves saved - wait for safe idle' if kind == 'cake' and str(values.get('part','')).upper() == 'BOTH' else '[queue] %s %s saved - waits for safe idle' % (kind, jid))
-                    self.reactor.register_async_callback(lambda eventtime, msg=message: self.gcode.respond_info(msg))
+                    if kind == 'catalogplan':
+                        def prepared(eventtime):
+                            try:self.gcode.run_script('SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending VALUE=False')
+                            except Exception:logging.exception('could not clear catalog pending')
+                            self.gcode.respond_info('[queue] Praxis preparation saved; source meshes still being resolved before plate jobs are accepted')
+                        self.reactor.register_async_callback(prepared)
+                    else:
+                        message = ('[queue] Cake: 2 independent halves saved - wait for safe idle' if kind == 'cake' and str(values.get('part','')).upper() == 'BOTH' else '[queue] %s %s saved - waits for safe idle' % (kind, jid))
+                        self.reactor.register_async_callback(lambda eventtime, msg=message: self.gcode.respond_info(msg))
             except Exception:
                 logging.exception('R2 queue intake operation failed for %s', jid)
                 message = '[queue] %s %s NOT confirmed - inspect queue before retry' % (kind, jid)
                 try:
-                    self.reactor.register_async_callback(lambda eventtime, msg=message: self.gcode.respond_info(msg))
+                    def failed(eventtime,msg=message,request_kind=kind):
+                        if request_kind == 'catalogplan':
+                            try:self.gcode.run_script('SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending VALUE=False')
+                            except Exception:logging.exception('could not clear catalog pending')
+                        self.gcode.respond_info(msg)
+                    self.reactor.register_async_callback(failed)
                 except Exception:
                     logging.exception('R2 queue confirmation unavailable for %s', jid)
             finally:

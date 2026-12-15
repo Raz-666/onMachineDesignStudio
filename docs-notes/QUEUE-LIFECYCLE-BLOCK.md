@@ -450,3 +450,25 @@ Bildausgaben. Insbesondere sind Online-Katalogaufträge vor abgeschlossener
 Praxisplanung und entfernte Quellen bei der Annahme weiterhin nicht dauerhaft
 gesichert. Nur die nach der Planung erzeugten Praxisplatten besitzen eigene
 Geometriekopien. Diese Einschränkung bleibt ausdrücklich offen.
+
+
+### Vorbereitung und weitere Einzelplatten
+
+Praxis, Minifig und Streng-GCode verwenden nun dauerhafte Vorbereitungsjobs.
+Die immutable Teileliste und die Einstellungen werden vor der Meldung
+„Vorbereitung gespeichert“ übernommen. Dies ist ausdrücklich keine Bestätigung
+der entfernten Quelldaten: Der sichere Abruf und die Planung finden erst beim
+ruhenden Drucker statt. Erst danach sind pro Platte private STL-Kopien (Praxis)
+bzw. bereits vollständig geprüfte G-Code-Kopien (Streng) dauerhaft in der
+Queue. Die Streng-Engine erzeugt ihre Platten während der Vorbereitung; einzelne
+Plattenjobs veröffentlichen danach die jeweils vorhandenen, hashgebundenen
+Bytes. Vorbereitungen im Zustand running werden nach Neustart als unterbrochen
+markiert; ein möglicher bereits gespeicherter Plattensatz wird nicht automatisch
+doppelt erzeugt. Katalogsuche und Modell-Exporte bleiben beim Nonce-Kanal.
+
+Stencil/Collage, Litho-Stempelgriff, Labels/Stempelgriff, Mold und Moldblank
+verwenden nach der Planung ebenfalls unabhängige Plattenjobs. Bei Bild- und
+quelldateibasierten Formen werden private Einzelkopien angelegt. Die eigentliche
+geometrische Detailprüfung kann pro Platte erst bei Ausführung fehlschlagen.
+Verzweigte Toolchains und nicht explizit genannte Mehrfachausgaben sind davon
+nicht erfasst. Frühere gegenteilige Aussagen auf dieser Seite sind historisch.

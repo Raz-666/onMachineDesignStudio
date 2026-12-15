@@ -356,7 +356,7 @@ class QueueLifecycle(unittest.TestCase):
             env.update(_preview_key=lambda *a:(1,2,3), _gensub=lambda *a:str(out), make_mold=make_mold)
             exec(compile(ast.fix_missing_locations(ast.Module(body=[deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
                          '<actual multi callback>','exec'),env)
-            payload={'source':'source.gcode','revision':[1,2,3],'args':{}}
+            payload={'source':'source.gcode','revision':[1,2,3],'args':{},'plate_index':0,'plate_total':4}
             env['_spawn_job']('Mold','key',env['_durable_job']('mold',payload))
             jid=state['job_ids']['key']
             with self.assertRaises(StopWorker):env['_job_worker']()

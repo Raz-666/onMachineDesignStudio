@@ -65,22 +65,29 @@ class SourcefreeQueueTests(unittest.TestCase):
                 journal.upgrade_intake(jid,'moldblank',payload)
                 state,reg,messages,env=QueueLifecycle().make_queue(root)
                 state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
-                exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_frame_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
                              '<blank worker>','exec'),env)
                 env['_spawn_job']('Blank mold','blank',env['_durable_job']('moldblank',payload),replay_id=jid)
                 rid=state['job_ids']['blank'];real=os.link
+                with self.assertRaises(StopWorker):env['_job_worker']()
+                self.assertEqual('succeeded',reg.get(rid)['state'],reg.get(rid))
+                children=journal.queued();self.assertEqual(2,len(children))
+                journal.close();journal=DurableQueue(data);self.addCleanup(journal.close)
+                state,reg,messages,env=QueueLifecycle().make_queue(root);state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_frame_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<blank worker>','exec'),env)
+                ids=[]
+                for jid,kind,payload in journal.queued():
+                    env['_spawn_job'](kind,jid,env['_durable_job'](kind,payload),replay_id=jid);ids.append(state['job_ids'][jid])
                 def link(src,dst,*a,**kw):
                     if fail and str(dst).endswith('-Mold2.gcode'):raise OSError('injected second publish failure')
                     return real(src,dst,*a,**kw)
                 with patch('r2_output_group.os.link',side_effect=link):
                     with self.assertRaises(StopWorker):env['_job_worker']()
-                record=reg.get(rid);outputs=list(root.rglob('*.gcode'))
-                if fail:
-                    self.assertEqual('failed',record['state']);self.assertEqual([],outputs)
-                    self.assertFalse(any('_SELECT_FILE FILE=' in m for m in messages))
-                else:
-                    self.assertEqual('succeeded',record['state']);self.assertEqual(2,len(outputs))
-                    self.assertEqual(2,sum('_SELECT_FILE FILE=' in m for m in messages))
+                records=[reg.get(jid) for jid in ids]
+                self.assertEqual('succeeded',records[0]['state'],records)
+                self.assertEqual('failed' if fail else 'succeeded',records[1]['state'],records)
+                self.assertTrue(Path(records[0]['outputs'][0]).is_file())
+                self.assertEqual(1 if fail else 2,sum('_SELECT_FILE FILE=' in m for m in messages))
 
     def test_blank_nozzle_is_forwarded_to_real_mold(self):
         with tempfile.TemporaryDirectory() as d:

@@ -563,7 +563,7 @@ class IntakeTests(unittest.TestCase):
             (root/'Litho').mkdir(); (root/'Litho'/'photo-Stamp.gcode').write_text('previous')
             state,reg,messages,env=QueueLifecycle().make_queue(root)
             state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
-            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_stencil_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
                          '<actual image callback>','exec'),env)
             ids=[]
             for i,(jid,kind,payload) in enumerate(rows):
@@ -571,10 +571,20 @@ class IntakeTests(unittest.TestCase):
             with self.assertRaises(StopWorker):env['_job_worker']()
             records=[reg.get(jid) for jid in ids]
             self.assertTrue(all(r['state']=='succeeded' for r in records),records)
-            outputs=[Path(p) for r in records for p in r['outputs']]
+            outputs=[Path(p) for r in records for p in r['outputs'] if p.endswith('.gcode')]
+            children=journal.queued();self.assertEqual(2,len(children));src.unlink()
+            state,reg,more,env=QueueLifecycle().make_queue(root);state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_stencil_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<image worker>','exec'),env)
+            ids=[]
+            for jid,kind,payload in children:
+                env['_spawn_job'](kind,jid,env['_durable_job'](kind,payload),replay_id=jid);ids.append(state['job_ids'][jid])
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            records=[reg.get(jid) for jid in ids]
+            self.assertTrue(all(r['state']=='succeeded' for r in records),records)
+            outputs += [Path(p) for r in records for p in r['outputs']]
             self.assertEqual({'photo-Litho.gcode','photo-StampB.gcode','photo-Handle.gcode','photo-ColorPic.gcode'}, {p.name for p in outputs})
             self.assertTrue(all(p.is_file() for p in outputs))
-            self.assertEqual(4,sum('_SELECT_FILE FILE=' in m for m in messages))
+            self.assertEqual(4,sum('_SELECT_FILE FILE=' in m for m in messages+more))
             self.assertEqual('previous',(root/'Litho'/'photo-Stamp.gcode').read_text())
             self.assertTrue(all(pp._is_new_gen_path(str(p.relative_to(root))) for p in outputs))
 
@@ -592,19 +602,26 @@ class IntakeTests(unittest.TestCase):
             journal.upgrade_intake(jid,'litho',payload)
             state,reg,messages,env=QueueLifecycle().make_queue(root)
             state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
-            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_stencil_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
                          '<actual image callback>','exec'),env)
             env['_spawn_job']('Litho','handle',env['_durable_job']('litho',payload),replay_id=jid)
             rid=state['job_ids']['handle'];original=os.link
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(rid)['state'])
+            children=journal.queued();self.assertEqual(2,len(children))
+            state,reg,messages,env=QueueLifecycle().make_queue(root);state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_stencil_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<image worker>','exec'),env)
+            ids=[]
+            for jid,kind,payload in children:
+                env['_spawn_job'](kind,jid,env['_durable_job'](kind,payload),replay_id=jid);ids.append(state['job_ids'][jid])
             def link(source,target,*args,**kwargs):
                 if str(target).endswith('-Handle.gcode'):raise OSError('injected handle failure')
                 return original(source,target,*args,**kwargs)
             with patch('r2_output_group.os.link',side_effect=link):
                 with self.assertRaises(StopWorker):env['_job_worker']()
-            self.assertEqual('failed',reg.get(rid)['state'])
-            self.assertFalse(list((root/'Litho').glob('*.gcode')))
+            self.assertEqual(['succeeded','failed'],[reg.get(i)['state'] for i in ids])
+            self.assertTrue(Path(reg.get(ids[0])['outputs'][0]).is_file())
             self.assertFalse(list((root/'Litho').glob('.r2image-*')))
-            self.assertFalse(any('_SELECT_FILE' in m or 'Litho ready' in m for m in messages))
 
     def test_stencil_snapshots_survive_restart_and_produce_spray_and_collage(self):
         from PIL import Image, ImageDraw
@@ -631,12 +648,24 @@ class IntakeTests(unittest.TestCase):
             rows=journal.queued();self.assertEqual(['KMEANS','LINEAR'],[r[2]['args']['algorithm'] for r in rows])
             state,reg,messages,env=QueueLifecycle().make_queue(root)
             state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
-            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_stencil_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
                          '<actual stencil callback>','exec'),env)
             ids=[]
             for i,(jid,kind,payload) in enumerate(rows):
                 key='stencil:'+str(i);env['_spawn_job']('Stencil',key,env['_durable_job'](kind,payload),replay_id=jid)
                 ids.append(state['job_ids'][key])
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            records=[reg.get(jid) for jid in ids]
+            self.assertTrue(all(r['state']=='succeeded' for r in records),records)
+            self.assertTrue(all(Path(r['outputs'][0]).suffix=='.json' for r in records))
+            children=journal.queued();self.assertEqual(4,len(children));src.unlink()
+            journal.close();journal=DurableQueue(data);self.addCleanup(journal.close)
+            state,reg,messages,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_stencil_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<actual stencil callback>','exec'),env)
+            ids=[]
+            for jid,kind,payload in journal.queued():
+                env['_spawn_job']('Stencil',jid,env['_durable_job'](kind,payload),replay_id=jid);ids.append(state['job_ids'][jid])
             with self.assertRaises(StopWorker):env['_job_worker']()
             records=[reg.get(jid) for jid in ids]
             self.assertTrue(all(r['state']=='succeeded' for r in records),records)

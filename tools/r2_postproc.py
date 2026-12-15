@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.14'
+POSTPROC_RELEASE = 'R2-2026-12-12.15'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -7237,7 +7237,7 @@ def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers
                 border_gap=0.0, sparse_pct=8.0, ring=False, ring_d=6.0,
                 ring_h=0.0, mirror_x=0, mirror_y=0, stamp=0,
                 stamp_base=5.0, stamp_tol=0.25, handle=0,
-                stamp_infill=10.0, walls=0, flip=0, tick=None):
+                stamp_infill=10.0, walls=0, flip=0, tick=None, plan_only=False):
     """Generate printable label plate file(s). Returns (path, info).
 
     R170 (field report .128): an overflow no longer ERRORS - the job splits
@@ -7255,6 +7255,8 @@ def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers
         handle_i = max(0, min(int(handle or 0), 3))
     except (TypeError, ValueError):
         handle_i = 0
+    if stamp_b and handle_i == 3 and plan_only:
+        return None, {'batches': [{'texts':list(texts), 'job_cfgs':job_cfgs, 'handle_only':True}]}
     if stamp_b and handle_i == 3:
         # handle ONLY - no label plate, bed center (reprint a lost handle)
         _lh170h = max(0.06, min(float(layer_h or 0.2), 0.34))
@@ -7281,6 +7283,28 @@ def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers
             mirror_y=mirror_y, stamp=stamp, stamp_base=stamp_base,
             stamp_tol=stamp_tol, handle=handle, stamp_infill=stamp_infill,
             part=part, dry_layout=dry, walls=walls, flip=flip, tick=tick)
+
+    if plan_only:
+        remaining=list(texts); cfg_remaining=list(job_cfgs) if job_cfgs else None
+        batches=[]
+        while remaining:
+            if tick:tick()
+            n=len(remaining)
+            while n:
+                try:
+                    _one170(remaining[:n], cfg_remaining[:n] if cfg_remaining else None,dry=True)
+                    break
+                except ValueError as exc:
+                    if 'do not fit the bed' not in str(exc) or n==1:raise
+                    n-=1
+            batches.append({'texts':remaining[:n], 'job_cfgs':cfg_remaining[:n] if cfg_remaining else None,
+                            'handle_only':False})
+            remaining=remaining[n:]
+            if cfg_remaining is not None:cfg_remaining=cfg_remaining[n:]
+        if stamp_b and handle_i==2:
+            batches.append({'texts':list(texts[:1]),'job_cfgs':None,'handle_only':True})
+        if not batches:raise ValueError('no label text')
+        return None, {'batches':batches}
 
     _fiterr170 = 'labels do not fit the bed'      # R221: except-names are unbound
     try:                                          # after the block - 'raise e170'
@@ -16193,7 +16217,7 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
                  frame_w=8.0, hole_d=4.2, negative=False, brim_loops=4,
                  material='PLA', bed=None, bed_margin=6.0, nozzle=0.4,
                  out_dir='.', version=1, source_revision=None, algorithm='LINEAR',
-                 mode='SPRAY', speckle_area_mm2=0.0, _collage_staged=False):
+                 mode='SPRAY', speckle_area_mm2=0.0, _collage_staged=False, plan_only=False, plate_index=None):
     """R267 (J9): image -> SPRAY STENCILS, one flat plate per tone band.
 
     The image is contrast-stretched, quantized into `steps` tone bands
@@ -16213,7 +16237,7 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
         raise ValueError('stencil mode must be SPRAY or COLLAGE')
     if source_revision is not None and _image_revision(src) != tuple(source_revision):
         raise ValueError('image changed since request - select it again')
-    if not _collage_staged:
+    if not _collage_staged and not plan_only:
         # Build all spray/collage layers privately; caught errors and
         # cancellation remove staged files before publication. Publication is individually no-clobber, not
         # a filesystem-atomic transaction across multiple filenames.
@@ -16226,7 +16250,7 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
                 brim_loops=brim_loops, material=material, bed=bed, bed_margin=bed_margin,
                 nozzle=nozzle, out_dir=tmp, version=version, source_revision=source_revision,
                 algorithm=algorithm, mode=mode, speckle_area_mm2=speckle_area_mm2,
-                _collage_staged=True)
+                _collage_staged=True, plate_index=plate_index)
             staged = [os.path.join(tmp, name) for name in info['files']]
             _finalize_before_ready(staged)
             try:
@@ -16549,6 +16573,12 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     jobs = ([(k, 'Collage%d' % (k + 1)) for k in range(S)] if mode == 'COLLAGE' else
             ([(1, 'SchabloneMotiv')] if single_stencil else
              [(k, 'Schablone%d' % (k + 1)) for k in range(S)]))
+    if plan_only:
+        return None, {'plate_count': len(jobs), 'bands': _cnt267, 'steps': S}
+    if plate_index is not None:
+        if not isinstance(plate_index,int) or not 0 <= plate_index < len(jobs):
+            raise ValueError('planned stencil plate no longer exists')
+        jobs = [jobs[plate_index]]
     for (band, label) in jobs:
         mask = _plate267(band)
         if mode == 'COLLAGE':
@@ -16836,7 +16866,7 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
               master=False, sectors=0, sec_half='AUTO', layout='AUTO',
               pocket_d=0.0, pocket_w=0.0, pocket_h=0.0, pocket_t=0.0,
               brim_loops=4, material='PLA', bed=None, bed_margin=6.0,
-              nozzle=0.4, out_dir='.', version=1):
+              nozzle=0.4, out_dir='.', version=1, plan_only=False, plate_index=None):
     """R270 (J2 bite 1): G-code file -> CASTING MOLD, two flat halves.
 
     The finished print file is the truth (same rule as the STL export):
@@ -17726,11 +17756,13 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
             r_i = r_j + 1
         return blocks
 
+    _plate_cursor270 = [0]
     pending270 = []        # (tmp, final) - committed when the WHOLE set
                           # is green (a refused half leaves no orphan)
 
     def _cleanup270():
         for (tmp270, _o270) in pending270:
+            if tmp270 is None: continue
             try:
                 os.unlink(tmp270)
             except OSError:
@@ -17740,7 +17772,8 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
     def _publish270():
         from r2_output_group import publish_group
         try:
-            publish_group(pending270, tick=_job_tick)
+            selected=[item for item in pending270 if item[0] is not None]
+            if selected: publish_group(selected, tick=_job_tick)
         finally:
             _cleanup270()
 
@@ -17784,6 +17817,9 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
         pending list - a BOTH request is all-or-nothing).
         piece_rect = the bed rect of ONE sector piece (None = the full
         block): brim, exclude polygon and center follow the piece."""
+        current=_plate_cursor270[0];_plate_cursor270[0]+=1
+        if plan_only or (plate_index is not None and current != plate_index):
+            return None
         if piece_rect is None:
             piece_rect = (x0, y0, x0 + W, y0 + H)
         qx0, qy0, qx1, qy1 = piece_rect
@@ -18333,6 +18369,10 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
                 files290.append(fn290)
 
             _publish270()
+            if plan_only:return None, {'plate_count':len(files290)}
+            if plate_index is not None:
+                if not isinstance(plate_index,int) or not 0 <= plate_index < len(files290):raise ValueError('invalid planned mold plate')
+                files290=[files290[plate_index]]
             if filled290:
                 notes.append('%d enclosed-hole cell fills across the '
                              'slabs - silhouette mode: through-holes '
@@ -18795,6 +18835,10 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
                 files290.append(fn290)
 
             _publish270()
+            if plan_only:return None, {'plate_count':len(files290)}
+            if plate_index is not None:
+                if not isinstance(plate_index,int) or not 0 <= plate_index < len(files290):raise ValueError('invalid planned mold plate')
+                files290=[files290[plate_index]]
             if filled290:
                 notes.append('%d enclosed-hole cell fills across the '
                              'slabs - silhouette mode: through-holes '
@@ -19363,6 +19407,10 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
         _publish270()
 
     _commit270()
+    if plan_only:return None, {'plate_count':len(files)}
+    if plate_index is not None:
+        if not isinstance(plate_index,int) or not 0 <= plate_index < len(files):raise ValueError('invalid planned mold plate')
+        files=[files[plate_index]]
 
     if _carried270[0]:
         notes.append('%d cavity windows carried a neighbour section '
@@ -19425,7 +19473,7 @@ def make_mold_blank(shape='MEDALLION', dia=40.0, thick=8.0,
                     funnel='CONICAL', vent_d=2.5, pin_d=3.0, draft=0.0,
                     surface='STANDARD', part='TOP', plane='OFF',
                     z_off=0.0, master=False, sectors=0, sec_half='AUTO',
-                    material='PLA', bed=None, out_dir='.', version=1, nozzle=0.4, tick=None):
+                    material='PLA', bed=None, out_dir='.', version=1, nozzle=0.4, tick=None, plan_only=False, plate_index=None):
     """R273 (J2 bite 2): parametric BLANK -> casting mold. No source
     file needed: the blank (MEDALLION / PLAQUE / BAR) is generated as a
     silhouette-reference G-code (contours per layer - NOT a print job),
@@ -19629,7 +19677,8 @@ def make_mold_blank(shape='MEDALLION', dia=40.0, thick=8.0,
         layout='FLAT',
         pocket_d=pd, pocket_w=pw, pocket_h=ph,
         pocket_t=(pocket_t if (pd or (pw and ph)) else 0.0),
-        material=material, bed=bed, nozzle=nozzle, out_dir=out_dir, version=version)
+        material=material, bed=bed, nozzle=nozzle, out_dir=out_dir, version=version,
+        plan_only=plan_only, plate_index=plate_index)
     info['blank'] = {'shape': shape, 'file': fname, 'layers': nl,
                      'dims': dims,
                      'pocket_mm': (round(pocket_t, 2) if pocket_t else 0.0)}
@@ -33495,7 +33544,7 @@ def watch(directory, interval=5.0, once=False):
         _job_report('RESPOND MSG="Brick kit: %d Platten einzeln gespeichert"' % count)
         return [manifest]
 
-    def _submit_frame_plates(parent, plan, bed, nozzle):
+    def _submit_frame_plates(parent, plan, bed, nozzle, kind='frame'):
         import uuid
         from r2_catalog import atomic
         journal=_JOB_STATE.get('durable_journal')
@@ -33506,11 +33555,11 @@ def watch(directory, interval=5.0, once=False):
             _job_tick();jid=uuid.uuid4().hex
             child=dict(parent,plate_index=i,plate_total=count,plan_bed=list(bed),plan_nozzle=nozzle)
             records.append((jid,child))
-        manifest=os.path.join(_gensub(directory,'frames'),'FramePlan-'+batch+'.json')
+        manifest=os.path.join(_gensub(directory,'mold' if kind=='moldblank' else 'frames'),kind.title()+'Plan-'+batch+'.json')
         atomic(manifest,(json.dumps({'schema':'r2-frame-plate-batch/1','batch':batch,
                'plates':[{'number':i+1,'job_id':jid} for i,(jid,_) in enumerate(records)]},indent=2)+'\n').encode())
         try:
-            _job_tick();journal.enqueue_plate_batch(records,kind='frame')
+            _job_tick();journal.enqueue_plate_batch(records,kind=kind)
         except BaseException:
             try:
                 with journal._connect() as db:
@@ -33518,13 +33567,143 @@ def watch(directory, interval=5.0, once=False):
                 if not committed:os.unlink(manifest)
             except Exception as exc:print('[frame] cleanup deferred: %r' % exc,flush=True)
             raise
-        _job_report('RESPOND MSG="Frame: %d Platten einzeln gespeichert"' % count)
+        _job_report('RESPOND MSG="%s: %d Platten einzeln gespeichert"' % (kind.title(),count))
         return [manifest]
+
+    def _submit_stencil_plates(src, rel, revision, parent, plan, private, output_dir, kind='stencil'):
+        """Copy the accepted image independently for every planned tone plate."""
+        import uuid, shutil
+        from r2_queue_intake import snapshot_lock, _copy_snapshot, discard_snapshot
+        from r2_catalog import atomic
+        journal=_JOB_STATE.get('durable_journal')
+        if journal is None or not _JOB_STATE.get('durable_ready'):
+            raise RuntimeError('persistent queue unavailable; stencil plan not accepted')
+        count=plan['plate_count']; ids=[]; records=[]
+        stage=os.path.join(private, os.path.basename(rel))
+        shutil.copyfile(src,stage)
+        if _preview_key('',src)!=revision:raise ValueError('stencil image changed during planning')
+        batch=uuid.uuid4().hex
+        manifest=os.path.join(output_dir,kind.title()+'Plan-'+batch+'.json')
+        try:
+            with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                for i in range(count):
+                    _job_tick();jid=uuid.uuid4().hex;ids.append(jid)
+                    ref,rev,_=_copy_snapshot(directory,os.path.relpath(stage,directory),jid,'source')
+                    args=dict(parent['args'])
+                    if kind in ('stencil','litho'):args['source_revision']=rev[2:]
+                    if kind=='litho':args['handle']=0 if i==0 else 3
+                    child=dict(parent,source=rel,source_copy=ref,revision=rev,args=args,
+                               plate_index=i,plate_total=count)
+                    records.append((jid,child))
+                atomic(manifest,(json.dumps({'schema':'r2-stencil-plate-batch/1','batch':batch,
+                    'plates':[{'number':i+1,'job_id':jid} for i,(jid,_) in enumerate(records)]},indent=2)+'\n').encode())
+                _job_tick();journal.enqueue_plate_batch(records,kind=kind)
+        except BaseException:
+            try:
+                with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                    with journal._connect() as db:
+                        committed=any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid in ids)
+                    if not committed:
+                        for jid in ids:discard_snapshot(os.path.dirname(journal.path),jid)
+                        if os.path.exists(manifest):os.unlink(manifest)
+            except Exception as exc:print('[stencil] cleanup deferred: %r' % exc,flush=True)
+            raise
+        _job_report('RESPOND MSG="%s: %d Platten einzeln gespeichert"' % (kind.title(),count))
+        return [manifest]
+
+    def _submit_label_plates(parent, plan, args):
+        import uuid
+        from r2_catalog import atomic
+        journal=_JOB_STATE.get('durable_journal')
+        if journal is None or not _JOB_STATE.get('durable_ready'):
+            raise RuntimeError('persistent queue unavailable; label plan not accepted')
+        batch=uuid.uuid4().hex;records=[];total=len(plan['batches'])
+        for i,item in enumerate(plan['batches']):
+            _job_tick();jid=uuid.uuid4().hex;local=dict(args)
+            local.pop('out_dir',None)
+            if item['handle_only']:local['handle']=3
+            elif local.get('stamp') and int(local.get('handle',0))==2:local['handle']=0
+            child=dict(parent,texts=item['texts'],job_cfgs=item['job_cfgs'],label_args=local,
+                       plate_index=i,plate_total=total,handle_only=item['handle_only'])
+            records.append((jid,child))
+        output_dir=_gensub(directory,'labels')
+        manifest=os.path.join(output_dir,'LabelPlan-'+batch+'.json')
+        atomic(manifest,(json.dumps({'schema':'r2-label-plate-batch/1','batch':batch,
+            'plates':[{'number':i+1,'job_id':jid,'handle_only':records[i][1]['handle_only']}
+                      for i,(jid,_) in enumerate(records)]},indent=2)+'\n').encode())
+        try:
+            _job_tick();journal.enqueue_plate_batch(records,kind='labels')
+        except BaseException:
+            try:
+                with journal._connect() as db:
+                    committed=any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid,_ in records)
+                if not committed:os.unlink(manifest)
+            except Exception as exc:print('[labels] cleanup deferred: %r' % exc,flush=True)
+            raise
+        _job_report('RESPOND MSG="Labels: %d Platten einzeln gespeichert"' % total)
+        return [manifest]
+
+    def _submit_strict_plates(files, tick):
+        """Queue separately publishable, byte-sealed strict outputs and receipts.
+
+        Strict geometry inspection and path generation happen before this
+        callback, in private storage. No remote fetch is needed after commit.
+        """
+        import uuid, shutil, hashlib
+        from r2_queue_intake import snapshot_lock, _copy_snapshot, discard_snapshot
+        from r2_catalog import atomic
+        journal=_JOB_STATE.get('durable_journal')
+        if journal is None or not _JOB_STATE.get('durable_ready'):
+            raise RuntimeError('persistent queue unavailable; strict plan not accepted')
+        if len(files)<2:raise ValueError('strict planner produced no plates')
+        source_manifest=os.path.abspath(files[-1]);stage_dir=os.path.dirname(source_manifest)
+        with open(source_manifest,encoding='utf8') as stream:
+            manifest_data=json.load(stream)
+        plates=manifest_data.get('plates')
+        if not isinstance(plates,list) or len(plates)!=len(files)-1:raise ValueError('strict plate manifest mismatch')
+        base=os.path.join(directory,'Bricks');os.makedirs(base,exist_ok=True)
+        if os.path.islink(base):raise ValueError('unsafe Bricks output folder')
+        batch=str(int(uuid.uuid4().hex,16));folder=os.path.join(base,'OriginalGcode-V'+batch)
+        os.mkdir(folder,0o755);records=[];ids=[]
+        try:
+            with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                for number,(record,source) in enumerate(zip(plates,files[:-1]),1):
+                    tick();name=os.path.basename(source)
+                    if os.path.dirname(os.path.abspath(source))!=stage_dir or record.get('file')!=name:
+                        raise ValueError('strict plate path mismatch')
+                    if not re.fullmatch(r'V[0-9]+_Bricks_C[0-9]+_P[0-9]+\.gcode',name):raise ValueError('strict plate name invalid')
+                    h=hashlib.sha256()
+                    with open(source,'rb') as stream:
+                        for block in iter(lambda:stream.read(1024*1024),b''):
+                            tick();h.update(block)
+                    if h.hexdigest()!=record.get('gcode_sha256'):raise ValueError('strict plate checksum mismatch')
+                    jid=uuid.uuid4().hex;ids.append(jid)
+                    ref,revision,_=_copy_snapshot(directory,os.path.relpath(source,directory),jid,'source')
+                    records.append((jid,{'source':name,'source_copy':ref,'revision':revision,
+                                  'folder':os.path.basename(folder),'plate_name':name,'sha256':h.hexdigest(),
+                                  'number':number,'total':len(plates)}))
+                for doc in ('manifest.json','BOM.csv','DRUCKPLAN.md'):
+                    path=os.path.join(stage_dir,doc)
+                    if os.path.islink(path) or not os.path.isfile(path):raise ValueError('strict receipt missing')
+                    with open(path,'rb') as stream:atomic(os.path.join(folder,doc),stream.read())
+                tick();journal.enqueue_plate_batch(records,kind='strictplate')
+        except BaseException:
+            try:
+                with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                    with journal._connect() as db:
+                        committed=any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid in ids)
+                    if not committed:
+                        for jid in ids:discard_snapshot(os.path.dirname(journal.path),jid)
+                        shutil.rmtree(folder)
+            except Exception as exc:print('[strict] cleanup deferred: %r' % exc,flush=True)
+            raise
+        _job_report('RESPOND MSG="Bricks Streng: %d fertige Platten einzeln gespeichert"' % len(records))
+        return [os.path.join(folder,'manifest.json')]
 
     def _durable_job(kind, payload):
         # Journal records are data, not executable Python. Constrain the source
         # again after reboot and refuse ordinary file replacement/edits.
-        no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
+        no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'labels', 'botanicals', 'catalogplan') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
         revision = tuple(payload.get('revision') or ())
         if no_source:
             if payload.get('source') or revision:
@@ -33543,7 +33722,53 @@ def watch(directory, interval=5.0, once=False):
         def run():
             if not no_source and (not revision or _preview_key('', src) != revision):
                 raise ValueError('Queued source changed or disappeared; submit again')
-            if kind == 'bricksplate':
+            if kind == 'catalogplan':
+                from r2_practical import build, minifig_rows
+                from r2_catalog import Store, HTTP
+                from r2_bricks_gcode import parse_request
+                action=payload['action']
+                if action == 'minifig':
+                    rows=minifig_rows()
+                    for row in rows:row['quantity'] *= int(payload['count'])
+                elif action in ('practical','gcode'):
+                    rows=payload['rows']
+                else:raise ValueError('invalid catalog preparation')
+                store=Store()
+                try:
+                    settings=parse_request(repr(payload['settings']))
+                    http=HTTP(store.root,tick=_job_tick)
+                    if action=='gcode':
+                        import tempfile
+                        from r2_bricks_gcode import build as strict_build
+                        root=_gensub(directory,'bricks')
+                        with tempfile.TemporaryDirectory(prefix='.r2strict-plan-',dir=root) as private:
+                            files=strict_build(http,rows,private,tick=_job_tick,**settings)
+                            outputs=_submit_strict_plates(files,_job_tick)
+                    else:
+                        outputs=build(http,rows,directory,tick=_job_tick,
+                                      submit_plates=_submit_brick_plates,**settings)
+                finally:store.close()
+            elif kind == 'strictplate':
+                import hashlib, shutil, tempfile
+                from r2_output_group import publish_group
+                from r2_job_service import validate_job_output
+                folder=payload['folder'];name=payload['plate_name']
+                if (not re.fullmatch(r'OriginalGcode-V[0-9]+',folder) or
+                    not re.fullmatch(r'V[0-9]+_Bricks_C[0-9]+_P[0-9]+\.gcode',name)):
+                    raise ValueError('invalid strict plate destination')
+                output_dir=os.path.join(directory,'Bricks',folder)
+                if os.path.islink(output_dir) or not os.path.isdir(output_dir):raise ValueError('strict plate folder missing')
+                with tempfile.TemporaryDirectory(prefix='.r2strict-',dir=output_dir) as private:
+                    stage=os.path.join(private,name);h=hashlib.sha256()
+                    with open(src,'rb') as inp,open(stage,'xb') as out:
+                        for block in iter(lambda:inp.read(1024*1024),b''):
+                            _job_tick();h.update(block);out.write(block)
+                        out.flush();os.fsync(out.fileno())
+                    if h.hexdigest()!=payload['sha256']:raise ValueError('strict plate checksum changed')
+                    check=validate_job_output(stage,root_dir=directory)
+                    if not check['ok']:raise ValueError('invalid strict plate: '+ '; '.join(check['errors']))
+                    outputs=publish_group([(stage,os.path.join(output_dir,name))],tick=_job_tick)
+            elif kind == 'bricksplate':
                 from r2_practical import build_plate
                 outputs, info = build_plate(src, payload, directory, tick=_job_tick)
                 _job_report('RESPOND MSG="Bricks Platte %d/%d fertig"' % (payload['number'],payload['total']))
@@ -33628,10 +33853,13 @@ def watch(directory, interval=5.0, once=False):
                 from r2_output_group import publish_group
                 from r2_output_names import b_suffix
                 output_dir = _gensub(directory, 'labels')
-                args = _label_job_kwargs(payload['values'], directory)
+                args = dict(payload['label_args']) if 'label_args' in payload else _label_job_kwargs(payload['values'], directory)
                 with tempfile.TemporaryDirectory(prefix='.r2labels-', dir=output_dir) as private:
                     args['out_dir'] = private
                     _job_tick()
+                    if 'plate_index' not in payload:
+                        _, plan=make_labels(payload['texts'],job_cfgs=payload.get('job_cfgs'),tick=_job_tick,plan_only=True,**args)
+                        if len(plan['batches'])>1:return _submit_label_plates(payload,plan,args)
                     output, info = make_labels(payload['texts'], job_cfgs=payload.get('job_cfgs'), tick=_job_tick, **args)
                     names = info.get('files') or [os.path.basename(output)]
                     if info.get('handle_file'):
@@ -33647,7 +33875,7 @@ def watch(directory, interval=5.0, once=False):
                     if info.get('kind') == 'stamp-handle': marker = 'Handle'
                     targets = []
                     for i, path in enumerate(staged):
-                        suffix = 'Handle' if info.get('handle_file') == names[i] else marker + (str(i+1) if len(names)>1 and not info.get('handle_file') else '')
+                        suffix = 'Handle' if info.get('handle_file') == names[i] or payload.get('handle_only') else marker + (str(payload['plate_index']+1) if 'plate_index' in payload and payload.get('plate_total',1)>1 else str(i+1) if len(names)>1 and not info.get('handle_file') else '')
                         targets.append((path, os.path.join(output_dir, stem + '-' + suffix + '.gcode')))
                     outputs = publish_group(targets, collision=lambda p: os.path.join(
                         output_dir, b_suffix(os.path.basename(p))), tick=_job_tick, coherent=True)
@@ -33678,11 +33906,11 @@ def watch(directory, interval=5.0, once=False):
                 with tempfile.TemporaryDirectory(prefix='.r2parts-', dir=output_dir) as private:
                     bed=tuple(payload.get('plan_bed') or _bed_limits(cfg))
                     nozzle=payload.get('plan_nozzle') or _gen_nozzle(directory)
-                    if kind == 'frame' and 'plate_index' not in payload:
+                    if kind in ('frame','moldblank') and 'plate_index' not in payload:
                         _, plan = generator(out_dir=private,bed=bed,nozzle=nozzle,tick=_job_tick,plan_only=True,**args)
                         if plan['plate_count'] > 1:
-                            return _submit_frame_plates(payload,plan,bed,nozzle)
-                    if kind == 'frame' and 'plate_index' in payload:
+                            return _submit_frame_plates(payload,plan,bed,nozzle,kind=kind)
+                    if kind in ('frame','moldblank') and 'plate_index' in payload:
                         args['plate_index']=payload['plate_index']
                     output, info = generator(out_dir=private, bed=bed,
                                              nozzle=nozzle, tick=_job_tick, **args)
@@ -33846,6 +34074,8 @@ def watch(directory, interval=5.0, once=False):
                 import tempfile
                 from r2_output_group import publish_group
                 with tempfile.TemporaryDirectory(prefix='.r2image-', dir=output_dir) as private:
+                    if kind == 'litho' and 'plate_index' not in payload and args.get('orient')=='FLAT' and args.get('handle')==2:
+                        return _submit_stencil_plates(image,rel,revision,payload,{'plate_count':2},private,output_dir,kind='litho')
                     output, info = generator(image, out_dir=private, **args)
                     staged = [output]
                     if kind == 'litho' and info.get('handle_file'):
@@ -33875,6 +34105,14 @@ def watch(directory, interval=5.0, once=False):
                 if _image_revision(image) != tuple(args['source_revision']):
                     raise ValueError('Queued image changed or disappeared; submit again')
                 output_dir = _gensub(directory, 'collage' if args['mode'] == 'COLLAGE' else 'stencil')
+                if 'plate_index' not in payload:
+                    _, plan = make_stencil(image, out_dir=output_dir, plan_only=True, **args)
+                    if plan['plate_count'] > 1:
+                        import tempfile
+                        with tempfile.TemporaryDirectory(prefix='.r2stencil-plan-',dir=output_dir) as private:
+                            return _submit_stencil_plates(image,rel,revision,payload,plan,private,output_dir)
+                else:
+                    args['plate_index']=payload['plate_index']
                 _, info = make_stencil(image, out_dir=output_dir, **args)
                 names = info.get('files') or []
                 if not names or any(not isinstance(f, str) or os.path.basename(f) != f for f in names):
@@ -33926,8 +34164,16 @@ def watch(directory, interval=5.0, once=False):
                         os.path.dirname(p), b_suffix(os.path.basename(p))))
                 print('[toolchain] %d step(s): %s' % (len(plan['steps']), outputs[0]), flush=True)
             elif kind == 'mold':
+                import tempfile
                 mold_dir = _gensub(directory, 'mold')
-                _, info = make_mold(src, out_dir=mold_dir, **dict(payload['args']))
+                args=dict(payload['args'])
+                if 'plate_index' not in payload:
+                    _, plan=make_mold(src,out_dir=mold_dir,plan_only=True,**args)
+                    if plan['plate_count']>1:
+                        with tempfile.TemporaryDirectory(prefix='.r2mold-plan-',dir=mold_dir) as private:
+                            return _submit_stencil_plates(src,rel,revision,payload,plan,private,mold_dir,kind='mold')
+                else:args['plate_index']=payload['plate_index']
+                _, info = make_mold(src, out_dir=mold_dir, **args)
                 files = info['files']
                 if not files or any(not isinstance(f, str) or os.path.basename(f) != f for f in files):
                     raise ValueError('mold returned invalid output names')
@@ -34187,13 +34433,14 @@ def watch(directory, interval=5.0, once=False):
                             print('[queue] failed to notify invalid request: %r' % _notice_error, flush=True)
                         continue
                     job_label = (('Bricks plate %d/%d' % (payload['number'], payload['total']))
-                                 if kind == 'bricksplate' else
+                                 if kind in ('bricksplate','strictplate') else
+                                 'Bricks Vorbereitung' if kind == 'catalogplan' else
                                  ('Cake ' + str(payload.get('args', {}).get('part', ''))) if kind == 'cake' else
-                                 ('%s %d/%d' % (kind.title(),payload['plate_index']+1,payload['plate_total'])) if kind in ('brickkit','frame') and 'plate_index' in payload else
+                                 ('%s %d/%d' % (kind.title(),payload['plate_index']+1,payload['plate_total'])) if kind in ('brickkit','frame','stencil','labels','litho','mold','moldblank') and 'plate_index' in payload else
                                  ('%s %d/%d' % (kind.title(),payload['plate_number'],payload['plate_total'])) if payload.get('plate_total')
                                  else kind.title())
                     if _spawn_job(job_label, 'persist:' + jid, fn,
-                                  ram_min=500 if kind == 'bricksplate' else (110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures', 'brickkit', 'botanicals', 'filefix', 'obj', 'optimized') else 60),
+                                  ram_min=500 if kind in ('bricksplate','catalogplan') else (110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures', 'brickkit', 'botanicals', 'filefix', 'obj', 'optimized') else 60),
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1

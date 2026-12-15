@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.14`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.15`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -5760,17 +5760,28 @@ entfallen. „Streng-GCode“ bleibt als alternative Originalgeometrie-Ausgabe
 verfügbar. Der Slicer benötigt Node.js und die beim Update/Setup geladenen,
 prüfsummengeprüften Daten. Katalogsuche benötigt gegebenenfalls Internet und
 einen eingerichteten Zugang; Minifig benötigt einen gesonderten lokalen Import.
-Die Katalogaufträge verwenden derzeit noch den älteren Nonce-Kanal und sind
-nicht neustartfest wie die neuen Generator-Queues.
+**Katalog und Bestätigung:** Praxis-, Minifig- und Streng-GCode legen zunächst
+nur eine dauerhafte **Vorbereitung** mit eingefrorener Teileliste und
+Druckeinstellungen ab. Die Meldung „Vorbereitung gespeichert“ bestätigt noch
+keine eingefrorene externe Geometrie. Erst nach erfolgreichem Abruf und
+Planung werden die Plattenjobs bestätigt: Praxisplatten besitzen dann je eine
+private STL-Kopie; Strengplatten besitzen je eine private, fertig berechnete
+G-Code-Kopie mit Quellen- und Prüfsummenprotokoll. Ändert sich die Quelle vor
+Abschluss der Vorbereitung oder ist sie nicht erreichbar, wird die Vorbereitung
+gegebenenfalls abgelehnt; bitte auf die Plattenbestätigung oder Fehlermeldung
+achten. Katalogsuche und Modell-Exporte verwenden weiterhin den bisherigen
+Transport.
 
-**Mehrere Bricks-Praxisplatten:** Nach der Planung erscheint jede Platte als
-eigener Eintrag in der Generatorwarteschlange. Bis zu acht wartende Einträge
-werden dort namentlich angezeigt, die Gesamtzahl zählt alle. Jede Platte wird
-separat erzeugt und veröffentlicht; eine später fehlgeschlagene oder
-abgebrochene Platte entfernt zuvor fertige Platten nicht. Die erzeugten
-Platten liegen zusammen unter `BricksPractical/Batch-…`. Die Aufteilung gilt
-zunächst für Praxis-GCode und Praxis-Minifig; andere mehrteilige Generatoren
-werden noch nicht automatisch in Einzeljobs aufgeteilt. Während der
-Planungsphase bleiben die früher genannten Grenzen des Online-Katalogkanals
-bestehen; ab der Speicherung der Plattenjobs besitzt jede Platte eine eigene
-private Kopie der geplanten Geometrie.
+**Einzelplatten:** Praxis- und Streng-Bricks, Cake-Hälften, nach Farben
+getrennte eingebaute Bricks/Figuren, Rahmen, G-Code-Brick-Kits, Labels,
+Stempelgriffe, Gussformen und Schablonen/Collage werden nach ihrer jeweiligen
+Planung einzeln in der Generatorwarteschlange gespeichert. Jede Platte kann
+einzeln abgebrochen werden; eine später fehlgeschlagene Platte entfernt zuvor
+fertige Platten nicht. Bis zu acht wartende Einträge werden namentlich
+angezeigt, der Zähler zählt alle. Abhängig von Quelle und Algorithmus kann
+die Planung rechenintensiv sein. Streng-GCode berechnet und prüft seine
+Platten bereits während der Vorbereitung; die nachfolgenden Einzeljobs
+veröffentlichen die geprüften, unveränderten Dateien. Bei einer laufenden
+Vorbereitung bedeutet ein Neustart „unterbrochen“; vor erneutem Auftrag die
+Queue und vorhandene Dateien prüfen. Verzweigte Toolchains und sonstige
+Mehrfachausgaben bleiben vorerst ein gemeinsamer Job.
