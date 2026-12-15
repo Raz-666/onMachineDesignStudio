@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.15'
+POSTPROC_RELEASE = 'R2-2026-12-12.16'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -33729,7 +33729,22 @@ def watch(directory, interval=5.0, once=False):
                 action=payload['action']
                 if action == 'minifig':
                     rows=minifig_rows()
-                    for row in rows:row['quantity'] *= int(payload['count'])
+                    bundle=payload.get('minifig_bundle')
+                    if not bundle:raise ValueError('Minifig preparation has no frozen source; submit again')
+                    from r2_queue_intake import resolve_snapshot
+                    import hashlib
+                    if not isinstance(bundle,dict) or not re.fullmatch(r'[0-9a-f]{64}',str(bundle.get('sha256',''))):
+                        raise ValueError('invalid frozen minifig source')
+                    bundle_path=resolve_snapshot(directory,bundle.get('ref',''))
+                    digest=hashlib.sha256()
+                    with open(bundle_path,'rb') as stream:
+                        for block in iter(lambda:stream.read(1024*1024),b''):
+                            _job_tick();digest.update(block)
+                    if digest.hexdigest()!=bundle['sha256']:
+                        raise ValueError('frozen minifig source changed; submit again')
+                    for row in rows:
+                        row['quantity'] *= int(payload['count'])
+                        row['local_minifig_bundle']=bundle_path
                 elif action in ('practical','gcode'):
                     rows=payload['rows']
                 else:raise ValueError('invalid catalog preparation')

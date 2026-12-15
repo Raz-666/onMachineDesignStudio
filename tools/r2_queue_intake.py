@@ -308,7 +308,7 @@ def _persist_color_plates(root, kind, values, request_id):
     return True
 
 
-def _persist_catalog_preparation(root, values, request_id):
+def _persist_catalog_preparation_record(root, values, request_id, bundle=None):
     """Persist a preparation, never claim its remote geometry is frozen yet."""
     if not re.fullmatch(r'[0-9a-f]{32}', request_id):raise ValueError('invalid request id')
     action=str(values.get('action',''))
@@ -330,6 +330,7 @@ def _persist_catalog_preparation(root, values, request_id):
         rows=snapshot['parts']
         if not rows:raise ValueError('catalog basket is empty')
     body={'schema':1,'data':{'action':action,'settings':settings,'count':count,'rows':rows}}
+    if bundle is not None:body['data']['minifig_bundle']=bundle
     text=json.dumps(body,ensure_ascii=True,sort_keys=True,allow_nan=False)
     if len(text.encode())>MAX_PAYLOAD:raise ValueError('catalog preparation exceeds queue size')
     data_dir=os.path.dirname(os.path.abspath(root).rstrip('/'))
@@ -356,6 +357,77 @@ def _persist_catalog_preparation(root, values, request_id):
     except BaseException:db.rollback();raise
     finally:db.close()
     return request_id
+
+
+
+def _persist_catalog_preparation(root, values, request_id):
+    if str(values.get('action','')) != 'minifig':
+        return _persist_catalog_preparation_record(root, values, request_id)
+    if not re.fullmatch(r'[0-9a-f]{32}', request_id):
+        raise ValueError('invalid request id')
+    # Snapshot the complete local import before acknowledging the preparation.
+    # Import manifest hashes bind every member to one verified import version.
+    import zipfile
+    from r2_practical import engine_root, MINIFIG
+    from r2_part_uploads import MAX_BYTES
+    source=engine_root()/'minifig'
+    manifest_path=source/'source.json'
+    raw_manifest=manifest_path.read_bytes()
+    if len(raw_manifest)>65536:raise ValueError('minifig manifest too large')
+    manifest=json.loads(raw_manifest)
+    data_dir=os.path.dirname(os.path.abspath(root).rstrip('/'))
+    dbpath=os.path.join(data_dir,'.r2-generator-queue.sqlite3')
+    with snapshot_lock(data_dir):
+        temporary=None
+        tempdir=None
+        created=not os.path.lexists(os.path.join(_snapshot_base(root),request_id))
+        try:
+            tempdir=tempfile.mkdtemp(prefix='.r2-minifig-',dir=root)
+            temporary=os.path.join(tempdir,'minifig.zip')
+            fd=os.open(temporary,os.O_CREAT|os.O_EXCL|os.O_RDWR,0o600)
+            with os.fdopen(fd,'w+b') as stream:
+                with zipfile.ZipFile(stream,'w',compression=zipfile.ZIP_STORED) as archive:
+                    def put(name,raw):
+                        info=zipfile.ZipInfo(name,date_time=(1980,1,1,0,0,0))
+                        info.external_attr=0o600 << 16
+                        archive.writestr(info,raw)
+                    put('source.json',raw_manifest)
+                    for name in MINIFIG:
+                        path=source/name
+                        with open(path,'rb') as part:
+                            raw=part.read(MAX_BYTES+1)
+                        if len(raw)>MAX_BYTES or hashlib.sha256(raw).hexdigest()!=manifest['files'][name]:
+                            raise ValueError('minifig source changed or invalid: '+name)
+                        put(name,raw)
+                stream.flush();os.fsync(stream.fileno())
+            if manifest_path.read_bytes()!=raw_manifest:
+                raise ValueError('minifig import changed during acceptance')
+            ref,_,_=_copy_snapshot(root,os.path.relpath(temporary,root),request_id,'source')
+            digest=hashlib.sha256()
+            with open(resolve_snapshot(root,ref),'rb') as saved:
+                for block in iter(lambda:saved.read(1024*1024),b''):digest.update(block)
+            result=_persist_catalog_preparation_record(root,values,request_id,{'ref':ref,'sha256':digest.hexdigest()})
+            return result
+        except BaseException:
+            if created:
+                try:
+                    if not os.path.exists(dbpath):absent=True
+                    else:
+                        from pathlib import Path
+                        db=sqlite3.connect(Path(dbpath).as_uri()+'?mode=ro',uri=True,timeout=5)
+                        try:absent=db.execute('SELECT 1 FROM jobs WHERE id=?',(request_id,)).fetchone() is None
+                        finally:db.close()
+                    if absent:discard_snapshot(data_dir,request_id)
+                except (OSError,sqlite3.Error,ValueError):
+                    logging.exception('minifig snapshot cleanup deferred')
+            raise
+        finally:
+            if temporary:
+                try:os.unlink(temporary)
+                except FileNotFoundError:pass
+            if tempdir:
+                try:os.rmdir(tempdir)
+                except FileNotFoundError:pass
 
 
 def persist(root, kind, values, request_id):

@@ -472,3 +472,15 @@ quelldateibasierten Formen werden private Einzelkopien angelegt. Die eigentliche
 geometrische Detailprüfung kann pro Platte erst bei Ausführung fehlschlagen.
 Verzweigte Toolchains und nicht explizit genannte Mehrfachausgaben sind davon
 nicht erfasst. Frühere gegenteilige Aussagen auf dieser Seite sind historisch.
+
+
+### Minifig-Import bei Annahme eingefroren
+
+Eine neue Minifig-Vorbereitung kopiert die acht lokal importierten STL-Dateien
+und deren Herkunftsmanifest vor der Speicherbestätigung in ein privates,
+prüfsummengebundenes Archiv. Ein veränderter oder unvollständiger Import wird
+abgelehnt. Die Kopie gehört der Vorbereitung und wird nach Abschluss oder
+Abbruch entfernt; die späteren Platten besitzen ihre eigenen STL-Kopien.
+Bereits vor dieser Änderung gespeicherte, noch nicht geplante Minifig-Jobs ohne
+Kopie werden mit Fehlermeldung abgelehnt und müssen neu angelegt werden.
+Online-Katalogquellen werden weiterhin erst in der Vorbereitung abgerufen.

@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.15`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.16`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -5761,8 +5761,10 @@ verfügbar. Der Slicer benötigt Node.js und die beim Update/Setup geladenen,
 prüfsummengeprüften Daten. Katalogsuche benötigt gegebenenfalls Internet und
 einen eingerichteten Zugang; Minifig benötigt einen gesonderten lokalen Import.
 **Katalog und Bestätigung:** Praxis-, Minifig- und Streng-GCode legen zunächst
-nur eine dauerhafte **Vorbereitung** mit eingefrorener Teileliste und
-Druckeinstellungen ab. Die Meldung „Vorbereitung gespeichert“ bestätigt noch
+eine dauerhafte **Vorbereitung** mit eingefrorener Teileliste und
+Druckeinstellungen ab. Bei Minifig werden dabei zusätzlich alle lokal
+importierten STL-Quelldateien mit Prüfsumme privat kopiert; eine spätere
+Änderung oder Löschung des Imports verändert den angenommenen Auftrag nicht. Bei Online-Teilen bestätigt „Vorbereitung gespeichert“ noch
 keine eingefrorene externe Geometrie. Erst nach erfolgreichem Abruf und
 Planung werden die Plattenjobs bestätigt: Praxisplatten besitzen dann je eine
 private STL-Kopie; Strengplatten besitzen je eine private, fertig berechnete

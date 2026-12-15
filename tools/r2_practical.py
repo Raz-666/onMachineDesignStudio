@@ -121,9 +121,19 @@ def source_mesh(http,row,tick):
         if name not in MINIFIG:raise CatalogError('Unknown minifig source')
         root=engine_root()/'minifig'
         try:
-            manifest=json.loads((root/'source.json').read_text());raw=(root/name).read_bytes()
-            if sha(raw)!=manifest['files'][name]:raise ValueError()
-        except (OSError,ValueError,KeyError):
+            bundle=row.get('local_minifig_bundle')
+            if bundle:
+                with zipfile.ZipFile(bundle) as archive:
+                    infos=archive.infolist()
+                    if len(infos)!=len(MINIFIG)+1 or sum(i.file_size for i in infos)>len(MINIFIG)*MAX_BYTES+65536:
+                        raise ValueError('invalid minifig bundle')
+                    for member in ('source.json',*MINIFIG):
+                        if sum(i.filename==member for i in infos)!=1:raise ValueError('invalid minifig member')
+                    manifest=json.loads(archive.read('source.json'));raw=archive.read(name)
+            else:
+                manifest=json.loads((root/'source.json').read_text());raw=(root/name).read_bytes()
+            if len(raw)>MAX_BYTES or sha(raw)!=manifest['files'][name]:raise ValueError()
+        except (OSError,ValueError,KeyError,zipfile.BadZipFile):
             raise CatalogError('Minifig importieren: python3 tools/r2_practical.py import-minifig minifig.zip') from None
         mesh,_=read_mesh(raw)
         return mesh,dict(kind='user-upload-minifig',file=name,sha256=sha(raw),license='CC-BY-NC-SA-4.0',

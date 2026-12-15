@@ -1,5 +1,5 @@
 """Praxis preparations are durable; plates own geometry before confirmation."""
-import ast,copy,json,os,tempfile,unittest
+import ast,copy,json,os,tempfile,unittest,hashlib,shutil
 from pathlib import Path
 from unittest.mock import patch
 import r2_postproc as pp
@@ -133,20 +133,62 @@ class StrictRealTests(unittest.TestCase):
             self.assertTrue(all(Path(r['outputs'][0]).is_file() for r in records))
             self.assertEqual([],db.queued())
 
+def install_fixture_minifig(home):
+    folder=Path(home)/'minifig';folder.mkdir(parents=True)
+    files={}
+    for name in practical.MINIFIG:
+        path=folder/name;practical.write_stl(path,mesh());files[name]=hashlib.sha256(path.read_bytes()).hexdigest()
+    (folder/'source.json').write_text(json.dumps({'files':files,'source':'test fixture','url':'https://example.invalid'}))
+    return folder
+
 class MinifigPreparationTests(unittest.TestCase):
     def test_minifig_request_keeps_quantity_after_restart(self):
-        with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,{'R2_CATALOG_HOME':str(Path(d)/'catalog')}):
+        with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,{'R2_CATALOG_HOME':str(Path(d)/'catalog'),'R2_PRACTICAL_HOME':str(Path(d)/'practical')}):
             root=Path(d)/'gcodes';root.mkdir();Path(d,'catalog').mkdir()
+            fixture=install_fixture_minifig(Path(d)/'practical')
             values={'action':'minifig','snapshot':'0','count':2,'settings':json.dumps(SETTINGS)}
             intake.persist(str(root),'catalogplan',values,'d'*32)
             db=DurableQueue(d);self.addCleanup(db.close)
+            saved=db.queued()[0][2];bundle=Path(intake.resolve_snapshot(str(root),saved['minifig_bundle']['ref']))
+            self.assertTrue(bundle.exists());shutil.rmtree(fixture)
             db.close();db=DurableQueue(d);self.addCleanup(db.close)
             state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
             nodes=[copy.deepcopy(FUNCTIONS[n]) for n in ('_submit_brick_plates','_durable_job')]
             exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<watcher>','exec'),env)
             jid,kind,payload=db.queued()[0];env['_spawn_job']('Catalog','p',env['_durable_job'](kind,payload),replay_id=jid);pid=state['job_ids']['p']
-            with patch.object(practical,'checked_engine',return_value=Path(d)),patch.object(practical,'source_mesh',return_value=(mesh(),{'kind':'fixture'})):
+            with patch.object(practical,'checked_engine',return_value=Path(d)):
                 with self.assertRaises(StopWorker):env['_job_worker']()
             self.assertEqual('succeeded',reg.get(pid)['state'],reg.get(pid))
+            self.assertFalse(bundle.exists())
             children=db.queued();self.assertGreater(len(children),1)
             self.assertEqual(18,sum(len(p['instances']) for _,_,p in children))
+
+    def test_corrupt_import_rejected_and_cancel_removes_snapshot(self):
+        with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,{'R2_PRACTICAL_HOME':str(Path(d)/'practical')}):
+            root=Path(d)/'gcodes';root.mkdir();folder=install_fixture_minifig(Path(d)/'practical')
+            values={'action':'minifig','count':1,'settings':json.dumps(SETTINGS)}
+            (folder/practical.MINIFIG[0]).write_bytes(b'modified')
+            with self.assertRaisesRegex(ValueError,'changed or invalid'):
+                intake.persist(str(root),'catalogplan',values,'e'*32)
+            self.assertFalse((Path(d)/'.r2-queue-inputs'/('e'*32)).exists())
+            shutil.rmtree(folder);install_fixture_minifig(Path(d)/'practical')
+            intake.persist(str(root),'catalogplan',values,'f'*32)
+            db=DurableQueue(d);self.addCleanup(db.close)
+            item=db.queued()[0][2];bundle=Path(intake.resolve_snapshot(str(root),item['minifig_bundle']['ref']))
+            db.transition('f'*32,'queued','cancelled');self.assertFalse(bundle.exists())
+
+    def test_modified_private_bundle_fails_before_planning(self):
+        with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,{'R2_PRACTICAL_HOME':str(Path(d)/'practical')}):
+            root=Path(d)/'gcodes';root.mkdir();install_fixture_minifig(Path(d)/'practical')
+            intake.persist(str(root),'catalogplan',{'action':'minifig','count':1,'settings':json.dumps(SETTINGS)},'1'*32)
+            db=DurableQueue(d);self.addCleanup(db.close)
+            jid,kind,payload=db.queued()[0]
+            bundle=Path(intake.resolve_snapshot(str(root),payload['minifig_bundle']['ref']))
+            with bundle.open('ab') as f:f.write(b'corrupt')
+            state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            nodes=[copy.deepcopy(FUNCTIONS[n]) for n in ('_submit_brick_plates','_durable_job')]
+            exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<watcher>','exec'),env)
+            env['_spawn_job']('Catalog','p',env['_durable_job'](kind,payload),replay_id=jid);pid=state['job_ids']['p']
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('failed',reg.get(pid)['state'],reg.get(pid))
+            self.assertEqual([],db.queued());self.assertFalse(list(root.rglob('*.gcode')))
