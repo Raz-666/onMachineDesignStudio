@@ -10,6 +10,7 @@ import hashlib
 import fcntl
 from contextlib import contextmanager
 import logging
+import math
 import os
 import queue
 import re
@@ -28,6 +29,27 @@ PLOT_SETTING_KEYS = ('plot_algorithm', 'plot_autocontrast', 'plot_bed_max_x', 'p
     'plot_invert', 'plot_mode', 'plot_off_x', 'plot_off_y', 'plot_off_z', 'plot_scale_x',
     'plot_scale_y', 'plot_size', 'plot_speed', 'plot_text_font', 'plot_text_size',
     'plot_travel', 'plot_z_down', 'plot_z_up')
+
+
+def snapshot_machine(printer, now):
+    """Copy the machine configuration while the operator submits a job.
+
+    Klipper reads these status objects on its reactor thread; no file I/O or
+    third-party watcher imports are performed here. Older test rigs and older
+    Klipper installations without the objects retain the legacy behaviour.
+    """
+    try:
+        config=printer.lookup_object('configfile').get_status(now)['settings']
+        nozzle=float(config['extruder']['nozzle_diameter'])
+        hw=printer.lookup_object('gcode_macro _R2_CONFIG',None)
+        hw=hw.get_status(now) if hw else {}
+        bed=[float(hw.get('bed_min_x',0)),float(hw.get('bed_min_y',-3)),
+             float(hw.get('bed_max_x',220)),float(hw.get('bed_max_y',217))]
+        if not math.isfinite(nozzle) or not .2<=nozzle<=1.2 or any(not math.isfinite(v) for v in bed):return None
+        if bed[2]<=bed[0] or bed[3]<=bed[1]:return None
+        return json.dumps({'nozzle':nozzle,'bed':bed},sort_keys=True,separators=(',',':'),allow_nan=False)
+    except (AttributeError,KeyError,TypeError,ValueError,OverflowError):
+        return None
 
 
 def _revision(root, relative):
@@ -838,6 +860,8 @@ class QueueIntake:
                       'texture_blur': gcmd.get_float('BLUR', 0.),
                       'texture_dir': gcmd.get('DIR', 'OUT'),
                       'gen_version': gcmd.get_int('VERSION', 1, minval=1, maxval=99)}
+        machine=snapshot_machine(self.printer,self.reactor.monotonic())
+        if machine is not None:values['r2_machine_snapshot']=machine
         if any(not isinstance(v, (str, int, float, bool, type(None))) for v in values.values()):
             raise gcmd.error('R2 queue request contains unsupported value')
         if len(json.dumps(values, ensure_ascii=True, allow_nan=False)) > MAX_PAYLOAD:

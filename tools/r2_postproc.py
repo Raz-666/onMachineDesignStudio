@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.21'
+POSTPROC_RELEASE = 'R2-2026-12-12.22'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -31605,6 +31605,19 @@ def _intake_payload(kind, snapshot, directory):
         if not revision or _preview_key('', source) != revision:
             raise ValueError('Queued source snapshot changed or is unavailable')
     payload = {'source': rel, 'revision': list(revision)}
+    machine_raw=values.get('r2_machine_snapshot')
+    if machine_raw is not None:
+        machine=json.loads(machine_raw)
+        bed=machine.get('bed');nozzle=machine.get('nozzle')
+        if (not isinstance(bed,list) or len(bed)!=4 or
+                any(type(x) not in (int,float) or not math.isfinite(x) for x in bed) or
+                bed[2]<=bed[0] or bed[3]<=bed[1] or
+                type(nozzle) not in (int,float) or not math.isfinite(nozzle) or not .2<=nozzle<=1.2):
+            raise ValueError('invalid frozen machine settings')
+        payload['machine']={'bed':bed,'nozzle':nozzle}
+    cfg_path=os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+    def frozen_bed():return tuple(payload['machine']['bed']) if 'machine' in payload else _bed_limits(cfg_path)
+    def frozen_nozzle():return payload['machine']['nozzle'] if 'machine' in payload else _gen_nozzle(directory)
     if snapshot.get('source_copy'):
         payload['source_copy'] = snapshot['source_copy']
     if kind == 'optimized':
@@ -31928,7 +31941,7 @@ def _intake_payload(kind, snapshot, directory):
             return str(values.get(key, default)).strip().lower() in ('1', 'true', 'on', 'yes')
         cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
         common = dict(source_revision=list(image_revision), material=str(values.get('material', 'PLA') or 'PLA'),
-                      bed=_bed_limits(cfg), nozzle=_gen_nozzle(directory),
+                      bed=frozen_bed(), nozzle=frozen_nozzle(),
                       version=max(1, min(int(number('gen_version', 1)), 99)))
         if kind == 'colorpic':
             algorithm = str(values.get('colorpic_algorithm', 'LINEAR') or 'LINEAR').upper()
@@ -31986,8 +31999,8 @@ def _intake_payload(kind, snapshot, directory):
             thick=number('stencil_thick', .8), frame_w=number('stencil_frame', 8),
             hole_d=number('stencil_hole', 4.2), speckle_area_mm2=number('stencil_speckle_area', 0),
             negative=str(values.get('stencil_negative', False)).lower() in ('1', 'true', 'on', 'yes'),
-            material=str(values.get('material', 'PLA')), bed=_bed_limits(cfg),
-            nozzle=_gen_nozzle(directory), version=max(1, min(int(number('gen_version', 1)), 99)))
+            material=str(values.get('material', 'PLA')), bed=frozen_bed(),
+            nozzle=frozen_nozzle(), version=max(1, min(int(number('gen_version', 1)), 99)))
     elif kind == 'toolchain':
         import toolchain
         preset_rel = str(values.get('toolchain_preset') or '')
@@ -32045,8 +32058,8 @@ def _intake_payload(kind, snapshot, directory):
             plane=choice('mold_plane', 'AUTO', ('AUTO', 'MID', 'OFF')),
             sec_half=choice('mold_sec_half', 'AUTO', ('AUTO', 'TOP', 'BOTTOM')),
             master=str(values.get('mold_master', False)).lower() in ('1', 'true', 'on', 'yes'),
-            material=str(values.get('material', 'PLA')), bed=_bed_limits(cfg),
-            nozzle=_gen_nozzle(directory), version=max(1, min(int(number('gen_version', 1)), 99)))
+            material=str(values.get('material', 'PLA')), bed=frozen_bed(),
+            nozzle=frozen_nozzle(), version=max(1, min(int(number('gen_version', 1)), 99)))
     elif kind == 'cake':
         pitch, roll, z = (float(values[k]) for k in ('pitch', 'roll', 'z_offset'))
         part, reorient = str(values['part']).upper(), values['reorient']
@@ -32068,7 +32081,7 @@ def _intake_payload(kind, snapshot, directory):
             if _preview_key('', map_path) != map_revision:
                 raise ValueError('Queued texture image changed after acceptance')
         cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
-        payload['args'] = _texture_watch_params(values, map_path, _bed_limits(cfg))
+        payload['args'] = _texture_watch_params(values, map_path, frozen_bed())
         payload['map_revision'] = list(map_revision) if map_revision else None
     else:
         raise ValueError('unknown intake kind')
@@ -33814,6 +33827,12 @@ def watch(directory, interval=5.0, once=False):
             else:
                 rel, src = _file_fix_target(directory, payload.get('source', ''))
         def run():
+            machine=payload.get('machine') or {}
+            def job_bed():
+                cfg=os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+                return tuple(machine['bed']) if 'bed' in machine else _bed_limits(cfg)
+            def job_nozzle():
+                return machine['nozzle'] if 'nozzle' in machine else _gen_nozzle(directory)
             if not no_source and (not revision or _preview_key('', src) != revision):
                 raise ValueError('Queued source changed or disappeared; submit again')
             if kind == 'catalogplan':
@@ -34029,8 +34048,8 @@ def watch(directory, interval=5.0, once=False):
                     from r2_extra_generators import run_export
                     cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
                     export_kind = 'botanicals_native' if values['botanical_export_mode'] == 'NATIVE' else 'botanicals'
-                    outputs, message = run_export(export_kind, values, directory, _gen_nozzle(directory),
-                                                  _bed_limits(cfg), tick=_job_tick)
+                    outputs, message = run_export(export_kind, values, directory, job_nozzle(),
+                                                  job_bed(), tick=_job_tick)
                     _job_report('RESPOND MSG="%s"' % message)
             elif kind == 'labels':
                 import tempfile
@@ -34038,6 +34057,8 @@ def watch(directory, interval=5.0, once=False):
                 from r2_output_names import b_suffix
                 output_dir = _gensub(directory, 'labels')
                 args = dict(payload['label_args']) if 'label_args' in payload else _label_job_kwargs(payload['values'], directory)
+                if machine and 'label_args' not in payload:
+                    args['bed'],args['nozzle']=job_bed(),job_nozzle()
                 with tempfile.TemporaryDirectory(prefix='.r2labels-', dir=output_dir) as private:
                     args['out_dir'] = private
                     _job_tick()
@@ -34073,7 +34094,7 @@ def watch(directory, interval=5.0, once=False):
                              'mirror': apply_mirror}[kind]
                 args = dict(payload['args'])
                 if kind in ('scale', 'twist'):
-                    args['bed'] = _bed_limits(os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg'))
+                    args['bed'] = job_bed()
                 output, info = transform(src, out_dir=_gensub(directory, kind), **args)
                 print('[%s] %s: completed' % (kind, info.get('file', output)), flush=True)
                 outputs = [output]
@@ -34088,8 +34109,8 @@ def watch(directory, interval=5.0, once=False):
                              'angles':make_angles,'moldblank':make_mold_blank,'frame':make_frame,'bricks':make_bricks,'figures':make_figures}[kind]
                 output_dir = _gensub(directory, folder)
                 with tempfile.TemporaryDirectory(prefix='.r2parts-', dir=output_dir) as private:
-                    bed=tuple(payload.get('plan_bed') or _bed_limits(cfg))
-                    nozzle=payload.get('plan_nozzle') or _gen_nozzle(directory)
+                    bed=tuple(payload.get('plan_bed') or job_bed())
+                    nozzle=payload.get('plan_nozzle') or job_nozzle()
                     if kind in ('frame','moldblank') and 'plate_index' not in payload:
                         _, plan = generator(out_dir=private,bed=bed,nozzle=nozzle,tick=_job_tick,plan_only=True,**args)
                         if plan['plate_count'] > 1:
@@ -34145,8 +34166,8 @@ def watch(directory, interval=5.0, once=False):
                 args = dict(payload['args'])
                 cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
                 output_dir = _gensub(directory, 'kit')
-                bed = tuple(payload.get('plan_bed') or _bed_limits(cfg))
-                nozzle = payload.get('plan_nozzle') or _gen_nozzle(directory)
+                bed = tuple(payload.get('plan_bed') or job_bed())
+                nozzle = payload.get('plan_nozzle') or job_nozzle()
                 with tempfile.TemporaryDirectory(prefix='.r2kit-', dir=output_dir) as private:
                     if 'plate_index' not in payload:
                         _, plan = make_brick_kit(src, out_dir=private, bed=bed, nozzle=nozzle,
@@ -34185,8 +34206,8 @@ def watch(directory, interval=5.0, once=False):
                 cfg=os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
                 output_dir=_gensub(directory,'giftbox')
                 with tempfile.TemporaryDirectory(prefix='.r2giftbox-',dir=output_dir) as private:
-                    output,info=make_giftbox(out_dir=private,bed=_bed_limits(cfg),
-                        nozzle=_gen_nozzle(directory),tick=_job_tick,**args)
+                    output,info=make_giftbox(out_dir=private,bed=job_bed(),
+                        nozzle=job_nozzle(),tick=_job_tick,**args)
                     _finalize_before_ready([output])
                     fit=info['fit']
                     stem=('%s%dx%dx%d' % (args['variant'].title(), round(fit['width']),
@@ -34208,8 +34229,8 @@ def watch(directory, interval=5.0, once=False):
                 cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
                 output_dir = _gensub(directory, 'stringart')
                 with tempfile.TemporaryDirectory(prefix='.r2stringart-', dir=output_dir) as private:
-                    output, info = make_string_art(src=image, out_dir=private, bed=_bed_limits(cfg),
-                                                   nozzle=_gen_nozzle(directory), tick=_job_tick, **args)
+                    output, info = make_string_art(src=image, out_dir=private, bed=job_bed(),
+                                                   nozzle=job_nozzle(), tick=_job_tick, **args)
                     if os.path.dirname(os.path.abspath(output)) != os.path.abspath(private):
                         raise ValueError('string art returned invalid output path')
                     _finalize_before_ready([output])
@@ -34322,14 +34343,14 @@ def watch(directory, interval=5.0, once=False):
                         raise ValueError(' | '.join(errors))
                 cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
                 current_bed = _bed_limits(cfg)
-                bed = tuple(payload.get('chain_bed') or current_bed)
+                bed = tuple(payload.get('chain_bed') or job_bed())
                 if len(bed)!=4 or any(not math.isfinite(float(v)) for v in bed):
                     raise ValueError('invalid frozen chain bed')
                 if (bed[0]<current_bed[0] or bed[1]<current_bed[1] or
                         bed[2]>current_bed[2] or bed[3]>current_bed[3]):
                     raise ValueError('configured bed is smaller than frozen chain bed; submit again')
                 nozzle = float(payload.get('chain_nozzle') or (
-                    configured_nozzle(directory) if plan and any(
+                    (job_nozzle() if machine else configured_nozzle(directory)) if plan and any(
                     step['tool'] in ('blocks','mold','mold_blank') for step in plan['steps']) else .4))
                 with tempfile.TemporaryDirectory(prefix='.r2chain-', dir=output_dir) as workspace:
                     branch_index = next((i for i, step in enumerate(plan['steps'])
@@ -34453,7 +34474,7 @@ def watch(directory, interval=5.0, once=False):
             elif kind == 'cake':
                 from r2_cake import cut_cake
                 outputs, info = cut_cake(src, out_dir=_gensub(directory, 'cake'),
-                                         bed=_bed_limits(os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')),
+                                         bed=job_bed(),
                                          tick=lambda: _job_tick(step=25),
                                          **dict(payload['args']))
                 print('[cake] %s: completed' % ', '.join(info['file']), flush=True)
@@ -34484,7 +34505,7 @@ def watch(directory, interval=5.0, once=False):
                 cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')),
                                    'config', 'printer.cfg')
                 outputs, _ = run_export('blocks', values, directory,
-                                        configured_nozzle(directory), _bed_limits(cfg), tick=_job_tick,
+                                        (job_nozzle() if machine else configured_nozzle(directory)), job_bed(), tick=_job_tick,
                                         trusted_source=src if payload.get('source_copy') else None)
             else:
                 raise ValueError('unknown durable generator')

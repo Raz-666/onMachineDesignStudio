@@ -31,3 +31,31 @@ aktuellen Python-Produktionsmodule verglichen: 8, 11, 13, 17, 19, 20, 21,
 Top-Level-Funktion oder -Klasse fehlt unter demselben Namen im aktuellen
 Modul. Das ist ein Symbolabgleich, keine Gleichheitsbehauptung für Funktions-
 inhalte oder für andere Archive.
+
+## Ergänzender Archiv-Symbolvergleich
+
+Alle 137 git-geführten ZIPs ließen sich als ZIP öffnen. Für 168 vorhandene
+Python-Modulpfade wurden 843 unterschiedliche Archivversionen anhand ihres
+AST mit den aktuellen Modulen verglichen (Top-Level und Klassenmethoden).
+Der reine Namensvergleich meldet 382 historische Namen, darunter insbesondere
+Symbole der früheren zweiten Engine `r2_postproc_next.py`, die heute als Shim
+auf die aktive Engine verweist, sowie die entfernte Engine-Umschalt-/Recovery-
+Logik und ältere Prüfwerkzeuge. Ein identischer Name beweist keine identische
+Implementierung; diese Zahlen sind ein Inventar und keine Behauptung eines
+vollständigen semantischen Abgleichs aller Archivdaten.
+
+## Maschinenwerte in neuen Queue-Aufträgen
+
+Die Klipper-Aufnahme kopiert die aktuellen konfigurierten Bettgrenzen und die
+Düsengröße als kleine Statusdaten in jeden neuen passenden Auftrag. Watcher und
+Kindplatten übernehmen diese Werte für Geometrie und Dateierzeugung; spätere
+Konfigurationsänderungen verändern solche bereits angenommenen Aufträge nicht.
+Katalogaufträge nutzen weiterhin ihre eigene eingefrorene Druckkonfiguration.
+Ältere Aufträge ohne diese Angaben behalten den bisherigen Kompatibilitätsweg.
+
+Zusätzlich wurden die Klipper-Konfigurationsabschnitte der 137 Archive gegen
+19 aktuelle Menü-/Makrodateien verglichen: 377 unterschiedliche Archivstände,
+139 nicht mehr am selben Abschnittspfad vorhandene Namen. Dazu gehören die
+bereits oben bewerteten alten Motion-Toggles und die frühere Formgenerator-
+Menügruppe; deren aktuelle Bedienung liegt unter Pre-Print → Tools → Mold.
+Abschnittsnamen allein entscheiden nicht über Funktionsgleichheit.

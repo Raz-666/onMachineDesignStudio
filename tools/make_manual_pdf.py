@@ -1573,6 +1573,9 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "keep-out: label and screw holes, the cable-tie head channel and loop slot, the gasket groove, the "
     "backplate keyhole and stud holes, the frame view opening and the bridge-test spans. FLAT gaskets "
     "and lithophanes have no openings at all — one continuous bead per layer, nothing to cross."),
+  P('New queued generator and modifier jobs keep their configured bed boundaries and nozzle diameter '
+    'from submission, alongside the selected job settings. Later configuration changes apply to '
+    'new jobs. Older queued records without a snapshot use their existing compatibility path.'),
   H2('5.0 Two presses + QUEUE or PREVIEW (.84/.120)'),
   P("<b>Every Create row on the LCD confirms with a DOUBLE PRESS</b>: the first press "
     "arms ('Again = start' on the display, a soft click), the second press within 10 s starts the "
