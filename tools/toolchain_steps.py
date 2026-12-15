@@ -133,7 +133,7 @@ def system_step_runner(tool, params, bed=None, nozzle=.4):
                                            default=0) or 0) / 100.0,
                 scale_xy_mid_pos=float(_pick(params, 'mid_pos',
                                              'scale_xy_mid_pos',
-                                             default=50) or 50),
+                                             default=50)),
                 scale_xy_curve=str(_pick(params, 'mid_curve',
                                          'scale_xy_mid_curve',
                                          default='bezier') or 'bezier'),

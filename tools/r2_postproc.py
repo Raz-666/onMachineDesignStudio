@@ -6624,7 +6624,8 @@ def _bed_limits(cfg_path):
             y0, y1 = float(r2[keys[2]]), float(r2[keys[3]])
         except (TypeError, ValueError):
             x0 = x1 = y0 = y1 = 0.0
-        if x1 > x0 and y1 > y0:
+        if (all(math.isfinite(v) for v in (x0, y0, x1, y1))
+                and x1 > x0 and y1 > y0):
             return (x0, y0, x1, y1)
         print('[bed] _R2_CONFIG bed values are not sane - using the '
               'Ender-3 default 220x220', flush=True)

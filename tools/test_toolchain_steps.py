@@ -119,6 +119,23 @@ class SystemAdapterTests(unittest.TestCase):
         finally:
             toolchain_steps._PP, toolchain_steps._TEX = old_pp, old_tex
 
+    def test_scale_chain_preserves_zero_mid_position(self):
+        from unittest.mock import patch
+        import r2_postproc
+        captured = {}
+        def fake_scale(src, **kwargs):
+            captured.update(kwargs)
+            path = os.path.join(kwargs['out_dir'], 'engine.gcode')
+            with open(path, 'w') as f: f.write('output')
+            return path, {}
+        with patch.object(r2_postproc, 'apply_scale', side_effect=fake_scale):
+            runner = toolchain_steps.system_step_runner(
+                'scale', {'x': 100, 'y': 100, 'mid_x': 150, 'mid_pos': 0},
+                bed=(0, 0, 220, 220))
+            runner({}, self.input_path, os.path.join(self.base, 'out.gcode'))
+        self.assertEqual(0, captured['scale_xy_mid_pos'])
+        self.assertEqual(1.5, captured['scale_xy_mid_x'])
+
     def test_unknown_tool_has_no_adapter(self):
         with self.assertRaises(ValueError):
             toolchain_steps.system_step_runner('unknown_tool', {})
