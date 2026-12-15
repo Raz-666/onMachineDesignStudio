@@ -431,3 +431,22 @@ Cake innerhalb einer Toolchain behält das bisherige Verzweigungsverhalten.
 Andere Mehrplatten-Generatoren sind noch nicht allgemein aufgeteilt; die
 Online-Katalogannahme und deren externe Quelldaten sind weiterhin nicht beim
 Annehmen dauerhaft eingefroren.
+
+### Weitere Plattenjobs
+
+Bei den eingebauten Bricks und Figuren werden getrennte BY_LAYER-Farbplatten
+bereits bei der Annahme als einzelne Queue-Einträge gemeinsam gespeichert;
+BY_OBJECT und einteilige Figuren bleiben ein Job. Bei mehrteiligen Rahmen und
+G-Code-Brick-Kits läuft zunächst ein Planungsjob. Dieser legt die Plattenjobs
+zusammen in einer Transaktion an. Jeder Kit-Plattenjob besitzt eine eigene
+Kopie des bereits bei der Annahme eingefrorenen Eingabe-G-Codes; Bett und Düse
+für die Platte stammen aus der Planung. Einzeln abgebrochene oder fehlerhafte
+Platten beeinträchtigen fertiggestellte Ausgaben nicht. Ein bei der Planung
+unterbrochener Elternjob wird zur Prüfung markiert, nicht automatisch erneut
+angelegt. Pläne erscheinen als JSON-Protokoll im jeweiligen Ausgabeordner.
+
+Nicht umgestellt sind unter anderem mehrteilige Form-, Stencil-, Label- und
+Bildausgaben. Insbesondere sind Online-Katalogaufträge vor abgeschlossener
+Praxisplanung und entfernte Quellen bei der Annahme weiterhin nicht dauerhaft
+gesichert. Nur die nach der Planung erzeugten Praxisplatten besitzen eigene
+Geometriekopien. Diese Einschränkung bleibt ausdrücklich offen.

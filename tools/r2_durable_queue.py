@@ -121,12 +121,14 @@ class DurableQueue:
                        (jid, kind, text, 'queued', now, now))
         return jid
 
-    def enqueue_plate_batch(self, records):
+    def enqueue_plate_batch(self, records, kind='bricksplate'):
         """Atomically publish a planned set of independently owned plate jobs.
 
         Files referenced by each payload must already be private snapshots; the
         caller holds snapshot_lock until this transaction has committed.
         """
+        if kind not in ('bricksplate','brickkit','frame'):
+            raise ValueError('unsupported plate batch kind')
         if not records or len(records) > self.MAX_PENDING:
             raise ValueError('invalid plate batch size')
         rows = []
@@ -141,7 +143,7 @@ class DurableQueue:
                               ensure_ascii=True, sort_keys=True, allow_nan=False)
             if len(text.encode('utf-8')) > self.MAX_PAYLOAD:
                 raise ValueError('plate request too large')
-            rows.append((jid, 'bricksplate', text))
+            rows.append((jid, kind, text))
         now = time.time()
         with self._connect() as db:
             db.execute('BEGIN IMMEDIATE')

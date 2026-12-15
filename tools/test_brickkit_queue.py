@@ -36,20 +36,33 @@ class BrickKitQueueTests(unittest.TestCase):
             db.close();db=DurableQueue(d);self.addCleanup(db.close)
             state,reg,messages,env=QueueLifecycle().make_queue(root)
             state.update(durable_journal=db,durable_jobs={},durable_ready=True)
-            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<worker>','exec'),env)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_kit_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<worker>','exec'),env)
             ids=[]
             for i,(jid,kind,payload) in enumerate(db.queued()):
                 key=str(i);env['_spawn_job'](kind,key,env['_durable_job'](kind,payload),replay_id=jid);ids.append(state['job_ids'][key])
             with self.assertRaises(StopWorker):env['_job_worker']()
             records=[reg.get(x) for x in ids]
             self.assertTrue(all(x['state']=='succeeded' for x in records),records)
-            allnames=[[Path(p).name for p in rec['outputs']] for rec in records]
-            self.assertTrue(allnames[0]);self.assertEqual(len(allnames[0]),len(allnames[1]))
-            self.assertTrue(all(a[:-6]+'B.gcode'==b for a,b in zip(allnames[0],allnames[1])),allnames)
-            self.assertTrue(all('index-Kit' in n for n in allnames[2]))
-            self.assertTrue(all(pp._is_new_gen_path(str(Path(p).relative_to(root))) for rec in records for p in rec['outputs']))
-            self.assertEqual(sum(map(len,allnames)),sum('_SELECT_FILE FILE=' in m for m in messages))
-            self.assertEqual(src.read_bytes(),other.read_bytes());self.assertFalse(list(root.rglob('.r2kit-*')))
+            self.assertTrue(all(Path(rec['outputs'][0]).suffix=='.json' for rec in records))
+            children=db.queued();self.assertEqual(6,len(children))
+            self.assertEqual([0,1]*3,[p['plate_index'] for _,_,p in children])
+            src.unlink();other.unlink()
+            db.close();db=DurableQueue(d);self.addCleanup(db.close)
+            state,reg,messages,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_kit_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<worker>','exec'),env)
+            ids=[]
+            for i,(jid,kind,payload) in enumerate(db.queued()):
+                key='child'+str(i);env['_spawn_job'](kind,key,env['_durable_job'](kind,payload),replay_id=jid);ids.append(state['job_ids'][key])
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            records=[reg.get(x) for x in ids]
+            self.assertTrue(all(x['state']=='succeeded' for x in records),records)
+            names=[Path(rec['outputs'][0]).name for rec in records]
+            self.assertEqual(['source-object-Kit1.gcode','source-object-Kit2.gcode',
+                              'source-object-Kit1B.gcode','source-object-Kit2B.gcode',
+                              'index-Kit1.gcode','index-Kit2.gcode'],names)
+            self.assertEqual(6,sum('_SELECT_FILE FILE=' in m for m in messages))
+            self.assertFalse(list(root.rglob('.r2kit-*')))
 
     def test_changed_original_still_runs_and_cancel_stops(self):
         with tempfile.TemporaryDirectory() as d:
@@ -57,10 +70,10 @@ class BrickKitQueueTests(unittest.TestCase):
             path,_=pp.make_shape(shape='SQUARE',size_x=25,size_y=25,height=5,out_dir=str(root));Path(path).rename(source)
             r,q=self.rig(root);r.cmd('GEN_BRICKKIT SRC=model.gcode')
             intake.persist(*q.pending.get_nowait());db=DurableQueue(d);self.addCleanup(db.close)
-            jid,_,snap=db.queued()[0];payload=pp._intake_payload('brickkit',snap,str(root))
+            jid,_,snap=db.queued()[0];payload=pp._intake_payload('brickkit',snap,str(root));payload['plate_index']=0
             source.write_text(source.read_text()+'; modified\n')
             state,reg,msg,env=QueueLifecycle().make_queue(root)
-            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<worker>','exec'),env)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_kit_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<worker>','exec'),env)
             outputs=env['_durable_job']('brickkit',payload)()
             self.assertTrue(outputs)
             def cancel():raise pp._JobCancelled('SKIP')
@@ -73,9 +86,9 @@ class BrickKitQueueTests(unittest.TestCase):
             p,_=pp.make_shape(shape='SQUARE',size_x=25,size_y=25,height=5,out_dir=str(root));source=Path(p)
             r,q=self.rig(root);r.cmd('GEN_BRICKKIT SRC='+source.name+' DETAIL=BIG')
             intake.persist(*q.pending.get_nowait());db=DurableQueue(d);self.addCleanup(db.close)
-            _,_,snap=db.queued()[0];payload=pp._intake_payload('brickkit',snap,str(root))
+            _,_,snap=db.queued()[0];payload=pp._intake_payload('brickkit',snap,str(root));payload['plate_index']=0
             state,reg,msg,env=QueueLifecycle().make_queue(root)
-            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<worker>','exec'),env)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_kit_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<worker>','exec'),env)
             real=pp.make_brick_kit
             def mutate(*a,**kw):
                 result=real(*a,**kw);source.write_text(source.read_text()+'; changed\n');return result

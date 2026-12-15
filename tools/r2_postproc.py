@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.13'
+POSTPROC_RELEASE = 'R2-2026-12-12.14'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -12947,7 +12947,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                out_dir='.', version=1, front='IRON', disc='NONE', disc_t=1.0,
                disc_side='FRONT', cable=False, s_deep=0.8, s_space=6.0,
                s_angle=45.0, s_amp=1.2, s_size=8.0, s_dir='OUT',
-               top_layers=0, bottom_layers=2, wall_loops=1, tick=None):
+               top_layers=0, bottom_layers=2, wall_loops=1, tick=None, plan_only=False, plate_index=None):
     # R101 (field log .78): top_layers = solid layers of the FRONT face
     # (0 = auto, the classic ~1mm band) and bottom_layers = solid skin at
     # the BACK face (0 = infill from layer 1 as before, default 2) - both
@@ -13450,6 +13450,11 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
     else:
         plates = [('', True, True)]
 
+    if plan_only:
+        return None, {'plate_count': len(plates)}
+    if plate_index is not None and (not isinstance(plate_index,int) or not 0 <= plate_index < len(plates)):
+        raise ValueError('invalid planned frame plate')
+
     # R158 (.118): version FIRST, one FOLDER-GLOBAL number per file -
     # plate A and plate B of one build get consecutive numbers, so the
     # 15-character LCD never shows two identical lines again (the A/B
@@ -13477,7 +13482,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
         return _fnames158[sfx]
 
     files = []
-    for sfx, want_frame, want_rest in plates:
+    for sfx, want_frame, want_rest in (plates if plate_index is None else [plates[plate_index]]):
         if tick: tick()
         L = []
         a = L.append
@@ -14383,7 +14388,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
         # files simply stopped dead - no PRINT_END, no end beeps!) --------------
         a('M107   ; R2-FRAME: plate done - fan off')
         a('PRINT_END')
-        if len(plates) > 1 and sfx != plates[-1][0]:
+        if plate_index is None and len(plates) > 1 and sfx != plates[-1][0]:
             nxt = plates[-1][0] if sfx == plates[0][0] else plates[0][0]
             a('')
             a('RESPOND MSG="R2-FRAME: plate %s of %d done - next file: %s '
@@ -20343,7 +20348,7 @@ def _brick_studs(kind, w, l, x, y, bw, bl, pitch):
 
 def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                 nozzle=0.6, out_dir='.', version=1, brim=2, colors=1,
-                mode='BY_LAYER', scale=100, tick=None):
+                mode='BY_LAYER', scale=100, tick=None, plate_index=None):
     """R121/R132: print exact stud-and-tube building bricks.
 
     jobs = [('B2x4', 3), ...] - catalog codes, counts 1..99.
@@ -20534,6 +20539,11 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
         plates = [('', None, list(cells))]
         if colors > 1 and mode == 'BY_OBJECT':
             plates[0][2].sort(key=lambda c: c['ci'])
+
+    if plate_index is not None:
+        if not isinstance(plate_index, int) or not 0 <= plate_index < len(plates):
+            raise ValueError('invalid planned plate index')
+        plates = [plates[plate_index]]
 
     out_files = []
     first_out = None
@@ -21578,7 +21588,8 @@ def _kit_decompose(cells, kind):
 
 def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
                    layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
-                   nozzle=0.6, out_dir='.', version=1, tick=None):
+                   nozzle=0.6, out_dir='.', version=1, tick=None,
+                   plan_only=False, plate_index=None):
     """R125: turn a sliced print file into a stylized brick kit.
 
     detail: AUTO (by model size) / BIG (plate bands = finest - small
@@ -21753,6 +21764,14 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
             take = len(packed)
             plates.append((chr(ord('A') + len(plates)), None, packed))
             group = group[take:]
+
+    if plan_only:
+        return None, {'plate_count': len(plates), 'parts': len(parts),
+                      'parts_per_plate': [len(pl) for _, _, pl in plates]}
+    if plate_index is not None:
+        if not isinstance(plate_index,int) or not 0 <= plate_index < len(plates):
+            raise ValueError('planned kit plate no longer exists')
+        plates = [plates[plate_index]]
 
     # R132 user rule: every generator centers its layout on the bed
     for (_lbl132, _ci132, _pl132) in plates:
@@ -22055,7 +22074,7 @@ def _rings126(pen, cx, cy, r_out, r_in, e, feed, wid):
 
 def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
                  bed=None, bed_margin=6.0, nozzle=0.6, out_dir='.', version=1,
-                 brim=2, mode='PARTS', colors=1, colormode='BY_LAYER', tick=None):
+                 brim=2, mode='PARTS', colors=1, colormode='BY_LAYER', tick=None, plate_index=None):
     """R126/R132: stylized figures in the building system.
 
     count 1..24. scale 25..300 percent; only 100% mates with the system
@@ -22230,6 +22249,11 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
         plates = [('', None, list(cells))]
         if mode == 'PARTS' and colors > 1 and colormode == 'BY_OBJECT':
             plates[0][2].sort(key=lambda c: c['ci'])
+
+    if plate_index is not None:
+        if not isinstance(plate_index, int) or not 0 <= plate_index < len(plates):
+            raise ValueError('invalid planned plate index')
+        plates = [plates[plate_index]]
 
     out_files = []
     first_out = None
@@ -31725,6 +31749,12 @@ def _intake_payload(kind, snapshot, directory):
                 plane=choice('mold_plane','OFF',('AUTO','MID','OFF')),
                 sec_half=choice('mold_sec_half','AUTO',('AUTO','TOP','BOTTOM')),
                 master=flag('mold_master'))
+        if kind in ('bricks','figures') and 'r2_plate_index' in values:
+            idx=int(values['r2_plate_index']); total=int(values.get('r2_plate_total',0))
+            if not 2 <= total <= 8 or not 0 <= idx < total: raise ValueError('invalid planned plate')
+            common['plate_index']=idx
+            payload['plate_number']=idx+1
+            payload['plate_total']=total
         payload['args'] = common
     elif kind == 'brickkit':
         detail = str(values.get('brickkit_detail', 'AUTO')).upper()
@@ -33425,6 +33455,72 @@ def watch(directory, interval=5.0, once=False):
             print('[Bricks] plate plan saved, notice failed: %r' % notice_error, flush=True)
         return [manifest]
 
+    def _submit_kit_plates(src, rel, revision, parent, plan, bed, nozzle, private):
+        """Own a copy of the frozen model per kit plate and commit as one batch."""
+        import uuid, shutil
+        from r2_queue_intake import snapshot_lock, _copy_snapshot, discard_snapshot
+        from r2_catalog import atomic
+        journal = _JOB_STATE.get('durable_journal')
+        if journal is None or not _JOB_STATE.get('durable_ready'):
+            raise RuntimeError('persistent queue unavailable; kit plan not accepted')
+        count=plan['plate_count']; ids=[]; records=[]
+        stage=os.path.join(private,'source.gcode')
+        shutil.copyfile(src,stage)
+        if _preview_key('',src)!=revision:
+            raise ValueError('kit source changed during planning')
+        batch=uuid.uuid4().hex
+        manifest=os.path.join(_gensub(directory,'kit'),'KitPlan-'+batch+'.json')
+        try:
+            with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                for i in range(count):
+                    _job_tick(); jid=uuid.uuid4().hex;ids.append(jid)
+                    ref,rev,_=_copy_snapshot(directory,os.path.relpath(stage,directory),jid,'source')
+                    child=dict(parent,source=rel,source_copy=ref,revision=rev,
+                               plate_index=i,plate_total=count,plan_bed=list(bed),plan_nozzle=nozzle)
+                    records.append((jid,child))
+                atomic(manifest,(json.dumps({'schema':'r2-kit-plate-batch/1','batch':batch,
+                    'parts':plan['parts'],'plates':[{'number':i+1,'job_id':jid,'parts':plan['parts_per_plate'][i]}
+                                                    for i,(jid,_) in enumerate(records)]},indent=2)+'\n').encode())
+                _job_tick(); journal.enqueue_plate_batch(records,kind='brickkit')
+        except BaseException:
+            try:
+                with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                    with journal._connect() as db:
+                        committed=any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid in ids)
+                    if not committed:
+                        for jid in ids:discard_snapshot(os.path.dirname(journal.path),jid)
+                        if os.path.exists(manifest):os.unlink(manifest)
+            except Exception as exc:print('[kit] cleanup deferred: %r' % exc,flush=True)
+            raise
+        _job_report('RESPOND MSG="Brick kit: %d Platten einzeln gespeichert"' % count)
+        return [manifest]
+
+    def _submit_frame_plates(parent, plan, bed, nozzle):
+        import uuid
+        from r2_catalog import atomic
+        journal=_JOB_STATE.get('durable_journal')
+        if journal is None or not _JOB_STATE.get('durable_ready'):
+            raise RuntimeError('persistent queue unavailable; frame plan not accepted')
+        batch=uuid.uuid4().hex; count=plan['plate_count']; records=[]
+        for i in range(count):
+            _job_tick();jid=uuid.uuid4().hex
+            child=dict(parent,plate_index=i,plate_total=count,plan_bed=list(bed),plan_nozzle=nozzle)
+            records.append((jid,child))
+        manifest=os.path.join(_gensub(directory,'frames'),'FramePlan-'+batch+'.json')
+        atomic(manifest,(json.dumps({'schema':'r2-frame-plate-batch/1','batch':batch,
+               'plates':[{'number':i+1,'job_id':jid} for i,(jid,_) in enumerate(records)]},indent=2)+'\n').encode())
+        try:
+            _job_tick();journal.enqueue_plate_batch(records,kind='frame')
+        except BaseException:
+            try:
+                with journal._connect() as db:
+                    committed=any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid,_ in records)
+                if not committed:os.unlink(manifest)
+            except Exception as exc:print('[frame] cleanup deferred: %r' % exc,flush=True)
+            raise
+        _job_report('RESPOND MSG="Frame: %d Platten einzeln gespeichert"' % count)
+        return [manifest]
+
     def _durable_job(kind, payload):
         # Journal records are data, not executable Python. Constrain the source
         # again after reboot and refuse ordinary file replacement/edits.
@@ -33580,8 +33676,16 @@ def watch(directory, interval=5.0, once=False):
                              'angles':make_angles,'moldblank':make_mold_blank,'frame':make_frame,'bricks':make_bricks,'figures':make_figures}[kind]
                 output_dir = _gensub(directory, folder)
                 with tempfile.TemporaryDirectory(prefix='.r2parts-', dir=output_dir) as private:
-                    output, info = generator(out_dir=private, bed=_bed_limits(cfg),
-                                             nozzle=_gen_nozzle(directory), tick=_job_tick, **args)
+                    bed=tuple(payload.get('plan_bed') or _bed_limits(cfg))
+                    nozzle=payload.get('plan_nozzle') or _gen_nozzle(directory)
+                    if kind == 'frame' and 'plate_index' not in payload:
+                        _, plan = generator(out_dir=private,bed=bed,nozzle=nozzle,tick=_job_tick,plan_only=True,**args)
+                        if plan['plate_count'] > 1:
+                            return _submit_frame_plates(payload,plan,bed,nozzle)
+                    if kind == 'frame' and 'plate_index' in payload:
+                        args['plate_index']=payload['plate_index']
+                    output, info = generator(out_dir=private, bed=bed,
+                                             nozzle=nozzle, tick=_job_tick, **args)
                     if kind in ('moldblank', 'frame', 'bricks', 'figures'):
                         names = info.get({'frame':'plates','moldblank':'files','bricks':'plate_files','figures':'plate_files'}[kind]) or []
                         if not names or any(not isinstance(name,str) or os.path.basename(name)!=name for name in names):
@@ -33618,7 +33722,7 @@ def watch(directory, interval=5.0, once=False):
                             if safe:
                                 _job_report('RESPOND MSG="Frame: %s"' % safe)
                     pairs = [(path,os.path.join(output_dir,base+'-'+marker+
-                             (str(i) if len(staged)>1 else '')+'.gcode'))
+                             (str(payload['plate_number']) if 'plate_number' in payload else str(payload['plate_index']+1) if 'plate_index' in payload else str(i) if len(staged)>1 else '')+'.gcode'))
                              for i,path in enumerate(staged,1)]
                     outputs = publish_group(pairs,collision=lambda p:os.path.join(
                         output_dir,b_suffix(os.path.basename(p))),tick=_job_tick,coherent=True)
@@ -33629,9 +33733,20 @@ def watch(directory, interval=5.0, once=False):
                 args = dict(payload['args'])
                 cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
                 output_dir = _gensub(directory, 'kit')
+                bed = tuple(payload.get('plan_bed') or _bed_limits(cfg))
+                nozzle = payload.get('plan_nozzle') or _gen_nozzle(directory)
                 with tempfile.TemporaryDirectory(prefix='.r2kit-', dir=output_dir) as private:
-                    output, info = make_brick_kit(src, out_dir=private, bed=_bed_limits(cfg),
-                                                  nozzle=_gen_nozzle(directory), tick=_job_tick, **args)
+                    if 'plate_index' not in payload:
+                        _, plan = make_brick_kit(src, out_dir=private, bed=bed, nozzle=nozzle,
+                                                 tick=_job_tick, plan_only=True, **args)
+                        count = plan['plate_count']
+                        if count > 1:
+                            outputs = _submit_kit_plates(src, rel, revision, payload, plan, bed, nozzle, private)
+                            return outputs
+                    else:
+                        args['plate_index'] = payload['plate_index']
+                    output, info = make_brick_kit(src, out_dir=private, bed=bed,
+                                                  nozzle=nozzle, tick=_job_tick, **args)
                     names = info.get('plates') or []
                     if not names or any(not isinstance(name, str) or os.path.basename(name) != name for name in names):
                         raise ValueError('kit returned invalid output names')
@@ -33640,7 +33755,7 @@ def watch(directory, interval=5.0, once=False):
                     if _preview_key('', src) != revision:
                         raise ValueError('Source changed during kit generation; submit again')
                     pairs = [(path, os.path.join(output_dir, insert_marker(rel,
-                                'Kit' + (str(i) if len(staged) > 1 else '')) + '.gcode'))
+                                'Kit' + (str(payload['plate_index']+1) if 'plate_index' in payload else str(i) if len(staged) > 1 else '')) + '.gcode'))
                              for i, path in enumerate(staged, 1)]
                     outputs = publish_group(pairs, collision=lambda p: os.path.join(
                         output_dir, b_suffix(os.path.basename(p))), tick=_job_tick, coherent=True)
@@ -34073,7 +34188,9 @@ def watch(directory, interval=5.0, once=False):
                         continue
                     job_label = (('Bricks plate %d/%d' % (payload['number'], payload['total']))
                                  if kind == 'bricksplate' else
-                                 ('Cake ' + str(payload.get('args', {}).get('part', ''))) if kind == 'cake'
+                                 ('Cake ' + str(payload.get('args', {}).get('part', ''))) if kind == 'cake' else
+                                 ('%s %d/%d' % (kind.title(),payload['plate_index']+1,payload['plate_total'])) if kind in ('brickkit','frame') and 'plate_index' in payload else
+                                 ('%s %d/%d' % (kind.title(),payload['plate_number'],payload['plate_total'])) if payload.get('plate_total')
                                  else kind.title())
                     if _spawn_job(job_label, 'persist:' + jid, fn,
                                   ram_min=500 if kind == 'bricksplate' else (110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures', 'brickkit', 'botanicals', 'filefix', 'obj', 'optimized') else 60),

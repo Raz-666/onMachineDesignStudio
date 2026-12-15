@@ -251,10 +251,69 @@ def _persist_cake_pair(root, values, request_id):
     return request_id
 
 
+def _persist_color_plates(root, kind, values, request_id):
+    """Commit source-free, colour-separated Bricks/Figures plates atomically."""
+    if not re.fullmatch(r'[0-9a-f]{32}', request_id): raise ValueError('invalid request id')
+    if kind == 'bricks':
+        if str(values.get('brick_mode','BY_LAYER')).upper().replace('-','_') != 'BY_LAYER': return False
+        colors=int(values.get('brick_colors',1) or 1)
+        raw=values.get('brick_jobs','')
+        if isinstance(raw,list):raw='|'.join(str(v) for v in raw)
+        segments=str(raw).replace('[','').replace(']','').replace("'",'').replace('"','').replace(', ','|').split('|')
+        codes=[]
+        for seg in segments:
+            match=re.fullmatch(r'([A-Za-z0-9]+):([0-9]{1,2})',seg.strip().strip(',').strip())
+            if not match:return False
+            code=re.sub(r'(\d)X',r'\1x',match.group(1).upper())
+            if code not in codes:codes.append(code)
+        count=min(max(1,colors),len(codes))
+    else:
+        if str(values.get('figures_mode','PARTS')).upper()!='PARTS' or str(values.get('figures_colormode','BY_LAYER')).upper().replace('-','_')!='BY_LAYER':return False
+        count=int(values.get('figures_colors',1) or 1)
+        if not 1<=count<=4:return False
+    if count<=1:return False
+    if count>8:return False
+    path=os.path.join(os.path.dirname(os.path.abspath(root).rstrip('/')),'.r2-generator-queue.sqlite3')
+    fd=os.open(path,os.O_CREAT|os.O_RDWR|getattr(os,'O_NOFOLLOW',0),0o600)
+    try:
+        st=os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:raise ValueError('unsafe queue database')
+        os.fchmod(fd,0o600)
+    finally:os.close(fd)
+    rows=[]
+    for i in range(count):
+        jid=request_id if i==0 else hashlib.sha256((kind+'-plate-%d:'%i+request_id).encode()).hexdigest()[:32]
+        item=dict(values, r2_plate_index=i, r2_plate_total=count)
+        body={'schema':1,'data':{'values':item,'source':'','revision':None,'map_revision':None,'preset_revision':None,'source_copy':None,'map_copy':None,'preset_copy':None}}
+        text=json.dumps(body,ensure_ascii=True,sort_keys=True,allow_nan=False)
+        if len(text.encode())>MAX_PAYLOAD:raise ValueError('request too large')
+        rows.append((jid,text))
+    db=sqlite3.connect(path,timeout=5)
+    try:
+        db.execute('PRAGMA synchronous=FULL');db.execute('PRAGMA journal_mode=DELETE')
+        db.execute('CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT NOT NULL, state TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL, detail TEXT NOT NULL DEFAULT "")')
+        db.execute('BEGIN IMMEDIATE')
+        existing=[db.execute('SELECT kind,payload FROM jobs WHERE id=?',(jid,)).fetchone() for jid,_ in rows]
+        for previous,(_,text) in zip(existing,rows):
+            if previous and previous!=('intake:'+kind,text):raise ValueError('request id already used')
+        pending=db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
+        if pending+sum(row is None for row in existing)>MAX_PENDING:raise ValueError('queue full')
+        now=time.time()
+        for previous,(jid,text) in zip(existing,rows):
+            if previous is None:db.execute('INSERT INTO jobs(id,kind,payload,state,created,updated) VALUES(?,?,?,?,?,?)',(jid,'intake:'+kind,text,'queued',now,now))
+        db.commit()
+    except BaseException:
+        db.rollback();raise
+    finally:db.close()
+    return True
+
+
 def persist(root, kind, values, request_id):
     """Protect a complete intake against concurrent snapshot reconciliation."""
     if kind == 'cake' and str(values.get('part','')).upper() == 'BOTH':
         return _persist_cake_pair(root, values, request_id)
+    if kind in ('bricks','figures') and _persist_color_plates(root,kind,values,request_id):
+        return request_id
     data_dir = os.path.dirname(os.path.abspath(root).rstrip('/'))
     with snapshot_lock(data_dir):
         valid_id = isinstance(request_id, str) and re.fullmatch(r'[0-9a-f]{32}', request_id)

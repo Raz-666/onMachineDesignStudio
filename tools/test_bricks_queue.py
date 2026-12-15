@@ -39,9 +39,9 @@ class BricksQueueTests(unittest.TestCase):
             records=[reg.get(x) for x in ids]
             self.assertTrue(all(x['state']=='succeeded' for x in records),records)
             names=[[Path(p).name for p in rec['outputs']] for rec in records]
-            self.assertEqual([['AX41More-Bricks1.gcode','AX41More-Bricks2.gcode'],
-                              ['AX41More-Bricks1B.gcode','AX41More-Bricks2B.gcode'],
-                              ['Figure100-Figures1.gcode','Figure100-Figures2.gcode'],
+            self.assertEqual([['AX41More-Bricks1.gcode'],['AX41More-Bricks2.gcode'],
+                              ['AX41More-Bricks1B.gcode'],['AX41More-Bricks2B.gcode'],
+                              ['Figure100-Figures1.gcode'],['Figure100-Figures2.gcode'],
                               ['Figure100-Figures.gcode'],['AX41More-Bricks.gcode'],['Figure100-FiguresB.gcode']],names)
             self.assertTrue(all('M600' in Path(rec['outputs'][0]).read_text() for rec in records[-2:]))
             self.assertTrue(all(pp._is_new_gen_path(str(Path(p).relative_to(root))) for rec in records for p in rec['outputs']))

@@ -28,17 +28,30 @@ class FrameQueueTests(unittest.TestCase):
             db.close();db=DurableQueue(data);self.addCleanup(db.close)
             state,registry,messages,env=QueueLifecycle().make_queue(root)
             state.update(durable_journal=db,durable_jobs={},durable_ready=True)
-            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])), '<worker>','exec'),env)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_frame_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])), '<worker>','exec'),env)
             ids=[]
             for index,(jid,kind,payload) in enumerate(db.queued()):
                 key=str(index);env['_spawn_job'](kind,key,env['_durable_job'](kind,payload),replay_id=jid);ids.append(state['job_ids'][key])
             with self.assertRaises(StopWorker):env['_job_worker']()
             results=[registry.get(x) for x in ids]
             self.assertTrue(all(x['state']=='succeeded' for x in results),results)
-            names=[[Path(p).name for p in x['outputs']] for x in results]
-            self.assertEqual([['Rect180x180-Frame1.gcode','Rect180x180-Frame2.gcode'],['Rect180x180-Frame1B.gcode','Rect180x180-Frame2B.gcode'],['Rect50x60-Frame.gcode']],names)
-            self.assertTrue(all(pp._is_new_gen_path(str(Path(p).relative_to(root))) for r in results for p in r['outputs']))
-            self.assertEqual(5,sum('_SELECT_FILE FILE=' in m for m in messages))
+            self.assertEqual('.json',Path(results[0]['outputs'][0]).suffix)
+            self.assertEqual('.json',Path(results[1]['outputs'][0]).suffix)
+            self.assertEqual('Rect50x60-Frame.gcode',Path(results[2]['outputs'][0]).name)
+            children=db.queued();self.assertEqual(4,len(children))
+            db.transition(children[1][0],'queued','cancelled')
+            db.close();db=DurableQueue(data);self.addCleanup(db.close)
+            state,registry,messages,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_submit_frame_plates']),copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<worker>','exec'),env)
+            ids=[]
+            for jid,kind,payload in db.queued():
+                env['_spawn_job'](kind,jid,env['_durable_job'](kind,payload),replay_id=jid);ids.append(state['job_ids'][jid])
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            results=[registry.get(x) for x in ids]
+            self.assertTrue(all(x['state']=='succeeded' for x in results),results)
+            self.assertEqual(['Rect180x180-Frame1.gcode','Rect180x180-Frame1B.gcode','Rect180x180-Frame2.gcode'],[Path(x['outputs'][0]).name for x in results])
+            self.assertEqual(3,sum('_SELECT_FILE FILE=' in m for m in messages))
             self.assertFalse(list(root.rglob('.r2parts-*')))
 
     def test_cancel_and_invalid_frame(self):
