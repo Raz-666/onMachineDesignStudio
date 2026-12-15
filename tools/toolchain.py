@@ -257,7 +257,7 @@ TOOL_REGISTRY = {
                          'required': True},   # R266: >1.0 = DEEP RELIEF
             # 26.37 DISPLACE: Delta-Tiefe (0 = aus; >0 = Displacement-Modus,
             # Flow-Konvention: E reitet die verschobene Sehnenlaenge)
-            'delta_mm': {'type': 'number', 'min': 0.5, 'max': 25.0,
+            'delta_mm': {'type': 'number', 'min': 0.0, 'max': 25.0,
                          'required': False, 'default': 0.0},
             # lcd_menues.cfg:3458: LCD-Index 1 = OUT, 0 = IN;
             # Engine-Default 'OUT' (r2_postproc.py:28286).
@@ -317,7 +317,7 @@ TOOL_REGISTRY = {
             # BOTH (2 Dateien) hat in Ketten keine Semantik (die Cake-
             # Regel) - der Enum lehnt es schon bei der Preset-Validierung
             # ab, der Adapter zur Laufzeit gleich mit
-            'part': {'type': 'enum', 'values': ('TOP', 'BOTTOM'),
+            'part': {'type': 'enum', 'values': ('TOP', 'BOTTOM', 'BOTH'),
                      'required': False, 'default': 'TOP'},
             'plane': {'type': 'enum', 'values': ('AUTO', 'MID', 'OFF'),
                       'required': False, 'default': 'AUTO'},
@@ -330,12 +330,9 @@ TOOL_REGISTRY = {
             # Meldung statt "unbekannt" kriegen.
             'sectors': {'type': 'int', 'min': 0, 'max': 2,
                         'required': False, 'default': 0,
-                        'note': 'Ketten: nur 0 - 3/4-part = LCD-only'},
+                        'note': 'Mehrteilige Ausgabe wird verzweigt weiterverarbeitet'},
         },
-        'rules': [{'a': 'sectors', 'op': 'is', 'value': 0,
-                   'msg': '3/4-part schreibt ein Stueck-Set (mehrere '
-                          'Dateien) - im Generator-Menue __preprint __mods __mold '
-                          'bauen, nicht in der Kette'}],
+        'rules': [],
     },
 
     # R273 (J2 bite 2): parametric BLANK mold - no input file needed
@@ -380,18 +377,15 @@ TOOL_REGISTRY = {
             'surface': {'type': 'enum', 'values': ('STANDARD', 'FINE',
                                                    'FUZZY'),
                         'required': False, 'default': 'STANDARD'},
-            'part': {'type': 'enum', 'values': ('TOP', 'BOTTOM'),
+            'part': {'type': 'enum', 'values': ('TOP', 'BOTTOM', 'BOTH'),
                      'required': False, 'default': 'TOP'},
             'plane': {'type': 'enum', 'values': ('AUTO', 'MID', 'OFF'),
                       'required': False, 'default': 'OFF'},
             'sectors': {'type': 'int', 'min': 0, 'max': 2,
                         'required': False, 'default': 0,
-                        'note': 'Ketten: nur 0 - 3/4-part = LCD-only'},
+                        'note': 'Mehrteilige Ausgabe wird verzweigt weiterverarbeitet'},
         },
-        'rules': [{'a': 'sectors', 'op': 'is', 'value': 0,
-                   'msg': '3/4-part schreibt ein Stueck-Set (mehrere '
-                          'Dateien) - im Generator-Menue __preprint __mods __mold '
-                          'bauen, nicht in der Kette'}],
+        'rules': [],
     },
 }
 
@@ -399,11 +393,11 @@ TOOL_REGISTRY = {
 TOOL_REGISTRY.update({
     'blocks': {'title':'Blocks - supported occupancy print', 'outputs':1,
         'params':{a:{'type':'number','min':1,'max':8,'default':3} for a in ('x','y','z')},'rules':[]},
-    'cake': {'title':'Cut & Split - one explicitly chosen half','outputs':1,'params':{
+    'cake': {'title':'Cut & Split - upper, lower, or both','outputs':1,'params':{
         'pitch':{'type':'number','min':-90,'max':90,'default':0},
         'roll':{'type':'number','min':-90,'max':90,'default':0},
         'zoff':{'type':'number','min':-50,'max':250,'default':5},
-        'part':{'type':'enum','values':('UPPER','LOWER'),'default':'UPPER'},
+        'part':{'type':'enum','values':('UPPER','LOWER','BOTH'),'default':'UPPER'},
         'reorient':{'type':'int','min':0,'max':1,'default':1}},'rules':[]},
     'plot': {'title':'Plot - frozen start overrides, pen files only','outputs':1,'params':{
         'speed':{'type':'int','min':10,'max':400,'default':100},
@@ -550,6 +544,10 @@ def registry_drift(registry=None, menu_data=None):
                 m_val = menu_spec.get(bound)
                 if bound in menu_spec and 'note' in menu_spec:
                     continue          # dynamische Menü-Grenze: nicht vergleichbar
+                # The chain's zero is the disabled sentinel; the LCD row is
+                # visible only in DISPLACE mode and starts at 0.5 mm.
+                if (tool, anchor_name, bound, a_val, m_val) == ('texture', 'delta_mm', 'min', 0.0, 0.5):
+                    continue
                 if a_val is not None and m_val is not None and a_val != m_val:
                     drift.append('%s.%s: Anker-%s=%r != Menü-%s=%r'
                                  % (tool, anchor_name, bound, a_val,
@@ -618,6 +616,9 @@ def _validate_params(tool, params, where, errors, registry):
         if pspec.get('required') and name not in params:
             errors.append('%s: Pflichtparameter "%s" fehlt (Werkzeug "%s")'
                           % (where, name, tool))
+    delta = params.get('delta_mm') if tool == 'texture' else None
+    if _is_number(delta) and 0 < delta < 0.5:
+        errors.append('%s: texture delta_mm must be 0 (off) or at least 0.5 mm' % where)
     for rule in registry[tool].get('rules', ()):
         a = params.get(rule['a'])
         b = params.get(rule['b']) if 'b' in rule else None
@@ -639,13 +640,10 @@ def _validate_params(tool, params, where, errors, registry):
 def effective_outputs(tool, params, registry=None):
     """Wirkliche Ausgabemenge eines Kettenschritts.
 
-    cake/mold/mold_blank erzeugen je nach 'part'/'sectors' EINE Datei
-    (explizit gewaehlter Teil) oder mehrere (BOTH / Stueck-Set). Ein Teil
-    ist linear weiterverarbeitbar (1 Ausgabe) und damit KETTENFAEHIG -
-    der Adapter in toolchain_steps erzwingt dasselbe. Die Mehrdatei-Modi
-    gehoeren in das jeweilige Standalone-Generator-Menue. Alle uebrigen
-    Werkzeuge sind ohnehin 1:1 (universal: jede G-Code-Datei, beliebig oft,
-    manuell oder verkettet - Nutzer-Vertrag 2026-12-12)."""
+    Cake/Mold erzeugen je nach Parametern ein oder mehrere Ergebnisse.
+    Mehrteilige Schritte werden vom Queue-Runner verzweigt, die nachfolgenden
+    Schritte auf jeden Zweig einzeln angewendet. Der Wert ist ein Erkennungs-
+    merkmal, keine exakte Anzahl der Sektor-Dateien."""
     reg = (registry or TOOL_REGISTRY).get(tool, {})
     n = reg.get('outputs', 1)
     if tool in ('cake', 'mold', 'mold_blank'):
@@ -717,8 +715,8 @@ def validate_preset(preset, registry=None):
                           % (where, tool, ', '.join(sorted(registry))))
             continue
         _eff_out = effective_outputs(tool, step.get('params') or {}, registry)
-        if _eff_out != 1:
-            if tool in ('cake', 'mold', 'mold_blank'):
+        if _eff_out != 1 and tool not in ('cake', 'mold', 'mold_blank'):
+            if tool in ('mold', 'mold_blank'):
                 errors.append('%s: %s erzeugt mit diesen Einstellungen %d '
                               'Dateien - eine lineare Kette braucht genau '
                               'eine (Teil UPPER/LOWER bzw. TOP/BOTTOM '

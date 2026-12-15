@@ -176,20 +176,18 @@ class ValidationTests(unittest.TestCase):
         self.assertTrue(any('"start" (40) muss <= "end" (10)' in e
                             for e in errors), errors)
 
-    def test_multi_output_tool_rejected_in_chains(self):
-        """Cake (PART=BOTH -> 2 Dateien) hat in Ketten noch keine Semantik."""
+    def test_unknown_multi_output_contract_not_silently_accepted(self):
         original = toolchain.TOOL_REGISTRY
         patched = dict(original)
-        patched['cake'] = {'title': 'Cake', 'outputs': 2, 'params': {},
-                           'rules': []}
+        patched['mirror'] = {'title': 'Unknown multi-output adapter', 'outputs': 2,
+                             'params': {}, 'rules': []}
         try:
             toolchain.TOOL_REGISTRY = patched
-            preset = {'schema': toolchain.SCHEMA, 'name': 'Mit Cake',
-                      'steps': [{'tool': 'cake', 'params': {}}]}
+            preset = {'schema': toolchain.SCHEMA, 'name': 'Unknown',
+                      'steps': [{'tool': 'mirror', 'params': {}}]}
             ok, errors = toolchain.validate_preset(preset)
             self.assertFalse(ok)
-            self.assertTrue(any('mehrere Ausgaben' in e for e in errors),
-                            errors)
+            self.assertTrue(any('mehrere Ausgaben' in e for e in errors), errors)
         finally:
             toolchain.TOOL_REGISTRY = original
 
@@ -471,14 +469,13 @@ class MenuRegistryTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertTrue(any('ueber Maximum 720' in e for e in errors), errors)
 
-    def test_cake_is_rejected_in_chains_via_menu_registry(self):
+    def test_cake_both_is_allowed_via_menu_registry(self):
         registry = toolchain.build_registry(toolchain.load_menu_data())
         preset = {'schema': toolchain.SCHEMA, 'name': 'Mit Cake',
                   'steps': [{'tool': 'cake',
                              'params': {'pitch': 15.0, 'part':'BOTH'}}]}
         ok, errors = toolchain.validate_preset(preset, registry=registry)
-        self.assertFalse(ok)
-        self.assertTrue(any('part' in e for e in errors), errors)
+        self.assertTrue(ok, errors)
 
     def test_corrected_anchor_bounds_follow_the_menu(self):
         """Anker wurden an die Menue-Wahrheit angeglichen (frueher falsch:
@@ -796,7 +793,7 @@ class TestR285JobList(unittest.TestCase):
         self.assertTrue(ok, errors)
         ok, errors = toolchain.validate_chain(
             [{'tool': 'cake', 'params': {'part':'BOTH'}}])
-        self.assertFalse(ok)                         # 2 Ausgaben: Kettensperre
+        self.assertTrue(ok, errors)                  # BOTH branches downstream
 
     def test_preset_jobs_roundtrip(self):
         jobs = [{'tool': 'scale', 'params': {'x': 110, 'y': 110}},

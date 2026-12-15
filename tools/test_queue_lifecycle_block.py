@@ -335,6 +335,26 @@ class QueueLifecycle(unittest.TestCase):
                 self.assertEqual('succeeded' if valid else 'failed',reg.get(jid)['state'])
                 self.assertEqual(valid, any('_SELECT_FILE FILE="Range/new.gcode"' in m for m in messages))
 
+    def test_multipart_durable_job_registers_all_four_sd_entries(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);(root/'source.gcode').write_text('G90\nG1 X1\n')
+            out=root/'Molds';out.mkdir()
+            state,reg,messages,env=self.make_queue(root)
+            def make_mold(*args, **kwargs):
+                names=['Part%d.gcode' % i for i in range(4)]
+                for name in names:(out/name).write_text('G90\nG1 X1\n')
+                return str(out/names[0]), {'files': names}
+            env.update(_preview_key=lambda *a:(1,2,3), _gensub=lambda *a:str(out), make_mold=make_mold)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+                         '<actual multi callback>','exec'),env)
+            payload={'source':'source.gcode','revision':[1,2,3],'args':{}}
+            env['_spawn_job']('Mold','key',env['_durable_job']('mold',payload))
+            jid=state['job_ids']['key']
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(jid)['state'])
+            for i in range(4):
+                self.assertIn('_SELECT_FILE FILE="Molds/Part%d.gcode"' % i, ''.join(messages))
+
     def test_error_reason_reaches_user_without_gcode_injection(self):
         with tempfile.TemporaryDirectory() as d:
             state,reg,messages,env=self.make_queue(d)

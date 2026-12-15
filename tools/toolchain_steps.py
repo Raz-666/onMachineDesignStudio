@@ -16,8 +16,8 @@
 #              Watcher, r2_postproc.py:28276)
 #
 # Die Engines benennen ihre Ausgaben selbst (z. B. <stem>_L10-40.gcode) —
-# der Plan diktiert Vnn_<stem>.gcode. Der Adapter verschiebt (os.replace,
-# gleiches Dateisystem: out_dir == Workspace des Schritts). Engine-Metadaten
+# der Plan diktiert Vnn_<stem>.gcode. Der lineare Adapter veröffentlicht
+# ohne Überschreiben mittels Hardlink und entfernt danach seinen Quellnamen. Engine-Metadaten
 # (_meta_finalize-Sidecars) entstehen pro Zwischenstand und sind für die
 # Kette bedeutungslos; die ENDAUSGabe bekommt ihre Meta in Phase 2b/2 vom
 # Watcher-Verbund (dokumentiert, hier nicht erfunden).
@@ -38,9 +38,8 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _PP = None
 _TEX = None
 
-# Werkzeuge, für die es echte Adapter gibt (cake bleibt gesperrt: 2 Ausgaben;
-# mold R270: Ketten sind einseitig - part=BOTH lehnt der Adapter ab, das
-# LCD-Menü des Generators liegt in __gen __mold, nicht in __mods).
+# Echte Adapter. Mehrfachausgaben laufen über run_branching_chain; die
+# ältere lineare Adapter-API verarbeitet dagegen nur ein Ergebnis pro Schritt.
 SYSTEM_TOOLS = ('range', 'scale', 'texture', 'twist', 'mirror', 'mold',
                   'mold_blank', 'blocks', 'cake', 'plot')
 
@@ -86,7 +85,7 @@ def _relocate(engine_out, out_path):
     return out_path
 
 
-def system_step_runner(tool, params, bed=None, nozzle=.4):
+def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False):
     """Baut einen step_runner(step, in_path, out_path) für ein echtes Werkzeug.
 
     bed=(x0, y0, x1, y1) ist optional — ohne Angabe fragt der Adapter
@@ -181,13 +180,10 @@ def system_step_runner(tool, params, bed=None, nozzle=.4):
             freeze_plot(in_path,out_path,params,limits)
 
         elif tool == 'mold':
-            # R270 (J2): the casting mold around the CURRENT file. Chains
-            # are single-sided: part=BOTH writes TWO files (bottom + top)
-            # and stays refused - the cake rule; the standalone LCD path
-            # (mold_nonce via the __gen menu) does BOTH.
+            # Multi-output calls are handled by the branch-capable runner.
             part = str(_pick(params, 'part', 'mold_part',
                              default='TOP') or 'TOP').upper()
-            if part == 'BOTH':
+            if part == 'BOTH' and not multi:
                 raise ValueError('mold: part=BOTH schreibt ZWEI Dateien '
                                  '(Unten + Oben) und bleibt in Ketten '
                                  'gesperrt - part TOP oder BOTTOM waehlen '
@@ -196,16 +192,14 @@ def system_step_runner(tool, params, bed=None, nozzle=.4):
                                default='CONICAL') or 'CONICAL').upper()
             plane = str(_pick(params, 'plane', 'mold_plane',
                               default='AUTO') or 'AUTO').upper()
-            # R271: sector pieces = MEHRERE Dateien - in Ketten gepinnt
-            # (die is-0-Regel der Registry weiss es, der Adapter ist die
-            # zweite Schicht, falls ein Menue-Alias durchsickert)
+            # Sector pieces are returned as independent branches in multi mode.
             try:
                 sectors271 = int(float(_pick(params, 'sectors',
                                              'mold_sectors',
                                              default=0) or 0))
             except (TypeError, ValueError):
                 sectors271 = 0
-            if sectors271:
+            if sectors271 and not multi:
                 raise ValueError('mold: sectors=%d schreibt ein Stueck-'
                                  'Set (3/4-part, mehrere Dateien) - im '
                                  'Generator-Menue __gen __mold bauen, '
@@ -229,7 +223,9 @@ def system_step_runner(tool, params, bed=None, nozzle=.4):
                 plane=('OFF' if plane == 'OFF'
                        else ('MID' if plane == 'MID' else 'AUTO')),
                 z_off=float(_pick(params, 'zoff', 'mold_zoff', default=0.0)),
-                out_dir=workspace, bed=limits)
+                sectors=sectors271, out_dir=workspace, bed=limits)
+            if multi:
+                return [os.path.join(workspace, name) for name in _info['files']]
             _relocate(out, out_path)
 
         elif tool == 'mold_blank':
@@ -242,7 +238,7 @@ def system_step_runner(tool, params, bed=None, nozzle=.4):
             # h-12); only the depth rides in the chain.
             part = str(_pick(params, 'part', 'mold_part',
                              default='TOP') or 'TOP').upper()
-            if part == 'BOTH':
+            if part == 'BOTH' and not multi:
                 raise ValueError('mold_blank: part=BOTH schreibt ZWEI '
                                  'Dateien (Unten + Oben) und bleibt in '
                                  'Ketten gesperrt - part TOP oder BOTTOM '
@@ -254,7 +250,7 @@ def system_step_runner(tool, params, bed=None, nozzle=.4):
                                              default=0) or 0))
             except (TypeError, ValueError):
                 sectors273 = 0
-            if sectors273:
+            if sectors273 and not multi:
                 raise ValueError('mold_blank: sectors=%d schreibt ein '
                                  'Stueck-Set (3/4-part, mehrere Dateien) '
                                  '- im Generator-Menue __gen __mold '
@@ -294,7 +290,9 @@ def system_step_runner(tool, params, bed=None, nozzle=.4):
                 part=part,
                 plane=('OFF' if plane273 == 'OFF'
                        else ('MID' if plane273 == 'MID' else 'AUTO')),
-                out_dir=workspace, bed=limits)
+                sectors=sectors273, out_dir=workspace, bed=limits)
+            if multi:
+                return [os.path.join(workspace, name) for name in _info['files']]
             _relocate(out, out_path)
 
         elif tool == 'texture':
@@ -351,3 +349,51 @@ def plan_step_runner(plan, bed=None, nozzle=.4):
         return runners[step['job']](step, in_path, out_path)
 
     return runner
+
+
+def run_branching_chain(plan, workspace, input_path, bed, nozzle=.4, tick=None):
+    """Run each following step on every Cake output, in private directories.
+
+    All branches must validate; nothing escapes the workspace here. Caller
+    publishes the returned final paths only after all branches have completed.
+    """
+    import toolchain
+    from r2_cake import cut_cake
+    error = toolchain.default_validator(input_path)
+    if error:
+        raise ValueError('invalid chain source: %s' % error)
+    current = [input_path]
+    for index, step in enumerate(plan['steps'], 1):
+        produced = []
+        for branch, source in enumerate(current, 1):
+            if tick:
+                tick()
+            directory = os.path.join(workspace, 'step%dbranch%d' % (index, branch))
+            os.makedirs(directory)
+            params = step.get('params', {})
+            if step['tool'] == 'cake' and str(params.get('part', 'UPPER')).upper() == 'BOTH':
+                results, _ = cut_cake(source, out_dir=directory,
+                    pitch=float(params.get('pitch', 0)), roll=float(params.get('roll', 0)),
+                    z_offset=float(params.get('zoff', 5)), part='BOTH',
+                    reorient=bool(params.get('reorient', 1)), bed=bed, tick=tick)
+            elif step['tool'] in ('mold', 'mold_blank'):
+                destination = os.path.join(directory, 'result.gcode')
+                results = system_step_runner(step['tool'], params, bed=bed, nozzle=nozzle, multi=True)(
+                    step, source, destination)
+            else:
+                destination = os.path.join(directory, 'result.gcode')
+                system_step_runner(step['tool'], params, bed=bed, nozzle=nozzle)(
+                    step, source, destination)
+                results = [destination]
+            if not results:
+                raise ValueError('chain step %d branch %d produced no files' % (index, branch))
+            for result in results:
+                if (os.path.commonpath((os.path.realpath(directory), os.path.realpath(result)))
+                        != os.path.realpath(directory) or os.path.islink(result)):
+                    raise ValueError('chain engine returned a path outside its private workspace')
+                error = toolchain.default_validator(result)
+                if error:
+                    raise ValueError('chain step %d branch %d invalid: %s' % (index, branch, error))
+                produced.append(result)
+        current = produced
+    return current

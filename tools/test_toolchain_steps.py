@@ -128,13 +128,41 @@ class SystemAdapterTests(unittest.TestCase):
             path = os.path.join(kwargs['out_dir'], 'engine.gcode')
             with open(path, 'w') as f: f.write('output')
             return path, {}
-        with patch.object(r2_postproc, 'apply_scale', side_effect=fake_scale):
+        with patch.object(toolchain_steps, '_engines', return_value=(r2_postproc, None)), \
+             patch.object(r2_postproc, 'apply_scale', side_effect=fake_scale):
             runner = toolchain_steps.system_step_runner(
                 'scale', {'x': 100, 'y': 100, 'mid_x': 150, 'mid_pos': 0},
                 bed=(0, 0, 220, 220))
             runner({}, self.input_path, os.path.join(self.base, 'out.gcode'))
         self.assertEqual(0, captured['scale_xy_mid_pos'])
         self.assertEqual(1.5, captured['scale_xy_mid_x'])
+
+    def test_blank_both_produces_two_valid_branch_outputs(self):
+        plan=self._plan([{'tool':'mold_blank','params':{'part':'BOTH',
+            'shape':'MEDALLION','dia':20,'thick':4,'wall':5,'pocket_t':0}}])
+        workspace=os.path.join(self.base,'branches');os.mkdir(workspace)
+        outputs=toolchain_steps.run_branching_chain(plan,workspace,self.input_path,
+                                                    bed=(0,0,220,220))
+        self.assertEqual(2,len(outputs))
+        self.assertTrue(all(os.path.isfile(p) for p in outputs))
+        self.assertTrue(all(toolchain.default_validator(p) is None for p in outputs))
+
+    def test_mold_sector_parameters_and_all_results_forwarded(self):
+        from unittest.mock import patch
+        import r2_postproc
+        calls=[]
+        def fake_mold(src, **kw):
+            calls.append(kw)
+            for name in ('first.gcode','second.gcode','third.gcode'):
+                with open(os.path.join(kw['out_dir'],name),'w') as f: f.write('G1 X1 Y1 E1\n')
+            return os.path.join(kw['out_dir'],'first.gcode'), {'files':['first.gcode','second.gcode','third.gcode']}
+        plan=self._plan([{'tool':'mold','params':{'part':'TOP','sectors':1}}])
+        workspace=os.path.join(self.base,'branches');os.mkdir(workspace)
+        with patch.object(toolchain_steps,'_engines',return_value=(r2_postproc,None)), \
+             patch.object(r2_postproc,'make_mold',side_effect=fake_mold):
+            outputs=toolchain_steps.run_branching_chain(plan,workspace,self.input_path,bed=(0,0,220,220))
+        self.assertEqual(1,calls[0]['sectors'])
+        self.assertEqual(3,len(outputs))
 
     def test_unknown_tool_has_no_adapter(self):
         with self.assertRaises(ValueError):
@@ -165,16 +193,16 @@ class SystemAdapterTests(unittest.TestCase):
         with open(self.input_path, 'rb') as handle:   # Quelle unangetastet
             self.assertEqual(handle.read(), _before)
 
-    def test_mold_both_refused_in_chains(self):
+    def test_mold_both_allowed_for_branching_not_linear_adapter(self):
         """part=BOTH (2 Dateien) lehnt schon die Preset-Validierung ab -
         der Enum kennt nur TOP/BOTTOM; der Adapter prueft doppelt."""
         preset = {'schema': toolchain.SCHEMA, 'name': 'Mold BOTH',
                   'steps': [{'tool': 'mold',
                              'params': {'part': 'BOTH'}}]}
         ok, errors = toolchain.validate_preset(preset)
-        self.assertFalse(ok)
-        self.assertTrue(any('"part"' in e and 'enum' in e for e in errors),
-                        errors)
+        self.assertTrue(ok, errors)
+        # The legacy single-output adapter still refuses a multi-output call;
+        # the actual queue dispatches it through run_branching_chain instead.
         runner = toolchain_steps.system_step_runner(
             'mold', {'part': 'BOTH'})
         with self.assertRaises(ValueError) as ctx:
@@ -206,16 +234,16 @@ class SystemAdapterTests(unittest.TestCase):
         # der Relief-Sitz: der Boss druckt zentral ueber dem Bett-Zentrum
         self.assertIn(';LAYER_CHANGE', body)
 
-    def test_mold_blank_both_and_sectors_refused_in_chains(self):
+    def test_mold_blank_both_and_sectors_allowed_for_branching(self):
         """part=BOTH und sectors>0 bleiben in Ketten gesperrt (Stueck-
         bzw. Zwei-Dateien-Semantik) - Enum vorab, Adapter doppelt."""
         preset = {'schema': toolchain.SCHEMA, 'name': 'Blank BOTH',
                   'steps': [{'tool': 'mold_blank',
                              'params': {'part': 'BOTH'}}]}
         ok, errors = toolchain.validate_preset(preset)
-        self.assertFalse(ok)
-        self.assertTrue(any('"part"' in e and 'enum' in e for e in errors),
-                        errors)
+        self.assertTrue(ok, errors)
+        # The legacy single-output adapter still refuses a multi-output call;
+        # the actual queue dispatches it through run_branching_chain instead.
         runner = toolchain_steps.system_step_runner(
             'mold_blank', {'part': 'BOTH'})
         with self.assertRaises(ValueError) as ctx:

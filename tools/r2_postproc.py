@@ -32705,18 +32705,26 @@ def watch(directory, interval=5.0, once=False):
                     def checkpoint(_index):
                         _job_tick(step=25)
                         return False
-                    report = toolchain.run_chain(plan, workspace, src, runner,
-                                                 cancel_check=checkpoint)
-                    if _JOB_STATE.get('kill'):
-                        raise _JobCancelled(_JOB_STATE['kill'])
-                    if not report['ok']:
-                        raise ValueError(report['error'])
-                    final = report['final_output']
-                    _finalize_before_ready([final], src=src)
+                    if any(toolchain.effective_outputs(step['tool'], step['params']) > 1
+                           for step in plan['steps']):
+                        finals = toolchain_steps.run_branching_chain(
+                            plan, workspace, src, bed=bed, nozzle=nozzle,
+                            tick=lambda: _job_tick(step=25))
+                    else:
+                        report = toolchain.run_chain(plan, workspace, src, runner,
+                                                     cancel_check=checkpoint)
+                        if _JOB_STATE.get('kill'):
+                            raise _JobCancelled(_JOB_STATE['kill'])
+                        if not report['ok']:
+                            raise ValueError(report['error'])
+                        finals = [report['final_output']]
+                    _finalize_before_ready(finals, src=src)
                     _job_tick(step=25)
-                    name = insert_marker(os.path.splitext(os.path.basename(rel))[0], 'Chain') + '.gcode'
-                    target = os.path.join(output_dir, name)
-                    outputs = publish_group([(final, target)], collision=lambda p: os.path.join(
+                    stem = os.path.splitext(os.path.basename(rel))[0]
+                    pairs = [(final, os.path.join(output_dir, insert_marker(
+                        stem, 'Chain' + (str(i) if len(finals) > 1 else '')) + '.gcode'))
+                        for i, final in enumerate(finals, 1)]
+                    outputs = publish_group(pairs, collision=lambda p: os.path.join(
                         os.path.dirname(p), b_suffix(os.path.basename(p))))
                 print('[toolchain] %d step(s): %s' % (len(plan['steps']), outputs[0]), flush=True)
             elif kind == 'mold':
@@ -32768,9 +32776,10 @@ def watch(directory, interval=5.0, once=False):
                 raise ValueError('Source changed during generation; inspect output and retry')
             # Durable modifiers can rely solely on the broad
             # file browser refresh, which is deliberately paused in a held
-            # print dialog. Publish at most three exact generated paths through
-            # the bounded fresh-file list, after the worker validates them.
-            for output in list(outputs or [])[-3:]:
+            # print dialog. The SD Generated list holds twelve entries; offer
+            # each of the last twelve exact paths after worker validation.
+            # The separate recent shortcuts continue to show only three.
+            for output in list(outputs or [])[-12:]:
                 candidate = os.path.relpath(output, directory)
                 if (candidate.lower().endswith('.gcode') and
                         not candidate.lower().endswith(('.stl.gcode', '.obj.gcode')) and
@@ -36263,6 +36272,12 @@ def watch(directory, interval=5.0, once=False):
                             jobs, 'LCD chain',
                             description='Am LCD gebaute Kette (%d Jobs)'
                                         % len(jobs))
+                    # Older nonce senders also use the branch-capable path.
+                    if any(_tcl.effective_outputs(step['tool'], step.get('params')) > 1
+                           for step in pre['steps']):
+                        return _durable_job('toolchain', {'source': rel,
+                            'revision': list(_preview_key('', os.path.join(directory, rel))),
+                            'preset': pre})()
                     # R259: lift the V-number to the next free one - a
                     # second run of the same preset must never collide with
                     # the first run's final output (S22: never overwrite).
