@@ -465,3 +465,6 @@ Fehlermeldung ersetzte stille Abschneiden eines zu grossen Layerbereichs.
 Die Erwartungen sind an den aktuellen Vertrag angepasst; der restliche Test
 wird weiterhin ausgefuehrt. Weitere Queue-Familien, Transform-Syntax und der
 projektweite Installations-/Release-Abgleich sind weiterhin offen.
+
+### WIP: Cake-Abbruch und Mold-Queue
+Cake prüft kooperativen Abbruch auch beim Geometriescan, Aufbau und vor der Veröffentlichung; Worker übergeben den Tick. Bereits veröffentlichte Teile eines mehrteiligen Ergebnisses bleiben bei späterem Abbruch/Fehler bestehen: die Ausgabe ist nicht transaktional. Mold-Aufträge aus `MOLD_CREATE` werden mit Dateirevision und Parametern dauerhaft aufgenommen und seriell verarbeitet; alte Nonces bleiben für ältere Aufrufer erhalten. Mold veröffentlicht ohne Überschreiben durch Hardlinks; bei Konflikten oder Fehlern nach dem ersten Teil können bereits veröffentlichte Teile bleiben. Hardlink-Unterstützung ist erforderlich. Offline wurden zwei unterschiedliche Mold-Snapshots nach Journal-Neustart mit realer Engine und Worker verarbeitet und registriert; Hardware und weitere Mold-Varianten sind nicht geprüft. Weitere Nonce-Familien und Recovery-Abgleich bleiben offen. Kein Release.

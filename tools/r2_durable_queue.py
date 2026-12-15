@@ -61,7 +61,7 @@ class DurableQueue:
             self._fd = None
 
     def enqueue(self, kind, payload):
-        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake') or not isinstance(payload, dict):
+        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold') or not isinstance(payload, dict):
             raise ValueError('unsupported durable generator job')
         text = json.dumps({'schema': self.SCHEMA, 'data': payload},
                           ensure_ascii=True, sort_keys=True, allow_nan=False)
@@ -106,7 +106,7 @@ class DurableQueue:
 
     def upgrade_intake(self, jid, kind, payload):
         """Atomically replace a raw intake snapshot with its executable data."""
-        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake'):
+        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold'):
             raise ValueError('unsupported intake kind')
         text = json.dumps({'schema': self.SCHEMA, 'data': payload},
                           ensure_ascii=True, sort_keys=True, allow_nan=False)

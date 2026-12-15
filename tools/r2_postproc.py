@@ -18055,7 +18055,9 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
                 files290.append(fn290)
 
             for (t290, o290) in pending270:
-                os.replace(t290, o290)
+                # Do not clobber a file created after the name check.
+                os.link(t290, o290)
+                os.unlink(t290)
             if filled290:
                 notes.append('%d enclosed-hole cell fills across the '
                              'slabs - silhouette mode: through-holes '
@@ -18518,7 +18520,9 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
                 files290.append(fn290)
 
             for (t290, o290) in pending270:
-                os.replace(t290, o290)
+                # Do not clobber a file created after the name check.
+                os.link(t290, o290)
+                os.unlink(t290)
             if filled290:
                 notes.append('%d enclosed-hole cell fills across the '
                              'slabs - silhouette mode: through-holes '
@@ -19085,7 +19089,9 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
             return
         _commit270_done[0] = True
         for (tmp270, out270) in pending270:
-            os.replace(tmp270, out270)
+            # Fail explicitly rather than overwrite a competing writer.
+            os.link(tmp270, out270)
+            os.unlink(tmp270)
 
     _commit270()
 
@@ -31233,6 +31239,35 @@ def _intake_payload(kind, snapshot, directory):
         if axis not in ('x', 'y') or len(obj) > 200 or any(ord(c) < 32 or c in '\";#' for c in obj):
             raise ValueError('invalid mirror axis or object name')
         payload['args'] = {'axis': axis, 'obj': obj or None}
+    elif kind == 'mold':
+        def number(key, default):
+            value = float(values.get(key, default))
+            if not math.isfinite(value):
+                raise ValueError('invalid mold parameter ' + key)
+            return value
+        def choice(key, default, options):
+            value = str(values.get(key, default)).upper()
+            if value not in options:
+                raise ValueError('invalid mold parameter ' + key)
+            return value
+        sectors = int(number('mold_sectors', 0))
+        if sectors not in (0, 1, 2):
+            raise ValueError('invalid mold sectors')
+        cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+        payload['args'] = dict(
+            wall=number('mold_wall', 5), gap=number('mold_gap', .15),
+            pour_d=number('mold_pour', 8), vent_d=number('mold_vent', 2.5),
+            pin_d=number('mold_pin', 3), draft=number('mold_draft', 0),
+            z_off=number('mold_zoff', 0), sectors=sectors,
+            funnel=choice('mold_funnel', 'CONICAL', ('CONICAL', 'NONE')),
+            surface=choice('mold_surface', 'STANDARD', ('STANDARD', 'FINE', 'FUZZY')),
+            layout=choice('mold_layout', 'AUTO', ('AUTO', 'VSPLIT', 'FLAT')),
+            part=choice('mold_part', 'BOTH', ('BOTH', 'TOP', 'BOTTOM')),
+            plane=choice('mold_plane', 'AUTO', ('AUTO', 'MID', 'OFF')),
+            sec_half=choice('mold_sec_half', 'AUTO', ('AUTO', 'TOP', 'BOTTOM')),
+            master=str(values.get('mold_master', False)).lower() in ('1', 'true', 'on', 'yes'),
+            material=str(values.get('material', 'PLA')), bed=_bed_limits(cfg),
+            nozzle=_gen_nozzle(directory), version=max(1, min(int(number('gen_version', 1)), 99)))
     elif kind == 'cake':
         pitch, roll, z = (float(values[k]) for k in ('pitch', 'roll', 'z_offset'))
         part, reorient = str(values['part']).upper(), values['reorient']
@@ -32624,10 +32659,19 @@ def watch(directory, interval=5.0, once=False):
                 output, info = transform(src, out_dir=_gensub(directory, kind), **args)
                 print('[%s] %s: completed' % (kind, info.get('file', output)), flush=True)
                 outputs = [output]
+            elif kind == 'mold':
+                mold_dir = _gensub(directory, 'mold')
+                _, info = make_mold(src, out_dir=mold_dir, **dict(payload['args']))
+                files = info['files']
+                if not files or any(not isinstance(f, str) or os.path.basename(f) != f for f in files):
+                    raise ValueError('mold returned invalid output names')
+                outputs = [os.path.join(mold_dir, f) for f in files]
+                print('[mold] %d file(s) generated' % len(outputs), flush=True)
             elif kind == 'cake':
                 from r2_cake import cut_cake
                 outputs, info = cut_cake(src, out_dir=_gensub(directory, 'cake'),
                                          bed=_bed_limits(os.path.join(directory, rel)),
+                                         tick=lambda: _job_tick(step=25),
                                          **dict(payload['args']))
                 print('[cake] %s: completed' % ', '.join(info['file']), flush=True)
             elif kind == 'texture':
@@ -32871,7 +32915,7 @@ def watch(directory, interval=5.0, once=False):
                             print('[queue] failed to notify invalid request: %r' % _notice_error, flush=True)
                         continue
                     if _spawn_job(kind.title(), 'persist:' + jid, fn,
-                                  ram_min=110 if kind in ('blocks', 'texture') else 60,
+                                  ram_min=110 if kind in ('blocks', 'texture', 'mold') else 60,
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1
@@ -36291,7 +36335,8 @@ def watch(directory, interval=5.0, once=False):
                             os.path.join(directory, rel),
                             yaw=yaw, pitch=pitch, roll=roll,
                             z_offset=zoff, part=part, reorient=reo,
-                            out_dir=_gensub(directory, 'cake'), bed=bed)
+                            out_dir=_gensub(directory, 'cake'), bed=bed,
+                            tick=lambda: _job_tick(step=25))
                         _msg = ('Cake cut: %s -> %s (plane yaw %.1f / '
                                 'pitch %.1f / roll %.1f at z %.1f, %s'
                                 '%d segments above / %d below - E splits '

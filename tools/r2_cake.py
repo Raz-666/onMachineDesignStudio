@@ -196,7 +196,7 @@ def _rewrite_metadata_line(line, n_layers, used_types):
     return line
 
 
-def _finalize_atomic(body_tmp, dst_path, meta_line, n_layers, used_types):
+def _finalize_atomic(body_tmp, dst_path, meta_line, n_layers, used_types, tick=None):
     """Stream body_tmp into dst_path atomically with patched layer metadata."""
     out_dir = os.path.dirname(os.path.abspath(dst_path))
     fd, final_tmp = tempfile.mkstemp(prefix='.r2cake_', suffix='.tmp',
@@ -205,6 +205,8 @@ def _finalize_atomic(body_tmp, dst_path, meta_line, n_layers, used_types):
         with os.fdopen(fd, 'w', encoding='utf-8') as out, \
                 open(body_tmp, 'r', encoding='utf-8', errors='replace') as inp:
             for idx, raw in enumerate(inp):
+                if tick and idx % 512 == 0:
+                    tick()
                 if idx == 3 and meta_line:
                     out.write(meta_line)
                 if raw.endswith('\n'):
@@ -220,6 +222,8 @@ def _finalize_atomic(body_tmp, dst_path, meta_line, n_layers, used_types):
         # and follow the common B-collision naming convention.
         from r2_output_names import b_suffix
         candidate = dst_path
+        if tick:
+            tick()
         for _ in range(10000):
             try:
                 os.link(final_tmp, candidate, follow_symlinks=False)
@@ -252,7 +256,7 @@ def _iter_source_pts(src):
     raise NotImplementedError   # kept inline for speed and single state
 
 
-def _scan_geometry(src, w_of, trans=None):
+def _scan_geometry(src, w_of, trans=None, tick=None):
     """Scan source moves honoring G90/G91, M82/M83, G92, sloped Z, and arcs."""
     min_all = [1e9, 1e9, 1e9]
     max_all = [-1e9, -1e9, -1e9]
@@ -306,7 +310,9 @@ def _scan_geometry(src, w_of, trans=None):
                     tb_max[k] = max(tb_max[k], q[k])
 
     with open(src, errors='replace') as fi:
-        for line in fi:
+        for line_no, line in enumerate(fi):
+            if tick and line_no % 512 == 0:
+                tick()
             if lh_hint is None:
                 mh = _LH_MACRO_RE.search(line) or _LH_COMMENT_RE.match(line)
                 if mh:
@@ -406,7 +412,7 @@ def _scan_geometry(src, w_of, trans=None):
 
 
 def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
-             part='BOTH', reorient=False, bed=None):
+             part='BOTH', reorient=False, bed=None, tick=None):
     """Returns (paths, info). paths = list of the written files."""
     part = str(part).upper()
     if part not in ('UPPER', 'LOWER', 'BOTH'):
@@ -467,7 +473,7 @@ def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
     # ---- pass 1: bbox of everything / upper / lower + transformed upper -
     (min_all, max_all, min_up, max_up, min_lo, max_lo,
      tb_min, tb_max, lh) = _scan_geometry(
-        src, w_of, trans=trans if want_up else None)
+        src, w_of, trans=trans if want_up else None, tick=tick)
 
     if min_all[0] > max_all[0]:
         raise ValueError('no moves with X/Y in %s - nothing to cut' % base)
@@ -741,7 +747,9 @@ def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
                         segs_up += 1
 
         with open(src, errors='replace') as fi:
-            for line in fi:
+            for line_no, line in enumerate(fi):
+                if tick and line_no % 512 == 0:
+                    tick()
                 ls = line.rstrip('\r\n')
                 if _is_stale_layer_line(ls):
                     continue
@@ -942,12 +950,12 @@ def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
             meta_u = ('; R2-CAKE: PART=UPPER LAYERS=%d LAYER_HEIGHT=%.3f\n'
                       % (st['U']['layers'], lh))
             dst_up = _finalize_atomic(tmp_up, dst_up, meta_u,
-                                      st['U']['layers'], st['U']['types'])
+                                      st['U']['layers'], st['U']['types'], tick=tick)
         if want_lo:
             meta_l = ('; R2-CAKE: PART=LOWER LAYERS=%d LAYER_HEIGHT=%.3f\n'
                       % (st['L']['layers'], lh))
             dst_lo = _finalize_atomic(tmp_lo, dst_lo, meta_l,
-                                      st['L']['layers'], st['L']['types'])
+                                      st['L']['layers'], st['L']['types'], tick=tick)
     finally:
         for fo in (fo_up, fo_lo):
             if fo is not None:

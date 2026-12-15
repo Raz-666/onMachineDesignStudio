@@ -90,6 +90,24 @@ def _net_extrusion(path):
 
 
 class CakeLayerPreservationTests(unittest.TestCase):
+    def test_cooperative_cancel_during_scan_and_finalize_leaves_no_new_result(self):
+        for stage in ('scan', 'finalize'):
+            with self.subTest(stage=stage), tempfile.TemporaryDirectory() as d:
+                src=Path(d)/'part.gcode'
+                src.write_text('G90\nM83\n' + ''.join(
+                    'G0 X90 Y90 Z%.3f\nG1 X130 Y90 E1 F1800\n' % (0.2+0.2*i)
+                    for i in range(20)))
+                class Cancelled(Exception): pass
+                calls=[]
+                def tick():
+                    calls.append(1)
+                    # scan starts at 1; build at 2; first finalize at 3
+                    if len(calls) == (1 if stage=='scan' else 3): raise Cancelled()
+                with self.assertRaises(Cancelled):
+                    r2_cake.cut_cake(str(src),out_dir=d,z_offset=2.0,tick=tick)
+                self.assertEqual([src],list(Path(d).glob('*.gcode')))
+                self.assertFalse(list(Path(d).glob('.r2cake_*')))
+
     def test_finalize_collision_race_never_overwrites_and_uses_b_marker(self):
         with tempfile.TemporaryDirectory() as d:
             body=Path(d)/'body.tmp'; body.write_text('first\nsecond\nthird\nfourth\n')

@@ -227,7 +227,7 @@ class HeldWorkflow(unittest.TestCase):
                         r.cmd(command + (' FILE="Scale/new.gcode"' if explicit else ''))
                         sv=r.p['save_variables']['variables']
                         self.assertEqual('Scale/new.gcode',sv.get(path_key))
-                        if path_key in ('twist_file','mirror_file','cake_file'):
+                        if path_key in ('twist_file','mirror_file','cake_file','mold_file'):
                             self.assertEqual([(path_key.split('_')[0], 'Scale/new.gcode')],r.requests)
                         else:
                             self.assertEqual(1,sv.get(nonce_key))
@@ -255,7 +255,7 @@ class HeldWorkflow(unittest.TestCase):
                 if scenario=='decided': r.p['save_variables']['variables']['start_decision']='as_sliced'
                 if scenario=='printing': r.p['gcode_macro _STATE']['mode']='printing'
                 r.cmd('MOLD_CREATE')
-                self.assertEqual(scenario=='held',bool(r.p['save_variables']['variables'].get('mold_nonce')))
+                self.assertEqual(scenario=='held',bool(r.requests))
 
     def test_real_scale_twice_on_generated_output(self):
         with tempfile.TemporaryDirectory() as d:

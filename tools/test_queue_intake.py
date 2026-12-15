@@ -124,6 +124,44 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual('Part-S110BB-T15.gcode', names.b_suffix('Part-S110B-T15.gcode'))
         self.assertEqual('Part-My-S110BB-T15.gcode', names.make_name('Mirror','Part-S110BB-T15.gcode',('y',)))
 
+    def test_mold_jobs_save_distinct_snapshots_and_generate_actual_parts(self):
+        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir()
+            src,_=pp.make_shape(height=5,walls=1,base=3,out_dir=str(root))
+            rig,intaker=self.rig(root);rig.register('_PACE',lambda c:None,extended=True)
+            rig.p['save_variables']['variables'].update(preview_file=Path(src).name,
+                                                        mold_layout='FLAT')
+            rig.cmd('MOLD_CREATE PART=TOP')
+            rig.p['save_variables']['variables']['mold_wall']=6
+            rig.cmd('MOLD_CREATE PART=TOP')
+            requests=[intaker.pending.get_nowait() for _ in range(2)]
+            self.assertNotEqual(requests[0][3],requests[1][3])
+            for request in requests: intake.persist(*request)
+            journal=DurableQueue(data);self.addCleanup(journal.close)
+            loaded=[]
+            for jid,kind,snapshot in journal.queued():
+                payload=pp._intake_payload('mold',snapshot,str(root))
+                journal.upgrade_intake(jid,'mold',payload);loaded.append((jid,payload))
+            self.assertEqual(['TOP','TOP'],[p['args']['part'] for _,p in loaded])
+            self.assertEqual([5.,6.],[p['args']['wall'] for _,p in loaded])
+            journal.close();journal=DurableQueue(data);self.addCleanup(journal.close)
+            state,reg,messages,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+                         '<real durable mold callback>','exec'),env)
+            ids=[]
+            for index,(jid,kind,payload) in enumerate(journal.queued()):
+                key='mold:'+str(index)
+                env['_spawn_job']('Mold',key,env['_durable_job'](kind,payload),replay_id=jid)
+                ids.append(state['job_ids'][key])
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            records=[reg.get(jid) for jid in ids]
+            self.assertTrue(all(record['state']=='succeeded' for record in records),records)
+            self.assertTrue(all(Path(record['outputs'][0]).is_file() for record in records))
+            self.assertEqual(2,sum('_SELECT_FILE FILE=' in msg for msg in messages))
+            self.assertEqual([],journal.queued())
+
     def test_middle_only_scale_is_not_blocked_at_macro(self):
         with tempfile.TemporaryDirectory() as data:
             root=Path(data)/'gcodes';root.mkdir();(root/'part.gcode').write_text('G1 X1 E1\n')
