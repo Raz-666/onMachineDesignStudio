@@ -4128,6 +4128,7 @@ def _pdf_paths(data, size_mm):
     mat_stack = [(1, 0, 0, 1, 0, 0)]
     cur = []
     start = None
+    expanded_total = 0
     for m in re.finditer(rb'(\d+)\s+0\s+obj(.{0,4000}?)stream\r?\n', data, re.S):
         s0 = m.end()
         e0 = data.find(b'endstream', s0)
@@ -4135,8 +4136,16 @@ def _pdf_paths(data, size_mm):
             continue
         raw = data[s0:e0]
         try:
-            txt = zlib.decompress(raw).decode('latin-1', errors='replace')
-        except Exception:
+            decoder = zlib.decompressobj()
+            remaining = IMAGE_MAX_FILE_BYTES - expanded_total
+            inflated = decoder.decompress(raw, remaining + 1)
+            if len(inflated) > remaining or decoder.unconsumed_tail:
+                raise ValueError('PDF content streams exceed 16 MiB expanded')
+            expanded_total += len(inflated)
+            if not decoder.eof:
+                continue  # truncated stream, not a complete PDF content stream
+            txt = inflated.decode('latin-1', errors='replace')
+        except zlib.error:
             continue
         # only content-stream-looking data (ASCII, operators)
         printable = sum(1 for ch in txt[:2000] if 32 <= ord(ch) < 127 or ch in '\n\r\t')
@@ -4247,7 +4256,7 @@ def _otsu_threshold(hist, total):
     return best
 
 
-def plot_convert(path, var_path=None, out=None):
+def plot_convert(path, var_path=None, out=None, values=None):
     """Convert name[.opts].png/.jpg/.svg/.pdf.gcode in place into plotter g-code.
 
     R62: auto-contrast (Otsu: background -> white, whatever its tint - yellowed
@@ -4266,7 +4275,7 @@ def plot_convert(path, var_path=None, out=None):
             colors = min(8, max(1, int(m.group(2))))
         if m.group(3):
             spacing_mm = min(2.0, max(0.05, int(m.group(3)) / 100.0))
-    v = _read_vars(var_path) if var_path else {}
+    v = dict(values) if values is not None else (_read_vars(var_path) if var_path else {})
     def _v(key, d):
         try:
             return float(v.get(key, d))
@@ -4295,7 +4304,9 @@ def plot_convert(path, var_path=None, out=None):
         data = _read_image_bytes(path)
     else:
         with open(path, 'rb') as f:
-            data = f.read()
+            data = f.read(IMAGE_MAX_FILE_BYTES + 1)
+        if len(data) > IMAGE_MAX_FILE_BYTES:
+            raise ValueError('plot source exceeds 16 MiB')
 
     # ---------------- raster input (png / jpg) ----------------
     raster = None
@@ -4553,7 +4564,9 @@ def plot_convert(path, var_path=None, out=None):
     if extrude:
         L += ['M83', 'G92 E0']
     for pi, (label, polys) in enumerate(pens):
-        L.append(f'RESPOND MSG="Plot pen {pi + 1}/{len(pens)}: {label} - mount the pen, then resume"')
+        # SVG color attributes are untrusted file content, not G-code syntax.
+        safe_label = ''.join(c if c.isalnum() or c in ' -_(),.' else ' ' for c in str(label))[:80]
+        L.append(f'RESPOND MSG="Plot pen {pi + 1}/{len(pens)}: {safe_label} - mount the pen, then resume"')
         L.append('M117 Plot: pen ' + str(pi + 1) + '/' + str(len(pens)))
         if pi:
             L.append('M0    # pen change pause (resume = go on)')
@@ -4573,7 +4586,7 @@ def plot_convert(path, var_path=None, out=None):
         _emit_plot(L, [ [tr(p) for p in pts] for pts in polys ],
                    int(trv), int(spd), extrude, z_up, z_dn, e_per_mm)
     L += ['EXCLUDE_OBJECT_END NAME=R2PLOT',
-          f'G0 Z{z_up + 5:g} F600', 'G0 X5 Y190 F4800', 'M107', 'M84']
+          f'G0 Z{z_up + 5:g} F600', 'G0 X5 Y190 F4800', '_PLOT_END', 'M107', 'M84']
     out = out or path
     with open(out, 'w') as f:
         f.write('\n'.join(L) + '\n')
@@ -9642,7 +9655,7 @@ def _text_page_polys(cols, page_w, page_h, size, font, solid=False, line_w=0.65)
     return polys
 
 
-def _plot_write(path, polys, notes, var_path=None, extrude=False):
+def _plot_write(path, polys, notes, var_path=None, extrude=False, values=None):
     """shared pen-plotter g-code writer (single pen).
 
     R73 FILAMENT mode: the old writer dragged the nozzle at the PEN z (0mm) -
@@ -9652,7 +9665,7 @@ def _plot_write(path, polys, notes, var_path=None, extrude=False):
     travels between nearby strokes (no hop, no retract = far fewer 'hops').
     Pen mode keeps the classic up/down taps. Travel is capped at 80mm/s.
     """
-    v = _read_vars(var_path) if var_path else {}
+    v = dict(values) if values is not None else (_read_vars(var_path) if var_path else {})
 
     def _vf(key, dflt):
         try:
@@ -9768,10 +9781,12 @@ def _travel(L, cx, cy, x, y, trv, extrude, z_up, z_dn, connect_mm=2.2):
         L.append('G0 Z%.2f F600' % z_dn)
 
 
-def text_convert(path, out=None, var_path=None):
+def text_convert(path, out=None, var_path=None, values=None):
     """R64: convert a plain text file into a pen-plotter g-code page."""
     with open(path, 'rb') as f:
-        data = f.read()
+        data = f.read(IMAGE_MAX_FILE_BYTES + 1)
+    if len(data) > IMAGE_MAX_FILE_BYTES:
+        raise ValueError('text plot source exceeds 16 MiB')
     text = data.decode('utf-8', errors='replace')
     text = text.replace('\r\n', '\n').replace('\r', '\n').replace('\t', '    ')
     allowed = set(LABEL_CHARSET) | {' '}
@@ -9780,7 +9795,7 @@ def text_convert(path, out=None, var_path=None):
         raw.append(''.join(ch if ch in allowed else '?' for ch in l.rstrip()))
     if not [l for l in raw if l.strip()]:
         raise ValueError('%s: no printable text' % os.path.basename(path))
-    v = _read_vars(var_path) if var_path else {}
+    v = dict(values) if values is not None else (_read_vars(var_path) if var_path else {})
 
     def _vf(key, dflt):
         try:
@@ -9805,7 +9820,7 @@ def text_convert(path, out=None, var_path=None):
     notes = ['; text plot: %d line(s) in %d column(s), font %s, %.1fmm CAP letters'
              % (n_lines, len(cols), font, size),
              '; source: %s' % os.path.basename(path)]
-    _plot_write(out, polys, notes, var_path, extrude=extrude)
+    _plot_write(out, polys, notes, var_path, extrude=extrude, values=values)
     return out, n_lines, size
 
 
@@ -10683,6 +10698,7 @@ def _is_new_gen_path(rel):
         'Toolchain': r'Chain[0-9]*B*',
         'Litho': r'(?:Litho|Stamp|Handle)B*',
         'ColorPic': r'ColorPicB*',
+        'Plot': r'PlotB*',
         'Stencil': r'Stencil[1-4]?B*',
         'Collage': r'Collage[1-4]B*',
     }
@@ -16106,6 +16122,8 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     mode = str(mode or 'SPRAY').upper()
     if mode not in ('SPRAY', 'COLLAGE'):
         raise ValueError('stencil mode must be SPRAY or COLLAGE')
+    if source_revision is not None and _image_revision(src) != tuple(source_revision):
+        raise ValueError('image changed since request - select it again')
     if not _collage_staged:
         # Build all spray/collage layers privately; caught errors and
         # cancellation remove staged files before publication. Publication is individually no-clobber, not
@@ -31270,6 +31288,35 @@ def _intake_payload(kind, snapshot, directory):
         if axis not in ('x', 'y') or len(obj) > 200 or any(ord(c) < 32 or c in '\";#' for c in obj):
             raise ValueError('invalid mirror axis or object name')
         payload['args'] = {'axis': axis, 'obj': obj or None}
+    elif kind == 'plot':
+        if (not _gen_file_safe_path(rel) or rel.startswith('/')
+                or any(part in ('', '.', '..') for part in rel.split('/'))):
+            raise ValueError('unsafe plot source name')
+        as_text = bool(values.get('plot_as_text', 0))
+        if not as_text and (not PLOT_PAT.search(rel) or rel.lower().endswith('.gcode')):
+            raise ValueError('unsupported plot source')
+        payload['as_text'] = as_text or rel.lower().endswith('.txt')
+        settings = {}
+        for key, value in values.items():
+            if not key.startswith('plot_') or key in ('plot_src', 'plot_as_text'):
+                continue
+            if not isinstance(value, (int, float, str, bool)) or (isinstance(value, float) and not math.isfinite(value)):
+                raise ValueError('invalid plot parameter ' + key)
+            if isinstance(value, str) and (len(value) > 200 or any(ord(c) < 32 for c in value)):
+                raise ValueError('invalid plot parameter ' + key)
+            if key not in ('plot_algorithm', 'plot_text_font'):
+                if isinstance(value, str) and value.strip().lower() in ('true', 'false'):
+                    value = '1' if value.strip().lower() == 'true' else '0'
+                try:
+                    numeric = float(value)
+                except (TypeError, ValueError):
+                    raise ValueError('invalid numeric plot parameter ' + key)
+                if not math.isfinite(numeric):
+                    raise ValueError('invalid numeric plot parameter ' + key)
+            settings[key] = value
+        if str(settings.get('plot_algorithm', 'HATCH')).upper() not in ('HATCH', 'ADAPTIVE_CONTOUR'):
+            raise ValueError('invalid plot algorithm')
+        payload['values'] = settings
     elif kind in ('litho', 'colorpic'):
         image_path = _root_image_path(directory, rel)
         image_revision = _image_revision(image_path)
@@ -32790,6 +32837,35 @@ def watch(directory, interval=5.0, once=False):
                 output, info = transform(src, out_dir=_gensub(directory, kind), **args)
                 print('[%s] %s: completed' % (kind, info.get('file', output)), flush=True)
                 outputs = [output]
+            elif kind == 'plot':
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import b_suffix
+                output_dir = _gensub(directory, 'plot')
+                with tempfile.TemporaryDirectory(prefix='.r2plot-', dir=output_dir) as private:
+                    tmp = os.path.join(private, 'plot.gcode')
+                    if payload.get('as_text'):
+                        text_convert(src, out=tmp, values=payload['values'])
+                    else:
+                        plot_convert(src, out=tmp, values=payload['values'])
+                    status = _meta_finalize(tmp, force=True)
+                    if status == 'skip':
+                        # A pen plot has no extrusion segments for thumbnail
+                        # rendering. The worker still validates its artifact.
+                        with open(tmp, 'r', encoding='utf-8', errors='replace') as f:
+                            content = f.read()
+                        if ('; R2-PLOT' not in content or '_PLOT_START EXTRUDE=0' not in content
+                                or '_PLOT_END' not in content or not re.search(r'^G0 X', content, re.M)
+                                or not re.search(r'^G1 Z', content, re.M)):
+                            raise ValueError('plot has no metadata or drawable pen movements')
+                    elif status not in ('meta', 'same', 'own'):
+                        raise RuntimeError('plot metadata not ready (%s)' % status)
+                    if _preview_key('', src) != revision:
+                        raise ValueError('Queued plot source changed during generation; submit again')
+                    stem = _image_output_stem(os.path.splitext(os.path.basename(rel))[0])
+                    target = os.path.join(output_dir, stem + '-Plot.gcode')
+                    outputs = publish_group([(tmp, target)], collision=lambda p: os.path.join(
+                        output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
             elif kind in ('litho', 'colorpic'):
                 args = dict(payload['args'])
                 image = _root_image_path(directory, rel)
@@ -32926,8 +33002,8 @@ def watch(directory, interval=5.0, once=False):
                 raise ValueError('unknown durable generator')
             if _preview_key('', os.path.join(directory, rel)) != revision:
                 raise ValueError('Source changed during generation; inspect output and retry')
-            if kind in ('stencil', 'litho', 'colorpic'):
-                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic'}[kind]
+            if kind in ('stencil', 'litho', 'colorpic', 'plot'):
+                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot'}[kind]
                 _job_report('RESPOND MSG="%s: %d file(s) ready - select in file list"\n'
                             'M117 %s ready\n_SOUND_LIB NAME=r2_done' % (label, len(outputs), label))
             # Durable modifiers can rely solely on the broad
@@ -33140,7 +33216,7 @@ def watch(directory, interval=5.0, once=False):
                             print('[queue] failed to notify invalid request: %r' % _notice_error, flush=True)
                         continue
                     if _spawn_job(kind.title(), 'persist:' + jid, fn,
-                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic') else 60,
+                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot') else 60,
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1
@@ -37050,46 +37126,40 @@ def watch(directory, interval=5.0, once=False):
                         pass
         except Exception as e:                          # noqa: BLE001
             print(f'[bridge] poll error: {e!r}', flush=True)
-        # R64: plot a text file (plot_text_nonce, set by PLOT_TEXT)
+        # Compatibility with old plot_text_nonce clients. This channel is
+        # lossy, but it must never overwrite the source, including .txt.gcode.
         try:
             ptn = rv.get('plot_text_nonce', '')
             if ptn and ptn != last_plottext_nonce:
                 last_plottext_nonce = ptn
                 try:
-                    src_name = str(rv.get('plot_text_file', '') or '').strip().lstrip('/')
-                    if not src_name:
-                        raise ValueError('no file set - PLOT_TEXT FILE=name.txt first')
-                    src = os.path.join(directory, src_name)
+                    from r2_queue_intake import PLOT_SETTING_KEYS
+                    src_name = str(rv.get('plot_text_file', '') or '')
+                    if (not src_name or src_name != src_name.strip() or src_name.startswith('/')
+                            or not _gen_file_safe_path(src_name)
+                            or any(p in ('', '.', '..') for p in src_name.split('/'))):
+                        raise ValueError('unsafe text plot source')
+                    rel, src = _file_fix_target(directory, src_name)
+                    if not os.path.isfile(src) and not rel.lower().endswith('.gcode'):
+                        rel, src = _file_fix_target(directory, rel + '.gcode')
                     if not os.path.isfile(src):
-                        alt = src + '.gcode' if not src.endswith('.gcode') else src
-                        if os.path.isfile(alt):
-                            src = alt
-                    if not os.path.isfile(src):
-                        raise ValueError('file %r not found in the gcodes folder' % src_name)
-                    out_t, nlines, size = text_convert(
-                        src, out=(src if src.endswith('.gcode') else src + '.gcode'),
-                        var_path=VAR_PATH)
+                        raise ValueError('text plot source not found')
+                    values = {key: rv[key] for key in PLOT_SETTING_KEYS if key in rv}
+                    values['plot_as_text'] = 1
+                    snapshot = {'source': rel, 'revision': _preview_key('', src), 'values': values}
+                    payload = _intake_payload('plot', snapshot, directory)
+                    if not _spawn_job('Plot', 'legacy-plot-text:' + str(ptn),
+                                      _durable_job('plot', payload), ram_min=110):
+                        raise RuntimeError('queue did not accept text plot')
+                except Exception as e:
+                    print('[plottext] request error: %r' % e, flush=True)
                     try:
-                        _moonraker_gcode(
-                            'RESPOND MSG="Text plot: %s - %d line(s), %.1fmm letters, one page%s"\n'
-                            'M117 Text ready\n_SOUND_LIB NAME=r2_done'
-                            % (os.path.basename(out_t), nlines, size,
-                               _sel_note(rv, ' - selected (pen mode)',
-                                         ' - start it (pen mode)'))
-                            + _sel_line(rv, os.path.relpath(out_t, directory)))
-                    except Exception as me:                  # noqa: BLE001
-                        print(f'[plottext] moonraker unreachable ({me.__class__.__name__})', flush=True)
-                    print(f'[plottext] {os.path.basename(out_t)}: {nlines} line(s) at {size:g}mm', flush=True)
-                except Exception as e:                      # noqa: BLE001
-                    print(f'[plottext] error: {e}', flush=True)
-                    try:
-                        _moonraker_gcode(
-                            'RESPOND MSG="Text plot ERROR: %s"\nM117 Text error\n'
-                            '_SOUND_LIB NAME=r2_error' % e)
-                    except Exception:                       # noqa: BLE001
+                        _moonraker_gcode('RESPOND MSG="Text plot failed: %s"\nM117 Text plot error'
+                                         % _queue_error_message(e))
+                    except Exception:
                         pass
-        except Exception as e:                          # noqa: BLE001
-            print(f'[plottext] poll error: {e!r}', flush=True)
+        except Exception as e:
+            print('[plottext] poll error: %r' % e, flush=True)
         # R134: plot a SELECTED source (plot_nonce + plot_src, set by
         # SDCARD_PRINT_FILE the moment an image/text/pdf/svg was picked in
         # the file list). No auto-conversion on upload anymore - the g-code

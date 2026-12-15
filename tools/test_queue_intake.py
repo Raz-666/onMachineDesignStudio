@@ -303,6 +303,132 @@ class IntakeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'preset changed'):
                 pp._intake_payload('toolchain',snapshot,str(root))
 
+    def test_plot_macro_snapshots_restart_real_raster_vector_and_text_worker(self):
+        from PIL import Image, ImageDraw
+        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir(); (root/'Inputs').mkdir()
+            image=Image.new('L',(40,40),255);ImageDraw.Draw(image).rectangle((8,8,32,32),fill=0)
+            image.save(root/'Inputs'/'ring.png')
+            (root/'Inputs'/'vector.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><path d="M10 10 L90 10 L90 90 Z" stroke="black" fill="none"/></svg>')
+            (root/'Inputs'/'words.txt').write_text('HELLO R2\n')
+            import zlib
+            (root/'Inputs'/'vector.pdf').write_bytes(b'%PDF-1.4\n1 0 obj\n<< /Filter /FlateDecode >>\nstream\n' + zlib.compress(b'10 10 m 80 10 l 80 80 l s\n') + b'\nendstream\nendobj\n%%EOF\n')
+            rig,intaker=self.rig(root)
+            sv=rig.p['save_variables']['variables']
+            sv.update(plot_algorithm='ADAPTIVE_CONTOUR',plot_size=40,plot_speed=25,plot_extrude=1,plot_text_size=8)
+            rig.cmd('SDCARD_PRINT_FILE FILENAME="Inputs/ring.png"')
+            sv.update(plot_algorithm='HATCH',plot_speed=39,plot_extrude=0)
+            rig.cmd('SDCARD_PRINT_FILE FILENAME="Inputs/vector.svg"')
+            sv.update(plot_text_size=11,plot_speed=31,plot_extrude=1)
+            rig.cmd('SDCARD_PRINT_FILE FILENAME="Inputs/words.txt"')
+            rig.cmd('SDCARD_PRINT_FILE FILENAME="Inputs/vector.svg"')
+            rig.cmd('SDCARD_PRINT_FILE FILENAME="Inputs/vector.pdf"')
+            requests=[intaker.pending.get_nowait() for _ in range(5)]
+            self.assertEqual(['plot']*5,[r[1] for r in requests])
+            self.assertEqual([25,39,31,31,31],[r[2]['plot_speed'] for r in requests])
+            for req in requests:intake.persist(*req)
+            journal=DurableQueue(data)
+            for jid,kind,snapshot in journal.queued():
+                journal.upgrade_intake(jid,'plot',pp._intake_payload('plot',snapshot,str(root)))
+            journal.close();journal=DurableQueue(data);self.addCleanup(journal.close)
+            rows=journal.queued();self.assertEqual(['ADAPTIVE_CONTOUR','HATCH','HATCH','HATCH','HATCH'],[r[2]['values']['plot_algorithm'] for r in rows])
+            state,reg,messages,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+                         '<actual plot callback>','exec'),env)
+            ids=[]
+            for i,(jid,kind,payload) in enumerate(rows):
+                key='plot:'+str(i);env['_spawn_job']('Plot',key,env['_durable_job'](kind,payload),replay_id=jid);ids.append(state['job_ids'][key])
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            records=[reg.get(jid) for jid in ids]
+            self.assertTrue(all(r['state']=='succeeded' for r in records),records)
+            outputs=[Path(r['outputs'][0]) for r in records]
+            self.assertEqual(['ring-Plot.gcode','vector-Plot.gcode','words-Plot.gcode','vector-PlotB.gcode','vector-PlotBB.gcode'],[p.name for p in outputs])
+            self.assertIn('adaptive contour:',outputs[0].read_text())
+            self.assertIn('_PLOT_START EXTRUDE=1',outputs[0].read_text())
+            self.assertIn('_PLOT_START EXTRUDE=0',outputs[1].read_text())
+            self.assertIn('_PLOT_START EXTRUDE=1',outputs[2].read_text())
+            self.assertIn('PDF: vector paths only',outputs[4].read_text())
+            self.assertTrue(all('_PLOT_END' in p.read_text() for p in outputs))
+            self.assertEqual(5,sum('_SELECT_FILE FILE=' in m for m in messages))
+            self.assertTrue(all(pp._is_new_gen_path(str(p.relative_to(root))) for p in outputs))
+
+    def test_plot_text_confirm_is_source_bound_and_gcode_upload_is_not_overwritten(self):
+        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();src=root/'second.txt.gcode';src.write_text('A TEXT PAGE\n')
+            rig,intaker=self.rig(root);rig.register('NOTIFY',lambda c:None,extended=True)
+            rig.cmd('PLOT_TEXT FILE=first.txt CONFIRM=1')
+            self.assertTrue(intaker.pending.empty())
+            rig.cmd('PLOT_TEXT FILE=second.txt CONFIRM=1')
+            self.assertTrue(intaker.pending.empty())
+            rig.cmd('PLOT_TEXT FILE=second.txt CONFIRM=1')
+            req=intaker.pending.get_nowait();self.assertEqual(1,req[2]['plot_as_text'])
+            before=src.read_bytes();intake.persist(*req)
+            journal=DurableQueue(data);self.addCleanup(journal.close)
+            jid,_,snapshot=journal.queued()[0];self.assertEqual('second.txt.gcode',snapshot['source'])
+            payload=pp._intake_payload('plot',snapshot,str(root));self.assertTrue(payload['as_text'])
+            journal.upgrade_intake(jid,'plot',payload)
+            state,reg,messages,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+                         '<actual plot callback>','exec'),env)
+            env['_spawn_job']('Plot','text',env['_durable_job']('plot',payload),replay_id=jid)
+            rid=state['job_ids']['text']
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(rid)['state'])
+            self.assertEqual(before,src.read_bytes())
+            out=Path(reg.get(rid)['outputs'][0]);self.assertEqual('second.txt-Plot.gcode',out.name)
+            self.assertIn('_PLOT_END',out.read_text())
+
+    def test_legacy_plot_text_nonce_never_overwrites_gcode_source(self):
+        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
+        from test_image_filecheck_workflows import watcher_handler
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();src=root/'legacy.txt.gcode';src.write_text('HELLO LEGACY\n')
+            before=src.read_bytes();state,reg,messages,env=QueueLifecycle().make_queue(root)
+            env.update(rv={'plot_text_nonce':1, 'plot_text_file':'legacy.txt', 'plot_speed':26},
+                       last_plottext_nonce=None)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+                         '<actual plot callback>','exec'),env)
+            exec(watcher_handler('plot_text_nonce'),env)
+            rid=state['job_ids']['legacy-plot-text:1']
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(rid)['state'])
+            self.assertEqual(before,src.read_bytes())
+            self.assertEqual('legacy.txt-Plot.gcode',Path(reg.get(rid)['outputs'][0]).name)
+            self.assertTrue(any('_SELECT_FILE' in m for m in messages))
+
+    def test_plot_rejects_unsafe_or_changed_source_and_nonfinite_parameters(self):
+        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();src=root/'plot.txt';src.write_text('TEST')
+            rig,intaker=self.rig(root)
+            rig.cmd('SDCARD_PRINT_FILE FILENAME="../plot.txt"')
+            self.assertTrue(intaker.pending.empty())
+            sv=rig.p['save_variables']['variables'];sv['plot_speed']='nan'
+            rig.cmd('SDCARD_PRINT_FILE FILENAME="plot.txt"');req=intaker.pending.get_nowait()
+            intake.persist(*req);journal=DurableQueue(data);self.addCleanup(journal.close)
+            jid,_,snapshot=journal.queued()[0]
+            with self.assertRaisesRegex(ValueError,'invalid numeric plot'):
+                pp._intake_payload('plot',snapshot,str(root))
+            sv['plot_speed']=30
+            rig.cmd('SDCARD_PRINT_FILE FILENAME="plot.txt"');req=intaker.pending.get_nowait()
+            intake.persist(*req);jid,_,snapshot=journal.queued()[-1]
+            payload=pp._intake_payload('plot',snapshot,str(root));journal.upgrade_intake(jid,'plot',payload)
+            src.write_text('UPDATED CONTENT')
+            state,reg,messages,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+                         '<actual plot callback>','exec'),env)
+            env['_spawn_job']('Plot','changed',env['_durable_job']('plot',payload),replay_id=jid)
+            rid=state['job_ids']['changed']
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('failed',reg.get(rid)['state'])
+            self.assertFalse(list(root.rglob('*.gcode')))
+            self.assertFalse(any('Plot ready' in m or '_SELECT_FILE' in m for m in messages))
+
     def test_direct_colorpic_snapshots_console_values_and_image_identity(self):
         from PIL import Image
         with tempfile.TemporaryDirectory() as data:

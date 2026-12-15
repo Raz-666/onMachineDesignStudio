@@ -189,3 +189,29 @@ Keine transaktionale Mehrdateiveroeffentlichung bei Stromausfall; Hardlinks
 sind erforderlich. Kein Praxistest von Druck, Material, Filamentwechsel,
 Griffpassung, LCD oder Zustellung. Plotter und weitere Alt-Nonce-Generatoren
 sind noch nicht auf diese Annahme umgestellt. Dies ist keine Releasefreigabe.
+
+## Plotterauswahl und PLOT_TEXT (WIP)
+
+Die Auswahl einer PNG/JPEG-, SVG-, PDF- oder TXT-Quelle ueber die SD-Oberflaeche
+und `PLOT_TEXT` erzeugen jetzt bestaetigte, dauerhafte Queue-Auftraege. Die
+Plottereinstellungen werden bei der Anforderung kopiert und nach Neustart
+unveraendert verwendet. Datei-Identitaet wird vor und nach der Konvertierung
+geprueft; die Ausgabe entsteht privat und wird als `Bild-Plot.gcode` mit
+kollisionssicherem `B` in `Plot/` veroeffentlicht. `PLOT_TEXT` bindet die
+Doppelbestaetigung an den Namen. Fuer die alte `name.txt.gcode`-Konvention
+wird die Eingabe gelesen und nicht mehr ueberschrieben. Alte Nonce-Pfade bleiben als Kompatibilitaet bestehen: die alte
+`plot_text_nonce`-Anfrage verwendet ebenfalls einen privaten Queue-Worker und
+ueberschreibt die Quelle nicht, ist aber nicht dauerhaft quittiert.
+
+Die raster-/vektorbasierte Konvertierung fuegt nun wie der gemeinsame
+Text-Plot-Writer `_PLOT_END` ein. SVG-Farbangaben werden vor Ausgabe in einen
+G-Code-Dialog neutralisiert. Stiftplots ohne Extrusionssegmente koennen keine
+uebliche Extrusions-Vorschau erhalten; sie werden dennoch als Plot ausgegeben
+und vom Worker validiert, statt nur wegen fehlender Filament-Metadaten zu
+scheitern. Offline wurden reale Makros, SVG, Bild und Text, geaenderte
+Einstellungen, Queue-Neustart, Kollisionen, unsichere Namen, Bildtausch und
+Doppelbestaetigung getestet. Ein synthetischer Vektor-PDF-Stream wurde ebenfalls offline durch die Queue
+getestet; der Parser ist kein vollstaendiger PDF-Renderer. Quelldateien und
+expandierte PDF-Inhaltsstroeme sind auf 16 MiB begrenzt. MCU, Stift-/
+Filamentbetrieb und physische Bettsicherheit sind nicht praktisch abgenommen;
+keinen Druck daraus freigeben.

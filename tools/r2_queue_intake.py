@@ -17,6 +17,11 @@ import uuid
 
 MAX_PENDING = 1000
 MAX_PAYLOAD = 65536
+PLOT_SETTING_KEYS = ('plot_algorithm', 'plot_autocontrast', 'plot_bed_max_x', 'plot_bed_max_y',
+    'plot_bed_min_x', 'plot_bed_min_y', 'plot_dot_gap', 'plot_extrude', 'plot_fil_z',
+    'plot_invert', 'plot_mode', 'plot_off_x', 'plot_off_y', 'plot_off_z', 'plot_scale_x',
+    'plot_scale_y', 'plot_size', 'plot_speed', 'plot_text_font', 'plot_text_size',
+    'plot_travel', 'plot_z_down', 'plot_z_up')
 
 
 def _revision(root, relative):
@@ -41,13 +46,24 @@ def persist(root, kind, values, request_id):
     whose commit outcome is uncertain must be inspected rather than retried
     with another id. Source revision is captured at acceptance time.
     """
-    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic') or not isinstance(values, dict):
+    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot') or not isinstance(values, dict):
         raise ValueError('invalid request')
     if len(request_id) != 32 or any(c not in '0123456789abcdef' for c in request_id):
         raise ValueError('invalid request id')
     source_key = {'range': 'range_src', 'blocks': 'blocks_src', 'texture': 'texture_file',
-                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file'}[kind]
+                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src'}[kind]
     source = str(values.get(source_key) or '')
+    if kind == 'plot' and (not source or source != source.strip() or source.startswith('/')
+            or any(part in ('', '.', '..') for part in source.split('/'))
+            or any(ord(c) < 32 or ord(c) == 127 or c in '\\"\';#' for c in source)):
+        raise ValueError('unsafe plot source name')
+    if (kind == 'plot' and values.get('plot_as_text') and source
+            and not source.lower().endswith('.gcode')
+            and not os.path.exists(os.path.join(root, source))
+            and os.path.isfile(os.path.join(root, source + '.gcode'))):
+        # Historic PLOT_TEXT FILE=x.txt also accepted x.txt.gcode. Never
+        # rewrite that input: publish a separate result in Plot/ instead.
+        source += '.gcode'
     if kind in ('stencil', 'litho', 'colorpic'):
         if (not source or source != os.path.basename(source) or source != source.strip()
                 or any(ord(c) < 32 or ord(c) == 127 or c in '\\"\';#' for c in source)
@@ -58,6 +74,8 @@ def persist(root, kind, values, request_id):
         if not stat.S_ISREG(st.st_mode) or st.st_size > 16 * 1024 * 1024:
             raise ValueError('image must be a regular file up to 16 MiB')
     revision = _revision(root, source)
+    if kind == 'plot' and revision[4] > 16 * 1024 * 1024:
+        raise ValueError('plot source exceeds 16 MiB')
     if kind in ('stencil', 'litho', 'colorpic'):
         identity = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
         if tuple(revision[2:]) != identity:
@@ -174,13 +192,13 @@ class QueueIntake:
 
     def cmd_submit(self, gcmd):
         kind = gcmd.get('KIND', '').lower()
-        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic') or not self.root:
+        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot') or not self.root:
             raise gcmd.error('R2 queue unavailable or unsupported request')
         # Copy only bounded primitives, never hold Klipper status objects in the
         # worker. SAVE_VARIABLE commands before this call have already executed.
         variables = self.printer.lookup_object('save_variables').get_status(self.reactor.monotonic())['variables']
         prefix = {'range': 'range_', 'blocks': 'blocks_', 'texture': 'texture_',
-                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_'}[kind]
+                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_'}[kind]
         values = {str(k): v for k, v in variables.items()
                   if str(k).startswith(prefix) or k in ('material', 'gen_version')}
         if kind == 'range':
@@ -219,6 +237,10 @@ class QueueIntake:
             values = {'twist_file': gcmd.get('SOURCE'), 'deg': gcmd.get_float('DEG', minval=-720., maxval=720.)}
         elif kind == 'mirror':
             values = {'mirror_file': gcmd.get('SOURCE'), 'axis': gcmd.get('AXIS'), 'obj': gcmd.get('OBJ', '')}
+        elif kind == 'plot':
+            values = {key: variables[key] for key in PLOT_SETTING_KEYS if key in variables}
+            values['plot_src'] = gcmd.get('SOURCE')
+            values['plot_as_text'] = gcmd.get_int('TEXT', 0, minval=0, maxval=1)
         elif kind in ('litho', 'colorpic'):
             # Every image setting is independently snapshotted at this command.
             values = {str(k): v for k, v in variables.items()

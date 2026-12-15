@@ -213,6 +213,24 @@ class ImageConfirm(unittest.TestCase):
         self.assertEqual(1, self.sv['stringart_nonce'])
         self.assertEqual('', self.state['gen_arm_image'])
 
+    def test_plot_text_menu_stays_open_if_filename_changed_after_arming(self):
+        cfg=configparser.RawConfigParser(interpolation=None, strict=False)
+        cfg.read(ROOT/'menus/lcd_menues.cfg')
+        section='menu __main __gen __plot __txt __run'
+        class Menu:
+            def __init__(self):self.exits=0
+            def exit(self):self.exits+=1;return ''
+        self.state.update(gen_arm='plottext',gen_arm_image='first.txt')
+        self.sv['plot_name_buf']='second'
+        menu=Menu()
+        name=ENV.from_string(cfg.get(section,'name')).render(printer=self.r.p,menu=menu)
+        ENV.from_string(cfg.get(section,'gcode')).render(printer=self.r.p,menu=menu)
+        self.assertNotIn('AGAIN',name);self.assertEqual(0,menu.exits)
+        self.sv['plot_name_buf']='first';menu=Menu()
+        name=ENV.from_string(cfg.get(section,'name')).render(printer=self.r.p,menu=menu)
+        ENV.from_string(cfg.get(section,'gcode')).render(printer=self.r.p,menu=menu)
+        self.assertIn('AGAIN',name);self.assertEqual(1,menu.exits)
+
     def test_delete_is_name_bound_and_busy_guarded(self):
         self.r.cmd('LITHO_DEL_SLOT INDEX=0')
         self.assertEqual('alpha.png', self.state['litho_del_arm'])

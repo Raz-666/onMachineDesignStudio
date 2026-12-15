@@ -71,6 +71,35 @@ class AdaptivePlotTests(unittest.TestCase):
             pp.plot_convert(str(svg), var_path=str(cfg), out=str(out2))
             self.assertEqual(out1.read_bytes(), out2.read_bytes())
 
+    def test_pdf_expansion_and_source_sizes_are_bounded(self):
+        import zlib
+        compressed=zlib.compress(b'10 10 m 80 80 l S\n'*100)
+        data=b'%PDF-1.4\n1 0 obj\n<<>>\nstream\n'+compressed+b'\nendstream\nendobj'
+        with patch.object(pp,'IMAGE_MAX_FILE_BYTES',1024):
+            with self.assertRaisesRegex(ValueError,'expanded'):
+                pp._pdf_paths(data,40)
+            with tempfile.TemporaryDirectory() as d:
+                root=Path(d);svg=root/'large.svg';txt=root/'large.txt'
+                svg.write_bytes(b'X'*1025);txt.write_bytes(b'X'*1025)
+                with self.assertRaisesRegex(ValueError,'exceeds'):
+                    pp.plot_convert(str(svg),out=str(root/'bad.gcode'))
+                with self.assertRaisesRegex(ValueError,'exceeds'):
+                    pp.text_convert(str(txt),out=str(root/'bad.gcode'))
+                self.assertFalse((root/'bad.gcode').exists())
+
+    def test_untrusted_svg_color_cannot_inject_plotter_commands(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);svg=root/'sample.svg';out=root/'plot.gcode'
+            svg.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+                           '<path d="M10 10 L90 10 L90 90 Z" stroke="red&amp;quot;" fill="none"/>'
+                           '</svg>'.replace('&amp;quot;', '&quot;'))
+            pp.plot_convert(str(svg),out=str(out))
+            lines=out.read_text().splitlines()
+            prompts=[line for line in lines if line.startswith('RESPOND MSG=')]
+            self.assertEqual(1,len(prompts))
+            self.assertEqual(2,prompts[0].count('"'))
+            self.assertIn('_PLOT_END',lines)
+
     def test_empty_white_does_not_publish_and_ui_preset_wiring(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
