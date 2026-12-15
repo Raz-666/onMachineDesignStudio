@@ -495,3 +495,17 @@ Minifig-Archivs verwendet ausschließlich die Standardbibliothek. Ein isolierter
 Python-Test lädt die tatsächliche Datei durch einen Klipper-artigen Symlink
 ohne `PYTHONPATH` und speichert einen Minifig-Auftrag. Die in .16 eingeführte
 Kopie ist damit auch in dieser Installationsform erreichbar.
+
+
+### Verzweigte Werkzeugketten als eigene Aufträge
+
+Der gemeinsame Vorlauf wird privat verarbeitet. Cake/Mold/Blank Mold BOTH
+ohne Sektoren speichern danach zwei eigene Jobs mit je einer Quellkopie; erst
+diese erzeugen die jeweilige Hälfte und wenden alle weiteren Kettenschritte an.
+Sektormodi erzeugen ihren gemeinsamen Satz zunächst privat und speichern
+anschließend jeden Zweig separat. Weitere Verzweigungen wiederholen das
+Verfahren. Einzeln abgebrochene oder gescheiterte Zweige entfernen keine
+bereits veröffentlichten Endergebnisse; Zwischenstände werden gelöscht.
+Bett und Düse werden nach Verzweigung eingefroren, ein später kleineres Bett
+führt zu einer Fehlermeldung. Die Zahl aller Endzweige ist vor dem jeweiligen
+Vorlauf noch nicht bekannt. Ältere gegenteilige Aussagen sind historisch.

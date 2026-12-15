@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.17'
+POSTPROC_RELEASE = 'R2-2026-12-12.18'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -33357,7 +33357,13 @@ def watch(directory, interval=5.0, once=False):
                             _durable['id'], 'running', _durable_result, _durable_detail)
                         _JOB_STATE['durable_jobs'].pop(key, None)
                         if _durable_result == 'completed':
-                            _moonraker_gcode('RESPOND MSG="[queue] Generator output ready in file list - select explicitly"\nM117 File ready', retries=1)
+                            if any(str(path).lower().endswith('.gcode') and
+                                   not str(path).lower().endswith(('.stl.gcode','.obj.gcode'))
+                                   for path in outs):
+                                notice='RESPOND MSG="[queue] Generator output ready in file list - select explicitly"\nM117 File ready'
+                            else:
+                                notice='RESPOND MSG="[queue] Preparation complete - no print file ready from this step"\nM117 Preparation done'
+                            _moonraker_gcode(notice, retries=1)
                         elif _durable_result == 'failed':
                             _moonraker_gcode('RESPOND MSG="[queue] Generator failed or output invalid - inspect watcher log"\nM117 Generator error', retries=1)
                     except Exception as exc:
@@ -34136,7 +34142,7 @@ def watch(directory, interval=5.0, once=False):
                 _finalize_before_ready(outputs)
                 print('[stencil] %s: %d plates completed' % (args['mode'], len(outputs)), flush=True)
             elif kind == 'toolchain':
-                import tempfile
+                import tempfile, shutil, uuid
                 import toolchain
                 import toolchain_steps
                 from r2_output_group import publish_group
@@ -34144,26 +34150,113 @@ def watch(directory, interval=5.0, once=False):
                 from r2_nozzle import configured_nozzle
                 output_dir = _gensub(directory, 'toolchain')
                 preset = payload['preset']
-                plan, errors = toolchain.plan_chain(preset, rel, first_version=1)
-                if plan is None:
-                    raise ValueError(' | '.join(errors))
+                final_branch = bool(payload.get('chain_final'))
+                if final_branch:
+                    plan = None
+                else:
+                    plan, errors = toolchain.plan_chain(preset, rel, first_version=1)
+                    if plan is None:
+                        raise ValueError(' | '.join(errors))
                 cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
-                bed = _bed_limits(cfg)
-                nozzle = configured_nozzle(directory) if any(
-                    step['tool'] == 'blocks' for step in plan['steps']) else .4
-                runner = toolchain_steps.plan_step_runner(plan, bed=bed, nozzle=nozzle)
+                current_bed = _bed_limits(cfg)
+                bed = tuple(payload.get('chain_bed') or current_bed)
+                if len(bed)!=4 or any(not math.isfinite(float(v)) for v in bed):
+                    raise ValueError('invalid frozen chain bed')
+                if (bed[0]<current_bed[0] or bed[1]<current_bed[1] or
+                        bed[2]>current_bed[2] or bed[3]>current_bed[3]):
+                    raise ValueError('configured bed is smaller than frozen chain bed; submit again')
+                nozzle = float(payload.get('chain_nozzle') or (
+                    configured_nozzle(directory) if plan and any(
+                    step['tool'] in ('blocks','mold','mold_blank') for step in plan['steps']) else .4))
                 with tempfile.TemporaryDirectory(prefix='.r2chain-', dir=output_dir) as workspace:
-                    def checkpoint(_index):
-                        _job_tick(step=25)
-                        return False
-                    if any(toolchain.effective_outputs(step['tool'], step['params']) > 1
-                           for step in plan['steps']):
-                        finals = toolchain_steps.run_branching_chain(
-                            plan, workspace, src, bed=bed, nozzle=nozzle,
-                            tick=lambda: _job_tick(step=25))
+                    branch_index = next((i for i, step in enumerate(plan['steps'])
+                        if toolchain.effective_outputs(step['tool'], step['params']) > 1), None) if plan else None
+                    if branch_index is not None:
+                        # Execute the common prefix once in private storage. The
+                        # branching outputs are immutable inputs for separately
+                        # cancellable, durable jobs for all remaining steps.
+                        split_step = plan['steps'][branch_index]
+                        params = split_step['params']
+                        split_tool = split_step['tool']
+                        simple_split = (str(params.get('part','')).upper() == 'BOTH' and
+                                        int(params.get('sectors',0) or 0) == 0 and
+                                        split_tool in ('cake','mold','mold_blank'))
+                        if simple_split:
+                            # Do not generate the halves in the planner. Copy
+                            # the shared prefix to independently queued jobs;
+                            # each job executes its own half and all later steps.
+                            if branch_index:
+                                partial = dict(plan, steps=plan['steps'][:branch_index])
+                                common = toolchain_steps.run_branching_chain(
+                                    partial, workspace, src, bed=bed, nozzle=nozzle,
+                                    tick=lambda: _job_tick(step=25))
+                                if len(common)!=1:raise ValueError('unexpected chain prefix branches')
+                                stage=common[0]
+                            else:
+                                stage=os.path.join(workspace,'common.gcode')
+                                shutil.copyfile(src,stage)
+                                if _preview_key('',src)!=revision:
+                                    raise ValueError('chain source changed during branch planning')
+                            branches=[stage,stage]
+                            parts=('UPPER','LOWER') if split_tool=='cake' else ('TOP','BOTTOM')
+                            variants=[]
+                            for part in parts:
+                                original=preset['steps'][branch_index]
+                                variants.append([dict(original,params=dict(original.get('params') or {},part=part))]
+                                                + preset['steps'][branch_index+1:])
+                        else:
+                            partial = dict(plan, steps=plan['steps'][:branch_index+1])
+                            branches = toolchain_steps.run_branching_chain(
+                                partial, workspace, src, bed=bed, nozzle=nozzle,
+                                tick=lambda: _job_tick(step=25))
+                            variants=[preset['steps'][branch_index+1:] for _ in branches]
+                        from r2_queue_intake import snapshot_lock, _copy_snapshot, discard_snapshot
+                        from r2_catalog import atomic
+                        journal = _JOB_STATE.get('durable_journal')
+                        if journal is None or not _JOB_STATE.get('durable_ready'):
+                            raise RuntimeError('persistent queue unavailable; chain branches not accepted')
+                        batch = uuid.uuid4().hex
+                        manifest = os.path.join(output_dir, 'ChainPlan-'+batch+'.json')
+                        records=[]; ids=[]
+                        data_dir=os.path.dirname(os.path.abspath(directory).rstrip('/'))
+                        try:
+                            with snapshot_lock(data_dir):
+                                for index, branch in enumerate(branches,1):
+                                    remainder = variants[index-1]
+                                    _job_tick(step=25)
+                                    jid=uuid.uuid4().hex;ids.append(jid)
+                                    ref,rev,_=_copy_snapshot(directory,os.path.relpath(branch,directory),jid,'source')
+                                    suffix=str(payload.get('chain_branch','')) + ('-' if payload.get('chain_branch') else '') + str(index)
+                                    child=dict(payload,source=rel,source_copy=ref,revision=rev,
+                                               chain_branch=suffix,chain_total=len(branches),
+                                               chain_bed=bed,chain_nozzle=nozzle,
+                                               chain_final=not remainder,
+                                               preset=dict(preset,steps=remainder))
+                                    records.append((jid,child))
+                                atomic(manifest,(json.dumps({'schema':'r2-chain-branches/1','batch':batch,
+                                    'branches':[{'number':i+1,'job_id':jid} for i,(jid,_) in enumerate(records)]},indent=2)+'\n').encode())
+                                _job_tick(step=25);journal.enqueue_plate_batch(records,kind='toolchain')
+                        except BaseException:
+                            try:
+                                with snapshot_lock(data_dir):
+                                    with journal._connect() as db:
+                                        committed=any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid in ids)
+                                    if not committed:
+                                        for jid in ids:discard_snapshot(data_dir,jid)
+                                        if os.path.exists(manifest):os.unlink(manifest)
+                            except Exception as exc:print('[toolchain] cleanup deferred: %r' % exc,flush=True)
+                            raise
+                        _job_report('RESPOND MSG="Toolchain: %d Zweige einzeln gespeichert"' % len(records))
+                        return [manifest]
+                    if final_branch:
+                        staged=os.path.join(workspace,'result.gcode')
+                        shutil.copyfile(src,staged);finals=[staged]
                     else:
-                        report = toolchain.run_chain(plan, workspace, src, runner,
-                                                     cancel_check=checkpoint)
+                        runner = toolchain_steps.plan_step_runner(plan, bed=bed, nozzle=nozzle)
+                        def checkpoint(_index):
+                            _job_tick(step=25)
+                            return False
+                        report = toolchain.run_chain(plan, workspace, src, runner, cancel_check=checkpoint)
                         if _JOB_STATE.get('kill'):
                             raise _JobCancelled(_JOB_STATE['kill'])
                         if not report['ok']:
@@ -34172,12 +34265,12 @@ def watch(directory, interval=5.0, once=False):
                     _finalize_before_ready(finals, src=src)
                     _job_tick(step=25)
                     stem = os.path.splitext(os.path.basename(rel))[0]
+                    suffix=str(payload.get('chain_branch',''))
                     pairs = [(final, os.path.join(output_dir, insert_marker(
-                        stem, 'Chain' + (str(i) if len(finals) > 1 else '')) + '.gcode'))
-                        for i, final in enumerate(finals, 1)]
+                        stem, 'Chain'+suffix) + '.gcode')) for final in finals]
                     outputs = publish_group(pairs, collision=lambda p: os.path.join(
-                        os.path.dirname(p), b_suffix(os.path.basename(p))))
-                print('[toolchain] %d step(s): %s' % (len(plan['steps']), outputs[0]), flush=True)
+                        os.path.dirname(p), b_suffix(os.path.basename(p))), tick=lambda: _job_tick(step=25))
+                print('[toolchain] completed: %s' % outputs[0], flush=True)
             elif kind == 'mold':
                 import tempfile
                 mold_dir = _gensub(directory, 'mold')
@@ -34450,6 +34543,7 @@ def watch(directory, interval=5.0, once=False):
                     job_label = (('Bricks plate %d/%d' % (payload['number'], payload['total']))
                                  if kind in ('bricksplate','strictplate') else
                                  'Bricks Vorbereitung' if kind == 'catalogplan' else
+                                 ('Toolchain Zweig ' + str(payload['chain_branch'])) if kind == 'toolchain' and payload.get('chain_branch') else
                                  ('Cake ' + str(payload.get('args', {}).get('part', ''))) if kind == 'cake' else
                                  ('%s %d/%d' % (kind.title(),payload['plate_index']+1,payload['plate_total'])) if kind in ('brickkit','frame','stencil','labels','litho','mold','moldblank') and 'plate_index' in payload else
                                  ('%s %d/%d' % (kind.title(),payload['plate_number'],payload['plate_total'])) if payload.get('plate_total')

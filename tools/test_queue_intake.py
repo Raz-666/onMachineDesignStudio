@@ -215,12 +215,18 @@ class IntakeTests(unittest.TestCase):
             with self.assertRaises(StopWorker):env['_job_worker']()
             record=reg.get(worker_id)
             self.assertEqual('succeeded',record['state'],record)
-            outputs=list(map(Path,record['outputs']))
-            self.assertEqual(2,len(outputs));self.assertTrue(all(p.is_file() for p in outputs))
-            self.assertTrue(all('Chain' in p.name for p in outputs))
+            children=journal.queued();self.assertEqual(2,len(children))
+            worker_ids=[]
+            for jid,kind,child in children:
+                env['_spawn_job']('Toolchain child',jid,env['_durable_job'](kind,child),replay_id=jid)
+                worker_ids.append(state['job_ids'][jid])
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            records=[reg.get(i) for i in worker_ids]
+            self.assertTrue(all(r['state']=='succeeded' for r in records),records)
+            outputs=[Path(r['outputs'][0]) for r in records]
+            self.assertTrue(all(p.is_file() and 'Chain' in p.name for p in outputs))
             self.assertEqual(2,sum('_SELECT_FILE FILE=' in m for m in messages))
-            for output in outputs:
-                self.assertIn('TWIST',output.read_text().upper())
+            for output in outputs:self.assertIn('TWIST',output.read_text().upper())
             self.assertFalse(list(outputs[0].parent.glob('.r2chain-*')))
 
     def test_toolchain_mold_both_branches_then_mirror_through_real_worker(self):
@@ -228,6 +234,7 @@ class IntakeTests(unittest.TestCase):
         from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
         with tempfile.TemporaryDirectory() as data:
             root=Path(data)/'gcodes';root.mkdir()
+            config=Path(data)/'config';config.mkdir();(config/'printer.cfg').write_text('[extruder]\nnozzle_diameter: 0.4\n')
             src=write_shape(str(root),'cylinder.gcode',lambda z:12.,n_lay=20)
             rig,intaker=self.rig(root);rig.register('_PACE',lambda c:None,extended=True)
             rig.p['save_variables']['variables'].update(preview_file=Path(src).name,
@@ -246,46 +253,18 @@ class IntakeTests(unittest.TestCase):
             with self.assertRaises(StopWorker):env['_job_worker']()
             record=reg.get(worker_id)
             self.assertEqual('succeeded',record['state'],record)
-            outputs=list(map(Path,record['outputs']))
-            self.assertEqual(2,len(outputs));self.assertTrue(all(p.is_file() for p in outputs))
+            children=journal.queued();self.assertEqual(2,len(children))
+            worker_ids=[]
+            for jid,kind,child in children:
+                env['_spawn_job']('Toolchain child',jid,env['_durable_job'](kind,child),replay_id=jid)
+                worker_ids.append(state['job_ids'][jid])
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            records=[reg.get(i) for i in worker_ids]
+            self.assertTrue(all(r['state']=='succeeded' for r in records),records)
+            outputs=[Path(r['outputs'][0]) for r in records]
             self.assertEqual(2,sum('_SELECT_FILE FILE=' in m for m in messages))
             for output in outputs:self.assertIn('MIRROR',output.read_text().upper())
             self.assertFalse(list(outputs[0].parent.glob('.r2chain-*')))
-
-    def test_branch_failure_never_reports_success_or_publishes_partial_results(self):
-        import toolchain_steps
-        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
-        with tempfile.TemporaryDirectory() as data:
-            root=Path(data)/'gcodes';root.mkdir()
-            src,_=pp.make_shape(height=3,walls=1,base=3,out_dir=str(root))
-            rig,intaker=self.rig(root);rig.register('_PACE',lambda c:None,extended=True)
-            rig.p['save_variables']['variables'].update(preview_file=Path(src).name,
-                toolchain_chain='cake:zoff=1.5,part=BOTH,reorient=0|twist:deg=15')
-            rig.cmd('TOOLCHAIN_APPLY');intake.persist(*intaker.pending.get_nowait())
-            journal=DurableQueue(data);self.addCleanup(journal.close)
-            jid,_,snapshot=journal.queued()[0];payload=pp._intake_payload('toolchain',snapshot,str(root))
-            journal.upgrade_intake(jid,'toolchain',payload)
-            state,reg,messages,env=QueueLifecycle().make_queue(root)
-            state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
-            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
-                         '<branch failure callback>','exec'),env)
-            original=toolchain_steps.system_step_runner;counter=[0]
-            def factory(tool,params,**kwargs):
-                runner=original(tool,params,**kwargs)
-                def run(*args):
-                    if tool=='twist':
-                        counter[0]+=1
-                        if counter[0]==2: raise ValueError('second branch failed')
-                    return runner(*args)
-                return run
-            env['_spawn_job']('Toolchain','branch',env['_durable_job']('toolchain',payload),replay_id=jid)
-            worker_id=state['job_ids']['branch']
-            with patch.object(toolchain_steps,'system_step_runner',side_effect=factory):
-                with self.assertRaises(StopWorker):env['_job_worker']()
-            self.assertEqual(2,counter[0])
-            self.assertEqual('failed',reg.get(worker_id)['state'])
-            self.assertNotIn('_SELECT_FILE FILE=', ''.join(messages))
-            self.assertEqual([],list((root/'Toolchain').iterdir()))
 
     def test_toolchain_preset_is_frozen_before_original_changes(self):
         import json, toolchain

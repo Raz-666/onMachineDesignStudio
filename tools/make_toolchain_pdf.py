@@ -413,7 +413,7 @@ def build_pdf(out_pdf):
         )
         st = doc.story
         st += P('26.46: zusätzliche echte Add-Adapter für Blocks, Cut und Plot; Mold/Blank Mold unter Pre-Print &gt; Tools. '
-                'Cut/Mold verlangen eine explizite Einzelhälfte. BOTH/Sektorsätze werden abgelehnt, nicht abgeschnitten. '
+                'Cut/Mold BOTH und Sektorsätze verzweigen nach dem gemeinsamen Vorlauf in einzelne Queue-Jobs. '
                 'Plot ist terminal und benötigt eine reine Pen-Datei. Blocks druckt nur vollständig nach unten gestützte '
                 'Voxelspalten. Allgemeine Modell-/Mehrfachdatei-Ketten bleiben offen. Offset liegt im Elternmenü Pre-Print.')
 
@@ -442,7 +442,7 @@ def build_pdf(out_pdf):
                 'Einzeljobs abzuwarten und drei halbfertige Zwischendateien von der SD-Karte '
                 'putzen zu müssen.',
                 'Toolchain (R259–R261 / R270) führt beliebig kombinierte Preset-Ketten als '
-                'einen einzigen Hintergrundjob aus. Weil Matrizen-Multiplikation im Allgemeinen '
+                'zunächst als Hintergrundjob aus; Verzweigungen werden zu eigenen Queue-Jobs. Weil Matrizen-Multiplikation im Allgemeinen '
                 'NICHT kommutativ ist, entscheidet die Reihenfolge der Schritte über die '
                 'entstehende Geometrie! Dieses Fachheft beweist die Kompositionsgesetze '
                 'mathematisch und zeigt die blinde Bedienung per .json-Klick am Drucker.',
@@ -529,17 +529,17 @@ def build_pdf(out_pdf):
             'kategorisch zurückgewiesen. Dadurch funktioniert ein einziges Preset (z. B. '
             '„+15 % + 45°-Twist") auf jeder beliebigen G-Code-Datei.',
             '<b>Verfügbare System-Adapter (SYSTEM_TOOLS):</b> Aktuell sind <b>%d</b> echte '
-            'Engines angebunden: <b>%s</b>. <b>Cut &amp; Split (cake)</b> ist bewusst '
-            'nur als konkrete Einzelhälfte erlaubt; <b>PART=BOTH</b> bleibt gesperrt, da es zwei Dateien erzeugt '
-            '(Baumverzweigung statt linearer Kette); ebenso verlangt <b>mold</b> in einer '
-            'Kette eine einzelne Hälfte (<b>part=TOP</b> oder <b>BOTTOM</b>, nicht BOTH).'
+            'Engines angebunden: <b>%s</b>. Cake, Mold und Blank Mold können '
+            'mit BOTH und weiteren Schritten verzweigen. Bei einfachen Hälften '
+            'entsteht jede Hälfte im eigenen Job; Sektorteile werden zunächst privat '
+            'geplant und danach separat fortgesetzt.'
             % (len(tcs.SYSTEM_TOOLS), ', '.join(tcs.SYSTEM_TOOLS)),
             '<b>Atomare Stufen-Übergabe (§20.3 / §22.4):</b> Schritt i schreibt '
             '<b>V0i_&lt;Stamm&gt;_...gcode</b>; erst wenn <b>default_validator()</b> '
             'bestätigt, dass die Datei existiert, lesbar und nicht leer ist, startet '
             'Schritt i+1. Und erst wenn Schritt i+1 seine eigene Ausgabe validiert hat, '
             'wird die Vorstufe V0i gelöscht! Bricht Schritt 3 z. B. am Bettwächter ab, '
-            'bleibt V02 zur Diagnose erhalten und die Originaldatei war nie in Gefahr.',
+            'werden private Zwischenstände gelöscht; die eigene Quellkopie bleibt vom Original getrennt.',
             '<b>Umlaut-Sicherheit (R260):</b> Deutsche Preset- und Dateinamen wie '
             '„Größer Rahmen" sind erlaubt und werden für den Ausgabepfad deterministisch '
             'über <b>_TRANSLIT</b> (ä->ae, ö->oe, ü->ue, ß->ss) umgeschrieben.',

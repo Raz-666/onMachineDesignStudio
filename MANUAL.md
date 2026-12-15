@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.17`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.18`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -2845,20 +2845,25 @@ The chain runs on the **selected file** (root folder or any subfolder —
 a Range output chains just fine), shows its **progress per step**
 (`Chain 2/3: Twist`), waits for printer idle like every generator (a
 print start is refused with `Wait: generating` until the chain beeps
-done) and lands the result in the `Toolchain/` folder as
-`V<nn>_<name>_<PresetName>.gcode` — numbered, never overwrites, newest
-first in the folder listing. Deleting a preset file: the SD browser's
+done) and lands the final result in `Toolchain/` as
+`<name>-Chain.gcode` (branches: `-Chain1`, `-Chain2`); collisions receive
+a `B` suffix and never overwrite an existing file. Deleting a preset file: the SD browser's
 **Del** mode (2× press, same as every file). LCD: Pre-Print > Tools >
 Toolchain — Preset/File info, `How? (chain)`, `> Apply` (2×). Console:
 `TOOLCHAIN_APPLY PRESET=Toolchain/scale-twist.json FILE=myfile.gcode
-OUT=PREVIEW` (OUT=QUEUE selects the result for the next start,
-OUT=PREVIEW just drops it in the list — same as every generator).
+OUT=PREVIEW` (OUT=QUEUE reports the finished result in the generated-file
+list; it never replaces the current selection. Select it explicitly).
 
-**Limits, honest:** chainable tools are Range, Scale, Texture, Twist,
-Mirror, plus single-half Mold and Blank-Mold steps (`part` TOP or BOTTOM,
-`sectors` 0 — multi-file BOTH and multi-piece sector sets belong in the
-generator menu). Cake cut (two output files) is not chainable; the preset
-validator says so in plain text before anything runs.
+**Verzweigte Ketten:** Cake, Mold und Blank Mold können auch mit BOTH und
+nachfolgenden Schritten verwendet werden. Bei Cake/Mold BOTH ohne Sektoren
+werden nach dem gemeinsamen Vorlauf zwei dauerhafte Jobs angelegt, die ihre
+jeweilige Hälfte selbst erzeugen und die folgenden Schritte ausführen. Auch
+mehrfache Verzweigungen sind möglich. Sektoren werden zunächst privat erzeugt
+und anschließend als einzelne Fortsetzungsjobs gespeichert. Jeder Zweig hat
+eine eigene Kopie seiner Eingabe und kann einzeln abgebrochen werden; ein
+späterer Fehler entfernt bereits fertige Enddateien nicht. Zwischenstände
+bleiben privat und werden nach dem jeweiligen Job gelöscht. Während des
+Vorlaufs ist die endgültige Zahl der Zweige noch nicht in der Queue sichtbar.
 
 ### 5.22 Casting molds — negative molds & parametric blanks (R270–R273, vertical standing molds: R290)
 
@@ -5785,5 +5790,6 @@ die Planung rechenintensiv sein. Streng-GCode berechnet und prüft seine
 Platten bereits während der Vorbereitung; die nachfolgenden Einzeljobs
 veröffentlichen die geprüften, unveränderten Dateien. Bei einer laufenden
 Vorbereitung bedeutet ein Neustart „unterbrochen“; vor erneutem Auftrag die
-Queue und vorhandene Dateien prüfen. Verzweigte Toolchains und sonstige
-Mehrfachausgaben bleiben vorerst ein gemeinsamer Job.
+Queue und vorhandene Dateien prüfen. Verzweigte Toolchains legen nach ihrem
+gemeinsamen Vorlauf ebenfalls einzelne Fortsetzungsjobs an; nicht alle anderen
+Mehrfachausgaben sind allgemein aufgeteilt.

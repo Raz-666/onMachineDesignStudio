@@ -233,7 +233,7 @@ def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False):
                 plane=('OFF' if plane == 'OFF'
                        else ('MID' if plane == 'MID' else 'AUTO')),
                 z_off=float(_pick(params, 'zoff', 'mold_zoff', default=0.0)),
-                sectors=sectors271, out_dir=workspace, bed=limits)
+                sectors=sectors271, out_dir=workspace, bed=limits, nozzle=nozzle)
             if multi:
                 return [os.path.join(workspace, name) for name in _info['files']]
             _relocate(out, out_path)
@@ -300,7 +300,8 @@ def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False):
                 part=part,
                 plane=('OFF' if plane273 == 'OFF'
                        else ('MID' if plane273 == 'MID' else 'AUTO')),
-                sectors=sectors273, out_dir=workspace, bed=limits)
+                sectors=sectors273, out_dir=workspace, bed=limits, nozzle=nozzle,
+                tick=lambda: pp._job_tick(step=25))
             if multi:
                 return [os.path.join(workspace, name) for name in _info['files']]
             _relocate(out, out_path)
