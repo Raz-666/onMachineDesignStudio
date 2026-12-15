@@ -1,4 +1,4 @@
-# Testkandidat R2-2026-12-12.12
+# Testkandidat R2-2026-12-12.13
 
 Dieser Stand ist ein installierbares **Test-Update** mit dem integrierten
 Arbeitsstand, einschließlich der bestätigten Queues für Geometrie, Dichtungen, Kabelbinder, Winkel, Formrohlinge, Bilderrahmen, Klemmbausteine, Figuren und G-Code-Brick-Kits sowie der dauerhaft quittierten StringArt-Queue und der einmaligen Aktualisierung der Generated-Liste im gehaltenen Druckdialog sowie der verbesserten Erkennung blasser Motive für Plotter und Stempel. Das Projekt ist noch in Arbeit: insbesondere sind Plotter-,
@@ -7,7 +7,7 @@ Geschenkverpackungen sind als neue experimentelle Faltentwürfe integriert;
 Laschen, Verschlüsse, Griffe und Faltbarkeit sind praktisch noch nicht erprobt. Auch die neuen Rahmen, Klemmbausteine, Figuren und G-Code-Brick-Kits sowie die Queue-Wege sind nur offline getestet; Klemmkraft und Passungen erfordern praktische Versuche. Bett und Düse werden beim Start des Workers aus der Konfiguration gelesen. Ältere Handbuchabschnitte
 können die neuesten Änderungen noch nicht vollständig beschreiben.
 
-**Bricks:** Der normale Bausteingenerator und der Online-Katalog sind enthalten. Im Online-Katalog erzeugt „Praxis-GCode“ mit dem installierten Cura-Slicer Platten mit Stützen; „Streng-GCode“ bleibt als Alternative verfügbar. Praxis unterstützt PLA, PETG, ABS, ASA und TPU; Dekore werden in der Körperfarbe ausgegeben und feine Details können je nach Düse entfallen. Der Setup-Schritt unten installiert Node.js falls nötig, lädt den gepinnten Slicer und zusätzliche Quelldateien; Internet und gegebenenfalls sudo sind dafür nötig. Für Katalogquellen und Minifig-ZIP gelten weiterhin die jeweiligen Zugangsdaten, Verfügbarkeit und Lizenzen. Katalogaktionen verwenden noch den bisherigen Nonce-Transport und sind nicht wie die neu umgestellten Generatoren neustartfest; entfernte Kataloggeometrie ist bei Annahme nicht vollständig lokal eingefroren. Große Praxisaufträge benötigen ausreichend freien RAM und können sonst warten. Brim und Stützen entfernen, Maße und Passung selbst prüfen.
+**Bricks:** Der normale Bausteingenerator und der Online-Katalog sind enthalten. Im Online-Katalog erzeugt „Praxis-GCode“ mit dem installierten Cura-Slicer Platten mit Stützen; „Streng-GCode“ bleibt als Alternative verfügbar. Praxis unterstützt PLA, PETG, ABS, ASA und TPU; Dekore werden in der Körperfarbe ausgegeben und feine Details können je nach Düse entfallen. Der Setup-Schritt unten installiert Node.js falls nötig, lädt den gepinnten Slicer und zusätzliche Quelldateien; Internet und gegebenenfalls sudo sind dafür nötig. Für Katalogquellen und Minifig-ZIP gelten weiterhin die jeweiligen Zugangsdaten, Verfügbarkeit und Lizenzen. Katalogaktionen verwenden noch den bisherigen Nonce-Transport und sind nicht wie die neu umgestellten Generatoren neustartfest; entfernte Kataloggeometrie ist bei Annahme nicht vollständig lokal eingefroren. Praxis- und Minifig-Aufträge werden nach der Planung in einzelne dauerhafte Plattenjobs mit je eigener Geometriekopie zerlegt; fertige Platten bleiben bei späterem Fehler erhalten. Die Liste zeigt bis zu acht wartende Jobs, der Zähler alle. Die Aufteilung gilt noch nicht für andere mehrteilige Generatoren. Große Praxisaufträge benötigen ausreichend freien RAM und können sonst warten. Brim und Stützen entfernen, Maße und Passung selbst prüfen.
 
 **Labels:** Neue Label-Aufträge werden unabhängig gespeichert; mehrere Platten und ein separater Stempelgriff werden als Gruppe veröffentlicht. Die Umsetzung ist offline geprüft.
 
@@ -28,17 +28,17 @@ beobachten; der früher gemeldete MCU-Abbruch ist noch nicht ursächlich geklär
 
 Vorher Konfiguration, G-Code und das bisherige Paket sichern. Druck und Heizer
 beenden und alle Writer einschließlich Klipper und `r2-postproc` stoppen. Die
-Datei `klipper-e3-r2d2-UPDATE-R2-2026-12-12.12.zip` und ihre `.sha256`-Datei
+Datei `klipper-e3-r2d2-UPDATE-R2-2026-12-12.13.zip` und ihre `.sha256`-Datei
 in `~/printer_data/config/` hochladen und den Prüfsummenwert mit dem separat
 übermittelten SHA-256 vergleichen. Für eine bestehende normale Paketinstallation:
 
 ```sh
 cd ~/printer_data/config
-sha256sum -c klipper-e3-r2d2-UPDATE-R2-2026-12-12.12.zip.sha256
-HASH=$(cut -d " " -f 1 klipper-e3-r2d2-UPDATE-R2-2026-12-12.12.zip.sha256)
+sha256sum -c klipper-e3-r2d2-UPDATE-R2-2026-12-12.13.zip.sha256
+HASH=$(cut -d " " -f 1 klipper-e3-r2d2-UPDATE-R2-2026-12-12.13.zip.sha256)
 sudo systemctl stop r2-postproc klipper
-unzip -p klipper-e3-r2d2-UPDATE-R2-2026-12-12.12.zip klipper-e3-r2d2/tools/r2_safe_update.py > /tmp/r2-safe-update.py
-python3 /tmp/r2-safe-update.py klipper-e3-r2d2-UPDATE-R2-2026-12-12.12.zip --sha256 "$HASH" --version R2-2026-12-12.12 --package-dir "$HOME/printer_data/config/klipper-e3-r2d2" --confirm-printer-and-writers-stopped
+unzip -p klipper-e3-r2d2-UPDATE-R2-2026-12-12.13.zip klipper-e3-r2d2/tools/r2_safe_update.py > /tmp/r2-safe-update.py
+python3 /tmp/r2-safe-update.py klipper-e3-r2d2-UPDATE-R2-2026-12-12.13.zip --sha256 "$HASH" --version R2-2026-12-12.13 --package-dir "$HOME/printer_data/config/klipper-e3-r2d2" --confirm-printer-and-writers-stopped
 python3 "$HOME/printer_data/config/klipper-e3-r2d2/tools/r2_install_sd_guard.py"
 bash "$HOME/printer_data/config/klipper-e3-r2d2/tools/setup_practical.sh"
 sudo systemctl start klipper r2-postproc

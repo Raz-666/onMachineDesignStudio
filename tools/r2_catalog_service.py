@@ -65,7 +65,7 @@ def push_ui(store,domain,kind,page,query,push):
     return data
 
 
-def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
+def run_action(values,directory,push,tick=lambda:None,store=None,http=None,submit_plates=None):
     owned=store is None
     store=store or Store()
     http=http or HTTP(store.root,tick=tick)
@@ -133,9 +133,9 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
             if not 1<=count<=24:raise CatalogError('Minifig Anzahl 1..24')
             rows=minifig_rows()
             for row in rows:row['quantity']*=count
-            result=build(http,rows,directory,tick=tick,**parse_request(values.get('catalog_gcode_request')))
-            plate_status='Minifig %d Platten'%(len(result)-1)
-            push('RESPOND MSG="Minifig Praxis-G-Code bereit: 9 Einzelteile je Figur. CC-BY-NC-SA. Stuetzen entfernen. Kein Druckstart."')
+            result=build(http,rows,directory,tick=tick,submit_plates=submit_plates,**parse_request(values.get('catalog_gcode_request')))
+            plate_status='Minifig geplant' if submit_plates else 'Minifig %d Platten'%(len(result)-1)
+            push('RESPOND MSG="Minifig Platten geplant - jede wird separat erzeugt. CC-BY-NC-SA."' if submit_plates else 'RESPOND MSG="Minifig Praxis-G-Code bereit: 9 Einzelteile je Figur. CC-BY-NC-SA. Stuetzen entfernen. Kein Druckstart."')
         elif action in ('export','plates','gcode','practical'):
             snap=get_token(store.root,'snapshots',values.get('catalog_snapshot',''))
             if snap['domain']!=domain:
@@ -146,9 +146,14 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
                 if action=='practical':
                     from r2_practical import build
                 settings=parse_request(values.get('catalog_gcode_request'))
-                result=build(http,snap['parts'],directory,tick=tick,**settings)
-                plate_status='G-Code %d Platten'%(len(result)-1)
-                push('RESPOND MSG="Bricks: G-Code bereit. Pro Platte angegebene Farbe laden. Datei bewusst auswaehlen/starten. Kein automatischer Druck."')
+                if action=='practical' and submit_plates is not None:
+                    result=build(http,snap['parts'],directory,tick=tick,submit_plates=submit_plates,**settings)
+                    plate_status='Platten geplant'
+                    push('RESPOND MSG="Bricks: Platten einzeln dauerhaft gespeichert; fertige Dateien erscheinen im SD-Menue."')
+                else:
+                    result=build(http,snap['parts'],directory,tick=tick,**settings)
+                    plate_status='G-Code %d Platten'%(len(result)-1)
+                    push('RESPOND MSG="Bricks: G-Code bereit. Pro Platte angegebene Farbe laden. Datei bewusst auswaehlen/starten. Kein automatischer Druck."')
             elif action=='plates':
                 if domain!='bricks' or not values.get('catalog_plate_bed'):
                     raise CatalogError('Bricks plate export needs a frozen printer bed')
@@ -195,7 +200,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
             if owned:store.close()
 
 
-def poll(state,values,directory,enqueue,push,tick=lambda:None,bed=None,non_artifact=None):
+def poll(state,values,directory,enqueue,push,tick=lambda:None,bed=None,non_artifact=None,submit_plates=None):
     """Observe nonce once; freeze UI request immediately, execute in normal FIFO.
 
     Initial value is consumed without replay. Repeated watcher passes cannot
@@ -209,7 +214,7 @@ def poll(state,values,directory,enqueue,push,tick=lambda:None,bed=None,non_artif
         frozen=dict(values)
         frozen['catalog_plate_bed']=list(bed) if bed else None
         def execute():
-            result = run_action(frozen, directory, push, tick)
+            result = run_action(frozen, directory, push, tick, submit_plates=submit_plates)
             # Browsing, changing the basket and refreshing the catalogue are
             # successful state operations, not generators with missing files.
             if not result and frozen.get('catalog_action') not in ('export','plates','gcode','practical','minifig'):

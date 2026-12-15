@@ -342,7 +342,7 @@ def wrap_gcode(raw,path,settings,instances):
 
 def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None,
           max_velocity=120.,max_accel=1500.,filament=1.75,tick=lambda:None,
-          orientation='ORIGINAL',support_mode='MODEL',color_mode='OFF'):
+          orientation='ORIGINAL',support_mode='MODEL',color_mode='OFF',submit_plates=None):
     from r2_bricks_gcode import validate_settings
     settings=dict(bed=bed,nozzle=nozzle,layer_h=layer_h,material=material,max_z=max_z,
                   max_velocity=max_velocity,max_accel=max_accel,filament=filament,
@@ -388,6 +388,26 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
                 else:
                     pack_rectangles([(item['width'],item['height'])],bed);groups.append([item])
         if len(groups)>4096:raise CatalogError('Praxis: Plattenbudget')
+        if submit_plates is not None:
+            planned=[]
+            for number, group in enumerate(groups,1):
+                tick();positions=pack_rectangles([(e['width'],e['height']) for e in group],bed);combined=[]
+                for item,pos in zip(group,positions):
+                    item['placement']=pos;mesh=meshes[item['row']];sy=rows[item['row']]['size_mm'][1];margin=item['reservation_mm']
+                    for tri in mesh:
+                        transformed=[]
+                        for x,y,z in tri:
+                            if pos['rotated']:x,y=sy-y,x
+                            transformed.append((x+pos['x']+margin,y+pos['y']+margin,z))
+                        combined.append(transformed)
+                stem='Plate-%03d-Color-%s'%(number,group[0]['color'])
+                stl=target/(stem+'.stl');write_stl(stl,combined)
+                planned.append(dict(source=str(stl),name=stem,instances=group))
+            # Callback must durably commit all children before returning. The
+            # generated per-plate STL is copied, never shared with user files.
+            result=submit_plates(planned,settings,rows,tick)
+            shutil.rmtree(target)
+            return result
         for number,group in enumerate(groups,1):
             if shutil.disk_usage(parent).free<256*1024**2:raise CatalogError('Praxis: weniger als 256MiB freier Platz')
             tick();positions=pack_rectangles([(e['width'],e['height']) for e in group],bed);combined=[]
@@ -475,6 +495,33 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
         raise
     finally:
         if target.exists():shutil.rmtree(target)
+
+
+def build_plate(source, payload, directory, tick=lambda:None):
+    """Slice one frozen plate and publish it without touching siblings."""
+    from r2_bricks_gcode import validate_settings
+    from r2_output_group import publish_group
+    settings=payload['settings'];validate_settings(**settings)
+    name=payload['plate_name'];batch=payload['batch']
+    if not re.fullmatch(r'Plate-[0-9]+-Color-[0-9]+',name) or not re.fullmatch(r'[0-9a-f]{32}',batch):
+        raise CatalogError('Praxis: ungueltige Plattenidentitaet')
+    root=Path(directory).resolve();parent=root/'BricksPractical';folder=parent/('Batch-'+batch)
+    if parent.is_symlink() or folder.is_symlink() or not folder.is_dir():
+        raise CatalogError('Praxis: Auftragsordner fehlt')
+    engine=checked_engine()
+    with tempfile.TemporaryDirectory(prefix='.plate-',dir=folder) as temp:
+        raw=Path(temp)/'plate.raw';stage=Path(temp)/(name+'.gcode')
+        run_slicer(engine,Path(source),raw,settings,tick)
+        proof=wrap_gcode(raw,stage,settings,payload['instances'])
+        tick();outputs=publish_group([(str(stage),str(folder/(name+'.gcode')))],tick=tick)
+    try:
+        atomic(folder/(name+'.json'),(json.dumps(dict(status='GENERATED',batch=batch,
+               plate=payload['number'],total=payload['total'],file=name+'.gcode',
+               source_sha256=sha(Path(source).read_bytes()),output=proof),indent=2)+'\n').encode())
+    except OSError as exc:
+        # The validated plate is already published and must not be discarded.
+        print('[Bricks] plate receipt could not be written: %r' % exc,flush=True)
+    return outputs, proof
 
 
 def main():

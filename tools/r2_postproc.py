@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.12'
+POSTPROC_RELEASE = 'R2-2026-12-12.13'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -10025,6 +10025,7 @@ JOB_STUCK_S = 1200          # 20 min: every real build stays well under it
 # on every change (enqueue / dispatch / finish / clear); a failed push
 # simply retries on the next change.
 _GENQ_PUSHED = [None]
+_GENQ_VIEW_PUSHED = [None]
 
 
 class _JobCancelled(Exception):
@@ -10146,17 +10147,26 @@ def _genbusy_selfheal():
 
 
 def _genq_push():
-    """R236: keep save_variables.gen_queue_cnt == len(job queue)."""
+    """Publish count and a bounded volatile view of the actual FIFO."""
     _genbusy_selfheal()
     with _JOB_STATE['lock']:
         n = len(_JOB_STATE['queue'])
-    if _GENQ_PUSHED[0] == n:
-        return
-    try:
-        if _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_queue_cnt VALUE=%d' % n):
-            _GENQ_PUSHED[0] = n
-    except Exception:                                       # noqa: BLE001
-        pass
+        labels = [re.sub(r'[^A-Za-z0-9 .:/+-]', '_', str(item[0]))[:36]
+                  for item in _JOB_STATE['queue'][:8]]
+    labels += ['--'] * (8 - len(labels))
+    if _GENQ_PUSHED[0] != n:
+        try:
+            if _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_queue_cnt VALUE=%d' % n):
+                _GENQ_PUSHED[0] = n
+        except Exception:
+            pass
+    if _GENQ_VIEW_PUSHED[0] != labels:
+        try:
+            command = "SET_GCODE_VARIABLE MACRO=_GEN_QUEUE_VIEW VARIABLE=rows VALUE='%s'" % json.dumps(labels, ensure_ascii=True)
+            if _moonraker_gcode(command):
+                _GENQ_VIEW_PUSHED[0] = labels
+        except Exception:
+            pass
 
 
 def _moonraker_filelist_notify(relpath, host='127.0.0.1', port=7125):
@@ -10656,6 +10666,31 @@ def _waiting_generated_files(directory, limit=12, scan_cap=4000):
                         continue
         except FileNotFoundError:
             if not sub: raise
+    # Planned catalogue plates are one level deeper. Include only recent,
+    # non-symlink job directories and count them against the same scan budget.
+    for parent, prefixes in (('Bricks', ('OriginalGcode-V',)),
+                             ('BricksPractical', ('Praxis-V', 'Batch-'))):
+        base = os.path.join(root, parent)
+        if os.path.islink(base) or not os.path.isdir(base): continue
+        try:
+            jobs = []
+            with os.scandir(base) as entries:
+                for entry in entries:
+                    count += 1
+                    if count > scan_cap: raise ValueError('generated-file index scan limit exceeded')
+                    if entry.name.startswith(prefixes) and entry.is_dir(follow_symlinks=False):
+                        jobs.append((entry.stat(follow_symlinks=False).st_mtime_ns, entry.name, entry.path))
+            for _, jobname, path in sorted(jobs, reverse=True)[:24]:
+                with os.scandir(path) as entries:
+                    for entry in entries:
+                        count += 1
+                        if count > scan_cap: raise ValueError('generated-file index scan limit exceeded')
+                        rel = parent+'/'+jobname+'/'+entry.name
+                        if (_is_new_gen_path(rel) and _gen_file_safe_path(rel) and len(rel) <= 110
+                                and entry.is_file(follow_symlinks=False)):
+                            rows.append((entry.stat(follow_symlinks=False).st_mtime_ns, rel))
+        except FileNotFoundError:
+            continue
     rows.sort(key=lambda item: (-item[0], item[1]))
     return [name for _, name in rows[:limit]]
 
@@ -10717,7 +10752,7 @@ def _is_new_gen_path(rel):
         return False
     # Catalogue plates live in versioned job directories rather than directly
     # in the generator folder. Restrict recognition to our exact layouts.
-    if re.fullmatch(r'(?:Bricks/OriginalGcode-V[0-9]+/V[0-9]+_Bricks_C[0-9]+_P[0-9]+|BricksPractical/Praxis-V[0-9]+/Plate-[0-9]+-Color-[0-9]+)\.gcode', rel):
+    if re.fullmatch(r'(?:Bricks/OriginalGcode-V[0-9]+/V[0-9]+_Bricks_C[0-9]+_P[0-9]+|BricksPractical/(?:Praxis-V[0-9]+|Batch-[0-9a-f]{32})/Plate-[0-9]+-Color-[0-9]+)\.gcode', rel):
         return True
     if rel.count('/') != 1:
         return False
@@ -32432,7 +32467,7 @@ def watch(directory, interval=5.0, once=False):
                 seen[p] = key
                 _seen_dirty149[0] += 1     # R149: persist across restarts
                 _done98 += 1
-                if _is_flow_sd(p) or _is_new_gen_path(os.path.relpath(p, directory).replace(os.sep, '/')) and os.path.relpath(p, directory).startswith(('Bricks/OriginalGcode-V', 'BricksPractical/Praxis-V')):
+                if _is_flow_sd(p) or _is_new_gen_path(os.path.relpath(p, directory).replace(os.sep, '/')) and os.path.relpath(p, directory).startswith(('Bricks/OriginalGcode-V', 'BricksPractical/Praxis-V', 'BricksPractical/Batch-')):
                     # Sealed catalogue outputs have byte hashes in a manifest;
                     # scanner rewrites would silently invalidate that receipt.
                     stats['tagged_before'] += 1
@@ -33136,7 +33171,7 @@ def watch(directory, interval=5.0, once=False):
                         _pre_key = (_pre_stat.st_dev, _pre_stat.st_ino,
                                     _pre_stat.st_size, _pre_stat.st_mtime_ns,
                                     _pre_stat.st_ctime_ns)
-                        if _is_flow_sd(_o) or (name == 'Catalog' and _is_new_gen_path(os.path.relpath(_o, directory))):
+                        if _is_flow_sd(_o) or ((name == 'Catalog' or name.startswith('Bricks plate ')) and _is_new_gen_path(os.path.relpath(_o, directory))):
                             continue  # catalogue plate hashes are sealed in their manifest
                         if _o and os.path.isfile(_o) \
                                 and str(_o).endswith('.gcode') \
@@ -33309,6 +33344,87 @@ def watch(directory, interval=5.0, once=False):
                     _JOB_STATE['keys'].discard(key)
                     _JOB_STATE.get('job_ids', {}).pop(key, None)
 
+    def _submit_brick_plates(planned, settings, rows, tick):
+        """Freeze each planned STL and commit all plate jobs in one transaction."""
+        import json, uuid
+        from r2_queue_intake import snapshot_lock, _copy_snapshot
+        from r2_catalog import atomic
+        journal = _JOB_STATE.get('durable_journal')
+        if journal is None or not _JOB_STATE.get('durable_ready'):
+            raise RuntimeError('persistent queue unavailable; plate plan was not accepted')
+        batch=uuid.uuid4().hex
+        base=os.path.join(directory,'BricksPractical')
+        os.makedirs(base,exist_ok=True)
+        if os.path.islink(base): raise ValueError('unsafe Bricks output folder')
+        folder=os.path.join(base,'Batch-'+batch)
+        os.mkdir(folder,0o755)
+        records=[]; ids=[]
+        manifest=os.path.join(folder,'manifest.json')
+        try:
+            with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                for number,plate in enumerate(planned,1):
+                    tick();jid=uuid.uuid4().hex;ids.append(jid)
+                    source=os.path.relpath(plate['source'],directory)
+                    ref,revision,_=_copy_snapshot(directory,source,jid,'source')
+                    payload=dict(source=plate['name']+'.stl',source_copy=ref,revision=revision,
+                                 settings=settings,instances=plate['instances'],plate_name=plate['name'],
+                                 batch=batch,number=number,total=len(planned))
+                    records.append((jid,payload))
+                document=dict(schema='r2-practical-plate-batch/1',batch=batch,
+                              status='PLANNED', settings=settings,rows=rows,
+                              plates=[dict(number=p['number'],job_id=jid,
+                                           file=p['plate_name']+'.gcode',instances=p['instances'])
+                                      for jid,p in records],
+                              notice='Individual jobs may fail or be cancelled; only existing plate files are ready.')
+                atomic(manifest,(json.dumps(document,ensure_ascii=True,indent=2)+'\n').encode())
+                readme = ['# Bricks Praxis: Einzelplatten', '',
+                          '%d Platten: Jede wird separat erzeugt und kann getrennt fehlschlagen.' % len(records),
+                          'Nur vorhandene G-Code-Dateien sind fertig. Farbe im Dateinamen beachten.',
+                          'Stuetzen und Brim entfernen, insbesondere an Bohrungen und Gelenken.',
+                          'Dekore sind einfarbig; kleine Details und Passungen pruefen.',
+                          'Der Gesamtplan bleibt auch bei abgebrochenen Platten erhalten.']
+                atomic(os.path.join(folder,'README.md'),('\n'.join(readme)+'\n').encode())
+                notices = ['# Source attribution', '',
+                           'Source models retain their original license and author notices.',
+                           'Slicing, orientation and support generation are modifications.', '']
+                seen = set()
+                for row in rows:
+                    geometry = row.get('geometry', {})
+                    source_info = geometry.get('source', {})
+                    for dep, info in source_info.get('dependencies', {}).items():
+                        url = info.get('url', '')
+                        if url in seen: continue
+                        seen.add(url); notices.extend(['## '+str(dep), url])
+                        notices.extend(str(line) for line in info.get('notices', [])); notices.append('')
+                    if not source_info:
+                        notices.extend(['## '+str(row.get('id','')), str(geometry.get('attribution','')),
+                                        str(geometry.get('license','')), str(geometry.get('url','')), ''])
+                atomic(os.path.join(folder,'ATTRIBUTION.md'),('\n'.join(notices)+'\n').encode())
+                # After COMMIT the normal journal poll exposes every plate in
+                # FIFO. Never remove copies on uncertain commit outcomes.
+                tick()
+                journal.enqueue_plate_batch(records)
+        except BaseException:
+            # Clean rejected copies only after a fresh read proves no record
+            # committed. A commit with an uncertain outcome must be retained.
+            try:
+                from r2_queue_intake import discard_snapshot
+                import shutil
+                with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                    with journal._connect() as db:
+                        any_committed = any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid in ids)
+                    if not any_committed:
+                        for jid in ids: discard_snapshot(os.path.dirname(journal.path), jid)
+                        shutil.rmtree(folder)
+            except Exception as cleanup_error:
+                print('[Bricks] rejected plan cleanup deferred: %r' % cleanup_error, flush=True)
+            raise
+        try:
+            _moonraker_gcode('RESPOND MSG="[Bricks] %d Platten gespeichert - jede ist ein eigener Queue-Job"' % len(records),retries=1)
+        except Exception as notice_error:
+            print('[Bricks] plate plan saved, notice failed: %r' % notice_error, flush=True)
+        return [manifest]
+
     def _durable_job(kind, payload):
         # Journal records are data, not executable Python. Constrain the source
         # again after reboot and refuse ordinary file replacement/edits.
@@ -33331,7 +33447,11 @@ def watch(directory, interval=5.0, once=False):
         def run():
             if not no_source and (not revision or _preview_key('', src) != revision):
                 raise ValueError('Queued source changed or disappeared; submit again')
-            if kind == 'optimized':
+            if kind == 'bricksplate':
+                from r2_practical import build_plate
+                outputs, info = build_plate(src, payload, directory, tick=_job_tick)
+                _job_report('RESPOND MSG="Bricks Platte %d/%d fertig"' % (payload['number'],payload['total']))
+            elif kind == 'optimized':
                 import tempfile
                 from r2_output_group import publish_group
                 from r2_output_names import insert_marker, b_suffix
@@ -33951,8 +34071,8 @@ def watch(directory, interval=5.0, once=False):
                         except Exception as _notice_error:
                             print('[queue] failed to notify invalid request: %r' % _notice_error, flush=True)
                         continue
-                    if _spawn_job(kind.title(), 'persist:' + jid, fn,
-                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures', 'brickkit', 'botanicals', 'filefix', 'obj', 'optimized') else 60,
+                    if _spawn_job(('Bricks plate %d/%d' % (payload['number'], payload['total'])) if kind == 'bricksplate' else kind.title(), 'persist:' + jid, fn,
+                                  ram_min=500 if kind == 'bricksplate' else (110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures', 'brickkit', 'botanicals', 'filefix', 'obj', 'optimized') else 60),
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1
@@ -36189,7 +36309,7 @@ def watch(directory, interval=5.0, once=False):
                 _catalog_poll(catalog_state, rv, directory, _spawn_job,
                               _moonraker_gcode, _job_tick,
                               bed=_bed_limits(os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')),'config','printer.cfg')),
-                              non_artifact=_QUEUE_NON_ARTIFACT)
+                              non_artifact=_QUEUE_NON_ARTIFACT, submit_plates=_submit_brick_plates)
             except Exception:
                 # Never interpolate remote exception text into G-code.
                 print('[catalog] request failed; old local data retained', flush=True)
@@ -38164,7 +38284,7 @@ def watch(directory, interval=5.0, once=False):
                             _add_gen146(_sp146, _f146, _sub146 + '/' + _f146)
                 # Also find recent catalogue plate files in their job folders.
                 # Inspect only a bounded number of newest folders per family.
-                for _parent, _prefix in (('Bricks','OriginalGcode-V'), ('BricksPractical','Praxis-V')):
+                for _parent, _prefix in (('Bricks','OriginalGcode-V'), ('BricksPractical','Praxis-V'), ('BricksPractical','Batch-')):
                     _base = os.path.join(directory, _parent)
                     if not os.path.isdir(_base) or os.path.islink(_base):
                         continue

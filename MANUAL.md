@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.12`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.13`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -5762,3 +5762,15 @@ prüfsummengeprüften Daten. Katalogsuche benötigt gegebenenfalls Internet und
 einen eingerichteten Zugang; Minifig benötigt einen gesonderten lokalen Import.
 Die Katalogaufträge verwenden derzeit noch den älteren Nonce-Kanal und sind
 nicht neustartfest wie die neuen Generator-Queues.
+
+**Mehrere Bricks-Praxisplatten:** Nach der Planung erscheint jede Platte als
+eigener Eintrag in der Generatorwarteschlange. Bis zu acht wartende Einträge
+werden dort namentlich angezeigt, die Gesamtzahl zählt alle. Jede Platte wird
+separat erzeugt und veröffentlicht; eine später fehlgeschlagene oder
+abgebrochene Platte entfernt zuvor fertige Platten nicht. Die erzeugten
+Platten liegen zusammen unter `BricksPractical/Batch-…`. Die Aufteilung gilt
+zunächst für Praxis-GCode und Praxis-Minifig; andere mehrteilige Generatoren
+werden noch nicht automatisch in Einzeljobs aufgeteilt. Während der
+Planungsphase bleiben die früher genannten Grenzen des Online-Katalogkanals
+bestehen; ab der Speicherung der Plattenjobs besitzt jede Platte eine eigene
+private Kopie der geplanten Geometrie.

@@ -121,6 +121,37 @@ class DurableQueue:
                        (jid, kind, text, 'queued', now, now))
         return jid
 
+    def enqueue_plate_batch(self, records):
+        """Atomically publish a planned set of independently owned plate jobs.
+
+        Files referenced by each payload must already be private snapshots; the
+        caller holds snapshot_lock until this transaction has committed.
+        """
+        if not records or len(records) > self.MAX_PENDING:
+            raise ValueError('invalid plate batch size')
+        rows = []
+        seen = set()
+        for jid, payload in records:
+            if (not isinstance(jid, str) or len(jid) != 32 or
+                    any(c not in '0123456789abcdef' for c in jid) or jid in seen or
+                    not isinstance(payload, dict)):
+                raise ValueError('invalid plate record')
+            seen.add(jid)
+            text = json.dumps({'schema': self.SCHEMA, 'data': payload},
+                              ensure_ascii=True, sort_keys=True, allow_nan=False)
+            if len(text.encode('utf-8')) > self.MAX_PAYLOAD:
+                raise ValueError('plate request too large')
+            rows.append((jid, 'bricksplate', text))
+        now = time.time()
+        with self._connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            pending = db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
+            if pending + len(rows) > self.MAX_PENDING:
+                raise ValueError('persistent generator queue full')
+            db.executemany("INSERT INTO jobs(id,kind,payload,state,created,updated) VALUES(?,?,?,'queued',?,?)",
+                           [(jid,kind,text,now,now) for jid,kind,text in rows])
+        return [row[0] for row in rows]
+
     def queued(self):
         with self._connect() as db:
             rows = db.execute("SELECT id,kind,payload FROM jobs WHERE state='queued' ORDER BY rowid").fetchall()

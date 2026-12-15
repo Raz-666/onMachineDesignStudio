@@ -1560,6 +1560,10 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     'BricksPractical and appear in the SD file list. Decorations are rendered in the body color and very fine '
     'features may be lost; remove supports and check fit. Strict-GCode remains available. Catalogue jobs use '
     'the older nonce transport and do not yet freeze every remote source at acceptance.'),
+  P('Praxis-GCode and Praxis-Minifig first plan the complete batch, then save one persistent queue job per '
+    'plate with its own frozen mesh. The queue counts all plates and shows the first eight waiting jobs. '
+    'A later plate failure or cancellation does not delete completed plates. Other multi-output generators '
+    'are not yet split into separate plate jobs.'),
   P("One quality rule applies to every generator (field-log rule): the nozzle never travels over an "
     "open hole or slot without retracting, no matter how short the hop. Every opening is a registered "
     "keep-out: label and screw holes, the cable-tie head channel and loop slot, the gasket groove, the "

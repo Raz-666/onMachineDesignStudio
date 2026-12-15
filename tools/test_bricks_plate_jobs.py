@@ -1,0 +1,70 @@
+"""A planned Bricks plate owns its bytes and fails independently of siblings."""
+import ast, copy, tempfile, unittest
+from pathlib import Path
+from unittest.mock import patch
+import r2_postproc as pp
+import r2_practical as practical
+from r2_durable_queue import DurableQueue
+from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
+
+
+def mesh():
+    a=(0.,0.,0.);b=(8.,0.,0.);c=(8.,8.,0.);d=(0.,8.,0.)
+    e=(0.,0.,3.);f=(8.,0.,3.);g=(8.,8.,3.);h=(0.,8.,3.)
+    return [(a,c,b),(a,d,c),(e,f,g),(e,g,h),(a,b,f),(a,f,e),(b,c,g),(b,g,f),(c,d,h),(c,h,g),(d,a,e),(d,e,h)]
+
+class BricksPlateJobs(unittest.TestCase):
+    def test_batch_is_atomic_when_queue_is_full(self):
+        with tempfile.TemporaryDirectory() as data:
+            db=DurableQueue(data);self.addCleanup(db.close)
+            db.MAX_PENDING=2
+            existing=db.enqueue('range', {'source':'existing'})
+            with self.assertRaisesRegex(ValueError, 'queue full'):
+                db.enqueue_plate_batch([('a'*32,{'source':'a'}),('b'*32,{'source':'b'})])
+            self.assertEqual([existing], [jid for jid,_,_ in db.queued()])
+
+    def test_held_index_includes_nested_plate(self):
+        with tempfile.TemporaryDirectory() as data:
+            rel='BricksPractical/Batch-'+'c'*32+'/Plate-001-Color-4.gcode'
+            file=Path(data)/rel;file.parent.mkdir(parents=True);file.write_text('G1 X1\n')
+            self.assertIn(rel,pp._waiting_generated_files(data))
+
+    def test_plan_restart_and_individual_failure(self):
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();db=DurableQueue(data)
+            state,registry,messages,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            nodes=[copy.deepcopy(FUNCTIONS[n]) for n in ('_submit_brick_plates','_durable_job')]
+            exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<watcher>','exec'),env)
+            settings=dict(bed=[0,0,220,220],nozzle=.4,layer_h=.2,material='PLA',max_z=220,
+                          max_velocity=120.,max_accel=1500.,filament=1.75,orientation='ORIGINAL',support_mode='MODEL',color_mode='OFF')
+            rows=[dict(id='3001',color='4',quantity=9,data={'part_num':'3001'})]
+            with patch.object(practical,'checked_engine',return_value=Path(data)),patch.object(practical,'source_mesh',return_value=(mesh(),{'kind':'fixture'})):
+                result=practical.build(None,rows,str(root),submit_plates=env['_submit_brick_plates'],**settings)
+            self.assertTrue(Path(result[0]).is_file());queued=db.queued();self.assertEqual(len(queued),2)
+            self.assertTrue(all(kind=='bricksplate' for _,kind,_ in queued))
+            self.assertFalse(list(root.rglob('.praxis-*')))
+            db.close();db=DurableQueue(data);state['durable_journal']=db;self.addCleanup(db.close)
+            calls=[]
+            def slicer(engine,stl,raw,settings,tick):
+                calls.append(stl)
+                if len(calls)==2:raise RuntimeError('deliberate plate failure')
+                lines=[';LAYER_COUNT:1',';LAYER:0']
+                for item in queued[0][2]['instances']:
+                    pos=item['placement'];x=pos['x']+pos['width']/2;y=pos['y']+pos['height']/2
+                    lines += ['G0 F600 X%g Y%g Z0.2'%(x,y),'G1 X%g Y%g E0.1'%(x+.1,y)]
+                raw.write_text('\n'.join(lines)+'\n')
+            state['_dummy']=None
+            ids=[]
+            for i,(jid,kind,payload) in enumerate(db.queued()):
+                env['_spawn_job']('Bricks plate %d/%d'%(i+1,2),str(i),env['_durable_job'](kind,payload),replay_id=jid)
+                ids.append(state['job_ids'][str(i)])
+            with patch.object(practical,'checked_engine',return_value=Path(data)),patch.object(practical,'run_slicer',side_effect=slicer):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            records=[registry.get(i) for i in ids]
+            self.assertEqual(['succeeded','failed'],[r['state'] for r in records],records)
+            self.assertTrue(Path(records[0]['outputs'][0]).is_file())
+            self.assertTrue(any('_SELECT_FILE FILE=' in m for m in messages))
+            self.assertEqual([],db.queued())
+
+if __name__=='__main__': unittest.main()

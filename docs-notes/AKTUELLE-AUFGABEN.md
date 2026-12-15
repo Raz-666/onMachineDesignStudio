@@ -684,3 +684,19 @@ lokalen Referenzteilen (PLA) und einem davon (PETG) wurden erzeugt.
 Wichtig: Online-Katalogjobs verbleiben zunächst im älteren Nonce-Kanal; externe
 Quellgeometrie wird nicht vor Auftragsannahme vollständig eingefroren. Dies ist
 noch nicht die für alle Quellen gewünschte dauerhafte Dateibindung.
+
+### Bricks Praxis: eine Platte je Queue-Job
+Nach der Planung werden alle Platten eines Praxis-/Minifig-Auftrags als eigene
+SQLite-Jobs in einem atomaren Batch aufgenommen. Jede Platte erhält ihre eigene
+private STL-Kopie und eigene Einstellungen, Status, Abbruch und Veröffentlichung;
+die laufende Platte behält das Zeitlimit, eine beliebige Zahl Platten braucht
+nicht innerhalb eines einzigen 20-Minuten-Limits fertig zu werden. Der
+Generator-Wartelisten-Zähler zählt die Platten und das Menü zeigt die ersten
+acht Einträge. Fertige Platten bleiben bei späterem Fehler/Abbruch bestehen;
+der Plan und optionale Plattenbelege liegen neben den Ergebnissen. Ein echter
+Cura-Lauf mit 9 Teilen auf zwei PETG-Platten sowie Queue-Neustart/Einzelfehler
+wurden offline ausgeführt. Aufteilung anderer Multi-Output-Generatoren und
+neustartfeste Annahme der ursprünglichen Online-Katalogplanung samt vollständig
+eingefrorenen externen Quellen bleiben offen; das ist nicht als generell fertig
+zu bezeichnen. Ein unterbrochener laufender Job wird weiterhin zur Prüfung
+markiert, nicht still wiederholt.
