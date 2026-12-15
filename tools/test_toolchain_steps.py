@@ -97,6 +97,28 @@ class SystemAdapterTests(unittest.TestCase):
                 continue
             self.assertIn(tool, menu)
 
+    def test_relocate_refuses_competing_destination_without_overwriting(self):
+        engine_out = os.path.join(self.base, 'engine.gcode')
+        dest = os.path.join(self.base, 'competing.gcode')
+        with open(engine_out, 'w') as f: f.write('engine')
+        with open(dest, 'w') as f: f.write('other writer')
+        with self.assertRaises(FileExistsError):
+            toolchain_steps._relocate(engine_out, dest)
+        with open(dest) as f: self.assertEqual('other writer', f.read())
+        with open(engine_out) as f: self.assertEqual('engine', f.read())
+
+    def test_texture_engine_loads_even_when_active_postprocessor_is_injected(self):
+        old_pp, old_tex = toolchain_steps._PP, toolchain_steps._TEX
+        try:
+            import r2_postproc
+            toolchain_steps._PP = r2_postproc
+            toolchain_steps._TEX = None
+            pp, texture = toolchain_steps._engines()
+            self.assertIs(pp, r2_postproc)
+            self.assertTrue(callable(texture.apply_texture))
+        finally:
+            toolchain_steps._PP, toolchain_steps._TEX = old_pp, old_tex
+
     def test_unknown_tool_has_no_adapter(self):
         with self.assertRaises(ValueError):
             toolchain_steps.system_step_runner('unknown_tool', {})
