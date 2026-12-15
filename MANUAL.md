@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.10`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.11`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -5129,7 +5129,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **LABEL_DEL_CHAR** |  | delete the character at the cursor position |
 | **LABEL_DEL_LAST** |  | remove the last label from the queue |
 | **LABEL_FIT_CALC** |  | Labels: font estimate for the CURRENT text on the current label size |
-| **LABEL_GENERATE** | CONFIRM=0, OUT | create the file for the queued labels (bumps label_gen_nonce; the watcher builds it) |
+| **LABEL_GENERATE** | CONFIRM=0, OUT | save a persistent label-generation request; waits for SAVED confirmation |
 | **LABEL_INFO** |  | queue + size + font + bed-fit info |
 | **LABEL_SELECT_LINE** | L=1 | Labels: switch the text editor to line 1..5 |
 | **LABEL_SHOW_TEXT** |  | show the edit buffer (LCD + console) |

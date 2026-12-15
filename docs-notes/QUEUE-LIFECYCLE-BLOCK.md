@@ -372,3 +372,15 @@ Inhalt wird die Anfrage nicht bestätigt; die vorhandene Kopie wird nicht
 überschrieben. Verwaiste Verzeichnisse werden nicht automatisch anhand ihres
 Alters gelöscht, da noch eine langsame Annahme laufen könnte. Hier ist eine
 spätere sichere Bereinigung noch offen.
+
+## Labels: bestätigte, getrennte Aufträge
+
+`LABEL_GENERATE` reicht jetzt Textliste, Einzelkonfigurationen und globale
+Label-Einstellungen als getrennten dauerhaften Auftrag ein. Erst `SAVED`
+bestätigt die Speicherung; mehrere Anfragen bleiben auch nach Neustart
+unabhängig. Bett und Düse werden beim Start des Workers ermittelt. Druckplatten
+und ein optional separater Stempelgriff entstehen zunächst privat und werden
+anschließend als Gruppe veröffentlicht und im SD-Menü angeboten. Ein Abbruch
+wird zwischen Layern und Platten geprüft; ein Stromausfall während der
+Gruppenveröffentlichung kann wie bei anderen Mehrplattenaufträgen einen
+Teilsatz hinterlassen. Der alte Nonce-Leser bleibt für historische Anfragen.

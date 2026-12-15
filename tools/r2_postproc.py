@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.10'
+POSTPROC_RELEASE = 'R2-2026-12-12.11'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -7237,7 +7237,7 @@ def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers
                 border_gap=0.0, sparse_pct=8.0, ring=False, ring_d=6.0,
                 ring_h=0.0, mirror_x=0, mirror_y=0, stamp=0,
                 stamp_base=5.0, stamp_tol=0.25, handle=0,
-                stamp_infill=10.0, walls=0, flip=0):
+                stamp_infill=10.0, walls=0, flip=0, tick=None):
     """Generate printable label plate file(s). Returns (path, info).
 
     R170 (field report .128): an overflow no longer ERRORS - the job splits
@@ -7280,7 +7280,7 @@ def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers
             ring_d=ring_d, ring_h=ring_h, mirror_x=mirror_x,
             mirror_y=mirror_y, stamp=stamp, stamp_base=stamp_base,
             stamp_tol=stamp_tol, handle=handle, stamp_infill=stamp_infill,
-            part=part, dry_layout=dry, walls=walls, flip=flip)
+            part=part, dry_layout=dry, walls=walls, flip=flip, tick=tick)
 
     _fiterr170 = 'labels do not fit the bed'      # R221: except-names are unbound
     try:                                          # after the block - 'raise e170'
@@ -7295,6 +7295,7 @@ def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers
     _outs170, _infos170 = [], []
     _part170 = 0
     while _rest170:
+        if tick: tick()
         _k170 = len(_rest170)
         while _k170 > 1:
             try:
@@ -7331,7 +7332,7 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
                      border_gap=0.0, sparse_pct=8.0, ring=False, ring_d=6.0,
                 ring_h=0.0, mirror_x=0, mirror_y=0, stamp=0,
                 stamp_base=5.0, stamp_tol=0.25, handle=0,
-                stamp_infill=10.0, part=0, dry_layout=False, walls=0, flip=0):
+                stamp_infill=10.0, part=0, dry_layout=False, walls=0, flip=0, tick=None):
     """Generate ONE printable label plate file. Returns (path, info).
 
     R74: every entry may carry up to 3 lines separated by '~' (LCD: Labels >
@@ -8518,6 +8519,7 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
 
     if not flip:
         for li in range(1, base_layers + 1):
+            if tick: tick()
             z, order = _layer_head(li)
             top = (li == base_layers)
             for lb in order:
@@ -8552,6 +8554,7 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
                     border_block(lb, li)
         # ---- raised text layers (text_layers 3/4: 'addieren auf Hoehe') ----
         for li in range(base_layers + 1, _NT231 + 1):
+            if tick: tick()
             z, order = _layer_head(li)
             if tower:
                 tower_block(z, li, False, prime=False)
@@ -8564,6 +8567,7 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
         # FLIP: logical layer lo = _NT231+1-p (the model stands on its
         # text face); every block keeps its LOGICAL surface type
         for p in range(1, _NT231 + 1):
+            if tick: tick()
             lo = _NT231 + 1 - p
             z, order = _layer_head(p)
             first = (p == 1)
@@ -8611,6 +8615,7 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
     # here - the travels are safely above the finished labels)
     if _hplate170 and _hl170 > total_layers:
         for li in range(total_layers + 1, _hl170 + 1):
+            if tick: tick()
             z = round(first_h + (li - 1) * layer_h, 3)
             L.append(';LAYER_CHANGE')
             L.append(';Z:%.3f' % z)
@@ -31418,7 +31423,7 @@ def _texture_watch_params(rv, map_path, bed):
 def _intake_payload(kind, snapshot, directory):
     """Convert the saved Klipper snapshot without refreshing its revisions."""
     values = dict(snapshot['values'])
-    no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
+    no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'labels') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     revision = tuple(snapshot.get('revision') or ())
     if no_source:
         if snapshot.get('source') or revision:
@@ -31440,7 +31445,18 @@ def _intake_payload(kind, snapshot, directory):
     payload = {'source': rel, 'revision': list(revision)}
     if snapshot.get('source_copy'):
         payload['source_copy'] = snapshot['source_copy']
-    if kind == 'range':
+    if kind == 'labels':
+        texts = [t for t in (x.strip() for x in str(values.get('label_texts', '')).split('|')) if t]
+        if not texts:
+            raise ValueError('no label text set - add one first')
+        if len(texts) > 100 or any(len(t) > 200 or any(ord(c) < 32 for c in t) for t in texts):
+            raise ValueError('label text list exceeds safe limits')
+        cfgs = _parse_label_cfgs(values.get('label_cfgs', ''))
+        cfgs = (cfgs + [{} for _ in range(len(texts))])[:len(texts)]
+        if str(values.get('label_stamp', '')).strip().lower() in ('1', 'true', 'on', 'yes') and len(texts) > 1:
+            raise ValueError('Stamp requires exactly one label')
+        payload.update(values=values, texts=texts, job_cfgs=cfgs if any(cfgs) else None)
+    elif kind == 'range':
         def flag(key, default):
             return str(values.get(key, default)).strip().lower() in ('1', 'true', 'on', 'yes')
         payload.update(start=int(float(values['range_start'])), end=int(float(values['range_end'])),
@@ -33198,7 +33214,7 @@ def watch(directory, interval=5.0, once=False):
     def _durable_job(kind, payload):
         # Journal records are data, not executable Python. Constrain the source
         # again after reboot and refuse ordinary file replacement/edits.
-        no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
+        no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'labels') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
         revision = tuple(payload.get('revision') or ())
         if no_source:
             if payload.get('source') or revision:
@@ -33217,7 +33233,35 @@ def watch(directory, interval=5.0, once=False):
         def run():
             if not no_source and (not revision or _preview_key('', src) != revision):
                 raise ValueError('Queued source changed or disappeared; submit again')
-            if kind == 'range':
+            if kind == 'labels':
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import b_suffix
+                output_dir = _gensub(directory, 'labels')
+                args = _label_job_kwargs(payload['values'], directory)
+                with tempfile.TemporaryDirectory(prefix='.r2labels-', dir=output_dir) as private:
+                    args['out_dir'] = private
+                    _job_tick()
+                    output, info = make_labels(payload['texts'], job_cfgs=payload.get('job_cfgs'), tick=_job_tick, **args)
+                    names = info.get('files') or [os.path.basename(output)]
+                    if info.get('handle_file'):
+                        names = list(names) + [info['handle_file']]
+                    if (not names or len(set(names)) != len(names) or
+                            any(not isinstance(n, str) or os.path.basename(n) != n for n in names)):
+                        raise ValueError('labels returned invalid output names')
+                    staged = [os.path.join(private, n) for n in names]
+                    _finalize_before_ready(staged)
+                    stem = _safe_label_name(payload['texts'][0]) or 'Labels'
+                    stem = re.sub(r'[^A-Za-z0-9-]', '', stem) or 'Labels'
+                    marker = 'Stamp' if args['stamp'] else 'Labels'
+                    if info.get('kind') == 'stamp-handle': marker = 'Handle'
+                    targets = []
+                    for i, path in enumerate(staged):
+                        suffix = 'Handle' if info.get('handle_file') == names[i] else marker + (str(i+1) if len(names)>1 and not info.get('handle_file') else '')
+                        targets.append((path, os.path.join(output_dir, stem + '-' + suffix + '.gcode')))
+                    outputs = publish_group(targets, collision=lambda p: os.path.join(
+                        output_dir, b_suffix(os.path.basename(p))), tick=_job_tick, coherent=True)
+            elif kind == 'range':
                 args = dict(payload['args'])
                 args['out_dir'] = _gensub(directory, 'range')
                 out, _ = make_range(src, int(payload['start']), int(payload['end']), **args)
