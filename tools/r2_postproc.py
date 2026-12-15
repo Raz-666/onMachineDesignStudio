@@ -33779,7 +33779,7 @@ def watch(directory, interval=5.0, once=False):
                             part=dict(row);part['quantity']=1
                             records.append((jid,dict(source='original.json',source_copy=ref,revision=revision,
                                 row=part,settings=settings,number=len(records)+1,copy=copy_number,
-                                plan=os.path.basename(folder))))
+                                plan=os.path.basename(folder),plan_root=os.path.basename(os.path.abspath(directory)),job_id=jid)))
                     for _,payload in records:payload['total']=len(records)
                     manifest=dict(schema='r2-strict-source-plates/1',status='PLANNED' if records else 'NO_PARTS',
                         complete_requested_bom=not missing,requested_instances=sum(row['quantity'] for row in rows),
@@ -33900,19 +33900,17 @@ def watch(directory, interval=5.0, once=False):
                 from r2_bricks_gcode import build as strict_build
                 with open(src,'rb') as stream:raw=stream.read(MAX_CAPTURE+1)
                 frozen=Replay(raw,tick=_job_tick)
-                from r2_catalog import atomic
+                from r2_queue_intake import update_strict_report
                 plan=payload['plan']
                 if not re.fullmatch(r'Teileplan-[0-9a-f]{32}',plan):raise ValueError('invalid strict plan')
-                planpath=os.path.join(_gensub(directory,'bricks'),plan,'manifest.json')
                 def save_plate(state, result=None, reason=None):
-                    with open(planpath,encoding='utf8') as stream:document=json.load(stream)
-                    item=document['plates'][payload['number']-1]
-                    item['status']=state
-                    if result:item['files']=[os.path.relpath(path,directory).replace(os.sep,'/') for path in result]
-                    if reason:item['reason']=str(reason)[:500]
-                    if state in ('FAILED','CANCELLED'):
-                        document['complete_requested_bom']=False
-                    atomic(planpath,(json.dumps(document,ensure_ascii=True,indent=2)+'\n').encode())
+                    jid=payload.get('job_id')
+                    if not jid:
+                        # Compatibility with already accepted .23 and older jobs.
+                        planpath=os.path.join(_gensub(directory,'bricks'),plan,'manifest.json')
+                        with open(planpath,encoding='utf8') as stream:document=json.load(stream)
+                        jid=document['plates'][payload['number']-1]['job_id']
+                    update_strict_report(directory,payload,jid,state,result=result,reason=reason)
                 try:
                     outputs=strict_build(frozen,[payload['row']],directory,tick=_job_tick,**payload['settings'])
                 except Exception as exc:

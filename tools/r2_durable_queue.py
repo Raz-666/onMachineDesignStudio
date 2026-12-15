@@ -44,6 +44,10 @@ class DurableQueue:
             except (OSError, ValueError, sqlite3.Error) as exc:
                 # Never prevent queue recovery because optional cleanup failed.
                 print('[queue] snapshot reconciliation deferred: %s' % exc, flush=True)
+            try:
+                self.reconcile_strict_reports()
+            except (OSError, ValueError, sqlite3.Error) as exc:
+                print('[queue] strict report reconciliation deferred: %s' % exc, flush=True)
         except BaseException:
             os.close(self._fd)
             self._fd = None
@@ -172,6 +176,7 @@ class DurableQueue:
         if (source, target) not in allowed:
             raise ValueError('invalid durable queue transition')
         with self._connect() as db:
+            record = db.execute('SELECT id,kind,payload FROM jobs WHERE id=?', (jid,)).fetchone()
             cur = db.execute('UPDATE jobs SET state=?,updated=?,detail=? WHERE id=? AND state=?',
                              (target, time.time(), str(detail)[:2000], jid, source))
             if cur.rowcount != 1:
@@ -180,8 +185,52 @@ class DurableQueue:
                 row = db.execute('SELECT state FROM jobs WHERE id=?', (jid,)).fetchone()
                 if not (source == 'queued' and target == 'cancelled' and row and row[0] == target):
                     raise ValueError('durable job is no longer %s' % source)
+        if target == 'cancelled' and record:
+            self._sync_cancelled_report(record, detail or 'cancelled in queue')
         if target in ('completed', 'failed', 'cancelled'):
             self._discard_snapshot(jid)
+
+    def reconcile_strict_reports(self):
+        """Repair recent cancellation/interruption receipts after a crash.
+
+        A committed queue transition can precede its filesystem receipt. The
+        bounded recent set keeps startup work independent of unlimited history.
+        """
+        from r2_queue_intake import sync_strict_states
+        with self._connect() as db:
+            rows = list(db.execute("SELECT id,kind,payload,state FROM jobs WHERE kind='strictsource' "
+                                   "AND state IN ('cancelled','interrupted') ORDER BY updated DESC LIMIT 1000"))
+        groups = {}
+        for jid, kind, text, state in rows:
+            try:
+                root = json.loads(text)['data'].get('plan_root', 'gcodes')
+                if not isinstance(root, str) or root in ('', '.', '..') or os.path.basename(root) != root:
+                    raise ValueError('invalid plan root')
+                groups.setdefault((root,state), []).append((jid,kind,text))
+            except (ValueError, TypeError, KeyError):
+                print('[queue] invalid strict report recovery reference', flush=True)
+        for (root,state), records in groups.items():
+            sync_strict_states(os.path.join(os.path.dirname(self.path),root),records,
+                               state.upper(),None)
+
+    def _sync_cancelled_report(self, record, detail):
+        self._sync_cancelled_reports([record], detail)
+
+    def _sync_cancelled_reports(self, records, detail):
+        from r2_queue_intake import sync_strict_cancels
+        groups = {}
+        for record in records:
+            if record[1] != 'strictsource': continue
+            try:
+                payload = json.loads(record[2])['data']
+                root = payload.get('plan_root', 'gcodes')
+                if not isinstance(root, str) or root in ('', '.', '..') or os.path.basename(root) != root:
+                    raise ValueError('invalid strict plan root')
+                groups.setdefault(root, []).append(record)
+            except (ValueError, TypeError, KeyError):
+                print('[queue] invalid strict cancellation report reference', flush=True)
+        for root, items in groups.items():
+            sync_strict_cancels(os.path.join(os.path.dirname(self.path), root), items, detail)
 
     def _discard_snapshot(self, jid):
         try:
@@ -213,16 +262,18 @@ class DurableQueue:
         """Cancel waiting jobs not yet transferred to this process's worker."""
         with self._connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            sql = "SELECT id FROM jobs WHERE state='queued'"
+            sql = "SELECT id,kind,payload FROM jobs WHERE state='queued'"
             params = ()
             if cutoff is not None:
                 sql += ' AND rowid<=?'
                 params = (cutoff,)
-            ids = [row[0] for row in db.execute(sql, params) if row[0] not in owned]
+            records = [row for row in db.execute(sql, params) if row[0] not in owned]
+            ids = [row[0] for row in records]
             for jid in ids:
                 db.execute("UPDATE jobs SET state='cancelled',updated=?,detail=? "
                            "WHERE id=? AND state='queued'",
                            (time.time(), 'removed before watcher transfer', jid))
+        self._sync_cancelled_reports(records, 'removed before watcher transfer')
         for jid in ids:
             self._discard_snapshot(jid)
         return len(ids)

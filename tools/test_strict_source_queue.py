@@ -23,6 +23,9 @@ class StrictSources(unittest.TestCase):
             self.assertTrue(first.exists() and second.exists());self.assertNotEqual(first.stat().st_ino,second.stat().st_ino)
             http.files.clear();http.pages.clear();db.close();db=DurableQueue(d);self.addCleanup(db.close)
             db.transition(records[0][0],'queued','cancelled');self.assertFalse(first.exists());self.assertTrue(second.exists())
+            report=json.loads(Path(manifest).read_text())
+            self.assertEqual('CANCELLED',report['plates'][0]['status'])
+            self.assertFalse(report['complete_requested_bom'])
             state.update(durable_journal=db)
             jid,kind,payload=db.queued()[0]
             env['_spawn_job']('strict plate','p',env['_durable_job'](kind,payload),replay_id=jid);rid=state['job_ids']['p']
@@ -60,3 +63,72 @@ class StrictSources(unittest.TestCase):
                 self.assertFalse(doc['complete_requested_bom'])
                 self.assertEqual([],doc['missing_parts'])
                 self.assertFalse(any('CATALOG_MISSING ACTION=append' in m for m in msg))
+
+    def test_barrier_and_unclaimed_cancellation_update_separate_plate_receipts(self):
+        import r2_queue_intake as intake
+        for mode in ('barrier','unclaimed'):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as d:
+                root=Path(d)/'gcodes';root.mkdir();db=DurableQueue(d);self.addCleanup(db.close)
+                state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+                node=copy.deepcopy(FUNCTIONS['_submit_strict_source_plates'])
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<strict planner>','exec'),env)
+                manifest=env['_submit_strict_source_plates'](source(prism(box(0,0,8,8))),basket(2),settings(),lambda:None)[0]
+                records=db.queued()
+                if mode=='barrier':self.assertEqual(2,intake.cancel_saved(str(root))[0])
+                else:self.assertEqual(2,db.cancel_unclaimed(set()))
+                doc=json.loads(Path(manifest).read_text())
+                self.assertEqual(['CANCELLED','CANCELLED'],[plate['status'] for plate in doc['plates']])
+                self.assertFalse(doc['complete_requested_bom'])
+                self.assertEqual([],doc['missing_parts'])
+                for _,_,payload in records:
+                    with self.assertRaises(FileNotFoundError):resolve_snapshot(str(root),payload['source_copy'])
+                self.assertEqual([],db.queued())
+
+    def test_report_rejects_mismatched_job_without_modifying_manifest(self):
+        import r2_queue_intake as intake
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir();db=DurableQueue(d);self.addCleanup(db.close)
+            state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            node=copy.deepcopy(FUNCTIONS['_submit_strict_source_plates'])
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<strict planner>','exec'),env)
+            manifest=Path(env['_submit_strict_source_plates'](source(prism(box(0,0,8,8))),basket(1),settings(),lambda:None)[0])
+            _,_,payload=db.queued()[0];before=manifest.read_bytes()
+            with self.assertRaisesRegex(ValueError,'mismatch'):
+                intake.update_strict_report(str(root),payload,'f'*32,'CANCELLED')
+            self.assertEqual(before,manifest.read_bytes())
+
+    def test_restart_reconciles_cancel_and_interrupted_without_replaying(self):
+        for state,expected in (('cancelled','CANCELLED'),('running','INTERRUPTED')):
+            with self.subTest(state=state), tempfile.TemporaryDirectory() as d:
+                root=Path(d)/'gcodes';root.mkdir();db=DurableQueue(d)
+                state_obj,reg,msg,env=QueueLifecycle().make_queue(root);state_obj.update(durable_journal=db,durable_jobs={},durable_ready=True)
+                node=copy.deepcopy(FUNCTIONS['_submit_strict_source_plates'])
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<strict planner>','exec'),env)
+                manifest=Path(env['_submit_strict_source_plates'](source(prism(box(0,0,8,8))),basket(1),settings(),lambda:None)[0])
+                jid,_,payload=db.queued()[0]
+                # Simulate process loss between the SQLite commit and report write.
+                with db._connect() as sql:sql.execute('UPDATE jobs SET state=? WHERE id=?',(state,jid))
+                db.close();db=DurableQueue(d);self.addCleanup(db.close)
+                doc=json.loads(manifest.read_text());self.assertEqual(expected,doc['plates'][0]['status'])
+                self.assertFalse(doc['complete_requested_bom']);self.assertEqual([],db.queued())
+                if state=='running':self.assertTrue(Path(resolve_snapshot(str(root),payload['source_copy'])).exists())
+
+    def test_parallel_receipt_updates_keep_both_plates(self):
+        import threading
+        import r2_queue_intake as intake
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir();db=DurableQueue(d);self.addCleanup(db.close)
+            state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            node=copy.deepcopy(FUNCTIONS['_submit_strict_source_plates'])
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<strict planner>','exec'),env)
+            manifest=Path(env['_submit_strict_source_plates'](source(prism(box(0,0,8,8))),basket(2),settings(),lambda:None)[0])
+            records=db.queued();errors=[];barrier=threading.Barrier(2)
+            def update(jid,payload):
+                try:
+                    barrier.wait();intake.update_strict_report(str(root),payload,jid,'CANCELLED')
+                except Exception as exc:errors.append(exc)
+            threads=[threading.Thread(target=update,args=(jid,payload)) for jid,_,payload in records]
+            for thread in threads:thread.start()
+            for thread in threads:thread.join()
+            self.assertEqual([],errors)
+            self.assertEqual(['CANCELLED','CANCELLED'],[p['status'] for p in json.loads(manifest.read_text())['plates']])

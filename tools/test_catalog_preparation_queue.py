@@ -62,7 +62,7 @@ class StrictPlateTests(unittest.TestCase):
         import r2_bricks_gcode
         with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,{'R2_CATALOG_HOME':str(Path(d)/'catalog')}):
             root=Path(d)/'gcodes';root.mkdir();cat=Path(d)/'catalog';cat.mkdir()
-            rows=[dict(id='3001',color='4',quantity=2,data={'part_num':'3001'})]
+            rows=[dict(id='3001',color='4',quantity=3,data={'part_num':'3001'})]
             token=service.put_token(cat,'snapshots',{'domain':'bricks','parts':rows})
             intake.persist(str(root),'catalogplan',{'action':'gcode','snapshot':token,'count':1,'settings':json.dumps(SETTINGS)},'b'*32)
             db=DurableQueue(d);self.addCleanup(db.close)
@@ -81,10 +81,16 @@ class StrictPlateTests(unittest.TestCase):
                 (folder/'manifest.json').write_text(json.dumps({'plates':plates}))
                 return files+[str(folder/'manifest.json')]
             jid,kind,payload=db.queued()[0]
+            # Exercise the explicit queue-capacity fallback, rather than the
+            # normal source-frozen planner (covered by StrictRealTests).
+            with db._connect() as sql:
+                sql.executemany("INSERT INTO jobs(id,kind,payload,state,created,updated) VALUES(?, 'fixture', '{}', 'running', 0, 0)",
+                                [('fixture-%d'%i,) for i in range(997)])
             env['_spawn_job']('Catalog','parent',env['_durable_job'](kind,payload),replay_id=jid);pid=state['job_ids']['parent']
             with patch.object(r2_bricks_gcode,'build',side_effect=strict):
                 with self.assertRaises(StopWorker):env['_job_worker']()
             self.assertEqual('succeeded',reg.get(pid)['state'],reg.get(pid))
+            with db._connect() as sql:sql.execute("DELETE FROM jobs WHERE kind='fixture'")
             children=db.queued();self.assertEqual(2,len(children))
             self.assertFalse(list((root/'Bricks').rglob('*.gcode')))
             db.close();db=DurableQueue(d);self.addCleanup(db.close)
@@ -114,7 +120,7 @@ class StrictRealTests(unittest.TestCase):
             intake.persist(str(root),'catalogplan',{'action':'gcode','snapshot':token,'count':1,'settings':json.dumps(SETTINGS)},'c'*32)
             db=DurableQueue(d);self.addCleanup(db.close)
             state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
-            nodes=[copy.deepcopy(FUNCTIONS[n]) for n in ('_submit_strict_plates','_durable_job')]
+            nodes=[copy.deepcopy(FUNCTIONS[n]) for n in ('_submit_strict_plates','_submit_strict_source_plates','_durable_job')]
             exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<strict worker>','exec'),env)
             jid,kind,payload=db.queued()[0];env['_spawn_job']('Catalog','p',env['_durable_job'](kind,payload),replay_id=jid);pid=state['job_ids']['p']
             fake=source(prism(box(0,0,8,8)))

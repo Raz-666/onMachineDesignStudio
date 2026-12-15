@@ -649,6 +649,99 @@ def _persist_locked(root, kind, values, request_id):
     return request_id
 
 
+def update_strict_reports(root, updates):
+    """Update one plan's plate receipts under a cross-process lock."""
+    if not updates: return
+    plan = updates[0][0].get('plan', '')
+    if not re.fullmatch(r'Teileplan-[0-9a-f]{32}', str(plan)):
+        raise ValueError('invalid strict report plan')
+    for payload, jid, state, result, reason in updates:
+        if (payload.get('plan') != plan or not re.fullmatch(r'[0-9a-f]{32}', str(jid)) or
+                state not in ('DONE', 'FAILED', 'CANCELLED', 'INTERRUPTED')):
+            raise ValueError('invalid strict report update')
+    folder = os.path.join(root, 'Bricks', plan)
+    for path in (os.path.join(root, 'Bricks'), folder):
+        if os.path.islink(path) or not os.path.isdir(path):
+            raise ValueError('unsafe strict report directory')
+    lock_path = os.path.join(folder, '.report.lock')
+    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+            raise ValueError('unsafe strict report lock')
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        report = os.path.join(folder, 'manifest.json')
+        rfd = os.open(report, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+        with os.fdopen(rfd, 'r', encoding='utf8') as stream:
+            st = os.fstat(stream.fileno())
+            if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size > 16*1024*1024:
+                raise ValueError('unsafe strict report')
+            document = json.load(stream)
+        plates = document.get('plates')
+        if document.get('schema') != 'r2-strict-source-plates/1' or not isinstance(plates, list):
+            raise ValueError('invalid strict report contents')
+        changed = False
+        for payload, jid, state, result, reason in updates:
+            number = payload.get('number')
+            if not isinstance(number, int) or isinstance(number, bool) or not 1 <= number <= len(plates):
+                raise ValueError('invalid strict report number')
+            item = plates[number-1]
+            if item.get('job_id') != jid:
+                raise ValueError('strict report job mismatch')
+            if item.get('status') != state: changed = True
+            item['status'] = state
+            if result is not None:
+                files = [os.path.relpath(path, root).replace(os.sep, '/') for path in result]
+                if item.get('files') != files: changed = True
+                item['files'] = files
+            if reason and item.get('reason') != str(reason)[:500]:
+                item['reason'] = str(reason)[:500]; changed = True
+            if state != 'DONE' and document.get('complete_requested_bom') is not False:
+                document['complete_requested_bom'] = False; changed = True
+        if not changed: return
+        raw = (json.dumps(document, ensure_ascii=True, indent=2) + '\n').encode()
+        tmpfd, tmp = tempfile.mkstemp(prefix='.report-', dir=folder)
+        try:
+            with os.fdopen(tmpfd, 'wb') as stream:
+                stream.write(raw); stream.flush(); os.fsync(stream.fileno())
+            os.replace(tmp, report)
+        finally:
+            if os.path.exists(tmp): os.unlink(tmp)
+    finally:
+        os.close(fd)
+
+
+def update_strict_report(root, payload, jid, state, result=None, reason=None):
+    """Update a receipt; queue state remains authoritative if storage fails."""
+    update_strict_reports(root, [(payload,jid,state,result,reason)])
+
+
+def sync_strict_states(root, records, state, reason):
+    """Best-effort projections, one write per plan after a queue transition."""
+    groups = {}
+    for jid, kind, text in records:
+        if kind != 'strictsource': continue
+        try:
+            payload = json.loads(text)['data']
+            groups.setdefault(payload['plan'], []).append((payload,jid,state,None,reason))
+        except (ValueError, TypeError, KeyError):
+            logging.exception('invalid strict plate report reference')
+    for updates in groups.values():
+        try: update_strict_reports(root, updates)
+        except FileNotFoundError:
+            pass  # The user may have removed an old report deliberately.
+        except (OSError, ValueError, TypeError, KeyError):
+            logging.exception('strict plate report update deferred')
+
+
+def sync_strict_cancels(root, records, reason):
+    sync_strict_states(root, records, 'CANCELLED', reason)
+
+
+def sync_strict_cancel(root, record, reason):
+    sync_strict_cancels(root, [record], reason)
+
+
 def cancel_saved(root):
     """Durably cancel saved waiting records. Running jobs are untouched."""
     path = os.path.join(os.path.dirname(os.path.abspath(root).rstrip('/')), '.r2-generator-queue.sqlite3')
@@ -670,12 +763,14 @@ def cancel_saved(root):
                    'detail TEXT NOT NULL DEFAULT "")')
         db.execute('BEGIN IMMEDIATE')
         cutoff = db.execute('SELECT coalesce(max(rowid),0) FROM jobs').fetchone()[0]
-        ids = [r[0] for r in db.execute("SELECT id FROM jobs WHERE state='queued' AND rowid<=?", (cutoff,))]
+        records = list(db.execute("SELECT id,kind,payload FROM jobs WHERE state='queued' AND rowid<=?", (cutoff,)))
+        ids = [r[0] for r in records]
         cur = db.execute("UPDATE jobs SET state='cancelled',updated=?,detail=? "
                          "WHERE state='queued' AND rowid<=?",
                          (time.time(), 'cancelled by intake barrier', cutoff))
         count = cur.rowcount
         db.commit()
+        sync_strict_cancels(root, records, 'cancelled by intake barrier')
         for jid in ids:
             try: discard_snapshot(os.path.dirname(os.path.abspath(root).rstrip('/')), jid)
             except OSError: logging.exception('could not remove cancelled queue snapshot')

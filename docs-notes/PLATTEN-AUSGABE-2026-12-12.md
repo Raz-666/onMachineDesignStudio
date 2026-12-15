@@ -16,3 +16,15 @@ Konfigurationsvalidator meldet keine Fehler. Keine Hardwareprüfung. Bei sehr
 großen strengen Teilelisten über dem Queue-Limit besteht weiterhin der bisherige
 Sammel-Vorbereitungsweg; entfernte Katalogquellen werden bei der Vorbereitung,
 nicht bereits bei der ursprünglichen Annahme eingefroren.
+
+## Abbruch und Neustart
+
+Abgebrochene wartende strenge Bricks-Platten erhalten nun auch im jeweiligen
+Teileplan den Status `CANCELLED`. Das gilt für Einzelabbruch und Queue-Leeren;
+bei gleichzeitig laufenden Berichtsschreibvorgängen schützt eine gemeinsame
+Dateisperre vor verlorenen Änderungen. Beim Watcher-Neustart werden die letzten
+1000 Abbruch-/Unterbrechungseinträge mit ihren Berichten abgeglichen. Ein bei
+Neustart laufender Auftrag bleibt `INTERRUPTED` und wird nicht automatisch
+wiederholt. Der SQLite-Queuezustand bleibt maßgeblich, falls ein Bericht fehlt
+oder sein Schreiben fehlschlägt; eine unbegrenzte historische Nachholung ist
+nicht zugesagt.
