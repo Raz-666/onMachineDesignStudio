@@ -62,6 +62,7 @@ class DurableQueue:
                 self._sync_strict_resumed(recovering)
                 self.reconcile_strict_reports()
                 self.reconcile_deferred_plans()
+                self.reconcile_catalog_terminal()
             except (OSError, ValueError, sqlite3.Error) as exc:
                 print('[queue] strict report reconciliation deferred: %s' % exc, flush=True)
         except BaseException:
@@ -267,6 +268,8 @@ class DurableQueue:
                 db.execute('DELETE FROM job_retries WHERE job_id=?',(jid,))
         if target == 'cancelled' and record:
             self._sync_cancelled_report(record, detail or 'cancelled in queue')
+        if target in ('cancelled','failed') and record:
+            self._sync_catalog_terminal([record],target.upper(),detail or target)
         if target in ('completed', 'failed', 'cancelled'):
             self._discard_snapshot(jid)
 
@@ -288,6 +291,27 @@ class DurableQueue:
                 complete_pending_part(root,parent,[child])
             except (OSError,ValueError,TypeError,KeyError) as exc:
                 print('[queue] deferred receipt reconciliation skipped: %s'%exc,flush=True)
+
+    def _sync_catalog_terminal(self, records, state, detail):
+        from r2_queue_intake import sync_catalog_terminal
+        roots = {}
+        for record in records:
+            try:
+                payload=json.loads(record[2])['data']
+                root=payload.get('plan_root','gcodes')
+                if not isinstance(root,str) or root in ('','.','..') or os.path.basename(root)!=root:
+                    raise ValueError('invalid catalog root')
+                roots.setdefault(root,[]).append(record)
+            except (ValueError,TypeError,KeyError):
+                print('[queue] invalid catalog status reference',flush=True)
+        for root,items in roots.items():
+            sync_catalog_terminal(os.path.join(os.path.dirname(self.path),root),items,state,detail)
+
+    def reconcile_catalog_terminal(self):
+        with self._connect() as db:
+            rows=list(db.execute("SELECT id,kind,payload,state,detail FROM jobs WHERE kind IN ('catalogplan','strictsource','bricksplate') AND state IN ('failed','cancelled') ORDER BY updated DESC LIMIT 1000"))
+        for jid,kind,text,state,detail in rows:
+            self._sync_catalog_terminal([(jid,kind,text)],state.upper(),detail)
 
     def _sync_strict_resumed(self, records):
         from r2_queue_intake import sync_strict_states
@@ -388,6 +412,7 @@ class DurableQueue:
                            (time.time(), 'removed before watcher transfer', jid))
                 db.execute('DELETE FROM job_retries WHERE job_id=?',(jid,))
         self._sync_cancelled_reports(records, 'removed before watcher transfer')
+        self._sync_catalog_terminal(records,'CANCELLED','removed before watcher transfer')
         for jid in ids:
             self._discard_snapshot(jid)
         return len(ids)

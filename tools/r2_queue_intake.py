@@ -704,7 +704,7 @@ def update_strict_reports(root, updates):
                 document['complete_requested_bom'] = False; changed = True
         if any(u[2] in ('QUEUED','DONE') for u in updates):
             complete = not document.get('missing_parts') and not any(
-                p.get('status')=='WAITING' for p in document.get('pending_parts',[])) and not any(
+                p.get('status') in ('WAITING','FAILED','CANCELLED') or p.get('failed_plates') for p in document.get('pending_parts',[])) and not any(
                 p.get('status') in ('FAILED','CANCELLED','INTERRUPTED') for p in plates)
             if document.get('complete_requested_bom') != complete:
                 document['complete_requested_bom'] = complete; changed = True
@@ -783,6 +783,7 @@ def cancel_saved(root):
             db.executemany('DELETE FROM job_retries WHERE job_id=?', [(jid,) for jid in ids])
         db.commit()
         sync_strict_cancels(root, records, 'cancelled by intake barrier')
+        sync_catalog_terminal(root, records, 'CANCELLED', 'cancelled by intake barrier')
         for jid in ids:
             try: discard_snapshot(os.path.dirname(os.path.abspath(root).rstrip('/')), jid)
             except OSError: logging.exception('could not remove cancelled queue snapshot')
@@ -1072,7 +1073,7 @@ def complete_pending_part(root, parent, outputs):
         if child_missing:
             doc.setdefault('missing_parts',[]).extend(child_missing)
         doc['complete_requested_bom']=not doc.get('missing_parts') and not any(
-            x.get('status')=='WAITING' for x in doc.get('pending_parts',[])) and not any(
+            x.get('status') in ('WAITING','FAILED','CANCELLED') or x.get('failed_plates') for x in doc.get('pending_parts',[])) and not any(
             p.get('status') in ('FAILED','CANCELLED','INTERRUPTED') for p in doc.get('plates',[]))
         raw=(json.dumps(doc,ensure_ascii=True,indent=2)+'\n').encode()
         tmpfd,tmp=tempfile.mkstemp(prefix='.report-',dir=folder)
@@ -1124,3 +1125,76 @@ def mark_catalog_plate(root, plan_info, plate_id, quantity):
             if os.path.exists(tmp):os.unlink(tmp)
         return ready,total
     finally:os.close(fd)
+
+
+def sync_catalog_terminal(root, records, state, reason):
+    """Project terminal queue states to catalog manifests without inventing missing parts."""
+    if state not in ('FAILED', 'CANCELLED'):
+        raise ValueError('invalid catalog terminal state')
+    groups = {}
+    for jid, kind, text in records:
+        try:
+            payload = json.loads(text)['data']
+            parent = payload.get('progress_parent')
+            if kind == 'catalogplan' and parent:
+                ref, target = parent, ('pending', jid)
+            elif kind in ('strictsource', 'bricksplate'):
+                if parent:
+                    ref, target = parent, ('childplate', jid)
+                elif kind == 'strictsource':
+                    ref, target = {'folder':'Bricks', 'plan':payload['plan']}, ('plate', jid)
+                else:
+                    ref, target = {'folder':'BricksPractical', 'plan':'Batch-'+payload['batch']}, ('plate', jid)
+            else:
+                continue
+            folder, plan = ref.get('folder'), ref.get('plan')
+            if (folder not in ('Bricks','BricksPractical') or
+                not re.fullmatch(r'(?:Teileplan|Batch)-[0-9a-f]{32}',str(plan)) or
+                not re.fullmatch(r'[0-9a-f]{32}',str(jid))):
+                raise ValueError('invalid catalog terminal reference')
+            groups.setdefault((folder,plan), []).append((ref,target))
+        except (ValueError, TypeError, KeyError):
+            logging.exception('invalid catalog terminal reference')
+    for (folder, plan), updates in groups.items():
+        path=os.path.join(root,folder,plan)
+        try:
+            if any(os.path.islink(p) or not os.path.isdir(p) for p in (os.path.join(root,folder),path)):
+                raise ValueError('unsafe catalog report directory')
+            fd=os.open(os.path.join(path,'.report.lock'),os.O_CREAT|os.O_RDWR|getattr(os,'O_NOFOLLOW',0),0o600)
+            try:
+                st=os.fstat(fd)
+                if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:raise ValueError('unsafe catalog report lock')
+                fcntl.flock(fd,fcntl.LOCK_EX)
+                report=os.path.join(path,'manifest.json')
+                rfd=os.open(report,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+                with os.fdopen(rfd,encoding='utf8') as stream:doc=json.load(stream)
+                changed=False
+                for ref,(kind,jid) in updates:
+                    if kind=='pending':
+                        item=next((x for x in doc.get('pending_parts',[]) if x.get('job_id')==jid),None)
+                        if item and item.get('status')=='WAITING':
+                            item['status']=state;item['reason']=str(reason)[:500];changed=True
+                    elif kind=='plate':
+                        item=next((x for x in doc.get('plates',[]) if x.get('job_id')==jid),None)
+                        if item and item.get('status')!='DONE':
+                            item['status']=state;item['reason']=str(reason)[:500];changed=True
+                    else:
+                        item=next((x for x in doc.get('pending_parts',[]) if x.get('job_id')==ref.get('job_id')),None)
+                        if item and not any(x.get('job_id')==jid for x in item.get('finished_plates',[])):
+                            failures=item.setdefault('failed_plates',[])
+                            if not any(x.get('job_id')==jid for x in failures):
+                                failures.append(dict(job_id=jid,status=state,reason=str(reason)[:500]));changed=True
+                if changed:
+                    doc['complete_requested_bom']=False
+                    raw=(json.dumps(doc,ensure_ascii=True,indent=2)+'\n').encode()
+                    tmpfd,tmp=tempfile.mkstemp(prefix='.report-',dir=path)
+                    try:
+                        with os.fdopen(tmpfd,'wb') as stream:stream.write(raw);stream.flush();os.fsync(stream.fileno())
+                        os.replace(tmp,report)
+                    finally:
+                        if os.path.exists(tmp):os.unlink(tmp)
+            finally:os.close(fd)
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, TypeError, KeyError):
+            logging.exception('catalog terminal report update deferred')

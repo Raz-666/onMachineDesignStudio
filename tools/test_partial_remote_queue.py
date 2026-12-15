@@ -171,3 +171,39 @@ class PartialRemote(unittest.TestCase):
             self.assertEqual('15068',doc['pending_parts'][0]['part']);self.assertEqual(4,doc['pending_parts'][0]['quantity'])
             self.assertEqual(1,len(doc['plates']));self.assertEqual(2,len(doc['missing_parts']))
             self.assertEqual(1,db.retry_waiting());self.assertEqual('bricksplate',db.queued()[0][1])
+
+    def test_cancel_and_failure_projection_survives_restart(self):
+        import r2_postproc as pp
+        with tempfile.TemporaryDirectory() as data,patch.dict('os.environ',{'R2_CATALOG_HOME':str(Path(data)/'cat')}):
+            root=Path(data)/'gcodes';root.mkdir();db=DurableQueue(data)
+            state,reg,msg,env=self.env(root,db,('_submit_strict_source_plates','_durable_job'))
+            rows=basket(1)+[dict(id='3002',color='4',quantity=1,data={'part_num':'3002'})]
+            fake=source(prism(box(0,0,8,8)));actual=frozen.capture_part
+            def capture(http,row,config,tick):
+                if row['id']=='3002':raise CatalogError('Catalogue network failed - old cache retained')
+                return actual(http,row,config,tick)
+            with patch.object(frozen,'capture_part',side_effect=capture):
+                manifest=Path(env['_submit_strict_source_plates'](fake,rows,settings(),lambda:None)[0])
+            plate=next(x for x in db.queued() if x[1]=='strictsource')
+            with db._connect() as sql:deferred=sql.execute("SELECT id FROM jobs WHERE kind='catalogplan'").fetchone()[0]
+            db.transition(plate[0],'queued','failed','test failure')
+            db.transition(deferred,'queued','cancelled','user cancellation')
+            doc=json.loads(manifest.read_text())
+            self.assertEqual('FAILED',doc['plates'][0]['status'])
+            self.assertEqual('CANCELLED',doc['pending_parts'][0]['status'])
+            self.assertFalse(doc['complete_requested_bom'])
+            db.close();db=DurableQueue(data);self.addCleanup(db.close)
+            with patch.object(pp,'_moonraker_gcode',return_value=True) as send:
+                self.assertTrue(pp._restore_catalog_progress(str(root)))
+            self.assertIn('Abbr 1x 3002',send.call_args.args[0]);self.assertIn('Fehl 1x Platte1',send.call_args.args[0])
+
+    def test_intake_clear_projects_deferred_cancellation(self):
+        import r2_queue_intake as intake
+        with tempfile.TemporaryDirectory() as data,patch.dict('os.environ',{'R2_CATALOG_HOME':str(Path(data)/'cat')}):
+            root=Path(data)/'gcodes';root.mkdir();db=DurableQueue(data);self.addCleanup(db.close)
+            state,reg,msg,env=self.env(root,db,('_submit_strict_source_plates','_durable_job'))
+            with patch.object(frozen,'capture_part',side_effect=CatalogError('Catalogue network failed - old cache retained')):
+                manifest=Path(env['_submit_strict_source_plates'](source(prism(box(0,0,8,8))),basket(1),settings(),lambda:None)[0])
+            intake.cancel_saved(str(root))
+            doc=json.loads(manifest.read_text())
+            self.assertEqual('CANCELLED',doc['pending_parts'][0]['status'])

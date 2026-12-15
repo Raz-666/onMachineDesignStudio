@@ -62,7 +62,7 @@ class StrictPlateTests(unittest.TestCase):
         import r2_bricks_gcode
         with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,{'R2_CATALOG_HOME':str(Path(d)/'catalog')}):
             root=Path(d)/'gcodes';root.mkdir();cat=Path(d)/'catalog';cat.mkdir()
-            rows=[dict(id='3001',color='4',quantity=3,data={'part_num':'3001'})]
+            rows=[dict(id='3001',color='4',quantity=1000,data={'part_num':'3001'})]
             token=service.put_token(cat,'snapshots',{'domain':'bricks','parts':rows})
             intake.persist(str(root),'catalogplan',{'action':'gcode','snapshot':token,'count':1,'settings':json.dumps(SETTINGS)},'b'*32)
             db=DurableQueue(d);self.addCleanup(db.close)
@@ -81,11 +81,8 @@ class StrictPlateTests(unittest.TestCase):
                 (folder/'manifest.json').write_text(json.dumps({'plates':plates}))
                 return files+[str(folder/'manifest.json')]
             jid,kind,payload=db.queued()[0]
-            # Exercise the explicit queue-capacity fallback, rather than the
-            # normal source-frozen planner (covered by StrictRealTests).
-            with db._connect() as sql:
-                sql.executemany("INSERT INTO jobs(id,kind,payload,state,created,updated) VALUES(?, 'fixture', '{}', 'running', 0, 0)",
-                                [('fixture-%d'%i,) for i in range(997)])
+            # Oversized baskets still exercise the explicit fallback; a queue
+            # that is merely busy must instead retry the per-plate planner.
             env['_spawn_job']('Catalog','parent',env['_durable_job'](kind,payload),replay_id=jid);pid=state['job_ids']['parent']
             with patch.object(r2_bricks_gcode,'build',side_effect=strict):
                 with self.assertRaises(StopWorker):env['_job_worker']()

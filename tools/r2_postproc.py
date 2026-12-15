@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.27'
+POSTPROC_RELEASE = 'R2-2026-12-12.28'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -6710,7 +6710,9 @@ def _catalog_pending_script(items, plan=None, total=0):
         part=re.sub(r'[^A-Za-z0-9._-]','',str(item.get('part','')))[:24] or 'Teil'
         color=re.sub(r'[^0-9]','',str(item.get('color','')))[:6] or '0'
         quantity=max(0,min(int(item.get('quantity',0)),100000))
-        rows.append([jid,'%sx %s C%s'%(quantity,part,color)])
+        state=item.get('status','WAITING')
+        prefix='Abbr ' if state=='CANCELLED' else ('Fehl ' if state=='FAILED' or item.get('failed_plates') else '')
+        rows.append([jid,'%s%sx %s C%s'%(prefix,quantity,part,color)])
     text=json.dumps(rows,ensure_ascii=True,separators=(',',':'))
     script=("\nSET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending_parts VALUE='%s'\n"
             'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending_parts_page VALUE=0')%text
@@ -6746,7 +6748,10 @@ def _restore_catalog_progress(directory):
             raise ValueError('catalog progress symlink')
         if os.path.getsize(plan)>16*1024*1024:raise ValueError('catalog progress too large')
         with open(plan,encoding='utf8') as stream:doc=json.load(stream)
-        pending=[item for item in doc.get('pending_parts',[]) if item.get('status')=='WAITING']
+        pending=[item for item in doc.get('pending_parts',[]) if item.get('status') in ('WAITING','FAILED','CANCELLED') or item.get('failed_plates')]
+        for plate in doc.get('plates',[]):
+            if plate.get('status') in ('FAILED','CANCELLED'):
+                pending.append(dict(job_id=plate.get('job_id'),part='Platte'+str(plate.get('number','')),color='0',quantity=len(plate.get('instances',[])) or 1,status=plate['status']))
         ready=sum(int(p.get('finished_quantity',1)) for p in doc.get('plates',[]) if p.get('status')=='DONE')
         ready+=sum(int(p.get('quantity',0)) for item in doc.get('pending_parts',[]) for p in item.get('finished_plates',[]))
         total=int(doc.get('requested_instances',0));key=parts[1]
@@ -10153,6 +10158,8 @@ def _job_finish_key_locked(state, key, final_state, error):
             state.setdefault('cancel_pending', set()).add(key)
             print('[queue] durable state could not be saved: %r' % exc, flush=True)
             return False
+    if durable and final_state in ('cancelled','failed'):
+        state['catalog_progress_restored']=False
     state.setdefault('cancel_pending', set()).discard(key)
     state['keys'].discard(key)
     jid = state.get('job_ids', {}).pop(key, None)
@@ -10197,6 +10204,7 @@ def _job_drop_pending_locked(state, cutoff=None):
         try:
             owned = {v['id'] for v in state.get('durable_jobs', {}).values()}
             count += journal.cancel_unclaimed(owned, cutoff)
+            state['catalog_progress_restored']=False
             if hasattr(journal,'retry_waiting'):
                 state['durable_retry_waiting'] = journal.retry_waiting()
             state['cancel_unclaimed_pending'] = False
@@ -33499,6 +33507,7 @@ def watch(directory, interval=5.0, once=False):
                                                  (_queue_error_message(name,35),delay),retries=1)
                         else:
                             _journal.transition(_durable['id'], 'running', _durable_result, _durable_detail)
+                            if _durable_result in ('failed','cancelled'):_JOB_STATE['catalog_progress_restored']=False
                         _JOB_STATE['durable_jobs'].pop(key, None)
                         if _durable_result == 'completed':
                             if any(str(path).lower().endswith('.gcode') and
@@ -33596,13 +33605,13 @@ def watch(directory, interval=5.0, once=False):
                     ref,revision,_=_copy_snapshot(directory,source,jid,'source')
                     payload=dict(source=plate['name']+'.stl',source_copy=ref,revision=revision,
                                  settings=settings,instances=plate['instances'],plate_name=plate['name'],
-                                 batch=batch,number=number,total=len(planned),ram_min_mb=max(160,min(1000,int(ram_mb))),job_id=jid,progress_parent=progress_parent)
+                                 batch=batch,plan_root=os.path.basename(os.path.abspath(directory)),number=number,total=len(planned),ram_min_mb=max(160,min(1000,int(ram_mb))),job_id=jid,progress_parent=progress_parent)
                     records.append((jid,payload))
                 for row in (pending_rows or []):
                     tick();jid=uuid.uuid4().hex;ids.append(jid)
                     pending_parts.append(dict(job_id=jid,part=str(row['id']),color=str(row['color']),quantity=row['quantity'],status='WAITING'))
                     deferred.append((jid,dict(action='practical',rows=[row],settings=settings,ram_mb=ram_mb,
-                        deferred_single=True,progress_parent=dict(folder='BricksPractical',plan=os.path.basename(folder),job_id=jid))))
+                        plan_root=os.path.basename(os.path.abspath(directory)),deferred_single=True,progress_parent=dict(folder='BricksPractical',plan=os.path.basename(folder),job_id=jid))))
                 document=dict(schema='r2-practical-plate-batch/1',batch=batch,
                               status='PLANNED' if records or deferred else 'NO_PARTS', settings=settings,rows=rows,
                               complete_requested_bom=not missing_parts and not pending_parts, missing_parts=missing_parts or [],pending_parts=pending_parts,
@@ -33900,7 +33909,7 @@ def watch(directory, interval=5.0, once=False):
                                 pending_parts.append(dict(job_id=jid,position=position,part=str(row['id']),
                                                           color=str(row['color']),quantity=row['quantity'],status='WAITING'))
                                 deferred.append((jid,dict(action='gcode',rows=[row],settings=settings,
-                                    deferred_single=True,progress_parent=dict(folder='Bricks',plan=os.path.basename(folder),job_id=jid))))
+                                    plan_root=os.path.basename(os.path.abspath(directory)),deferred_single=True,progress_parent=dict(folder='Bricks',plan=os.path.basename(folder),job_id=jid))))
                                 continue
                             if is_transient(exc): raise
                             missing.append(dict(position=position,part=str(row['id']),color=str(row['color']),quantity=row['quantity'],reason=str(exc)[:500]))
@@ -34007,9 +34016,10 @@ def watch(directory, interval=5.0, once=False):
                     if action=='gcode':
                         # Keep very large baskets usable when the bounded journal
                         # cannot hold a separate record for every requested copy.
-                        with _JOB_STATE['durable_journal']._connect() as db:
-                            occupied=db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
-                        if sum(int(row['quantity']) for row in rows) <= max(0,1000-occupied):
+                        # A temporarily full queue must not switch to the
+                        # monolithic builder: retry this same per-plate plan
+                        # after capacity becomes available instead.
+                        if sum(int(row['quantity']) for row in rows) < _JOB_STATE['durable_journal'].MAX_PENDING:
                             outputs=_submit_strict_source_plates(http,rows,settings,_job_tick,defer_remote=not payload.get('deferred_single',False),progress_parent=payload.get('progress_parent'))
                         else:
                             from r2_bricks_gcode import build as strict_build
@@ -34950,6 +34960,7 @@ def watch(directory, interval=5.0, once=False):
                             print('[queue] saved request %s waiting for retry in %ds: %r' % (jid,delay,exc),flush=True)
                             continue
                         journal.transition(jid, 'queued', 'failed', str(exc))
+                        _JOB_STATE['catalog_progress_restored']=False
                         _durable_seen.add(jid)
                         print('[queue] invalid saved request %s: %r' % (jid, exc), flush=True)
                         try:

@@ -56,3 +56,18 @@ Ein nach Zeitüberschreitung noch laufender Worker hält die Queue weiterhin,
 bis er wirklich beendet ist. Danach wird ein dauerhafter Auftrag zur
 Wiederholung vorgemerkt statt verworfen; ein ausdrücklicher Abbruch bleibt
 vorrangig.
+
+## Abbruch und dauerhafter Fehler
+
+Abgebrochene oder dauerhaft fehlgeschlagene Nachholpositionen bleiben im
+Manifest als `CANCELLED` bzw. `FAILED`, nicht als echte Fehlteile, erkennbar.
+Das Menü „Wart/Fehl“ zeigt sie mit `Abbr` bzw. `Fehl`; auch fehlgeschlagene
+Platten werden dort kenntlich gemacht. Ein Neustart gleicht diese Status aus
+der dauerhaften Queue ab. Ein ausdrücklicher Abbruch wird nicht automatisch
+rückgängig gemacht. Die Anzeige wird nach Queue-Änderungen bzw. beim nächsten
+sicheren Leerlauf aktualisiert.
+
+Ist die Queue nur vorübergehend belegt, wird die strenge Einzelplattenplanung
+später erneut versucht, statt deshalb auf den Sammelpfad zu wechseln. Für sehr
+große Körbe ab 1000 angeforderten Exemplaren besteht dieser Sammelpfad
+weiterhin; die Einzelplatten- und Teilnachholung ist dafür nicht zugesichert.
