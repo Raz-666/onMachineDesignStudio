@@ -39,6 +39,8 @@ class DurableQueue:
                            '(parent_id TEXT PRIMARY KEY, created REAL NOT NULL)')
                 db.execute('CREATE TABLE IF NOT EXISTS job_retries '
                            '(job_id TEXT PRIMARY KEY, attempts INTEGER NOT NULL, due REAL NOT NULL)')
+                if 'receipt' not in {row[1] for row in db.execute('PRAGMA table_info(plate_batches)')}:
+                    db.execute("ALTER TABLE plate_batches ADD COLUMN receipt TEXT NOT NULL DEFAULT ''")
                 recovering = list(db.execute("SELECT id,kind,payload FROM jobs "
                                              "WHERE kind='strictsource' AND state IN ('running','interrupted')"))
                 # The batch marker and its children are committed together.
@@ -59,6 +61,7 @@ class DurableQueue:
             try:
                 self._sync_strict_resumed(recovering)
                 self.reconcile_strict_reports()
+                self.reconcile_deferred_plans()
             except (OSError, ValueError, sqlite3.Error) as exc:
                 print('[queue] strict report reconciliation deferred: %s' % exc, flush=True)
         except BaseException:
@@ -138,7 +141,7 @@ class DurableQueue:
                        (jid, kind, text, 'queued', now, now))
         return jid
 
-    def enqueue_plate_batch(self, records, kind='bricksplate', parent_id=None):
+    def enqueue_plate_batch(self, records, kind='bricksplate', parent_id=None, deferred=None, receipt=None):
         """Atomically publish a planned set of independently owned plate jobs.
 
         Files referenced by each payload must already be private snapshots; the
@@ -149,7 +152,8 @@ class DurableQueue:
         if parent_id is not None and (not isinstance(parent_id,str) or len(parent_id)!=32 or
                                       any(c not in '0123456789abcdef' for c in parent_id)):
             raise ValueError('invalid plate batch parent')
-        if not records or len(records) > self.MAX_PENDING:
+        deferred = list(deferred or [])
+        if (not records and not deferred and not (parent_id and receipt)) or len(records)+len(deferred) > self.MAX_PENDING:
             raise ValueError('invalid plate batch size')
         rows = []
         seen = set()
@@ -164,19 +168,36 @@ class DurableQueue:
             if len(text.encode('utf-8')) > self.MAX_PAYLOAD:
                 raise ValueError('plate request too large')
             rows.append((jid, kind, text))
+        deferred_ids=[]
+        for jid, payload in deferred:
+            if (not isinstance(jid,str) or len(jid)!=32 or any(c not in '0123456789abcdef' for c in jid)
+                    or jid in seen or not isinstance(payload,dict)):
+                raise ValueError('invalid deferred part record')
+            seen.add(jid)
+            text=json.dumps({'schema':self.SCHEMA,'data':payload},ensure_ascii=True,sort_keys=True,allow_nan=False)
+            if len(text.encode('utf-8'))>self.MAX_PAYLOAD:raise ValueError('deferred request too large')
+            rows.append((jid,'catalogplan',text));deferred_ids.append(jid)
         now = time.time()
+        rel_receipt=''
+        if receipt:
+            base=os.path.dirname(self.path);absolute=os.path.abspath(receipt)
+            if os.path.commonpath((base,absolute))!=base or os.path.basename(absolute)!='manifest.json':
+                raise ValueError('invalid batch receipt path')
+            rel_receipt=os.path.relpath(absolute,base)
         with self._connect() as db:
             db.execute('BEGIN IMMEDIATE')
             if parent_id is not None:
                 parent = db.execute("SELECT state FROM jobs WHERE id=?", (parent_id,)).fetchone()
                 if not parent or parent[0] != 'running':
                     raise ValueError('plate batch parent is not running')
-                db.execute('INSERT INTO plate_batches(parent_id,created) VALUES(?,?)', (parent_id,now))
+                db.execute('INSERT INTO plate_batches(parent_id,created,receipt) VALUES(?,?,?)', (parent_id,now,rel_receipt))
             pending = db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
             if pending + len(rows) > self.MAX_PENDING:
                 raise ValueError('persistent generator queue full')
             db.executemany("INSERT INTO jobs(id,kind,payload,state,created,updated) VALUES(?,?,?,'queued',?,?)",
                            [(jid,kind,text,now,now) for jid,kind,text in rows])
+            db.executemany('INSERT INTO job_retries(job_id,attempts,due) VALUES(?,?,?)',
+                           [(jid,0,now+30) for jid in deferred_ids])
         return [row[0] for row in rows]
 
     def queued(self):
@@ -248,6 +269,25 @@ class DurableQueue:
             self._sync_cancelled_report(record, detail or 'cancelled in queue')
         if target in ('completed', 'failed', 'cancelled'):
             self._discard_snapshot(jid)
+
+    def reconcile_deferred_plans(self):
+        """Finish receipt updates if power failed after a child-batch commit."""
+        from r2_queue_intake import complete_pending_part
+        with self._connect() as db:
+            rows=list(db.execute("SELECT j.payload,b.receipt FROM jobs j JOIN plate_batches b ON b.parent_id=j.id "
+                                 "WHERE j.kind='catalogplan' AND j.state='completed' AND b.receipt!='' "
+                                 "ORDER BY j.updated DESC LIMIT 1000"))
+        base=os.path.dirname(self.path)
+        for text,rel in rows:
+            try:
+                payload=json.loads(text)['data'];parent=payload.get('progress_parent')
+                parts=rel.split(os.sep)
+                if not parent or len(parts)<3 or any(p in ('','.','..') for p in parts):continue
+                root=os.path.join(base,parts[0]);child=os.path.abspath(os.path.join(base,rel))
+                if os.path.commonpath((root,child))!=root:continue
+                complete_pending_part(root,parent,[child])
+            except (OSError,ValueError,TypeError,KeyError) as exc:
+                print('[queue] deferred receipt reconciliation skipped: %s'%exc,flush=True)
 
     def _sync_strict_resumed(self, records):
         from r2_queue_intake import sync_strict_states

@@ -34,11 +34,21 @@ Andere wartende Aufträge laufen währenddessen weiter; ein Neustart erhält die
 Wartezeit. Die Queue-Anzeige zählt auch wartende Wiederholungen. Explizites
 Leeren der Warteschlange entfernt diese ebenfalls.
 
-Ein vorübergehender Netzwerk- oder Ressourcenfehler wird in Bricks-Praxis und
-strenger Vorbereitung nicht als fehlendes Originalteil ausgegeben. Bis die
-Quelle wieder erreichbar ist, wartet die betroffene Vorbereitung insgesamt;
-die Aufteilung einer nur teilweise erreichbaren Liste in sofort ausführbare
-und später nachzuholende Positionen ist hierdurch noch nicht umgesetzt.
+Bei bekannter Teileliste werden in Bricks und Botanical-Teilesätzen erreichbare
+Positionen sofort als einzelne Plattenjobs eingeplant. Vorübergehend nicht
+abrufbare Positionen erhalten eigene dauerhafte Nachholjobs mit Anzahl, Farbe
+und Einstellungen. Ihre Wiederholungen geben die Queue für andere Arbeiten
+frei. Nach Abruf werden die Platten automatisch eingereiht. Tatsächlich nicht
+vorhandene Teile erscheinen mit Anzahl separat in der Fehlteileliste; es wird
+keine Originalgeometrie erfunden.
+
+Am Display zeigt „Nachholen“ die wartenden Positionen und der Fertigzähler die
+bereits erzeugten Teile; die Daten stehen auch im jeweiligen Manifest. Der
+letzte Plan wird nach Neustart für die Anzeige wiederhergestellt. Explizites
+Leeren der Queue beendet auch Nachholjobs. Große Listen können weiterhin die
+Queue-Grenze erreichen; die Wiederholung einer belegten Queue erfolgt später.
+Die Anzeige und das reale Verhalten am Drucker sind noch nicht physisch geprüft.
+
 Ungültige Eingaben, nachgewiesene Geometrie-/Validierungsfehler und abweichende
 vorhandene Dateien werden nicht endlos erneut erzeugt. Ein dauerhafter Defekt
 kann daher nicht als automatisch erfolgreich ausgegeben werden.

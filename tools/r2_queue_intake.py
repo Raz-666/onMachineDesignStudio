@@ -704,6 +704,7 @@ def update_strict_reports(root, updates):
                 document['complete_requested_bom'] = False; changed = True
         if any(u[2] in ('QUEUED','DONE') for u in updates):
             complete = not document.get('missing_parts') and not any(
+                p.get('status')=='WAITING' for p in document.get('pending_parts',[])) and not any(
                 p.get('status') in ('FAILED','CANCELLED','INTERRUPTED') for p in plates)
             if document.get('complete_requested_bom') != complete:
                 document['complete_requested_bom'] = complete; changed = True
@@ -1038,3 +1039,88 @@ class QueueIntake:
 
 def load_config(config):
     return QueueIntake(config)
+
+
+def complete_pending_part(root, parent, outputs):
+    """Record that one deferred source was resolved and its child plan saved."""
+    folder_name=parent.get('folder');plan=parent.get('plan');jid=parent.get('job_id')
+    if (folder_name not in ('Bricks','BricksPractical') or
+        not re.fullmatch(r'(?:Teileplan|Batch)-[0-9a-f]{32}',str(plan)) or
+        not re.fullmatch(r'[0-9a-f]{32}',str(jid))):raise ValueError('invalid deferred part receipt')
+    folder=os.path.join(root,folder_name,plan)
+    for path in (os.path.join(root,folder_name),folder):
+        if os.path.islink(path) or not os.path.isdir(path):raise ValueError('unsafe deferred receipt folder')
+    if len(outputs)!=1:raise ValueError('invalid deferred plan output')
+    child=os.path.abspath(outputs[0]);base=os.path.abspath(root)
+    if os.path.commonpath((base,child))!=base or os.path.islink(child):raise ValueError('invalid deferred plan path')
+    with open(child,encoding='utf8') as stream:child_doc=json.load(stream)
+    child_missing=child_doc.get('missing_parts') or []
+    child_plates=child_doc.get('plates') or []
+    fd=os.open(os.path.join(folder,'.report.lock'),os.O_CREAT|os.O_RDWR|getattr(os,'O_NOFOLLOW',0),0o600)
+    try:
+        st=os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:raise ValueError('unsafe receipt lock')
+        fcntl.flock(fd,fcntl.LOCK_EX)
+        path=os.path.join(folder,'manifest.json')
+        rfd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+        with os.fdopen(rfd,encoding='utf8') as stream:doc=json.load(stream)
+        pending=next((x for x in doc.get('pending_parts',[]) if x.get('job_id')==jid),None)
+        if not pending:raise ValueError('deferred part not in plan')
+        if pending.get('status')!='WAITING':return pending.get('status')
+        pending['status']='MISSING' if child_missing and not child_plates else 'PLANNED'
+        pending['result']=os.path.relpath(child,root).replace(os.sep,'/')
+        if child_missing:
+            doc.setdefault('missing_parts',[]).extend(child_missing)
+        doc['complete_requested_bom']=not doc.get('missing_parts') and not any(
+            x.get('status')=='WAITING' for x in doc.get('pending_parts',[])) and not any(
+            p.get('status') in ('FAILED','CANCELLED','INTERRUPTED') for p in doc.get('plates',[]))
+        raw=(json.dumps(doc,ensure_ascii=True,indent=2)+'\n').encode()
+        tmpfd,tmp=tempfile.mkstemp(prefix='.report-',dir=folder)
+        try:
+            with os.fdopen(tmpfd,'wb') as stream:stream.write(raw);stream.flush();os.fsync(stream.fileno())
+            os.replace(tmp,path)
+        finally:
+            if os.path.exists(tmp):os.unlink(tmp)
+        return pending['status']
+    finally:os.close(fd)
+
+
+def mark_catalog_plate(root, plan_info, plate_id, quantity):
+    """Idempotently count a finished plate on the original set's manifest."""
+    folder=plan_info.get('folder');plan=plan_info.get('plan');parent_id=plan_info.get('job_id')
+    if (folder not in ('Bricks','BricksPractical') or
+        not re.fullmatch(r'(?:Teileplan|Batch)-[0-9a-f]{32}',str(plan)) or
+        not re.fullmatch(r'[0-9a-f]{32}',str(plate_id)) or
+        (parent_id and not re.fullmatch(r'[0-9a-f]{32}',str(parent_id))) or
+        type(quantity) is not int or quantity<1):raise ValueError('invalid catalog plate receipt')
+    path=os.path.join(root,folder,plan)
+    for part in (os.path.join(root,folder),path):
+        if os.path.islink(part) or not os.path.isdir(part):raise ValueError('unsafe catalog plan directory')
+    fd=os.open(os.path.join(path,'.report.lock'),os.O_CREAT|os.O_RDWR|getattr(os,'O_NOFOLLOW',0),0o600)
+    try:
+        st=os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:raise ValueError('unsafe catalog plan lock')
+        fcntl.flock(fd,fcntl.LOCK_EX)
+        manifest=os.path.join(path,'manifest.json');rfd=os.open(manifest,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+        with os.fdopen(rfd,encoding='utf8') as stream:doc=json.load(stream)
+        if parent_id:
+            item=next((p for p in doc.get('pending_parts',[]) if p.get('job_id')==parent_id),None)
+            if item is None:raise ValueError('missing deferred position')
+            done=item.setdefault('finished_plates',[])
+            if not any(p.get('job_id')==plate_id for p in done):done.append(dict(job_id=plate_id,quantity=quantity))
+        else:
+            item=next((p for p in doc.get('plates',[]) if p.get('job_id')==plate_id),None)
+            if item is None:raise ValueError('missing plate in catalog plan')
+            item['status']='DONE';item['finished_quantity']=quantity
+        ready=sum(int(p.get('finished_quantity',1)) for p in doc.get('plates',[]) if p.get('status')=='DONE')
+        ready+=sum(int(p.get('quantity',0)) for x in doc.get('pending_parts',[]) for p in x.get('finished_plates',[]))
+        total=int(doc.get('requested_instances',0))
+        raw=(json.dumps(doc,ensure_ascii=True,indent=2)+'\n').encode()
+        tmpfd,tmp=tempfile.mkstemp(prefix='.report-',dir=path)
+        try:
+            with os.fdopen(tmpfd,'wb') as stream:stream.write(raw);stream.flush();os.fsync(stream.fileno())
+            os.replace(tmp,manifest)
+        finally:
+            if os.path.exists(tmp):os.unlink(tmp)
+        return ready,total
+    finally:os.close(fd)

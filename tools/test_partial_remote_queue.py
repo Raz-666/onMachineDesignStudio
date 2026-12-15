@@ -1,0 +1,173 @@
+"""Available parts are queued while a remote part waits for automatic retry."""
+import ast,copy,json,tempfile,unittest
+from pathlib import Path
+from unittest.mock import patch
+from shapely.geometry import box
+import r2_practical as practical
+import r2_frozen_catalog as frozen
+import r2_catalog
+from r2_catalog import CatalogError
+from r2_durable_queue import DurableQueue
+from test_release49_bricks_gcode import prism,source,basket,settings
+from test_bricks_plate_jobs import mesh
+from test_queue_lifecycle_block import QueueLifecycle,FUNCTIONS,StopWorker
+
+class PartialRemote(unittest.TestCase):
+    def env(self,root,db,names):
+        state,reg,msg,env=QueueLifecycle().make_queue(root)
+        state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+        nodes=[copy.deepcopy(FUNCTIONS[n]) for n in names]
+        exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<partial>','exec'),env)
+        return state,reg,msg,env
+
+    def test_strict_available_is_queued_and_pending_retries_then_updates_plan(self):
+        with tempfile.TemporaryDirectory() as data,patch.dict('os.environ',{'R2_CATALOG_HOME':str(Path(data)/'cat')}):
+            root=Path(data)/'gcodes';root.mkdir();db=DurableQueue(data);self.addCleanup(db.close)
+            state,reg,msg,env=self.env(root,db,('_submit_strict_source_plates','_durable_job'))
+            rows=basket(1)+[dict(id='3002',color='4',quantity=2,data={'part_num':'3002'})]
+            fake=source(prism(box(0,0,8,8)));actual=frozen.capture_part
+            def capture(http,row,config,tick):
+                if row['id']=='3002':raise CatalogError('Catalogue network failed - old cache retained')
+                return actual(http,row,config,tick)
+            with patch.object(frozen,'capture_part',side_effect=capture):
+                manifest=Path(env['_submit_strict_source_plates'](fake,rows,settings(),lambda:None)[0])
+            doc=json.loads(manifest.read_text());self.assertEqual(1,len(doc['plates']))
+            self.assertEqual(('3002',2,'WAITING'),tuple(doc['pending_parts'][0][x] for x in ('part','quantity','status')))
+            self.assertEqual('strictsource',db.queued()[0][1]);self.assertEqual(1,db.retry_waiting())
+            # Available plate can finish independently of the remote part.
+            jid,kind,payload=db.queued()[0];env['_spawn_job']('available','a',env['_durable_job'](kind,payload),replay_id=jid)
+            rid=state['job_ids']['a']
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(rid)['state'])
+            self.assertEqual(1,json.loads(manifest.read_text())['plates'][0]['finished_quantity'])
+            self.assertTrue(any(str(x).endswith('.gcode') and Path(x).is_file() for x in reg.get(rid)['outputs']))
+            # Remote comes back, no user re-submission; use the real captured fixture.
+            with db._connect() as sql:sql.execute('UPDATE job_retries SET due=0')
+            jid,kind,payload=db.queued()[0]
+            import lego_rebrickable_ldraw_catalog as lego
+            fake.pages[lego.BASE+'parts/3002/']={'external_ids':{'LDraw':['3002']}}
+            fake.files['https://library.ldraw.org/library/official/parts/3002.dat']=fake.files['https://library.ldraw.org/library/official/parts/fixture.dat']
+            env['_spawn_job']('nachholen','b',env['_durable_job'](kind,payload),replay_id=jid);rid=state['job_ids']['b']
+            with patch.object(r2_catalog,'HTTP',return_value=fake):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(rid)['state'],reg.get(rid))
+            self.assertEqual('PLANNED',json.loads(manifest.read_text())['pending_parts'][0]['status'])
+            children=db.queued();self.assertEqual(2,len(children))
+            ids=[]
+            for jid,kind,payload in children:
+                env['_spawn_job']('plate',jid,env['_durable_job'](kind,payload),replay_id=jid);ids.append(state['job_ids'][jid])
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual(['succeeded','succeeded'],[reg.get(i)['state'] for i in ids])
+            doc=json.loads(manifest.read_text())
+            self.assertEqual(2,sum(p['quantity'] for p in doc['pending_parts'][0]['finished_plates']))
+            self.assertTrue(any('READY=3 TOTAL=3' in script for script in msg))
+            import r2_postproc as pp
+            with patch.object(pp,'_moonraker_gcode',return_value=True) as send:
+                self.assertTrue(pp._restore_catalog_progress(str(root)))
+            self.assertIn('READY=3 TOTAL=3',send.call_args.args[0])
+
+    def test_practical_available_is_queued_pending_stays_separate(self):
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();db=DurableQueue(data);self.addCleanup(db.close)
+            state,reg,msg,env=self.env(root,db,('_submit_brick_plates','_durable_job'))
+            rows=[dict(id='3001',color='4',quantity=1,data={'part_num':'3001'}),dict(id='3002',color='2',quantity=3,data={'part_num':'3002'})]
+            def load(http,row,tick):
+                if row['id']=='3002':raise CatalogError('Catalogue network failed - old cache retained')
+                return mesh(),{'kind':'fixture'}
+            with patch.object(practical,'checked_engine',return_value=Path(data)),patch.object(practical,'source_mesh',side_effect=load):
+                files=practical.build(None,rows,str(root),submit_plates=env['_submit_brick_plates'],defer_remote=True,**settings())
+            doc=json.loads(Path(files[0]).read_text())
+            self.assertEqual(1,len(doc['plates']));self.assertEqual(3,doc['pending_parts'][0]['quantity'])
+            self.assertEqual([],doc['missing_parts']);self.assertEqual(1,db.retry_waiting())
+            self.assertEqual('bricksplate',db.queued()[0][1])
+            # Slicing the available plate does not wait for the remote row.
+            def emit(src,payload,directory,tick):
+                dest=root/'BricksPractical'/('Batch-'+payload['batch'])/(payload['plate_name']+'.gcode')
+                dest.write_text('G90\nM83\nG1 X1 Y1 E0.1\n');return [str(dest)],{}
+            jid,kind,payload=db.queued()[0];env['_spawn_job']('part','a',env['_durable_job'](kind,payload),replay_id=jid);rid=state['job_ids']['a']
+            with patch.object(practical,'build_plate',side_effect=emit):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(rid)['state'])
+            self.assertEqual(1,json.loads(Path(files[0]).read_text())['plates'][0]['finished_quantity'])
+            with db._connect() as sql:sql.execute('UPDATE job_retries SET due=0')
+            jid,kind,payload=db.queued()[0];env['_spawn_job']('retry','b',env['_durable_job'](kind,payload),replay_id=jid);rid=state['job_ids']['b']
+            with patch.object(practical,'checked_engine',return_value=Path(data)),patch.object(practical,'source_mesh',return_value=(mesh(),{'kind':'fixture'})):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(rid)['state'],reg.get(rid))
+            jid,kind,payload=db.queued()[0];env['_spawn_job']('part','c',env['_durable_job'](kind,payload),replay_id=jid);rid=state['job_ids']['c']
+            with patch.object(practical,'build_plate',side_effect=emit):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(rid)['state'],reg.get(rid))
+            doc=json.loads(Path(files[0]).read_text())
+            self.assertEqual('PLANNED',doc['pending_parts'][0]['status'])
+            self.assertEqual(3,sum(x['quantity'] for x in doc['pending_parts'][0]['finished_plates']))
+            self.assertTrue(any('READY=4 TOTAL=4' in script for script in msg))
+
+    def test_recovery_repairs_pending_receipt_after_batch_commit(self):
+        import r2_queue_intake as intake
+        with tempfile.TemporaryDirectory() as data,patch.dict('os.environ',{'R2_CATALOG_HOME':str(Path(data)/'cat')}):
+            root=Path(data)/'gcodes';root.mkdir();db=DurableQueue(data)
+            state,reg,msg,env=self.env(root,db,('_submit_strict_source_plates','_durable_job'))
+            rows=basket(1)+[dict(id='3002',color='4',quantity=1,data={'part_num':'3002'})]
+            fake=source(prism(box(0,0,8,8)));actual=frozen.capture_part
+            def capture(http,row,config,tick):
+                if row['id']=='3002':raise CatalogError('Catalogue network failed - old cache retained')
+                return actual(http,row,config,tick)
+            with patch.object(frozen,'capture_part',side_effect=capture):
+                manifest=Path(env['_submit_strict_source_plates'](fake,rows,settings(),lambda:None)[0])
+            with db._connect() as sql:sql.execute('UPDATE job_retries SET due=0')
+            jid,kind,payload=next(item for item in db.queued() if item[1]=='catalogplan')
+            import lego_rebrickable_ldraw_catalog as lego
+            fake.pages[lego.BASE+'parts/3002/']={'external_ids':{'LDraw':['3002']}}
+            fake.files['https://library.ldraw.org/library/official/parts/3002.dat']=fake.files['https://library.ldraw.org/library/official/parts/fixture.dat']
+            env['_spawn_job']('retry','b',env['_durable_job'](kind,payload),replay_id=jid)
+            with patch.object(r2_catalog,'HTTP',return_value=fake),patch.object(intake,'complete_pending_part',side_effect=OSError('power loss')):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('WAITING',json.loads(manifest.read_text())['pending_parts'][0]['status'])
+            db.close();db=DurableQueue(data);self.addCleanup(db.close)
+            self.assertEqual('PLANNED',json.loads(manifest.read_text())['pending_parts'][0]['status'])
+
+    def test_lcd_pending_rows_and_progress_are_safe_and_pageable(self):
+        import ast
+        import r2_postproc as pp
+        from test_release40_catalogues import config,render
+        rows=[{'job_id':'a'*32,'part':'3002";M112','color':'4','quantity':2}]
+        script=pp._catalog_pending_script(rows,'Batch-'+'b'*32,3)
+        first=next(line for line in script.splitlines() if 'VARIABLE=pending_parts ' in line)
+        values=ast.literal_eval(first.split('VALUE=',1)[1]);decoded=json.loads(values)
+        self.assertEqual([['a'*32,'2x 3002M112 C4']],decoded)
+        cfg=config('macros/19_bricks.cfg')
+        p={'gcode_macro _CATALOG_UI':{'pending_parts':decoded,'pending_parts_page':0,
+                                      'progress_key':'Batch-'+'b'*32}}
+        shown=render(cfg.get('gcode_macro CATALOG_PENDING_PARTS','gcode'),p,{'SLOT':'0'})
+        self.assertIn('2x 3002M112 C4',shown)
+        removed=render(cfg.get('gcode_macro CATALOG_PENDING_PARTS','gcode'),p,{'ACTION':'done','ID':'a'*32})
+        self.assertIn('VALUE="[]"',removed)
+        progress=render(cfg.get('gcode_macro CATALOG_PROGRESS','gcode'),p,{'KEY':'Batch-'+'b'*32,'READY':'2','TOTAL':'3'})
+        self.assertIn('VARIABLE=ready_parts VALUE=2',progress)
+        other=render(cfg.get('gcode_macro CATALOG_PROGRESS','gcode'),p,{'KEY':'Batch-'+'c'*32,'READY':'2','TOTAL':'3'})
+        self.assertNotIn('VARIABLE=ready_parts',other)
+
+    def test_botanical_queues_available_while_another_position_waits(self):
+        import r2_queue_intake as intake
+        from test_catalog_preparation_queue import SETTINGS
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();db=DurableQueue(data);self.addCleanup(db.close)
+            values={'botanical_plant':'rose','botanical_posture':'gerade','botanical_quantity':1,
+                    'botanical_export_mode':'PARTS','botanical_request':SETTINGS}
+            intake.persist(str(root),'botanicals',values,'e'*32)
+            state,reg,msg,env=self.env(root,db,('_submit_brick_plates','_durable_job'))
+            jid,kind,snap=db.queued()[0];payload=env['_intake_payload']('botanicals',snap,str(root))
+            db.upgrade_intake(jid,'botanicals',payload)
+            env['_spawn_job']('Botanical','b',env['_durable_job']('botanicals',payload),replay_id=jid);rid=state['job_ids']['b']
+            def load(http,row,tick):
+                if row['id']=='15068':raise CatalogError('Catalogue network failed - old cache retained')
+                if row['id']!='30374':raise CatalogError('not available')
+                return mesh(),{'kind':'fixture'}
+            with patch.object(practical,'checked_engine',return_value=Path(data)),patch.object(practical,'source_mesh',side_effect=load):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(rid)['state'],reg.get(rid))
+            doc=json.loads(Path(reg.get(rid)['outputs'][0]).read_text())
+            self.assertEqual('15068',doc['pending_parts'][0]['part']);self.assertEqual(4,doc['pending_parts'][0]['quantity'])
+            self.assertEqual(1,len(doc['plates']));self.assertEqual(2,len(doc['missing_parts']))
+            self.assertEqual(1,db.retry_waiting());self.assertEqual('bricksplate',db.queued()[0][1])

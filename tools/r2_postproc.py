@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.26'
+POSTPROC_RELEASE = 'R2-2026-12-12.27'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -6699,6 +6699,63 @@ def _catalog_missing_script(items):
     return ("SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=missing_rows VALUE='%s'\n"
             'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=missing_total VALUE=%d\n'
             'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=missing_page VALUE=0')%(text,len(items or []))
+
+
+def _catalog_pending_script(items, plan=None, total=0):
+    """Compact, job-keyed LCD list of positions being fetched again."""
+    rows=[]
+    for item in (items or [])[:256]:
+        jid=str(item.get('job_id',''))
+        if not re.fullmatch(r'[0-9a-f]{32}',jid): continue
+        part=re.sub(r'[^A-Za-z0-9._-]','',str(item.get('part','')))[:24] or 'Teil'
+        color=re.sub(r'[^0-9]','',str(item.get('color','')))[:6] or '0'
+        quantity=max(0,min(int(item.get('quantity',0)),100000))
+        rows.append([jid,'%sx %s C%s'%(quantity,part,color)])
+    text=json.dumps(rows,ensure_ascii=True,separators=(',',':'))
+    script=("\nSET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending_parts VALUE='%s'\n"
+            'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending_parts_page VALUE=0')%text
+    if plan and re.fullmatch(r'(?:Teileplan|Batch)-[0-9a-f]{32}',str(plan)):
+        script += ("\nSET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=progress_key VALUE='\"%s\"'\n"
+                   'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=ready_parts VALUE=0\n'
+                   'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=requested_parts VALUE=%d')%(plan,max(0,int(total)))
+    return script
+
+
+def _remember_catalog_plan(directory, manifest):
+    """Remember the latest visible plan, not a user file or an intermediate."""
+    from r2_catalog import atomic
+    rel=os.path.relpath(manifest,directory).replace(os.sep,'/')
+    if not re.fullmatch(r'(?:Bricks/Teileplan|BricksPractical/Batch)-[0-9a-f]{32}/manifest\.json',rel):
+        raise ValueError('invalid catalog progress path')
+    path=os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')),'.r2-catalog-current.json')
+    atomic(path,(json.dumps({'root':os.path.basename(os.path.abspath(directory)),'plan':rel})+'\n').encode())
+
+
+def _restore_catalog_progress(directory):
+    """Restore the last plan's display after Klipper/watcher restart."""
+    path=os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')),'.r2-catalog-current.json')
+    if not os.path.isfile(path) or os.path.islink(path):return True
+    try:
+        with open(path,encoding='utf8') as stream:current=json.load(stream)
+        rel=current['plan']
+        if (current['root']!=os.path.basename(os.path.abspath(directory)) or
+            not re.fullmatch(r'(?:Bricks/Teileplan|BricksPractical/Batch)-[0-9a-f]{32}/manifest\.json',rel)):
+            raise ValueError('invalid catalog progress pointer')
+        parts=rel.split('/');plan=os.path.join(directory,*parts)
+        if any(os.path.islink(os.path.join(directory,*parts[:i])) for i in range(1,len(parts)+1)):
+            raise ValueError('catalog progress symlink')
+        if os.path.getsize(plan)>16*1024*1024:raise ValueError('catalog progress too large')
+        with open(plan,encoding='utf8') as stream:doc=json.load(stream)
+        pending=[item for item in doc.get('pending_parts',[]) if item.get('status')=='WAITING']
+        ready=sum(int(p.get('finished_quantity',1)) for p in doc.get('plates',[]) if p.get('status')=='DONE')
+        ready+=sum(int(p.get('quantity',0)) for item in doc.get('pending_parts',[]) for p in item.get('finished_plates',[]))
+        total=int(doc.get('requested_instances',0));key=parts[1]
+        script=_catalog_missing_script(doc.get('missing_parts',[]))+_catalog_pending_script(pending,key,total)
+        script+='\nCATALOG_PROGRESS KEY=%s READY=%d TOTAL=%d'%(key,ready,total)
+        return bool(_moonraker_gcode(script,retries=1))
+    except (OSError,ValueError,TypeError,KeyError) as error:
+        print('[catalog] Fortschritt konnte nicht geladen werden: %r'%error,flush=True)
+        return False
 
 
 def _gen_nozzle(directory):
@@ -33515,7 +33572,7 @@ def watch(directory, interval=5.0, once=False):
                     _JOB_STATE['keys'].discard(key)
                     _JOB_STATE.get('job_ids', {}).pop(key, None)
 
-    def _submit_brick_plates(planned, settings, rows, tick, missing_parts=None, requested_instances=None, ram_mb=256):
+    def _submit_brick_plates(planned, settings, rows, tick, missing_parts=None, requested_instances=None, ram_mb=256, pending_rows=None, display_progress=True, progress_parent=None):
         """Freeze each planned STL and commit all plate jobs in one transaction."""
         import json, uuid
         from r2_queue_intake import snapshot_lock, _copy_snapshot
@@ -33529,7 +33586,7 @@ def watch(directory, interval=5.0, once=False):
         if os.path.islink(base): raise ValueError('unsafe Bricks output folder')
         folder=os.path.join(base,'Batch-'+batch)
         os.mkdir(folder,0o755)
-        records=[]; ids=[]
+        records=[]; ids=[]; deferred=[]; pending_parts=[]
         manifest=os.path.join(folder,'manifest.json')
         try:
             with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
@@ -33539,11 +33596,16 @@ def watch(directory, interval=5.0, once=False):
                     ref,revision,_=_copy_snapshot(directory,source,jid,'source')
                     payload=dict(source=plate['name']+'.stl',source_copy=ref,revision=revision,
                                  settings=settings,instances=plate['instances'],plate_name=plate['name'],
-                                 batch=batch,number=number,total=len(planned),ram_min_mb=max(160,min(1000,int(ram_mb))))
+                                 batch=batch,number=number,total=len(planned),ram_min_mb=max(160,min(1000,int(ram_mb))),job_id=jid,progress_parent=progress_parent)
                     records.append((jid,payload))
+                for row in (pending_rows or []):
+                    tick();jid=uuid.uuid4().hex;ids.append(jid)
+                    pending_parts.append(dict(job_id=jid,part=str(row['id']),color=str(row['color']),quantity=row['quantity'],status='WAITING'))
+                    deferred.append((jid,dict(action='practical',rows=[row],settings=settings,ram_mb=ram_mb,
+                        deferred_single=True,progress_parent=dict(folder='BricksPractical',plan=os.path.basename(folder),job_id=jid))))
                 document=dict(schema='r2-practical-plate-batch/1',batch=batch,
-                              status='PLANNED' if records else 'NO_PARTS', settings=settings,rows=rows,
-                              complete_requested_bom=not missing_parts, missing_parts=missing_parts or [],
+                              status='PLANNED' if records or deferred else 'NO_PARTS', settings=settings,rows=rows,
+                              complete_requested_bom=not missing_parts and not pending_parts, missing_parts=missing_parts or [],pending_parts=pending_parts,
                               requested_instances=requested_instances if requested_instances is not None else sum(r['quantity'] for r in rows),
                               plates=[dict(number=p['number'],job_id=jid,
                                            file=p['plate_name']+'.gcode',instances=p['instances'])
@@ -33556,6 +33618,8 @@ def watch(directory, interval=5.0, once=False):
                           'Stuetzen und Brim entfernen, insbesondere an Bohrungen und Gelenken.',
                           'Dekore sind einfarbig; kleine Details und Passungen pruefen.',
                           'Der Gesamtplan bleibt auch bei abgebrochenen Platten erhalten.']
+                if pending_parts:
+                    readme.extend(['', 'Wird automatisch nachgeholt:'] + ['- %(quantity)s x %(part)s, Farbe %(color)s' % item for item in pending_parts])
                 if missing_parts:
                     readme.extend(['', 'Nicht erzeugte Teile:'] + ['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s' % item for item in missing_parts])
                 atomic(os.path.join(folder,'README.md'),('\n'.join(readme)+'\n').encode())
@@ -33578,7 +33642,7 @@ def watch(directory, interval=5.0, once=False):
                 # After COMMIT the normal journal poll exposes every plate in
                 # FIFO. Never remove copies on uncertain commit outcomes.
                 tick()
-                if records:journal.enqueue_plate_batch(records,parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None))
+                if records or deferred or getattr(_JOB_REPORT_CONTEXT,'durable_id',None):journal.enqueue_plate_batch(records,parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None),deferred=deferred,receipt=manifest)
         except BaseException:
             # Clean rejected copies only after a fresh read proves no record
             # committed. A commit with an uncertain outcome must be retained.
@@ -33594,6 +33658,9 @@ def watch(directory, interval=5.0, once=False):
             except Exception as cleanup_error:
                 print('[Bricks] rejected plan cleanup deferred: %r' % cleanup_error, flush=True)
             raise
+        if display_progress:
+            try:_remember_catalog_plan(directory,manifest)
+            except (OSError,ValueError) as error:print('[Bricks] Fortschritt nicht gemerkt: %r'%error,flush=True)
         try:
             notices=['RESPOND MSG="[Bricks] %d Platten gespeichert - %d Positionen fehlen - siehe README"' % (len(records),len(missing_parts or [])),
                      'M117 Bricks %d fehlen' % len(missing_parts or [])]
@@ -33601,7 +33668,10 @@ def watch(directory, interval=5.0, once=False):
                 part=re.sub(r'[^A-Za-z0-9._-]','',str(item['part']))[:24]
                 color=re.sub(r'[^0-9]','',str(item['color']))[:6]
                 notices.append('RESPOND MSG="Fehlt %dx %s Farbe %s"' % (item['quantity'],part,color))
-            notices.append(_catalog_missing_script(missing_parts))
+            if display_progress:
+                notices.append(_catalog_missing_script(missing_parts))
+                notices.append(_catalog_pending_script(pending_parts,os.path.basename(folder),requested_instances if requested_instances is not None else sum(r['quantity'] for r in rows)))
+            if pending_parts:notices.append('RESPOND MSG="Bricks: %d Positionen werden automatisch nachgeholt"'%len(pending_parts))
             _moonraker_gcode('\n'.join(notices),retries=1)
         except Exception as notice_error:
             print('[Bricks] plate plan saved, notice failed: %r' % notice_error, flush=True)
@@ -33803,7 +33873,7 @@ def watch(directory, interval=5.0, once=False):
         _job_report('RESPOND MSG="Bricks Streng: %d fertige Platten einzeln gespeichert"' % len(records))
         return [os.path.join(folder,'manifest.json')]
 
-    def _submit_strict_source_plates(http, rows, settings, tick):
+    def _submit_strict_source_plates(http, rows, settings, tick, defer_remote=True, progress_parent=None):
         """Freeze original inputs, then queue independently generated plates."""
         import uuid, tempfile, shutil
         from r2_catalog import CatalogError, atomic
@@ -33815,7 +33885,7 @@ def watch(directory, interval=5.0, once=False):
         root=_gensub(directory,'bricks')
         folder=os.path.join(root,'Teileplan-'+uuid.uuid4().hex)
         os.mkdir(folder,0o755)
-        records=[];ids=[];missing=[];available=[]
+        records=[];ids=[];missing=[];available=[];deferred=[];pending_parts=[]
         try:
             with tempfile.TemporaryDirectory(prefix='.r2sources-',dir=root) as work:
                 with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
@@ -33824,7 +33894,14 @@ def watch(directory, interval=5.0, once=False):
                         try:
                             raw=capture_part(http,row,settings,tick)
                         except (CatalogError,OSError,KeyError,TypeError,ValueError) as exc:
-                            from r2_retry_policy import is_transient
+                            from r2_retry_policy import is_transient, is_remote_unavailable
+                            if is_remote_unavailable(exc) and defer_remote:
+                                jid=uuid.uuid4().hex;ids.append(jid)
+                                pending_parts.append(dict(job_id=jid,position=position,part=str(row['id']),
+                                                          color=str(row['color']),quantity=row['quantity'],status='WAITING'))
+                                deferred.append((jid,dict(action='gcode',rows=[row],settings=settings,
+                                    deferred_single=True,progress_parent=dict(folder='Bricks',plan=os.path.basename(folder),job_id=jid))))
+                                continue
                             if is_transient(exc): raise
                             missing.append(dict(position=position,part=str(row['id']),color=str(row['color']),quantity=row['quantity'],reason=str(exc)[:500]))
                             continue
@@ -33837,21 +33914,22 @@ def watch(directory, interval=5.0, once=False):
                             part=dict(row);part['quantity']=1
                             records.append((jid,dict(source='original.json',source_copy=ref,revision=revision,
                                 row=part,settings=settings,number=len(records)+1,copy=copy_number,
-                                plan=os.path.basename(folder),plan_root=os.path.basename(os.path.abspath(directory)),job_id=jid)))
+                                plan=os.path.basename(folder),plan_root=os.path.basename(os.path.abspath(directory)),job_id=jid,progress_parent=progress_parent)))
                     for _,payload in records:payload['total']=len(records)
-                    manifest=dict(schema='r2-strict-source-plates/1',status='PLANNED' if records else 'NO_PARTS',
-                        complete_requested_bom=not missing,requested_instances=sum(row['quantity'] for row in rows),
-                        available=available,missing_parts=missing,
+                    manifest=dict(schema='r2-strict-source-plates/1',status='PLANNED' if records or deferred else 'NO_PARTS',
+                        complete_requested_bom=not missing and not pending_parts,requested_instances=sum(row['quantity'] for row in rows),
+                        available=available,missing_parts=missing,pending_parts=pending_parts,
                         plates=[dict(job_id=jid,number=p['number'],part=p['row']['id'],color=p['row']['color'],copy=p['copy']) for jid,p in records],
                         notice='Jede Platte wird unabhaengig erzeugt. Nur vorhandene G-Code-Dateien sind fertig.')
                     atomic(os.path.join(folder,'manifest.json'),(json.dumps(manifest,ensure_ascii=True,indent=2)+'\n').encode())
                     lines=['# Bricks: einzelne Platten','','%d Plattenjobs gespeichert.'%len(records),
                            'Jede Platte wird einzeln erzeugt und kann einzeln abgebrochen werden.',
                            'Die Originalquellen und Einstellungen sind fuer jeden Job kopiert.']
+                    if pending_parts:lines+=['','## Wird automatisch nachgeholt']+['- %(quantity)s x %(part)s, Farbe %(color)s'%item for item in pending_parts]
                     if missing:lines+=['','## Fehlende Teile']+['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s'%item for item in missing]
                     atomic(os.path.join(folder,'README.md'),('\n'.join(lines)+'\n').encode())
                     tick()
-                    if records:journal.enqueue_plate_batch(records,kind='strictsource',parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None))
+                    if records or deferred or getattr(_JOB_REPORT_CONTEXT,'durable_id',None):journal.enqueue_plate_batch(records,kind='strictsource',parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None),deferred=deferred,receipt=os.path.join(folder,'manifest.json'))
         except BaseException:
             try:
                 with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
@@ -33862,7 +33940,10 @@ def watch(directory, interval=5.0, once=False):
                         shutil.rmtree(folder)
             except Exception as exc:print('[strict] snapshot cleanup deferred: %r'%exc,flush=True)
             raise
-        _job_report('RESPOND MSG="Bricks: %d Platten einzeln in Queue - %d Positionen fehlen"\nM117 Bricks %d fehlen\n%s'%(len(records),len(missing),len(missing),_catalog_missing_script(missing)))
+        if defer_remote:
+            try:_remember_catalog_plan(directory,os.path.join(folder,'manifest.json'))
+            except (OSError,ValueError) as error:print('[Bricks] Fortschritt nicht gemerkt: %r'%error,flush=True)
+        _job_report('RESPOND MSG="Bricks: %d Platten geplant, %d Positionen werden nachgeholt, %d fehlen"\nM117 %d Platten %d warten\n%s%s'%(len(records),len(pending_parts),len(missing),len(records),len(pending_parts),_catalog_missing_script(missing) if defer_remote else '',_catalog_pending_script(pending_parts,os.path.basename(folder),sum(row['quantity'] for row in rows)) if defer_remote else ''))
         return [os.path.join(folder,'manifest.json')]
 
     def _durable_job(kind, payload):
@@ -33929,7 +34010,7 @@ def watch(directory, interval=5.0, once=False):
                         with _JOB_STATE['durable_journal']._connect() as db:
                             occupied=db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
                         if sum(int(row['quantity']) for row in rows) <= max(0,1000-occupied):
-                            outputs=_submit_strict_source_plates(http,rows,settings,_job_tick)
+                            outputs=_submit_strict_source_plates(http,rows,settings,_job_tick,defer_remote=not payload.get('deferred_single',False),progress_parent=payload.get('progress_parent'))
                         else:
                             from r2_bricks_gcode import build as strict_build
                             import tempfile
@@ -33949,10 +34030,24 @@ def watch(directory, interval=5.0, once=False):
                     else:
                         def submit_practical(planned, config, selected, tick, **kwargs):
                             return _submit_brick_plates(planned,config,selected,tick,
-                                ram_mb=payload.get('ram_mb',256),**kwargs)
+                                ram_mb=payload.get('ram_mb',256),display_progress=not payload.get('deferred_single',False),progress_parent=payload.get('progress_parent'),**kwargs)
                         outputs=build(http,rows,directory,tick=_job_tick,
-                                      submit_plates=submit_practical,**settings)
+                                      submit_plates=submit_practical,defer_remote=not payload.get('deferred_single',False),**settings)
                 finally:store.close()
+                progress=payload.get('progress_parent')
+                if progress:
+                    from r2_queue_intake import complete_pending_part
+                    try:
+                        result=complete_pending_part(directory,progress,outputs)
+                        _job_report('CATALOG_PENDING_PARTS ACTION=done ID=%s'%progress['job_id'])
+                        if result=='MISSING':
+                            item=rows[0]
+                            ident=re.sub(r'[^A-Za-z0-9._-]','',str(item['id']))[:24]
+                            color=re.sub(r'[^0-9]','',str(item['color']))[:6]
+                            _job_report('CATALOG_MISSING ACTION=append ITEM=%dx_%s_C%s'%(item['quantity'],ident,color))
+                        _job_report('RESPOND MSG="Bricks: Nachholposition %s"' % ('nicht verfuegbar' if result=='MISSING' else 'als Platten eingeplant'))
+                    except (OSError,ValueError,KeyError,TypeError) as error:
+                        print('[Bricks] Nachholstatus nicht aktualisiert: %r'%error,flush=True)
             elif kind == 'strictsource':
                 from r2_frozen_catalog import Replay, MAX_CAPTURE
                 from r2_bricks_gcode import build as strict_build
@@ -33993,6 +34088,13 @@ def watch(directory, interval=5.0, once=False):
                         print('[strict] could not update plate report: %r' % report_error,flush=True)
                     raise
                 save_plate('DONE',result=outputs)
+                try:
+                    from r2_queue_intake import mark_catalog_plate
+                    progress=payload.get('progress_parent') or dict(folder='Bricks',plan=plan)
+                    ready,total=mark_catalog_plate(directory,progress,payload.get('job_id') or entry['job_id'],1)
+                    _job_report('CATALOG_PROGRESS KEY=%s READY=%d TOTAL=%d'%(progress['plan'],ready,total))
+                except (OSError,ValueError,TypeError,KeyError) as error:
+                    print('[Bricks] Fortschritt nicht gespeichert: %r'%error,flush=True)
                 _job_report('RESPOND MSG="Bricks Platte %d/%d fertig"' % (payload['number'],payload['total']))
             elif kind == 'strictplate':
                 import hashlib, shutil, tempfile
@@ -34030,6 +34132,14 @@ def watch(directory, interval=5.0, once=False):
             elif kind == 'bricksplate':
                 from r2_practical import build_plate
                 outputs, info = build_plate(src, payload, directory, tick=_job_tick)
+                if payload.get('job_id'):
+                    try:
+                        from r2_queue_intake import mark_catalog_plate
+                        progress=payload.get('progress_parent') or dict(folder='BricksPractical',plan='Batch-'+payload['batch'])
+                        ready,total=mark_catalog_plate(directory,progress,payload['job_id'],len(payload['instances']))
+                        _job_report('CATALOG_PROGRESS KEY=%s READY=%d TOTAL=%d'%(progress['plan'],ready,total))
+                    except (OSError,ValueError,TypeError,KeyError) as error:
+                        print('[Bricks] Fortschritt nicht gespeichert: %r'%error,flush=True)
                 _job_report('RESPOND MSG="Bricks Platte %d/%d fertig"' % (payload['number'],payload['total']))
             elif kind == 'optimized':
                 import tempfile
@@ -34124,7 +34234,7 @@ def watch(directory, interval=5.0, once=False):
                             return _submit_brick_plates(planned,config,selected,tick,
                                 ram_mb=values.get('botanical_ram',256),**kwargs)
                         outputs=build(HTTP(store.root,tick=_job_tick),rows,directory,
-                                      submit_plates=submit_botanical,tick=_job_tick,
+                                      submit_plates=submit_botanical,defer_remote=True,tick=_job_tick,
                                       **values['botanical_request'])
                     finally:store.close()
                     _job_report('RESPOND MSG="Botanicals: verfuegbare Teile als Plattenjobs und fehlende im Bericht"')
@@ -34803,6 +34913,8 @@ def watch(directory, interval=5.0, once=False):
                     journal = DurableQueue(os.path.dirname(os.path.abspath(directory).rstrip('/')))
                     _JOB_STATE['durable_journal'] = journal
                     atexit.register(journal.close)
+                if not _JOB_STATE.get('catalog_progress_restored'):
+                    _JOB_STATE['catalog_progress_restored']=_restore_catalog_progress(directory)
                 with _JOB_STATE['lock']:
                     if _JOB_STATE.get('cancel_unclaimed_pending'):
                         cutoff = _JOB_STATE.get('pending_cancel_cutoff')

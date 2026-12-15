@@ -359,7 +359,7 @@ def wrap_gcode(raw,path,settings,instances):
 
 def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None,
           max_velocity=120.,max_accel=1500.,filament=1.75,tick=lambda:None,
-          orientation='ORIGINAL',support_mode='MODEL',color_mode='OFF',submit_plates=None,allow_partial=True):
+          orientation='ORIGINAL',support_mode='MODEL',color_mode='OFF',submit_plates=None,allow_partial=True,defer_remote=False):
     from r2_bricks_gcode import validate_settings
     settings=dict(bed=bed,nozzle=nozzle,layer_h=layer_h,material=material,max_z=max_z,
                   max_velocity=max_velocity,max_accel=max_accel,filament=filament,
@@ -379,7 +379,7 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
     parent=Path(output)/'BricksPractical';parent.mkdir(parents=True,exist_ok=True)
     target=Path(tempfile.mkdtemp(prefix='.praxis-',dir=parent));files=[];plates=[];meshes=[];groups=[]
     try:
-        source_triangles=0;geometry_cache={};missing_parts=[];available=[]
+        source_triangles=0;geometry_cache={};missing_parts=[];pending_rows=[];available=[]
         requested_rows=deepcopy(rows);requested_total=total
         for original_index,row in enumerate(requested_rows):
             tick();key=(row['id'],row.get('local_minifig'),orientation)
@@ -395,7 +395,11 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
                     geometry_cache[key]=(mesh,provenance,size,pose)
                 else:mesh,provenance,size,pose=geometry_cache[key]
             except (CatalogError,ValueError,OSError,KeyError) as exc:
-                from r2_retry_policy import is_transient
+                from r2_retry_policy import is_transient, is_remote_unavailable
+                if (defer_remote and submit_plates is not None and is_remote_unavailable(exc)
+                        and not row.get('local_minifig_bundle')):
+                    pending_rows.append(deepcopy(row))
+                    continue
                 if is_transient(exc) or not allow_partial:raise
                 missing_parts.append(dict(position=original_index+1,part=row['id'],color=str(row['color']),
                                           quantity=row['quantity'],reason=str(exc)[:500]))
@@ -416,7 +420,7 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
                     pack_rectangles([(item['width'],item['height'])],bed);groups.append([item])
         if not available:
             if submit_plates is not None:
-                result=submit_plates([],settings,[],tick,missing_parts=missing_parts,requested_instances=requested_total)
+                result=submit_plates([],settings,[],tick,missing_parts=missing_parts,requested_instances=requested_total,**({'pending_rows':pending_rows} if pending_rows else {}))
                 shutil.rmtree(target)
                 return result
             atomic(target/'manifest.json',json.dumps(dict(schema='r2-practical-production/1',status='NO_PARTS',
@@ -447,7 +451,7 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
                 planned.append(dict(source=str(stl),name=stem,instances=group))
             # Callback must durably commit all children before returning. The
             # generated per-plate STL is copied, never shared with user files.
-            result=submit_plates(planned,settings,rows,tick,missing_parts=missing_parts,requested_instances=requested_total)
+            result=submit_plates(planned,settings,rows,tick,missing_parts=missing_parts,requested_instances=requested_total,**({'pending_rows':pending_rows} if pending_rows else {}))
             shutil.rmtree(target)
             return result
         for number,group in enumerate(groups,1):

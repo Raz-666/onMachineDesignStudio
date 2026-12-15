@@ -7,6 +7,8 @@ def is_transient(exc):
         return False
     if isinstance(exc, (OSError, MemoryError)):
         return True
+    if isinstance(exc, ValueError) and str(exc)=='persistent generator queue full':
+        return True
     # Catalogue errors are ValueError subclasses; only explicitly transient
     # cases qualify. Geometry, input and validation errors must remain visible.
     if exc.__class__.__name__ == 'CatalogError':
@@ -15,4 +17,16 @@ def is_transient(exc):
                 bool(re.match(r'Catalogue HTTP (?:429|5[0-9][0-9])\b', text)) or
                 text.startswith('Praxis-Slicer fehlgeschlagen') or
                 text.startswith('Bricks: zu wenig freier Speicher'))
+    return False
+
+
+def is_remote_unavailable(exc):
+    """Only a source transport problem, not local disk/geometry failures."""
+    import errno
+    if isinstance(exc,(ConnectionError,TimeoutError)):
+        return True
+    if isinstance(exc,OSError) and exc.errno in (errno.ENETUNREACH,errno.EHOSTUNREACH,errno.ETIMEDOUT,errno.ECONNRESET,errno.ECONNREFUSED):
+        return True
+    if exc.__class__.__name__ == 'CatalogError':
+        return str(exc).startswith('Catalogue network failed') or bool(re.match(r'Catalogue HTTP (?:429|5[0-9][0-9])\b',str(exc)))
     return False
