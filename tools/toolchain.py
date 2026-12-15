@@ -391,6 +391,11 @@ TOOL_REGISTRY = {
 
 # U46: every actual pre-print transformation has an executable adapter.
 TOOL_REGISTRY.update({
+    'filefix': {'title':'File fix on previous output', 'outputs':1, 'params':{
+        'what':{'type':'enum','values':('RETRACT','VOL','FLOWCAP','TRAVEL','TRAVELACC','SEGMENTS','QUALITY','SPEED'),'default':'RETRACT'},
+        'cap':{'type':'number','min':.5,'max':50,'default':12},
+        'speed':{'type':'number','min':0,'max':300,'default':0},
+        'accel':{'type':'int','min':0,'max':100000,'default':8000}},'rules':[]},
     'blocks': {'title':'Blocks - supported occupancy print', 'outputs':1,
         'params':{a:{'type':'number','min':1,'max':8,'default':3} for a in ('x','y','z')},'rules':[]},
     'cake': {'title':'Cut & Split - upper, lower, or both','outputs':1,'params':{
@@ -512,6 +517,9 @@ def build_registry(menu_data):
             'params': params,
             'rules': list(enrich.get('rules', [])),
         }
+    # File fixes live in Pre-Print > Fixes, not in the modifier subgroup.
+    if _find_node(menu_data['tree'], '__main __preprint __fixes __chain') is not None:
+        registry['filefix'] = dict(TOOL_REGISTRY['filefix'])
     return registry
 
 
@@ -1067,6 +1075,7 @@ TOOL_VAR_MAP = {
 }
 
 TOOL_VAR_MAP.update({
+    'filefix':{'what':'filefix_kind','cap':'flowcap_limit','speed':'travel_speed','accel':'travelaccel_value'},
     'blocks':{a:'blocks_'+a for a in 'xyz'},
     'cake':{k:'cake_'+v for k,v in {'pitch':'pitch','roll':'roll','zoff':'zoff','part':'part','reorient':'reorient'}.items()},
     'plot':{k:'plot_ov_'+k for k in ('speed','x','y','z')},

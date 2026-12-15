@@ -656,6 +656,16 @@ veröffentlicht und die ursprüngliche Druckauswahl bleibt unangetastet.
 Der praktische Teil ist noch offen: insbesondere Nasen, Gegenstücke, Griff,
 Verschluss und wiederholtes Falten sind nicht gedruckt oder auf Kraft/Passung
 abgenommen. Das Design kann je nach Material und Düse Veränderungen brauchen.
-Die vier Varianten unterscheiden sich momentan hauptsächlich in Flappenlänge
-und Griffgeometrie; weitere Geometrievarianten und Kalibrierung bleiben Arbeit.
+BOXLOCK besitzt nun zusätzlich Steckzungen und gegenüberliegende Aufnahmeschlitze;
+BAGLOCK verwendet zwei statt einer Griffverschlusszunge. Die vier Varianten
+sind geometrisch unterscheidbar. Die tatsächliche Wirkung der Verschlüsse,
+weitere Varianten und Kalibrierung bleiben praktisch zu untersuchen.
 Nur begrenzte Offline-Generierungs- und Queueprüfungen liefen bislang.
+
+Arbeitsblock: Botanical, FileFix (inkl. Toolchain), OBJ und Optimized nutzen
+für neue Anfragen die dauerhafte Queue; dateibasierte Varianten besitzen eine
+private Quellkopie. Optimized bindet zusätzlich den Tuning-Snapshot. Gegen
+Ende des Blocks liefen 183 gezielte Offline-Tests erfolgreich. Die Prüfung
+alter Auswahl-/Recovery-Tests, weiterer historischer Unterschiede, des PDFs
+und der reale Druckertest sind noch offen; dies ist noch kein neuer
+installationsfertiger Kandidat.

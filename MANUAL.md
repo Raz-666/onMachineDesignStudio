@@ -595,35 +595,33 @@ paths and failures have not been fully verified. Pre-Print > Preheat can
 disable this request; OFF does **not** prove the machine is cold or clear
 previous targets. Homing may happen before the decision.
 
-**Two file quirks the system flags and FIXES for you — in place, no
-re-upload:**
+**Two file quirks the system can fix without re-upload:** each request
+is saved as a separate job and produces a new file in `FileFix/`; the selected
+original and any held start dialog stay unchanged. Wait for `SAVED`.
 
 - **Marlin-volumetric files** (`;FLAVOR:Marlin (Volumetric)`, e.g. from Cura):
   they count E in mm³ — Klipper expects mm and would print them heavily
   under-extruded. The file info shows the warning and the print start says it
   out loud (alarm + M117). **Pre-Print > File info > `Vol->mm fix`** converts the
-  file directly: every E value (including G92) is divided by the filament
+  on a private copy: every E value (including G92) is divided by the filament
   cross-section (1.75 mm → 2.405 mm²), the volumetric markers are neutralized
   and a conversion note lands in the header. R2-D2 beeps at the start and
   plays the happy tune when the file is Klipper-ready (then simply select it
   anew). Idempotent — a converted file is never converted twice.
 - **Old Bowden-era files** with long baked-in retracts (5–6 mm where your
   direct extruder wants ~0.8): select the file, then **Pre-Print > File info >
-  `RetFix file`** — the watcher rewrites the file ON DISK: clean
+  `RetFix file`** — the worker produces a new file: clean
   retract/unretract pairs become **G10/G11** (firmware retraction), so your
   CURRENT retraction applies — live-tunable during the print. The R2 markers
-  survive (no re-processing needed), wipes and folded retracts stay
-  untouched, start beep + done beep, and the console reports the pair count.
-  If a start dialog holds the file it is released automatically first. For
+  survive, wipes and folded retracts stay untouched, and completion is reported.
+  A held start dialog keeps its selection. For
   future uploads you can instead leave **Pre-Print > File info > RetFix ON** — every new
   upload gets the treatment automatically.
-- **The offer only shows when it applies:** it appears for files with
-  **classic `G1 E-` retracts** (the convertible kind). Files that already
-  use **firmware retraction (G10/G11)** — e.g. OrcaSlicer with firmware
-  retraction enabled — and files whose retracts are **already fixed** never
-  show `RetFix file` again. The file info says which case you have: `retract … (firmware
+- **The offer remains available**, including for already-fixed files; when
+  no clean retract pairs are found, the result is unchanged. The file info
+  gives a hint, not a restriction: `retract … (firmware
   G10/G11)` / `(FIXED -> G10/G11)` / `(slicer moves — Pre-Print > File info:
-  RetFix!)` / nothing detected = offer stays hidden (field log .72).
+  RetFix!)` / nothing detected. The fix remains selectable.
 
 | FS_* / FA_* | the MEASURED original speed / acceleration of each feature |
 | L1/L2 temps, PA, retraction, fan, nozzle, wall loops | everything Pre-Print can override |
@@ -751,13 +749,16 @@ stored for the selected file.
 
 ### 3.4b Pre-Print > Fixes — repair instead of re-slicing
 
-In-place repairs for the SELECTED file require idle checks and preserve a
-verified original snapshot in `.r2_originals` before rewriting. Stop other
-writers and do not start a print during a fix; the checks are not an exclusive
-reservation, and a later failure may leave partial changes: **RetFix** (slicer retracts → G10/G11 — your live rules), **Vol →
+New requests capture the SELECTED file in a private queue copy before SAVED;
+they publish a separate file in `FileFix/` and do not alter the selected
+original. Generation waits for the existing safe worker gate. Under Fixes >
+Add fix to chain, each repair can also be inserted into a toolchain and receives
+the preceding step's output; only the finished chain output is published.
+**RetFix** (slicer retracts → G10/G11 — your live rules), **Vol →
 mm** (Marlin volumetric E), **Flow cap** (moves over your mm³/s limit get a
 lower F), **Travel / TAcc** (travel speed + accel, live markers), **Segments**
-(micro-move flood merged — MCU safe), **File check** (retag old files).
+(micro-move flood merged — review the resulting move rate). **File check**
+is a separate legacy in-place retagging operation, not part of this queue.
 **.136n adds two more:**
 
 - **Fix: Quality — protect travels near printed lines.** The offline
@@ -783,10 +784,9 @@ unsafe ironing exits. Quality also requires relative extrusion (`M83`).
 Explicit `G90` and `M82`/`M83` must be established after a start macro. This
 intentionally excludes some valid slicer files. On rejection, see the file-fix
 error and keep the original; do not strip commands merely to pass the check.
-When a rewrite is needed, a same-directory temporary file is published only if
-file identity and SHA-256 still match. This detects ordinary edits, not every
-race: stop other writers and do not start printing while fixing. No physical
-printer validation is implied by the offline checks.
+The repair runs on the queue's private copy; only a completed output is
+published without overwriting an existing file. No physical printer validation
+is implied by the offline checks.
 
 Console: `FIX_FILE WHAT=QUALITY` / `FIX_FILE WHAT=SPEED`. Successful changes
 are marked with `; R2-QUALITYFIX:` / `; R2-SPEEDFIX:` and reported.
@@ -1007,7 +1007,7 @@ other.** Two rules were refined:
 
 Klipper-flavored files and Marlin-flavored files share nearly all commands,
 but two Marlin habits break on Klipper. Both are detected, flagged loudly,
-and fixed in place:
+and fixed in separately generated files:
 
 | Marlin habit | Symptom on Klipper | The fix |
 |---|---|---|
@@ -1045,15 +1045,14 @@ on small nozzles.
 | **Travel accel** | travel blocks get their own `M204 S…` (saved/restored around each travel run, the file's print accels stay) — separate travel tuning WITHOUT touching your global accel | Pre-Print > File info > `TAcc:` (value) + `Fix travel accel` |
 
 Both run through the same background watcher as RetFix/Vol — the console
-confirms, the LCD shows "working", the file is fixed in place (no re-upload).
+confirms, the LCD shows "working", and a new file is published in `FileFix/`.
 
 **Fix feedback protocol:** a fix press plays the **start tune** and leaves the
 menu on its own (you are back where you decide); the display shows the
 progress, the fix runs **sequentially** with every other background job — and
-a print start **waits** for it ("Wait: generating" on the LCD) instead of
-racing the rewriter. The success tune plays when the file is done.
+the existing safe-worker gate defers work when the printer is busy. The success tune plays when the file is done.
 
-**The retract verdict — one line, no guessing:** The Pre-Print file-information panel shows
+**The retract verdict — a hint, not a restriction:** The Pre-Print file-information panel shows
 `Ret:` with exactly one of four verdicts for the selected file:
 
 | Ret: | Meaning | Your move |
@@ -1235,7 +1234,7 @@ Details: ch. 5.2.
    anymore. Select it in the file list → the watcher generates
    `V01_Plot_bild.gcode` on demand (settings: Tools > Plotter;
    auto-contrast finds the ink on any paper tint, dark boards invert
-   automatically; The generator output setting decides selected-for-start vs
+   automatically; The generator output setting decides available in the file list vs
    preview only).
 3. Start dialog for the generated file (a plot file: AS SLICED = pure pen
    run, AS LEGACY heats only if the extruder is ON).
@@ -1365,8 +1364,8 @@ override it once:
 
 | Mode | What happens |
 |---|---|
-| **QUEUE** (default) | with start confirmation enabled, the generator requests selection and the start dialog; a derived file may replace the pending selection. With confirmation disabled, automatic selection is skipped: the output stays on disk and must be started explicitly from the file list. |
-| **PREVIEW** | the file is written for inspection in the file list; the generator does not request automatic selection. |
+| **QUEUE** (default) | the generated file is offered in the file list; it does not replace the current or held selection and does not start a print. Select the result explicitly. |
+| **PREVIEW** | the file is written for inspection in the file list; the current selection remains unchanged. |
 
 Console/Mainsail: `_GEN_OUT_SET OUT=QUEUE` (or `OUT=PREVIEW`,
 `OUT=SELECT`, `OUT=1/0`), per run e.g. `GEN_CABLE_TIES COUNT=8 OUT=PREVIEW`.
@@ -1546,7 +1545,7 @@ entirely from the LCD (or one console line).
 3. **Job > Add label** — repeat Text+Add for several DIFFERENT labels (same
    text twice = two identical plates). The queue shows n/24.
 4. **Job > Create (press 2×)** — the watcher generates `Vnn_<text>.gcode` (beeps
-   when ready) and the file auto-selects. Start it like any file: start
+   when ready) and the file appears in Generated. Start it like any file: start
    dialog, adaptive mesh over the labels, purge, your overrides. The same
    generation bumps the version (V01, V02, …) — an existing file is never
    overwritten; a deleted highest number gets reused, so experiments never
@@ -1743,7 +1742,7 @@ auto-scale with the strap width — you never tune the mechanism itself.
    the display, 10 s window), the second starts the build with a short
    start chirp; then the watcher builds
    the file in the background (niced, ~1–3 s). The happy tune plays and the
-   file **auto-selects**: `Vnn_Ties_<len>x<wid>_<CLA|LOO>.gcode` — it
+   file appears in Generated: `Vnn_Ties_<len>x<wid>_<CLA|LOO>.gcode` — it
    sorts to the TOP of the file list.
 3. Start it like any file: start dialog → AS LEGACY or AS SLICED. The message
    lists everything that was auto-adapted (head size, slot, tooth pitch).
@@ -1858,7 +1857,7 @@ fully automatic hole layout. LCD: `Tools > Angles+Flat`.
 1. Mode → Settings → **Create (press 2×)** — first press arms
    (`Again = start`), second press starts (start chirp). The file appears
    after ~1–2 s,
-   auto-selected: `V<nn>_Angle_<deg>deg_<A>x<B>.gcode` or
+   available in Generated: `V<nn>_Angle_<deg>deg_<A>x<B>.gcode` or
    `V<nn>_Flat_<A+B>x<width>.gcode` (the running number leads, no 00 prefix).
 2. The ready-message summarizes the plate AND every automatic adjustment
    (clamped diameter, reduced hole count) — nothing adjusts silently.
@@ -1973,7 +1972,7 @@ inspect any partial generated files after errors or cancellation.
 3. **Slot press = Create (press 2×)** — first press arms the slot, second
    press starts it (start chirp); the watcher generates in its own
    background thread (big pictures ~a minute, the printer keeps serving
-   previews meanwhile), the happy tune plays and the file **auto-selects**:
+   previews meanwhile), the happy tune plays and the file appears in Generated:
    `00_Litho_<name>_V<xx>.gcode`.
 4. Start it like any file. The message reports the plate size, layer count,
    thickness range and the level count.
@@ -2063,7 +2062,7 @@ short band-to-band hop between the lips).
 1. **Settings** — OD, ID, Height, Face (FLAT/NUT), Ironing, LH, Vers.
 2. **Create (press 2×)** — arm, then start; the watcher builds the file in
    seconds, the happy
-   tune plays and the file **auto-selects**:
+   tune plays and the file appears in Generated:
    `00_Seal_<od>x<id>x<h>_V<xx>.gcode`.
 3. Start it like any file.
 
@@ -2117,7 +2116,7 @@ cross open holes (keyhole, stud holes, cable slot) — and those retract.
    8 slots).
 2. **Create (press 2×)** — arm, then start; the watcher checks the bed fit
    while generating
-   (≈ 1 s), the happy tune plays and the file **auto-selects**:
+   (≈ 1 s), the happy tune plays and the file appears in Generated:
    `V01_Frame_<preset>_FLATx8.gcode` (Part A when the bed needs two
    plates — one beep per plate, the number of beeps = number of files).
 3. Start it like any file. Multi-plate: after the last layer of Part A the
@@ -2132,7 +2131,7 @@ cross open holes (keyhole, stud holes, cable slot) — and those retract.
 | BACKPLATE | exactly 3 cover layers — 0.15 mm play per side through the photo shaft (measured fit round, field log .125), snaps under the 4 wall nubs; hidden keyhole (TOP/BOTTOM/LEFT/RIGHT) and, with Stand, two D2.7 stud holes |
 | STAND | easel leg with two studs that plug into the backplate holes (24 mm apart) |
 | STRIP_T/B/L/R | only in the split KIT: the four frame walls as glue strips |
-| Part A / B | multi-plate: when frame + backplate do not fit side by side, the generator writes two files — `Vnn_A_Frame_….gcode` (frame) and the next number `Vnn_B_…` (backplate + stand) — the plate letter sits DIRECTLY behind the version, so the 15-character LCD shows the role (the old tail suffix was cut off); consecutive numbers tell any two files apart at a glance. Part A auto-selects, the end-of-plate hint (console + LCD + beeps) names Part B, no auto-start |
+| Part A / B | multi-plate: when frame + backplate do not fit side by side, the generator writes two files — `Vnn_A_Frame_….gcode` (frame) and the next number `Vnn_B_…` (backplate + stand) — the plate letter sits DIRECTLY behind the version, so the 15-character LCD shows the role (the old tail suffix was cut off); consecutive numbers tell any two files apart at a glance. Part A appears in Generated, the end-of-plate hint (console + LCD + beeps) names Part B, no auto-start |
 
 **Settings**
 
@@ -2549,7 +2548,7 @@ the back row), inverted slopes `I`, arches `A1x3..A1x6`, technic bricks
 2. **Settings** — Layer (0.08–0.32) and Vers, shared with the other
    generators.
 3. **CREATE** — the watcher builds the file in its background thread
-   (beeps + auto-select): `V01_Bricks.gcode`.
+   (beeps + result in Generated): `V01_Bricks.gcode`.
 
 One file = **one color**, every part its own **exclude object** — a failed
 brick can be skipped live and reprinted later. Console/Mainsail:
@@ -2705,7 +2704,7 @@ findings, all fixed):
    as the lithophane, newest first; upload or pick via the SD browser).
 5. **`> Weave it`** — press twice (arm + start). The file lands in the
    **StringArt** folder as `V01_StringArt_…` (RECT names carry the
-   size, e.g. `_102x152`) and auto-selects.
+   size, e.g. `_102x152`) and appears in Generated.
 
 **Print notes:** strands run at 60 mm/s (field-proven at exactly that
 speed — the bows keep them tame; the file writes FS_BRIDGE, so the
@@ -3894,7 +3893,7 @@ The old hold setter remains a compatibility interface to fixed output.
 | Bed Mesh | Level old files · Mesh ON/AUTO/OFF · Save after · Adaptive · Travel cap · Calibrate now · Load…/Delete… |
 | Range/Stop | Stop@ layer + From/To (checked by the Range generator) + Floor/Top (each FOOTPRINT or OUTLINE, each GRID or SOLID fill) + Brim + Create excerpt (ch. C.1) |
 | Filament | Load / Load length / Unload / Unload length / Change (M600) — available BEFORE the print too |
-| File fixes (in File menu) | **Ret:** verdict line (FIX!/can/fixed/fw) · RetFix ON/OFF — auto-treats every NEW upload's clean retract pairs into G10/G11 (old Bowden-era files) · RetFix file (offered only for fix/can) + Vol->mm fix + Fix flow cap (Cap value) + Fix travel accel (TAcc value) — repair the SELECTED file directly on disk. After a fix, explicitly select the file again; completion does not start or reselect it. A fix is refused when the required idle/SD/calibration status is missing or inconsistent, when motion is detected, or for known protected calibration/data files. This status check is not an exclusive reservation: concurrent starts or external file writers are not ruled out. |
+| File fixes (in File menu) | **Ret:** verdict line (FIX!/can/fixed/fw) · RetFix ON/OFF — auto-treats every NEW upload's clean retract pairs into G10/G11 (old Bowden-era files) · RetFix file + Vol->mm fix + Fix flow cap (Cap value) + Fix travel accel (TAcc value) — queue a private copy and produce a separate file in FileFix/. Wait for SAVED, then select the result explicitly; completion does not start or reselect it. |
 | OBJ: object only | **G-code → OBJ** of the selected file: every extrusion move becomes a ribbon of measured width + layer height — a mesh of the PURE OBJECT. Supports, skirt, brim, prime tower, custom helper blocks and the ironing pass are skipped (the summary names what went out). Result: an OBJ object-shell export — view it, re-slice it, share it. Idle only (the watcher reads the whole source). Console: `OBJ_EXPORT FILE=…` |
 | Plotter | only when a plot file is selected: PEN FILE · pen speed % · Pen Z · Shift X/Y · Reset overrides — at the very END of Pre-Print |
 | Texture | acts on the SELECTED file: File (shows the target) · Mode OFF/Fuzzy/Bumps · Fuz thick · Fuz dens · Pattern (**library of 21 + MAP**, 3 pages, seamless snap) · Around · Height · Depth · Seed · Img (MAP source) · **Fixed presets** (Orca/Hide/Subtle/Grip) · **Vorlagen** (.136m: the LIBRARY, 27 looks since R253 — appearance names like Rattan/Sandstein/Seil; one press loads ALL settings and the answer names them: pattern, size, depth, direction; delete refuses, your own save under such a name numbers itself; own page counter) + **My presets** · > Apply (2×) · How it works — writes a NEW `_TX` file (ch. 5.9), never auto-starts |
@@ -3920,7 +3919,7 @@ while plotting (ch. C.3).
 |---|---|
 | Info | every setting in one console listing + material tip |
 | Settings | Count 1–24 · Len 50–300 mm · Width 2–12 mm · Layers 3–6 (strap thickness) · LH 0.12–0.32 (finer = smoother teeth) · Closure: CLASSIC (one-way pawl, `*` marks active) / LOOP (adjustable bead loop, reusable) · Brim ON/OFF |
-| Create (press 2×) | validates, bumps the job counter — the watcher builds the file in the background, it beeps + auto-selects |
+| Create (press 2×) | validates, bumps the job counter — the watcher builds the file in the background, it beeps + offers the result in Generated |
 | How it works | the flow + PETG/TPU tip + the Mainsail one-liner, right on the LCD |
 
 **Angles+Flat** (angles + flat connectors, in Tools — ch. 5.5)
@@ -3948,7 +3947,7 @@ while plotting (ch. C.3).
 |---|---|
 | Info | every setting + material tips |
 | Settings | OD 12–200 mm · ID 6–190 mm · Height 0.4–6 mm · Face: FLAT / NUT (groove + two sealing lips, `*` marks active) · Ironing ON/OFF · LH 0.12–0.32 |
-| Create (press 2×) | validates, bumps the job counter — the watcher builds the file, it beeps + auto-selects |
+| Create (press 2×) | validates, bumps the job counter — the watcher builds the file, it beeps + offers the result in Generated |
 | How it works | spiral-per-band, NUT fallback rule, TPU/PETG tip, Mainsail one-liner |
 
 **Frames** (picture frames / display cases, in Tools — ch. 5.8)
@@ -3957,7 +3956,7 @@ while plotting (ch. C.3).
 |---|---|
 | Info | every setting in one console listing + closure explanation |
 | Settings | Preset: Custom/9x13/10x15/13x18/A6 (`*` marks active; picking one fills W/H as editable values) · W + H 40–230 (custom, max follows the build volume) · Depth 3–60 mm · Border 4–30 mm · Corner r 0–30 mm · Walls 1–4 (loops per side) · Shape RECT/OVAL · Closure BACK/SIDE · Hang TOP/BOTTOM/LEFT/RIGHT/OFF · Stand ON/OFF · Surf: Ironed/Bed texture/Lines/Waves/Honeycomb (+ Depth/Spacing/Angle/Wave amp/Cell/Dir) · Disc: None/Glass/Plexi/Foil/Litho (+ Side/Thick) · Cable ON/OFF · Infill 20–100 % · **Presets: Save current / Load 1–8 / Delete 1–8** (your complete frame configs) |
-| Create (press 2×) | validates, bumps the job counter — the watcher checks the bed fit and builds the file, it beeps + auto-selects |
+| Create (press 2×) | validates, bumps the job counter — the watcher checks the bed fit and builds the file, it beeps + offers the result in Generated |
 | How it works | workflow, kit logic, snap-in/side assembly, Mainsail one-liner |
 
 **Bricks** (building bricks / kits / figures, in Tools — ch. 5.10–5.12)
@@ -4810,7 +4809,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **FILE_AS_PRESET** |  | Take the previewed file parameters as Pre-Print values (temps/fan/PA) - with beep |
-| **FIX_FILE** | WHAT=RETRACT/VOL/FLOWCAP/TRAVELACC/QUALITY/SPEED, CAP=(12), ACCEL=(8000) | repair the SELECTED file in place: retract pairs → G10/G11 · volumetric E → mm · flow cap mm³/s · travel accel · QUALITY = travel golden rule (.136n, ch. 3.4b) · SPEED = direct ways + ironing skipped (.136n) |
+| **FIX_FILE** | WHAT=RETRACT/VOL/FLOWCAP/TRAVELACC/QUALITY/SPEED, CAP=(12), ACCEL=(8000) | queue a new file without changing the selected source: retract pairs → G10/G11 · volumetric E → mm · flow cap mm³/s · travel accel · QUALITY = travel golden rule (.136n, ch. 3.4b) · SPEED = direct ways + ironing skipped (.136n) |
 | **G28** |  | Home - tells the host that the machine is moving |
 | **M23** | `filename` (rawparams) | Stock SD list tap forwards to SDCARD_PRINT_FILE; the dialog depends on start confirmation. Full path coverage and load-error cleanup are not proven. |
 | **M24** |  | Start/resume SD print - fresh starts ask first |

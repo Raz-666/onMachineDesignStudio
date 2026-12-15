@@ -54,7 +54,7 @@ class BotanicalIntegrationTests(unittest.TestCase):
             self.assertTrue(existing.exists())
             self.assertEqual(list(existing.parent.iterdir()), [existing])
 
-    def test_lcd_macro_mode_is_frozen_before_nonce(self):
+    def test_lcd_macro_mode_is_frozen_before_submission(self):
         source = (ROOT / 'macros/19_bricks.cfg').read_text()
         block = re.search(r'(?ms)^\[gcode_macro GEN_BOTANICALS\]\n(.*?)(?=^\[|\Z)', source).group(1)
         body = block.split('gcode:\n', 1)[1]
@@ -71,7 +71,7 @@ class BotanicalIntegrationTests(unittest.TestCase):
                                                  params={'MODE': mode, 'CONFIRM': '1'})
             lines = [line.strip() for line in result.splitlines() if line.strip() and not line.lstrip().startswith('#')]
             mode_line = next(line for line in lines if 'VARIABLE=botanical_export_mode' in line)
-            nonce_line = next(line for line in lines if 'VARIABLE=botanicals_nonce' in line)
+            nonce_line = next(line for line in lines if '_GEN_QUEUE_INTAKE KIND=botanicals' in line)
             self.assertLess(lines.index(mode_line), lines.index(nonce_line))
             token = next(x for x in shlex.split(mode_line) if x.startswith('VALUE='))
             self.assertEqual(ast.literal_eval(token.split('=', 1)[1]), mode)

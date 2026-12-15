@@ -10486,7 +10486,7 @@ GEN_SUBDIRS = {
     'range': 'Range', 'texture': 'Texture', 'towers': 'Towers',
     'scale': 'Scale', 'cake': 'Cake', 'stringart': 'StringArt', 'giftbox': 'Giftbox',
     'shapes': 'Shapes', 'twist': 'Twist', 'mirror': 'Mirror',
-    'toolchain': 'Toolchain', 'blocks': 'Blocks',
+    'toolchain': 'Toolchain', 'blocks': 'Blocks', 'filefix': 'FileFix', 'optimized': 'optimized',
     # R270 (J2): the mold outputs. The 'stencil' entry is the V5 LATENCY
     # BUG fix - the R267 watcher already called _gensub(directory,
     # 'stencil') but the key was never registered: every stencil press
@@ -23868,7 +23868,7 @@ _STL_TARGET_BOXES216 = 45000   # R216: viewer budget (~27 MB / 540k tris) -
                                # texture strokes) are dropped and named
 
 
-def _obj_export(directory, rel, out_dir=None):
+def _obj_export(directory, rel, out_dir=None, trusted_source=None, tick=None):
     """R2.14 (arena): rebuild the object-only Wavefront OBJ from a finished
     G-code. Returns (rel_obj, info_dict). Reads the source, never writes it.
 
@@ -23880,7 +23880,7 @@ def _obj_export(directory, rel, out_dir=None):
     rel = str(rel).strip().strip('/').replace('\\', '/')
     for bad in (';', '"', "'", '#'):
         rel = rel.replace(bad, '')
-    src = os.path.join(directory, rel)
+    src = trusted_source if trusted_source is not None else os.path.join(directory, rel)
     if not os.path.isfile(src):
         raise FileNotFoundError('file not found: %s' % rel)
     import gzip  # R286: lazy (Generator-only .gz)
@@ -23901,7 +23901,8 @@ def _obj_export(directory, rel, out_dir=None):
     _kerel = False
     _krel = False
     _ktype = 'CUSTOM'
-    for ln in raw.split('\n'):
+    for line_index, ln in enumerate(raw.split('\n')):
+        if tick and line_index % 2000 == 0: tick()
         if ln[:1] == ';':
             _m214k = TYPE_RE.match(ln)
             if _m214k:
@@ -24016,7 +24017,8 @@ def _obj_export(directory, rel, out_dir=None):
     run = None
     excl_mm = {}             # skipped extrusion length per excluded type
     incl_mm = 0.0
-    for ln in raw.split('\n'):
+    for line_index, ln in enumerate(raw.split('\n')):
+        if tick and line_index % 2000 == 0: tick()
         if ln.startswith(';'):
             m214 = TYPE_RE.match(ln)
             if m214:
@@ -24241,6 +24243,7 @@ def _obj_export(directory, rel, out_dir=None):
             n_tri += 1
 
         for r in runs:
+            if tick: tick()
             pts, zv, e_sum, len_sum = r[0], r[1], r[2], r[3]
             if n_box >= _STL_MAX_BOXES214:
                 break
@@ -24343,7 +24346,7 @@ def _obj_export(directory, rel, out_dir=None):
             'segments': _nseg216, 'obj_vertices': _obj_n}
     return os.path.relpath(out, directory), info
 
-def _optimize_copy(directory, rel, snap):
+def _optimize_copy(directory, rel, snap, out_dir=None, trusted_source=None, tick=None):
     """R169: write the non-invasive optimized copy. The SOURCE file is only
     READ (md5-proof: never written to); the copy lands in
     <directory>/optimized/<basename>. Returns (rel_dest, baked_list)."""
@@ -24353,7 +24356,7 @@ def _optimize_copy(directory, rel, snap):
         rel = rel.replace(bad, '')
     if not rel.lower().endswith(('.gcode', '.gco', '.g')):
         rel = rel + '.gcode' if '.' not in os.path.basename(rel) else rel
-    src = os.path.join(directory, rel)
+    src = trusted_source if trusted_source is not None else os.path.join(directory, rel)
     if not os.path.isfile(src):
         raise ValueError('source not found: %s' % rel)
     if rel.lower().endswith('.gz') or rel.lower().endswith('.zip'):
@@ -24364,7 +24367,7 @@ def _optimize_copy(directory, rel, snap):
     snap = _opt_parse_snap(snap) or {}
     app = _copy169.deepcopy(snap)
     base = os.path.basename(rel)
-    odir = os.path.join(directory, 'optimized')
+    odir = out_dir or os.path.join(directory, 'optimized')
     os.makedirs(odir, exist_ok=True)
     dest = os.path.join(odir, base)
     # same basename from a DIFFERENT source file -> prefix the subfolder
@@ -24507,6 +24510,7 @@ def _optimize_copy(directory, rel, snap):
             _led169[0] += len(raw)
             _led169[1] += 1
             if not _led169[1] % 4096:
+                if tick: tick()
                 _job_led(min(99, 100 * _led169[0] // _led169_sz))
             ls = raw.strip()
             if fi_line and ls == fi_line and not fi_done:
@@ -29239,6 +29243,31 @@ def _sel_line(rv, rel):
     return '\n_SELECT_FILE FILE="%s"' % _r
 
 
+def _apply_filefix_stage(path, args):
+    """Apply one fix to a private working file, never to the selected source."""
+    what = str(args['what']).upper()
+    if what == 'RETRACT':
+        pairs, _ = _retract_rewrite_file(path)
+        if pairs: _patch_info_retract(path, 'fixed')
+    elif what == 'VOL':
+        _volumetric_convert_file(path)
+    elif what == 'FLOWCAP':
+        count, _ = _flowcap_fix_file(path, cap=float(args['cap']))
+        if count: _patch_info_kv(path, 'MAXRATE', '%.1f' % float(args['cap']))
+    elif what in ('TRAVEL', 'TRAVELACC'):
+        speed = float(args['speed']) if what == 'TRAVEL' else 0
+        _travel_fix_file(path, accel=int(args['accel']), speed=speed, markers=speed > 0)
+    elif what == 'SEGMENTS':
+        count, _, rate, _, _ = _segment_fix_auto(path)
+        if count: _patch_info_kv(path, 'MOVERATE', '%.0f' % rate)
+    elif what == 'QUALITY':
+        _quality_fix_file(path)
+    elif what == 'SPEED':
+        _speed_fix_file(path)
+    else:
+        raise ValueError('unknown file fix')
+
+
 def _file_fix_target(directory, name):
     """Resolve a file-fix request inside the SD root, preserving its alias.
 
@@ -31423,7 +31452,7 @@ def _texture_watch_params(rv, map_path, bed):
 def _intake_payload(kind, snapshot, directory):
     """Convert the saved Klipper snapshot without refreshing its revisions."""
     values = dict(snapshot['values'])
-    no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'labels') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
+    no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     revision = tuple(snapshot.get('revision') or ())
     if no_source:
         if snapshot.get('source') or revision:
@@ -31445,7 +31474,45 @@ def _intake_payload(kind, snapshot, directory):
     payload = {'source': rel, 'revision': list(revision)}
     if snapshot.get('source_copy'):
         payload['source_copy'] = snapshot['source_copy']
-    if kind == 'labels':
+    if kind == 'optimized':
+        if not rel.lower().endswith(('.gcode', '.gco', '.g')) or rel.lower().endswith(('.stl.gcode', '.obj.gcode')):
+            raise ValueError('optimized copy requires a G-code input')
+        snap = json.loads(values.get('opt_snap_json', '{}'))
+        if not isinstance(snap, dict): raise ValueError('invalid tuning snapshot')
+        payload['snap'] = snap
+    elif kind == 'obj':
+        if not rel.lower().endswith(('.gcode', '.gco', '.g')) or rel.lower().endswith(('.stl.gcode', '.obj.gcode')):
+            raise ValueError('OBJ export requires a G-code input')
+    elif kind == 'filefix':
+        if not rel.lower().endswith(('.gcode', '.gco', '.g')) or rel.lower().endswith(('.stl.gcode', '.obj.gcode')):
+            raise ValueError('file fix requires a G-code input')
+        what = str(values.get('filefix_what', '')).upper()
+        if what not in ('RETRACT', 'VOL', 'FLOWCAP', 'TRAVEL', 'TRAVELACC', 'SEGMENTS', 'QUALITY', 'SPEED'):
+            raise ValueError('invalid file fix kind')
+        # Unrelated menu settings must never prevent another fix from running.
+        cap = float(values.get('flowcap_limit', 12.0) or 12.0) if what == 'FLOWCAP' else 12.0
+        speed = float(values.get('travel_speed', 0) or 0) if what == 'TRAVEL' else 0.0
+        accel = int(float(values.get('travelaccel_value', 8000) or 0)) if what in ('TRAVEL','TRAVELACC') else 8000
+        if (not math.isfinite(cap) or not .5 <= cap <= 50 or not math.isfinite(speed)
+                or not (speed == 0 or 20 <= speed <= 300)
+                or not (accel == 0 or 100 <= accel <= 100000)):
+            raise ValueError('invalid file fix settings')
+        payload['args'] = {'what':what, 'cap':cap, 'speed':speed, 'accel':accel}
+    elif kind == 'botanicals':
+        from r2_botanical_mesh import SPECS
+        plant = str(values.get('botanical_plant', 'rose')).lower()
+        posture = str(values.get('botanical_posture', 'gerade')).lower()
+        mode = str(values.get('botanical_export_mode', 'AUDIT')).upper()
+        quantity = int(values.get('botanical_quantity', 1))
+        layer = float(values.get('bricks_layer_h', .16))
+        if (plant not in SPECS or posture not in ('gerade', 'geneigt', 'haengend')
+                or mode not in ('AUDIT', 'NATIVE') or not 1 <= quantity <= 12
+                or not math.isfinite(layer) or not .06 <= layer <= .4):
+            raise ValueError('invalid botanical settings')
+        payload['values'] = {'botanical_plant':plant, 'botanical_posture':posture,
+                             'botanical_export_mode':mode, 'botanical_quantity':quantity,
+                             'bricks_layer_h':layer}
+    elif kind == 'labels':
         texts = [t for t in (x.strip() for x in str(values.get('label_texts', '')).split('|')) if t]
         if not texts:
             raise ValueError('no label text set - add one first')
@@ -33214,7 +33281,7 @@ def watch(directory, interval=5.0, once=False):
     def _durable_job(kind, payload):
         # Journal records are data, not executable Python. Constrain the source
         # again after reboot and refuse ordinary file replacement/edits.
-        no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'labels') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
+        no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
         revision = tuple(payload.get('revision') or ())
         if no_source:
             if payload.get('source') or revision:
@@ -33233,7 +33300,83 @@ def watch(directory, interval=5.0, once=False):
         def run():
             if not no_source and (not revision or _preview_key('', src) != revision):
                 raise ValueError('Queued source changed or disappeared; submit again')
-            if kind == 'labels':
+            if kind == 'optimized':
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import insert_marker, b_suffix
+                output_dir = _gensub(directory, 'optimized')
+                with tempfile.TemporaryDirectory(prefix='.r2opt-', dir=output_dir) as private:
+                    _job_tick()
+                    relative, baked, nvals = _optimize_copy(directory, rel, payload['snap'],
+                                                            out_dir=private, trusted_source=src, tick=_job_tick)
+                    stage = os.path.join(directory, relative)
+                    if os.path.dirname(os.path.abspath(stage)) != os.path.abspath(private):
+                        raise ValueError('optimized copy returned an unsafe output path')
+                    _finalize_before_ready([stage], src=src)
+                    outputs = publish_group([(stage, os.path.join(output_dir, insert_marker(rel, 'Opt')+'.gcode'))],
+                         collision=lambda p: os.path.join(output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
+                dest = os.path.relpath(outputs[0], directory)
+                # As in the legacy path, register the copy's own pre-profile.
+                # Moonraker delivery is best effort and does not start a print.
+                tuned = _opt_snap_from_file(outputs[0])
+                if tuned:
+                    try:
+                        rv_now = _read_vars(VAR_PATH) or {}
+                        profiles = dict(rv_now.get('file_profiles') or {})
+                        epoch = int(rv_now.get('fp_epoch') or 0) + 1
+                        profiles[dest] = {'pre':tuned, 'pre_ep':epoch}
+                        _job_report('SAVE_VARIABLE VARIABLE=fp_epoch VALUE=%d\nSAVE_VARIABLE VARIABLE=file_profiles VALUE=%s' % (epoch, repr(profiles)))
+                    except Exception as exc:
+                        print('[opt] pre-profile registration failed: %r' % exc, flush=True)
+                _job_report('RESPOND MSG="Optimized copy ready: %d values"' % nvals)
+            elif kind == 'obj':
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import insert_marker
+                from r2_job_service import validate_job_output
+                output_dir = os.path.join(directory, 'STL')
+                os.makedirs(output_dir, exist_ok=True)
+                with tempfile.TemporaryDirectory(prefix='.r2obj-', dir=output_dir) as private:
+                    relative, info = _obj_export(directory, rel, out_dir=private,
+                                                 trusted_source=src, tick=_job_tick)
+                    stage = os.path.join(directory, relative)
+                    if os.path.dirname(os.path.abspath(stage)) != os.path.abspath(private):
+                        raise ValueError('OBJ returned an unsafe output path')
+                    check = validate_job_output(stage, root_dir=directory)
+                    if not check['ok']:
+                        raise ValueError('invalid OBJ: ' + '; '.join(check['errors']))
+                    stem = insert_marker(rel, 'Obj')
+                    target = os.path.join(output_dir, stem + '.obj.gcode')
+                    def next_obj(path):
+                        return path[:-len('.obj.gcode')] + 'B.obj.gcode'
+                    outputs = publish_group([(stage, target)], collision=next_obj, tick=_job_tick)
+                    _job_report('RESPOND MSG="OBJ ready: %d vertices - download and remove .gcode suffix"' % info['obj_vertices'])
+            elif kind == 'filefix':
+                import shutil
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import insert_marker, b_suffix
+                args = payload['args']; what = args['what']
+                output_dir = _gensub(directory, 'filefix')
+                with tempfile.TemporaryDirectory(prefix='.r2fix-', dir=output_dir) as private:
+                    stage = os.path.join(private, os.path.basename(rel))
+                    _job_tick()
+                    shutil.copyfile(src, stage)
+                    _apply_filefix_stage(stage, args)
+                    _job_tick()
+                    _finalize_before_ready([stage], src=src)
+                    target = os.path.join(output_dir, insert_marker(rel, 'Fix' + what.title()) + '.gcode')
+                    outputs = publish_group([(stage, target)], collision=lambda p: os.path.join(
+                        output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
+            elif kind == 'botanicals':
+                from r2_extra_generators import run_export
+                cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+                values = dict(payload['values'])
+                export_kind = 'botanicals_native' if values['botanical_export_mode'] == 'NATIVE' else 'botanicals'
+                outputs, message = run_export(export_kind, values, directory, _gen_nozzle(directory),
+                                              _bed_limits(cfg), tick=_job_tick)
+                _job_report('RESPOND MSG="%s"' % message)
+            elif kind == 'labels':
                 import tempfile
                 from r2_output_group import publish_group
                 from r2_output_names import b_suffix
@@ -33778,7 +33921,7 @@ def watch(directory, interval=5.0, once=False):
                             print('[queue] failed to notify invalid request: %r' % _notice_error, flush=True)
                         continue
                     if _spawn_job(kind.title(), 'persist:' + jid, fn,
-                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures', 'brickkit') else 60,
+                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures', 'brickkit', 'botanicals', 'filefix', 'obj', 'optimized') else 60,
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1

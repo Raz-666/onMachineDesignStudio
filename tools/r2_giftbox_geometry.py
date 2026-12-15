@@ -55,17 +55,20 @@ def _layout(width, depth, height, variant, pitch):
                 # ends in a flexible head, the other in a matching slot.
                 top=y1+d+lip+handle
                 tab_h=min(4.0,handle*.35)
-                tab_w=min(5.0,w*.35)
+                tab_w=min(5.0,w*(.20 if variant == 'BAGLOCK' else .35))
                 cx=(a+b)/2
+                tab_centers = (cx-w*.23, cx+w*.23) if variant == 'BAGLOCK' else (cx,)
                 if idx == 0:
                     solids.append((a,y1,b,top-tab_h))
-                    solids.append((cx-tab_w/2,top-tab_h,cx+tab_w/2,top-tab_h*.4))
-                    solids.append((cx-(tab_w+1.0)/2,top-tab_h*.4,cx+(tab_w+1.0)/2,top))
+                    for tab_x in tab_centers:
+                        solids.append((tab_x-tab_w/2,top-tab_h,tab_x+tab_w/2,top-tab_h*.4))
+                        solids.append((tab_x-(tab_w+1.0)/2,top-tab_h*.4,tab_x+(tab_w+1.0)/2,top))
                 else:
                     solids.append((a,y1,b,top))
                     slot_h=max(1.4,2*pitch+.5)
-                    holes.append((cx-(tab_w+pitch+.8)/2,top-slot_h-1,
-                                  cx+(tab_w+pitch+.8)/2,top-1))
+                    for tab_x in tab_centers:
+                        holes.append((tab_x-(tab_w+pitch+.8)/2,top-slot_h-1,
+                                      tab_x+(tab_w+pitch+.8)/2,top-1))
                 pad = max(2.0, min(w * .22, 7.0))
                 hole_h = max(3.0, min(handle * .3, 5.0))
                 hy = y1+d+lip+handle*.15
@@ -74,6 +77,23 @@ def _layout(width, depth, height, variant, pitch):
             side = d * (.5 if variant in ('BOX', 'BAG') else .38)
             solids.append((a, y0-side, b, y0))
             solids.append((a, y1, b, y1+side))
+    if variant == 'BOXLOCK':
+        # The long cover ends in a central retained tongue; opposite short
+        # receiver flaps have transverse slots. This is a distinct closure,
+        # not just a different dust-flap length. Dimensions include clearance
+        # for two deposited lines and remain inside the existing envelope.
+        tongue_w = min(w * .42, 10.0)
+        tongue_h = min(lip * .65, 5.0)
+        clearance = max(1.4, 2*pitch + .5)
+        for long_panel, short_panel, tip_y, receiver_y in (
+                (2, 0, y0-d-lip, y0-d*.16),
+                (0, 2, y1+d+lip-tongue_h, y1+d*.16)):
+            c = (xs[long_panel]+xs[long_panel+1])/2
+            holes.extend(((xs[long_panel], tip_y, c-tongue_w/2, tip_y+tongue_h),
+                          (c+tongue_w/2, tip_y, xs[long_panel+1], tip_y+tongue_h)))
+            r = (xs[short_panel]+xs[short_panel+1])/2
+            holes.append((r-(tongue_w+pitch+.8)/2, receiver_y-clearance/2,
+                          r+(tongue_w+pitch+.8)/2, receiver_y+clearance/2))
     # Adjacent dust/cover flaps must be separate, not one continuous
     # horizontal sheet. These kerfs stop at the side-wall fold and leave
     # the body connected. Reserve more than a deposited line width so the

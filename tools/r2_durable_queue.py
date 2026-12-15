@@ -39,6 +39,11 @@ class DurableQueue:
                            "detail='watcher restarted while running; inspect outputs before retry' "
                            "WHERE state='running'", (time.time(),))
             os.chmod(self.path, 0o600)
+            try:
+                self.collect_snapshots()
+            except (OSError, ValueError, sqlite3.Error) as exc:
+                # Never prevent queue recovery because optional cleanup failed.
+                print('[queue] snapshot reconciliation deferred: %s' % exc, flush=True)
         except BaseException:
             os.close(self._fd)
             self._fd = None
@@ -60,8 +65,47 @@ class DurableQueue:
             os.close(self._fd)
             self._fd = None
 
+    def collect_snapshots(self):
+        """Collect only unowned/terminal snapshots, without racing intake.
+
+        Interrupted records remain for inspection. Unknown states, symlinks and
+        anything not shaped like our private request directory are left alone.
+        The nonblocking lock leaves a slow in-flight copy undisturbed.
+        """
+        from r2_queue_intake import snapshot_lock, discard_snapshot
+        import re
+        data_dir = os.path.dirname(self.path)
+        base = os.path.join(data_dir, '.r2-queue-inputs')
+        if not os.path.lexists(base): return 0
+        if os.path.islink(base) or not os.path.isdir(base):
+            raise ValueError('unsafe queue snapshot directory')
+        try:
+            with snapshot_lock(data_dir, blocking=False):
+                # Read states only AFTER the intake lock. No new compliant
+                # intake may create a snapshot until the scan finishes.
+                with self._connect() as db:
+                    states = dict(db.execute('SELECT id,state FROM jobs'))
+                removed = 0
+                for entry in os.scandir(base):
+                    if not re.fullmatch(r'[0-9a-f]{32}', entry.name): continue
+                    if entry.is_symlink() or not entry.is_dir(follow_symlinks=False): continue
+                    marker = os.path.join(entry.path, '.r2-managed-v1')
+                    try:
+                        marker_st = os.lstat(marker)
+                    except FileNotFoundError:
+                        continue  # may belong to a running older, unlocked intake
+                    if not stat.S_ISREG(marker_st.st_mode) or marker_st.st_nlink != 1:
+                        continue
+                    state = states.get(entry.name)
+                    if state is None or state in ('completed', 'failed', 'cancelled'):
+                        discard_snapshot(data_dir, entry.name)
+                        removed += 1
+                return removed
+        except BlockingIOError:
+            return 0
+
     def enqueue(self, kind, payload):
-        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit', 'labels') or not isinstance(payload, dict):
+        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized') or not isinstance(payload, dict):
             raise ValueError('unsupported durable generator job')
         text = json.dumps({'schema': self.SCHEMA, 'data': payload},
                           ensure_ascii=True, sort_keys=True, allow_nan=False)
@@ -115,7 +159,7 @@ class DurableQueue:
 
     def upgrade_intake(self, jid, kind, payload):
         """Atomically replace a raw intake snapshot with its executable data."""
-        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit', 'labels'):
+        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized'):
             raise ValueError('unsupported intake kind')
         text = json.dumps({'schema': self.SCHEMA, 'data': payload},
                           ensure_ascii=True, sort_keys=True, allow_nan=False)

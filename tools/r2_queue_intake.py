@@ -7,6 +7,8 @@ post-commit callback says SAVED. It never invokes printer objects off-reactor.
 """
 import json
 import hashlib
+import fcntl
+from contextlib import contextmanager
 import logging
 import os
 import queue
@@ -81,10 +83,26 @@ def _copy_snapshot(root, relative, request_id, role):
     name = os.path.basename(original)
     ref = '/'.join((request_id, role, name))
     base = _snapshot_base(root)
-    for folder in (base, os.path.join(base, request_id), os.path.join(base, request_id, role)):
-        os.makedirs(folder, mode=0o700, exist_ok=True)
+    request_dir = os.path.join(base, request_id)
+    for folder in (base, request_dir, os.path.join(request_dir, role)):
+        created = False
+        try:
+            os.mkdir(folder, mode=0o700)
+            created = True
+        except FileExistsError:
+            pass
         if os.path.islink(folder) or not os.path.isdir(folder):
             raise ValueError('unsafe queue snapshot directory')
+        if folder == request_dir and created:
+            # Never mark older directories: an earlier intake version does not
+            # participate in snapshot_lock and may still be copying into one.
+            marker = os.path.join(folder, '.r2-managed-v1')
+            markfd = os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+            try: os.fsync(markfd)
+            finally: os.close(markfd)
+            dirfd = os.open(folder, os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0))
+            try: os.fsync(dirfd)
+            finally: os.close(dirfd)
         # Persist each newly-created directory entry before acknowledging the
         # SQLite record, including the root of the private snapshot tree.
         parentfd = os.open(os.path.dirname(folder), os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0))
@@ -142,19 +160,71 @@ def _copy_snapshot(root, relative, request_id, role):
         raise
 
 
+@contextmanager
+def snapshot_lock(data_dir, blocking=True):
+    """Serialize copy/commit with orphan cleanup across Klipper and watcher.
+
+    The lock file is permanent: unlinking it could create a second lock inode.
+    """
+    lockpath = os.path.join(os.path.abspath(data_dir), '.r2-queue-inputs.lock')
+    fd = os.open(lockpath, os.O_CREAT | os.O_RDWR | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+            raise ValueError('unsafe queue snapshot lock')
+        fcntl.flock(fd, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
+        yield
+    finally:
+        os.close(fd)
+
+
 def persist(root, kind, values, request_id):
+    """Protect a complete intake against concurrent snapshot reconciliation."""
+    data_dir = os.path.dirname(os.path.abspath(root).rstrip('/'))
+    with snapshot_lock(data_dir):
+        valid_id = isinstance(request_id, str) and re.fullmatch(r'[0-9a-f]{32}', request_id)
+        existed = bool(valid_id and os.path.lexists(os.path.join(_snapshot_base(root), request_id)))
+        try:
+            return _persist_locked(root, kind, values, request_id)
+        except BaseException:
+            # Remove only a directory made by this invocation and only when a
+            # fresh database read proves no record was committed. If commit or
+            # database inspection is uncertain, keep the copy for reconciliation.
+            if valid_id and not existed:
+                dbpath = os.path.join(data_dir, '.r2-generator-queue.sqlite3')
+                try:
+                    if not os.path.lexists(dbpath):
+                        absent = True
+                    elif os.path.islink(dbpath) or not os.path.isfile(dbpath):
+                        absent = False
+                    else:
+                        from pathlib import Path
+                        uri = Path(dbpath).as_uri() + '?mode=ro'
+                        db = sqlite3.connect(uri, uri=True, timeout=5)
+                        try:
+                            absent = db.execute('SELECT 1 FROM jobs WHERE id=?', (request_id,)).fetchone() is None
+                        finally:
+                            db.close()
+                    if absent:
+                        discard_snapshot(data_dir, request_id)
+                except (OSError, sqlite3.Error, ValueError):
+                    logging.exception('could not establish safe snapshot cleanup after intake failure')
+            raise
+
+
+def _persist_locked(root, kind, values, request_id):
     """Write exactly one request; a returned id was committed with FULL sync.
 
     Repeating the same id before watcher conversion is idempotent. A request
     whose commit outcome is uncertain must be inspected rather than retried
     with another id. Source revision is captured at acceptance time.
     """
-    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit', 'labels') or not isinstance(values, dict):
+    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized') or not isinstance(values, dict):
         raise ValueError('invalid request')
     if len(request_id) != 32 or any(c not in '0123456789abcdef' for c in request_id):
         raise ValueError('invalid request id')
     source_key = {'range': 'range_src', 'blocks': 'blocks_src', 'texture': 'texture_file',
-                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src', 'stringart': 'stringart_src', 'giftbox': 'giftbox_src', 'shape': 'shape_src', 'seal': 'seal_src', 'ties': 'tie_src', 'angles': 'angle_src', 'moldblank': 'mold_blank_src', 'frame': 'frame_src', 'bricks': 'brick_src', 'figures': 'figures_src', 'brickkit': 'brickkit_src', 'labels': 'label_src'}[kind]
+                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src', 'stringart': 'stringart_src', 'giftbox': 'giftbox_src', 'shape': 'shape_src', 'seal': 'seal_src', 'ties': 'tie_src', 'angles': 'angle_src', 'moldblank': 'mold_blank_src', 'frame': 'frame_src', 'bricks': 'brick_src', 'figures': 'figures_src', 'brickkit': 'brickkit_src', 'labels': 'label_src', 'botanicals': 'botanical_src', 'filefix': 'filefix_src', 'obj': 'obj_src', 'optimized': 'opt_src'}[kind]
     source = str(values.get(source_key) or '')
     if kind == 'brickkit' and not source:
         # INDEX is resolved once by the asynchronous intake, before SAVED.
@@ -189,7 +259,7 @@ def persist(root, kind, values, request_id):
                 or any(part in ('', '.', '..') for part in source.split('/'))
                 or any(ord(c) < 32 or ord(c) == 127 or c in '\\";#' for c in source)):
             raise ValueError('invalid brick kit source')
-    is_spiral = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'labels') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
+    is_spiral = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     if is_spiral:
         source = ''
     if kind == 'plot' and (not source or source != source.strip() or source.startswith('/')
@@ -350,13 +420,13 @@ class QueueIntake:
 
     def cmd_submit(self, gcmd):
         kind = gcmd.get('KIND', '').lower()
-        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit', 'labels') or not self.root:
+        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized') or not self.root:
             raise gcmd.error('R2 queue unavailable or unsupported request')
         # Copy only bounded primitives, never hold Klipper status objects in the
         # worker. SAVE_VARIABLE commands before this call have already executed.
         variables = self.printer.lookup_object('save_variables').get_status(self.reactor.monotonic())['variables']
         prefix = {'range': 'range_', 'blocks': 'blocks_', 'texture': 'texture_',
-                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_', 'stringart': 'stringart_', 'giftbox': 'giftbox_', 'shape': 'shape_', 'seal': 'seal_', 'ties': 'tie_', 'angles': 'angle_', 'moldblank': 'mold_', 'frame': 'frame_', 'bricks': 'brick_', 'figures': 'figures_', 'brickkit': 'brickkit_', 'labels': 'label_'}[kind]
+                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_', 'stringart': 'stringart_', 'giftbox': 'giftbox_', 'shape': 'shape_', 'seal': 'seal_', 'ties': 'tie_', 'angles': 'angle_', 'moldblank': 'mold_', 'frame': 'frame_', 'bricks': 'brick_', 'figures': 'figures_', 'brickkit': 'brickkit_', 'labels': 'label_', 'botanicals': 'botanical_', 'filefix': 'filefix_', 'obj': 'obj_', 'optimized': 'opt_'}[kind]
         values = {str(k): v for k, v in variables.items()
                   if str(k).startswith(prefix) or k in ('material', 'gen_version')}
         if kind == 'range':
@@ -398,6 +468,25 @@ class QueueIntake:
         elif kind in ('shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'labels'):
             values = {str(k): v for k, v in variables.items()
                       if str(k).startswith(prefix) or k in ('material', 'gen_version')}
+        elif kind == 'optimized':
+            snap = variables.get('opt_snap')
+            if not isinstance(snap, dict):
+                raise gcmd.error('optimized copy has no tuning snapshot')
+            values = {'opt_src': gcmd.get('SOURCE'),
+                      'opt_snap_json': json.dumps(snap, ensure_ascii=True, sort_keys=True, allow_nan=False)}
+        elif kind == 'obj':
+            values = {'obj_src': gcmd.get('SOURCE')}
+        elif kind == 'filefix':
+            what = gcmd.get('WHAT', '').upper()
+            if what not in ('RETRACT', 'VOL', 'FLOWCAP', 'TRAVEL', 'TRAVELACC', 'SEGMENTS', 'QUALITY', 'SPEED'):
+                raise gcmd.error('unsupported file fix')
+            values = {'filefix_src': gcmd.get('SOURCE'), 'filefix_what': what,
+                      'flowcap_limit': variables.get('flowcap_limit', 12.0),
+                      'travelaccel_value': variables.get('travelaccel_value', 8000),
+                      'travel_speed': variables.get('travel_speed', 0)}
+        elif kind == 'botanicals':
+            values = {str(k): v for k, v in variables.items()
+                      if str(k).startswith('botanical_') or k == 'bricks_layer_h'}
         elif kind == 'brickkit':
             values = {str(k): v for k, v in variables.items()
                       if str(k).startswith('brickkit_') or k in ('bricks_layer_h', 'material', 'gen_version')}

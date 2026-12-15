@@ -102,14 +102,19 @@ class GeneratedSelection(unittest.TestCase):
             self.assertEqual('recovery', state['mode'])
             self.assertEqual([], r.calls)
 
-    def test_file_fix_does_not_cancel_dialog_or_queue_during_recovery(self):
+    def test_file_fix_queues_without_cancelling_or_changing_dialog(self):
+        from test_queue_intake import IntakeTests
         for mode, guard in (('waiting', False), ('homing', True), ('recovery', True), ('idle', True)):
             with self.subTest(mode=mode, guard=guard), tempfile.TemporaryDirectory() as d:
-                r = Rig(d)
+                r, intake = IntakeTests().rig(d)
+                r.register('_PACE', lambda c: None, extended=True)
+                r.register('_SOUND_LIB', lambda c: None, extended=True)
                 r.p['gcode_macro _STATE']['mode'] = mode
                 r.p['gcode_macro _STATE']['dialog_guard'] = guard
                 before = deepcopy(r.p['save_variables']['variables'])
                 r.cmd('FIX_FILE WHAT=RETRACT FILE="old.gcode"')
+                req = intake.pending.get_nowait()
+                self.assertEqual(('filefix', 'old.gcode', 'RETRACT'), (req[1], req[2]['filefix_src'], req[2]['filefix_what']))
                 self.assertEqual(before, r.p['save_variables']['variables'])
                 self.assertFalse(any(n == 'CANCEL_PRINT_BASE' for n, _ in r.events))
                 self.assertEqual(mode, r.p['gcode_macro _STATE']['mode'])

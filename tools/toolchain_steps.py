@@ -40,7 +40,7 @@ _TEX = None
 # Echte Adapter. Mehrfachausgaben laufen über run_branching_chain; die
 # ältere lineare Adapter-API verarbeitet dagegen nur ein Ergebnis pro Schritt.
 SYSTEM_TOOLS = ('range', 'scale', 'texture', 'twist', 'mirror', 'mold',
-                  'mold_blank', 'blocks', 'cake', 'plot')
+                  'mold_blank', 'blocks', 'cake', 'plot', 'filefix')
 
 
 def _engines():
@@ -157,6 +157,17 @@ def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False):
                 in_path, axis=str(axis).lower(),
                 out_dir=workspace, bed=limits)
             _relocate(out, out_path)
+
+        elif tool == 'filefix':
+            import shutil
+            # out_path lives solely in the hidden chain workspace. No metadata
+            # or SD publication until the whole chain has succeeded.
+            shutil.copyfile(in_path, out_path)
+            pp._job_tick()
+            pp._apply_filefix_stage(out_path, {'what':str(params.get('what','RETRACT')).upper(),
+                'cap':float(params.get('cap',12)), 'speed':float(params.get('speed',0)),
+                'accel':int(params.get('accel',8000))})
+            pp._job_tick()
 
         elif tool == 'blocks':
             from r2_blocks_print import make_print

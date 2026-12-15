@@ -1343,7 +1343,7 @@ chapter('3','From file to print — the daily workflow',
   TBL(['Entry','Contents'],[
    ['Offset X/Y/Z','SET_GCODE_OFFSET X/Y/Z at the very top: 0.1 mm steps + fine rows 0.05 mm (halved), realtime (MOVE=1)'],
    ['File info','pure information: full slicer summary + measured values + temps (material preset fallback for generated files) + 16 feature activator rows - OW [on] 60mm/s SAPF style, the markers >/* say what a press does'],
-   ['Fixes','file repair: retract verdict, Retract fix, RetFix ON/OFF, Vol->mm, Segment fix, flow cap and travel. After a fix, explicitly select the file again; completion does not start or reselect it. Missing or inconsistent idle, SD or calibration status blocks a fix, as does detected motion. This filter is not an exclusive reservation against concurrent starts or external writers.'],
+   ['Fixes','Retract, Vol->mm, Segment, flow cap, Travel, Quality and Speed queue a private source copy. Wait for SAVED. A completed separate result appears in FileFix; the original and held selection stay unchanged. Select the result explicitly. File check is a separate in-place retagging operation.'],
    ['Material','LOAD NOW + all values + Save as preset — active-material edits apply live'],
    ['Temperatures / Velocity','L1/L2 bed+hotend, fan L2 · Velocity: retraction, accel, velocity, MCR, corner, Z-Hop (global PA moved to PA per feat, .104)'],
    ['Features','16 submenus: file original + ON + speed percent + accel per feature'],
@@ -1353,7 +1353,7 @@ chapter('3','From file to print — the daily workflow',
    ['Range/Stop','planned end at layer N + the range generator: From/To, Floor/Top shapes+fills, Fl.hole + Top hole 0-80 mm centered, Brim, Create (ch. 5.1, press 2x)'],
    ['Filament','load / unload / change before the print'],
    ['Plotter','only for plot files, at the END: PEN FILE, pen speed %, Pen Z, Shift X/Y, Reset overrides'],
-   ['Ret verdict','Pre-Print > Fixes > Ret: line - FIX! (Bowden-era retracts override yours, SHOULD fix) / can X.Xmm (optional) / fixed (already rewritten) / fw (slicer G10/G11, generated files too) - the RetFix offer appears only for fix/can; STALE (v4) files show -- until retagged'],
+   ['Ret verdict','Pre-Print > Fixes > Ret: line - FIX! (Bowden-era retracts override yours, SHOULD fix) / can X.Xmm (optional) / fixed (already rewritten) / fw (slicer G10/G11, generated files too) - the RetFix operation remains available for all verdicts; STALE (v4) files show -- until retagged'],
    ['RETAG','System > File check (2x): upgrades STALE v4 files in place - same markers, new info line (MAXRATE/SEAM/CFG keys/retract verdict), verified original snapshot, idle only, 20 per run'],
    ['Click pacing','multi-value actions (material, presets, range, fixes) insert ~100ms pauses between disk writes - Pi Zero burst protection; no-ops while printing'],
   ],[34*mm,126*mm]),
@@ -1497,7 +1497,7 @@ chapter('4','Scenario library — every file type walked through',
      '<b>E — sliced file, started AS LEGACY:</b> takeover on a good file — overrides ON, markers still fire',
      '<b>F — same file, different material:</b> Pre-Print > Material LOAD NOW the PETG preset, start AS LEGACY. '
      'Temps/fan/PA/retraction/flow from the preset, geometry stays the file',
-     '<b>G — printing a RANGE:</b> Pre-Print > Range/Stop: From/To/Floor/Brim, Create — the excerpt auto-selects, '
+     '<b>G — printing a RANGE:</b> Pre-Print > Range/Stop: From/To/Floor/Brim, Create — the excerpt appears in Generated, '
      'start AS LEGACY (ch. 5.1)',
      '<b>H — printing LABELS:</b> Tools > Labels > Text, Settings, Job > Add, Create — start like any file; M600 pause '
      'for color 2 (ch. 5.2)',
@@ -1573,8 +1573,8 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
   P("Every generator (range, labels, plotter, cable ties, angles, lithophane, gasket, frame, texture, "
     "bridging test, resonance plots) finishes by asking what should happen with the new file. "
     "<b>Tools > After gen</b> holds the sticky answer. With start confirmation enabled, QUEUE "
-    "requests selection and the start dialog; a derived file may replace the pending selection. "
-    "With start confirmation disabled, auto-selection is skipped and the file remains in the list "
+    "offers the result in the file list without replacing the current or held selection. "
+    "Select the finished file explicitly; it will not start automatically. "
     "for an explicit start. PREVIEW writes the file without requesting automatic selection. "
     "Generated files are named Vnn_Name.gcode. Every generator also takes a per-run OUT= "
     "(example below); the setting survives a reboot."),
@@ -1667,7 +1667,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "at every tooth, cut to remove) and LOOP (a frame loop with an open slot plus beads along the strap — catches "
     "at every bead, lifts back out: adjustable and reusable). Settings: Count 1-24, Len 50-300 mm, Width 2-12 mm, "
     "Layers 3-6 (strap thickness), LH 0.12-0.32 (finer layers = smoother teeth), Closure, Brim, Vers. Create "
-    "(beeps) builds the file in the background (~1-3 s, niced), it auto-selects as Vxx_Ties_lenxwid_CLA|LOO.gcode "
+    "(beeps) builds the file in the background (~1-3 s, niced), it appears in Generated as Vxx_Ties_lenxwid_CLA|LOO.gcode "
     "and the ready-message lists everything that was auto-adapted. Every tie is an exclude object (TIE_1..n)."),
   CENT(d_tie_anatomy()),CAP("Anatomy of a generated tie: top view with teeth and chamfered tip, the head "
     "cross-section (channel, pawl strip at the entry), the two closures CLASSIC vs LOOP — and how width 2/8/12 auto-scales the head"),
@@ -1693,7 +1693,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "auto-reduces if the leg is too short; in FLAT mode both halves share the SAME pattern. Countersink ON "
     "adds a two-step cone so flat-head screws sit flush. Stiffener: None / Gusset rib (triangle over the "
     "corner) / Stepped rib (gusset + smaller one on top — strongest). Create (press 2x) -> "
-    "Vxx_Angle_90deg_60x60.gcode or Vxx_Flat_80x25.gcode, auto-selected, each plate an exclude object."),
+    "Vxx_Angle_90deg_60x60.gcode or Vxx_Flat_80x25.gcode, available in Generated, each plate an exclude object."),
   CENT(d_angle_anatomy()),CAP("The auto hole layout (corner zone shaded, holes on the centerline, clamped "
     "diameter), the countersink cross-section (flat-head screw flush), and what Angle 45/135 + Flat splice look like"),
   TBL(['Setting','Range','Meaning'],[
@@ -1725,7 +1725,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "the gcodes folder (drag + drop in Mainsail), the Images list of Tools > Lithophane refreshes on its own "
     "(newest first, 10 slots — pictures uploaded for PEN PLOTTING are in the same list, the original stays "
     "untouched). Slot press = Create (press twice): the watcher generates in its own background thread (big pictures ~a "
-    "minute), the file auto-selects as Vxx_Litho_name.gcode. The picture prints STANDING (layer lines run "
+    "minute), the file appears in Generated as Vxx_Litho_name.gcode. The picture prints STANDING (layer lines run "
     "with the image — that is what keeps the detail), 100% solid, thickness 0.7-3.0 mm, the file sets speeds "
     "and fan itself. White or natural PLA glows best; the effect unfolds with back-light 20-50 mm behind the "
     "plate. Delete image = 2-press confirm — only the image goes away, its plotter .gcode stays. Console: "
@@ -1772,7 +1772,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "OD 12-200, ID 6-190 (band >= 2.4 mm), Height 0.4-6 mm, Face FLAT/NUT, Ironing, LH, Vers. NUT mills a "
     "groove into the face: two raised sealing lips = higher contact pressure = seals better on uneven flanges "
     "(needs 2 mm+ height, falls back to FLAT with a note if the band is too narrow). Create (press 2x) -> "
-    "Vxx_Seal_odxidxh.gcode, auto-selected. Measure the sealing surface of the flange, not the pipe. TPU "
+    "the Seal result appears in Generated. Measure the sealing surface of the flange, not the pipe. TPU "
     "seals best (the file already prints at 15 mm/s), PETG works — and DRY the filament: moisture bubbles are "
     "the #1 seal killer. Console: GEN_SEAL OD=40 ID=20 HEIGHT=1.2 PROFILE=FLAT IRONING=0."),
   CENT(d_seal_anatomy()),CAP("The ring (OD/ID, one continuous spiral — no seam) and the two faces in "
@@ -1949,7 +1949,7 @@ chapter('5.14','String Art: a picture woven from strands',
   ],[30*mm,34*mm,100*mm]),
   P("Workflow: Tools > String art, pattern + shape + values, Img picks the PHOTO source, > Weave it (press 2x). "
     "The file lands in the StringArt folder as V01_StringArt_... (RECT names carry the size, e.g. _102x152) and "
-    "auto-selects. Print notes: strands run at 60 mm/s (field-proven; FS_BRIDGE is in the file - the Pre-Print "
+    "appears in Generated. Print notes: strands run at 60 mm/s (field-proven; FS_BRIDGE is in the file - the Pre-Print "
     "Spd/Acc/feature row can slow them live), leave the fan to the file (first layer off, then a ramp per band), "
     "no ironing. My presets saves every value (ch. 5.0)."),
   CODE('STRINGART_APPLY PATTERN=1 SHAPE=1 W=102 H=152 RING_H=2.4 ARC=2.0 ANCHORS=300 LINES=1700 FILE=photo.png'),
@@ -2512,7 +2512,7 @@ chapter('14','LCD menu reference',
    ['Info | Images (Create) | Delete image | Settings | How it works','LITHOPHANE (ch. 5.6): the gcodes folder\'s .png/.jpg list (newest first, 10 slots; plotter uploads included) — slot press = Create; Delete = 2-press confirm (plotter .gcode stays); Height 30-200 · Layer 0.08-0.2 · Levels 0-12 (0 = photo) · Frame · Brim 0-10 · Ironing · Vers'],
    ['Info | Settings | Create (press 2x) | How it works','GASKETS (ch. 5.7): OD 12-200 · ID 6-190 · Height 0.4-6 · Face FLAT/NUT (groove + two sealing lips) · Ironing · LH · Vers'],
    ['Info | Settings | Create (press 2x) | How it works','FRAMES (ch. 5.8): Preset or W/H 40-230 · Depth 3-60 · Border 4-30 · Corner r · RECT/OVAL · Closure BACK/SIDE · Hang 4 sides/OFF · Stand · Ironing · Infill'],
-   ['Create (press 2x)','validates, bumps the job counter — the watcher builds the file in the background, beeps + auto-selects'],
+   ['Create (press 2x)','validates, bumps the job counter — the watcher builds the file in the background, beeps and offers the result in Generated'],
    ['How it works','the flow + PETG/TPU tip + the Mainsail one-liner on the LCD'],
   ],[42*mm,122*mm]),
   TBL(['Angles+Flat (in Tools — ch. 5.5)','Contents'],[

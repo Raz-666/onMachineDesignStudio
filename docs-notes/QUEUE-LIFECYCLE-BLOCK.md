@@ -369,9 +369,12 @@ Bleibt nach einem Absturz eine bereits vollständig kopierte Eingabedatei ohne
 Queue-Eintrag zurück, darf dieselbe Anfragekennung die Kopie nur nach einem
 Inhaltsvergleich mit der erneut eingereichten Quelle verwenden. Bei abweichendem
 Inhalt wird die Anfrage nicht bestätigt; die vorhandene Kopie wird nicht
-überschrieben. Verwaiste Verzeichnisse werden nicht automatisch anhand ihres
-Alters gelöscht, da noch eine langsame Annahme laufen könnte. Hier ist eine
-spätere sichere Bereinigung noch offen.
+überschrieben. Neu erzeugte Kopierverzeichnisse tragen eine Markierung. Beim Journalstart
+werden markierte, nicht zu einem Auftrag gehörige oder terminale Verzeichnisse
+unter einer gemeinsamen nichtblockierenden Sperre entfernt. Langsame laufende
+Kopien sind durch dieselbe Sperre geschützt; unterbrochene, wartende, laufende
+und unbekannte Zustände bleiben erhalten. Nicht markierte Altverzeichnisse
+bleiben unangetastet, da ältere Intake-Versionen die Sperre nicht kennen.
 
 ## Labels: bestätigte, getrennte Aufträge
 
@@ -384,3 +387,33 @@ anschließend als Gruppe veröffentlicht und im SD-Menü angeboten. Ein Abbruch
 wird zwischen Layern und Platten geprüft; ein Stromausfall während der
 Gruppenveröffentlichung kann wie bei anderen Mehrplattenaufträgen einen
 Teilsatz hinterlassen. Der alte Nonce-Leser bleibt für historische Anfragen.
+
+## FileFix und Botanicals: getrennte dauerhafte Anfragen
+
+Die acht `FIX_FILE`-Varianten binden neue Anfragen an eine private Quelldatei
+und veröffentlichen ein eigenes Ergebnis in FileFix statt das ausgewählte
+Original umzuschreiben. Während ein Startdialog gehalten wird, bleibt dessen
+Auswahl erhalten; die Arbeit wartet auf das sichere Workerfenster. Jeder Fix
+ist auch über „Add fix to chain“ als Verarbeitung des vorherigen Ergebnisses
+wählbar. Zwischenstände bleiben privat. Quality/Speed können weiterhin nicht
+modellierbare G-Code-Syntax mit Fehler ablehnen; der ursprüngliche Auftrag wird
+nicht als erfolgreich gemeldet. Die ältere File-Check-/Retag-Funktion ist eine
+separate In-place-Funktion und nicht durch diese Änderung erfasst.
+
+Neue Botanicals-Audit- und Eigenentwurf-Aufträge werden ebenfalls einzeln
+bestätigt und wiederhergestellt. Der native Weg liefert STL und Montage,
+keine druckfertige G-Code-Datei; der Originalaudit bleibt als solcher kenntlich.
+Ausgabe und Queue wurden offline geprüft, nicht am Drucker.
+
+### Ergänzung: OBJ und optimierte Kopie
+Neue OBJ- und Optimized-Anfragen werden wie die anderen dateibasierten Jobs
+mit eigener privater Quellkopie dauerhaft angenommen. Optimized bindet auch
+seine aktuellen Tuningwerte; die Ausgabe erhält einen eigenen Namen im
+optimized-Ordner. OBJ wird vor der Veröffentlichung strukturell geprüft und
+bleibt eine nicht druckbare `.obj.gcode`-Datei im STL-Ordner. Beide Varianten
+benutzen temporäre versteckte Staging-Verzeichnisse und kollidierende Namen
+werden nicht überschrieben. Die alten Nonce-Handler bleiben für ausstehende
+Anfragen früherer Installationen erhalten. Die Übernahme des Optimized-Profils
+in die Klipper-Variablen erfolgt weiterhin bestmöglich; die eigentlichen
+Tuningdaten stehen auch in der Ausgabedatei. Drucker- und mechanische Tests
+stehen noch aus.

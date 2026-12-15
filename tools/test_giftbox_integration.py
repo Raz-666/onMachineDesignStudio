@@ -27,6 +27,20 @@ class GiftboxTests(unittest.TestCase):
                 self.assertLessEqual(geo['width'],fit['usable_bed'][1 if fit['rotated'] else 0]+.01)
                 self.assertLessEqual(geo['height'],fit['usable_bed'][0 if fit['rotated'] else 1]+.01)
 
+    def test_lock_variants_have_distinct_connected_features(self):
+        from r2_giftbox_geometry import _layout
+        for pitch in (.4, .6, .8):
+            for dims in ((30., 30., 30.), (45., 20., 50.)):
+                box=_layout(*dims,'BOX',pitch); locked=_layout(*dims,'BOXLOCK',pitch)
+                bag=_layout(*dims,'BAG',pitch); baglock=_layout(*dims,'BAGLOCK',pitch)
+                self.assertGreater(len(locked['holes']),len(box['holes']))
+                self.assertGreater(len(baglock['holes']),len(bag['holes']))
+                self.assertGreater(len(baglock['solids']),len(bag['solids']))
+                for variant in ('BOX','BOXLOCK','BAG','BAGLOCK'):
+                    geo=blank_mask(*dims,variant,pitch=pitch,fold_width=max(1.2,pitch))
+                    self.assertTrue(any(any(row) for row in geo['mask']))
+                    self.assertEqual(2,len(geo['seam_finger_centers']))
+
     def test_latest_dimension_priority_and_rotation(self):
         bed=(0,0,140,200)
         a=fit_dimensions(80,60,80,bed,priority=('width','depth','height'))
