@@ -51,8 +51,8 @@ Jobs -> `interrupted`, Dedup-Schluessel frei, `_seq` wiederhergestellt);
 der gemeldete Idle-Fall waehrend Builds ist damit behoben, der Kill-Kanal
 des Watchers bleibt die einzige Wahrheit); `_genbusy_selfheal` pusht nur
 `gen_busy=1` (20-s-Ratenlimit). Weiterhin offen sind die folgenden Punkte
-zu atomarer Reservation, hartem Abbruch, Callback-Reihenfolge vor der
-zentralen Validierung und Zustellbeweis.
+zu atomarer Reservation, hartem Abbruch, vollstaendiger Erfassung aller
+Callback-Meldungen und Zustellbeweis.
 
 - Die Sperre ordnet nur Vorgänge dieser lokalen Queue. Ein STOP nach Beginn
   des Build-Callbacks ist weiterhin kooperativ, kein harter Thread-Abbruch und
@@ -64,9 +64,9 @@ zentralen Validierung und Zustellbeweis.
 - Der Registerstatus lebt nur im Prozess, ist keine dauerhafte Transaktion und
   beweist weder Ausgabequalitaet noch Zustellung. Ein Neustart kann wartende
   Jobs/Status verlieren. Veraltete externe Zustandsanzeige ist moeglich.
-- Manche Callbacks melden/selektieren bereits vor der zentralen Validierung;
-  leere Ausgabelisten, Multi-Output, Registrierung und Meldungszustellung sind
-  nicht familienuebergreifend vollstaendig spezifiziert. Kein Auto-Start-Beweis
+- Nicht alle moeglichen indirekten Meldungswege sind familienuebergreifend
+  nachgewiesen; Mehrdatei-Veroeffentlichung und Meldungszustellung sind
+  nicht vollstaendig transaktional. Kein Auto-Start-Beweis
   fuer jeden Pfad. Externe Writer und parallele Dateiaustausche sind nicht
   reserviert; vorhandene Dateien koennen von einzelnen Generatoren anderweitig
   beeinflusst werden.
@@ -93,8 +93,21 @@ korrigiert; eine erfolgreiche Meldung ist keine automatische Auswahl.
 
 Offline wurden die echten Callback-Bodys mit Dateistubs geprüft, Copy/OBJ
 zusätzlich durch den echten Worker mit Validator und Registry. Ein realer
-OBJ-Export wurde validiert. Grenzen: Manche Callbacks senden Fertigmeldungen
-weiterhin **vor** der zentralen Validierung, auch der Registererfolg kommt vor
-mancher anschließenden Nachbearbeitung. Zustellung, vollständiger Callback-Vertrag,
-Neustart-, konkurrierende Writer- und Druckernachweise bleiben offen. Ein
-fehlgeschlagener oder abgebrochener Auftrag kann Dateien hinterlassen.
+OBJ-Export wurde validiert.
+
+### Reihenfolge der Fertigmeldung
+
+Die erfassten Generator-Callbacks puffern ihre Fertigmeldung inklusive
+`_SELECT_FILE` im jeweiligen Build-Thread. Erst nach erfolgreicher zentraler
+Validierung aller gemeldeten Dateien und Worker-Nachbearbeitung wird sie
+versendet; bei Abbruch, Exception, ungueltiger Teilausgabe oder gescheiterter
+Nachbearbeitung wird sie verworfen. Nach der Nachbearbeitung geaenderte
+Dateien werden nochmals validiert. Auch der Registererfolg folgt der
+Nachbearbeitung. Moonraker-Zustellfehler werden protokolliert, nicht als
+Dateivalidierungsfehler ausgegeben. Das ist keine garantierte Zustellung und
+keine atomare Transaktion mit Journal oder externen Dateischreibern. Ein Zombie
+kann nach dem Timeout noch Dateien schreiben, seine gepufferte Erfolgsmeldung
+wird nicht nachtraeglich vom Worker ausgesendet. Dateien koennen bei Fehler
+liegenbleiben. Die Offline-Tests decken reale Worker und exemplarisch den
+realen ColorPic-Callback mit guter und ungueltiger Ausgabe ab; indirekte
+Meldungswege und Hardware sind nicht vollstaendig nachgewiesen.

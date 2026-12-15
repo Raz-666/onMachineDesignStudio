@@ -6,10 +6,31 @@ import tempfile
 import unittest
 import r2_postproc as pp
 from r2_job_service import validate_job_output
-from test_queue_lifecycle_block import FUNCTIONS
+from test_queue_lifecycle_block import FUNCTIONS, QueueLifecycle, StopWorker
 
 
 class CallbackPaths(unittest.TestCase):
+    def test_actual_colorpic_callback_is_announced_only_after_queue_validation(self):
+        for valid in (True,False):
+            with self.subTest(valid=valid), tempfile.TemporaryDirectory() as d:
+                root=Path(d); outdir=root/'ColorPic';outdir.mkdir()
+                output=outdir/'one.gcode';output.write_text('G90\nG1 X1\n' if valid else '')
+                state,reg,messages,env=QueueLifecycle().make_queue(d)
+                info=dict(file=output.name,width=30,height=30,bands=2,band_mm=1,
+                          thickness=2,layers=10,colors=['black','white'])
+                node=deepcopy(FUNCTIONS['_colorpic_job120'])
+                node.args.defaults=[ast.Constant(None) for _ in node.args.defaults]
+                env['make_colorpic']=lambda *a,**kw:(str(output),info)
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),
+                             '<real ColorPic callback>', 'exec'),env)
+                env['_spawn_job']('ColorPic','key',lambda:env['_colorpic_job120'](
+                    'image.png',{'out_dir':str(outdir)},'image.png',{'gen_out':1}))
+                jid=state['job_ids']['key']
+                with self.assertRaises(StopWorker): env['_job_worker']()
+                self.assertEqual('succeeded' if valid else 'failed',reg.get(jid)['state'])
+                self.assertEqual(valid,any('_SELECT_FILE' in msg for msg in messages))
+                self.assertEqual(valid,any('ColorPic ready' in msg for msg in messages))
+
     def test_callback_artifacts_and_selection_point_to_generated_folder(self):
         common_mold=dict(files=['one.gcode','two.gcode'],split='XY',z_p=1,
                          layers_bot=2,layers_top=2,vents=[],blank={'shape':'round'})
@@ -31,7 +52,8 @@ class CallbackPaths(unittest.TestCase):
                 node.args.defaults=[ast.Constant(None) for _ in node.args.defaults]
                 messages=[]
                 env=dict(vars(pp),directory=d,rv={'gen_out':1},
-                         _moonraker_gcode=lambda text,*a,**kw:messages.append(text))
+                         _moonraker_gcode=lambda text,*a,**kw:messages.append(text),
+                         _job_report=lambda text,*a,**kw:messages.append(text) or True)
                 env[producer]=lambda *a,**kw:(str(outdir/'one.gcode'),info)
                 exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),
                              '<actual callback>','exec'),env)

@@ -314,6 +314,49 @@ class QueueLifecycle(unittest.TestCase):
                 self.assertTrue(result['validation'][0]['ok'])
                 if name=='_job286': self.assertEqual('obj',result['validation'][0]['kind'])
 
+    def test_success_report_waits_for_validation_and_postprocessing(self):
+        with tempfile.TemporaryDirectory() as d:
+            state,reg,messages,env=self.make_queue(d)
+            order=[]
+            def finish():
+                out=Path(d)/'result.gcode'; out.write_text('G90\nG1 X1\n')
+                pp._job_report('RESPOND MSG="CALLBACK READY"')
+                order.append('callback-return')
+                return [str(out)]
+            def stats(path):
+                self.assertNotIn('CALLBACK READY',''.join(messages))
+                order.append('postprocess');return (0,0)
+            env['_move_rate_stats']=stats
+            env['_spawn_job']('job','key',finish);jid=state['job_ids']['key']
+            with self.assertRaises(StopWorker): env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(jid)['state'])
+            self.assertEqual(['callback-return','postprocess'],order)
+            self.assertIn('CALLBACK READY',''.join(messages))
+
+    def test_invalid_partial_or_failed_jobs_do_not_announce_success(self):
+        for scenario in ('invalid', 'partial', 'exception', 'postprocess-corrupt'):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as d:
+                state,reg,messages,env=self.make_queue(d)
+                def finish():
+                    out=Path(d)/'result.gcode'
+                    out.write_text('G90\nG1 X1\n')
+                    pp._job_report('RESPOND MSG="CALLBACK READY"')
+                    if scenario=='exception': raise RuntimeError('late failure')
+                    if scenario=='invalid': out.write_text('')
+                    if scenario=='partial': return [str(out),str(Path(d)/'missing.gcode')]
+                    return [str(out)]
+                if scenario=='postprocess-corrupt':
+                    env['_move_rate_stats']=lambda path:(2,2)
+                    def corrupt(path,*args):
+                        Path(path).write_text('EXCLUDE_OBJECT_START NAME=x\n')
+                        return True
+                    env['_patch_info_kv']=corrupt
+                env['_spawn_job']('job','key',finish);jid=state['job_ids']['key']
+                with self.assertRaises(StopWorker): env['_job_worker']()
+                self.assertEqual('failed',reg.get(jid)['state'])
+                self.assertNotIn('CALLBACK READY',''.join(messages))
+                self.assertEqual(set(),state['keys'])
+
     def test_validator_exception_marks_job_failed_and_releases_queue(self):
         from unittest.mock import patch
         import r2_job_service

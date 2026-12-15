@@ -59,6 +59,7 @@ import zlib
 import struct
 import json
 import ast
+import threading
 import gc           # R286: memory hygiene - explicit collect after file work
 
 TAG = '; R2-POSTPROC v5'
@@ -28845,6 +28846,19 @@ def _moonraker_gcode(script, host='127.0.0.1', port=7125, timeout=8.0,
     return False
 
 
+# Final output announcements made by a queued callback are buffered in the
+# callback thread. They are released by the worker only after output checks.
+_JOB_REPORT_CONTEXT = threading.local()
+
+
+def _job_report(script, **kwargs):
+    pending = getattr(_JOB_REPORT_CONTEXT, 'pending', None)
+    if pending is None:
+        return _moonraker_gcode(script, **kwargs)
+    pending.append((script, dict(kwargs)))
+    return True
+
+
 # R240: the per-job progress feedback was an LED progress bar driven by
 # _LED_JOB_PROGRESS/_LED_JOB_DONE in 03_leds.cfg. With the LED layer
 # removed, the callbacks are kept as no-ops so the job progress plumbing
@@ -32209,12 +32223,16 @@ def watch(directory, interval=5.0, once=False):
             # abandoned (header note above). fn() never blocks the worker.
             box = {}
             def _run223():
+                _JOB_REPORT_CONTEXT.pending = []
                 try:
                     if _JOB_STATE.get('kill'):
                         raise _JobCancelled(_JOB_STATE['kill'])
                     box['outs'] = fn()
                 except Exception as e:                          # noqa: BLE001
                     box['err'] = e
+                finally:
+                    box['reports'] = _JOB_REPORT_CONTEXT.pending
+                    del _JOB_REPORT_CONTEXT.pending
             th = threading.Thread(target=_run223, daemon=True,
                                   name='r2job-%s' % key.replace(':', '-'))
             _JOB_STATE['thread'] = th        # R224: zombie net + clear check
@@ -32361,40 +32379,20 @@ def watch(directory, interval=5.0, once=False):
                             continue
                         _valid_outs.append(_vo)
                     _bad_vc = [c for c in _val_checks if not c['ok']]
-                    if (_bad_vc or (not outs and not _non_artifact)) and not _durable:
-                        try:
-                            _moonraker_gcode(
-                                'RESPOND MSG="[queue] %s output missing or invalid - inspect watcher log"\n'
-                                'M117 Generator error\n_SOUND_LIB NAME=r2_error' % name)
-                        except Exception:                   # noqa: BLE001
-                            pass
-                    if _reg_w is not None and _jid_w:
-                        try:
-                            if _bad_vc or (not outs and not _non_artifact):
-                                _reg_w.transition(
-                                    _jid_w, 'failed', outputs=outs,
-                                    validation=_val_checks,
-                                    error='; '.join(
-                                        ', '.join(c['errors'])
-                                        for c in _bad_vc) or
-                                    'job produced no outputs')
-                            else:
-                                _reg_w.transition(
-                                    _jid_w, 'succeeded', outputs=_valid_outs,
-                                    validation=_val_checks)
-                        except Exception:                   # noqa: BLE001
-                            pass
-                    if (_non_artifact and not _durable) or (outs and len(_valid_outs) == len(outs) and (not _durable or _vjo is not None)):
-                        _durable_result, _durable_detail = 'completed', ''
-                    else:
-                        _durable_result, _durable_detail = 'failed', 'missing or invalid output'
+                    _reported_outs = list(outs)
                     outs = _valid_outs
                 # R133b: the worker stamps the worst move rate into the
                 # file info (the selection path never measures files -
                 # that full-file scan blocked the LCD for minutes on the
                 # field Pi)
+                _post_errors = []
+                _post_changed = []
                 for _o in (outs or []):
                     try:
+                        _pre_stat = os.stat(_o)
+                        _pre_key = (_pre_stat.st_dev, _pre_stat.st_ino,
+                                    _pre_stat.st_size, _pre_stat.st_mtime_ns,
+                                    _pre_stat.st_ctime_ns)
                         if _is_flow_sd(_o):
                             continue  # immutable verified calibration, no moverate/tag patch
                         if _o and os.path.isfile(_o) \
@@ -32434,8 +32432,57 @@ def watch(directory, interval=5.0, once=False):
                                                % _m2r238s if _m2r238s else ''))
                                     except Exception:             # noqa: BLE001
                                         pass
-                    except Exception:                           # noqa: BLE001
-                        pass
+                        _post_stat = os.stat(_o)
+                        if _pre_key != (_post_stat.st_dev, _post_stat.st_ino,
+                                        _post_stat.st_size, _post_stat.st_mtime_ns,
+                                        _post_stat.st_ctime_ns):
+                            _post_changed.append(_o)
+                    except Exception as _pe:                    # noqa: BLE001
+                        _post_errors.append('%s: %s' % (_o, _pe))
+                if 'err' not in box:
+                    for _changed in _post_changed:
+                        try:
+                            _check = _vjo(_changed, root_dir=directory)
+                        except Exception as _ve:
+                            _check = {'ok': False, 'path': str(_changed),
+                                      'errors': ['final validation failed: %s' % _ve]}
+                        _val_checks.append(_check)
+                        if not _check['ok']:
+                            _bad_vc.append(_check)
+                    if _non_artifact and _durable:
+                        _post_errors.append('durable generator returned non-artifact result')
+                    _failed = bool(_bad_vc or _post_errors or
+                                   (not _reported_outs and not _non_artifact))
+                    if _failed:
+                        _durable_result = 'failed'
+                        _durable_detail = '; '.join(
+                            [', '.join(c['errors']) for c in _bad_vc] + _post_errors
+                        ) or 'job produced no outputs'
+                        print('[job:%s] finalization failed: %s' % (name, _durable_detail), flush=True)
+                        outs = []
+                    else:
+                        _durable_result, _durable_detail = 'completed', ''
+                    if _reg_w is not None and _jid_w:
+                        try:
+                            _reg_w.transition(_jid_w, 'failed' if _failed else 'succeeded',
+                                outputs=_reported_outs, validation=_val_checks,
+                                error=_durable_detail if _failed else None)
+                        except Exception as _re:               # noqa: BLE001
+                            print('[queue] registry completion failed: %r' % _re, flush=True)
+                    if _failed:
+                        try:
+                            _moonraker_gcode(
+                                'RESPOND MSG="[queue] %s failed validation or finalization - inspect watcher log"\n'
+                                'M117 Generator error\n_SOUND_LIB NAME=r2_error' % name)
+                        except Exception:                       # noqa: BLE001
+                            pass
+                    else:
+                        for _script, _kwargs in box.get('reports', []):
+                            try:
+                                if not _moonraker_gcode(_script, **_kwargs):
+                                    print('[queue] completion notification not delivered for %s' % name, flush=True)
+                            except Exception as _ne:           # noqa: BLE001
+                                print('[queue] completion notification failed for %s: %r' % (name, _ne), flush=True)
             finally:
                 if _durable:
                     try:
@@ -33095,7 +33142,7 @@ def watch(directory, interval=5.0, once=False):
                                                  or 0) + 1
                                     _fp240[_dest169] = {
                                         'pre': _snap240, 'pre_ep': _ep240}
-                                    _moonraker_gcode(
+                                    _job_report(
                                         'SAVE_VARIABLE VARIABLE=fp_epoch '
                                         'VALUE=%d\n'
                                         'SAVE_VARIABLE VARIABLE=file_profiles '
@@ -33114,7 +33161,7 @@ def watch(directory, interval=5.0, once=False):
                                           ', '.join(_baked169) or '-'))
                             print(_msg169, flush=True)
                             try:
-                                _moonraker_gcode(
+                                _job_report(
                                     'RESPOND MSG="%s"\nM117 Optimized: saved'
                                     % _msg169.replace('"', ''))
                             except Exception:                   # noqa: BLE001
@@ -33163,7 +33210,7 @@ def watch(directory, interval=5.0, once=False):
                                         'ending, every 3D program opens it')
                             print(_msg286, flush=True)
                             try:
-                                _moonraker_gcode(
+                                _job_report(
                                     'RESPOND MSG="%s"\nM117 OBJ saved\n'
                                     '_SOUND_LIB NAME=r2_done'
                                     % _msg286.replace('"', ''))
@@ -34186,7 +34233,7 @@ def watch(directory, interval=5.0, once=False):
                         _msgs216 += ' | ' + _notes216
                     _meta_finalize(out_s)              # R212: thumbnail+meta
                     try:
-                        _moonraker_gcode(
+                        _job_report(
                             'RESPOND MSG="%s"\n'
                             'M117 %s ready\n'
                             '_SOUND_LIB NAME=r2_done'
@@ -34380,7 +34427,7 @@ def watch(directory, interval=5.0, once=False):
                         _msg89 += ' | core %s' % POSTPROC_BUILD
                         for _n89 in info_l.get('notes', [])[:2]:
                             _msg89 += ' | ' + _n89
-                        _moonraker_gcode(
+                        _job_report(
                             'RESPOND MSG="%s"\nM117 Litho ready\n'
                             '_SOUND_LIB NAME=r2_done' % _msg89
                             + _sel_line(rvq, _rel89))
@@ -34478,7 +34525,7 @@ def watch(directory, interval=5.0, once=False):
                         _msg267 += ' | core %s' % POSTPROC_BUILD
                         for _n267 in _si.get('notes', [])[:2]:
                             _msg267 += ' | ' + _n267
-                        _moonraker_gcode(
+                        _job_report(
                             'RESPOND MSG="%s"\nM117 Stencil ready\n'
                             '_SOUND_LIB NAME=r2_done' % _msg267
                             + _sel_line(rvq, _rel267))
@@ -34654,7 +34701,7 @@ def watch(directory, interval=5.0, once=False):
                                        if _mi270['sectors'] == 2 else ''))
                             for _n270 in _mi270.get('notes', [])[:3]:
                                 _mmsg270 += ' | ' + _n270
-                            _moonraker_gcode(
+                            _job_report(
                                 'RESPOND MSG="%s"\nM117 Mold ready\n'
                                 '_SOUND_LIB NAME=r2_done' % _mmsg270
                                 + _sel_line(rv, _mrel270))
@@ -34820,7 +34867,7 @@ def watch(directory, interval=5.0, once=False):
                         _mbmsg273 += ' | core %s' % POSTPROC_BUILD
                         for _nb273 in _mi273.get('notes', [])[:3]:
                             _mbmsg273 += ' | ' + _nb273
-                        _moonraker_gcode(
+                        _job_report(
                             'RESPOND MSG="%s"\nM117 Blank mold ready\n'
                             '_SOUND_LIB NAME=r2_done' % _mbmsg273
                             + _sel_line(rv, _mbrel273))
@@ -34930,7 +34977,7 @@ def watch(directory, interval=5.0, once=False):
                             info_c.get('color_names', info_c['colors']))
                         _cmsg120 += (' | M600 at every color change - the nozzle '
                                      'the next color is announced while you swap')
-                        _moonraker_gcode(
+                        _job_report(
                             'RESPOND MSG="%s"\nM117 ColorPic ready\n'
                             '_SOUND_LIB NAME=r2_done' % _cmsg120
                             + _sel_line(rvq, _crel120))
@@ -35016,7 +35063,7 @@ def watch(directory, interval=5.0, once=False):
                             _mode = str(values.get('botanical_export_mode', 'AUDIT') or 'AUDIT').upper()
                             _kind = 'botanicals_native' if _mode == 'NATIVE' else 'botanicals'
                             paths, message = run_export(_kind, values, directory, nozzle, bed, tick=_job_tick)
-                            _moonraker_gcode('RESPOND MSG="%s"' % message)
+                            _job_report('RESPOND MSG="%s"' % message)
                             return paths
                         accepted = _spawn_job('Botanicals', 'botanicals:%s' % _extra_nonce,
                                               _extra_job, ram_min=110)
@@ -35088,7 +35135,7 @@ def watch(directory, interval=5.0, once=False):
                             _bmsg121 += ' | ' + _n121
                         _bmsg121 += (' | every part its own object - a failed '
                                      'brick can be excluded and reprinted')
-                        _moonraker_gcode(
+                        _job_report(
                             'RESPOND MSG="%s"\nM117 Bricks ready\n'
                             '_SOUND_LIB NAME=r2_done' % _bmsg121
                             + _sel_line(rv, _brel121))
@@ -35224,7 +35271,7 @@ def watch(directory, interval=5.0, once=False):
                         # notify failure logs and retries next cycle, it
                         # never fakes a generation error.
                         try:
-                            _moonraker_gcode(
+                            _job_report(
                                 'RESPOND MSG="%s"\nM117 Kit ready\n'
                                 '_SOUND_LIB NAME=r2_done' % _kmsg125
                                 + _sel_line(rv, _krel125))
@@ -35328,7 +35375,7 @@ def watch(directory, interval=5.0, once=False):
                                          ' through-tubes (R132)')
                         for _n126 in _if126.get('notes', [])[:3]:
                             _fmsg126 += ' | ' + _n126
-                        _moonraker_gcode(
+                        _job_report(
                             'RESPOND MSG="%s"\nM117 Figures ready\n'
                             '_SOUND_LIB NAME=r2_done' % _fmsg126
                             + _sel_line(rv, _frel126))
@@ -35511,7 +35558,7 @@ def watch(directory, interval=5.0, once=False):
                                    info_s['old_size'][0], info_s['old_size'][1],
                                    info_s['new_size'][0], info_s['new_size'][1]))
                         try:
-                            _moonraker_gcode(
+                            _job_report(
                                 'RESPOND MSG=\"%s\"\nM117 Scale ready\n'
                                 '_SOUND_LIB NAME=r2_done' % _msg
                                 + _sel_line(rvq, os.path.relpath(out_s,
@@ -35566,7 +35613,7 @@ def watch(directory, interval=5.0, once=False):
                                     % (info_t['src'], info_t['file'],
                                        info_t['deg'], info_t['deg']))
                         try:
-                            _moonraker_gcode(
+                            _job_report(
                                 'RESPOND MSG=\"%s\"\nM117 Twist ready\n'
                                 '_SOUND_LIB NAME=r2_done' % _msg216t
                                 + _sel_line(rvq, os.path.relpath(out_t,
@@ -35634,7 +35681,7 @@ def watch(directory, interval=5.0, once=False):
                                     % (info_m['src'], info_m['file'],
                                        _what224, info_m['axis']))
                         try:
-                            _moonraker_gcode(
+                            _job_report(
                                 'RESPOND MSG=\"%s\"\nM117 Mirror ready\n'
                                 '_SOUND_LIB NAME=r2_done' % _msg224m
                                 + _sel_line(rvq, os.path.relpath(out_m,
@@ -36058,7 +36105,7 @@ def watch(directory, interval=5.0, once=False):
                         _finalize_before_ready([path], src=os.path.join(directory, rel))
                         _rel259 = os.path.relpath(path, directory)
                         try:
-                            _moonraker_gcode(
+                            _job_report(
                                 'RESPOND MSG="Toolchain done: %s through '
                                 '%s (%d steps: %s) -> %s - only the last '
                                 'output stays"\nM117 Chain ready\n'
@@ -36162,7 +36209,7 @@ def watch(directory, interval=5.0, once=False):
                                    info_c['segments_upper'],
                                    info_c['segments_lower']))
                         try:
-                            _moonraker_gcode(
+                            _job_report(
                                 'RESPOND MSG=\"%s\"\nM117 Cake ready\n'
                                 '_SOUND_LIB NAME=r2_done' % _msg
                                 + _sel_line(rvq, os.path.relpath(
@@ -36262,7 +36309,7 @@ def watch(directory, interval=5.0, once=False):
                                    info_sa['diameter'], info_sa['anchors'],
                                    info_sa['lines'], info_sa['bands']))
                         try:
-                            _moonraker_gcode(
+                            _job_report(
                                 'RESPOND MSG=\"%s\"\n'
                                 'M117 ArtisticStrings ready\n'
                                 '_SOUND_LIB NAME=r2_done' % _msg
@@ -36745,7 +36792,7 @@ def watch(directory, interval=5.0, once=False):
                                                rv, ' - selected',
                                                ' - start it from the file '
                                                'list')))
-                            _moonraker_gcode(
+                            _job_report(
                                 'RESPOND MSG="%s"\nM117 Plot ready\n'
                                 '_SOUND_LIB NAME=r2_done' % _msg
                                 + _sel_line(rv, os.path.relpath(out, directory)))

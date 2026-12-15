@@ -95,6 +95,7 @@ class CollageTests(unittest.TestCase):
             env=dict(vars(pp), directory=d, _st_p267=src, _st_src267='sample.png', rv={},
                      _st_par267=dict(mode='COLLAGE',size_mm=40,steps=2,out_dir=str(output)),
                      _moonraker_gcode=lambda text:messages.append(text),
+                     _job_report=lambda text:messages.append(text) or True,
                      _sel_line=lambda rv,rel:'\nSELECT '+rel,
                      _sel_note=lambda rv,text:text)
             module=ast.fix_missing_locations(ast.Module(body=[deepcopy(node)], type_ignores=[]))
