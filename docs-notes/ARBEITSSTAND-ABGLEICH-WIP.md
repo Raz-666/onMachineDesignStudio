@@ -252,10 +252,10 @@ bestanden. Kein tatsächlicher Abdruck, Griff-/Passungs- oder Drucktest. Die
 bestehenden PDFs sind für diese neue Wahl noch nicht aktualisiert. Der übrige
 Bildblock, die Rund-Collage und der projektweite Altstandsabgleich sind offen.
 
-### Rund-Collage: laufender Entwurf (nicht druckfertig)
+### Rund-Collage: vorheriger Entwurf (historischer Stand)
 
-`make_stencil(..., mode='COLLAGE')` ist ein unvollständiger Entwicklungsstand,
-noch nicht über LCD/Makro/Watcher erreichbar. Ein synthetisches Querformat
+`make_stencil(..., mode='COLLAGE')` war bei diesem Zwischenstand noch
+nicht über LCD/Makro/Watcher erreichbar; siehe den neueren Integrationsfortschritt unten. Ein synthetisches Querformat
 (100 × 60 px, drei Tonwerte, 55 mm Bildkante, Bett 220 × 220 mm) erzeugte
 drei Dateien in etwa einer Sekunde; das ist kein Geometrie- oder Drucknachweis.
 Der bestehende Spray-Schablonentest lief mit 34/34 durch.
@@ -265,3 +265,22 @@ mehrteiliger Ausgaben, Dateiliste/Löschen/Queue sowie reale Druckbarkeit geprü
 und fertiggestellt werden. Die bestehende Dateiliste darf nicht durch einen
 breiten Namensfilter zum Löschen beliebiger Nutzerdateien erweitert werden.
 Der Projektabgleich und Installationsaudit sind weiterhin offen.
+
+### Rund-Collage: Integrationsfortschritt
+
+Nach Wiederherstellung des gepushten Stands (der Arbeitsbereich erschien zuvor
+auf d9d1c7b mit alten lokalen Änderungen; diese sind zusätzlich im Stash und
+in `R2-VOR-ABGLEICH-ALTSTAND-NICHT-INSTALLIEREN.zip` gesichert) wurde das
+Collage-Menü mit dem Stencil-Watcher verbunden. Die Lagen werden vor
+Veröffentlichung privat gebaut und metadatafertig gemacht; ein nicht
+verbundenes Motiv führt zum Fehler, bei Publikationsfehler werden bereits neu
+angelegte Lagen zurückgenommen. Der Dateisatz ist nicht atomar gleichzeitig
+sichtbar und Abstürze/konkurrierende Zugriffe sind nicht transaktional
+abgesichert. Das ist keine physikalische Druck- oder Passungsprüfung. Der
+Projektabgleich und Installationsaudit bleiben offen.
+
+Offline-Nachweise: fünf Collage-Integrationstests einschließlich realem
+Watcher-Callback, Hoch-/Querformat, verbundenen Masken, Löchern, Bettgrenzen
+inklusive Brim, Kollisionen, Abbruch und Fehler-Rollback; Spray-Regression
+34/34. Dies ersetzt weder Klipper-/Moonraker-Betrieb auf einem Drucker noch
+mechanische Prüfungen der rasterisierten Stege und Lochpassung.

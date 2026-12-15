@@ -5679,3 +5679,18 @@ the displayed radial wall estimate does not guarantee adhesion. Inspect the
 resulting path and verify layer bonding on the printer. Live ironing flow is
 relative to the original file ironing share when that metadata is available;
 otherwise it is a relative multiplier, not a known absolute slicer share.
+
+### Rund-Collage aus einem Bild (Arbeitsstand)
+
+Unter **Generator → Stencil → Settings → Art** zwischen `SPRAY` und `COLLAGE`
+umschalten und wie bisher unter **Images (Create)** ein hochgeladenes Bild
+wählen. `SPRAY` erzeugt Sprühschablonen; `COLLAGE` erzeugt eine runde
+Grundplatte und bis zu drei separat zu druckende, zunehmend dunkle Lagen im
+Ordner `Collage`. Mindestens zwei Lagen werden verwendet. Das vollständige
+Bildformat wird in den Kreis eingepasst; bei Platzmangel wird verkleinert.
+Die vier Löcher dienen zur Ausrichtung mit separaten Stiften, die hier nicht
+mitgeliefert werden. Verbindungsstege und ein umlaufender Tragrand bleiben
+sichtbar. Negativeinstellung gilt nur für Spray. Vor dem Druck Vorschau,
+Stege, Lochpassung und Farbwirkung prüfen: Rasterdetails können entfallen;
+es gibt noch keinen realen Druck- oder Passungsnachweis. Zusammengehörige
+Dateien zunächst vollständig herunterladen bzw. prüfen, dann einzeln drucken.

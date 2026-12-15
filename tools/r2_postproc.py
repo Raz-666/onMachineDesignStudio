@@ -10467,7 +10467,7 @@ GEN_SUBDIRS = {
     # 'stencil') but the key was never registered: every stencil press
     # would have died in a KeyError at the device (batteries bypass the
     # watcher, so no gate saw it).
-    'stencil': 'Stencil', 'mold': 'Molds',
+    'stencil': 'Stencil', 'collage': 'Collage', 'mold': 'Molds',
 }
 GEN_FOLDER_NAMES = sorted(set(GEN_SUBDIRS.values()))
 _SD_EXT151 = ('.gcode', '.g', '.gco', '.png', '.jpg', '.jpeg',
@@ -10643,6 +10643,13 @@ def _gen_file_safe_path(rel):
     # These paths enter a Klipper command, not shell-escaped arguments.
     return (isinstance(rel, str) and rel and all(
         ch not in "'\"\\;#" and ord(ch) >= 32 and ord(ch) != 127 for ch in rel))
+
+
+def _is_collage_path(rel):
+    # The new naming convention is recognized ONLY in its dedicated folder.
+    return (isinstance(rel, str) and re.fullmatch(
+        r'Collage/[A-Za-z0-9.][A-Za-z0-9.-]*-Collage[1-4]B*\.gcode', rel) is not None
+        and '..' not in rel.split('/'))
 
 
 def _is_gen_name(name):
@@ -15994,6 +16001,7 @@ def _collage_connect(mask, allowed, seed, width, limit=80):
     width = max(1, int(width))
     count = 0
     for _ in range(limit + 1):
+        _job_tick()
         seen = [[False] * cols for _ in range(rows)]
         q = deque([seed]); seen[seed[0]][seed[1]] = True
         while q:
@@ -16037,7 +16045,7 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
                  frame_w=8.0, hole_d=4.2, negative=False, brim_loops=4,
                  material='PLA', bed=None, bed_margin=6.0, nozzle=0.4,
                  out_dir='.', version=1, source_revision=None, algorithm='LINEAR',
-                 mode='SPRAY'):
+                 mode='SPRAY', _collage_staged=False):
     """R267 (J9): image -> SPRAY STENCILS, one flat plate per tone band.
 
     The image is contrast-stretched, quantized into `steps` tone bands
@@ -16055,6 +16063,46 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     mode = str(mode or 'SPRAY').upper()
     if mode not in ('SPRAY', 'COLLAGE'):
         raise ValueError('stencil mode must be SPRAY or COLLAGE')
+    if mode == 'COLLAGE' and not _collage_staged:
+        # Build all layers privately; errors and cancellation never leave a
+        # misleading partial set. Publication is individually no-clobber, not
+        # a filesystem-atomic transaction across multiple filenames.
+        import tempfile
+        from r2_output_names import b_suffix
+        published = []
+        with tempfile.TemporaryDirectory(prefix='.r2collage-', dir=out_dir) as tmp:
+            _, info = make_stencil(src, steps=steps, size_mm=size_mm, layer_h=layer_h,
+                thick=thick, frame_w=frame_w, hole_d=hole_d, negative=negative,
+                brim_loops=brim_loops, material=material, bed=bed, bed_margin=bed_margin,
+                nozzle=nozzle, out_dir=tmp, version=version, source_revision=source_revision,
+                algorithm=algorithm, mode=mode, _collage_staged=True)
+            staged = [os.path.join(tmp, name) for name in info['files']]
+            _finalize_before_ready(staged)
+            try:
+                for source in staged:
+                    _job_tick()
+                    name = os.path.basename(source)
+                    for _ in range(10000):
+                        target = os.path.join(out_dir, name)
+                        try:
+                            os.link(source, target)
+                            published.append((target, os.stat(source).st_ino))
+                            break
+                        except FileExistsError:
+                            name = b_suffix(name)
+                    else:
+                        raise FileExistsError('10,000 collage name variants occupied')
+            except BaseException:
+                for target, ino in published:
+                    try:
+                        if os.stat(target, follow_symlinks=False).st_ino == ino:
+                            os.unlink(target)
+                    except FileNotFoundError:
+                        pass
+                raise
+        info['files'] = [os.path.basename(path) for path, _ in published]
+        info['file'] = info['files'][0]
+        return published[0][0], info
     single_stencil = mode == 'SPRAY' and int(steps or 3) == 1
     S = max(2, min(int(steps or 3), 4))
     size_mm = max(40.0, min(float(size_mm or 100.0), 220.0))
@@ -16352,6 +16400,8 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
             nbr, ok = _stencil_bridges267(mask, bw)
         bridges_all.append(nbr)
         if not ok:
+            if mode == 'COLLAGE':
+                raise ValueError('%s: could not connect all islands to the carrier' % label)
             notes.append('%s: bridge fallback - an island stayed separate'
                          ' after 80 bridges' % label)
         masks.append((label, mask))
@@ -33587,7 +33637,8 @@ def watch(directory, interval=5.0, once=False):
                 # R146 (.107): entries can carry a subfolder (Labels/x.gcode)
                 _grel146 = str(rv.get('gen_del_file', '') or '').strip().lstrip('/')
                 _gfn = os.path.basename(_grel146)
-                if (not _is_gen_name(_gfn)
+                if (not (_is_gen_name(_gfn) or (_is_collage_path(_grel146)
+                        and not os.path.islink(os.path.join(directory, 'Collage'))))
                         or not _grel146 or '..' in _grel146.split('/')):
                     _moonraker_gcode(
                         'RESPOND MSG=\"File delete refused: %s is not a '
@@ -34360,6 +34411,7 @@ def watch(directory, interval=5.0, once=False):
                     'config', 'printer.cfg'))
                 _st_par267 = dict(
                     source_revision=_st_rev267,
+                    mode=str(rv.get('stencil_mode', 'SPRAY') or 'SPRAY').upper(),
                     algorithm=str(rv.get('stencil_algorithm', 'LINEAR') or 'LINEAR').upper(),
                     steps=max(1, min(int(_vfl267('stencil_steps', 3)), 4)),
                     size_mm=_vfl267('stencil_size', 100.0),
@@ -34370,26 +34422,27 @@ def watch(directory, interval=5.0, once=False):
                     negative=_vbl267('stencil_negative', False),
                     material=str(rv.get('material', 'PLA') or 'PLA'),
                     bed=_st_bed267, nozzle=_gen_nozzle(directory),
-                    out_dir=_gensub(directory, 'stencil'),
+                    out_dir=_gensub(directory, 'collage' if str(rv.get('stencil_mode', 'SPRAY') or 'SPRAY').upper() == 'COLLAGE' else 'stencil'),
                     version=max(1, min(int(_vfl267('gen_version', 1)), 99)))
 
                 def _stl_job267(p=_st_p267, params=_st_par267,
                                 src=_st_src267, rvq=dict(rv)):
                     try:
                         _first, _si = make_stencil(p, **params)
-                        _files267 = [os.path.join(directory, fn)
+                        _files267 = [os.path.join(params['out_dir'], fn)
                                      for fn in _si['files']]
-                        _finalize_before_ready(_files267)
+                        if _si['mode'] != 'COLLAGE':
+                            _finalize_before_ready(_files267)
                         _rel267 = os.path.relpath(_files267[0], directory)
-                        _msg267 = ('Stencil: %d plate(s) from %s - %.0fx%.0fmm,'
+                        _msg267 = ('%s: %d plate(s) from %s - %.0fx%.0fmm,'
                                    ' %.1fmm thick, %d tone band(s), bridges %s,'
                                    ' 4 registration holes D%.1fmm - lightest'
                                    ' first, darkest last, stack on pins'
-                                   ' - selected for printing'
-                                   % (len(_files267), src, _si['width'],
+                                   % (_si['mode'], len(_files267), src, _si['width'],
                                       _si['height'], _si['thickness'],
                                       _si['steps'], _si['bridges'],
                                       _si['hole_d']))
+                        _msg267 += _sel_note(rvq, ' - selected for printing')
                         _msg267 += ' | core %s' % POSTPROC_BUILD
                         for _n267 in _si.get('notes', [])[:2]:
                             _msg267 += ' | ' + _n267
@@ -36838,7 +36891,7 @@ def watch(directory, interval=5.0, once=False):
                 # R160 (.120): Vnn_ leads (no 00_), legacy names still listed.
                 _gfe146 = []
                 def _add_gen146(folder, name, rel):
-                    if not _is_gen_name(name) or not _gen_file_safe_path(rel):
+                    if not (_is_gen_name(name) or _is_collage_path(rel)) or not _gen_file_safe_path(rel):
                         return
                     path = os.path.join(folder, name)
                     try:
