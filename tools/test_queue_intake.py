@@ -79,7 +79,7 @@ class IntakeTests(unittest.TestCase):
             for req in requests: intake.persist(*req)
             journal=DurableQueue(data)
             self.addCleanup(journal.close)
-            raw=journal.queued(); self.assertEqual(9,len(raw))
+            raw=journal.queued(); self.assertEqual(11,len(raw))
             payloads=[]
             for jid, raw_kind, snapshot in raw:
                 kind=raw_kind.split(':',1)[1]
@@ -89,9 +89,10 @@ class IntakeTests(unittest.TestCase):
             self.assertEqual([1.1,1.1,1.3],[round(p['args']['sx'],2) for k,p in payloads if k=='scale'])
             self.assertEqual([15.,45.],[p['args']['deg'] for k,p in payloads if k=='twist'])
             self.assertEqual(['x','y'],[p['args']['axis'] for k,p in payloads if k=='mirror'])
-            self.assertEqual([1.5,1.5],[p['args']['z_offset'] for k,p in payloads if k=='cake'])
+            self.assertEqual([1.5]*4,[p['args']['z_offset'] for k,p in payloads if k=='cake'])
+            self.assertEqual(['UPPER','LOWER','UPPER','LOWER'],[p['args']['part'] for k,p in payloads if k=='cake'])
             journal.close(); journal=DurableQueue(data); self.addCleanup(journal.close)
-            restored=journal.queued(); self.assertEqual(9,len(restored))
+            restored=journal.queued(); self.assertEqual(11,len(restored))
             state,reg,messages,env=QueueLifecycle().make_queue(root)
             state.update(durable_journal=journal, durable_jobs={}, durable_ready=True)
             node=copy.deepcopy(FUNCTIONS['_durable_job'])
@@ -116,7 +117,7 @@ class IntakeTests(unittest.TestCase):
             self.assertEqual(11,sum('_SELECT_FILE FILE=' in message for message in messages))
             self.assertEqual([],journal.queued())
             with journal._connect() as db:
-                self.assertEqual([('completed',)]*9,db.execute('SELECT state FROM jobs ORDER BY rowid').fetchall())
+                self.assertEqual([('completed',)]*11,db.execute('SELECT state FROM jobs ORDER BY rowid').fetchall())
 
     def test_scale_twist_and_cake_use_configured_bed_not_source_file(self):
         from test_queue_lifecycle_block import QueueLifecycle, FUNCTIONS

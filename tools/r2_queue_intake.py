@@ -178,8 +178,83 @@ def snapshot_lock(data_dir, blocking=True):
         os.close(fd)
 
 
+def _persist_cake_pair(root, values, request_id):
+    """Commit the two independent cake halves together, with private inputs."""
+    if not re.fullmatch(r'[0-9a-f]{32}', request_id):
+        raise ValueError('invalid request id')
+    child = hashlib.sha256(('cake-lower:'+request_id).encode()).hexdigest()[:32]
+    ids = (request_id, child)
+    data_dir = os.path.dirname(os.path.abspath(root).rstrip('/'))
+    path = os.path.join(data_dir, '.r2-generator-queue.sqlite3')
+    created = []
+    with snapshot_lock(data_dir):
+        try:
+            sources=[]
+            for jid, part in zip(ids, ('UPPER', 'LOWER')):
+                existed=os.path.lexists(os.path.join(_snapshot_base(root),jid))
+                ref,revision,_=_copy_snapshot(root,str(values.get('cake_file') or ''),jid,'source')
+                if not existed: created.append(jid)
+                local=resolve_snapshot(root,ref)
+                digest=hashlib.sha256()
+                with open(local,'rb') as stream:
+                    for block in iter(lambda: stream.read(1024*1024),b''): digest.update(block)
+                item=dict(values,part=part)
+                body={'schema':1,'data':{'values':item,'source':str(values['cake_file']),
+                      'revision':revision,'map_revision':None,'preset_revision':None,
+                      'source_copy':ref,'map_copy':None,'preset_copy':None}}
+                text=json.dumps(body,ensure_ascii=True,sort_keys=True,allow_nan=False)
+                if len(text.encode())>MAX_PAYLOAD:raise ValueError('request too large')
+                sources.append((jid,text,digest.digest()))
+            if sources[0][2] != sources[1][2]:
+                raise ValueError('source changed while accepting cake halves')
+            fd=os.open(path,os.O_CREAT|os.O_RDWR|getattr(os,'O_NOFOLLOW',0),0o600)
+            try:
+                st=os.fstat(fd)
+                if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1: raise ValueError('unsafe queue database')
+                os.fchmod(fd,0o600)
+            finally: os.close(fd)
+            db=sqlite3.connect(path,timeout=5)
+            try:
+                db.execute('PRAGMA synchronous=FULL');db.execute('PRAGMA journal_mode=DELETE')
+                db.execute('CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT NOT NULL, state TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL, detail TEXT NOT NULL DEFAULT "")')
+                db.execute('BEGIN IMMEDIATE')
+                existing=[db.execute('SELECT kind,payload FROM jobs WHERE id=?',(jid,)).fetchone() for jid,_,_ in sources]
+                for previous,(_,text,_) in zip(existing,sources):
+                    if previous and previous != ('intake:cake',text): raise ValueError('request id already used')
+                missing=sum(row is None for row in existing)
+                count=db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
+                if count+missing>MAX_PENDING:raise ValueError('queue full')
+                now=time.time()
+                for previous,(jid,text,_) in zip(existing,sources):
+                    if previous is None:
+                        db.execute('INSERT INTO jobs(id,kind,payload,state,created,updated) VALUES(?,?,?,?,?,?)',
+                                   (jid,'intake:cake',text,'queued',now,now))
+                db.commit()
+            except BaseException:
+                db.rollback();raise
+            finally:db.close()
+        except BaseException:
+            # Only discard a newly created copy when the database proves that
+            # the matching record is absent; uncertain commits keep their data.
+            for jid in created:
+                try:
+                    if not os.path.exists(path): absent=True
+                    else:
+                        from pathlib import Path
+                        db=sqlite3.connect(Path(path).as_uri()+'?mode=ro',uri=True,timeout=5)
+                        try: absent=db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() is None
+                        finally:db.close()
+                    if absent:discard_snapshot(data_dir,jid)
+                except (OSError,sqlite3.Error,ValueError):
+                    logging.exception('cake snapshot cleanup deferred')
+            raise
+    return request_id
+
+
 def persist(root, kind, values, request_id):
     """Protect a complete intake against concurrent snapshot reconciliation."""
+    if kind == 'cake' and str(values.get('part','')).upper() == 'BOTH':
+        return _persist_cake_pair(root, values, request_id)
     data_dir = os.path.dirname(os.path.abspath(root).rstrip('/'))
     with snapshot_lock(data_dir):
         valid_id = isinstance(request_id, str) and re.fullmatch(r'[0-9a-f]{32}', request_id)
@@ -601,7 +676,7 @@ class QueueIntake:
                     self.reactor.register_async_callback(finish)
                 else:
                     persist(root, kind, values, jid)
-                    message = '[queue] %s %s saved - waits for safe idle' % (kind, jid)
+                    message = ('[queue] Cake: 2 independent halves saved - wait for safe idle' if kind == 'cake' and str(values.get('part','')).upper() == 'BOTH' else '[queue] %s %s saved - waits for safe idle' % (kind, jid))
                     self.reactor.register_async_callback(lambda eventtime, msg=message: self.gcode.respond_info(msg))
             except Exception:
                 logging.exception('R2 queue intake operation failed for %s', jid)

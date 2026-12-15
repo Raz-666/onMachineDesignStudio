@@ -417,3 +417,17 @@ Anfragen früherer Installationen erhalten. Die Übernahme des Optimized-Profils
 in die Klipper-Variablen erfolgt weiterhin bestmöglich; die eigentlichen
 Tuningdaten stehen auch in der Ausgabedatei. Drucker- und mechanische Tests
 stehen noch aus.
+
+### Cake: einzelne Hälften in der Queue
+
+Bei direktem `CAKE_APPLY PART=BOTH` speichert die Annahme jetzt zwei
+Queue-Einträge (UPPER und LOWER) in einer Datenbanktransaktion. Beide besitzen
+je eine unabhängige Kopie der Quelldatei; die Kopien werden beim Annehmen auf
+identischen Inhalt geprüft. Jede Hälfte kann einzeln abgebrochen werden; ein
+Fehler der zweiten entfernt eine bereits fertiggestellte erste Hälfte nicht.
+Die eigentliche geometrische Prüfung erfolgt weiterhin pro Job, nicht vor der
+Annahme: Eine ungeeignete Schnittebene kann daher fehlgeschlagene Jobs ergeben.
+Cake innerhalb einer Toolchain behält das bisherige Verzweigungsverhalten.
+Andere Mehrplatten-Generatoren sind noch nicht allgemein aufgeteilt; die
+Online-Katalogannahme und deren externe Quelldaten sind weiterhin nicht beim
+Annehmen dauerhaft eingefroren.

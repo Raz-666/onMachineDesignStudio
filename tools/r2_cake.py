@@ -479,10 +479,10 @@ def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
 
     if min_all[0] > max_all[0]:
         raise ValueError('no moves with X/Y in %s - nothing to cut' % base)
-    if min_up[2] > max_up[2]:
+    if want_up and min_up[2] > max_up[2]:
         raise ValueError('the plane is below the whole object - there is no '
                          'UPPER part (lower the Z offset or tilt)')
-    if min_lo[2] > max_lo[2]:
+    if want_lo and min_lo[2] > max_lo[2]:
         raise ValueError('the plane is above the whole object - there is no '
                          'LOWER part (raise the Z offset or tilt)')
 

@@ -34071,7 +34071,11 @@ def watch(directory, interval=5.0, once=False):
                         except Exception as _notice_error:
                             print('[queue] failed to notify invalid request: %r' % _notice_error, flush=True)
                         continue
-                    if _spawn_job(('Bricks plate %d/%d' % (payload['number'], payload['total'])) if kind == 'bricksplate' else kind.title(), 'persist:' + jid, fn,
+                    job_label = (('Bricks plate %d/%d' % (payload['number'], payload['total']))
+                                 if kind == 'bricksplate' else
+                                 ('Cake ' + str(payload.get('args', {}).get('part', ''))) if kind == 'cake'
+                                 else kind.title())
+                    if _spawn_job(job_label, 'persist:' + jid, fn,
                                   ram_min=500 if kind == 'bricksplate' else (110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures', 'brickkit', 'botanicals', 'filefix', 'obj', 'optimized') else 60),
                                   replay_id=jid):
                         _durable_seen.add(jid)
