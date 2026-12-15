@@ -13,7 +13,15 @@ VARIANTS = {
         'presets': ((30.0, 30.0, 30.0), (45.0, 30.0, 25.0),
                     (30.0, 30.0, 50.0)),
     },
+    'BOXLOCK': {
+        'presets': ((30.0, 30.0, 30.0), (45.0, 30.0, 25.0),
+                    (30.0, 30.0, 50.0)),
+    },
     'BAG': {
+        'presets': ((30.0, 15.0, 35.0), (45.0, 20.0, 50.0),
+                    (35.0, 20.0, 65.0)),
+    },
+    'BAGLOCK': {
         'presets': ((30.0, 15.0, 35.0), (45.0, 20.0, 50.0),
                     (35.0, 20.0, 65.0)),
     },
@@ -35,9 +43,9 @@ def footprint(width, depth, height, variant='BOX'):
     variant = str(variant).upper()
     if variant not in VARIANTS:
         raise ValueError('unknown package variant')
-    seam = max(7.0, min(12.0, depth * 0.3))
+    seam = max(10.0, min(16.0, depth * 0.4))
     lip = max(6.0, min(12.0, depth * 0.3))
-    handle = max(10.0, min(18.0, width * 0.25)) if variant == 'BAG' else 0.0
+    handle = max(10.0, min(18.0, width * 0.25)) if variant.startswith('BAG') else 0.0
     return 2 * (width + depth) + seam, height + 2 * depth + 2 * lip + handle
 
 

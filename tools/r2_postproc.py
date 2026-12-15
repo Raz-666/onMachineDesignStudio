@@ -10478,7 +10478,7 @@ GEN_SUBDIRS = {
     'colorpic': 'ColorPic', 'bricks': 'Bricks', 'kit': 'Kit',
     'figures': 'Figures', 'plot': 'Plot', 'plotcal': 'Plot',
     'range': 'Range', 'texture': 'Texture', 'towers': 'Towers',
-    'scale': 'Scale', 'cake': 'Cake', 'stringart': 'StringArt',
+    'scale': 'Scale', 'cake': 'Cake', 'stringart': 'StringArt', 'giftbox': 'Giftbox',
     'shapes': 'Shapes', 'twist': 'Twist', 'mirror': 'Mirror',
     'toolchain': 'Toolchain', 'blocks': 'Blocks',
     # R270 (J2): the mold outputs. The 'stencil' entry is the V5 LATENCY
@@ -10717,6 +10717,7 @@ def _is_new_gen_path(rel):
         'ColorPic': r'ColorPicB*',
         'Plot': r'PlotB*',
         'StringArt': r'StringArtB*',
+        'Giftbox': r'Giftbox(?:P[123])?B*',
         'Stencil': r'Stencil[1-4]?B*',
         'Collage': r'Collage[1-4]B*',
     }
@@ -16628,6 +16629,137 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
             'mode': mode, 'speckle_area_mm2': speckle_area_mm2, 'registration_cells': _holes267,
             'negative': bool(negative) if mode == 'SPRAY' else False}
     return os.path.join(out_dir, files[0]), info
+
+
+def make_giftbox(width=30, depth=30, height=30, variant='BOX', layers=2,
+                 adhesion='OFF', ironing=False, speed=30.0, material='PLA',
+                 priority=('width','depth','height'), bed=None, bed_margin=6.0,
+                 nozzle=0.6, out_dir='.', tick=None):
+    """Generate a thin, one-piece folding blank with slots and fold bands.
+
+    Closure/hinge/handle fit is experimental and depends on printed material.
+    The most recently edited dimension has highest fitting priority.
+    """
+    from r2_giftbox_plan import fit_dimensions, VARIANTS
+    from r2_giftbox_geometry import blank_mask
+    variant = str(variant).upper()
+    adhesion = str(adhesion).upper()
+    material = str(material or 'PLA').upper()
+    speed, nozzle = float(speed), float(nozzle)
+    layers = int(layers)
+    if variant not in VARIANTS or adhesion not in ('OFF','BRIM','SKIRT'):
+        raise ValueError('unknown giftbox variant or adhesion')
+    if material not in ('PLA','PETG','ABS','ASA','TPU'):
+        raise ValueError('unsupported material')
+    if not math.isfinite(speed) or not 10 <= speed <= 100 or not math.isfinite(nozzle) or not .25 <= nozzle <= 1.2:
+        raise ValueError('invalid speed or nozzle')
+    if layers not in (1,2,3):
+        raise ValueError('giftbox layers must be 1..3')
+    if bed is None:
+        bed = (0,-3,220,217)
+    pitch=max(.3,nozzle)
+    reserve = max(4.0, 5.0*pitch) if adhesion != 'OFF' else 0.0
+    fit=fit_dimensions(width,depth,height,bed,variant=variant,margin=bed_margin+pitch,
+                       brim=reserve,priority=tuple(priority))
+    geo=blank_mask(fit['width'],fit['depth'],fit['height'],variant,pitch=pitch,
+                   fold_width=max(pitch, min(4.0,2*pitch)))
+    mask=geo['mask'];folds=geo['folds']
+    if fit['rotated']:
+        mask=[list(row) for row in zip(*mask[::-1])]
+        folds=[list(row) for row in zip(*folds[::-1])]
+    rows,cols=len(mask),len(mask[0]);W,H=cols*pitch,rows*pitch
+    bx0,by0,bx1,by1=map(float,bed)
+    x0=(bx0+bx1-W)/2;y0=(by0+by1-H)/2
+    if x0-reserve-pitch < bx0+bed_margin or y0-reserve-pitch < by0+bed_margin or x0+W+reserve+pitch > bx1-bed_margin or y0+H+reserve+pitch > by1-bed_margin:
+        raise ValueError('gift blank exceeds bed reserve')
+    layer_h=min(.2,nozzle*.65);ew=layer_h*pitch/FIL_AREA
+    lines=[];a=lines.append
+    a('; R2 GIFTBOX - EXPERIMENTAL one-piece flat folding net; check fit and flexibility')
+    a('; Nominal assembled W%.1f D%.1f H%.1f mm, %s, layers %d; cutouts and thin fold bands'
+      % (fit['width'],fit['depth'],fit['height'],variant,layers))
+    a('; Dimensions may be reduced to fit bed. Test closures with actual filament.')
+    types=['WALL-OUTER','SURFACE-BOTTOM','INFILL-SOLID','SURFACE-TOP']
+    if adhesion != 'OFF': types.insert(0,adhesion)
+    if ironing:types.append('IRONING')
+    a('_FILE_INFO MATERIAL=%s LAYER_HEIGHT=%.2f TOTAL_LAYERS=%d LINE_WIDTH=%.2f '
+      'FLOW_RATIO=1 NOZZLE=%.2f SPEED_INNER=%.1f SPEED_FIRST=%.1f SPEED_TRAVEL=120 TYPES=%s BY_OBJECT=0'
+      % (material,layer_h,layers,pitch,nozzle,speed,speed,','.join(types)))
+    a('EXCLUDE_OBJECT_DEFINE NAME=GIFTBOX CENTER=%.2f,%.2f POLYGON=[[%.2f,%.2f],[%.2f,%.2f],[%.2f,%.2f],[%.2f,%.2f]]'
+      % ((bx0+bx1)/2,(by0+by1)/2,x0,y0,x0+W,y0,x0+W,y0+H,x0,y0+H))
+    a('PRINT_START MATERIAL=%s LAYER_HEIGHT=%.2f TOTAL_LAYERS=%d OUTER_WALL_SPEED=%.1f'
+      % (material,layer_h,layers,speed))
+    a('G90');a('M83');a('M107')
+    pen=_Pen(lines,jump_d=6.0)
+    def runs(row):
+        start=None
+        for i,v in enumerate(row+[False]):
+            if v and start is None:start=i
+            elif not v and start is not None:
+                yield start,i-1;start=None
+    for li in range(1,layers+1):
+        if tick:tick()
+        z=round(li*layer_h,3);a(';LAYER_CHANGE');a(';Z:%.3f'%z);a('LAYER_MARK');pen.set_z(z)
+        a('EXCLUDE_OBJECT_START NAME=GIFTBOX')
+        current=mask if li==1 else [[mask[r][c] and not folds[r][c] for c in range(cols)] for r in range(rows)]
+        contours=_cell_contours(current,x0,y0,pitch)
+        if li == 1 and adhesion != 'OFF':
+            a(_apply_type_lines(adhesion))
+            if adhesion == 'SKIRT':
+                for distance in (4*pitch,3*pitch):
+                    _emit_loop(pen,_rect_loop(x0-distance,y0-distance,x0+W+distance,y0+H+distance),ew,speed*60)
+            else:
+                # Grow only outside the actual net, then trace its largest
+                # boundary. This avoids fragile offsets of concave corners and
+                # never draws a brim inside the locking or handle holes.
+                pad=4
+                grown=[[False]*(cols+2*pad) for _ in range(rows+2*pad)]
+                for rr in range(rows):
+                    grown[rr+pad][pad:pad+cols]=mask[rr][:]
+                rings=[]
+                for _ in range(3):
+                    if tick:tick()
+                    hh,ww=len(grown),len(grown[0])
+                    expanded=[[False]*ww for _ in range(hh)]
+                    for rr in range(hh):
+                        for cc in range(ww):
+                            expanded[rr][cc]=any(grown[yy][xx]
+                                for yy in range(max(0,rr-1),min(hh,rr+2))
+                                for xx in range(max(0,cc-1),min(ww,cc+2)))
+                    grown=expanded
+                    loops=_cell_contours(grown,x0-pad*pitch,y0-pad*pitch,pitch)
+                    if not loops:raise ValueError('giftbox brim has no perimeter')
+                    rings.append(max(loops,key=lambda loop:abs(sum(loop[i][0]*loop[(i+1)%len(loop)][1]-loop[(i+1)%len(loop)][0]*loop[i][1] for i in range(len(loop))))))
+                for loop in reversed(rings):_emit_loop(pen,loop,ew,speed*60)
+        a(_apply_type_lines('WALL-OUTER'))
+        for loop in contours:
+            if tick:tick()
+            _emit_loop(pen,loop,ew,speed*60)
+        feature='SURFACE-BOTTOM' if li==1 else ('SURFACE-TOP' if li==layers else 'INFILL-SOLID')
+        a(_apply_type_lines(feature))
+        for r,row in enumerate(current):
+            if tick and r%16==0:tick()
+            for left,right in runs(row):
+                yy=y0+(r+.5)*pitch
+                p=(x0+(left+.5)*pitch,yy);q=(x0+(right+.5)*pitch,yy)
+                if left==right:q=(p[0],p[1]+pitch*.25)
+                if r%2:p,q=q,p
+                pen.travel(*p);pen.extrude(q[0],q[1],math.dist(p,q)*ew,speed*60)
+        if ironing and li==layers:
+            a(_apply_type_lines('IRONING'))
+            for r,row in enumerate(current):
+                if tick and r%16==0:tick()
+                for left,right in runs(row):
+                    if left==right:continue
+                    yy=y0+(r+.5)*pitch;p=(x0+(left+.5)*pitch,yy);q=(x0+(right+.5)*pitch,yy)
+                    if r%2:p,q=q,p
+                    pen.travel(*p);pen.extrude(q[0],q[1],math.dist(p,q)*ew*.1,speed*60)
+        a('EXCLUDE_OBJECT_END NAME=GIFTBOX')
+    a('M107');a('PRINT_END')
+    os.makedirs(out_dir,exist_ok=True);output=os.path.join(out_dir,'giftbox.gcode')
+    with open(output,'x',encoding='utf8') as f:f.write('\n'.join(lines)+'\n')
+    _gen_normalize_speeds(output,print_f=speed*60,travel_f=7200,first_fraction=1.0)
+    return output, {'kind':'giftbox','fit':fit,'variant':variant,'layers':layers,
+                    'grid':(cols,rows),'footprint':(W,H),'experimental':True}
 
 
 def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
@@ -25702,7 +25834,7 @@ def _reconcile_generated_feature_header(path):
 
 
 def _gen_normalize_speeds(path, print_f=3600, travel_f=10800,
-                          accel=1500, travel_accel=8000, max_rate=400.0):
+                          accel=1500, travel_accel=8000, max_rate=400.0, first_fraction=0.5):
     """R159 (.119): ONE uniform speed image for a generated PRINT file -
     field rule: regular features 60 mm/s + 1500 mm/s2, travels 180 mm/s +
     8000 mm/s2. U46: first deposited Z per object is capped to half normal
@@ -25783,7 +25915,7 @@ def _gen_normalize_speeds(path, print_f=3600, travel_f=10800,
                                 r'\g<1>%g' % accel, ln)
                 ln = _re159.sub(r'(SPEED_TRAVEL=)[\d.]+',
                                 r'\g<1>%g' % (travel_f / 60.0), ln)
-                ln = _re159.sub(r'(SPEED_FIRST=)[\d.]+', r'\g<1>%g' % min(30,print_f/120.0), ln)
+                ln = _re159.sub(r'(SPEED_FIRST=)[\d.]+', r'\g<1>%g' % min(30,print_f*first_fraction/60.0), ln)
                 # R159 field rule: generated files start at 98% flow (their
                 # geometry does not inherit a slicer flow anyway)
                 ln = _re159.sub(r'(FLOW_RATIO=)[\d.]+', r'\g<1>0.98', ln)
@@ -25863,7 +25995,7 @@ def _gen_normalize_speeds(path, print_f=3600, travel_f=10800,
                 if _object159 not in _first_z159:
                     _first_z159[_object159] = _z159
                 if _z159 is None or _first_z159[_object159] is None or _z159 <= _first_z159[_object159]+.0001:
-                    _f159 = min(_f159, print_f*.5, 1800)
+                    _f159 = min(_f159, print_f*first_fraction, 1800)
             # R159 rate cap: the 8-bit MCU serial budget (~400 sustained
             # moves/s) - a 0.05mm text stroke cannot run 60mm/s (would be
             # 1200/s = 'Timer too close'). Every move runs as fast as the
@@ -31260,7 +31392,7 @@ def _texture_watch_params(rv, map_path, bed):
 def _intake_payload(kind, snapshot, directory):
     """Convert the saved Klipper snapshot without refreshing its revisions."""
     values = dict(snapshot['values'])
-    no_source = kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL')
+    no_source = kind == 'giftbox' or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     revision = tuple(snapshot.get('revision') or ())
     if no_source:
         if snapshot.get('source') or revision:
@@ -31314,6 +31446,27 @@ def _intake_payload(kind, snapshot, directory):
         if axis not in ('x', 'y') or len(obj) > 200 or any(ord(c) < 32 or c in '\";#' for c in obj):
             raise ValueError('invalid mirror axis or object name')
         payload['args'] = {'axis': axis, 'obj': obj or None}
+    elif kind == 'giftbox':
+        def number(key, default, lo, hi):
+            value=float(values.get('giftbox_'+key,default))
+            if not math.isfinite(value) or not lo <= value <= hi:
+                raise ValueError('invalid giftbox '+key)
+            return value
+        variant=str(values.get('giftbox_variant','BOX')).upper()
+        adhesion=str(values.get('giftbox_adhesion','OFF')).upper()
+        priority=str(values.get('giftbox_priority','width,depth,height')).lower().split(',')
+        raw_layers=number('layers',2,1,3)
+        ironing=number('ironing',0,0,1)
+        preset=number('preset',0,0,3)
+        if variant not in ('BOX','BOXLOCK','BAG','BAGLOCK') or adhesion not in ('OFF','BRIM','SKIRT'):
+            raise ValueError('invalid giftbox design or adhesion')
+        if raw_layers != int(raw_layers) or preset != int(preset) or ironing not in (0,1) or len(priority)!=3 or set(priority)!={'width','depth','height'}:
+            raise ValueError('invalid giftbox layers, ironing or dimension priority')
+        payload['args']=dict(width=number('width',30,10,400),depth=number('depth',30,10,400),
+            height=number('height',30,10,400),variant=variant,layers=int(raw_layers),
+            adhesion=adhesion,ironing=bool(ironing),speed=number('speed',30,10,100),
+            priority=priority,material=str(values.get('material','PLA') or 'PLA'),
+            preset=int(preset))
     elif kind == 'stringart':
         def number(key, default, lo, hi, integer=False):
             value = float(values.get(key, default))
@@ -32871,7 +33024,7 @@ def watch(directory, interval=5.0, once=False):
     def _durable_job(kind, payload):
         # Journal records are data, not executable Python. Constrain the source
         # again after reboot and refuse ordinary file replacement/edits.
-        no_source = kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL'
+        no_source = kind == 'giftbox' or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
         revision = tuple(payload.get('revision') or ())
         if no_source:
             if payload.get('source') or revision:
@@ -32896,6 +33049,27 @@ def watch(directory, interval=5.0, once=False):
                 output, info = transform(src, out_dir=_gensub(directory, kind), **args)
                 print('[%s] %s: completed' % (kind, info.get('file', output)), flush=True)
                 outputs = [output]
+            elif kind == 'giftbox':
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import b_suffix
+                args=dict(payload['args'])
+                preset=args.pop('preset',0)
+                cfg=os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+                output_dir=_gensub(directory,'giftbox')
+                with tempfile.TemporaryDirectory(prefix='.r2giftbox-',dir=output_dir) as private:
+                    output,info=make_giftbox(out_dir=private,bed=_bed_limits(cfg),
+                        nozzle=_gen_nozzle(directory),tick=_job_tick,**args)
+                    _finalize_before_ready([output])
+                    fit=info['fit']
+                    stem=('%s%dx%dx%d' % (args['variant'].title(), round(fit['width']),
+                            round(fit['depth']),round(fit['height'])))
+                    target=os.path.join(output_dir,stem+'-Giftbox'+('P%d'%preset if preset else '')+'.gcode')
+                    outputs=publish_group([(output,target)],collision=lambda p:os.path.join(
+                        output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
+                    if fit['adjusted']:
+                        _job_report('RESPOND MSG="Giftbox adjusted to bed: W%.1f D%.1f H%.1f mm"' %
+                            (fit['width'],fit['depth'],fit['height']))
             elif kind == 'stringart':
                 import tempfile
                 from r2_output_group import publish_group
@@ -33083,8 +33257,8 @@ def watch(directory, interval=5.0, once=False):
                 raise ValueError('unknown durable generator')
             if not no_source and _preview_key('', os.path.join(directory, rel)) != revision:
                 raise ValueError('Source changed during generation; inspect output and retry')
-            if kind in ('stencil', 'litho', 'colorpic', 'plot', 'stringart'):
-                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt'}[kind]
+            if kind in ('stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox'):
+                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt', 'giftbox': 'Giftbox'}[kind]
                 _job_report('RESPOND MSG="%s: %d file(s) ready - select in file list"\n'
                             'M117 %s ready\n_SOUND_LIB NAME=r2_done' % (label, len(outputs), label))
             # Durable modifiers can rely solely on the broad
@@ -33297,7 +33471,7 @@ def watch(directory, interval=5.0, once=False):
                             print('[queue] failed to notify invalid request: %r' % _notice_error, flush=True)
                         continue
                     if _spawn_job(kind.title(), 'persist:' + jid, fn,
-                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart') else 60,
+                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox') else 60,
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1

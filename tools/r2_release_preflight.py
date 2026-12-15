@@ -169,6 +169,9 @@ def inspect_zip(path, expected_sha256, version):
                               markers['tools/r2_postproc.py']) and
                         'tools/r2_imaging.py' not in files):
                     raise PreflightError('postprocessor imaging module missing')
+                if (b'from r2_giftbox_geometry import' in markers['tools/r2_postproc.py'] and
+                        not {'tools/r2_giftbox_geometry.py', 'tools/r2_giftbox_plan.py'} <= files):
+                    raise PreflightError('giftbox geometry or planning module missing')
                 legacy = markers['tools/r2_postproc_next.py']
                 legacy_versions = re.findall(rb"(?m)^POSTPROC_RELEASE\s*=\s*'([^']+)'", legacy)
                 shim = (b'R2_POSTPROC_COMPAT_SHIM = 1' in legacy and

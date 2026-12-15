@@ -640,3 +640,22 @@ Nutzerentscheidungen prüfen. Aktueller Nachweis und offene Abweichungen:
 [ARBEITSSTAND-ABGLEICH-WIP.md](ARBEITSSTAND-ABGLEICH-WIP.md). Ein ZIP allein
 zählt nicht als Integration. Erst danach WIP-ZIP sichern und Bildblock fortsetzen;
 Geschenkverpackung bleibt bis dahin nachrangig.
+
+### Geschenkverpackung: integrierter Entwurf
+
+Ein erster druckerwärts angeschlossener Entwurf liegt jetzt in der Projekt-Queue:
+vier Ausführungen (Schachtel/Tasche, jeweils zwei Flappenvarianten), je drei
+Größenvorlagen, getrennte Seiten-/Deckellaschen mit Schnittspalten, Faltzonen,
+Stecknasen und Schlitzen sowie Grifföffnungen. Ein dreistufiges flaches
+Druckbild lässt die Faltzonen auf einer Schicht. LCD-Maßänderungen berücksichtigen
+jüngste Änderung, Bettgröße und Rand für optionale Haftung; der Worker prüft
+nochmals. Brim, Skirt, Ironing und 30 mm/s als Vorgabe sind angeschlossen.
+Dateien werden über den Queue-Worker im eigenen Ordner kollisionsgeschützt
+veröffentlicht und die ursprüngliche Druckauswahl bleibt unangetastet.
+
+Der praktische Teil ist noch offen: insbesondere Nasen, Gegenstücke, Griff,
+Verschluss und wiederholtes Falten sind nicht gedruckt oder auf Kraft/Passung
+abgenommen. Das Design kann je nach Material und Düse Veränderungen brauchen.
+Die vier Varianten unterscheiden sich momentan hauptsächlich in Flappenlänge
+und Griffgeometrie; weitere Geometrievarianten und Kalibrierung bleiben Arbeit.
+Nur begrenzte Offline-Generierungs- und Queueprüfungen liefen bislang.

@@ -176,6 +176,7 @@ def build_zip(version,ref='HEAD',output_dir=None):
     needs_root_links = False
     needs_transform_safety = False
     needs_imaging = False
+    needs_giftbox = False
     for rel,pattern in [('macros/01_state.cfg',r"variable_version:\s*'([^']+)'"),
                         ('tools/r2_postproc.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'"),
                         ('tools/r2_postproc_next.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'"),
@@ -186,6 +187,7 @@ def build_zip(version,ref='HEAD',output_dir=None):
             if not (rel == 'tools/r2_postproc_next.py' and not marker and is_postproc_shim(raw)):
                 raise ValueError('Committed version does not match filename: '+rel)
         if rel in ('tools/r2_postproc.py', 'tools/r2_postproc_next.py'):
+            needs_giftbox |= 'from r2_giftbox_geometry import' in raw
             needs_root_links |= 'from r2_root_links import' in raw
             needs_transform_safety |= 'from r2_transform_safety import' in raw
             needs_imaging |= bool(re.search(r'(?m)^\s*(?:import r2_imaging\b|from r2_imaging\s+import\b)', raw))
@@ -212,6 +214,8 @@ def build_zip(version,ref='HEAD',output_dir=None):
         raise ValueError('Committed postprocessor requires missing tools/r2_transform_safety.py')
     if needs_imaging and 'tools/r2_imaging.py' not in selected:
         raise ValueError('Committed postprocessor requires missing tools/r2_imaging.py')
+    if needs_giftbox and not {'tools/r2_giftbox_geometry.py','tools/r2_giftbox_plan.py'} <= selected:
+        raise ValueError('Committed postprocessor requires giftbox geometry and plan modules')
     state = subprocess.check_output(['git', 'show', revision + ':macros/01_state.cfg'], cwd=REPO)
     if (re.search(rb'(?m)^\s*\[r2_sd_file_guard\]\s*$', state) and
             not {'tools/r2_sd_file_guard.py', 'tools/r2_install_sd_guard.py'} <= selected):

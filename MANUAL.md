@@ -1905,6 +1905,27 @@ it uses filled regions with true cell-edge walls; explicit contour modes remain
 available. Check the preview and print fit samples. Text stamps: **Labels**
 can do the same (`Labels > Settings > Stamp`, one label per job, mirrored text).
 
+**Gift packages (experimental)** — **Tools > Gift packages** creates a
+one-piece flat folding blank without a source file. Four styles are available:
+tuck box and short-flap box, handbag and short-flap handbag. Each offers three
+size presets. Width, depth and height are nominal folded panel dimensions;
+the most recently edited dimension has priority when the blank is fitted to
+the configured bed, including the fold, tab and brim/skirt allowance. When
+needed the dimensions are reduced and reported; the output filename records
+the fitted sizes and preset. The worker checks the fit again before writing.
+Choose one to three layers, optional brim or skirt and ironing. Default
+feature speed is 30 mm/s and remains adjustable through the usual pre-print
+and live feature controls. Generate through the queue and explicitly select
+the result in **SD Card > Generated**; the current held selection is not
+replaced.
+
+The first layer connects the net; additional layers omit the narrow fold bands.
+The design includes cut seams, locking fingers and slots, and finger openings
+on the handbag. These are new mechanical designs: check the flat preview and
+try the closures, handle and folds with the chosen material. Slot clearance,
+fold life, strength and actual assembled dimensions have not been established
+on the printer; narrow details can vary with nozzle and material.
+
 **Image limits and errors (.107f):** Lithophane, Stencil, ColorPic,
 StringArt PHOTO and raster Plotter accept regular image files up to 16 MiB,
 at most 2,000,000 source pixels and 8192 pixels per side. The decoded output
