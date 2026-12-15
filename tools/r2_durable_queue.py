@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Persistent, single-owner journal for explicitly supported generator jobs.
 
-Queued records can be reconstructed after a watcher restart. A running record
-is marked interrupted, never silently replayed: the process may already have
-published output. The journal is not a lock on the source file or printer.
+Saved generation jobs resume after a watcher restart. A planner whose child
+batch was committed is completed rather than planned twice. The journal is not
+a lock on the source file or a mechanism for resuming a physical print.
 """
 import fcntl
 from contextlib import contextmanager
@@ -35,9 +35,19 @@ class DurableQueue:
                            '(id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT NOT NULL, '
                            'state TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL, '
                            'detail TEXT NOT NULL DEFAULT "")')
-                db.execute("UPDATE jobs SET state='interrupted', updated=?, "
-                           "detail='watcher restarted while running; inspect outputs before retry' "
-                           "WHERE state='running'", (time.time(),))
+                db.execute('CREATE TABLE IF NOT EXISTS plate_batches '
+                           '(parent_id TEXT PRIMARY KEY, created REAL NOT NULL)')
+                recovering = list(db.execute("SELECT id,kind,payload FROM jobs "
+                                             "WHERE kind='strictsource' AND state IN ('running','interrupted')"))
+                # The batch marker and its children are committed together.
+                # If power was lost after that commit, do not plan them again.
+                db.execute("UPDATE jobs SET state='completed', updated=?, "
+                           "detail='child plate batch recovered after restart' "
+                           "WHERE state IN ('running','interrupted') AND id IN "
+                           "(SELECT parent_id FROM plate_batches)", (time.time(),))
+                db.execute("UPDATE jobs SET state='queued', updated=?, "
+                           "detail='automatically resumed after watcher restart' "
+                           "WHERE state IN ('running','interrupted')", (time.time(),))
             os.chmod(self.path, 0o600)
             try:
                 self.collect_snapshots()
@@ -45,6 +55,7 @@ class DurableQueue:
                 # Never prevent queue recovery because optional cleanup failed.
                 print('[queue] snapshot reconciliation deferred: %s' % exc, flush=True)
             try:
+                self._sync_strict_resumed(recovering)
                 self.reconcile_strict_reports()
             except (OSError, ValueError, sqlite3.Error) as exc:
                 print('[queue] strict report reconciliation deferred: %s' % exc, flush=True)
@@ -72,7 +83,7 @@ class DurableQueue:
     def collect_snapshots(self):
         """Collect only unowned/terminal snapshots, without racing intake.
 
-        Interrupted records remain for inspection. Unknown states, symlinks and
+        Queued/running inputs remain for retry. Unknown states, symlinks and
         anything not shaped like our private request directory are left alone.
         The nonblocking lock leaves a slow in-flight copy undisturbed.
         """
@@ -125,7 +136,7 @@ class DurableQueue:
                        (jid, kind, text, 'queued', now, now))
         return jid
 
-    def enqueue_plate_batch(self, records, kind='bricksplate'):
+    def enqueue_plate_batch(self, records, kind='bricksplate', parent_id=None):
         """Atomically publish a planned set of independently owned plate jobs.
 
         Files referenced by each payload must already be private snapshots; the
@@ -133,6 +144,9 @@ class DurableQueue:
         """
         if kind not in ('bricksplate','brickkit','frame','stencil','labels','litho','mold','moldblank','strictplate','strictsource','toolchain'):
             raise ValueError('unsupported plate batch kind')
+        if parent_id is not None and (not isinstance(parent_id,str) or len(parent_id)!=32 or
+                                      any(c not in '0123456789abcdef' for c in parent_id)):
+            raise ValueError('invalid plate batch parent')
         if not records or len(records) > self.MAX_PENDING:
             raise ValueError('invalid plate batch size')
         rows = []
@@ -151,6 +165,11 @@ class DurableQueue:
         now = time.time()
         with self._connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            if parent_id is not None:
+                parent = db.execute("SELECT state FROM jobs WHERE id=?", (parent_id,)).fetchone()
+                if not parent or parent[0] != 'running':
+                    raise ValueError('plate batch parent is not running')
+                db.execute('INSERT INTO plate_batches(parent_id,created) VALUES(?,?)', (parent_id,now))
             pending = db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
             if pending + len(rows) > self.MAX_PENDING:
                 raise ValueError('persistent generator queue full')
@@ -189,6 +208,20 @@ class DurableQueue:
             self._sync_cancelled_report(record, detail or 'cancelled in queue')
         if target in ('completed', 'failed', 'cancelled'):
             self._discard_snapshot(jid)
+
+    def _sync_strict_resumed(self, records):
+        from r2_queue_intake import sync_strict_states
+        groups = {}
+        for jid, kind, text in records:
+            try:
+                root = json.loads(text)['data'].get('plan_root', 'gcodes')
+                if not isinstance(root, str) or root in ('', '.', '..') or os.path.basename(root) != root:
+                    raise ValueError('invalid plan root')
+                groups.setdefault(root, []).append((jid,kind,text))
+            except (ValueError, TypeError, KeyError):
+                print('[queue] invalid strict report recovery reference', flush=True)
+        for root, items in groups.items():
+            sync_strict_states(os.path.join(os.path.dirname(self.path),root),items,'QUEUED',None)
 
     def reconcile_strict_reports(self):
         """Repair recent cancellation/interruption receipts after a crash.

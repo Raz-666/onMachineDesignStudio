@@ -552,6 +552,18 @@ def build_plate(source, payload, directory, tick=lambda:None):
     root=Path(directory).resolve();parent=root/'BricksPractical';folder=parent/('Batch-'+batch)
     if parent.is_symlink() or folder.is_symlink() or not folder.is_dir():
         raise CatalogError('Praxis: Auftragsordner fehlt')
+    target=folder/(name+'.gcode')
+    if target.exists() and not target.is_symlink():
+        # Each batch folder and plate name belongs to this one queued job. A
+        # complete file may already have been linked before an unexpected stop.
+        from r2_job_service import validate_job_output
+        plan=json.loads((folder/'manifest.json').read_text(encoding='utf8'))
+        plate=next((p for p in plan.get('plates',[]) if p.get('number')==payload['number']),None)
+        if (plan.get('batch')==batch and plate and plate.get('file')==name+'.gcode' and
+                plate.get('instances')==payload['instances'] and
+                validate_job_output(str(target),root_dir=str(root))['ok']):
+            return [str(target)], {'recovered':True}
+        raise CatalogError('Praxis: vorhandene Platte passt nicht zum gespeicherten Auftrag')
     engine=checked_engine()
     with tempfile.TemporaryDirectory(prefix='.plate-',dir=folder) as temp:
         raw=Path(temp)/'plate.raw';stage=Path(temp)/(name+'.gcode')

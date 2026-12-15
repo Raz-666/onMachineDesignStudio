@@ -33099,6 +33099,7 @@ def watch(directory, interval=5.0, once=False):
             box = {}
             def _run223():
                 _JOB_REPORT_CONTEXT.pending = []
+                _JOB_REPORT_CONTEXT.durable_id = _durable['id'] if _durable else None
                 try:
                     if _JOB_STATE.get('kill'):
                         raise _JobCancelled(_JOB_STATE['kill'])
@@ -33108,6 +33109,7 @@ def watch(directory, interval=5.0, once=False):
                 finally:
                     box['reports'] = _JOB_REPORT_CONTEXT.pending
                     del _JOB_REPORT_CONTEXT.pending
+                    del _JOB_REPORT_CONTEXT.durable_id
             th = threading.Thread(target=_run223, daemon=True,
                                   name='r2job-%s' % key.replace(':', '-'))
             _JOB_STATE['thread'] = th        # R224: zombie net + clear check
@@ -33397,8 +33399,7 @@ def watch(directory, interval=5.0, once=False):
                         elif _durable_result == 'failed':
                             _moonraker_gcode('RESPOND MSG="[queue] Generator failed or output invalid - inspect watcher log"\nM117 Generator error', retries=1)
                     except Exception as exc:
-                        # Running remains interrupted on the next boot, never
-                        # silently re-executed after an uncertain completion.
+                        # The saved job is reconciled and resumed on restart.
                         print('[queue] durable completion not saved: %r' % exc, flush=True)
                 # Keep the queue marked busy through finalization and the
                 # release notification; STOP must not target a future job.
@@ -33522,7 +33523,7 @@ def watch(directory, interval=5.0, once=False):
                 # After COMMIT the normal journal poll exposes every plate in
                 # FIFO. Never remove copies on uncertain commit outcomes.
                 tick()
-                if records:journal.enqueue_plate_batch(records)
+                if records:journal.enqueue_plate_batch(records,parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None))
         except BaseException:
             # Clean rejected copies only after a fresh read proves no record
             # committed. A commit with an uncertain outcome must be retained.
@@ -33577,7 +33578,7 @@ def watch(directory, interval=5.0, once=False):
                 atomic(manifest,(json.dumps({'schema':'r2-kit-plate-batch/1','batch':batch,
                     'parts':plan['parts'],'plates':[{'number':i+1,'job_id':jid,'parts':plan['parts_per_plate'][i]}
                                                     for i,(jid,_) in enumerate(records)]},indent=2)+'\n').encode())
-                _job_tick(); journal.enqueue_plate_batch(records,kind='brickkit')
+                _job_tick(); journal.enqueue_plate_batch(records,kind='brickkit',parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None))
         except BaseException:
             try:
                 with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
@@ -33606,7 +33607,7 @@ def watch(directory, interval=5.0, once=False):
         atomic(manifest,(json.dumps({'schema':'r2-frame-plate-batch/1','batch':batch,
                'plates':[{'number':i+1,'job_id':jid} for i,(jid,_) in enumerate(records)]},indent=2)+'\n').encode())
         try:
-            _job_tick();journal.enqueue_plate_batch(records,kind=kind)
+            _job_tick();journal.enqueue_plate_batch(records,kind=kind,parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None))
         except BaseException:
             try:
                 with journal._connect() as db:
@@ -33644,7 +33645,7 @@ def watch(directory, interval=5.0, once=False):
                     records.append((jid,child))
                 atomic(manifest,(json.dumps({'schema':'r2-stencil-plate-batch/1','batch':batch,
                     'plates':[{'number':i+1,'job_id':jid} for i,(jid,_) in enumerate(records)]},indent=2)+'\n').encode())
-                _job_tick();journal.enqueue_plate_batch(records,kind=kind)
+                _job_tick();journal.enqueue_plate_batch(records,kind=kind,parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None))
         except BaseException:
             try:
                 with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
@@ -33679,7 +33680,7 @@ def watch(directory, interval=5.0, once=False):
             'plates':[{'number':i+1,'job_id':jid,'handle_only':records[i][1]['handle_only']}
                       for i,(jid,_) in enumerate(records)]},indent=2)+'\n').encode())
         try:
-            _job_tick();journal.enqueue_plate_batch(records,kind='labels')
+            _job_tick();journal.enqueue_plate_batch(records,kind='labels',parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None))
         except BaseException:
             try:
                 with journal._connect() as db:
@@ -33733,7 +33734,7 @@ def watch(directory, interval=5.0, once=False):
                     path=os.path.join(stage_dir,doc)
                     if os.path.islink(path) or not os.path.isfile(path):raise ValueError('strict receipt missing')
                     with open(path,'rb') as stream:atomic(os.path.join(folder,doc),stream.read())
-                tick();journal.enqueue_plate_batch(records,kind='strictplate')
+                tick();journal.enqueue_plate_batch(records,kind='strictplate',parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None))
         except BaseException:
             try:
                 with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
@@ -33793,7 +33794,7 @@ def watch(directory, interval=5.0, once=False):
                     if missing:lines+=['','## Fehlende Teile']+['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s'%item for item in missing]
                     atomic(os.path.join(folder,'README.md'),('\n'.join(lines)+'\n').encode())
                     tick()
-                    if records:journal.enqueue_plate_batch(records,kind='strictsource')
+                    if records:journal.enqueue_plate_batch(records,kind='strictsource',parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None))
         except BaseException:
             try:
                 with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
@@ -33911,8 +33912,20 @@ def watch(directory, interval=5.0, once=False):
                         with open(planpath,encoding='utf8') as stream:document=json.load(stream)
                         jid=document['plates'][payload['number']-1]['job_id']
                     update_strict_report(directory,payload,jid,state,result=result,reason=reason)
+                recovered = None
+                planpath=os.path.join(_gensub(directory,'bricks'),plan,'manifest.json')
+                with open(planpath,encoding='utf8') as stream:document=json.load(stream)
+                entry=document['plates'][payload['number']-1]
+                if entry.get('job_id') == payload.get('job_id',entry.get('job_id')) and entry.get('status') == 'DONE':
+                    from r2_job_service import validate_job_output
+                    names=entry.get('files') or []
+                    if names and all(isinstance(p,str) and not os.path.isabs(p) and
+                                     all(part not in ('','.','..') for part in p.split('/')) for p in names):
+                        paths=[os.path.join(directory,p) for p in names]
+                        if all(not os.path.islink(p) and validate_job_output(p,root_dir=directory)['ok'] for p in paths):
+                            recovered=paths
                 try:
-                    outputs=strict_build(frozen,[payload['row']],directory,tick=_job_tick,**payload['settings'])
+                    outputs=recovered if recovered is not None else strict_build(frozen,[payload['row']],directory,tick=_job_tick,**payload['settings'])
                 except Exception as exc:
                     # A cancellation, disk error or slicing failure is not proof
                     # that a catalogue part is missing. Keep the actual failure
@@ -33943,7 +33956,20 @@ def watch(directory, interval=5.0, once=False):
                     if h.hexdigest()!=payload['sha256']:raise ValueError('strict plate checksum changed')
                     check=validate_job_output(stage,root_dir=directory)
                     if not check['ok']:raise ValueError('invalid strict plate: '+ '; '.join(check['errors']))
-                    outputs=publish_group([(stage,os.path.join(output_dir,name))],tick=_job_tick)
+                    target=os.path.join(output_dir,name)
+                    try:
+                        outputs=publish_group([(stage,target)],tick=_job_tick)
+                    except FileExistsError:
+                        # A previous run may have published just before power
+                        # loss. Accept only the identical validated plate.
+                        if os.path.islink(target) or not os.path.isfile(target):raise
+                        actual=hashlib.sha256()
+                        with open(target,'rb') as stream:
+                            for block in iter(lambda:stream.read(1024*1024),b''):
+                                _job_tick();actual.update(block)
+                        if actual.hexdigest()!=payload['sha256'] or not validate_job_output(target,root_dir=directory)['ok']:
+                            raise ValueError('existing strict plate differs from saved job')
+                        outputs=[target]
             elif kind == 'bricksplate':
                 from r2_practical import build_plate
                 outputs, info = build_plate(src, payload, directory, tick=_job_tick)
@@ -34435,7 +34461,7 @@ def watch(directory, interval=5.0, once=False):
                                     records.append((jid,child))
                                 atomic(manifest,(json.dumps({'schema':'r2-chain-branches/1','batch':batch,
                                     'branches':[{'number':i+1,'job_id':jid} for i,(jid,_) in enumerate(records)]},indent=2)+'\n').encode())
-                                _job_tick(step=25);journal.enqueue_plate_batch(records,kind='toolchain')
+                                _job_tick(step=25);journal.enqueue_plate_batch(records,kind='toolchain',parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None))
                         except BaseException:
                             try:
                                 with snapshot_lock(data_dir):
@@ -34767,11 +34793,10 @@ def watch(directory, interval=5.0, once=False):
                         restored += 1
                     else:
                         raise RuntimeError('could not restore persistent job %s' % jid)
-                interrupted = journal.interrupted_count() if not _JOB_STATE.get('durable_ready') else 0
                 _JOB_STATE['durable_ready'] = True
-                if restored or interrupted:
-                    print('[queue] restored %d queued; %d interrupted require inspection' % (restored, interrupted), flush=True)
-                    _moonraker_gcode('RESPOND MSG="[queue] %d saved jobs restored - %d interrupted jobs need inspection"' % (restored, interrupted), retries=1)
+                if restored:
+                    print('[queue] restored %d saved jobs' % restored, flush=True)
+                    _moonraker_gcode('RESPOND MSG="[queue] %d saved jobs resumed"' % restored, retries=1)
             except Exception as exc:
                 print('[queue] persistent journal unavailable: %r' % exc, flush=True)
         # A held start dialog counts as busy, even after homing stops. Let its

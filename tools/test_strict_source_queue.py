@@ -97,8 +97,8 @@ class StrictSources(unittest.TestCase):
                 intake.update_strict_report(str(root),payload,'f'*32,'CANCELLED')
             self.assertEqual(before,manifest.read_bytes())
 
-    def test_restart_reconciles_cancel_and_interrupted_without_replaying(self):
-        for state,expected in (('cancelled','CANCELLED'),('running','INTERRUPTED')):
+    def test_restart_preserves_user_cancel_and_resumes_interrupted(self):
+        for state,expected in (('cancelled','CANCELLED'),('running','QUEUED')):
             with self.subTest(state=state), tempfile.TemporaryDirectory() as d:
                 root=Path(d)/'gcodes';root.mkdir();db=DurableQueue(d)
                 state_obj,reg,msg,env=QueueLifecycle().make_queue(root);state_obj.update(durable_journal=db,durable_jobs={},durable_ready=True)
@@ -110,8 +110,11 @@ class StrictSources(unittest.TestCase):
                 with db._connect() as sql:sql.execute('UPDATE jobs SET state=? WHERE id=?',(state,jid))
                 db.close();db=DurableQueue(d);self.addCleanup(db.close)
                 doc=json.loads(manifest.read_text());self.assertEqual(expected,doc['plates'][0]['status'])
-                self.assertFalse(doc['complete_requested_bom']);self.assertEqual([],db.queued())
-                if state=='running':self.assertTrue(Path(resolve_snapshot(str(root),payload['source_copy'])).exists())
+                if state=='running':
+                    self.assertEqual([jid],[row[0] for row in db.queued()])
+                    self.assertTrue(Path(resolve_snapshot(str(root),payload['source_copy'])).exists())
+                else:
+                    self.assertFalse(doc['complete_requested_bom']);self.assertEqual([],db.queued())
 
     def test_parallel_receipt_updates_keep_both_plates(self):
         import threading
@@ -132,3 +135,21 @@ class StrictSources(unittest.TestCase):
             for thread in threads:thread.join()
             self.assertEqual([],errors)
             self.assertEqual(['CANCELLED','CANCELLED'],[p['status'] for p in json.loads(manifest.read_text())['plates']])
+
+    def test_completed_receipt_is_reused_after_crash_before_queue_commit(self):
+        import r2_bricks_gcode
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir();db=DurableQueue(d)
+            state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            nodes=[copy.deepcopy(FUNCTIONS[n]) for n in ('_submit_strict_source_plates','_durable_job')]
+            exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<strict queue>','exec'),env)
+            manifest=Path(env['_submit_strict_source_plates'](source(prism(box(0,0,8,8))),basket(1),settings(),lambda:None)[0])
+            jid,kind,payload=db.queued()[0];db.transition(jid,'queued','running')
+            original=env['_durable_job'](kind,payload)()
+            self.assertEqual('DONE',json.loads(manifest.read_text())['plates'][0]['status'])
+            db.close();db=DurableQueue(d);self.addCleanup(db.close);state['durable_journal']=db
+            self.assertEqual('DONE',json.loads(manifest.read_text())['plates'][0]['status'])
+            with patch.object(r2_bricks_gcode,'build',side_effect=AssertionError('must not rebuild')):
+                restored=env['_durable_job'](kind,db.queued()[0][2])()
+            self.assertEqual(original,restored)
+            self.assertTrue(all(Path(path).is_file() for path in restored))

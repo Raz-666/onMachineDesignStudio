@@ -64,6 +64,9 @@ class BricksPlateJobs(unittest.TestCase):
             records=[registry.get(i) for i in ids]
             self.assertEqual(['succeeded','failed'],[r['state'] for r in records],records)
             self.assertTrue(Path(records[0]['outputs'][0]).is_file())
+            with patch.object(practical,'checked_engine',side_effect=AssertionError('must reuse plate')):
+                restored,info=practical.build_plate('unused',queued[0][2],str(root))
+            self.assertTrue(info['recovered']);self.assertEqual(records[0]['outputs'],restored)
             self.assertTrue(any('_SELECT_FILE FILE=' in m for m in messages))
             self.assertEqual([],db.queued())
 

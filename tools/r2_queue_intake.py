@@ -657,7 +657,7 @@ def update_strict_reports(root, updates):
         raise ValueError('invalid strict report plan')
     for payload, jid, state, result, reason in updates:
         if (payload.get('plan') != plan or not re.fullmatch(r'[0-9a-f]{32}', str(jid)) or
-                state not in ('DONE', 'FAILED', 'CANCELLED', 'INTERRUPTED')):
+                state not in ('DONE', 'FAILED', 'CANCELLED', 'INTERRUPTED', 'QUEUED')):
             raise ValueError('invalid strict report update')
     folder = os.path.join(root, 'Bricks', plan)
     for path in (os.path.join(root, 'Bricks'), folder):
@@ -688,6 +688,8 @@ def update_strict_reports(root, updates):
             item = plates[number-1]
             if item.get('job_id') != jid:
                 raise ValueError('strict report job mismatch')
+            if state == 'QUEUED' and item.get('status') == 'DONE':
+                continue  # A completed receipt lets the resumed worker reuse its outputs.
             if item.get('status') != state: changed = True
             item['status'] = state
             if result is not None:
@@ -696,7 +698,7 @@ def update_strict_reports(root, updates):
                 item['files'] = files
             if reason and item.get('reason') != str(reason)[:500]:
                 item['reason'] = str(reason)[:500]; changed = True
-            if state != 'DONE' and document.get('complete_requested_bom') is not False:
+            if state in ('FAILED','CANCELLED','INTERRUPTED') and document.get('complete_requested_bom') is not False:
                 document['complete_requested_bom'] = False; changed = True
         if not changed: return
         raw = (json.dumps(document, ensure_ascii=True, indent=2) + '\n').encode()
