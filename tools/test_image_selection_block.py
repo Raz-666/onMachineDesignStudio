@@ -105,12 +105,10 @@ class ImageConfirm(unittest.TestCase):
                 self.assertEqual(0, self.sv[nonce])
                 self.assertEqual('beta.jpg', self.state['gen_arm_image'])
                 self.r.cmd(f'{macro} INDEX=0 CONFIRM=1')
-                if macro == 'STENCIL_CREATE':
-                    self.assertEqual(0, self.sv[nonce])
-                    self.assertEqual('beta.jpg', self.requests[-1]['SOURCE'])
-                    self.assertEqual('stencil', self.requests[-1]['KIND'])
-                else:
-                    self.assertEqual(1, self.sv[nonce])
+                self.assertEqual(0, self.sv[nonce])
+                self.assertEqual('beta.jpg', self.requests[-1]['SOURCE'])
+                self.assertEqual({'STENCIL_CREATE':'stencil', 'LITHO_CREATE':'litho',
+                                  'COLORPIC_CREATE':'colorpic'}[macro], self.requests[-1]['KIND'])
                 self.assertEqual('', self.state['gen_arm_image'])
                 source = 'stencil_file' if macro == 'STENCIL_CREATE' else 'litho_file'
                 self.assertEqual('beta.jpg', self.sv[source])

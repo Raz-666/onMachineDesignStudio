@@ -166,3 +166,26 @@ SPRAY-/COLLAGE-Ausgabe, Revisionstausch, Symlink, Fehler-Rollback, Index und
 Menue-Bestaetigung. Keine physische Drucker-, LCD- oder Druckfreigabe; laufende
 Scans waehrend wartendem Druck wurden nicht neu eingeschaltet. Die weiteren
 Generatoren und Rueckgewinnungsarbeiten bleiben offen.
+
+## Lithophane, Foto-Stempel und ColorPic in der Queue (WIP)
+
+Die Bildauswahl und `GEN_COLORPIC` uebergeben jetzt ebenfalls eigenstaendige,
+quittierte und nach Neustart rekonstruierbare Auftraege an die SQLite-Queue.
+Gespeichert werden Bildrevision und alle jeweiligen Bild-Einstellungen,
+einschliesslich BEER/LINEAR, Stempel-Algorithmus und ColorPic-Quantisierung.
+Die bisherigen Nonce-Listener bleiben fuer Altanfragen bestehen. Die
+Bildidentitaet wird vor Verarbeitung und vor Publikation geprueft. Die
+Ausgabe entsteht zuerst in einem privaten Unterordner; Stempel mit separatem
+Griff publiziert beide Dateien ohne Ueberschreiben und bei behandeltem Fehler
+mit bestmoeglichem Rollback. Kurznamen verwenden den Bildnamen und Marker
+`Litho`, `Stamp`, `Handle` oder `ColorPic`; Kollisionen erhalten `B`. Sehr
+lange Bildnamen werden fuer den auswählbaren Dateinamen gekuerzt.
+
+Offline: echte Makros, direkte ColorPic-Konsole, getrennte Snapshots, SQLite-
+Neustart und echter Worker mit Lithophane, adaptivem Stempel samt Griff und
+KMEANS-ColorPic; Namenskollision und simulierter Fehler beim Griff wurden
+geprueft. `LINEAR`, `KMEANS` und `ADAPTIVE` bleiben fuer ColorPic verfuegbar.
+Keine transaktionale Mehrdateiveroeffentlichung bei Stromausfall; Hardlinks
+sind erforderlich. Kein Praxistest von Druck, Material, Filamentwechsel,
+Griffpassung, LCD oder Zustellung. Plotter und weitere Alt-Nonce-Generatoren
+sind noch nicht auf diese Annahme umgestellt. Dies ist keine Releasefreigabe.

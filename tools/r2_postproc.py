@@ -10657,6 +10657,13 @@ def _is_collage_path(rel):
         and '..' not in rel.split('/'))
 
 
+def _image_output_stem(name):
+    """Short, selectable ASCII stem; collision suffixes remain separate."""
+    from r2_output_names import component
+    stem = component(name)[:64].rstrip('.-')
+    return re.sub(r'\.{2,}', '.', stem) or 'IMG'
+
+
 def _is_new_gen_path(rel):
     """Recognize current short names only in their dedicated output folder.
 
@@ -10674,6 +10681,8 @@ def _is_new_gen_path(rel):
         'Blocks': r'Blk[A-Z0-9][A-Za-z0-9]*',
         'Frames': r'Frm[A-Z0-9][A-Za-z0-9]*',
         'Toolchain': r'Chain[0-9]*B*',
+        'Litho': r'(?:Litho|Stamp|Handle)B*',
+        'ColorPic': r'ColorPicB*',
         'Stencil': r'Stencil[1-4]?B*',
         'Collage': r'Collage[1-4]B*',
     }
@@ -16454,7 +16463,7 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
         from r2_output_names import component, Output
         marker = ('Collage%d' % (band + 1) if mode == 'COLLAGE' else
                   ('Stencil' if single_stencil else 'Stencil%d' % (band + 1)))
-        fname = '%s-%s.gcode' % (component(stem), marker)
+        fname = '%s-%s.gcode' % (_image_output_stem(stem), marker)
         publisher = Output(out_dir, fname)
         contours = _cell_contours(mask, x0, y0, wid)
         blocks = _blocks267(mask)
@@ -31261,6 +31270,57 @@ def _intake_payload(kind, snapshot, directory):
         if axis not in ('x', 'y') or len(obj) > 200 or any(ord(c) < 32 or c in '\";#' for c in obj):
             raise ValueError('invalid mirror axis or object name')
         payload['args'] = {'axis': axis, 'obj': obj or None}
+    elif kind in ('litho', 'colorpic'):
+        image_path = _root_image_path(directory, rel)
+        image_revision = _image_revision(image_path)
+        if tuple(revision[2:]) != image_revision:
+            raise ValueError('queued image changed after acceptance')
+        def number(key, default):
+            value = float(values.get(key, default))
+            if not math.isfinite(value):
+                raise ValueError('invalid image parameter ' + key)
+            return value
+        def flag(key, default):
+            return str(values.get(key, default)).strip().lower() in ('1', 'true', 'on', 'yes')
+        cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+        common = dict(source_revision=list(image_revision), material=str(values.get('material', 'PLA') or 'PLA'),
+                      bed=_bed_limits(cfg), nozzle=_gen_nozzle(directory),
+                      version=max(1, min(int(number('gen_version', 1)), 99)))
+        if kind == 'colorpic':
+            algorithm = str(values.get('colorpic_algorithm', 'LINEAR') or 'LINEAR').upper()
+            if algorithm not in ('LINEAR', 'KMEANS', 'ADAPTIVE'):
+                raise ValueError('invalid colorpic algorithm')
+            colors = str(values.get('colorpic_colors', '') or '')
+            if any(c in colors for c in '\\"'):
+                raise ValueError('invalid color palette')
+            common.update(algorithm=algorithm, width_mm=number('colorpic_width', 120),
+                layer_h=number('colorpic_layer_h', .2), bands=max(2, min(int(number('colorpic_bands', 4)), 8)),
+                colors=colors, band_h=number('colorpic_bandh', .8), ironing=flag('colorpic_ironing', True),
+                brim_loops=max(0, min(int(number('colorpic_brim', 3)), 8)), swap=flag('colorpic_swap', True),
+                contrast=flag('colorpic_contrast', True), invert=flag('colorpic_invert', False))
+        else:
+            orient = str(values.get('litho_orient', 'STANDING') or 'STANDING').upper()
+            mapping = str(values.get('litho_mapping', 'LINEAR') or 'LINEAR').upper()
+            stamp_algorithm = str(values.get('stamp_algorithm', 'LINEAR') or 'LINEAR').upper()
+            col_mode = str(values.get('litho_colmode', 'OFF') or 'OFF').upper()
+            if orient not in ('STANDING', 'FLAT') or mapping not in ('LINEAR', 'BEER') or stamp_algorithm not in ('LINEAR', 'ADAPTIVE') or col_mode not in ('OFF', 'LAST', 'EACH'):
+                raise ValueError('invalid lithophane setting')
+            common.update(mapping=mapping, orient=orient, stamp_algorithm=stamp_algorithm, col_mode=col_mode,
+                height_mm=number('litho_height', 100), layer_h=number('litho_layer_h', .12),
+                levels=max(0, min(int(number('litho_levels', 0)), 16)), frame=flag('litho_frame', True),
+                brim_loops=max(0, min(int(number('litho_brim', 6)), 10)), ironing=flag('litho_ironing', False),
+                colors=max(1, min(int(number('litho_colors', 1)), 4)),
+                col_layers=max(0, min(int(number('litho_col_layers', 0)), 30)),
+                border=max(0., min(number('litho_border', 0), 12.)), corner_r=max(0., min(number('litho_corner', 0), 20.)),
+                contrast=flag('litho_contrast', True), invert=flag('litho_invert', False),
+                mirror_x=flag('litho_mirror_x', False), mirror_y=flag('litho_mirror_y', False),
+                contour=max(0, min(int(number('litho_contour', 0)), 3)), stamp=flag('litho_stamp', False),
+                stamp_base=max(3.5, min(number('litho_stamp_base', 5), 15.)),
+                stamp_tol=max(.1, min(number('litho_stamp_tol', .25), .5)),
+                handle=max(0, min(int(number('litho_handle', 0)), 3)),
+                stamp_infill=max(5., min(number('litho_stamp_infill', 10), 30.)),
+                stands=max(0, min(int(number('litho_stands', 1)), 1)))
+        payload['args'] = common
     elif kind == 'stencil':
         image_path = _root_image_path(directory, rel)
         image_revision = _image_revision(image_path)
@@ -32730,6 +32790,39 @@ def watch(directory, interval=5.0, once=False):
                 output, info = transform(src, out_dir=_gensub(directory, kind), **args)
                 print('[%s] %s: completed' % (kind, info.get('file', output)), flush=True)
                 outputs = [output]
+            elif kind in ('litho', 'colorpic'):
+                args = dict(payload['args'])
+                image = _root_image_path(directory, rel)
+                if _image_revision(image) != tuple(args['source_revision']):
+                    raise ValueError('Queued image changed or disappeared; submit again')
+                output_dir = _gensub(directory, kind)
+                generator = make_lithophane if kind == 'litho' else make_colorpic
+                import tempfile
+                from r2_output_group import publish_group
+                with tempfile.TemporaryDirectory(prefix='.r2image-', dir=output_dir) as private:
+                    output, info = generator(image, out_dir=private, **args)
+                    staged = [output]
+                    if kind == 'litho' and info.get('handle_file'):
+                        handle = info['handle_file']
+                        if not isinstance(handle, str) or os.path.basename(handle) != handle:
+                            raise ValueError('lithophane returned invalid handle name')
+                        staged.append(os.path.join(private, handle))
+                    if any(os.path.dirname(os.path.abspath(p)) != os.path.abspath(private) for p in staged):
+                        raise ValueError('image generator returned invalid output path')
+                    _finalize_before_ready(staged)
+                    if _image_revision(image) != tuple(args['source_revision']):
+                        raise ValueError('Queued image changed during generation; submit again')
+                    from r2_output_names import b_suffix
+                    stem = _image_output_stem(os.path.splitext(os.path.basename(image))[0])
+                    marker = ('ColorPic' if kind == 'colorpic' else
+                              ('Handle' if info.get('kind') == 'stamp-handle' else
+                               ('Stamp' if args.get('stamp') else 'Litho')))
+                    names = [stem + '-' + marker + '.gcode']
+                    if len(staged) > 1:
+                        names.append(stem + '-Handle.gcode')
+                    targets = [(p, os.path.join(output_dir, name)) for p, name in zip(staged, names)]
+                    outputs = publish_group(targets, collision=lambda p: os.path.join(
+                        output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
             elif kind == 'stencil':
                 args = dict(payload['args'])
                 image = _root_image_path(directory, rel)
@@ -32833,9 +32926,10 @@ def watch(directory, interval=5.0, once=False):
                 raise ValueError('unknown durable generator')
             if _preview_key('', os.path.join(directory, rel)) != revision:
                 raise ValueError('Source changed during generation; inspect output and retry')
-            if kind == 'stencil':
-                _job_report('RESPOND MSG="Stencil: %d plates ready - select in file list"\n'
-                            'M117 Stencil ready\n_SOUND_LIB NAME=r2_done' % len(outputs))
+            if kind in ('stencil', 'litho', 'colorpic'):
+                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic'}[kind]
+                _job_report('RESPOND MSG="%s: %d file(s) ready - select in file list"\n'
+                            'M117 %s ready\n_SOUND_LIB NAME=r2_done' % (label, len(outputs), label))
             # Durable modifiers can rely solely on the broad
             # file browser refresh, which is deliberately paused in a held
             # print dialog. The SD Generated list holds twelve entries; offer
@@ -33046,7 +33140,7 @@ def watch(directory, interval=5.0, once=False):
                             print('[queue] failed to notify invalid request: %r' % _notice_error, flush=True)
                         continue
                     if _spawn_job(kind.title(), 'persist:' + jid, fn,
-                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil') else 60,
+                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic') else 60,
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1

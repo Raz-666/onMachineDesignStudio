@@ -303,6 +303,98 @@ class IntakeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'preset changed'):
                 pp._intake_payload('toolchain',snapshot,str(root))
 
+    def test_direct_colorpic_snapshots_console_values_and_image_identity(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();image=root/'photo.png'
+            Image.new('L',(20,20),128).save(image)
+            rig,intaker=self.rig(root);rig.register('_PACE',lambda c:None,extended=True)
+            rig.register('NOTIFY',lambda c:None,extended=True)
+            rig.p['gcode_macro _SDM']['litho_files']=['photo.png']
+            rig.p['gcode_macro _SDM']['litho_revs']=[':'.join(map(str,pp._image_revision(str(image))))]
+            rig.cmd('GEN_COLORPIC SRC=photo.png WIDTH=35 BANDS=3 SWAP=0')
+            req=intaker.pending.get_nowait()
+            self.assertEqual('colorpic',req[1]);self.assertEqual(35,req[2]['colorpic_width'])
+            self.assertEqual(3,req[2]['colorpic_bands']);self.assertFalse(req[2]['colorpic_swap'])
+            intake.persist(*req)
+            image.unlink();image.symlink_to(root/'missing.png')
+            for kind in ('litho','colorpic'):
+                with self.subTest(kind=kind), self.assertRaises((ValueError,OSError)):
+                    intake.persist(str(root),kind,{'litho_file':'photo.png'},'c'*32)
+
+    def test_litho_stamp_colorpic_queued_snapshots_restart_and_real_worker(self):
+        from PIL import Image, ImageDraw
+        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();src=root/'photo.png'
+            image=Image.new('L',(45,45),255);ImageDraw.Draw(image).rectangle((5,5,30,35),fill=0);image.save(src)
+            rig,intaker=self.rig(root);rig.register('_PACE',lambda c:None,extended=True)
+            rig.register('NOTIFY',lambda c:None,extended=True)
+            rig.p['gcode_macro _SDM']['litho_files']=['photo.png']
+            rig.p['gcode_macro _SDM']['litho_revs']=[':'.join(map(str,pp._image_revision(str(src))))]
+            v=rig.p['save_variables']['variables']
+            v.update(litho_orient='FLAT',litho_stamp=False,litho_height=30,litho_frame=False,litho_levels=3,litho_mapping='BEER')
+            rig.cmd('LITHO_CREATE INDEX=0')
+            v.update(litho_stamp=True,litho_handle=2,stamp_algorithm='ADAPTIVE',litho_mapping='LINEAR')
+            rig.cmd('LITHO_CREATE INDEX=0')
+            v.update(colorpic_width=30,colorpic_bands=2,colorpic_bandh=.4,colorpic_swap=False,colorpic_ironing=False,colorpic_algorithm='KMEANS')
+            rig.cmd('COLORPIC_CREATE INDEX=0')
+            requests=[intaker.pending.get_nowait() for _ in range(3)]
+            self.assertEqual(['litho','litho','colorpic'],[r[1] for r in requests])
+            self.assertFalse(requests[0][2]['litho_stamp']);self.assertTrue(requests[1][2]['litho_stamp'])
+            for req in requests:intake.persist(*req)
+            journal=DurableQueue(data)
+            for jid,raw,snapshot in journal.queued():
+                kind=raw.split(':',1)[1];journal.upgrade_intake(jid,kind,pp._intake_payload(kind,snapshot,str(root)))
+            journal.close();journal=DurableQueue(data);self.addCleanup(journal.close)
+            rows=journal.queued();self.assertEqual(['BEER','LINEAR'],[r[2]['args']['mapping'] for r in rows[:2]])
+            self.assertEqual('KMEANS',rows[2][2]['args']['algorithm'])
+            (root/'Litho').mkdir(); (root/'Litho'/'photo-Stamp.gcode').write_text('previous')
+            state,reg,messages,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+                         '<actual image callback>','exec'),env)
+            ids=[]
+            for i,(jid,kind,payload) in enumerate(rows):
+                key='image:'+str(i);env['_spawn_job'](kind,key,env['_durable_job'](kind,payload),replay_id=jid);ids.append(state['job_ids'][key])
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            records=[reg.get(jid) for jid in ids]
+            self.assertTrue(all(r['state']=='succeeded' for r in records),records)
+            outputs=[Path(p) for r in records for p in r['outputs']]
+            self.assertEqual({'photo-Litho.gcode','photo-StampB.gcode','photo-Handle.gcode','photo-ColorPic.gcode'}, {p.name for p in outputs})
+            self.assertTrue(all(p.is_file() for p in outputs))
+            self.assertEqual(4,sum('_SELECT_FILE FILE=' in m for m in messages))
+            self.assertEqual('previous',(root/'Litho'/'photo-Stamp.gcode').read_text())
+            self.assertTrue(all(pp._is_new_gen_path(str(p.relative_to(root))) for p in outputs))
+
+    def test_queued_stamp_handle_publication_failure_removes_body(self):
+        from PIL import Image, ImageDraw
+        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();src=root/'photo.png'
+            image=Image.new('L',(40,40),255);ImageDraw.Draw(image).rectangle((5,5,25,30),fill=0);image.save(src)
+            values={'litho_file':'photo.png','litho_orient':'FLAT','litho_stamp':True,
+                    'litho_handle':2,'litho_height':30,'litho_frame':False,'stamp_algorithm':'ADAPTIVE'}
+            intake.persist(str(root),'litho',values,'a'*32)
+            journal=DurableQueue(data);self.addCleanup(journal.close)
+            jid,_,snapshot=journal.queued()[0];payload=pp._intake_payload('litho',snapshot,str(root))
+            journal.upgrade_intake(jid,'litho',payload)
+            state,reg,messages,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+                         '<actual image callback>','exec'),env)
+            env['_spawn_job']('Litho','handle',env['_durable_job']('litho',payload),replay_id=jid)
+            rid=state['job_ids']['handle'];original=os.link
+            def link(source,target,*args,**kwargs):
+                if str(target).endswith('-Handle.gcode'):raise OSError('injected handle failure')
+                return original(source,target,*args,**kwargs)
+            with patch('r2_output_group.os.link',side_effect=link):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('failed',reg.get(rid)['state'])
+            self.assertFalse(list((root/'Litho').glob('*.gcode')))
+            self.assertFalse(list((root/'Litho').glob('.r2image-*')))
+            self.assertFalse(any('_SELECT_FILE' in m or 'Litho ready' in m for m in messages))
+
     def test_stencil_snapshots_survive_restart_and_produce_spray_and_collage(self):
         from PIL import Image, ImageDraw
         from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS

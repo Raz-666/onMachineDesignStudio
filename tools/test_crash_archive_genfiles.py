@@ -26,7 +26,9 @@ class GeneratedList(unittest.TestCase):
     def test_short_names_are_discoverable_and_restricted_by_folder(self):
         valid=['Scale/part-S100B.gcode','Stencil/photo-Stencil1B.gcode',
                'Collage/photo-Collage2.gcode','Toolchain/part-Chain2B-T45.gcode',
-               'Blocks/part-BlkX3Y3Z3.gcode','Range/part-R2to8.gcode']
+               'Blocks/part-BlkX3Y3Z3.gcode','Range/part-R2to8.gcode',
+               'Litho/photo-LithoB.gcode','Litho/photo-Stamp.gcode',
+               'Litho/photo-Handle.gcode','ColorPic/photo-ColorPicB.gcode']
         for rel in valid:self.assertTrue(pp._is_new_gen_path(rel),rel)
         for rel in ('Other/part-S100.gcode','Scale/part.gcode','Scale/sub/part-S100.gcode',
                     'Scale/part-S100.obj.gcode','Stencil/part-Stencil5.gcode'):
@@ -34,6 +36,10 @@ class GeneratedList(unittest.TestCase):
         from r2_output_names import b_suffix,insert_marker
         self.assertEqual('photo-Stencil1B.gcode',b_suffix('photo-Stencil1.gcode'))
         self.assertEqual('part-ChainB-T45.gcode',b_suffix('part-Chain-T45.gcode'))
+        self.assertEqual('photo-ColorPicB.gcode',b_suffix('photo-ColorPic.gcode'))
+        self.assertEqual('photo-T45-StampB',insert_marker('photo-StampB','T45'))
+        self.assertEqual(64,len(pp._image_output_stem('a'*240)))
+        self.assertNotIn('..',pp._image_output_stem('aa..bb'))
         self.assertEqual('photo-S100-Stencil1',insert_marker('photo-Stencil1','S100'))
 
     def test_restart_retry_unknown_idle_and_paths(self):
