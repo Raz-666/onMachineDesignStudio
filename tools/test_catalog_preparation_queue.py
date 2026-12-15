@@ -192,3 +192,25 @@ class MinifigPreparationTests(unittest.TestCase):
             with self.assertRaises(StopWorker):env['_job_worker']()
             self.assertEqual('failed',reg.get(pid)['state'],reg.get(pid))
             self.assertEqual([],db.queued());self.assertFalse(list(root.rglob('*.gcode')))
+
+    def test_klippy_symlink_intake_needs_no_watcher_python_path(self):
+        import subprocess,sys
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir();home=Path(d)/'practical';fixture=install_fixture_minifig(home)
+            extras=Path(d)/'klippy'/'extras';extras.mkdir(parents=True)
+            link=extras/'r2_queue_intake.py';link.symlink_to(Path(intake.__file__).resolve())
+            script='''import importlib.util,json,os,sys
+spec=importlib.util.spec_from_file_location('extras.r2_queue_intake',sys.argv[1])
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+m.persist(sys.argv[2],'catalogplan',{'action':'minifig','count':1,'settings':json.dumps({'bed':[0,0,220,220]})},'a'*32)
+'''
+            env=dict(os.environ,R2_PRACTICAL_HOME=str(home));env.pop('PYTHONPATH',None)
+            result=subprocess.run([sys.executable,'-I','-c',script,str(link),str(root)],cwd=d,env=env,capture_output=True,text=True)
+            self.assertEqual(0,result.returncode,result.stderr)
+            db=DurableQueue(d);self.addCleanup(db.close);item=db.queued()[0][2]
+            self.assertTrue(Path(intake.resolve_snapshot(str(root),item['minifig_bundle']['ref'])).is_file())
+            import ast
+            tree=ast.parse(Path(intake.__file__).read_text())
+            fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='_persist_catalog_preparation')
+            minifig_assignment=next(n for n in ast.walk(fn) if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='minifig' for t in n.targets))
+            self.assertEqual(practical.MINIFIG,ast.literal_eval(minifig_assignment.value))

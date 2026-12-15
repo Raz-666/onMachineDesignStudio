@@ -484,3 +484,14 @@ Abbruch entfernt; die späteren Platten besitzen ihre eigenen STL-Kopien.
 Bereits vor dieser Änderung gespeicherte, noch nicht geplante Minifig-Jobs ohne
 Kopie werden mit Fehlermeldung abgelehnt und müssen neu angelegt werden.
 Online-Katalogquellen werden weiterhin erst in der Vorbereitung abgerufen.
+
+
+### Klipper-Umgebung für Minifig-Aufnahme
+
+Die Aufnahme läuft im Python-Prozess von Klipper und wird per Symlink aus
+`klippy/extras` geladen. Sie darf deshalb keine Module aus dem Watcher-
+Verzeichnis oder dessen Python-Umgebung voraussetzen. Die Aufnahme des
+Minifig-Archivs verwendet ausschließlich die Standardbibliothek. Ein isolierter
+Python-Test lädt die tatsächliche Datei durch einen Klipper-artigen Symlink
+ohne `PYTHONPATH` und speichert einen Minifig-Auftrag. Die in .16 eingeführte
+Kopie ist damit auch in dieser Installationsform erreichbar.

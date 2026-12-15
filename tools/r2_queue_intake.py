@@ -368,9 +368,14 @@ def _persist_catalog_preparation(root, values, request_id):
     # Snapshot the complete local import before acknowledging the preparation.
     # Import manifest hashes bind every member to one verified import version.
     import zipfile
-    from r2_practical import engine_root, MINIFIG
-    from r2_part_uploads import MAX_BYTES
-    source=engine_root()/'minifig'
+    # This file is loaded by Klippy through a symlink, in Klipper's own
+    # Python environment. Do not import watcher-side tools or dependencies.
+    from pathlib import Path
+    minifig=('3626a_fixed.stl','973_fixed.stl','970_fixed.stl','971_lp_fixed.stl',
+             '972_lp_fixed.stl','981_lp_fixed.stl','982_lp_fixed.stl','983_lp_fixed.stl')
+    max_bytes=32*1024*1024
+    catalog=Path(os.environ.get('R2_CATALOG_HOME',Path.home()/'.local/share/r2-catalog'))
+    source=Path(os.environ.get('R2_PRACTICAL_HOME',catalog/'practical'))/'minifig'
     manifest_path=source/'source.json'
     raw_manifest=manifest_path.read_bytes()
     if len(raw_manifest)>65536:raise ValueError('minifig manifest too large')
@@ -392,11 +397,11 @@ def _persist_catalog_preparation(root, values, request_id):
                         info.external_attr=0o600 << 16
                         archive.writestr(info,raw)
                     put('source.json',raw_manifest)
-                    for name in MINIFIG:
+                    for name in minifig:
                         path=source/name
                         with open(path,'rb') as part:
-                            raw=part.read(MAX_BYTES+1)
-                        if len(raw)>MAX_BYTES or hashlib.sha256(raw).hexdigest()!=manifest['files'][name]:
+                            raw=part.read(max_bytes+1)
+                        if len(raw)>max_bytes or hashlib.sha256(raw).hexdigest()!=manifest['files'][name]:
                             raise ValueError('minifig source changed or invalid: '+name)
                         put(name,raw)
                 stream.flush();os.fsync(stream.fileno())
@@ -871,10 +876,12 @@ class QueueIntake:
                 else:
                     persist(root, kind, values, jid)
                     if kind == 'catalogplan':
-                        def prepared(eventtime):
+                        def prepared(eventtime, action=values.get('action')):
                             try:self.gcode.run_script('SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending VALUE=False')
                             except Exception:logging.exception('could not clear catalog pending')
-                            self.gcode.respond_info('[queue] Praxis preparation saved; source meshes still being resolved before plate jobs are accepted')
+                            message=('[queue] Minifig preparation saved with frozen imported source' if action == 'minifig' else
+                                     '[queue] Bricks preparation saved; remote source is not frozen until plate jobs are accepted')
+                            self.gcode.respond_info(message)
                         self.reactor.register_async_callback(prepared)
                     else:
                         message = ('[queue] Cake: 2 independent halves saved - wait for safe idle' if kind == 'cake' and str(values.get('part','')).upper() == 'BOTH' else '[queue] %s %s saved - waits for safe idle' % (kind, jid))
