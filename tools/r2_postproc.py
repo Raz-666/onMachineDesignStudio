@@ -16045,7 +16045,7 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
                  frame_w=8.0, hole_d=4.2, negative=False, brim_loops=4,
                  material='PLA', bed=None, bed_margin=6.0, nozzle=0.4,
                  out_dir='.', version=1, source_revision=None, algorithm='LINEAR',
-                 mode='SPRAY', _collage_staged=False):
+                 mode='SPRAY', speckle_area_mm2=0.0, _collage_staged=False):
     """R267 (J9): image -> SPRAY STENCILS, one flat plate per tone band.
 
     The image is contrast-stretched, quantized into `steps` tone bands
@@ -16075,7 +16075,8 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
                 thick=thick, frame_w=frame_w, hole_d=hole_d, negative=negative,
                 brim_loops=brim_loops, material=material, bed=bed, bed_margin=bed_margin,
                 nozzle=nozzle, out_dir=tmp, version=version, source_revision=source_revision,
-                algorithm=algorithm, mode=mode, _collage_staged=True)
+                algorithm=algorithm, mode=mode, speckle_area_mm2=speckle_area_mm2,
+                _collage_staged=True)
             staged = [os.path.join(tmp, name) for name in info['files']]
             _finalize_before_ready(staged)
             try:
@@ -16110,6 +16111,10 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     thick = max(0.4, min(float(thick or 0.8), 2.0))
     frame_w = max(5.0, min(float(frame_w or 8.0), 14.0))
     hole_d = max(3.0, min(float(hole_d or 4.2), 6.0))
+    speckle_area_mm2 = float(speckle_area_mm2 or 0.0)
+    if not math.isfinite(speckle_area_mm2):
+        raise ValueError('speckle area must be finite')
+    speckle_area_mm2 = max(0.0, min(speckle_area_mm2, 36.0))
     brim_loops = max(_brim_min_loops(max(.4, nozzle*1.08)), min(int(brim_loops or 0), 10))
     negative = 1 if str(negative).strip().lower() in ('1', 'true', 'on', 'yes') else 0
     if bed is None:
@@ -16275,6 +16280,8 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
                      'healthy tone bands (a band under 2%% of the area '
                      'is not worth its own plate)' % S)
     notes.append('tone algorithm: ' + algorithm)
+    if speckle_area_mm2:
+        notes.append('image component area filter: %.2f mm2; small detail may disappear, not a minimum-width guarantee' % speckle_area_mm2)
     notes.append('tone band cells: ' + ', '.join(
         'band %d=%d' % (k, _cnt267[k]) for k in range(S)))
 
@@ -16310,6 +16317,14 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
 
     def _plate267(band):
         """Spray cutout or a round, cumulative printed collage layer."""
+        # Optional *area* filtering applies only to image components, never
+        # to registration holes or the carrier. It does not prove wall width.
+        motif = [[(LV[r][c] >= band if mode == 'COLLAGE' else
+                    ((LV[r][c] != band) if negative else (LV[r][c] == band)))
+                  for c in range(cols)] for r in range(rows)]
+        if speckle_area_mm2 > 0 and not (mode == 'COLLAGE' and band == 0):
+            from r2_imaging import min_feature
+            motif = min_feature(motif, max(1, int(math.ceil(speckle_area_mm2 / (wid * wid)))))
         if mode == 'COLLAGE':
             inner_radius = _side / 2.0
             m = [[False] * GC for _ in range(GR)]
@@ -16324,15 +16339,12 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
                         m[r][c] = True
                     elif (_image_y <= r < _image_y + rows and
                           _image_x <= c < _image_x + cols):
-                        m[r][c] = LV[r - _image_y][c - _image_x] >= band
+                        m[r][c] = motif[r - _image_y][c - _image_x]
             return m
         m = [[True] * GC for _ in range(GR)]
         for r in range(rows):
             for c in range(cols):
-                cut = LV[r][c] == band
-                if negative:
-                    cut = not cut
-                if cut:
+                if motif[r][c]:
                     m[FR + r][FR + c] = False
         for (hx, hy) in _holes267:
             r0 = max(0, int(math.floor(hy - _hr267)))
@@ -16538,7 +16550,7 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
             'masks': masks, 'bands': _cnt267, 'grid': (GR, GC),
             'window': ((_image_x, _image_y, cols, rows) if mode == 'COLLAGE'
                        else (FR, FR, cols, rows)),
-            'mode': mode, 'registration_cells': _holes267,
+            'mode': mode, 'speckle_area_mm2': speckle_area_mm2, 'registration_cells': _holes267,
             'negative': bool(negative) if mode == 'SPRAY' else False}
     return os.path.join(out_dir, files[0]), info
 
@@ -34419,6 +34431,7 @@ def watch(directory, interval=5.0, once=False):
                     thick=_vfl267('stencil_thick', 0.8),
                     frame_w=_vfl267('stencil_frame', 8.0),
                     hole_d=_vfl267('stencil_hole', 4.2),
+                    speckle_area_mm2=_vfl267('stencil_speckle_area', 0.0),
                     negative=_vbl267('stencil_negative', False),
                     material=str(rv.get('material', 'PLA') or 'PLA'),
                     bed=_st_bed267, nozzle=_gen_nozzle(directory),

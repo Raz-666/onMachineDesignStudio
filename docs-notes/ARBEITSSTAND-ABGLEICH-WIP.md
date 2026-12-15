@@ -284,3 +284,54 @@ Watcher-Callback, Hoch-/Querformat, verbundenen Masken, Löchern, Bettgrenzen
 inklusive Brim, Kollisionen, Abbruch und Fehler-Rollback; Spray-Regression
 34/34. Dies ersetzt weder Klipper-/Moonraker-Betrieb auf einem Drucker noch
 mechanische Prüfungen der rasterisierten Stege und Lochpassung.
+
+### Wiedererschienener Arbeitsstand d9d1c7b: erneuter Vergleich
+
+Der beim letzten Fortsetzen vorgefundene Altstand wurde als Stash
+`73e776b86d1e7c5ba21da9ee40b59b047a49a870` und im Delta-ZIP
+`R2-VOR-ABGLEICH-ALTSTAND-NICHT-INSTALLIEREN.zip` gesichert, Basis
+`d9d1c7b5daf8610d3507e64feda1ee1001b0c9fe`; danach wurde der aktuelle,
+zuvor gepushte Branch per Fast-Forward wiederhergestellt. Das ZIP enthält
+nur geänderte/unversionierte Dateien und benötigt die genannte Git-Basis.
+Von 18 ehemals unversionierten Dateien einschließlich zweier ZIP-Dateien sind
+alle vorhanden, neun bytegleich und neun verändert. Der frühere Stash
+`489a9ec` war in der neu bereitgestellten Git-Datenbank nicht vorhanden; trotz
+passender Inventarmerkmale ist Byteidentität der beiden Stashes nicht belegt.
+
+Die 40 veränderten, bereits versionierten Altdateien wurden auf gegenüber der
+Basis hinzugefügte, heute anderslautende Zeilen untersucht. Die gefundenen
+Recovery-Latch-/Resume-Sperren sind ausdrücklich überholt und werden nicht
+wiederhergestellt. Die atomare Archivkopie prüft erwartete Bytes heute vor
+Publikation und unterstützt zusätzliche Revisions-/Nebenläufigkeitsbehandlung.
+Live-Accel validiert auch heute endliche und gerundet positive Werte vor dem
+nativen Aufruf, verwendet aber den späteren separaten Cap-Vertrag. Der alte
+Beer-Mapping-Ansatz, Imaging und Colorpic-Bereinigung sind inzwischen über
+weiterentwickelte Implementierungen angeschlossen. Der alte Collage-Rundschnitt
+mit abgeschnittenem Rechteck und losen Inseln ist durch den neuen Rundweg
+ersetzt, nicht blind übertragen. Der dort skizzierte Bild-Flächenfilter war
+jedoch für Schablonen noch nicht bedienbar: er ist nun optional über LCD und
+Watcher integriert. 0 mm² erhält das bisherige Verhalten; positive Werte
+filtern Bildkomponenten, nicht Passerlöcher, und garantieren keine Stegbreite.
+
+Dies ist ein funktionsbezogener Teilabgleich, kein Vollständigkeitsbeweis für
+alle historischen Archive, PDFs oder sämtliche Zustände auf dem Gerät. Der
+weiter oben aufgeführte Projekt- und Installationsabgleich bleibt offen.
+
+Beim Ausführen des alten Auswahltests fiel zusätzlich ein reales
+Integrationsproblem auf: `_SELECT_FILE` übergab die Liste neuer Dateien ohne
+äußere Anführungszeichen an den Klipper-G-Code-Parser; bei normalen Pfaden wie
+`Range/job.gcode` gingen dadurch die inneren String-Anführungszeichen verloren.
+Die Liste wird jetzt als ein quotiertes Argument übergeben. Ein Test mit dem
+beigelegten Klipper-Parser prüft mehrere Namen einschließlich Leerzeichen,
+Duplikat-Reihenfolge und dass ein gehaltener Reader unverändert bleibt. Dies
+führt keine automatische Auswahl oder einen Druck aus.
+
+Offline: 77 gezielte Tests (Abgleich, Flächenfilter, Collage, Imaging, Archiv,
+Update, Live-Accel, gehaltene Auswahl und Queue) erfolgreich, dazu 34/34 im
+Sprühschablonen-Altcheck sowie Konfigurations-/Menüprüfung. Ein zuvor breiterer
+Lauf enthielt auch die alte `test_generator_selection_safety`-Suite: deren
+zahlreiche Erwartungen an den ausdrücklich entfernten Recovery-Latch und an
+überholtes automatisches Auswählen bleiben rot; sie sind weder ein grüner
+Gesamttest noch ein Grund, die abgelehnte Sperre wieder einzubauen. Ein bei
+jenem Lauf durch die erste Filteränderung eingeführter Colorpic-NameError wurde
+vor dem erfolgreichen Wiederholungslauf behoben. Keine Druckerprüfung.

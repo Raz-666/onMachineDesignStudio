@@ -5694,3 +5694,9 @@ sichtbar. Negativeinstellung gilt nur für Spray. Vor dem Druck Vorschau,
 Stege, Lochpassung und Farbwirkung prüfen: Rasterdetails können entfallen;
 es gibt noch keinen realen Druck- oder Passungsnachweis. Zusammengehörige
 Dateien zunächst vollständig herunterladen bzw. prüfen, dann einzeln drucken.
+
+Im selben Einstellungsmenü entfernt **Filter** optional kleine, zusammenhängende
+Bildbereiche anhand ihrer Fläche in mm² (`0` = aus). Bei Spray betrifft das die
+Ausschnitte, bei Collage die oberen Farblagen, nicht Grundplatte oder
+Passerlöcher. Das Filter kann echte Details entfernen und garantiert keine
+Mindestbreite von Stegen. Vor dem Druck die resultierenden Lagen prüfen.

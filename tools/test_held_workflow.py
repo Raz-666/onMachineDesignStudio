@@ -31,6 +31,19 @@ class HeldWorkflow(unittest.TestCase):
         r.register('NOTIFY', lambda c: None, extended=True)
         return r
 
+    def test_generated_ready_list_uses_real_parser_and_does_not_change_reader(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = self.rig(d)
+            for name in ('Collage/photo-Collage1.gcode', 'Scale/my part.gcode',
+                         'Stencil/third.gcode', 'Scale/my part.gcode'):
+                r.cmd(pp._sel_line({'gen_out': 1}, name).strip())
+            self.assertEqual(['Scale/my part.gcode', 'Stencil/third.gcode',
+                              'Collage/photo-Collage1.gcode'],
+                             r.p['gcode_macro _STATE']['gen_ready_files'])
+            self.assertEqual('old.gcode', Path(r.sd.current_file.name).name)
+            self.assertEqual('waiting', r.p['gcode_macro _STATE']['mode'])
+            self.assertEqual([], r.moves)
+
     def test_switch_is_explicit_and_stays_held_even_with_confirmation_disabled(self):
         with tempfile.TemporaryDirectory() as d:
             r = self.rig(d)
