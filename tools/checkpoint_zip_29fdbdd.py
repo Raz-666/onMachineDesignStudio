@@ -69,11 +69,10 @@ Git-Basis-Commit: {BASE_COMMIT}
 Enthalten: System (macros, menus, web, tools-Laufzeit), setup.sh/update.sh,
 PDFe und Doku (MANUAL/README/docs/docs-notes/*.md). NICHT enthalten: Tests,
 Testfixtures, Alt-Checkskripte, docs-notes-Subdaten, alte ZIPs.
-Der MCU-Shutdown ist weiterhin ungeklaert; der Ausloeser darf nicht erneut
-getestet werden. Reale Drucker-/Heizungspruefungen fehlen; die volle Testsuite
-ist nicht gruen (drei Alt-Rote aus dem Ausgangsstand: MANUAL-Index,
-Cake-Endkuerzung, Auswahltestsuite 18/5).
-In Arbeit: Job-Queue-Lifecycle (A38-06) und Bild-Revision-Binding (A38-05).
+Zwischenstand: Cake-Haelften und praktische Bricks-Platten sind einzelne
+Queue-Jobs. Weitere Mehrplatten-Generatoren und die dauerhafte Annahme
+externer Katalogquellen sind noch in Arbeit. Fuer einen installierbaren
+Kandidaten das separat ausgewiesene Updatepaket verwenden.
 Hinweise: QUELLCODE/docs-notes/QUEUE-LIFECYCLE-BLOCK.md,
 QUELLCODE/docs-notes/BILDDEKODER-GRENZEN.md,
 QUELLCODE/docs-notes/FEATURE-MODAL-ORAKEL.md.
