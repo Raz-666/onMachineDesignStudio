@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.18`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.19`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -5793,3 +5793,15 @@ Vorbereitung bedeutet ein Neustart „unterbrochen“; vor erneutem Auftrag die
 Queue und vorhandene Dateien prüfen. Verzweigte Toolchains legen nach ihrem
 gemeinsamen Vorlauf ebenfalls einzelne Fortsetzungsjobs an; nicht alle anderen
 Mehrfachausgaben sind allgemein aufgeteilt.
+
+
+## Bricks und Botanicals: verfügbare Teile
+
+Im Display unter Bricks → Botanicals Pflanze, Haltung und Menge auswählen und
+„Teile erzeugen“ zweimal bestätigen. Verfügbare Teile werden als getrennte
+Plattenjobs vorbereitet. Fehlende Teile werden nicht ersetzt: Anzahl am Display,
+Nummern, Mengen und Gründe in `BricksPractical/Batch-…/README.md` und
+`manifest.json`. Auch bei ausschließlich fehlenden Teilen bleibt der Bericht
+stehen. Der Katalog ist ein nicht verifizierter Entwurf, keine bestätigte
+Original-Setliste. „Teilebericht“ und „R2 Eigenentwurf“ sind getrennte Funktionen.
+Für Praxis-G-Code muss die Praxis-Werkzeugkette installiert sein.

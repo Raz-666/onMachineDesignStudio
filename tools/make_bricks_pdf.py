@@ -544,6 +544,11 @@ def build_pdf(out_pdf):
                 'qualifiziert; begrenztes Occupancy-STL und Saeulendruck sind kein Vollabschluss. '
                 'Forma/Sculta nur recherchiert, nicht als Produktionsbackend integriert. '
                 'Details: docs-notes/PARTS-NOZZLE-BLOCKS-26.104.md.')
+        st += H1('Botanicals und Bricks: Teilauftraege')
+        st += P('Am Display Pflanze, Haltung und Menge waehlen und Teile erzeugen zweimal bestaetigen. '
+                'Verfuegbare Teile werden als Plattenjobs vorbereitet. Fehlende Teile mit Nummer, Menge '
+                'und Grund stehen im Ergebnisbericht. Der Botanicals-Katalog ist ein nicht verifizierter '
+                'Entwurf und keine bestaetigte Original-Setliste. Kein automatischer Druckstart.')
         st += H1('26.65: Exakte Schnitte disjunkter Maskenkomponenten')
         st += P('Vorhandene disjunkte Polygonkomponenten werden konservativ raeumlich abgefragt und exakt '
                 'paarweise geschnitten. Unveraenderte native Paar- und Gesamtbudgets, begrenzte exakte '

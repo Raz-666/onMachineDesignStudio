@@ -352,7 +352,7 @@ def wrap_gcode(raw,path,settings,instances):
 
 def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None,
           max_velocity=120.,max_accel=1500.,filament=1.75,tick=lambda:None,
-          orientation='ORIGINAL',support_mode='MODEL',color_mode='OFF',submit_plates=None):
+          orientation='ORIGINAL',support_mode='MODEL',color_mode='OFF',submit_plates=None,allow_partial=True):
     from r2_bricks_gcode import validate_settings
     settings=dict(bed=bed,nozzle=nozzle,layer_h=layer_h,material=material,max_z=max_z,
                   max_velocity=max_velocity,max_accel=max_accel,filament=filament,
@@ -372,19 +372,28 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
     parent=Path(output)/'BricksPractical';parent.mkdir(parents=True,exist_ok=True)
     target=Path(tempfile.mkdtemp(prefix='.praxis-',dir=parent));files=[];plates=[];meshes=[];groups=[]
     try:
-        source_triangles=0;geometry_cache={}
-        for index,row in enumerate(rows):
+        source_triangles=0;geometry_cache={};missing_parts=[];available=[]
+        requested_rows=deepcopy(rows);requested_total=total
+        for original_index,row in enumerate(requested_rows):
             tick();key=(row['id'],row.get('local_minifig'),orientation)
-            if key not in geometry_cache:
-                mesh,provenance=source_mesh(http,row,tick)
-                source_triangles+=len(mesh)
-                if source_triangles>600000:raise CatalogError('Praxis: Quellbudget, Liste in kleinere Auftraege teilen')
-                mesh,size,pose=orient(mesh,orientation)
-                geometry_cache[key]=(mesh,provenance,size,pose)
-            else:mesh,provenance,size,pose=geometry_cache[key]
-            if len(mesh)>MAX_PLATE_TRIANGLES or size[2]>max_z:raise CatalogError('Praxis: Teil zu gross')
-            row.update(geometry=provenance,pose=pose,size_mm=size);meshes.append(mesh)
-            # Six mm reserve includes up to 3.24mm brim + support clearance.
+            try:
+                if key not in geometry_cache:
+                    mesh,provenance=source_mesh(http,row,tick)
+                    mesh,size,pose=orient(mesh,orientation)
+                    if len(mesh)>MAX_PLATE_TRIANGLES or size[2]>max_z:raise CatalogError('Praxis: Teil zu gross')
+                    reserve=max(4.,5*nozzle*1.08+2*nozzle)
+                    pack_rectangles([(size[0]+2*reserve,size[1]+2*reserve)],bed)
+                    source_triangles+=len(mesh)
+                    if source_triangles>600000:raise RuntimeError('Praxis: Quellbudget, Liste in kleinere Auftraege teilen')
+                    geometry_cache[key]=(mesh,provenance,size,pose)
+                else:mesh,provenance,size,pose=geometry_cache[key]
+            except (CatalogError,ValueError,OSError,KeyError) as exc:
+                if not allow_partial:raise
+                missing_parts.append(dict(position=original_index+1,part=row['id'],color=str(row['color']),
+                                          quantity=row['quantity'],reason=str(exc)[:500]))
+                continue
+            index=len(available);row.update(geometry=provenance,pose=pose,size_mm=size)
+            available.append(row);meshes.append(mesh)
             reserve=max(4.,5*nozzle*1.08+2*nozzle)
             for copy in range(1,row['quantity']+1):
                 item=dict(row=index,part=row['id'],color=str(row['color']),row_copy=copy,
@@ -397,6 +406,21 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
                     group.append(item);break
                 else:
                     pack_rectangles([(item['width'],item['height'])],bed);groups.append([item])
+        if not available:
+            if submit_plates is not None:
+                result=submit_plates([],settings,[],tick,missing_parts=missing_parts,requested_instances=requested_total)
+                shutil.rmtree(target)
+                return result
+            atomic(target/'manifest.json',json.dumps(dict(schema='r2-practical-production/1',status='NO_PARTS',
+                   complete_requested_bom=False,requested_instances=requested_total,generated_instances=0,
+                   missing_parts=missing_parts,requested_parts=requested_rows),indent=2,ensure_ascii=True).encode())
+            atomic(target/'README.md',('# Keine Teile verfuegbar\n\n'+'\n'.join(
+                '- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s' % item for item in missing_parts)+'\n').encode())
+            import uuid
+            dest=parent/('Praxis-Fehlteile-'+uuid.uuid4().hex)
+            target.rename(dest)
+            return [str(dest/'manifest.json'),str(dest/'README.md')]
+        rows=available;total=sum(r['quantity'] for r in rows)
         if len(groups)>4096:raise CatalogError('Praxis: Plattenbudget')
         if submit_plates is not None:
             planned=[]
@@ -415,7 +439,7 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
                 planned.append(dict(source=str(stl),name=stem,instances=group))
             # Callback must durably commit all children before returning. The
             # generated per-plate STL is copied, never shared with user files.
-            result=submit_plates(planned,settings,rows,tick)
+            result=submit_plates(planned,settings,rows,tick,missing_parts=missing_parts,requested_instances=requested_total)
             shutil.rmtree(target)
             return result
         for number,group in enumerate(groups,1):
@@ -439,8 +463,8 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
         expected=Counter((i,r['id'],str(r['color'])) for i,r in enumerate(rows) for _ in range(r['quantity']))
         actual=Counter((e['row'],e['part'],e['color']) for p in plates for e in p['instances'])
         if expected!=actual:raise CatalogError('Praxis: Mengenabgleich')
-        manifest=dict(schema='r2-practical-production/1',status='GENERATED',producer_sha256=PRODUCER_SHA,complete_requested_bom=True,
-            rows=rows,settings=settings,plates=plates,requested_instances=total,generated_instances=sum(actual.values()),
+        manifest=dict(schema='r2-practical-production/1',status='GENERATED',producer_sha256=PRODUCER_SHA,complete_requested_bom=not missing_parts,
+            missing_parts=missing_parts, rows=rows,settings=settings,plates=plates,requested_instances=requested_total,generated_instances=sum(actual.values()),
             slicer=dict(package='cura-wasm@1.5.2',package_sha256=PACKAGE_SHA,
                         settings_sha256=sha(json.dumps(cura_settings(settings),sort_keys=True,separators=(',',':')).encode())),
             source_scale_unchanged=True,rigid_orientation_only=True,hole_offsets_mm=0,
@@ -449,7 +473,7 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
             max_instances_per_plate=8,unique_source_meshes=len(geometry_cache),
             original_geometry_certified=False,physical_fit_verified=False,assembly_verified=False,autostart=False)
         atomic(target/'manifest.json',(json.dumps(manifest,indent=2)+'\n').encode())
-        text=['# Praxis-Druckauftrag','', '%d Teile / %d Farbplatten. Alle Mengen enthalten.'%(total,len(plates)),
+        text=['# Praxis-Druckauftrag','', '%d von %d angeforderten Teilen / %d Farbplatten.'%(total,requested_total,len(plates)),
               'Jede Datei genau einmal drucken; vorher die angegebene Rebrickable-Farbe laden.',
               'Kein automatischer Start. Material %s; Duese und Druckraum muessen zur Anforderung passen.'%material,
               'Bett/Modellstuetzen und Brim entfernen, insbesondere in Bohrungen und Gelenken.',
@@ -458,6 +482,8 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
               '0.2mm fuer kleine Anschluesse empfohlen; 0.4/0.6 verlieren mehr Details.',
               'STL und vollstaendige Slicereinstellungen bleiben fuer Nacharbeit enthalten; manifest.json enthaelt Quellhashes.',
               'Gedruckte Varianten koennen die unbedruckte Basis verwenden; explizite alternative Formnummern stehen im Manifest.','']
+        if missing_parts:
+            text.extend(['', 'Fehlende / nicht erzeugte Teile:'] + ['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s' % item for item in missing_parts])
         for p in plates:text.append('- %s: Farbe %s, %d Teile'%(p['file'],p['requested_color'],len(p['instances'])))
         if any(r.get('local_minifig') for r in rows):
             text+=['','Minifig: thall72, Printables 457913, CC-BY-NC-SA-4.0. Nichtkommerziell; abgeleitete Modelle gleich lizenzieren.',
@@ -499,7 +525,8 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
             for p in target.glob('*.gcode'):p.unlink()
             for p in target.glob('*.raw'):p.unlink()
             atomic(target/'failure.json',json.dumps(dict(status='INCOMPLETE',complete_requested_bom=False,
-                   actual_gcode_published=False,error=str(exc)[:2000],requested_parts=rows),indent=2).encode())
+                   actual_gcode_published=False,error=str(exc)[:2000],requested_parts=locals().get('requested_rows',rows),
+                   missing_parts=locals().get('missing_parts',[])),indent=2).encode())
             diagnostics=parent/'Diagnostics';diagnostics.mkdir(exist_ok=True)
             target.rename(diagnostics/target.name.removeprefix('.'))
         raise

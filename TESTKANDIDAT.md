@@ -1,4 +1,4 @@
-# Testkandidat R2-2026-12-12.18
+# Testkandidat R2-2026-12-12.19
 
 Dieser Stand ist ein installierbares **Test-Update** mit dem integrierten
 Arbeitsstand, einschließlich der bestätigten Queues für Geometrie, Dichtungen, Kabelbinder, Winkel, Formrohlinge, Bilderrahmen, Klemmbausteine, Figuren und G-Code-Brick-Kits sowie der dauerhaft quittierten StringArt-Queue und der einmaligen Aktualisierung der Generated-Liste im gehaltenen Druckdialog sowie der verbesserten Erkennung blasser Motive für Plotter und Stempel. Das Projekt ist noch in Arbeit: insbesondere sind Plotter-,
@@ -6,6 +6,15 @@ Bildgenerator- und Pre-Print-Wege nicht an diesem Drucker erprobt; die
 Geschenkverpackungen sind als neue experimentelle Faltentwürfe integriert;
 Laschen, Verschlüsse, Griffe und Faltbarkeit sind praktisch noch nicht erprobt. Auch die neuen Rahmen, Klemmbausteine, Figuren und G-Code-Brick-Kits sowie die Queue-Wege sind nur offline getestet; Klemmkraft und Passungen erfordern praktische Versuche. Bett und Düse werden beim Start des Workers aus der Konfiguration gelesen. Ältere Handbuchabschnitte
 können die neuesten Änderungen noch nicht vollständig beschreiben.
+
+**Bricks und Botanicals – Teilaufträge:** Verfügbare Teile werden vorbereitet,
+fehlende Positionen mit Mengen und Gründen in Manifest und README aufgeführt.
+Auch wenn keine Position verfügbar ist, bleibt ein Fehlteilebericht erhalten.
+Am Display zeigt das Botanicals-Menü „Teile erzeugen“ den neuen Teileauftrag;
+„Teilebericht“ und „R2 Eigenentwurf“ bleiben separat. Der Botanicals-Katalog
+ist ein Entwurf und keine bestätigte Original-Setliste. Die Farbnamen werden
+auf Katalog-Farbnummern abgebildet. Die Druckeranzeige nennt die Anzahl
+fehlender Positionen, weitere Details stehen im Ergebnisordner.
 
 **Hinweis zu .16:** Die Minifig-Aufnahme konnte in der normalen Klipper-
 Symlink-Installation an fehlendem Modulpfad scheitern. .17 behebt dies;
@@ -51,17 +60,17 @@ beobachten; der früher gemeldete MCU-Abbruch ist noch nicht ursächlich geklär
 
 Vorher Konfiguration, G-Code und das bisherige Paket sichern. Druck und Heizer
 beenden und alle Writer einschließlich Klipper und `r2-postproc` stoppen. Die
-Datei `klipper-e3-r2d2-UPDATE-R2-2026-12-12.18.zip` und ihre `.sha256`-Datei
+Datei `klipper-e3-r2d2-UPDATE-R2-2026-12-12.19.zip` und ihre `.sha256`-Datei
 in `~/printer_data/config/` hochladen und den Prüfsummenwert mit dem separat
 übermittelten SHA-256 vergleichen. Für eine bestehende normale Paketinstallation:
 
 ```sh
 cd ~/printer_data/config
-sha256sum -c klipper-e3-r2d2-UPDATE-R2-2026-12-12.18.zip.sha256
-HASH=$(cut -d " " -f 1 klipper-e3-r2d2-UPDATE-R2-2026-12-12.18.zip.sha256)
+sha256sum -c klipper-e3-r2d2-UPDATE-R2-2026-12-12.19.zip.sha256
+HASH=$(cut -d " " -f 1 klipper-e3-r2d2-UPDATE-R2-2026-12-12.19.zip.sha256)
 sudo systemctl stop r2-postproc klipper
-unzip -p klipper-e3-r2d2-UPDATE-R2-2026-12-12.18.zip klipper-e3-r2d2/tools/r2_safe_update.py > /tmp/r2-safe-update.py
-python3 /tmp/r2-safe-update.py klipper-e3-r2d2-UPDATE-R2-2026-12-12.18.zip --sha256 "$HASH" --version R2-2026-12-12.18 --package-dir "$HOME/printer_data/config/klipper-e3-r2d2" --confirm-printer-and-writers-stopped
+unzip -p klipper-e3-r2d2-UPDATE-R2-2026-12-12.19.zip klipper-e3-r2d2/tools/r2_safe_update.py > /tmp/r2-safe-update.py
+python3 /tmp/r2-safe-update.py klipper-e3-r2d2-UPDATE-R2-2026-12-12.19.zip --sha256 "$HASH" --version R2-2026-12-12.19 --package-dir "$HOME/printer_data/config/klipper-e3-r2d2" --confirm-printer-and-writers-stopped
 python3 "$HOME/printer_data/config/klipper-e3-r2d2/tools/r2_install_sd_guard.py"
 bash "$HOME/printer_data/config/klipper-e3-r2d2/tools/setup_practical.sh"
 sudo systemctl start klipper r2-postproc

@@ -1,0 +1,80 @@
+"""Available parts survive missing catalog rows; manifest records omissions."""
+import ast,copy,json,tempfile,unittest
+from pathlib import Path
+from unittest.mock import patch
+import r2_practical as practical
+from r2_catalog import CatalogError
+from r2_durable_queue import DurableQueue
+from test_bricks_plate_jobs import mesh
+from test_catalog_preparation_queue import SETTINGS
+from test_queue_lifecycle_block import QueueLifecycle,FUNCTIONS
+
+class PartialBricksTests(unittest.TestCase):
+    def test_practical_queue_keeps_available_and_reports_missing(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir();db=DurableQueue(d);self.addCleanup(db.close)
+            state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            node=copy.deepcopy(FUNCTIONS['_submit_brick_plates']);exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<queue>','exec'),env)
+            rows=[dict(id='3001',color='4',quantity=2,data={'part_num':'3001'}),dict(id='missing',color='4',quantity=3,data={'part_num':'missing'})]
+            def source(http,row,tick):
+                if row['id']=='missing':raise CatalogError('nicht vorhanden')
+                return mesh(),{'kind':'fixture'}
+            with patch.object(practical,'checked_engine',return_value=Path(d)),patch.object(practical,'source_mesh',side_effect=source):
+                result=practical.build(None,rows,str(root),submit_plates=env['_submit_brick_plates'],**SETTINGS)
+            doc=json.loads(Path(result[0]).read_text())
+            self.assertFalse(doc['complete_requested_bom']);self.assertEqual(5,doc['requested_instances'])
+            self.assertEqual(('missing',3),(doc['missing_parts'][0]['part'],doc['missing_parts'][0]['quantity']))
+            self.assertEqual(2,len(db.queued()[0][2]['instances']))
+
+    def test_strict_real_produces_available_plates_and_bom(self):
+        from shapely.geometry import box
+        from test_release49_bricks_gcode import prism,source,basket,settings
+        import r2_bricks_gcode as strict
+        with tempfile.TemporaryDirectory() as d:
+            rows=basket(1)+[dict(id='missing',color='4',quantity=2,data={'part_num':'missing'})]
+            files=strict.build(source(prism(box(0,0,8,8))),rows,d,**settings())
+            manifest=json.loads(Path(files[-1]).read_text())
+            self.assertFalse(manifest['complete_parts_list']);self.assertEqual('missing',manifest['missing_parts'][0]['part'])
+            self.assertEqual((1,3),(manifest['quantity_check']['generated_instances'],manifest['quantity_check']['requested_instances']))
+            self.assertIn('missing',(Path(files[-1]).parent/'DRUCKPLAN.md').read_text())
+            self.assertTrue(Path(files[0]).is_file())
+
+class BotanicalQueueTests(unittest.TestCase):
+    def test_botanical_intake_and_partial_queue(self):
+        import r2_queue_intake as intake
+        import r2_catalog
+        with tempfile.TemporaryDirectory() as d, patch.dict('os.environ',{'R2_CATALOG_HOME':str(Path(d)/'catalog')}):
+            root=Path(d)/'gcodes';root.mkdir()
+            values={'botanical_plant':'rose','botanical_posture':'gerade','botanical_quantity':1,
+                    'botanical_export_mode':'PARTS','botanical_request':SETTINGS}
+            intake.persist(str(root),'botanicals',values,'e'*32)
+            db=DurableQueue(d);self.addCleanup(db.close)
+            state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            nodes=[copy.deepcopy(FUNCTIONS[n]) for n in ('_submit_brick_plates','_durable_job')]
+            exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<botanical watcher>','exec'),env)
+            jid,kind,snap=db.queued()[0]; payload=env['_intake_payload'](kind.split(':',1)[1],snap,str(root))
+            db.upgrade_intake(jid,'botanicals',payload)
+            env['_spawn_job']('Botanicals','b',env['_durable_job']('botanicals',payload),replay_id=jid)
+            rid=state['job_ids']['b']
+            def source(http,row,tick):
+                if row['id'] != '30374': raise CatalogError('nicht vorhanden')
+                return mesh(),{'kind':'fixture'}
+            from test_queue_lifecycle_block import StopWorker
+            with patch.object(practical,'checked_engine',return_value=Path(d)),patch.object(practical,'source_mesh',side_effect=source):
+                with self.assertRaises(StopWorker): env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(rid)['state'],reg.get(rid))
+            children=db.queued();self.assertGreater(len(children),0)
+            manifest=next((root/'BricksPractical').rglob('manifest.json'))
+            doc=json.loads(manifest.read_text());self.assertGreater(len(doc['missing_parts']),0)
+            self.assertFalse(doc['complete_requested_bom'])
+
+    def test_all_missing_still_produces_readable_report(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir();db=DurableQueue(d);self.addCleanup(db.close)
+            state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            node=copy.deepcopy(FUNCTIONS['_submit_brick_plates']);exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<queue>','exec'),env)
+            rows=[dict(id='missing',color='4',quantity=3,data={'part_num':'missing'})]
+            with patch.object(practical,'checked_engine',return_value=Path(d)),patch.object(practical,'source_mesh',side_effect=CatalogError('nicht gefunden')):
+                result=practical.build(None,rows,str(root),submit_plates=env['_submit_brick_plates'],**SETTINGS)
+            report=json.loads(Path(result[0]).read_text())
+            self.assertEqual('NO_PARTS',report['status']);self.assertEqual(3,report['missing_parts'][0]['quantity']);self.assertEqual([],db.queued())

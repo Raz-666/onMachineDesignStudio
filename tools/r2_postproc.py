@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.18'
+POSTPROC_RELEASE = 'R2-2026-12-12.19'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -31625,12 +31625,15 @@ def _intake_payload(kind, snapshot, directory):
         quantity = int(values.get('botanical_quantity', 1))
         layer = float(values.get('bricks_layer_h', .16))
         if (plant not in SPECS or posture not in ('gerade', 'geneigt', 'haengend')
-                or mode not in ('AUDIT', 'NATIVE') or not 1 <= quantity <= 12
+                or mode not in ('PARTS', 'AUDIT', 'NATIVE') or not 1 <= quantity <= 12
                 or not math.isfinite(layer) or not .06 <= layer <= .4):
             raise ValueError('invalid botanical settings')
         payload['values'] = {'botanical_plant':plant, 'botanical_posture':posture,
                              'botanical_export_mode':mode, 'botanical_quantity':quantity,
                              'bricks_layer_h':layer}
+        if mode == 'PARTS':
+            from r2_bricks_gcode import parse_request
+            payload['values']['botanical_request'] = parse_request(repr(values.get('botanical_request')))
     elif kind == 'labels':
         texts = [t for t in (x.strip() for x in str(values.get('label_texts', '')).split('|')) if t]
         if not texts:
@@ -33429,7 +33432,7 @@ def watch(directory, interval=5.0, once=False):
                     _JOB_STATE['keys'].discard(key)
                     _JOB_STATE.get('job_ids', {}).pop(key, None)
 
-    def _submit_brick_plates(planned, settings, rows, tick):
+    def _submit_brick_plates(planned, settings, rows, tick, missing_parts=None, requested_instances=None):
         """Freeze each planned STL and commit all plate jobs in one transaction."""
         import json, uuid
         from r2_queue_intake import snapshot_lock, _copy_snapshot
@@ -33456,7 +33459,9 @@ def watch(directory, interval=5.0, once=False):
                                  batch=batch,number=number,total=len(planned))
                     records.append((jid,payload))
                 document=dict(schema='r2-practical-plate-batch/1',batch=batch,
-                              status='PLANNED', settings=settings,rows=rows,
+                              status='PLANNED' if records else 'NO_PARTS', settings=settings,rows=rows,
+                              complete_requested_bom=not missing_parts, missing_parts=missing_parts or [],
+                              requested_instances=requested_instances if requested_instances is not None else sum(r['quantity'] for r in rows),
                               plates=[dict(number=p['number'],job_id=jid,
                                            file=p['plate_name']+'.gcode',instances=p['instances'])
                                       for jid,p in records],
@@ -33468,6 +33473,8 @@ def watch(directory, interval=5.0, once=False):
                           'Stuetzen und Brim entfernen, insbesondere an Bohrungen und Gelenken.',
                           'Dekore sind einfarbig; kleine Details und Passungen pruefen.',
                           'Der Gesamtplan bleibt auch bei abgebrochenen Platten erhalten.']
+                if missing_parts:
+                    readme.extend(['', 'Nicht erzeugte Teile:'] + ['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s' % item for item in missing_parts])
                 atomic(os.path.join(folder,'README.md'),('\n'.join(readme)+'\n').encode())
                 notices = ['# Source attribution', '',
                            'Source models retain their original license and author notices.',
@@ -33488,7 +33495,7 @@ def watch(directory, interval=5.0, once=False):
                 # After COMMIT the normal journal poll exposes every plate in
                 # FIFO. Never remove copies on uncertain commit outcomes.
                 tick()
-                journal.enqueue_plate_batch(records)
+                if records:journal.enqueue_plate_batch(records)
         except BaseException:
             # Clean rejected copies only after a fresh read proves no record
             # committed. A commit with an uncertain outcome must be retained.
@@ -33505,7 +33512,13 @@ def watch(directory, interval=5.0, once=False):
                 print('[Bricks] rejected plan cleanup deferred: %r' % cleanup_error, flush=True)
             raise
         try:
-            _moonraker_gcode('RESPOND MSG="[Bricks] %d Platten gespeichert - jede ist ein eigener Queue-Job"' % len(records),retries=1)
+            notices=['RESPOND MSG="[Bricks] %d Platten gespeichert - %d Positionen fehlen - siehe README"' % (len(records),len(missing_parts or [])),
+                     'M117 Bricks %d fehlen' % len(missing_parts or [])]
+            for item in (missing_parts or [])[:8]:
+                part=re.sub(r'[^A-Za-z0-9._-]','',str(item['part']))[:24]
+                color=re.sub(r'[^0-9]','',str(item['color']))[:6]
+                notices.append('RESPOND MSG="Fehlt %dx %s Farbe %s"' % (item['quantity'],part,color))
+            _moonraker_gcode('\n'.join(notices),retries=1)
         except Exception as notice_error:
             print('[Bricks] plate plan saved, notice failed: %r' % notice_error, flush=True)
         return [manifest]
@@ -33763,8 +33776,19 @@ def watch(directory, interval=5.0, once=False):
                         from r2_bricks_gcode import build as strict_build
                         root=_gensub(directory,'bricks')
                         with tempfile.TemporaryDirectory(prefix='.r2strict-plan-',dir=root) as private:
-                            files=strict_build(http,rows,private,tick=_job_tick,**settings)
-                            outputs=_submit_strict_plates(files,_job_tick)
+                            from r2_bricks_job import BricksJobError
+                            try:
+                                files=strict_build(http,rows,private,tick=_job_tick,**settings)
+                            except BricksJobError as exc:
+                                # Even if every requested row is unavailable, retain
+                                # the report outside temporary preparation storage.
+                                import shutil, uuid
+                                report_dir=os.path.join(root,'Fehlteile-'+uuid.uuid4().hex)
+                                shutil.copytree(os.path.dirname(exc.report),report_dir)
+                                outputs=[os.path.join(report_dir,'pruefung.json')]
+                                _job_report('RESPOND MSG="Bricks: keine Teile verfuegbar - Fehlteile im Bericht"\nM117 Bricks Fehlteile')
+                            else:
+                                outputs=_submit_strict_plates(files,_job_tick)
                     else:
                         outputs=build(http,rows,directory,tick=_job_tick,
                                       submit_plates=_submit_brick_plates,**settings)
@@ -33862,13 +33886,38 @@ def watch(directory, interval=5.0, once=False):
                     outputs = publish_group([(stage, target)], collision=lambda p: os.path.join(
                         output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
             elif kind == 'botanicals':
-                from r2_extra_generators import run_export
-                cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
                 values = dict(payload['values'])
-                export_kind = 'botanicals_native' if values['botanical_export_mode'] == 'NATIVE' else 'botanicals'
-                outputs, message = run_export(export_kind, values, directory, _gen_nozzle(directory),
-                                              _bed_limits(cfg), tick=_job_tick)
-                _job_report('RESPOND MSG="%s"' % message)
+                if values['botanical_export_mode'] == 'PARTS':
+                    from r2_botanical_reference import reference_audit
+                    from r2_catalog import HTTP, Store
+                    from r2_practical import build
+                    audit=reference_audit(values['botanical_plant'],values['botanical_posture'],values['botanical_quantity'])
+                    # Rebrickable color IDs approximating the catalogue's
+                    # descriptive German names. Preserve labels in provenance.
+                    colors={'Schwarz':0,'Blau':1,'Grün':2,'Rot':4,'Gelb':14,'Weiß':15,
+                            'Beige':19,'Orange':25,'Dunkelbraun':308,'Violett':24,
+                            'Rosa':13,'Hellrosa':105}
+                    rows=[]
+                    for part in audit['catalogue_bom']:
+                        label=part['color']
+                        if label not in colors:raise ValueError('Botanicals: unknown catalogue color '+label)
+                        ident=str(part['part_id'])
+                        rows.append(dict(id=ident,color=str(colors[label]),quantity=part['count'],
+                                         data=dict(part_num=ident,catalogue_color_name=label)))
+                    store=Store()
+                    try:
+                        outputs=build(HTTP(store.root,tick=_job_tick),rows,directory,
+                                      submit_plates=_submit_brick_plates,tick=_job_tick,
+                                      **values['botanical_request'])
+                    finally:store.close()
+                    _job_report('RESPOND MSG="Botanicals: verfuegbare Teile als Plattenjobs und fehlende im Bericht"')
+                else:
+                    from r2_extra_generators import run_export
+                    cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+                    export_kind = 'botanicals_native' if values['botanical_export_mode'] == 'NATIVE' else 'botanicals'
+                    outputs, message = run_export(export_kind, values, directory, _gen_nozzle(directory),
+                                                  _bed_limits(cfg), tick=_job_tick)
+                    _job_report('RESPOND MSG="%s"' % message)
             elif kind == 'labels':
                 import tempfile
                 from r2_output_group import publish_group
@@ -34549,7 +34598,7 @@ def watch(directory, interval=5.0, once=False):
                                  ('%s %d/%d' % (kind.title(),payload['plate_number'],payload['plate_total'])) if payload.get('plate_total')
                                  else kind.title())
                     if _spawn_job(job_label, 'persist:' + jid, fn,
-                                  ram_min=500 if kind in ('bricksplate','catalogplan') else (110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures', 'brickkit', 'botanicals', 'filefix', 'obj', 'optimized') else 60),
+                                  ram_min=500 if kind in ('bricksplate','catalogplan') or (kind=='botanicals' and payload.get('values',{}).get('botanical_export_mode')=='PARTS') else (110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures', 'brickkit', 'botanicals', 'filefix', 'obj', 'optimized') else 60),
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1
