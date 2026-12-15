@@ -231,3 +231,23 @@ SVG-Verhalten und das Verhalten ohne Motiv wurden regressionsgeprüft. Das
 beendet weder den Stempel-/Bildblock noch den Gesamt-Abgleich; die Verfahren
 für Stempel, Rund-Collage und zusätzliche Konturqualitätsverbesserungen stehen
 weiter aus. Die ältere `PLOTTER.pdf` ist hierfür noch nicht aktualisiert.
+
+### Bildstempel: getrennte Algorithmuswahl (WIP)
+
+Der FLAT-Bildstempel verwendet weiterhin denselben Litho-Generator, aber
+`Stamp alg` ist nun unabhängig von der Lithophan-Dickenfunktion wählbar und
+wird über das vorhandene LCD/Web-Menü, gespeicherte Variablen, Litho-Presets
+und den Watcher in den Generator übergeben. LINEAR bleibt Standard. ADAPTIVE
+verwendet Median, lokal korrigierte binäre Tontrennung und eine kleine
+flächenbezogene Splitterfilterung; die dunkle Motivfläche erhält eine
+einheitliche Reliefhöhe über dem vorhandenen Träger. Bei Kontur=0 werden
+Zellkonturwände mit Füllung verwendet, explizite Konturmodi bleiben erhalten.
+Ein leeres/vollflächiges Motiv wird gemeldet, nicht gesperrt; Spiegelung bleibt
+Nutzerwahl. Das ist keine subpixelglatte Kurve oder Breiten-/Druckgarantie.
+
+Offline: echter Bildstempel mit asymmetrischem Ring, Innenloch und X-Spiegelung,
+separate Konturmodi, Warnung bei leerem Motiv und unveränderter Nicht-Stempel-
+Litho-Pfad geprüft. 75 kombinierte Tests und bestehender Stempelcheck 19/19
+bestanden. Kein tatsächlicher Abdruck, Griff-/Passungs- oder Drucktest. Die
+bestehenden PDFs sind für diese neue Wahl noch nicht aktualisiert. Der übrige
+Bildblock, die Rund-Collage und der projektweite Altstandsabgleich sind offen.

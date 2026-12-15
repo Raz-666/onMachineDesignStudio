@@ -15231,7 +15231,8 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                      version=1, border=0.0, corner_r=0.0, col_mode='OFF',
                      contrast=True, mirror_x=0, mirror_y=0, contour=0,
                      stamp=0, stamp_base=5.0, stamp_tol=0.25, handle=0,
-                     stamp_infill=10.0, invert=False, source_revision=None, mapping='LINEAR'):
+                     stamp_infill=10.0, invert=False, source_revision=None, mapping='LINEAR',
+                     stamp_algorithm='LINEAR'):
     """R128 (field report): photo -> lithophane printed FLAT as clean STEPS.
 
     The old terraced thickness map printed wavy Z relief - the nozzle dove
@@ -15284,6 +15285,9 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
     except (TypeError, ValueError):
         contour = 0
     stamp = 1 if str(stamp).strip().lower() in ('1', 'true', 'on', 'yes') else 0
+    stamp_algorithm = str(stamp_algorithm or 'LINEAR').upper()
+    if stamp and stamp_algorithm not in ('LINEAR', 'ADAPTIVE'):
+        raise ValueError('stamp algorithm must be LINEAR or ADAPTIVE')
     try:
         handle = max(0, min(int(handle or 0), 2))
     except (TypeError, ValueError):
@@ -15360,8 +15364,26 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
     # quantize into steps: 0 = lightest (the base) ... L-1 = darkest.
     # R133g: NEAREST level (not floor) - a clean 3-tone image keeps its
     # middle tone even with the contrast boost on.
-    LV = [[min(L - 1, _tone_level(grid[r][c], L)) for c in range(cols)]
-          for r in range(rows)]
+    _adaptive_stamp = bool(stamp and stamp_algorithm == 'ADAPTIVE')
+    if _adaptive_stamp:
+        import r2_imaging as _rim
+        _binary, _ = _rim.quantize(_rim.median3(grid), 2, method='ADAPTIVE')
+        _mask = _rim.min_feature([[v > 0 for v in row] for row in _binary], 3)
+        # Both levels are deliberate: all dark ink rises to a common height.
+        LV = [[(L - 1) if _mask[r][c] else 0 for c in range(cols)]
+              for r in range(rows)]
+        notes.append('stamp adaptive: binary relief, small components filtered by area (not width)')
+        _ink_cells = sum(sum(row) for row in _mask)
+        if _ink_cells == 0:
+            notes.append('stamp adaptive: no raised motif detected - inspect preview')
+        elif _ink_cells == rows * cols:
+            notes.append('stamp adaptive: entire image becomes raised - inspect preview')
+        if contour == 0:
+            contour = 3
+            notes.append('stamp adaptive: true cell contours and filled ink regions')
+    else:
+        LV = [[min(L - 1, _tone_level(grid[r][c], L)) for c in range(cols)]
+              for r in range(rows)]
 
     # R149 field report: with some images the linear 1/L cuts leave every
     # darker step EMPTY - the file is a base plate + frame, no picture.
@@ -15375,7 +15397,7 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
         return cc
     _cnt149 = _cnt149f()
     _vals149 = None
-    if L > 1 and any(_cnt149[k] == 0 for k in range(1, L)):
+    if not _adaptive_stamp and L > 1 and any(_cnt149[k] == 0 for k in range(1, L)):
         _vals149 = sorted(grid[_r][_c] for _r in range(rows)
                           for _c in range(cols))
         if len(set(_vals149)) < L:
@@ -15866,6 +15888,7 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
             'contrast': bool(contrast), 'tower': tower is not None,
             'mirror_x': mirror_x, 'mirror_y': mirror_y, 'contour': contour,
             'stamp': stamp, 'stamp_base': round(stamp_base, 1),
+            'stamp_algorithm': stamp_algorithm if stamp else None,
             'stamp_tol': round(stamp_tol, 2), 'handle': handle,
             'handle_file': os.path.basename(out_handle) if out_handle
                            else None,
@@ -19142,7 +19165,8 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                     col_layers=0, border=0.0, corner_r=0.0, col_mode='OFF',
                     contrast=True, mirror_x=0, mirror_y=0, contour=0,
                     stamp=0, stamp_base=5.0, stamp_tol=0.25, handle=0,
-                    stamp_infill=10.0, stands=1, invert=False, source_revision=None, mapping='LINEAR'):
+                    stamp_infill=10.0, stands=1, invert=False, source_revision=None, mapping='LINEAR',
+                    stamp_algorithm='LINEAR'):
     """R89: photo -> lithophane g-code, printed STANDING (vertical).
 
     Why standing (the field recipe from itslitho/3dp.rocks research): the
@@ -19212,7 +19236,7 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                                 contour=_ct168, stamp=_st168,
                                 stamp_base=stamp_base, stamp_tol=stamp_tol,
                                 handle=_hd168, stamp_infill=stamp_infill, invert=invert, mapping=mapping,
-                                source_revision=source_revision)
+                                stamp_algorithm=stamp_algorithm, source_revision=source_revision)
     height_mm = max(30.0, min(float(height_mm or 100.0), 200.0))
     layer_h = max(0.08, min(float(layer_h or 0.12), 0.2))
     levels = max(0, min(int(levels or 0), 16))
@@ -34085,6 +34109,7 @@ def watch(directory, interval=5.0, once=False):
                     mirror_y=_vbl89('litho_mirror_y', False),
                     contour=max(0, min(int(_vfl89('litho_contour', 0)), 3)),
                     stamp=_vbl89('litho_stamp', False),
+                    stamp_algorithm=str(rv.get('stamp_algorithm', 'LINEAR') or 'LINEAR').upper(),
                     stamp_base=max(3.5, min(
                         _vfl89('litho_stamp_base', 5.0), 15.0)),
                     stamp_tol=max(0.10, min(

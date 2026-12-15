@@ -1892,8 +1892,13 @@ correct viewing side).
 a snap socket in its underside under the mirrored relief; the optional
 **handle** (own file, `Handle 1`) snaps in and holds firm for stamping —
 push in until the tip rests on the socket ceiling and the lip clicks into
-the groove. Text stamps: **Labels** can do the same (`Labels > Settings >
-Stamp`, one label per job, mirrored text).
+the groove. **Stamp alg** selects the existing `LINEAR` relief or
+`ADAPTIVE` binary relief. Adaptive uses the locally corrected image and
+cell-edge contours including holes; small components can disappear, and
+thin strokes and fit are not physically guaranteed. With contour set to off,
+it uses filled regions with true cell-edge walls; explicit contour modes remain
+available. Check the preview and print fit samples. Text stamps: **Labels**
+can do the same (`Labels > Settings > Stamp`, one label per job, mirrored text).
 
 **Image limits and errors (.107f):** Lithophane, Stencil, ColorPic,
 StringArt PHOTO and raster Plotter accept regular image files up to 16 MiB,
