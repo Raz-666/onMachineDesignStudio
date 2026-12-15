@@ -41,14 +41,30 @@ def persist(root, kind, values, request_id):
     whose commit outcome is uncertain must be inspected rather than retried
     with another id. Source revision is captured at acceptance time.
     """
-    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain') or not isinstance(values, dict):
+    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil') or not isinstance(values, dict):
         raise ValueError('invalid request')
     if len(request_id) != 32 or any(c not in '0123456789abcdef' for c in request_id):
         raise ValueError('invalid request id')
     source_key = {'range': 'range_src', 'blocks': 'blocks_src', 'texture': 'texture_file',
-                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file'}[kind]
+                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file'}[kind]
     source = str(values.get(source_key) or '')
+    if kind == 'stencil':
+        if (not source or source != os.path.basename(source) or source != source.strip()
+                or any(ord(c) < 32 or ord(c) == 127 or c in '\\"\';#' for c in source)
+                or not source.lower().endswith(('.png', '.jpg', '.jpeg'))):
+            raise ValueError('unsafe image name')
+        image = os.path.join(root, source)
+        st = os.lstat(image)
+        if not stat.S_ISREG(st.st_mode) or st.st_size > 16 * 1024 * 1024:
+            raise ValueError('image must be a regular file up to 16 MiB')
     revision = _revision(root, source)
+    if kind == 'stencil':
+        identity = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+        if tuple(revision[2:]) != identity:
+            raise ValueError('image changed while accepting request')
+        selected = str(values.get('stencil_file_rev') or '')
+        if selected and selected != ':'.join(map(str, identity)):
+            raise ValueError('image changed since confirmation; select it again')
     map_revision = None
     if kind == 'texture' and str(values.get('texture_mode', '')).upper() in ('BUMPS', 'DISPLACE') and str(values.get('texture_pattern', '')).upper() == 'MAP':
         map_revision = _revision(root, str(values.get('texture_map') or ''))
@@ -158,13 +174,13 @@ class QueueIntake:
 
     def cmd_submit(self, gcmd):
         kind = gcmd.get('KIND', '').lower()
-        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain') or not self.root:
+        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil') or not self.root:
             raise gcmd.error('R2 queue unavailable or unsupported request')
         # Copy only bounded primitives, never hold Klipper status objects in the
         # worker. SAVE_VARIABLE commands before this call have already executed.
         variables = self.printer.lookup_object('save_variables').get_status(self.reactor.monotonic())['variables']
         prefix = {'range': 'range_', 'blocks': 'blocks_', 'texture': 'texture_',
-                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_'}[kind]
+                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_'}[kind]
         values = {str(k): v for k, v in variables.items()
                   if str(k).startswith(prefix) or k in ('material', 'gen_version')}
         if kind == 'range':
@@ -203,6 +219,14 @@ class QueueIntake:
             values = {'twist_file': gcmd.get('SOURCE'), 'deg': gcmd.get_float('DEG', minval=-720., maxval=720.)}
         elif kind == 'mirror':
             values = {'mirror_file': gcmd.get('SOURCE'), 'axis': gcmd.get('AXIS'), 'obj': gcmd.get('OBJ', '')}
+        elif kind == 'stencil':
+            defaults = {'stencil_mode': 'SPRAY', 'stencil_algorithm': 'LINEAR',
+                'stencil_steps': 3, 'stencil_size': 100., 'stencil_layer_h': .2,
+                'stencil_thick': .8, 'stencil_frame': 8., 'stencil_hole': 4.2,
+                'stencil_speckle_area': 0., 'stencil_negative': False,
+                'material': 'PLA', 'gen_version': 1}
+            values = {key: variables.get(key, default) for key, default in defaults.items()}
+            values.update(stencil_file=gcmd.get('SOURCE'), stencil_file_rev=gcmd.get('SOURCE_REV', ''))
         elif kind == 'toolchain':
             values = {'toolchain_file': gcmd.get('SOURCE'),
                       'toolchain_preset': gcmd.get('PRESET', ''),

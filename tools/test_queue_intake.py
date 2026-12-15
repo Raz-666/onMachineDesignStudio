@@ -303,6 +303,81 @@ class IntakeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'preset changed'):
                 pp._intake_payload('toolchain',snapshot,str(root))
 
+    def test_stencil_snapshots_survive_restart_and_produce_spray_and_collage(self):
+        from PIL import Image, ImageDraw
+        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();src=root/'photo.png'
+            image=Image.new('L',(80,60),255); draw=ImageDraw.Draw(image)
+            draw.rectangle((4,5,30,55),fill=80);draw.ellipse((45,10,73,50),fill=0);image.save(src)
+            rig,intaker=self.rig(root);rig.register('_PACE',lambda c:None,extended=True)
+            rig.p['gcode_macro _SDM']['litho_files']=['photo.png']
+            rig.p['gcode_macro _SDM']['litho_revs']=[':'.join(map(str,pp._image_revision(str(src))))]
+            v=rig.p['save_variables']['variables']
+            v.update(stencil_mode='SPRAY',stencil_steps=2,stencil_size=40,stencil_algorithm='KMEANS')
+            rig.cmd('STENCIL_CREATE INDEX=0');v.update(stencil_mode='COLLAGE',stencil_algorithm='LINEAR')
+            rig.cmd('STENCIL_CREATE INDEX=0')
+            reqs=[intaker.pending.get_nowait() for _ in range(2)]
+            self.assertEqual(['SPRAY','COLLAGE'],[r[2]['stencil_mode'] for r in reqs])
+            for req in reqs:intake.persist(*req)
+            journal=DurableQueue(data);self.addCleanup(journal.close)
+            for jid,_,snapshot in journal.queued():
+                payload=pp._intake_payload('stencil',snapshot,str(root))
+                journal.upgrade_intake(jid,'stencil',payload)
+            journal.close();journal=DurableQueue(data);self.addCleanup(journal.close)
+            rows=journal.queued();self.assertEqual(['KMEANS','LINEAR'],[r[2]['args']['algorithm'] for r in rows])
+            state,reg,messages,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+                         '<actual stencil callback>','exec'),env)
+            ids=[]
+            for i,(jid,kind,payload) in enumerate(rows):
+                key='stencil:'+str(i);env['_spawn_job']('Stencil',key,env['_durable_job'](kind,payload),replay_id=jid)
+                ids.append(state['job_ids'][key])
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            records=[reg.get(jid) for jid in ids]
+            self.assertTrue(all(r['state']=='succeeded' for r in records),records)
+            paths=[Path(p) for r in records for p in r['outputs']]
+            self.assertEqual(4,len(paths));self.assertTrue(all(p.is_file() for p in paths))
+            self.assertTrue(all('_' not in p.name for p in paths))
+            self.assertEqual(4,sum('_SELECT_FILE FILE=' in m for m in messages))
+
+    def test_stencil_replaced_after_acceptance_is_not_executed(self):
+        from PIL import Image
+        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();src=root/'photo.png'
+            Image.new('L',(20,20),0).save(src)
+            intake.persist(str(root),'stencil',{'stencil_file':'photo.png'},'a'*32)
+            journal=DurableQueue(data);self.addCleanup(journal.close)
+            jid,kind,snapshot=journal.queued()[0]
+            kind='stencil';payload=pp._intake_payload(kind,snapshot,str(root))
+            journal.upgrade_intake(jid,kind,payload)
+            other=root/'replacement.png';Image.new('L',(20,20),255).save(other)
+            other.replace(src)
+            state,reg,messages,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+                         '<actual stencil callback>','exec'),env)
+            env['_spawn_job']('Stencil','changed',env['_durable_job'](kind,payload),replay_id=jid)
+            rid=state['job_ids']['changed']
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('failed',reg.get(rid)['state'])
+            self.assertFalse(any('_SELECT_FILE' in m or 'Stencil ready' in m for m in messages))
+            self.assertFalse(list(root.rglob('*.gcode')))
+
+    def test_stencil_confirmed_revision_and_symlink_fail_before_persist(self):
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();src=root/'photo.png';src.write_bytes(b'one')
+            rev=':'.join(map(str,pp._image_revision(str(src))))
+            vals={'stencil_file':'photo.png','stencil_file_rev':rev}
+            src.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError,'changed since confirmation'):
+                intake.persist(str(root),'stencil',vals,'a'*32)
+            (root/'link.png').symlink_to(src)
+            with self.assertRaisesRegex(ValueError,'regular file'):
+                intake.persist(str(root),'stencil',{'stencil_file':'link.png'},'b'*32)
+
     def test_mold_jobs_save_distinct_snapshots_and_generate_actual_parts(self):
         from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
         with tempfile.TemporaryDirectory() as data:

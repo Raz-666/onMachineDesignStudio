@@ -23,12 +23,28 @@ code = compile(ast.fix_missing_locations(ast.Module(body=[deepcopy(block)], type
 class Skip(Exception): pass
 
 class GeneratedList(unittest.TestCase):
+    def test_short_names_are_discoverable_and_restricted_by_folder(self):
+        valid=['Scale/part-S100B.gcode','Stencil/photo-Stencil1B.gcode',
+               'Collage/photo-Collage2.gcode','Toolchain/part-Chain2B-T45.gcode',
+               'Blocks/part-BlkX3Y3Z3.gcode','Range/part-R2to8.gcode']
+        for rel in valid:self.assertTrue(pp._is_new_gen_path(rel),rel)
+        for rel in ('Other/part-S100.gcode','Scale/part.gcode','Scale/sub/part-S100.gcode',
+                    'Scale/part-S100.obj.gcode','Stencil/part-Stencil5.gcode'):
+            self.assertFalse(pp._is_new_gen_path(rel),rel)
+        from r2_output_names import b_suffix,insert_marker
+        self.assertEqual('photo-Stencil1B.gcode',b_suffix('photo-Stencil1.gcode'))
+        self.assertEqual('part-ChainB-T45.gcode',b_suffix('part-Chain-T45.gcode'))
+        self.assertEqual('photo-S100-Stencil1',insert_marker('photo-Stencil1','S100'))
+
     def test_restart_retry_unknown_idle_and_paths(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d); (root/'Frames').mkdir()
             (root/'Frames'/'V01_Frame.gcode').write_text('; frame')
             (root/'Frames'/'V02_bad;M112.gcode').write_text('; danger')
             (root/'Frames'/'V03_link.gcode').symlink_to('missing')
+            (root/'Stencil').mkdir()
+            (root/'Stencil'/'photo-Stencil1.gcode').write_text('; stencil')
+            (root/'Scale').symlink_to(root/'Stencil',target_is_directory=True)
             clock = [100.]; remote = [[]]; calls = []; idle = [True]; fail = [False]; query = [True]
             def status(**kw):
                 if not query[0]: raise OSError('offline')
@@ -40,7 +56,8 @@ class GeneratedList(unittest.TestCase):
                 remote[0] = ast.literal_eval(line.split('VALUE="', 1)[1][:-1])
                 return True
             env = dict(os=os, time=SimpleNamespace(time=lambda:clock[0], monotonic=lambda:clock[0]),
-                       directory=d, GEN_FOLDER_NAMES=['Frames'], _is_gen_name=pp._is_gen_name,
+                       directory=d, GEN_FOLDER_NAMES=['Frames','Scale','Stencil','Toolchain','Blocks'], _is_gen_name=pp._is_gen_name,
+                       _is_new_gen_path=pp._is_new_gen_path,
                        _gen_file_safe_path=pp._gen_file_safe_path, _SkipPush215=Skip,
                        _printer_idle_strict=lambda:idle[0], SD_BROWSER_ON=False,
                        _gen_file_mirror_mismatch=pp._gen_file_mirror_mismatch,
@@ -49,7 +66,7 @@ class GeneratedList(unittest.TestCase):
                        sd_gen_n=[0], mirror_fail246c=[0,0])
             with mock.patch.object(pp, '_moonraker_status', side_effect=status):
                 exec(code, env)
-                self.assertEqual(remote[0], ['Frames/V01_Frame.gcode'])
+                self.assertEqual(set(remote[0]), {'Frames/V01_Frame.gcode','Stencil/photo-Stencil1.gcode'})
                 self.assertEqual(len(calls), 1)
                 # Klipper restarts but the watcher remains alive; busy blocks I/O.
                 remote[0] = []; idle[0] = False; clock[0] = 140.; exec(code, env)
@@ -59,7 +76,7 @@ class GeneratedList(unittest.TestCase):
                 query[0] = True; clock[0] = 171.; fail[0] = True; exec(code, env)
                 self.assertEqual(len(calls), 2); self.assertIsNone(env['gen_files_pushed'][0])
                 fail[0] = False; clock[0] = 176.; exec(code, env)
-                self.assertEqual(remote[0], ['Frames/V01_Frame.gcode']); self.assertEqual(len(calls), 3)
+                self.assertEqual(set(remote[0]), {'Frames/V01_Frame.gcode','Stencil/photo-Stencil1.gcode'}); self.assertEqual(len(calls), 3)
                 clock[0] = 210.; exec(code, env); self.assertEqual(len(calls), 3)
 
 class CrashSnapshot(unittest.TestCase):

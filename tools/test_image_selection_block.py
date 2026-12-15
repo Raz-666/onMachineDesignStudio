@@ -78,6 +78,8 @@ class ImageConfirm(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.r = Rig(self.tmp.name)
         self.r.register('G4', lambda c: None)
+        self.requests = []
+        self.r.register('_GEN_QUEUE_INTAKE', lambda c: self.requests.append(dict(c.get_command_parameters())), extended=True)
         # UI notification renderer is a recording double in this fixture.
         self.r.register('NOTIFY', lambda c: self.r.events.append(('NOTIFY', dict(c.get_command_parameters()))), extended=True)
         self.state = self.r.p['gcode_macro _STATE']
@@ -103,7 +105,12 @@ class ImageConfirm(unittest.TestCase):
                 self.assertEqual(0, self.sv[nonce])
                 self.assertEqual('beta.jpg', self.state['gen_arm_image'])
                 self.r.cmd(f'{macro} INDEX=0 CONFIRM=1')
-                self.assertEqual(1, self.sv[nonce])
+                if macro == 'STENCIL_CREATE':
+                    self.assertEqual(0, self.sv[nonce])
+                    self.assertEqual('beta.jpg', self.requests[-1]['SOURCE'])
+                    self.assertEqual('stencil', self.requests[-1]['KIND'])
+                else:
+                    self.assertEqual(1, self.sv[nonce])
                 self.assertEqual('', self.state['gen_arm_image'])
                 source = 'stencil_file' if macro == 'STENCIL_CREATE' else 'litho_file'
                 self.assertEqual('beta.jpg', self.sv[source])
@@ -166,6 +173,18 @@ class ImageConfirm(unittest.TestCase):
                     ENV.from_string(gcode).render(printer=self.r.p, menu=menu)
                     self.assertNotIn('*', name, section)
                     self.assertEqual(0, menu.exits, section)
+                    # Same name but a different inode/mtime revision must
+                    # re-arm, and the menu must stay open for confirmation.
+                    self.files['litho_files'][idx]='alpha.png'
+                    self.files['litho_revs']=['new'] * 10
+                    self.state['gen_arm_image_rev']='old'
+                    menu=Menu()
+                    name=ENV.from_string(cfg.get(section,'name')).render(printer=self.r.p,menu=menu)
+                    ENV.from_string(gcode).render(printer=self.r.p,menu=menu)
+                    self.assertNotIn('*',name,section)
+                    self.assertEqual(0,menu.exits,section)
+                    self.files['litho_revs']=[]
+                    self.state['gen_arm_image_rev']=''
         self.assertEqual(30, found)
 
     def test_actual_stringart_lcd_menu_does_not_exit_on_new_image(self):

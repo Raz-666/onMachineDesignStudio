@@ -139,3 +139,30 @@ Der begrenzte Index darf waehrend eines Generatorholds nicht mit einem alten
 Scanergebnis die Direktmeldung ueberschreiben. Alte Eintraege werden beim
 spaeteren Indexabgleich nachgezogen. Das ist kein Nachweis fuer die native
 Klipper-Dateiliste oder die Moonraker-Dateiverwaltung.
+
+## Stencil/Collage: dauerhafte Annahme und Wiederauffindbarkeit (WIP)
+
+Stencil- und Collage-Anfragen werden mit Modus, Algorithmus, Parametern und
+Bildrevision ueber die bestaetigte SQLite-Queue angenommen. Eine vor Annahme
+oder vor der Verarbeitung ersetzte Bilddatei wird abgewiesen; Symlinks und
+unsichere Bildnamen werden nicht als Bildquelle angenommen. LINEAR, KMEANS und
+ADAPTIVE bleiben waehlbar. Die alte Nonce-Verarbeitung bleibt fuer bereits
+anstehende Altanfragen erhalten. Die Abschlussmeldung und die Dateiauswahl
+werden erst nach Worker-Validierung freigegeben; Nachrichtenzustellung bleibt
+best effort.
+
+Auch SPRAY baut die Platten nun privat und publiziert kollisionsfrei mit B.
+Bei behandeltem Publikationsfehler werden bereits publizierte eigene Platten
+bestmoeglich zurueckgenommen. Mehrdatei-Publikation ist nicht crash-atomar,
+Rollback nicht gegen konkurrierende Writer garantiert, Hardlinks sind noetig.
+Neue Kurznamen werden nach Neustart im Generatorindex innerhalb ihrer jeweiligen
+Ordner erkannt; Blocks ist als eigener Ausgabeordner registriert. Die Erkennung
+ist eine Namenskonvention, kein Herkunftsnachweis. Bildbestaetigung und Menue
+beruecksichtigen nun beide die angezeigte Bildrevision; ausserdem wurden zuvor
+unindentierte Klipper-Konfigurationszeilen fuer Bildmakros korrigiert.
+
+Offline geprueft: Makro -> Intake -> SQLite-Neustart -> echter Worker und echte
+SPRAY-/COLLAGE-Ausgabe, Revisionstausch, Symlink, Fehler-Rollback, Index und
+Menue-Bestaetigung. Keine physische Drucker-, LCD- oder Druckfreigabe; laufende
+Scans waehrend wartendem Druck wurden nicht neu eingeschaltet. Die weiteren
+Generatoren und Rueckgewinnungsarbeiten bleiben offen.

@@ -42,6 +42,25 @@ class StencilSpeckles(unittest.TestCase):
             self.assertEqual(filt.call_count,1)
             self.assertGreater(filt.call_args.args[1],1)
 
+    def test_spray_collision_failure_rolls_back_new_publications(self):
+        import os
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);src=root/'dot.png';Image.new('L',(40,40),255).save(src)
+            existing=root/'dot-Stencil1.gcode';existing.write_bytes(b'prior output')
+            link=os.link
+            def fail_second(source,target,*args,**kwargs):
+                if Path(target).parent == root and 'Stencil2' in Path(target).name:
+                    raise OSError('injected publication failure')
+                return link(source,target,*args,**kwargs)
+            with patch.object(pp,'_litho_grid',side_effect=self.grid), \
+                 patch.object(pp,'_img_boost128',side_effect=lambda x,_:x), \
+                 patch.object(pp.os,'link',side_effect=fail_second):
+                with self.assertRaisesRegex(OSError,'injected'):
+                    pp.make_stencil(str(src),steps=2,size_mm=40,out_dir=d)
+            self.assertEqual(existing.read_bytes(),b'prior output')
+            self.assertEqual([existing],list(root.glob('*.gcode')))
+            self.assertFalse(list(root.glob('.r2stencil-*')))
+
     def test_bad_area_does_not_produce_files(self):
         with tempfile.TemporaryDirectory() as d:
             src=Path(d)/'dot.png';Image.new('L',(40,40),255).save(src)

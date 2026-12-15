@@ -10466,7 +10466,7 @@ GEN_SUBDIRS = {
     'range': 'Range', 'texture': 'Texture', 'towers': 'Towers',
     'scale': 'Scale', 'cake': 'Cake', 'stringart': 'StringArt',
     'shapes': 'Shapes', 'twist': 'Twist', 'mirror': 'Mirror',
-    'toolchain': 'Toolchain',
+    'toolchain': 'Toolchain', 'blocks': 'Blocks',
     # R270 (J2): the mold outputs. The 'stencil' entry is the V5 LATENCY
     # BUG fix - the R267 watcher already called _gensub(directory,
     # 'stencil') but the key was never registered: every stencil press
@@ -10655,6 +10655,35 @@ def _is_collage_path(rel):
     return (isinstance(rel, str) and re.fullmatch(
         r'Collage/[A-Za-z0-9.][A-Za-z0-9.-]*-Collage[1-4]B*\.gcode', rel) is not None
         and '..' not in rel.split('/'))
+
+
+def _is_new_gen_path(rel):
+    """Recognize current short names only in their dedicated output folder.
+
+    A name is a convention, not cryptographic provenance. Never use this for
+    arbitrary paths or follow an output-folder symlink during deletion.
+    """
+    if not isinstance(rel, str) or rel.count('/') != 1:
+        return False
+    folder, name = rel.split('/')
+    patterns = {
+        'Scale': r'S[0-9]{3,}B*', 'Twist': r'T[0-9]{1,4}B*',
+        'Mirror': r'M[xy]B*', 'Cake': r'Cut[UL]B*',
+        'Range': r'R[0-9]+to[0-9]+(?:F[0-9]+)?(?:K[0-9]+)?B*',
+        'Texture': r'Tex[A-Z][A-Za-z0-9]*',
+        'Blocks': r'Blk[A-Z0-9][A-Za-z0-9]*',
+        'Frames': r'Frm[A-Z0-9][A-Za-z0-9]*',
+        'Toolchain': r'Chain[0-9]*B*',
+        'Stencil': r'Stencil[1-4]?B*',
+        'Collage': r'Collage[1-4]B*',
+    }
+    pattern = patterns.get(folder)
+    if not pattern or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]*\.gcode', name):
+        return False
+    stem = name[:-6]
+    parts = stem.split('-')
+    return (len(parts) > 1 and all(parts) and '..' not in name
+            and any(re.fullmatch(pattern, p) for p in parts[1:]))
 
 
 def _is_gen_name(name):
@@ -16068,14 +16097,14 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     mode = str(mode or 'SPRAY').upper()
     if mode not in ('SPRAY', 'COLLAGE'):
         raise ValueError('stencil mode must be SPRAY or COLLAGE')
-    if mode == 'COLLAGE' and not _collage_staged:
-        # Build all layers privately; errors and cancellation never leave a
-        # misleading partial set. Publication is individually no-clobber, not
+    if not _collage_staged:
+        # Build all spray/collage layers privately; caught errors and
+        # cancellation remove staged files before publication. Publication is individually no-clobber, not
         # a filesystem-atomic transaction across multiple filenames.
         import tempfile
         from r2_output_names import b_suffix
         published = []
-        with tempfile.TemporaryDirectory(prefix='.r2collage-', dir=out_dir) as tmp:
+        with tempfile.TemporaryDirectory(prefix='.r2stencil-', dir=out_dir) as tmp:
             _, info = make_stencil(src, steps=steps, size_mm=size_mm, layer_h=layer_h,
                 thick=thick, frame_w=frame_w, hole_d=hole_d, negative=negative,
                 brim_loops=brim_loops, material=material, bed=bed, bed_margin=bed_margin,
@@ -16422,17 +16451,11 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
             notes.append('%s: bridge fallback - an island stayed separate'
                          ' after 80 bridges' % label)
         masks.append((label, mask))
-        if mode == 'COLLAGE':
-            from r2_output_names import component, Output
-            fname = '%s-Collage%d.gcode' % (component(stem), band + 1)
-            publisher = Output(out_dir, fname)
-        else:
-            from contextlib import nullcontext
-            from types import SimpleNamespace
-            fname = 'V%02d_%s_%s.gcode' % (_next_gen_version(out_dir), label, stem)
-            fname = _dedupe_gen_fname(out_dir, fname)
-            out = os.path.join(out_dir, fname)
-            publisher = nullcontext(SimpleNamespace(path=out, publish=lambda: out))
+        from r2_output_names import component, Output
+        marker = ('Collage%d' % (band + 1) if mode == 'COLLAGE' else
+                  ('Stencil' if single_stencil else 'Stencil%d' % (band + 1)))
+        fname = '%s-%s.gcode' % (component(stem), marker)
+        publisher = Output(out_dir, fname)
         contours = _cell_contours(mask, x0, y0, wid)
         blocks = _blocks267(mask)
         with publisher as _publisher:
@@ -31238,6 +31261,29 @@ def _intake_payload(kind, snapshot, directory):
         if axis not in ('x', 'y') or len(obj) > 200 or any(ord(c) < 32 or c in '\";#' for c in obj):
             raise ValueError('invalid mirror axis or object name')
         payload['args'] = {'axis': axis, 'obj': obj or None}
+    elif kind == 'stencil':
+        image_path = _root_image_path(directory, rel)
+        image_revision = _image_revision(image_path)
+        if tuple(revision[2:]) != image_revision:
+            raise ValueError('queued image changed after acceptance')
+        def number(key, default):
+            value = float(values.get(key, default))
+            if not math.isfinite(value):
+                raise ValueError('invalid stencil parameter ' + key)
+            return value
+        mode = str(values.get('stencil_mode', 'SPRAY')).upper()
+        algorithm = str(values.get('stencil_algorithm', 'LINEAR')).upper()
+        if mode not in ('SPRAY', 'COLLAGE') or algorithm not in ('LINEAR', 'KMEANS', 'ADAPTIVE'):
+            raise ValueError('invalid stencil mode or algorithm')
+        cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+        payload['args'] = dict(source_revision=list(image_revision), mode=mode, algorithm=algorithm,
+            steps=max(1, min(int(number('stencil_steps', 3)), 4)),
+            size_mm=number('stencil_size', 100), layer_h=number('stencil_layer_h', .2),
+            thick=number('stencil_thick', .8), frame_w=number('stencil_frame', 8),
+            hole_d=number('stencil_hole', 4.2), speckle_area_mm2=number('stencil_speckle_area', 0),
+            negative=str(values.get('stencil_negative', False)).lower() in ('1', 'true', 'on', 'yes'),
+            material=str(values.get('material', 'PLA')), bed=_bed_limits(cfg),
+            nozzle=_gen_nozzle(directory), version=max(1, min(int(number('gen_version', 1)), 99)))
     elif kind == 'toolchain':
         import toolchain
         preset_rel = str(values.get('toolchain_preset') or '')
@@ -32684,6 +32730,19 @@ def watch(directory, interval=5.0, once=False):
                 output, info = transform(src, out_dir=_gensub(directory, kind), **args)
                 print('[%s] %s: completed' % (kind, info.get('file', output)), flush=True)
                 outputs = [output]
+            elif kind == 'stencil':
+                args = dict(payload['args'])
+                image = _root_image_path(directory, rel)
+                if _image_revision(image) != tuple(args['source_revision']):
+                    raise ValueError('Queued image changed or disappeared; submit again')
+                output_dir = _gensub(directory, 'collage' if args['mode'] == 'COLLAGE' else 'stencil')
+                _, info = make_stencil(image, out_dir=output_dir, **args)
+                names = info.get('files') or []
+                if not names or any(not isinstance(f, str) or os.path.basename(f) != f for f in names):
+                    raise ValueError('stencil returned invalid output names')
+                outputs = [os.path.join(output_dir, name) for name in names]
+                _finalize_before_ready(outputs)
+                print('[stencil] %s: %d plates completed' % (args['mode'], len(outputs)), flush=True)
             elif kind == 'toolchain':
                 import tempfile
                 import toolchain
@@ -32774,6 +32833,9 @@ def watch(directory, interval=5.0, once=False):
                 raise ValueError('unknown durable generator')
             if _preview_key('', os.path.join(directory, rel)) != revision:
                 raise ValueError('Source changed during generation; inspect output and retry')
+            if kind == 'stencil':
+                _job_report('RESPOND MSG="Stencil: %d plates ready - select in file list"\n'
+                            'M117 Stencil ready\n_SOUND_LIB NAME=r2_done' % len(outputs))
             # Durable modifiers can rely solely on the broad
             # file browser refresh, which is deliberately paused in a held
             # print dialog. The SD Generated list holds twelve entries; offer
@@ -32984,7 +33046,7 @@ def watch(directory, interval=5.0, once=False):
                             print('[queue] failed to notify invalid request: %r' % _notice_error, flush=True)
                         continue
                     if _spawn_job(kind.title(), 'persist:' + jid, fn,
-                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain') else 60,
+                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil') else 60,
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1
@@ -33915,8 +33977,8 @@ def watch(directory, interval=5.0, once=False):
                 # R146 (.107): entries can carry a subfolder (Labels/x.gcode)
                 _grel146 = str(rv.get('gen_del_file', '') or '').strip().lstrip('/')
                 _gfn = os.path.basename(_grel146)
-                if (not (_is_gen_name(_gfn) or (_is_collage_path(_grel146)
-                        and not os.path.islink(os.path.join(directory, 'Collage'))))
+                if (not (_is_gen_name(_gfn) or (_is_new_gen_path(_grel146)
+                        and not os.path.islink(os.path.join(directory, _grel146.split('/')[0]))))
                         or not _grel146 or '..' in _grel146.split('/')):
                     _moonraker_gcode(
                         'RESPOND MSG=\"File delete refused: %s is not a '
@@ -37183,7 +37245,7 @@ def watch(directory, interval=5.0, once=False):
                 # R160 (.120): Vnn_ leads (no 00_), legacy names still listed.
                 _gfe146 = []
                 def _add_gen146(folder, name, rel):
-                    if not (_is_gen_name(name) or _is_collage_path(rel)) or not _gen_file_safe_path(rel):
+                    if not (_is_gen_name(name) or _is_new_gen_path(rel)) or not _gen_file_safe_path(rel):
                         return
                     path = os.path.join(folder, name)
                     try:
@@ -37200,7 +37262,7 @@ def watch(directory, interval=5.0, once=False):
                     _add_gen146(directory, _f146, _f146)
                 for _sub146 in GEN_FOLDER_NAMES:
                     _sp146 = os.path.join(directory, _sub146)
-                    if os.path.isdir(_sp146):
+                    if os.path.isdir(_sp146) and not os.path.islink(_sp146):
                         for _f146 in os.listdir(_sp146):
                             _add_gen146(_sp146, _f146, _sub146 + '/' + _f146)
                 _gf = sorted(_gfe146, reverse=True)[:24]

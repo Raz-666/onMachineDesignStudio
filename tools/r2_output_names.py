@@ -55,7 +55,9 @@ RE_CUT = re.compile(r'^Cut[UL]$')
 RE_TEX = re.compile(r'^Tex[A-Z].*$')
 RE_BLK = re.compile(r'^Blk[A-Z0-9].*$')
 RE_FRM = re.compile(r'^Frm[A-Z0-9].*$')
-MARKER_RES = (RE_S, RE_T, RE_M, RE_R, RE_CUT, RE_TEX, RE_BLK, RE_FRM)
+RE_IMAGE = re.compile(r'^(?:Stencil[1-4]?|Collage[1-4])$')
+RE_CHAIN = re.compile(r'^Chain[0-9]*$')
+MARKER_RES = (RE_S, RE_T, RE_M, RE_R, RE_CUT, RE_TEX, RE_BLK, RE_FRM, RE_IMAGE, RE_CHAIN)
 
 _LEGACY_TAIL = re.compile(
     r'_(TX|L[0-9]+-[0-9]+|CUT-[UL]|S\d+-\d+(T\d+-\d+)?|TWR\d+|MIR[XY])$')
