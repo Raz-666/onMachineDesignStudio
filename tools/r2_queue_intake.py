@@ -46,14 +46,14 @@ def persist(root, kind, values, request_id):
     whose commit outcome is uncertain must be inspected rather than retried
     with another id. Source revision is captured at acceptance time.
     """
-    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox') or not isinstance(values, dict):
+    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank') or not isinstance(values, dict):
         raise ValueError('invalid request')
     if len(request_id) != 32 or any(c not in '0123456789abcdef' for c in request_id):
         raise ValueError('invalid request id')
     source_key = {'range': 'range_src', 'blocks': 'blocks_src', 'texture': 'texture_file',
-                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src', 'stringart': 'stringart_src', 'giftbox': 'giftbox_src'}[kind]
+                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src', 'stringart': 'stringart_src', 'giftbox': 'giftbox_src', 'shape': 'shape_src', 'seal': 'seal_src', 'ties': 'tie_src', 'angles': 'angle_src', 'moldblank': 'mold_blank_src'}[kind]
     source = str(values.get(source_key) or '')
-    is_spiral = kind == 'giftbox' or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
+    is_spiral = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     if is_spiral:
         source = ''
     if kind == 'plot' and (not source or source != source.strip() or source.startswith('/')
@@ -195,13 +195,13 @@ class QueueIntake:
 
     def cmd_submit(self, gcmd):
         kind = gcmd.get('KIND', '').lower()
-        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox') or not self.root:
+        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank') or not self.root:
             raise gcmd.error('R2 queue unavailable or unsupported request')
         # Copy only bounded primitives, never hold Klipper status objects in the
         # worker. SAVE_VARIABLE commands before this call have already executed.
         variables = self.printer.lookup_object('save_variables').get_status(self.reactor.monotonic())['variables']
         prefix = {'range': 'range_', 'blocks': 'blocks_', 'texture': 'texture_',
-                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_', 'stringart': 'stringart_', 'giftbox': 'giftbox_'}[kind]
+                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_', 'stringart': 'stringart_', 'giftbox': 'giftbox_', 'shape': 'shape_', 'seal': 'seal_', 'ties': 'tie_', 'angles': 'angle_', 'moldblank': 'mold_'}[kind]
         values = {str(k): v for k, v in variables.items()
                   if str(k).startswith(prefix) or k in ('material', 'gen_version')}
         if kind == 'range':
@@ -240,6 +240,9 @@ class QueueIntake:
             values = {'twist_file': gcmd.get('SOURCE'), 'deg': gcmd.get_float('DEG', minval=-720., maxval=720.)}
         elif kind == 'mirror':
             values = {'mirror_file': gcmd.get('SOURCE'), 'axis': gcmd.get('AXIS'), 'obj': gcmd.get('OBJ', '')}
+        elif kind in ('shape', 'seal', 'ties', 'angles', 'moldblank'):
+            values = {str(k): v for k, v in variables.items()
+                      if str(k).startswith(prefix) or k in ('material', 'gen_version')}
         elif kind == 'giftbox':
             values = {str(k): v for k, v in variables.items()
                       if str(k).startswith('giftbox_') or k == 'material'}

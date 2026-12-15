@@ -263,3 +263,25 @@ ungültige Eingabewerte sowie die Queue-Regressionen. Grenzen: harte Schatten
 können wie Tinte wirken; sehr breite blasse Flächen können innen unvollständig
 sein; der Flächenfilter garantiert weder Strichbreite noch mechanische
 Druckbarkeit. Vorschau und echte Materialtests sind weiterhin wichtig.
+
+## Geometrie, Dichtungen, Kabelbinder, Winkel und Formrohlinge
+
+Neue Aufträge dieser fünf Generatoren werden jeweils mit ihren Parametern über
+die bestätigte SQLite-Queue aufgenommen, anstatt bei rascher Mehrfacheingabe
+nur den letzten Nonce-Wert zu sehen. Der Alt-Nonce-Watcher bleibt für bereits
+vorhandene Anfragen kompatibel. Der Worker baut im privaten Ordner, validiert
+vor der Veröffentlichung, nutzt bei Namenskonflikten `B` und meldet die fertigen
+Dateien an die Generated-Liste, ohne die gehaltene Auswahl zu ersetzen. Für
+Formrohlinge mit mehreren Teilen wird nach behandeltem Linkfehler bestmöglich
+zurückgerollt; eine stromausfallsichere atomare Mehrdateitransaktion ist dies
+nicht. Die Motor-/Dateisystem- und physische Produktprüfung bleibt offen.
+
+Die konfigurierte Düse wird jetzt auch im Formrohling bis zur eigentlichen
+Form-Engine durchgereicht: Der bisherige Watcher übergab `nozzle`, obwohl die
+Funktion diesen Parameter nicht akzeptierte. Für Console `GEN_SEAL OD=... ID=...`
+wurden die zuvor zusammengeklebten SAVE_VARIABLE-Zeilen getrennt. Der laufende
+Build fragt an Layergrenzen kooperativ nach Abbruch; bei nicht kooperierenden
+oder festhängenden Teilfunktionen ist die Abbruchverzögerung nicht garantiert.
+Offline: alle fünf Familien über echte Makros, Intake, SQLite-Neustart und
+Worker; Duplikat, konfigurierbare Düse, Mold BOTH und simulierter zweiter
+Publikationsfehler. Alte Printdateien und Eingaben bleiben unüberschrieben.

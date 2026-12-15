@@ -1712,6 +1712,8 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "holes per leg. The ready-message lists EVERY automatic adjustment — nothing clamps silently. Console: "
     "GEN_ANGLES COUNT=2 ANGLE=90 LEG_A=60 LEG_B=60 WIDTH=25 LAYERS=6 HOLES=2 HOLE_D=4 CS=1 STIFFENER=1 FLAT=0 "
     "(CS=1 countersunk; FLAT=1 = flat connector)."),
+  H2('Generator queue: geometry and functional parts'),
+  P('Geometry, gaskets, cable ties, angle plates and blank molds now save independent requests in the persistent queue. New outputs use collision-safe names and appear in Generated without replacing a held selection. Interrupted running jobs are not replayed. Multi-part mold publication is not atomic across a crash or power loss.'),
   H2('Gift packages — one-piece folding blanks (experimental)'),
   P('Tools &gt; Gift packages: choose box or handbag style and one of three presets, then width, depth and height. The last edited dimension has priority when fitting to the configured bed including tab and adhesion reserves. Queue the file and select it explicitly in SD Card &gt; Generated.'),
   P('Choose one to three layers, optional brim or skirt and ironing. Default feature speed is 30 mm/s. The first layer connects the net; upper layers leave thinner fold bands. Slots, flaps and handle locks depend on nozzle and material. Check the preview and test the fit and fold durability; physical closure and strength are not yet established.'),

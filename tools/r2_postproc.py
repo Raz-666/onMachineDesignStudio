@@ -10718,6 +10718,9 @@ def _is_new_gen_path(rel):
         'Plot': r'PlotB*',
         'StringArt': r'StringArtB*',
         'Giftbox': r'Giftbox(?:P[123])?B*',
+        'Shapes': r'ShapeB*', 'Gaskets': r'SealB*',
+        'CableTies': r'TiesB*', 'Angles': r'AngleB*',
+        'Molds': r'Mold[0-9]*B*',
         'Stencil': r'Stencil[1-4]?B*',
         'Collage': r'Collage[1-4]B*',
     }
@@ -12301,7 +12304,7 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
 
 def make_cable_ties(count=6, length=120.0, width=8.0, layers=3, variant='CLASSIC',
                     layer_h=0.2, first_h=0.28, brim=True, material='PLA',
-                    bed=None, bed_margin=6.0, nozzle=0.6, out_dir='.', version=1):
+                    bed=None, bed_margin=6.0, nozzle=0.6, out_dir='.', version=1, tick=None):
     """R89: classic printable cable ties (Kabelbinder) - strap + small head.
 
     Field request R89 (replaces the R86 oversize closure): a CLASSIC tie with
@@ -12569,6 +12572,7 @@ def make_cable_ties(count=6, length=120.0, width=8.0, layers=3, variant='CLASSIC
             _emit_loop(pen, _rect_loop(*b), e_wall, 1500)
 
     for li in range(1, total_layers + 1):
+        if tick: tick()
         z = round(first_h + (li - 1) * layer_h, 3)
         L.append(';LAYER_CHANGE')
         L.append(';Z:%.3f' % z)
@@ -14410,7 +14414,7 @@ def make_angles(count=2, angle_deg=90, leg_a=60.0, leg_b=60.0, width=25.0,
                 layers=6, holes=2, hole_d=4.0, countersink=True, stiffener=1,
                 flat=False, layer_h=0.2, first_h=0.28, material='PLA',
                 bed=None, bed_margin=6.0, nozzle=0.6, out_dir='.', version=1,
-                walls=2, infill=100.0, ironing=False):
+                walls=2, infill=100.0, ironing=False, tick=None):
     """R86: angle plates (Winkel) + flat connectors (Flachenverbinder).
 
     ANGLE  - flat plate, two legs at angle_deg (30..170), leg lengths a/b
@@ -14679,6 +14683,7 @@ def make_angles(count=2, angle_deg=90, leg_a=60.0, leg_b=60.0, width=25.0,
         L.append('EXCLUDE_OBJECT_END NAME=PLATE_%d' % (idx + 1))
 
     for li in range(1, total_layers + 1):
+        if tick: tick()
         z = round(first_h + (li - 1) * layer_h, 3)
         L.append(';LAYER_CHANGE')
         L.append(';Z:%.3f' % z)
@@ -14830,7 +14835,7 @@ def _subdivide_poly(pts, max_seg=1.5):
 def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
                height=20.0, walls=2, wall_thick=0.0, infill=20.0,
                base=3, top=3, layer_h=0.2, first_h=0.28, material='PLA',
-               bed=None, bed_margin=6.0, nozzle=0.6, out_dir='.', version=1):
+               bed=None, bed_margin=6.0, nozzle=0.6, out_dir='.', version=1, tick=None):
     """R216 (.136n): simple geometric bodies - triangles, squares/rectangles,
     regular polygons and cylinders (round or with an explicit segment count).
 
@@ -14956,6 +14961,7 @@ def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
     # continuous extrusion below (no per-layer travels at all)
     loop_layers = n_base if vase else total_layers
     for li in range(1, loop_layers + 1):
+        if tick: tick()
         z = round(first_h + (li - 1) * layer_h, 3)
         a(';LAYER_CHANGE')
         a(';Z:%.3f' % z)
@@ -15013,6 +15019,7 @@ def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
         # body below otherwise carries only one texture sample per corner
         segs_loop = _subdivide_poly(oxs) + [_subdivide_poly(oxs)[0]]
         for rev in range(revs):
+            if tick: tick()
             # A spiral has no Z-jump, but each completed revolution is one
             # logical layer. Mark at its seam without inserting any movement.
             # The ordinary LAYER_MARK/Range machinery can then keep working.
@@ -19357,7 +19364,7 @@ def make_mold_blank(shape='MEDALLION', dia=40.0, thick=8.0,
                     funnel='CONICAL', vent_d=2.5, pin_d=3.0, draft=0.0,
                     surface='STANDARD', part='TOP', plane='OFF',
                     z_off=0.0, master=False, sectors=0, sec_half='AUTO',
-                    material='PLA', bed=None, out_dir='.', version=1):
+                    material='PLA', bed=None, out_dir='.', version=1, nozzle=0.4, tick=None):
     """R273 (J2 bite 2): parametric BLANK -> casting mold. No source
     file needed: the blank (MEDALLION / PLAQUE / BAR) is generated as a
     silhouette-reference G-code (contours per layer - NOT a print job),
@@ -19541,6 +19548,7 @@ def make_mold_blank(shape='MEDALLION', dia=40.0, thick=8.0,
         f.write(';TYPE:Outer wall\nM82\nG90\n')
         e = 0.0
         for li in range(1, nl + 1):
+            if tick: tick()
             z = round(li * layer_h, 3)
             poly = _contour(z)
             f.write(';LAYER_CHANGE\nG1 Z%.3f F600\n' % z)
@@ -19560,7 +19568,7 @@ def make_mold_blank(shape='MEDALLION', dia=40.0, thick=8.0,
         layout='FLAT',
         pocket_d=pd, pocket_w=pw, pocket_h=ph,
         pocket_t=(pocket_t if (pd or (pw and ph)) else 0.0),
-        material=material, bed=bed, out_dir=out_dir, version=version)
+        material=material, bed=bed, nozzle=nozzle, out_dir=out_dir, version=version)
     info['blank'] = {'shape': shape, 'file': fname, 'layers': nl,
                      'dims': dims,
                      'pocket_mm': (round(pocket_t, 2) if pocket_t else 0.0)}
@@ -23303,7 +23311,7 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
 
 def make_seal(od=40.0, id_=20.0, height=1.2, profile='FLAT', ironing=False,
               layer_h=0.2, first_h=None, material='TPU', bed=None,
-              bed_margin=6.0, nozzle=0.6, out_dir='.', version=1):
+              bed_margin=6.0, nozzle=0.6, out_dir='.', version=1, tick=None):
     """R89: gasket / seal ring (Dichtung) - OD/ID/height, FLAT face or with a
     center GROOVE (Nut) that splits the sealing face into two raised lips:
     less contact area = higher surface pressure = seals better on uneven
@@ -23422,6 +23430,7 @@ def make_seal(od=40.0, id_=20.0, height=1.2, profile='FLAT', ironing=False,
         _emit_loop(pen, band_pts(r0, r1, out_in=flip), e, feed, close=False)
 
     for li in range(1, layers + 1):
+        if tick: tick()
         z = round(first_h + (li - 1) * layer_h, 3)
         a(';LAYER_CHANGE')
         a(';Z:%.3f' % z)
@@ -31392,11 +31401,11 @@ def _texture_watch_params(rv, map_path, bed):
 def _intake_payload(kind, snapshot, directory):
     """Convert the saved Klipper snapshot without refreshing its revisions."""
     values = dict(snapshot['values'])
-    no_source = kind == 'giftbox' or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
+    no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     revision = tuple(snapshot.get('revision') or ())
     if no_source:
         if snapshot.get('source') or revision:
-            raise ValueError('unexpected source for spiral string art')
+            raise ValueError('unexpected source for source-free generator')
         rel, source = '', None
     else:
         rel, source = _file_fix_target(directory, snapshot['source'])
@@ -31446,6 +31455,76 @@ def _intake_payload(kind, snapshot, directory):
         if axis not in ('x', 'y') or len(obj) > 200 or any(ord(c) < 32 or c in '\";#' for c in obj):
             raise ValueError('invalid mirror axis or object name')
         payload['args'] = {'axis': axis, 'obj': obj or None}
+    elif kind in ('shape', 'seal', 'ties', 'angles', 'moldblank'):
+        def n(key, default):
+            value = float(values.get(key, default))
+            if not math.isfinite(value) or abs(value) > 10000:
+                raise ValueError('invalid generator parameter ' + key)
+            return value
+        def integer(key, default, lo, hi):
+            value = n(key, default)
+            if value != int(value) or not lo <= value <= hi:
+                raise ValueError('invalid generator integer ' + key)
+            return int(value)
+        def flag(key, default=False):
+            value = str(values.get(key, default)).strip().lower()
+            if value not in ('0','1','true','false','on','off','yes','no'):
+                raise ValueError('invalid generator switch ' + key)
+            return value in ('1','true','on','yes')
+        def choice(key, default, choices):
+            value = str(values.get(key, default) or default).upper()
+            if value not in choices:
+                raise ValueError('invalid generator option ' + key)
+            return value
+        material = str(values.get('material', 'PLA') or 'PLA').upper()
+        if not re.fullmatch(r'[A-Z0-9][A-Z0-9.+-]{0,19}', material):
+            raise ValueError('invalid material name')
+        common = dict(material=material, version=integer('gen_version',1,1,99))
+        if kind == 'shape':
+            common.update(shape=choice('shape_kind','CYLINDER',('TRIANGLE','SQUARE','POLY','CYLINDER')),
+                size_x=n('shape_size_x',40),size_y=n('shape_size_y',40),
+                corners=integer('shape_corners',0,0,64),height=n('shape_height',20),
+                walls=integer('shape_walls',2,1,8),wall_thick=n('shape_wall_thick',0),
+                infill=n('shape_infill',20),base=integer('shape_base',3,0,12),
+                top=integer('shape_top',3,0,12),layer_h=n('shape_layer_h',.2))
+            if not (8<=common['size_x']<=200 and 8<=common['size_y']<=200 and
+                    2<=common['height']<=180 and 0<=common['wall_thick']<=8 and
+                    0<=common['infill']<=100 and (common['shape']!='POLY' or common['corners']>=3)):
+                raise ValueError('geometry dimensions outside limits')
+        elif kind == 'seal':
+            common.update(od=n('seal_od',40),id_=n('seal_id',20),height=n('seal_height',1.2),
+                profile=choice('seal_profile','FLAT',('FLAT','NUT','GROOVE')),
+                ironing=flag('seal_ironing'),layer_h=n('seal_layer_h',.2))
+        elif kind == 'ties':
+            common.update(count=integer('tie_count',6,1,24),length=n('tie_length',120),
+                width=n('tie_width',8),layers=integer('tie_layers',3,3,6),
+                variant=choice('tie_variant','CLASSIC',('CLASSIC','LOOP')),
+                layer_h=n('tie_layer_h',.2),brim=flag('tie_brim',True))
+        elif kind == 'angles':
+            common.update(count=integer('angle_count',2,1,12),angle_deg=n('angle_deg',90),
+                leg_a=n('angle_leg_a',60),leg_b=n('angle_leg_b',60),width=n('angle_width',25),
+                layers=integer('angle_layers',6,4,12),holes=integer('angle_holes',2,0,6),
+                hole_d=n('angle_hole_d',4),countersink=flag('angle_countersink',True),
+                stiffener=integer('angle_stiffener',1,0,2),walls=integer('angle_walls',2,1,6),
+                infill=n('angle_infill',100),ironing=flag('angle_ironing'),
+                flat=flag('angle_flat'),layer_h=n('angle_layer_h',.2))
+        else:
+            common.update(shape=choice('mold_blank_shape','MEDALLION',('MEDALLION','PLAQUE','BAR')),
+                dia=n('mold_blank_dia',40),thick=n('mold_blank_thick',8),
+                width=n('mold_blank_w',60),height=n('mold_blank_h',40),corner=n('mold_blank_corner',4),
+                length=n('mold_blank_len',90),bar_w=n('mold_blank_bw',40),bar_h=n('mold_blank_bh',25),
+                taper=n('mold_blank_taper',.85),pocket_t=n('mold_blank_pt',2),pocket_d=n('mold_blank_pd',0),
+                pocket_w=n('mold_blank_pw',0),pocket_h=n('mold_blank_ph',0),
+                wall=n('mold_wall',5),gap=n('mold_gap',.15),pour_d=n('mold_pour',8),
+                vent_d=n('mold_vent',2.5),pin_d=n('mold_pin',3),draft=n('mold_draft',0),
+                z_off=n('mold_zoff',0),sectors=integer('mold_sectors',0,0,2),
+                funnel=choice('mold_funnel','CONICAL',('CONICAL','NONE')),
+                surface=choice('mold_surface','STANDARD',('STANDARD','FINE','FUZZY')),
+                part=choice('mold_part','BOTH',('BOTH','TOP','BOTTOM')),
+                plane=choice('mold_plane','OFF',('AUTO','MID','OFF')),
+                sec_half=choice('mold_sec_half','AUTO',('AUTO','TOP','BOTTOM')),
+                master=flag('mold_master'))
+        payload['args'] = common
     elif kind == 'giftbox':
         def number(key, default, lo, hi):
             value=float(values.get('giftbox_'+key,default))
@@ -33024,11 +33103,11 @@ def watch(directory, interval=5.0, once=False):
     def _durable_job(kind, payload):
         # Journal records are data, not executable Python. Constrain the source
         # again after reboot and refuse ordinary file replacement/edits.
-        no_source = kind == 'giftbox' or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
+        no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
         revision = tuple(payload.get('revision') or ())
         if no_source:
             if payload.get('source') or revision:
-                raise ValueError('unexpected source for spiral string art')
+                raise ValueError('unexpected source for source-free generator')
             rel, src = '', None
         else:
             rel, src = _file_fix_target(directory, payload.get('source', ''))
@@ -33049,6 +33128,38 @@ def watch(directory, interval=5.0, once=False):
                 output, info = transform(src, out_dir=_gensub(directory, kind), **args)
                 print('[%s] %s: completed' % (kind, info.get('file', output)), flush=True)
                 outputs = [output]
+            elif kind in ('shape', 'seal', 'ties', 'angles', 'moldblank'):
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import b_suffix
+                args = dict(payload['args'])
+                cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+                folder = {'shape':'shapes','seal':'gaskets','ties':'ties','angles':'angles','moldblank':'mold'}[kind]
+                generator = {'shape':make_shape,'seal':make_seal,'ties':make_cable_ties,
+                             'angles':make_angles,'moldblank':make_mold_blank}[kind]
+                output_dir = _gensub(directory, folder)
+                with tempfile.TemporaryDirectory(prefix='.r2parts-', dir=output_dir) as private:
+                    output, info = generator(out_dir=private, bed=_bed_limits(cfg),
+                                             nozzle=_gen_nozzle(directory), tick=_job_tick, **args)
+                    if kind == 'moldblank':
+                        names = info.get('files') or []
+                        if not names or any(not isinstance(name,str) or os.path.basename(name)!=name for name in names):
+                            raise ValueError('blank mold returned invalid output names')
+                        staged = [os.path.join(private,name) for name in names]
+                    else:
+                        staged = [output]
+                    if any(os.path.dirname(os.path.abspath(path)) != os.path.abspath(private) for path in staged):
+                        raise ValueError('generator returned invalid output path')
+                    _finalize_before_ready(staged)
+                    base = {'shape':args.get('shape','Shape').title(), 'seal':args.get('profile','Seal').title(),
+                            'ties':args.get('variant','Ties').title(), 'angles':('Flat' if args.get('flat') else 'Plate'),
+                            'moldblank':args.get('shape','Blank').title()}[kind]
+                    marker = {'shape':'Shape','seal':'Seal','ties':'Ties','angles':'Angle','moldblank':'Mold'}[kind]
+                    pairs = [(path,os.path.join(output_dir,base+'-'+marker+
+                             (str(i) if len(staged)>1 else '')+'.gcode'))
+                             for i,path in enumerate(staged,1)]
+                    outputs = publish_group(pairs,collision=lambda p:os.path.join(
+                        output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
             elif kind == 'giftbox':
                 import tempfile
                 from r2_output_group import publish_group
@@ -33257,8 +33368,8 @@ def watch(directory, interval=5.0, once=False):
                 raise ValueError('unknown durable generator')
             if not no_source and _preview_key('', os.path.join(directory, rel)) != revision:
                 raise ValueError('Source changed during generation; inspect output and retry')
-            if kind in ('stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox'):
-                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt', 'giftbox': 'Giftbox'}[kind]
+            if kind in ('stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank'):
+                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt', 'giftbox': 'Giftbox', 'shape': 'Shape', 'seal': 'Seal', 'ties': 'Ties', 'angles': 'Angles', 'moldblank': 'Blank mold'}[kind]
                 _job_report('RESPOND MSG="%s: %d file(s) ready - select in file list"\n'
                             'M117 %s ready\n_SOUND_LIB NAME=r2_done' % (label, len(outputs), label))
             # Durable modifiers can rely solely on the broad
@@ -33471,7 +33582,7 @@ def watch(directory, interval=5.0, once=False):
                             print('[queue] failed to notify invalid request: %r' % _notice_error, flush=True)
                         continue
                     if _spawn_job(kind.title(), 'persist:' + jid, fn,
-                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox') else 60,
+                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank') else 60,
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1

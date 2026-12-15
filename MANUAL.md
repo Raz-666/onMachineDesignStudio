@@ -1905,6 +1905,14 @@ it uses filled regions with true cell-edge walls; explicit contour modes remain
 available. Check the preview and print fit samples. Text stamps: **Labels**
 can do the same (`Labels > Settings > Stamp`, one label per job, mirrored text).
 
+**Queued generators:** Geometry, gaskets, cable ties, angle plates and blank
+molds now save each accepted request with its own settings in the durable
+queue. Completion is announced after validation; files appear in their own
+folders and in Generated. Repeating the same request creates a separate file
+with a `B` suffix rather than overwriting. Interrupted running jobs are not
+automatically replayed. Multi-part mold publication rolls back on handled
+errors, but is not atomic across a crash or power loss.
+
 **Gift packages (experimental)** — **Tools > Gift packages** creates a
 one-piece flat folding blank without a source file. Four styles are available:
 tuck box and short-flap box, handbag and short-flap handbag. Each offers three
