@@ -45,3 +45,20 @@ Die Queue bleibt maßgeblich, wenn eine Validierung scheitert: ein zuvor
 gemeldeter vorläufiger Fertigstatus wird dann als Fehler ausgewiesen.
 Andere Generatoren mit gruppenweiser Veröffentlichung besitzen diesen
 platteneigenen Wiederfindemechanismus nicht durchgehend.
+
+## Wiederaufnahme weiterer Einzelausgaben
+
+Für dauerhafte Form-, Schablonen-/Collage-, Frame-, Blank-Mold-, Label-,
+Brick-Kit-, Geschenkbox-, Bild-, Plot-, Shape-, Figuren- und Toolchain-Jobs
+wird das fertige Ausgabeergebnis vor dem Veröffentlichen mit einer
+auftragseigenen temporären Quittung gesichert. Nach einem Neustart kann ein
+teilweise veröffentlichtes Dateiset ohne erneute Generierung vervollständigt
+werden. Bereits vorhandene fremde Dateien bleiben unangetastet; Kollisionen
+verwenden weiterhin `B` für die neue Gruppe. Metadaten und automatische
+Segmentkorrektur erfolgen vor der Veröffentlichung. Der private Zwischenspeicher
+wird nach Abschluss oder ausdrücklichem Abbruch entfernt.
+
+Die Wiederaufnahme prüft den gespeicherten Dateiinhalt. Zwischenzeitlich
+veränderte Ausgaben werden nicht überschrieben oder als unverändert ausgegeben.
+Für andere, hier nicht genannte Generatorpfade gilt weiterhin deren jeweilige
+Wiederanlauflogik; dies ist kein allgemeiner Nachweis für jeden Generator.

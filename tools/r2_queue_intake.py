@@ -787,6 +787,8 @@ def cancel_saved(root):
         for jid in ids:
             try: discard_snapshot(os.path.dirname(os.path.abspath(root).rstrip('/')), jid)
             except OSError: logging.exception('could not remove cancelled queue snapshot')
+            try: discard_output_stage(root,jid)
+            except (OSError,ValueError): logging.exception('could not remove cancelled output spool')
         return count, cutoff
     except BaseException:
         db.rollback()
@@ -1261,3 +1263,17 @@ def sync_catalog_completed(root, records):
             pass
         except (OSError,ValueError,TypeError,KeyError):
             logging.exception('completed catalog progress reconciliation deferred')
+
+
+def discard_output_stage(root, jid):
+    """Remove only a terminal job's marked private spool; public links survive."""
+    if not re.fullmatch(r'[0-9a-f]{32}',str(jid)):raise ValueError('invalid output job id')
+    base=os.path.join(os.path.abspath(root),'.r2-output-jobs');job=os.path.join(base,jid)
+    if not os.path.lexists(job):return
+    if os.path.islink(base) or os.path.islink(job) or not os.path.isdir(job):
+        raise ValueError('unsafe output spool')
+    marker=os.path.join(job,'.r2-owned-output')
+    if os.path.islink(marker) or not os.path.isfile(marker):return
+    with open(marker,encoding='ascii') as stream:
+        if stream.read(40)!=jid+'\n':raise ValueError('invalid output spool marker')
+    shutil.rmtree(job)

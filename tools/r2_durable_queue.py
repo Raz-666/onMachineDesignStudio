@@ -20,7 +20,8 @@ class DurableQueue:
     MAX_PENDING = 1000
     MAX_PAYLOAD = 65536
 
-    def __init__(self, data_dir):
+    def __init__(self, data_dir, output_root=None):
+        self.output_root = os.path.abspath(output_root or os.path.join(data_dir, 'gcodes'))
         self.path = os.path.join(os.path.abspath(data_dir), '.r2-generator-queue.sqlite3')
         lock_path = self.path + '.lock'
         self._fd = os.open(lock_path, os.O_RDWR | os.O_CREAT | getattr(os, 'O_NOFOLLOW', 0), 0o600)
@@ -55,6 +56,7 @@ class DurableQueue:
             os.chmod(self.path, 0o600)
             try:
                 self.collect_snapshots()
+                self.collect_output_stages()
             except (OSError, ValueError, sqlite3.Error) as exc:
                 # Never prevent queue recovery because optional cleanup failed.
                 print('[queue] snapshot reconciliation deferred: %s' % exc, flush=True)
@@ -125,6 +127,29 @@ class DurableQueue:
                 return removed
         except BlockingIOError:
             return 0
+
+    def collect_output_stages(self):
+        """Clean marked terminal spools after a shutdown during cleanup."""
+        from r2_queue_intake import discard_output_stage
+        import re
+        base=os.path.join(self.output_root,'.r2-output-jobs')
+        if not os.path.lexists(base):return 0
+        if os.path.islink(base) or not os.path.isdir(base):raise ValueError('unsafe output spool root')
+        with self._connect() as db:
+            states=dict(db.execute('SELECT id,state FROM jobs'))
+        count=0
+        for entry in os.scandir(base):
+            if (re.fullmatch(r'[0-9a-f]{32}',entry.name) and entry.is_dir(follow_symlinks=False)
+                    and states.get(entry.name) in ('completed','failed','cancelled')):
+                discard_output_stage(self.output_root,entry.name);count+=1
+        return count
+
+    def _discard_output_stage(self, jid):
+        try:
+            from r2_queue_intake import discard_output_stage
+            discard_output_stage(self.output_root,jid)
+        except (OSError,ValueError) as exc:
+            print('[queue] output spool cleanup deferred: %s'%exc,flush=True)
 
     def enqueue(self, kind, payload):
         if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized') or not isinstance(payload, dict):
@@ -245,7 +270,9 @@ class DurableQueue:
                 db.execute("UPDATE jobs SET state='queued',updated=?,detail=? WHERE id=?",
                            (time.time(),str(detail)[:2000],jid))
                 status='retry'
-        if status=='completed':self._discard_snapshot(jid)
+        if status=='completed':
+            self._discard_snapshot(jid)
+            self._discard_output_stage(jid)
         else:self._sync_strict_resumed([record])
         return status,delay
 
@@ -275,6 +302,7 @@ class DurableQueue:
             self._sync_catalog_completed([record])
         if target in ('completed', 'failed', 'cancelled'):
             self._discard_snapshot(jid)
+            self._discard_output_stage(jid)
 
     def reconcile_deferred_plans(self):
         """Finish receipt updates if power failed after a child-batch commit."""
@@ -437,6 +465,7 @@ class DurableQueue:
         self._sync_catalog_terminal(records,'CANCELLED','removed before watcher transfer')
         for jid in ids:
             self._discard_snapshot(jid)
+            self._discard_output_stage(jid)
         return len(ids)
 
     def interrupted_count(self):

@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.29'
+POSTPROC_RELEASE = 'R2-2026-12-12.30'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -33204,6 +33204,7 @@ def watch(directory, interval=5.0, once=False):
             box = {}
             def _run223():
                 _JOB_REPORT_CONTEXT.pending = []
+                _JOB_REPORT_CONTEXT.output_finalized = False
                 _JOB_REPORT_CONTEXT.durable_id = _durable['id'] if _durable else None
                 try:
                     if _JOB_STATE.get('kill'):
@@ -33213,6 +33214,8 @@ def watch(directory, interval=5.0, once=False):
                     box['err'] = e
                 finally:
                     box['reports'] = _JOB_REPORT_CONTEXT.pending
+                    box['output_finalized'] = _JOB_REPORT_CONTEXT.output_finalized
+                    del _JOB_REPORT_CONTEXT.output_finalized
                     del _JOB_REPORT_CONTEXT.pending
                     del _JOB_REPORT_CONTEXT.durable_id
             th = threading.Thread(target=_run223, daemon=True,
@@ -33390,8 +33393,8 @@ def watch(directory, interval=5.0, once=False):
                         _pre_key = (_pre_stat.st_dev, _pre_stat.st_ino,
                                     _pre_stat.st_size, _pre_stat.st_mtime_ns,
                                     _pre_stat.st_ctime_ns)
-                        if _is_flow_sd(_o) or ((name == 'Catalog' or name.startswith('Bricks plate ')) and _is_new_gen_path(os.path.relpath(_o, directory))):
-                            continue  # catalogue plate hashes are sealed in their manifest
+                        if box.get('output_finalized') or _is_flow_sd(_o) or ((name == 'Catalog' or name.startswith('Bricks plate ')) and _is_new_gen_path(os.path.relpath(_o, directory))):
+                            continue  # already finalized before durable publication / sealed catalogue hash
                         if _o and os.path.isfile(_o) \
                                 and str(_o).endswith('.gcode') \
                                 and not str(_o).lower().endswith(('.stl.gcode', '.obj.gcode')):
@@ -33975,6 +33978,53 @@ def watch(directory, interval=5.0, once=False):
             else:
                 rel, src = _file_fix_target(directory, payload.get('source', ''))
         def run():
+            # Final publication receipts belong to the durable id, not the
+            # transient worker thread. Finish them before running a generator
+            # again after power loss.
+            receipt_kinds=('filefix','labels','shape','seal','ties','angles','moldblank','frame',
+                           'bricks','figures','brickkit','giftbox','stringart','plot','litho',
+                           'colorpic','stencil','toolchain','mold')
+            output_job=getattr(_JOB_REPORT_CONTEXT,'durable_id',None) if kind in receipt_kinds else None
+            if output_job:
+                from r2_durable_output import recover as recover_output
+                resumed=recover_output(directory,output_job,tick=_job_tick)
+                if resumed is not None:
+                    if not no_source and _preview_key('',src)!=revision:
+                        raise ValueError('Source changed during generation; inspect output and retry')
+                    for output in resumed[-12:]:
+                        candidate=os.path.relpath(output,directory)
+                        if (candidate.lower().endswith('.gcode') and _gen_file_safe_path(candidate)
+                                and not candidate.startswith('/') and all(p not in ('','.','..') for p in candidate.split('/'))):
+                            _job_report('_SELECT_FILE FILE="%s"'%candidate)
+                    _job_report('RESPOND MSG="[queue] Fertige Ausgabe nach Neustart wiedergefunden"')
+                    _JOB_REPORT_CONTEXT.output_finalized=True
+                    return resumed
+            def _publish_final(pairs,collision=None,tick=None,coherent=False):
+                if output_job:
+                    # Apply the same move-rate metadata and automatic segment
+                    # correction while files are private. Once published, no
+                    # worker post-processing may replace their owned inode.
+                    pairs=list(pairs)
+                    for staged,_ in pairs:
+                        if tick:tick()
+                        if (_is_flow_sd(staged) or not str(staged).endswith('.gcode') or
+                                str(staged).lower().endswith(('.stl.gcode','.obj.gcode'))):continue
+                        worst,rate=_move_rate_stats(staged)
+                        if worst>1.0:
+                            _patch_info_kv(staged,'MOVERATE','%.0f'%rate)
+                            _patch_info_kv(staged,'MOVERATEMAX','%.0f'%worst)
+                        if rate and rate>400.0:
+                            fixed,before,after,renamed=_segment_fix_auto(staged)
+                            if (fixed or renamed) and after:
+                                _patch_info_kv(staged,'MOVERATE','%.0f'%after)
+                            if fixed or renamed:
+                                _job_report('RESPOND MSG="[queue] AUTO segment fix - %d moves merged, %.0f to %.0f/s"'%(fixed,before,after))
+                    from r2_durable_output import publish
+                    result=publish(directory,output_job,pairs,tick=tick)
+                    _JOB_REPORT_CONTEXT.output_finalized=True
+                    return result
+                from r2_output_group import publish_group
+                return publish_group(pairs,collision=collision,tick=tick,coherent=coherent)
             machine=payload.get('machine') or {}
             def job_bed():
                 cfg=os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
@@ -34227,7 +34277,7 @@ def watch(directory, interval=5.0, once=False):
                     _job_tick()
                     _finalize_before_ready([stage], src=src)
                     target = os.path.join(output_dir, insert_marker(rel, 'Fix' + what.title()) + '.gcode')
-                    outputs = publish_group([(stage, target)], collision=lambda p: os.path.join(
+                    outputs = _publish_final([(stage, target)], collision=lambda p: os.path.join(
                         output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
             elif kind == 'botanicals':
                 values = dict(payload['values'])
@@ -34296,7 +34346,7 @@ def watch(directory, interval=5.0, once=False):
                     for i, path in enumerate(staged):
                         suffix = 'Handle' if info.get('handle_file') == names[i] or payload.get('handle_only') else marker + (str(payload['plate_index']+1) if 'plate_index' in payload and payload.get('plate_total',1)>1 else str(i+1) if len(names)>1 and not info.get('handle_file') else '')
                         targets.append((path, os.path.join(output_dir, stem + '-' + suffix + '.gcode')))
-                    outputs = publish_group(targets, collision=lambda p: os.path.join(
+                    outputs = _publish_final(targets, collision=lambda p: os.path.join(
                         output_dir, b_suffix(os.path.basename(p))), tick=_job_tick, coherent=True)
             elif kind == 'range':
                 args = dict(payload['args'])
@@ -34371,7 +34421,7 @@ def watch(directory, interval=5.0, once=False):
                     pairs = [(path,os.path.join(output_dir,base+'-'+marker+
                              (str(payload['plate_number']) if 'plate_number' in payload else str(payload['plate_index']+1) if 'plate_index' in payload else str(i) if len(staged)>1 else '')+'.gcode'))
                              for i,path in enumerate(staged,1)]
-                    outputs = publish_group(pairs,collision=lambda p:os.path.join(
+                    outputs = _publish_final(pairs,collision=lambda p:os.path.join(
                         output_dir,b_suffix(os.path.basename(p))),tick=_job_tick,coherent=True)
             elif kind == 'brickkit':
                 import tempfile
@@ -34404,7 +34454,7 @@ def watch(directory, interval=5.0, once=False):
                     pairs = [(path, os.path.join(output_dir, insert_marker(rel,
                                 'Kit' + (str(payload['plate_index']+1) if 'plate_index' in payload else str(i) if len(staged) > 1 else '')) + '.gcode'))
                              for i, path in enumerate(staged, 1)]
-                    outputs = publish_group(pairs, collision=lambda p: os.path.join(
+                    outputs = _publish_final(pairs, collision=lambda p: os.path.join(
                         output_dir, b_suffix(os.path.basename(p))), tick=_job_tick, coherent=True)
                     _job_report('RESPOND MSG=\"Brick kit: %d parts on %d plates; physical fit untested\"' %
                                 (info['parts'], len(outputs)))
@@ -34427,7 +34477,7 @@ def watch(directory, interval=5.0, once=False):
                     stem=('%s%dx%dx%d' % (args['variant'].title(), round(fit['width']),
                             round(fit['depth']),round(fit['height'])))
                     target=os.path.join(output_dir,stem+'-Giftbox'+('P%d'%preset if preset else '')+'.gcode')
-                    outputs=publish_group([(output,target)],collision=lambda p:os.path.join(
+                    outputs=_publish_final([(output,target)],collision=lambda p:os.path.join(
                         output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
                     if fit['adjusted']:
                         _job_report('RESPOND MSG="Giftbox adjusted to bed: W%.1f D%.1f H%.1f mm"' %
@@ -34452,7 +34502,7 @@ def watch(directory, interval=5.0, once=False):
                         raise ValueError('Queued image changed during generation; submit again')
                     stem = _image_output_stem(os.path.splitext(os.path.basename(image))[0]) if image else 'Spiral'
                     target = os.path.join(output_dir, stem + '-StringArt.gcode')
-                    outputs = publish_group([(output, target)], collision=lambda p: os.path.join(
+                    outputs = _publish_final([(output, target)], collision=lambda p: os.path.join(
                         output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
             elif kind == 'plot':
                 import tempfile
@@ -34481,7 +34531,7 @@ def watch(directory, interval=5.0, once=False):
                         raise ValueError('Queued plot source changed during generation; submit again')
                     stem = _image_output_stem(os.path.splitext(os.path.basename(rel))[0])
                     target = os.path.join(output_dir, stem + '-Plot.gcode')
-                    outputs = publish_group([(tmp, target)], collision=lambda p: os.path.join(
+                    outputs = _publish_final([(tmp, target)], collision=lambda p: os.path.join(
                         output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
             elif kind in ('litho', 'colorpic'):
                 args = dict(payload['args'])
@@ -34516,7 +34566,7 @@ def watch(directory, interval=5.0, once=False):
                     if len(staged) > 1:
                         names.append(stem + '-Handle.gcode')
                     targets = [(p, os.path.join(output_dir, name)) for p, name in zip(staged, names)]
-                    outputs = publish_group(targets, collision=lambda p: os.path.join(
+                    outputs = _publish_final(targets, collision=lambda p: os.path.join(
                         output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
             elif kind == 'stencil':
                 args = dict(payload['args'])
@@ -34551,7 +34601,7 @@ def watch(directory, interval=5.0, once=False):
                         marker=('Collage%d'%index if args['mode']=='COLLAGE' else
                                 ('Stencil%d'%index if payload.get('plate_total',len(staged))>1 else 'Stencil'))
                         targets.append((path,os.path.join(output_dir,insert_marker(base,marker)+'.gcode')))
-                    outputs=publish_group(targets,collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),
+                    outputs=_publish_final(targets,collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),
                                           tick=_job_tick,coherent=True)
                 print('[stencil] %s: %d plates completed' % (args['mode'], len(outputs)), flush=True)
             elif kind == 'toolchain':
@@ -34681,7 +34731,7 @@ def watch(directory, interval=5.0, once=False):
                     suffix=str(payload.get('chain_branch',''))
                     pairs = [(final, os.path.join(output_dir, insert_marker(
                         stem, 'Chain'+suffix) + '.gcode')) for final in finals]
-                    outputs = publish_group(pairs, collision=lambda p: os.path.join(
+                    outputs = _publish_final(pairs, collision=lambda p: os.path.join(
                         os.path.dirname(p), b_suffix(os.path.basename(p))), tick=lambda: _job_tick(step=25))
                 print('[toolchain] completed: %s' % outputs[0], flush=True)
             elif kind == 'mold':
@@ -34709,7 +34759,7 @@ def watch(directory, interval=5.0, once=False):
                         number=(i if len(staged)>1 else payload.get('plate_index',0))+1
                         marker='Mold'+(str(number) if len(staged)>1 or payload.get('plate_total',1)>1 else '')
                         targets.append((path,os.path.join(mold_dir,insert_marker(rel,marker)+'.gcode')))
-                    outputs=publish_group(targets,collision=lambda p:os.path.join(mold_dir,b_suffix(os.path.basename(p))),
+                    outputs=_publish_final(targets,collision=lambda p:os.path.join(mold_dir,b_suffix(os.path.basename(p))),
                                           tick=_job_tick,coherent=True)
                 print('[mold] %d file(s) generated' % len(outputs), flush=True)
             elif kind == 'cake':
@@ -34930,7 +34980,7 @@ def watch(directory, interval=5.0, once=False):
                 journal = _JOB_STATE.get('durable_journal')
                 if journal is None:
                     from r2_durable_queue import DurableQueue
-                    journal = DurableQueue(os.path.dirname(os.path.abspath(directory).rstrip('/')))
+                    journal = DurableQueue(os.path.dirname(os.path.abspath(directory).rstrip('/')), output_root=directory)
                     _JOB_STATE['durable_journal'] = journal
                     atexit.register(journal.close)
                 if not _JOB_STATE.get('catalog_progress_restored'):

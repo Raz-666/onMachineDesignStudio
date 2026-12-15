@@ -1,0 +1,82 @@
+"""Crash, collision and ownership cases for durable grouped publication."""
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+import r2_durable_output as output
+import r2_queue_intake as intake
+from r2_durable_queue import DurableQueue
+
+
+class Interrupted(BaseException): pass
+
+
+class DurableOutput(unittest.TestCase):
+    def test_partial_publication_recovers_same_group(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir();dest=root/'Molds';dest.mkdir()
+            a=root/'a.tmp';b=root/'b.tmp';a.write_text('one');b.write_text('two')
+            pairs=[(str(a),str(dest/'Part-Mold1.gcode')),(str(b),str(dest/'Part-Mold2.gcode'))]
+            real=os.link;calls=[]
+            def stop(src,dst,**kw):
+                calls.append(dst)
+                if len(calls)==2:raise Interrupted()
+                return real(src,dst,**kw)
+            with patch.object(output.os,'link',side_effect=stop):
+                with self.assertRaises(Interrupted):output.publish(str(root),'a'*32,pairs)
+            a.unlink();b.unlink()
+            self.assertTrue(Path(pairs[0][1]).exists());self.assertFalse(Path(pairs[1][1]).exists())
+            paths=output.recover(str(root),'a'*32)
+            self.assertEqual([p[1] for p in pairs],paths)
+            self.assertEqual(['one','two'],[Path(x).read_text() for x in paths])
+            self.assertEqual(paths,output.recover(str(root),'a'*32))
+
+    def test_competing_files_not_overwritten_and_group_suffix_is_coherent(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);a=root/'a.tmp';b=root/'b.tmp';a.write_text('one');b.write_text('two')
+            x=root/'Part-Mold1.gcode';y=root/'Part-Mold2.gcode';y.write_text('competitor')
+            paths=output.publish(str(root),'b'*32,[(str(a),str(x)),(str(b),str(y))])
+            self.assertEqual(['Part-Mold1B.gcode','Part-Mold2B.gcode'],[Path(p).name for p in paths])
+            self.assertEqual('competitor',y.read_text());self.assertFalse(x.exists())
+            self.assertEqual(paths,output.recover(str(root),'b'*32))
+
+    def test_tampered_spool_is_not_published(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);a=root/'a.tmp';a.write_text('one')
+            with patch.object(output.os,'link',side_effect=Interrupted()):
+                with self.assertRaises(Interrupted):output.publish(str(root),'c'*32,[(str(a),str(root/'A-Shape.gcode'))])
+            (root/'.r2-output-jobs'/('c'*32)/'0000.dat').write_text('tampered')
+            with self.assertRaisesRegex(ValueError,'changed'):output.recover(str(root),'c'*32)
+            self.assertFalse((root/'A-Shape.gcode').exists())
+
+    def test_terminal_cleanup_keeps_public_files_and_cancel_cleans_private(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir();a=root/'a.tmp';a.write_text('one')
+            q=DurableQueue(d);self.addCleanup(q.close);jid=q.enqueue('shape',{})
+            q.transition(jid,'queued','running')
+            paths=output.publish(str(root),jid,[(str(a),str(root/'A-Shape.gcode'))])
+            q.transition(jid,'running','completed')
+            self.assertFalse((root/'.r2-output-jobs'/jid).exists());self.assertEqual('one',Path(paths[0]).read_text())
+            jid=q.enqueue('shape',{})
+            output.publish(str(root),jid,[(str(a),str(root/'B-Shape.gcode'))])
+            self.assertEqual(1,intake.cancel_saved(str(root))[0])
+            self.assertFalse((root/'.r2-output-jobs'/jid).exists());self.assertTrue((root/'B-Shape.gcode').exists())
+
+    def test_terminal_spool_cleaned_after_restart(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir();a=root/'a.tmp';a.write_text('one')
+            q=DurableQueue(d);jid=q.enqueue('shape',{})
+            q.transition(jid,'queued','running');paths=output.publish(str(root),jid,[(str(a),str(root/'A-Shape.gcode'))])
+            with q._connect() as db:db.execute("UPDATE jobs SET state='completed' WHERE id=?",(jid,))
+            q.close();q=DurableQueue(d);self.addCleanup(q.close)
+            self.assertFalse((root/'.r2-output-jobs'/jid).exists());self.assertTrue(Path(paths[0]).is_file())
+
+    def test_modifying_a_published_hardlink_is_detected(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);a=root/'a.tmp';a.write_text('one')
+            path=Path(output.publish(str(root),'d'*32,[(str(a),str(root/'A-Shape.gcode'))])[0])
+            path.write_text('user edit')
+            with self.assertRaisesRegex(ValueError,'changed'):output.recover(str(root),'d'*32)
+            self.assertEqual('user edit',path.read_text())

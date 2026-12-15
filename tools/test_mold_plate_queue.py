@@ -43,3 +43,37 @@ class MoldPlateQueue(unittest.TestCase):
             self.assertTrue(pp._is_new_gen_path(str(Path(records[0]['outputs'][0]).relative_to(root))))
 
 if __name__=='__main__':unittest.main()
+
+class MoldPublicationRecovery(unittest.TestCase):
+    def test_restart_after_output_before_queue_commit_reuses_same_file(self):
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();source=Path(write_shape(str(root),'shape.gcode',lambda z:10,n_lay=20))
+            values={'mold_file':source.name,'mold_layout':'FLAT','mold_part':'BOTH','mold_plane':'MID'}
+            intake.persist(str(root),'mold',values,'a'*32)
+            journal=DurableQueue(data);jid,_,snap=journal.queued()[0]
+            payload=pp._intake_payload('mold',snap,str(root));journal.upgrade_intake(jid,'mold',payload)
+            state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            nodes=[copy.deepcopy(FUNCTIONS[x]) for x in ('_submit_stencil_plates','_durable_job')]
+            exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<mold recovery>','exec'),env)
+            env['_spawn_job']('Mold','parent',env['_durable_job']('mold',payload),replay_id=jid)
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            child,kind,payload=journal.queued()[0]
+            env['_spawn_job']('Mold','child',env['_durable_job'](kind,payload),replay_id=child)
+            actual=journal.transition
+            def lose_commit(jid,source,target,detail=''):
+                if jid==child and target=='completed':raise OSError('simulated power loss')
+                return actual(jid,source,target,detail)
+            with patch.object(journal,'transition',side_effect=lose_commit):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            files=list((root/'Molds').glob('*.gcode'));self.assertEqual(1,len(files));first=files[0]
+            self.assertTrue((root/'.r2-output-jobs'/child/'receipt.json').is_file())
+            journal.close();journal=DurableQueue(data);self.addCleanup(journal.close)
+            state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<mold restart>','exec'),env)
+            env['make_mold']=lambda *a,**k: (_ for _ in ()).throw(AssertionError('unexpected rebuild'))
+            found=next(x for x in journal.queued() if x[0]==child)
+            env['_spawn_job']('Mold','child',env['_durable_job'](found[1],found[2]),replay_id=child);rid=state['job_ids']['child']
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(rid)['state'],reg.get(rid))
+            self.assertEqual([first],list((root/'Molds').glob('*.gcode')))
+            self.assertFalse((root/'.r2-output-jobs'/child).exists())
