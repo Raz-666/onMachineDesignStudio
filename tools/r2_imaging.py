@@ -112,8 +112,9 @@ def quantize(grid, k, method='AUTO', block=9, offset=2.0, seed=1):
     AUTO     = KMEANS bei Foto-Verteilung, sonst LINEAR+Perzentil
     LINEAR   = aequidistante Schnitte + Perzentil-Nachschnitt
     KMEANS   = Cluster-Zentren als Schnitte (Foto-tauglich)
-    ADAPTIVE = lokaler Mittelwert-Schwellwert (unebenes Licht) je Stufe
-               als Kaskade: Stufe i = Pixel < lokales Mittel - i*offset
+    ADAPTIVE = begrenzter Ausgleich lokaler Beleuchtungsabweichungen,
+               danach globale Tonstufen. Gleichmaessige Flaechen behalten
+               ihre absoluten Tonwerte; offset ist die Toleranz in Prozent.
     Rueckgabe: (levels-Gitter, report-Dict)."""
     k = max(1, int(k))
     rep = {'method': method}
@@ -132,6 +133,11 @@ def quantize(grid, k, method='AUTO', block=9, offset=2.0, seed=1):
             for c, value in enumerate(row):
                 acc += value
                 integral[r + 1][c + 1] = integral[r][c + 1] + acc
+        # Only partly compensate illumination relative to the whole image.
+        # A pure value-vs-local-mean threshold erases the interiors of large
+        # dark/bright regions and collapses flat images to one wrong band.
+        global_mean = integral[rows][cols] / (rows * cols)
+        tolerance = max(0.0, float(offset)) / 100.0
         lv = []
         for r, row in enumerate(grid):
             r0, r1 = max(0, r-radius), min(rows, r+radius+1)
@@ -141,8 +147,10 @@ def quantize(grid, k, method='AUTO', block=9, offset=2.0, seed=1):
                 total = (integral[r1][c1] - integral[r0][c1]
                          - integral[r1][c0] + integral[r0][c0])
                 mean = total / ((r1-r0) * (c1-c0))
-                dst.append(sum(value > mean + i * offset / 100.0
-                               for i in range(1, k)))
+                delta = global_mean - mean
+                correction = math.copysign(max(0.0, abs(delta) - tolerance), delta)
+                adjusted = max(0.0, min(1.0, value + 0.35 * correction))
+                dst.append(max(0, min(k - 1, int(adjusted * (k - 1) + 0.5))))
             lv.append(dst)
         return lv, rep
     if method == 'AUTO':

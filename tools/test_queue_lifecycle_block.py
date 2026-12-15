@@ -26,6 +26,15 @@ class StopWorker(BaseException):
 
 
 class QueueLifecycle(unittest.TestCase):
+    @staticmethod
+    def completed_job(root, calls, label):
+        def run():
+            calls.append(label)
+            output = Path(root) / (label + '.txt')
+            output.write_text('completed output\n')
+            return [str(output)]
+        return run
+
     def make_queue(self, root):
         registry = JobRegistry()
         state = dict(queue=[], keys=set(), busy=False, lock=threading.Lock(),
@@ -45,8 +54,8 @@ class QueueLifecycle(unittest.TestCase):
             messages.append(script)
             return True
         env = dict(vars(pp), _JOB_STATE=state, _JOB_YIELD={'on':False, 'n':0},
-                   directory=str(root), _spin148={'win':False},
-                   _genq_push=lambda:None, _durable_warn=lambda:None, _get_job_registry=lambda:registry,
+                   directory=str(root), _spin148={'win':False}, waiting_gen_pushed=[None], waiting_gen_last=[0.0],
+                   _genq_push=lambda:None, _durable_warn=lambda:None, _get_job_registry=lambda directory=None:registry,
                    _moonraker_gcode=send, _printer_busy=lambda **kwargs:False,
                    _moonraker_status=lambda **kwargs:{'save_variables': {'variables': {'gen_busy': 1}}},
                    _mem_available_mb=lambda:200, _job_led=lambda *a,**k:None,
@@ -153,7 +162,7 @@ class QueueLifecycle(unittest.TestCase):
                             return busy
                         return False
                     env['_printer_busy']=probe
-                    env['_spawn_job']('old','a',lambda:calls.append('old'))
+                    env['_spawn_job']('old','a',self.completed_job(d,calls,'old'))
                     old_id=state['job_ids']['a']
                     worker,errors=self.run_worker_thread(env)
                     self.assertTrue(entered.wait(5))
@@ -162,7 +171,7 @@ class QueueLifecycle(unittest.TestCase):
                     else:
                         self.watcher_event(env,'_kn238','last_genq_kill_nonce',{'genq_kill_nonce':'1','genq_kill_mode':'STOP'})
                     self.assertEqual('cancelled',reg.get(old_id)['state'])
-                    self.assertTrue(env['_spawn_job']('fresh','a',lambda:calls.append('fresh')))
+                    self.assertTrue(env['_spawn_job']('fresh','a',self.completed_job(d,calls,'fresh')))
                     fresh_id=state['job_ids']['a'];self.assertNotEqual(old_id,fresh_id)
                     release.set();worker.join(5)
                     self.assertFalse(worker.is_alive());self.assertEqual([],errors)
@@ -183,7 +192,7 @@ class QueueLifecycle(unittest.TestCase):
                 entered.set()
                 if not release.wait(5): raise RuntimeError('test gate timed out')
             env['_job_led']=led
-            env['_spawn_job']('old','a',lambda:calls.append('old'))
+            env['_spawn_job']('old','a',self.completed_job(d,calls,'old'))
             old_id=state['job_ids']['a']
             env['_spawn_job']('next','b',lambda:calls.append('next'))
             next_id=state['job_ids']['b']
@@ -205,7 +214,7 @@ class QueueLifecycle(unittest.TestCase):
                 entered.set()
                 if not release.wait(5): raise RuntimeError('test gate timed out')
             env['_job_led']=led
-            env['_spawn_job']('old','a',lambda:calls.append('old'))
+            env['_spawn_job']('old','a',self.completed_job(d,calls,'old'))
             old_id=state['job_ids']['a']
             env['_spawn_job']('next','b',lambda:calls.append('next'))
             next_id=state['job_ids']['b']
@@ -228,7 +237,7 @@ class QueueLifecycle(unittest.TestCase):
                 def is_alive(self): return False
             state.update(thread=DeadThread(),zombie=('old','a'),busy=True,
                          keys={'a'},job_ids={'a':jid},kill='SKIP')
-            env['_spawn_job']('next','b',lambda: [])
+            env['_spawn_job']('next','b',self.completed_job(d, [], 'next'))
             next_id=state['job_ids']['b']
             with self.assertRaises(StopWorker): env['_job_worker']()
             self.assertEqual('failed',reg.get(jid)['state'])

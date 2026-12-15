@@ -179,3 +179,32 @@ lange Gesamtlauf aber nicht erneut ausgeführt. Drucker und physische
 Audio-/Textur-Ausgabe wurden nicht geprüft. Alte generische Bricks-/Figuren-
 Menüs waren laut .40 ausdrücklich zugunsten originalbezogener Katalogrouten
 deaktiviert; nicht ungeprüft als Originalteile reaktivieren.
+
+### Bildpipeline: adaptive Tonstufen und Queue-Teststand
+
+Der bisherige ADAPTIVE-Zweig verglich Pixel ausschließlich mit dem lokalen
+Mittel und ließ deshalb selbst breite, gleichmäßige Hell-/Dunkelflächen zu
+identischen Stufen zusammenfallen. Stattdessen nutzt er nun einen begrenzten
+lokalen Ausgleich relativ zum Gesamtbild und quantisiert anschließend wie die
+anderen Modi in absolute Stufen. Einfarbige Flächen behalten ihren Wert;
+ein synthetisches Beispiel mit ungleich beleuchtetem Hintergrund gleicht die
+lokalen Abweichungen an. Der gemeinsame Pfad wird tatsächlich von Colorpic und
+Sprühschablone genutzt: beide Generatoren wurden mit drei breiten Tonflächen
+und ADAPTIVE ausgeführt; die Schablone erzeugte drei Dateien. Das ist keine
+Garantie für alle Fotos, minimale Stegbreiten, stabile Schablonen oder ein
+physisches Druck-/Sprayergebnis.
+
+Das bereits erwähnte Queue-Testdouble wurde an die aktuelle Registry-Signatur
+und Worker-Variablen angepasst; erfolgreiche Scheinjobs liefern nun echte
+validierbare Testdateien statt leerer Ausgaben. Bild-Decode- und Queue-Suite
+laufen damit offline durch. Stencil-Regression 34/34, Konfigurationsvalidator
+und Menü-Synchronisierung ebenfalls erfolgreich. Langer Makro-Gesamtlauf
+wird separat ausgewertet; der projektweite Abgleich ist nicht abgeschlossen.
+
+Der historische vollständige Makro-Renderlauf wurde erneut mit Pillow gestartet,
+erreichte aber nach mehreren Minuten alte Live-Watcher-Tests zum deaktivierten
+SD-Browser (`_wfire186`, je bis 240 s Wartezeit) und wurde dort beendet. Daher
+liegt kein Gesamtergebnis vor; das ist kein Druckernachweis und auch keine
+Aussage, dass die übrigen Makrotests erfolgreich wären. Der gezielte kombinierte
+Lauf umfasst stattdessen 62 erfolgreich ausgeführte Offline-Tests; zusätzlich
+wurde die adaptive Colorpic-Ausgabe mit drei Tonstufen überprüft.
