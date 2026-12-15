@@ -31233,6 +31233,15 @@ def _intake_payload(kind, snapshot, directory):
         if axis not in ('x', 'y') or len(obj) > 200 or any(ord(c) < 32 or c in '\";#' for c in obj):
             raise ValueError('invalid mirror axis or object name')
         payload['args'] = {'axis': axis, 'obj': obj or None}
+    elif kind == 'cake':
+        pitch, roll, z = (float(values[k]) for k in ('pitch', 'roll', 'z_offset'))
+        part, reorient = str(values['part']).upper(), values['reorient']
+        if (not all(math.isfinite(v) for v in (pitch, roll, z)) or
+                not -90 <= pitch <= 90 or not -90 <= roll <= 90 or
+                part not in ('UPPER', 'LOWER', 'BOTH') or reorient not in (0, 1)):
+            raise ValueError('invalid cake parameters')
+        payload['args'] = {'yaw': 0.0, 'pitch': pitch, 'roll': roll,
+                           'z_offset': z, 'part': part, 'reorient': bool(reorient)}
     elif kind == 'texture':
         map_revision = tuple(snapshot.get('map_revision') or ())
         map_path = None
@@ -32615,6 +32624,12 @@ def watch(directory, interval=5.0, once=False):
                 output, info = transform(src, out_dir=_gensub(directory, kind), **args)
                 print('[%s] %s: completed' % (kind, info.get('file', output)), flush=True)
                 outputs = [output]
+            elif kind == 'cake':
+                from r2_cake import cut_cake
+                outputs, info = cut_cake(src, out_dir=_gensub(directory, 'cake'),
+                                         bed=_bed_limits(os.path.join(directory, rel)),
+                                         **dict(payload['args']))
+                print('[cake] %s: completed' % ', '.join(info['file']), flush=True)
             elif kind == 'texture':
                 from r2_texture import apply_texture
                 args = dict(payload['args'])
@@ -32647,7 +32662,7 @@ def watch(directory, interval=5.0, once=False):
                 raise ValueError('unknown durable generator')
             if _preview_key('', os.path.join(directory, rel)) != revision:
                 raise ValueError('Source changed during generation; inspect output and retry')
-            # Durable Range/Texture/Blocks used to rely solely on the broad
+            # Durable modifiers can rely solely on the broad
             # file browser refresh, which is deliberately paused in a held
             # print dialog. Publish at most three exact generated paths through
             # the bounded fresh-file list, after the worker validates them.

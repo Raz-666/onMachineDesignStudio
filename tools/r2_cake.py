@@ -215,7 +215,21 @@ def _finalize_atomic(body_tmp, dst_path, meta_line, n_layers, used_types):
                         raw, n_layers, used_types))
             out.flush()
             os.fsync(out.fileno())
-        os.replace(final_tmp, dst_path)
+        # Never replace an existing file if another writer claimed the name
+        # after the initial check. Publish the completed temp inode atomically
+        # and follow the common B-collision naming convention.
+        from r2_output_names import b_suffix
+        candidate = dst_path
+        for _ in range(10000):
+            try:
+                os.link(final_tmp, candidate, follow_symlinks=False)
+                break
+            except FileExistsError:
+                candidate = os.path.join(out_dir, b_suffix(os.path.basename(candidate)))
+        else:
+            raise FileExistsError('cake: output variants exhausted')
+        os.unlink(final_tmp)
+        return candidate
     except Exception:
         try:
             os.unlink(final_tmp)
@@ -927,13 +941,13 @@ def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
         if want_up:
             meta_u = ('; R2-CAKE: PART=UPPER LAYERS=%d LAYER_HEIGHT=%.3f\n'
                       % (st['U']['layers'], lh))
-            _finalize_atomic(tmp_up, dst_up, meta_u,
-                             st['U']['layers'], st['U']['types'])
+            dst_up = _finalize_atomic(tmp_up, dst_up, meta_u,
+                                      st['U']['layers'], st['U']['types'])
         if want_lo:
             meta_l = ('; R2-CAKE: PART=LOWER LAYERS=%d LAYER_HEIGHT=%.3f\n'
                       % (st['L']['layers'], lh))
-            _finalize_atomic(tmp_lo, dst_lo, meta_l,
-                             st['L']['layers'], st['L']['types'])
+            dst_lo = _finalize_atomic(tmp_lo, dst_lo, meta_l,
+                                      st['L']['layers'], st['L']['types'])
     finally:
         for fo in (fo_up, fo_lo):
             if fo is not None:
@@ -948,6 +962,7 @@ def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
                 except OSError:
                     pass
 
+    paths = [p for p in (dst_up, dst_lo) if p]
     info = {'file': [os.path.basename(p) for p in paths],
             'src': base, 'yaw': yaw, 'pitch': pitch, 'roll': roll,
             'z_offset': z_offset, 'normal': n, 'part': part,

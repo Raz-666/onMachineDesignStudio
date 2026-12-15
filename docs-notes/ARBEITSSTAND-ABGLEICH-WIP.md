@@ -434,3 +434,34 @@ uebrigen alten Nonce-Kanaele; deren Mehrfachannahme bleibt offen. Auch die
 bestehende Transform-Preflight akzeptiert nicht nachgewiesen jede beliebige
 G-Code-Syntax. Diese Grenzen nicht als vollstaendige Erfuellung des
 uneingeschraenkten Modifier-Wunsches darstellen.
+
+### Cake-Queue und kollisionsfreie Ausgabe
+
+Auch Cake-Aufrufe nehmen ihre Schnittparameter und Quelle jetzt einzeln ueber
+die bestehende persistente Queue an. Beide Dateien bei `BOTH` werden an den
+Worker zur Validierung und anschliessend an die begrenzte Dateiliste gemeldet.
+Der bisherige Watcher-Nonce-Pfad bleibt fuer Altanfragen erhalten; neue
+Makroanfragen loesen ihn nicht mehr aus. Yaw bleibt wie bisher im Watcher auf
+0, die Annahme aendert diese historische Produktentscheidung nicht.
+
+Beim Vergleich fiel ein moeglicher Dateiverlust auf: Cake waehlte zuerst einen
+freien Namen, veroeffentlichte spaeter aber mit `os.replace`; ein anderer
+Schreiber konnte in der Zwischenzeit unter diesem Namen angelegte Dateien
+verlieren. Die fertiggestellte temporaere Datei wird nun mittels Hardlink ohne
+Ueberschreiben publiziert und verwendet bei Kollision B-Marker. Zwei Teile
+sind trotzdem keine atomare Gesamttransaktion: ein Fehler beim zweiten Teil
+kann die erste Datei hinterlassen. Hardlink-Unterstuetzung ist Voraussetzung;
+eine Kopie oder ein Umbenennen mit moeglichem Ueberschreiben ist kein Ersatz.
+Cake hat noch keine nachgewiesene kooperative Abbruchabfrage waehrend seines
+Builds. Keine Drucker-/Dateisystem-Hardwarepruefung.
+
+Offline: wiederholte echte Cake-Aufrufe zusammen mit sieben Scale-/Twist-/
+Mirror-Auftraegen durch Parser, persistente Queue, Neustart und echten Worker;
+zwei Dateien je Cake und B bei Wiederholung. Eine erzwungene Kollision beim
+Publizieren behaelt die fremde Datei bytegleich. Zwei alte Cake-Tests waren
+bereits auf dem Baseline-Commit rot: Sie erwarteten das durch die neuere
+Namenskonvention abgeloeste `_CUT-U` und das inzwischen durch explizite
+Fehlermeldung ersetzte stille Abschneiden eines zu grossen Layerbereichs.
+Die Erwartungen sind an den aktuellen Vertrag angepasst; der restliche Test
+wird weiterhin ausgefuehrt. Weitere Queue-Familien, Transform-Syntax und der
+projektweite Installations-/Release-Abgleich sind weiterhin offen.

@@ -9,6 +9,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -89,6 +90,20 @@ def _net_extrusion(path):
 
 
 class CakeLayerPreservationTests(unittest.TestCase):
+    def test_finalize_collision_race_never_overwrites_and_uses_b_marker(self):
+        with tempfile.TemporaryDirectory() as d:
+            body=Path(d)/'body.tmp'; body.write_text('first\nsecond\nthird\nfourth\n')
+            target=Path(d)/'Part-CutU.gcode'
+            link=os.link
+            def race(src, dst, **kwargs):
+                if not target.exists(): target.write_text('other writer content')
+                return link(src, dst, **kwargs)
+            with patch.object(r2_cake.os,'link',side_effect=race):
+                result=r2_cake._finalize_atomic(str(body),str(target),'; metadata\n',2,[])
+            self.assertEqual('other writer content',target.read_text())
+            self.assertEqual('Part-CutUB.gcode',Path(result).name)
+            self.assertIn('; metadata',Path(result).read_text())
+
     def test_horizontal_cut_rebuilds_exact_layers_headers_and_types(self):
         with tempfile.TemporaryDirectory() as d:
             src = os.path.join(d, 'tower.gcode')
@@ -273,8 +288,8 @@ class CakeLayerPreservationTests(unittest.TestCase):
             (up, lo), info = r2_cake.cut_cake(
                 src, pitch=12.0, z_offset=4.0, reorient=True, out_dir=d,
                 bed=(0, 0, 220, 220))
-            self.assertTrue(os.path.basename(up).startswith('tilted_CUT-U'))
-            self.assertTrue(os.path.basename(lo).startswith('tilted_CUT-L'))
+            self.assertTrue(os.path.basename(up).startswith('tilted-CutU'))
+            self.assertTrue(os.path.basename(lo).startswith('tilted-CutL'))
             self.assertNotEqual(up, lo)
             # Reorientation is upper-only: LOWER keeps source coordinates;
             # this original first-wall move remains verbatim in its output.
@@ -367,9 +382,10 @@ class CakeLayerPreservationTests(unittest.TestCase):
                 'G1 X20 Y10 Z10.0 E1.0 F1800\n',
                 encoding='utf-8',
             )
-            recovered, n = pp.make_range(legacy, 2, 10, out_dir=d)
-            self.assertEqual(1, n)  # end clamps to the two observed marked layers
-            self.assertTrue(os.path.isfile(recovered))
+            # The current contract reports a stale selection rather than
+            # silently changing the requested layer range.
+            with self.assertRaisesRegex(ValueError, 'exceeds detected layer count 2'):
+                pp.make_range(legacy, 2, 10, out_dir=d)
 
     def test_counter_mutations_catch_sloped_z_and_missing_layer_marks(self):
         """Prove the H2 tests fail if sloped Z or per-half layer rebuild breaks."""

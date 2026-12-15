@@ -71,14 +71,15 @@ class IntakeTests(unittest.TestCase):
             r.p['save_variables']['variables']['preview_file']=rel
             commands=['SCALE_APPLY X=110 Y=100','SCALE_APPLY X=110 Y=100','SCALE_APPLY X=130 Y=100',
                       'TWIST_APPLY DEG=15','TWIST_APPLY DEG=45',
-                      'MIRROR_APPLY AXIS=X','MIRROR_APPLY AXIS=Y']
+                      'MIRROR_APPLY AXIS=X','MIRROR_APPLY AXIS=Y',
+                      'CAKE_APPLY Z=1.5 PART=BOTH REORIENT=0','CAKE_APPLY Z=1.5 PART=BOTH REORIENT=0']
             for command in commands: r.cmd(command)
             requests=[intaker.pending.get_nowait() for _ in commands]
-            self.assertEqual(7,len({req[3] for req in requests}))
+            self.assertEqual(9,len({req[3] for req in requests}))
             for req in requests: intake.persist(*req)
             journal=DurableQueue(data)
             self.addCleanup(journal.close)
-            raw=journal.queued(); self.assertEqual(7,len(raw))
+            raw=journal.queued(); self.assertEqual(9,len(raw))
             payloads=[]
             for jid, raw_kind, snapshot in raw:
                 kind=raw_kind.split(':',1)[1]
@@ -88,8 +89,9 @@ class IntakeTests(unittest.TestCase):
             self.assertEqual([1.1,1.1,1.3],[round(p['args']['sx'],2) for k,p in payloads if k=='scale'])
             self.assertEqual([15.,45.],[p['args']['deg'] for k,p in payloads if k=='twist'])
             self.assertEqual(['x','y'],[p['args']['axis'] for k,p in payloads if k=='mirror'])
+            self.assertEqual([1.5,1.5],[p['args']['z_offset'] for k,p in payloads if k=='cake'])
             journal.close(); journal=DurableQueue(data); self.addCleanup(journal.close)
-            restored=journal.queued(); self.assertEqual(7,len(restored))
+            restored=journal.queued(); self.assertEqual(9,len(restored))
             state,reg,messages,env=QueueLifecycle().make_queue(root)
             state.update(durable_journal=journal, durable_jobs={}, durable_ready=True)
             node=copy.deepcopy(FUNCTIONS['_durable_job'])
@@ -106,14 +108,15 @@ class IntakeTests(unittest.TestCase):
                 record=reg.get(jid)
                 self.assertEqual('succeeded',record['state'],record)
                 outputs.extend(record['outputs'])
-            self.assertEqual(7,len(set(outputs)))
+            self.assertEqual(11,len(set(outputs)))
             self.assertTrue(Path(outputs[1]).stem.endswith('B'))
+            self.assertTrue(all(Path(path).stem.endswith('B') for path in outputs[-2:]))
             self.assertNotIn('_',Path(outputs[1]).name)
             self.assertTrue(all(Path(path).is_file() for path in outputs))
-            self.assertEqual(7,sum('_SELECT_FILE FILE=' in message for message in messages))
+            self.assertEqual(11,sum('_SELECT_FILE FILE=' in message for message in messages))
             self.assertEqual([],journal.queued())
             with journal._connect() as db:
-                self.assertEqual([('completed',)]*7,db.execute('SELECT state FROM jobs ORDER BY rowid').fetchall())
+                self.assertEqual([('completed',)]*9,db.execute('SELECT state FROM jobs ORDER BY rowid').fetchall())
 
     def test_collision_markers_stay_in_history_when_chaining(self):
         import r2_output_names as names
