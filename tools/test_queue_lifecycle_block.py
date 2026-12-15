@@ -314,6 +314,27 @@ class QueueLifecycle(unittest.TestCase):
                 self.assertTrue(result['validation'][0]['ok'])
                 if name=='_job286': self.assertEqual('obj',result['validation'][0]['kind'])
 
+    def test_durable_range_publishes_exact_fresh_file_after_worker_checks(self):
+        for valid in (True, False):
+            with self.subTest(valid=valid), tempfile.TemporaryDirectory() as d:
+                state,reg,messages,env=self.make_queue(d)
+                root=Path(d); (root/'source.gcode').write_text('G90\nG1 X1\n')
+                out=root/'Range'/'new.gcode';out.parent.mkdir()
+                def make_range(*args, **kwargs):
+                    out.write_text('G90\nG1 X1\n' if valid else '')
+                    return str(out), {}
+                env.update(_preview_key=lambda *a:(1,2,3), _gensub=lambda *a:str(out.parent),
+                           make_range=make_range)
+                node=deepcopy(FUNCTIONS['_durable_job'])
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),
+                             '<actual durable callback>', 'exec'),env)
+                payload=dict(source='source.gcode',revision=[1,2,3],args={},start=0,end=1)
+                env['_spawn_job']('Range','key',env['_durable_job']('range',payload))
+                jid=state['job_ids']['key']
+                with self.assertRaises(StopWorker): env['_job_worker']()
+                self.assertEqual('succeeded' if valid else 'failed',reg.get(jid)['state'])
+                self.assertEqual(valid, any('_SELECT_FILE FILE="Range/new.gcode"' in m for m in messages))
+
     def test_success_report_waits_for_validation_and_postprocessing(self):
         with tempfile.TemporaryDirectory() as d:
             state,reg,messages,env=self.make_queue(d)

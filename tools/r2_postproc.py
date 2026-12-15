@@ -32600,6 +32600,18 @@ def watch(directory, interval=5.0, once=False):
                 raise ValueError('unknown durable generator')
             if _preview_key('', os.path.join(directory, rel)) != revision:
                 raise ValueError('Source changed during generation; inspect output and retry')
+            # Durable Range/Texture/Blocks used to rely solely on the broad
+            # file browser refresh, which is deliberately paused in a held
+            # print dialog. Publish at most three exact generated paths through
+            # the bounded fresh-file list, after the worker validates them.
+            for output in list(outputs or [])[-3:]:
+                candidate = os.path.relpath(output, directory)
+                if (candidate.lower().endswith('.gcode') and
+                        not candidate.lower().endswith(('.stl.gcode', '.obj.gcode')) and
+                        _gen_file_safe_path(candidate) and
+                        not candidate.startswith('/') and
+                        all(part not in ('', '.', '..') for part in candidate.split('/'))):
+                    _job_report('_SELECT_FILE FILE="%s"' % candidate)
             return outputs
         return run
 

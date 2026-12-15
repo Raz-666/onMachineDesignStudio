@@ -111,3 +111,22 @@ wird nicht nachtraeglich vom Worker ausgesendet. Dateien koennen bei Fehler
 liegenbleiben. Die Offline-Tests decken reale Worker und exemplarisch den
 realen ColorPic-Callback mit guter und ungueltiger Ausgabe ab; indirekte
 Meldungswege und Hardware sind nicht vollstaendig nachgewiesen.
+
+### Ausgabe bei gehaltenem Startdialog
+
+Der grosse Verzeichnis-Scan bleibt bei `waiting` gesperrt; die Schutzgrenzen
+fuer Bewegung, Druck und wenig RAM werden nicht aufgehoben. Der explizite
+Pre-Print-Job darf bei sicher auf Position 0 gehaltenem Reader laufen. Der
+kleine Index fuer den gehaltenen Dialog wartet auf ein Zeitfenster zwischen
+Jobs und ausreichend RAM und ist kein Ersatz fuer die komplette Dateiliste.
+
+Luecke im alten Pfad: dauerhafte Range-/Texture-/Blocks-Jobs meldeten ihre
+konkreten Ergebnisse nicht an die drei `Use fresh`-Zeilen. Fuer diese Jobs
+werden nun maximal drei konkrete G-Code-Ausgaben gepuffert und erst nach
+zentraler Validierung/Nachbearbeitung an `_SELECT_FILE` gemeldet. Das schreibt
+nur die begrenzte Liste; es oeffnet oder startet keine Datei und fuehrt keinen
+Vollscan aus. Der Benutzer waehlt ausdruecklich. Bei Fehlern unterbleibt diese
+Meldung. Andere Ausgaben und mehr als drei Platten bleiben auf die vorhandenen
+Listen-/Indexwege angewiesen; Zustellung und Druckerbetrieb sind nicht
+hardwaregetestet. Offline-Test: echter dauerhafter Range-Callback und Worker
+mit gueltiger und leerer Ausgabe, plus Parser-Test der drei frischen Eintraege.
