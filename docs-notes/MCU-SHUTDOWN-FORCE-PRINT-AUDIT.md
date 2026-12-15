@@ -30,9 +30,10 @@ empfiehlt **nicht**, den Auslöser erneut zu testen.
 | 3 | Unbekannte-Datei-Übernahme (`_START_NET_PROBE`) neben eigenem Datei-Start | parallele Befehlsströme (Datei + Makro) | Datei-Identifier, Zeitstempel im Log |
 | 4 | Held-File-Wechsel-Churn (Reset+Reload während Preheat) | Leser-/Writer-Wechsel im Startfenster | genaue Menüfolge |
 
-Ausgeschlossen nach Code-Lage: Befehlsflut durch den Dialog (dünner Stream),
-Wiederhol-Schleifen der Queue (Nonce-Dedup vorhanden), Scale-Ausgabe-Verdopplung
-(Writer schreibt 1:1; separat unter A38-07 dokumentiert).
+Der untersuchte Dialog erzeugt nur einen dünnen Befehlsstrom und die Queue
+besitzt Nonce-Deduplizierung. Beim offline untersuchten Scale-Writer wurde keine
+Inhaltsverdopplung beobachtet. Diese Codebefunde schließen weder andere
+Befehlsfolgen noch Wiederholungen oder Ursachen des konkreten Feldvorfalls aus.
 
 ## Für später – Diagnose-Capture, sobald möglich (nicht jetzt erzwingen)
 

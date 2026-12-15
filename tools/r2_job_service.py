@@ -504,6 +504,36 @@ def _validate_text_gcode(path):
     return errors
 
 
+def _validate_generated_obj(path):
+    """Validate the simple interleaved vertex/triangle OBJ that we export.
+
+    Structural checks only, not a watertightness or physical-printability test.
+    """
+    vertices = faces = 0
+    try:
+        with open(path, 'r', encoding='utf-8', errors='strict') as source:
+            for number, line in enumerate(source, 1):
+                parts = line.split()
+                if not parts or parts[0].startswith('#'):
+                    continue
+                if parts[0] == 'v':
+                    if len(parts) != 4 or not all(math.isfinite(float(v)) for v in parts[1:]):
+                        return ['invalid OBJ vertex at line %d' % number]
+                    vertices += 1
+                elif parts[0] == 'f':
+                    if len(parts) != 4:
+                        return ['invalid OBJ face at line %d' % number]
+                    indices = [int(v) for v in parts[1:]]
+                    if any(i < 1 or i > vertices for i in indices) or len(set(indices)) != 3:
+                        return ['invalid OBJ face indices at line %d' % number]
+                    faces += 1
+                else:
+                    return ['unexpected OBJ record at line %d' % number]
+    except (OSError, UnicodeError, ValueError, OverflowError) as exc:
+        return ['unreadable or malformed OBJ: %s' % exc]
+    return [] if vertices and faces else ['OBJ needs vertices and faces']
+
+
 def validate_job_output(path, root_dir=None):
     """Validate a single job output artifact without modifying it."""
     p_str = str(path or '')
@@ -536,7 +566,10 @@ def validate_job_output(path, root_dir=None):
                 'bytes': 0, 'sha256': digest,
                 'errors': [f'output file is empty: {p.name}']}
     low = p.name.lower()
-    if low.endswith('.stl') or low.endswith('.stl.gcode'):
+    if low.endswith('.obj.gcode'):
+        kind = 'obj'
+        errors.extend(_validate_generated_obj(p))
+    elif low.endswith('.stl') or low.endswith('.stl.gcode'):
         kind = 'stl'
         errors.extend(_validate_binary_stl(p, size))
     elif low.endswith(('.gcode', '.gco', '.g')):

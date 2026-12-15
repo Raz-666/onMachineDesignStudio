@@ -73,3 +73,28 @@ zentralen Validierung und Zustellbeweis.
 - Kein Hardware-, Moonraker-, Netz- oder Neustarttest. Die Offline-Tests fuehren
   die tatsaechlichen Worker-/Watcher-/Callback-ASTs mit Stubs, kontrollierten
   Threads und temp. Dateien aus und beweisen nur die getesteten Zweige.
+
+## A38-06: Ausgabe- und Callback-Abgleich (weiter offen)
+
+Ein gesonderter Abgleich der `_spawn_job`-Aufrufer fand falsche Dateipfade:
+mehrere Generatoren meldeten nur den Dateinamen im Root, obwohl sie im eigenen
+Unterordner erzeugen. Litho/Stamp einschließlich Griff, ColorPic, Mold,
+Blank Mold, Bricks und Figures melden und referenzieren jetzt den tatsächlichen
+Unterordner. Brick Kit registriert alle erzeugten Platten. Die direkten
+Fertigmeldungen von Labels, Kabelbindern, Winkeln, Shapes und Dichtungen
+verwenden den tatsächlich zurückgegebenen Pfad. Optimierte Kopie und OBJ
+liefern ihre Dateien an den Worker zurück statt implizit `None`. Ein
+OBJ-Validator prüft Textvertices, endliche Koordinaten und Dreiecksindizes,
+nicht Netzqualität oder Druckbarkeit. Validatorfehler markieren Jobs als
+fehlgeschlagen und geben die Queue wieder frei. Der interne Layer-Index ist
+explizit ein dateiloser Zustandsauftrag; leere normale Generatorausgabe bleibt
+Fehler. Aussagen "selected for printing" wurden als Datei-Listen-Hinweise
+korrigiert; eine erfolgreiche Meldung ist keine automatische Auswahl.
+
+Offline wurden die echten Callback-Bodys mit Dateistubs geprüft, Copy/OBJ
+zusätzlich durch den echten Worker mit Validator und Registry. Ein realer
+OBJ-Export wurde validiert. Grenzen: Manche Callbacks senden Fertigmeldungen
+weiterhin **vor** der zentralen Validierung, auch der Registererfolg kommt vor
+mancher anschließenden Nachbearbeitung. Zustellung, vollständiger Callback-Vertrag,
+Neustart-, konkurrierende Writer- und Druckernachweise bleiben offen. Ein
+fehlgeschlagener oder abgebrochener Auftrag kann Dateien hinterlassen.

@@ -9992,6 +9992,9 @@ def _get_job_registry(directory=None):
 # used to wedge the single worker thread FOREVER - its key blocked every
 # retry, gen_busy=1 stayed up and blocked print starts. The worker now runs
 # each build in its own thread and abandons it after this timeout.
+# Explicit result for internal queue jobs which update state, not a file.
+_QUEUE_NON_ARTIFACT = object()
+
 JOB_STUCK_S = 1200          # 20 min: every real build stays well under it
 
 # R236 (.136af field log): the queue depth as a save_variable - the LCD
@@ -31289,13 +31292,13 @@ def watch(directory, interval=5.0, once=False):
                         return current if _preview_request_current(current) else None
                     req = current_request()
                     if req is None:
-                        return []
+                        return _QUEUE_NON_ARTIFACT
                     count = _range_preview_count(req['path'])
                     if count <= 0 or _preview_key(req['name'], req['path']) != req['revision']:
-                        return []
+                        return _QUEUE_NON_ARTIFACT
                     req = current_request()
                     if req is None:
-                        return []
+                        return _QUEUE_NON_ARTIFACT
                     _layer_index_cache.clear()
                     _layer_index_cache[req['revision']] = count
                     _moonraker_gcode(_preview_guard_line(req) +
@@ -31303,7 +31306,7 @@ def watch(directory, interval=5.0, once=False):
                         '\nSET_GCODE_VARIABLE MACRO=_STATE VARIABLE=total_layers VALUE=%d' % count +
                         '\nRESPOND MSG="[layers] Range index: %d layers (estimate)"' % count,
                         retries=1)
-                    return []
+                    return _QUEUE_NON_ARTIFACT
                 _spawn_job('Layer index', 'layerindex:%s:%s' % (request['epoch'], name), _layer_job)
             if (request['label'] == 'select' and _preview_last.get('layers') == _count and
                     _preview_dup_skip(name, path, epoch=request['epoch'])):
@@ -32209,7 +32212,7 @@ def watch(directory, interval=5.0, once=False):
                 try:
                     if _JOB_STATE.get('kill'):
                         raise _JobCancelled(_JOB_STATE['kill'])
-                    box['outs'] = fn() or []
+                    box['outs'] = fn()
                 except Exception as e:                          # noqa: BLE001
                     box['err'] = e
             th = threading.Thread(target=_run223, daemon=True,
@@ -32319,7 +32322,14 @@ def watch(directory, interval=5.0, once=False):
                             pass
                     outs = []
                 else:
-                    outs = box.get('outs') or []
+                    raw_outs = box.get('outs')
+                    _non_artifact = raw_outs is _QUEUE_NON_ARTIFACT
+                    if _non_artifact:
+                        outs = []
+                    elif isinstance(raw_outs, (str, os.PathLike)):
+                        outs = [str(raw_outs)]
+                    else:
+                        outs = list(raw_outs or [])
                     # Validate generated output artifacts before stamping/done.
                     _val_checks = []
                     _valid_outs = []
@@ -32336,19 +32346,31 @@ def watch(directory, interval=5.0, once=False):
                         except Exception:                   # noqa: BLE001
                             pass
                     for _vo in outs:
-                        if _vjo is not None:
-                            _vc = _vjo(_vo, root_dir=directory)
-                            _val_checks.append(_vc)
-                            if not _vc['ok']:
-                                print('[job:%s] invalid output %s: %s'
-                                      % (name, _vo, '; '.join(_vc['errors'])),
-                                      flush=True)
-                                continue
-                        _valid_outs.append(_vo)
-                    if _reg_w is not None and _jid_w:
-                        _bad_vc = [c for c in _val_checks if not c['ok']]
                         try:
-                            if _bad_vc or not outs:
+                            if _vjo is None:
+                                raise RuntimeError('output validator unavailable')
+                            _vc = _vjo(_vo, root_dir=directory)
+                        except Exception as _ve:
+                            _vc = {'ok': False, 'path': str(_vo),
+                                   'errors': ['validation failed: %s' % _ve]}
+                        _val_checks.append(_vc)
+                        if not _vc['ok']:
+                            print('[job:%s] invalid output %s: %s'
+                                  % (name, _vo, '; '.join(_vc['errors'])),
+                                  flush=True)
+                            continue
+                        _valid_outs.append(_vo)
+                    _bad_vc = [c for c in _val_checks if not c['ok']]
+                    if (_bad_vc or (not outs and not _non_artifact)) and not _durable:
+                        try:
+                            _moonraker_gcode(
+                                'RESPOND MSG="[queue] %s output missing or invalid - inspect watcher log"\n'
+                                'M117 Generator error\n_SOUND_LIB NAME=r2_error' % name)
+                        except Exception:                   # noqa: BLE001
+                            pass
+                    if _reg_w is not None and _jid_w:
+                        try:
+                            if _bad_vc or (not outs and not _non_artifact):
                                 _reg_w.transition(
                                     _jid_w, 'failed', outputs=outs,
                                     validation=_val_checks,
@@ -32362,7 +32384,7 @@ def watch(directory, interval=5.0, once=False):
                                     validation=_val_checks)
                         except Exception:                   # noqa: BLE001
                             pass
-                    if outs and len(_valid_outs) == len(outs) and (not _durable or _vjo is not None):
+                    if (_non_artifact and not _durable) or (outs and len(_valid_outs) == len(outs) and (not _durable or _vjo is not None)):
                         _durable_result, _durable_detail = 'completed', ''
                     else:
                         _durable_result, _durable_detail = 'failed', 'missing or invalid output'
@@ -33097,6 +33119,7 @@ def watch(directory, interval=5.0, once=False):
                                     % _msg169.replace('"', ''))
                             except Exception:                   # noqa: BLE001
                                 pass
+                            return [os.path.join(directory, _dest169)]
                         except _JobCancelled:
                             raise
                         except Exception as _e169:             # noqa: BLE001
@@ -33146,6 +33169,7 @@ def watch(directory, interval=5.0, once=False):
                                     % _msg286.replace('"', ''))
                             except Exception:                   # noqa: BLE001
                                 pass
+                            return [os.path.join(directory, _relout286)]
                         except _JobCancelled:
                             raise
                         except Exception as _e286:             # noqa: BLE001
@@ -33920,8 +33944,7 @@ def watch(directory, interval=5.0, once=False):
                     if info_l.get('kind') == 'stamp-handle':
                         fitmsg = 'handle file only'
                     try:
-                        _lab_rel79 = os.path.relpath(
-                            os.path.join(directory, info_l['file']), directory)
+                        _lab_rel79 = os.path.relpath(out_l, directory)
                         # R80: report the FINAL size (auto-grown?) + font -
                         # everything the user needs, no console digging
                         _sz79 = '%.0fx%.0fmm%s' % (
@@ -33947,7 +33970,7 @@ def watch(directory, interval=5.0, once=False):
                                ' (capped)' if info_l.get('stroke_capped') else '',
                                info_l['layers'], 'on' if info_l['tower'] else 'off',
                                _msg168l,
-                               _sel_note(rv, ' - selected for printing'))
+                               _sel_note(rv, ' - available in file list'))
                             + _sel_line(rv, _lab_rel79))
                     except Exception as me:                  # noqa: BLE001
                         print(f'[labels] moonraker unreachable ({me.__class__.__name__})',
@@ -34003,8 +34026,7 @@ def watch(directory, interval=5.0, once=False):
                         material=str(rv.get('material', 'PLA') or 'PLA'),
                         bed=cfg_bed, nozzle=_gen_nozzle(directory), out_dir=_gensub(directory, 'ties'),
                         version=max(1, min(int(_vft('gen_version', 1)), 99)))
-                    _rel86t = os.path.relpath(
-                        os.path.join(directory, info_t['file']), directory)
+                    _rel86t = os.path.relpath(out_t, directory)
                     _msg86t = ('Ties: %s - %d tie(s), %s, strap %.0fx%.0fmm, '
                                '%d layers, head %s (auto), %s%s'
                                % (info_t['file'], info_t['count'], info_t['variant'],
@@ -34012,7 +34034,7 @@ def watch(directory, interval=5.0, once=False):
                                   info_t['head'],
                                   'reusable ball-loop (beads)' if info_t['variant'] == 'LOOP'
                                   else 'classic one-way pawl',
-                                  _sel_note(rv, ' - selected for printing')))
+                                  _sel_note(rv, ' - available in file list')))
                     for _note86t in info_t.get('notes', []):
                         _msg86t += ' | ' + _note86t
                     try:
@@ -34078,10 +34100,9 @@ def watch(directory, interval=5.0, once=False):
                         material=str(rv.get('material', 'PLA') or 'PLA'),
                         bed=cfg_bed, nozzle=_gen_nozzle(directory), out_dir=_gensub(directory, 'angles'),
                         version=max(1, min(int(_vfa('gen_version', 1)), 99)))
-                    _rel86a = os.path.relpath(
-                        os.path.join(directory, info_a['file']), directory)
+                    _rel86a = os.path.relpath(out_a, directory)
                     _msg86a = ('%s: %s - %d plate(s), legs %.0f/%.0fmm, width %.0fmm, '
-                               'holes %s x %.1fmm%s%s, %d layers - selected for printing'
+                               'holes %s x %.1fmm%s%s, %d layers - available in file list'
                                % (info_a['kind'], info_a['file'], info_a['count'],
                                   info_a['legs'][0], info_a['legs'][1], info_a['width'],
                                   info_a['holes'], info_a['hole_d'],
@@ -34152,11 +34173,10 @@ def watch(directory, interval=5.0, once=False):
                         bed=cfg_bed, nozzle=_gen_nozzle(directory),
                         out_dir=_gensub(directory, 'shapes'),
                         version=max(1, min(_vsi('gen_version', 1), 99)))
-                    _rels216 = os.path.relpath(
-                        os.path.join(directory, info_s['file']), directory)
+                    _rels216 = os.path.relpath(out_s, directory)
                     _msgs216 = ('%s: %s - %.0fx%.0fmm, %.0fmm tall, %d wall(s)'
                                 ' (%.2fmm), infill %g%%, %d layers%s - '
-                                'selected for printing'
+                                'available in file list'
                                 % (info_s['kind'], info_s['file'], info_s['w'],
                                    info_s['h'], info_s['height'], info_s['walls'],
                                    info_s['wall_thick'], info_s['infill'],
@@ -34325,8 +34345,7 @@ def watch(directory, interval=5.0, once=False):
                 def _litho_job89(p=_p89, params=_params89, src=_src89, rvq=dict(rv)):
                     try:
                         out_l, info_l = make_lithophane(p, **params)
-                        _rel89 = os.path.relpath(
-                            os.path.join(directory, info_l['file']), directory)
+                        _rel89 = os.path.relpath(out_l, directory)
                         # R106 (user semantics): FLAT names the picture size
                         # in XY + the Z relief as layers; STANDING names the
                         # classic plate (width x Z print height)
@@ -34354,7 +34373,7 @@ def watch(directory, interval=5.0, once=False):
                             _geo89 += (' | handle: %s (own file, print it'
                                        ' when wanted)' % info_l['handle_file'])
                         _msg89 = ('Litho: %s - from %s, %s, thickness %smm%s'
-                                  ' - selected for printing'
+                                  ' - available in file list'
                                   % (info_l['file'], src, _geo89,
                                      info_l['thickness'],
                                      ', %d levels' % info_l['levels'] if info_l['levels'] else ''))
@@ -34365,10 +34384,10 @@ def watch(directory, interval=5.0, once=False):
                             'RESPOND MSG="%s"\nM117 Litho ready\n'
                             '_SOUND_LIB NAME=r2_done' % _msg89
                             + _sel_line(rvq, _rel89))
-                        _outs89 = [os.path.join(directory, info_l['file'])]
+                        _outs89 = [out_l]
                         if info_l.get('handle_file'):
                             _outs89.append(os.path.join(
-                                directory, info_l['handle_file']))
+                                os.path.dirname(out_l), info_l['handle_file']))
                         return _outs89
                     except _JobCancelled:
                         raise
@@ -34455,7 +34474,7 @@ def watch(directory, interval=5.0, once=False):
                                       _si['height'], _si['thickness'],
                                       _si['steps'], _si['bridges'],
                                       _si['hole_d']))
-                        _msg267 += _sel_note(rvq, ' - selected for printing')
+                        _msg267 += _sel_note(rvq, ' - available in file list')
                         _msg267 += ' | core %s' % POSTPROC_BUILD
                         for _n267 in _si.get('notes', [])[:2]:
                             _msg267 += ' | ' + _n267
@@ -34588,7 +34607,7 @@ def watch(directory, interval=5.0, once=False):
                                      src=_m_src270):
                         try:
                             _first270, _mi270 = make_mold(p, **params)
-                            _mfiles270 = [os.path.join(directory, fn)
+                            _mfiles270 = [os.path.join(params['out_dir'], fn)
                                           for fn in _mi270['files']]
                             _mrel270 = os.path.relpath(
                                 _mfiles270[0], directory)
@@ -34601,7 +34620,7 @@ def watch(directory, interval=5.0, once=False):
                                     'figure STANDS: %s, %d+%d layers, '
                                     'pour at the TOP edge, %d vent '
                                     'channel(s), dowels D%.1fmm - '
-                                    'selected for printing'
+                                    'available in file list'
                                     % (len(_mfiles270), src,
                                        _mi270['split'],
                                        _mi270['layers_left'],
@@ -34612,8 +34631,8 @@ def watch(directory, interval=5.0, once=False):
                                 _mmsg270 = ('Mold: %d file(s) from %s - '
                                             'split %s at z %.2f, %d+%d '
                                             'layers, %d vent bore(s), '
-                                            'dowels D%.1fmm - selected '
-                                            'for printing'
+                                            'dowels D%.1fmm - available '
+                                            'in file list'
                                             % (len(_mfiles270), src,
                                                _mi270['split'],
                                                _mi270['z_p'],
@@ -34774,7 +34793,7 @@ def watch(directory, interval=5.0, once=False):
                 def _mold_blank_job273(params=_m_par273):
                     try:
                         _first273, _mi273 = make_mold_blank(**params)
-                        _mbfiles273 = [os.path.join(directory, fn)
+                        _mbfiles273 = [os.path.join(params['out_dir'], fn)
                                        for fn in _mi273['files']]
                         _mbrel273 = os.path.relpath(
                             _mbfiles273[0], directory)
@@ -34899,11 +34918,10 @@ def watch(directory, interval=5.0, once=False):
                 def _colorpic_job120(p=_cp120, params=_cparams120, src=_csrc120, rvq=dict(rv)):
                     try:
                         out_c, info_c = make_colorpic(p, **params)
-                        _crel120 = os.path.relpath(
-                            os.path.join(directory, info_c['file']), directory)
+                        _crel120 = os.path.relpath(out_c, directory)
                         _cmsg120 = ('ColorPic: %s - from %s, %.0fx%.0fmm, %d '
                                     'color(s) x %.1fmm = %.1fmm thick, %d layers'
-                                    ' - selected for printing'
+                                    ' - available in file list'
                                     % (info_c['file'], src, info_c['width'],
                                        info_c['height'], info_c['bands'],
                                        info_c['band_mm'], info_c['thickness'],
@@ -34916,7 +34934,7 @@ def watch(directory, interval=5.0, once=False):
                             'RESPOND MSG="%s"\nM117 ColorPic ready\n'
                             '_SOUND_LIB NAME=r2_done' % _cmsg120
                             + _sel_line(rvq, _crel120))
-                        return [os.path.join(directory, info_c['file'])]
+                        return [out_c]
                     except _JobCancelled:
                         raise
                     except Exception as e:                      # noqa: BLE001
@@ -35053,14 +35071,13 @@ def watch(directory, interval=5.0, once=False):
                 def _bricks_job121(params=_bparams121):
                     try:
                         out_b, info_b = make_bricks(**params)
-                        _brel121 = os.path.relpath(
-                            os.path.join(directory, info_b['file']), directory)
+                        _brel121 = os.path.relpath(out_b, directory)
                         _kinds132 = ', '.join(
                             '%d %s(s)' % (n, k)
                             for k, n in (info_b.get('kinds') or {}).items())
                         _plates132 = info_b.get('plate_files') or []
                         _bmsg121 = ('Bricks: %s - %d part(s) (%s), %d layers,'
-                                    ' %.1fmm tall%s - selected for printing'
+                                    ' %.1fmm tall%s - available in file list'
                                     % (info_b['file'], info_b['count'],
                                        _kinds132 or 'none', info_b['layers'],
                                        info_b['thickness'],
@@ -35075,7 +35092,7 @@ def watch(directory, interval=5.0, once=False):
                             'RESPOND MSG="%s"\nM117 Bricks ready\n'
                             '_SOUND_LIB NAME=r2_done' % _bmsg121
                             + _sel_line(rv, _brel121))
-                        _ret133 = [os.path.join(directory, f)
+                        _ret133 = [os.path.join(os.path.dirname(out_b), f)
                                    for f in (info_b.get('plate_files')
                                              or [info_b['file']])]
                         return _ret133
@@ -35184,7 +35201,7 @@ def watch(directory, interval=5.0, once=False):
                         _kmsg125 = ('Brick kit: %s - %d plate(s), %d parts '
                                     '(~%d per plate), %d band(s) of %.1fmm, '
                                     '%d color(s), %d layers - plate A '
-                                    'selected (%s)'
+                                    'available (%s)'
                                     % (_ik125['file'],
                                        len(_ik125['plates']),
                                        _ik125['parts'],
@@ -35215,7 +35232,8 @@ def watch(directory, interval=5.0, once=False):
                             print(f'[brickkit] built {_krel125} but notify '
                                   f'failed ({ne125!r}) - not an error, the '
                                   'kit exists', flush=True)
-                        return [_ok125]
+                        return [os.path.join(os.path.dirname(_ok125), f)
+                                for f in (_ik125.get('plates') or [_ik125['file']])]
                     except _JobCancelled:
                         raise
                     except Exception as e:                      # noqa: BLE001
@@ -35280,8 +35298,8 @@ def watch(directory, interval=5.0, once=False):
                         _sing132 = _if126.get('mode') == 'SINGLE'
                         _pfiles132 = _if126.get('plate_files') or []
                         _fmsg126 = ('Figure%s: %s - %d figure(s) at %g%%, %s, '
-                                    '%d layers, %.1fmm tall%s - selected for'
-                                    ' printing'
+                                    '%d layers, %.1fmm tall%s - available in'
+                                    ' file list'
                                     % ('' if _if126['count'] == 1 else 's',
                                        _if126['file'], _if126['count'],
                                        _if126['scale'],
@@ -35314,7 +35332,7 @@ def watch(directory, interval=5.0, once=False):
                             'RESPOND MSG="%s"\nM117 Figures ready\n'
                             '_SOUND_LIB NAME=r2_done' % _fmsg126
                             + _sel_line(rv, _frel126))
-                        return [os.path.join(directory, f)
+                        return [os.path.join(os.path.dirname(_of126), f)
                                 for f in (_if126.get('plate_files')
                                           or [_if126['file']])]
                     except _JobCancelled:
@@ -35370,10 +35388,9 @@ def watch(directory, interval=5.0, once=False):
                     material=str(rv.get('material', 'PLA') or 'PLA'),
                     bed=_bed89s, nozzle=_gen_nozzle(directory), out_dir=_gensub(directory, 'gaskets'),
                     version=max(1, min(int(_vfs89('gen_version', 1)), 99)))
-                _rel89s = os.path.relpath(
-                    os.path.join(directory, info_s['file']), directory)
+                _rel89s = os.path.relpath(out_s, directory)
                 _msg89s = ('Seal: %s - OD %.0f / ID %.0fmm, height %.2gmm, '
-                           '%s face - selected for printing'
+                           '%s face - available in file list'
                            % (info_s['file'], info_s['od'], info_s['id'],
                               info_s['height'], info_s['profile']))
                 for _n89 in info_s.get('notes', [])[:2]:
@@ -36597,7 +36614,7 @@ def watch(directory, interval=5.0, once=False):
                             'M117 Bridge ready\n_SOUND_LIB NAME=r2_done'
                             % (info_b['file'], info_b['length'], info_b['short_len'],
                                info_b['short_pct'], info_b['h_long'] - info_b['h_short'],
-                               _sel_note(rv, ' - selected for printing',
+                               _sel_note(rv, ' - available in file list',
                                          ' - start it like any file'))
                             + _sel_line(rv, info_b['file']))
                     except Exception as me:                  # noqa: BLE001

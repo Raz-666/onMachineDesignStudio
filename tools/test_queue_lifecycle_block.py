@@ -271,6 +271,75 @@ class QueueLifecycle(unittest.TestCase):
             self.assertEqual([], journal.queued())
             self.assertEqual(set(), state['cancel_pending'])
 
+    def test_internal_non_artifact_is_not_an_empty_generator_success(self):
+        with tempfile.TemporaryDirectory() as d:
+            state, reg, _, env = self.make_queue(d)
+            env['_spawn_job']('index','index',lambda:pp._QUEUE_NON_ARTIFACT)
+            jid=state['job_ids']['index']
+            with self.assertRaises(StopWorker): env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(jid)['state'])
+            self.assertEqual([],reg.get(jid)['outputs'])
+            env['_spawn_job']('empty generator','empty',lambda:[])
+            jid=state['job_ids']['empty']
+            with self.assertRaises(StopWorker): env['_job_worker']()
+            self.assertEqual('failed',reg.get(jid)['state'])
+
+    def test_actual_copy_and_obj_callbacks_register_real_files(self):
+        for name in ('_job169','_job286'):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as d:
+                state, reg, _, env = self.make_queue(d)
+                root=Path(d); (root/'source.gcode').write_text('G90\nG1 X1\n')
+                obj = root/'STL'/'source_object.obj.gcode'
+                def make_obj(directory, rel):
+                    obj.parent.mkdir(exist_ok=True)
+                    obj.write_text('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n')
+                    return str(obj.relative_to(root)),dict(boxes=1,layers=1,tris=1,obj_vertices=3)
+                def make_copy(directory, rel, snap):
+                    out=root/'optimized'/'copy.gcode';out.parent.mkdir(exist_ok=True)
+                    out.write_text('G90\nG1 X1\n')
+                    return str(out.relative_to(root)), [], 0
+                node=deepcopy(FUNCTIONS[name])
+                node.args.defaults=[ast.Constant(None) for _ in node.args.defaults]
+                env.update(_optimize_copy=make_copy, _obj_export=make_obj,
+                           _meta_finalize=lambda *a,**kw:'same', _opt_snap_from_file=lambda p:None)
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),
+                             '<real job callback>', 'exec'),env)
+                cb=(lambda:env[name]('source.gcode',0)) if name=='_job169' else (lambda:env[name]('source.gcode'))
+                env['_spawn_job'](name,'key',cb);jid=state['job_ids']['key']
+                with self.assertRaises(StopWorker): env['_job_worker']()
+                result=reg.get(jid)
+                self.assertEqual('succeeded',result['state'], result)
+                self.assertEqual(1,len(result['outputs']))
+                self.assertTrue(Path(result['outputs'][0]).is_file())
+                self.assertTrue(result['validation'][0]['ok'])
+                if name=='_job286': self.assertEqual('obj',result['validation'][0]['kind'])
+
+    def test_validator_exception_marks_job_failed_and_releases_queue(self):
+        from unittest.mock import patch
+        import r2_job_service
+        with tempfile.TemporaryDirectory() as d:
+            state,reg,_,env=self.make_queue(d)
+            env['_spawn_job']('job','key',self.completed_job(d,[], 'job'))
+            jid=state['job_ids']['key']
+            with patch.object(r2_job_service,'validate_job_output',side_effect=RuntimeError('bad validator')):
+                with self.assertRaises(StopWorker): env['_job_worker']()
+            self.assertEqual('failed',reg.get(jid)['state'])
+            self.assertIn('bad validator',reg.get(jid)['error'])
+            self.assertEqual(set(),state['keys'])
+
+    def test_obj_validator_rejects_malformed_structure(self):
+        from r2_job_service import validate_job_output
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(d)/'part.gcode'
+            source.write_text('G90\nM83\nG0 X0 Y0 Z0.2\n;TYPE:External perimeter\nG1 X20 Y0 E0.8315\n')
+            rel,_=pp._obj_export(d,source.name)
+            path=Path(d)/rel
+            self.assertTrue(validate_job_output(path, root_dir=d)['ok'])
+            for bad in ('# nothing\n','v nan 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n',
+                        'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 5\n'):
+                path.write_text(bad)
+                self.assertFalse(validate_job_output(path,root_dir=d)['ok'])
+
     def test_actual_wrapper_propagates_generator_failure_and_cancel(self):
         targets={
             '_litho_job89':'make_lithophane','_stl_job267':'make_stencil',

@@ -335,3 +335,19 @@ zahlreiche Erwartungen an den ausdrücklich entfernten Recovery-Latch und an
 Gesamttest noch ein Grund, die abgelehnte Sperre wieder einzubauen. Ein bei
 jenem Lauf durch die erste Filteränderung eingeführter Colorpic-NameError wurde
 vor dem erfolgreichen Wiederholungslauf behoben. Keine Druckerprüfung.
+
+### Nachfrage A38-07 und weiterer Queue-Abgleich
+
+Die frühere `AGAIN=1`-Sperre ist entsprechend der späteren Nutzerkorrektur
+entfernt. Scale eigener Ausgaben bleibt möglich; automatisches Reselect ist
+nicht der heutige Completion-Vertrag. Die drei frischen Datei-Zeilen und ihr
+expliziter Wechsel im gehaltenen Startdialog sind vorhanden, einschließlich
+des kürzlich reparierten Klipper-Argumentformats. Das MCU-Dokument ist nur ein
+Code-Audit ohne nachgewiesene Ursache, keine Gerätediagnose. Alle Aussagen
+bleiben Offline-Befunde, kein Nachtest am Gerät.
+
+Bei der Fortsetzung von A38-06 wurden fehlende oder falsch verortete
+Callback-Ausgabe-/Auswahlpfade aufgedeckt und behoben, siehe
+`QUEUE-LIFECYCLE-BLOCK.md`. Das schließt die noch dort beschriebenen
+Meldungs-, Validierungs- und Zustellgrenzen nicht ab. Historischer
+Projektabgleich und Installationsaudit bleiben die höchste Priorität.
