@@ -4284,6 +4284,9 @@ def plot_convert(path, var_path=None, out=None):
     sy_pct = max(10, _v('plot_scale_y', 100))
     extrude = int(_v('plot_extrude', 0)) == 1
     autocontrast = int(_v('plot_autocontrast', 1)) == 1
+    plot_algorithm = str(v.get('plot_algorithm', 'HATCH') or 'HATCH').upper()
+    if plot_algorithm not in ('HATCH', 'ADAPTIVE_CONTOUR'):
+        raise ValueError('plot algorithm must be HATCH or ADAPTIVE_CONTOUR')
     bmin_x, bmin_y = _v('plot_bed_min_x', 5), _v('plot_bed_min_y', 5)
     bmax_x, bmax_y = _v('plot_bed_max_x', 239), _v('plot_bed_max_y', 233)
 
@@ -4296,10 +4299,12 @@ def plot_convert(path, var_path=None, out=None):
     # ---------------- raster input (png / jpg) ----------------
     raster = None
     note_lines = []
+    # Bound the new contour workload independently of original source size.
+    raster_limit = 512 if plot_algorithm == 'ADAPTIVE_CONTOUR' else 0
     if kind == 'png':
-        raster = _png_to_rgb(data)
+        raster = _png_to_rgb(data, max_dim=raster_limit)
     elif kind in ('jpg', 'jpeg'):
-        raster = _jpeg_to_rgb(data)      # raises a clear message on progressive JPEG
+        raster = _jpeg_to_rgb(data, max_dim=raster_limit)  # progressive JPEG raises
     if raster is not None:
         w, h, rows = raster
         # --- R64 polarity: dark background (digital writing boards etc.) -> the
@@ -4361,7 +4366,22 @@ def plot_convert(path, var_path=None, out=None):
     if raster is not None:
         bw = size * w / max(w, h)
         bh = size * h / max(w, h)
-        if mode == 0:
+        if plot_algorithm == 'ADAPTIVE_CONTOUR':
+            # Work on original polarity-adjusted luminance, before Otsu has
+            # discarded low-contrast foreground. Binary cell-edge contours
+            # preserve holes and are explicitly closed for pen/filament paths.
+            import r2_imaging as _rim
+            darkness = [[1.0 - raw_lum(*pixel) / 255.0 for pixel in row]
+                        for row in rows]
+            levels, _ = _rim.quantize(_rim.median3(darkness), 2, method='ADAPTIVE')
+            mask = [[v > 0 for v in row] for row in levels]
+            mask = _rim.min_feature(mask, 3)  # area, not minimum line width
+            contours = _cell_contours(mask, 0.0, 0.0, size / max(w, h))
+            polys = [loop + [loop[0]] for loop in contours if len(loop) >= 4]
+            if polys:
+                pens.append(('adaptive contours (one pen)', polys))
+            note_lines.append('; adaptive contour: monochrome cell-edge boundaries, holes retained; no hatch/dots')
+        elif mode == 0:
             # ---- draw: boustrophedon hatch lines per luminance band ----
             nlines = max(2, int(round(bh / spacing_mm)))
             for band in range(colors):
@@ -4495,7 +4515,8 @@ def plot_convert(path, var_path=None, out=None):
     # value - the nozzle scraped the bed, nothing came out), extrudes the
     # matching amount per mm, retracts on far travels and CONNECTS nearby
     # hatch runs (<= 1.6mm gap) into one stroke - far fewer dots and hops.
-    mode_txt = 'DOTS' if mode else 'DRAW'
+    mode_txt = ('ADAPTIVE CONTOUR' if raster is not None and plot_algorithm == 'ADAPTIVE_CONTOUR'
+                else ('DOTS' if mode else 'DRAW'))
     e_per_mm = 0.0
     _note150 = []
     if extrude:
@@ -4536,7 +4557,7 @@ def plot_convert(path, var_path=None, out=None):
         if pi:
             L.append('M0    # pen change pause (resume = go on)')
         L.append(f'G0 Z{z_up:g} F600')
-        if extrude and mode == 0:
+        if extrude and mode == 0 and mode_txt != 'ADAPTIVE CONTOUR':
             # ---- DRAW + filament: merge nearby runs into continuous strokes ----
             merged = []
             for pts in polys:

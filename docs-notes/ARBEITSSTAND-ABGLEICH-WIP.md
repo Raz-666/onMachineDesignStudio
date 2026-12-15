@@ -208,3 +208,26 @@ liegt kein Gesamtergebnis vor; das ist kein Druckernachweis und auch keine
 Aussage, dass die übrigen Makrotests erfolgreich wären. Der gezielte kombinierte
 Lauf umfasst stattdessen 62 erfolgreich ausgeführte Offline-Tests; zusätzlich
 wurde die adaptive Colorpic-Ausgabe mit drei Tonstufen überprüft.
+
+### Plotter: adaptiver Raster-Konturpfad (WIP)
+
+Der bestehende Plotter bot für Rasterbilder nur Schraffur oder Punkte, nicht
+aber die recherchierte lokale Konturwahl. `Tools > Plotter > Raster` wählt nun
+zwischen dem unveränderten Standard HATCH und ADAPTIVE_CONTOUR; die Auswahl
+wird gespeichert und in Plotter-Presets aufgenommen. Der vorhandene Watcher
+liest die Einstellung beim Konvertieren wie die übrigen Plotter-Einstellungen.
+Der neue Modus nutzt Polaritätserkennung, Median, begrenzt adaptierte binäre
+Tontrennung, einen kleinen Flächenfilter und geschlossene Zellkonturen mit
+Innenlöchern. Er zeichnet einfarbig mit einem Stift, nicht Schraffur/Punkte
+oder mehrere Farbbänder. SVG/PDF/Text bleiben in ihrem bisherigen Pfad.
+Raster werden dafür auf höchstens 512 Pixel Kantenlänge dekodiert; die
+Konturen bleiben pixelgitterbasiert, nicht subpixelglatt. Kleine Merkmale
+können verloren gehen, reale Stift-/Material- und Pi-Speicherprüfung fehlen.
+
+Offline wurde der echte Konverter mit einer Ringvorlage ausgeführt und Außen-
+und Innenpfad, geschlossene Schleifen, Bettgrenzen sowie die Extrusionssumme
+gegen die tatsächlich transformierte Pfadlänge überprüft. Standard-Schraffur,
+SVG-Verhalten und das Verhalten ohne Motiv wurden regressionsgeprüft. Das
+beendet weder den Stempel-/Bildblock noch den Gesamt-Abgleich; die Verfahren
+für Stempel, Rund-Collage und zusätzliche Konturqualitätsverbesserungen stehen
+weiter aus. Die ältere `PLOTTER.pdf` ist hierfür noch nicht aktualisiert.

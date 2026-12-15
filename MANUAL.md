@@ -1688,6 +1688,12 @@ vector graphics or text — no slicer involved.
 **Plotter menu** (in **Tools**)
 
 - DRAW lines vs **DOTS stipple** (fine pencil lines), dot gap
+- **Raster**: `HATCH` keeps the existing hatch/dots behavior;
+  `ADAPTIVE_CONTOUR` uses locally adjusted monochrome PNG/JPEG contours with
+  one pen, including hole outlines. It overrides hatch/dots and shade-count
+  settings for raster images; SVG, PDF and text paths stay unchanged. Small
+  components can be removed; outlines follow the pixel grid, not subpixel
+  curves. Preview and check the result before plotting.
 - pen **offset X/Y/Z** (pen next to the nozzle), **scale X/Y in %** (auto-
   capped at the bed limits — you can never scale beyond the bed), bed corner
   limits, **extruder ON/OFF** (draw with filament instead of a pen — heats up
@@ -1892,8 +1898,9 @@ Stamp`, one label per job, mirrored text).
 **Image limits and errors (.107f):** Lithophane, Stencil, ColorPic,
 StringArt PHOTO and raster Plotter accept regular image files up to 16 MiB,
 at most 2,000,000 source pixels and 8192 pixels per side. The decoded output
-is limited to 1,000,000 pixels; Plotter uses full resolution and may therefore
-require a smaller image. PNG must be non-interlaced, 8-bit gray/RGB/palette
+is limited to 1,000,000 pixels; the existing Plotter hatch/dots path uses full
+resolution and may therefore require a smaller image. Adaptive raster contours
+are decoded at a maximum of 512 pixels along the long side. PNG must be non-interlaced, 8-bit gray/RGB/palette
 or alpha; JPEG must be 8-bit baseline/sequential (not progressive), with a
 separate coefficient-plane limit. Resize or export to a smaller supported
 image if refused. Texture MAP uses Pillow with the same file/side/source
