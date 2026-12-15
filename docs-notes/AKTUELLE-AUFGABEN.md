@@ -669,3 +669,18 @@ Ende des Blocks liefen 183 gezielte Offline-Tests erfolgreich. Die Prüfung
 alter Auswahl-/Recovery-Tests, weiterer historischer Unterschiede, des PDFs
 und der reale Druckertest sind noch offen; dies ist noch kein neuer
 installationsfertiger Kandidat.
+
+### Bricks-Integration für den Druckertest
+Der Praxis-Slicer wird beim normalen Update/Setup vorbereitet; der sichere
+Updater bleibt offline und der Kandidat nennt den separaten Setup-Schritt.
+Katalog-Bedienaktionen ohne Dateien zählen nicht mehr fälschlich als fehlender
+Generator. Fertige Katalogplatten werden im Generated-Menü angemeldet, die
+versionierten Unterordner werden gefunden und ihre belegten Dateihashes nicht
+nachträglich durch den Watcher verändert. Mehrplattenjobs mit Fortschritt laufen
+über die frühere pauschale 20-Minuten-Grenze hinaus. Praxis unterstützt nun
+auch PETG/ABS/ASA/TPU mit entsprechender Materialübergabe; deren Stützverhalten
+und reale Passung sind nicht am Drucker erprobt. Echte Cura-Slices von zwei
+lokalen Referenzteilen (PLA) und einem davon (PETG) wurden erzeugt.
+Wichtig: Online-Katalogjobs verbleiben zunächst im älteren Nonce-Kanal; externe
+Quellgeometrie wird nicht vor Auftragsannahme vollständig eingefroren. Dies ist
+noch nicht die für alle Quellen gewünschte dauerhafte Dateibindung.

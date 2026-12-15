@@ -42,6 +42,17 @@ class PracticalContracts(unittest.TestCase):
             self.assertFalse(cfg['center_object'])
             self.assertTrue(cfg['relative_extrusion'])
 
+    def test_material_profiles_and_print_start_are_not_silently_pla(self):
+        for material in ('PLA', 'PETG', 'ABS', 'ASA', 'TPU'):
+            cfg=p.cura_settings(dict(settings(),material=material))
+            self.assertGreater(cfg['material_print_temperature'], 0)
+            if material in ('PETG','TPU'):
+                self.assertEqual(cfg['support_top_distance'], .4)
+            with tempfile.TemporaryDirectory() as d:
+                root=Path(d);raw,items=self.fixture(root);out=root/'part.gcode'
+                p.wrap_gcode(raw,out,dict(settings(),material=material),items)
+                self.assertIn('PRINT_START MATERIAL='+material, out.read_text())
+
     def test_engine_setup_does_not_accept_unpinned_tarball(self):
         with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,R2_PRACTICAL_HOME=d):
             bad=Path(d)/'bad.tgz';bad.write_bytes(b'not an engine')
@@ -107,7 +118,7 @@ class PracticalContracts(unittest.TestCase):
             self.assertEqual(list(diag[0].parent.glob('*.gcode')),[])
 
     def test_numeric_profile_validation_before_engine_or_source(self):
-        for changes in (dict(nozzle=float('nan')),dict(layer_h=.3,nozzle=.2),dict(material='PETG'),dict(filament=2.85)):
+        for changes in (dict(nozzle=float('nan')),dict(layer_h=.3,nozzle=.2),dict(material='INVALID'),dict(filament=2.85)):
             with tempfile.TemporaryDirectory() as d,patch.object(p,'checked_engine') as engine:
                 with self.assertRaises((ValueError,CatalogError)):p.build(None,[],d,**dict(settings(),**changes))
                 engine.assert_not_called()

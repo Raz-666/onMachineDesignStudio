@@ -672,6 +672,12 @@ if [ -f "${DIR}/tools/r2_catalog_cli.py" ]; then
     fi
 fi
 
+# Install the practical Bricks slicer as part of an ordinary update as well;
+# setup.sh is otherwise only a suggestion and an update left the tool unusable.
+if [ -f "${DIR}/tools/setup_practical.sh" ]; then
+    bash "${DIR}/tools/setup_practical.sh" || echo "[!] Bricks Praxis setup incomplete; rerun setup.sh when online"
+fi
+
 # --- 7) hint: the environment wizard --------------------------------------------------
 if [ -f "${DIR}/setup.sh" ]; then
     echo "[i] environment wizard available (zram vs SD-swap, optional services like"

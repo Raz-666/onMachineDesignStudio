@@ -343,7 +343,6 @@ def footprint_size(bb,nozzle):
 def validate_settings(bed,nozzle,layer_h,material,max_z,max_velocity,max_accel,filament,orientation,support_mode,color_mode='OFF'):
     from r2_bricks_colors import MODES as COLOR_MODES
     if color_mode not in COLOR_MODES:raise CatalogError('Bricks: unbekannter Farbwechselmodus')
-    if color_mode=='MANUAL' and material!='PLA':raise CatalogError('Bricks: manuelle Farbseparation derzeit nur fuer PLA')
     from r2_bricks_orientation import MODES
     from r2_bricks_support import MODES as SUPPORT_MODES
     # Validate frozen numeric types and finite bed data before any source I/O.
@@ -351,7 +350,6 @@ def validate_settings(bed,nozzle,layer_h,material,max_z,max_velocity,max_accel,f
                            max_z=max_z,max_velocity=max_velocity,max_accel=max_accel,
                            filament=filament,orientation=orientation,support_mode=support_mode,color_mode=color_mode)))
     if support_mode not in SUPPORT_MODES:raise CatalogError('Bricks: unbekannter Stuetzmodus')
-    if support_mode!='OFF' and material!='PLA':raise CatalogError('Bricks: Bettstuetzprofil derzeit nur fuer PLA')
     if orientation not in MODES:raise CatalogError('Bricks: unbekannte Druckausrichtung')
     if material not in ('PLA','PETG','ABS','ASA','TPU'):raise CatalogError('Bricks: ungueltiges Material')
     from r2_nozzle import print_profile

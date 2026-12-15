@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.11'
+POSTPROC_RELEASE = 'R2-2026-12-12.12'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -10324,6 +10324,9 @@ def _job_tick(step=1, every=25, pause=0.02):
     its own when the machine idles."""
     if not _JOB_YIELD['on']:
         return
+    _worker_thread = threading.current_thread()
+    if hasattr(_worker_thread, 'r2_heartbeat'):
+        _worker_thread.r2_heartbeat = time.monotonic()
     # R238: the cancel door - checked in every generator hot loop
     _k238 = _JOB_STATE.get('kill')
     if _k238:
@@ -10334,6 +10337,8 @@ def _job_tick(step=1, every=25, pause=0.02):
         if _JOB_YIELD.get('busy_aware', True) and _printer_busy(allow_waiting=True):
             # hold (not abort): the print start has absolute priority
             while _printer_busy(allow_waiting=True):
+                if hasattr(_worker_thread, 'r2_heartbeat'):
+                    _worker_thread.r2_heartbeat = time.monotonic()
                 # .40 / A38-06: STOP/SKIP must work while yielding to a
                 # print too, not only after the printer becomes idle.
                 if _JOB_STATE.get('kill'):
@@ -10708,7 +10713,13 @@ def _is_new_gen_path(rel):
     A name is a convention, not cryptographic provenance. Never use this for
     arbitrary paths or follow an output-folder symlink during deletion.
     """
-    if not isinstance(rel, str) or rel.count('/') != 1:
+    if not isinstance(rel, str):
+        return False
+    # Catalogue plates live in versioned job directories rather than directly
+    # in the generator folder. Restrict recognition to our exact layouts.
+    if re.fullmatch(r'(?:Bricks/OriginalGcode-V[0-9]+/V[0-9]+_Bricks_C[0-9]+_P[0-9]+|BricksPractical/Praxis-V[0-9]+/Plate-[0-9]+-Color-[0-9]+)\.gcode', rel):
+        return True
+    if rel.count('/') != 1:
         return False
     folder, name = rel.split('/')
     patterns = {
@@ -32421,7 +32432,9 @@ def watch(directory, interval=5.0, once=False):
                 seen[p] = key
                 _seen_dirty149[0] += 1     # R149: persist across restarts
                 _done98 += 1
-                if _is_flow_sd(p):
+                if _is_flow_sd(p) or _is_new_gen_path(os.path.relpath(p, directory).replace(os.sep, '/')) and os.path.relpath(p, directory).startswith(('Bricks/OriginalGcode-V', 'BricksPractical/Praxis-V')):
+                    # Sealed catalogue outputs have byte hashes in a manifest;
+                    # scanner rewrites would silently invalidate that receipt.
                     stats['tagged_before'] += 1
                     return
                 # R134 (.103 field redesign): plot sources are NEVER touched
@@ -32961,8 +32974,18 @@ def watch(directory, interval=5.0, once=False):
                     _reg_w.transition(_jid_w, 'running')
                 except Exception:                           # noqa: BLE001
                     pass
+            th.r2_heartbeat = time.monotonic()
             th.start()
-            th.join(JOB_STUCK_S)
+            if name == 'Catalog':
+                # Multi-plate jobs can take much longer than 20 minutes. The
+                # builders and subprocess wait call tick; stop only if that
+                # cooperative heartbeat has actually been absent for 20 min.
+                while th.is_alive():
+                    th.join(1.0)
+                    if th.is_alive() and time.monotonic() - th.r2_heartbeat >= JOB_STUCK_S:
+                        break
+            else:
+                th.join(JOB_STUCK_S)
             # R224 (.136v field review): the STUCK branch lives OUTSIDE the
             # releasing try/finally below - a `continue` inside that try
             # would run the finally and drop gen_busy although the thread
@@ -33113,8 +33136,8 @@ def watch(directory, interval=5.0, once=False):
                         _pre_key = (_pre_stat.st_dev, _pre_stat.st_ino,
                                     _pre_stat.st_size, _pre_stat.st_mtime_ns,
                                     _pre_stat.st_ctime_ns)
-                        if _is_flow_sd(_o):
-                            continue  # immutable verified calibration, no moverate/tag patch
+                        if _is_flow_sd(_o) or (name == 'Catalog' and _is_new_gen_path(os.path.relpath(_o, directory))):
+                            continue  # catalogue plate hashes are sealed in their manifest
                         if _o and os.path.isfile(_o) \
                                 and str(_o).endswith('.gcode') \
                                 and not str(_o).lower().endswith(('.stl.gcode', '.obj.gcode')):
@@ -33199,6 +33222,14 @@ def watch(directory, interval=5.0, once=False):
                         except Exception:                       # noqa: BLE001
                             pass
                     else:
+                        if name == 'Catalog':
+                            for _catalog_output in outs:
+                                _catalog_rel = os.path.relpath(_catalog_output, directory).replace(os.sep, '/')
+                                if _is_new_gen_path(_catalog_rel) and _gen_file_safe_path(_catalog_rel):
+                                    try:
+                                        _moonraker_gcode('_SELECT_FILE FILE="%s"' % _catalog_rel, retries=1)
+                                    except Exception as _ce:
+                                        print('[catalog] file-list notification failed: %r' % _ce, flush=True)
                         for _script, _kwargs in box.get('reports', []):
                             try:
                                 if not _moonraker_gcode(_script, **_kwargs):
@@ -36157,7 +36188,8 @@ def watch(directory, interval=5.0, once=False):
                 from r2_catalog_service import poll as _catalog_poll
                 _catalog_poll(catalog_state, rv, directory, _spawn_job,
                               _moonraker_gcode, _job_tick,
-                              bed=_bed_limits(os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')),'config','printer.cfg')))
+                              bed=_bed_limits(os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')),'config','printer.cfg')),
+                              non_artifact=_QUEUE_NON_ARTIFACT)
             except Exception:
                 # Never interpolate remote exception text into G-code.
                 print('[catalog] request failed; old local data retained', flush=True)
@@ -38130,6 +38162,21 @@ def watch(directory, interval=5.0, once=False):
                     if os.path.isdir(_sp146) and not os.path.islink(_sp146):
                         for _f146 in os.listdir(_sp146):
                             _add_gen146(_sp146, _f146, _sub146 + '/' + _f146)
+                # Also find recent catalogue plate files in their job folders.
+                # Inspect only a bounded number of newest folders per family.
+                for _parent, _prefix in (('Bricks','OriginalGcode-V'), ('BricksPractical','Praxis-V')):
+                    _base = os.path.join(directory, _parent)
+                    if not os.path.isdir(_base) or os.path.islink(_base):
+                        continue
+                    try:
+                        _jobs = [entry for entry in os.scandir(_base)
+                                 if entry.name.startswith(_prefix) and entry.is_dir(follow_symlinks=False)]
+                        _jobs.sort(key=lambda entry: entry.stat(follow_symlinks=False).st_mtime, reverse=True)
+                        for _job in _jobs[:24]:
+                            for _entry in os.scandir(_job.path):
+                                _add_gen146(_job.path, _entry.name, _parent+'/'+_job.name+'/'+_entry.name)
+                    except OSError:
+                        pass
                 _gf = sorted(_gfe146, reverse=True)[:24]
                 _gfl = [f for _, f in _gf]
                 # R215 (.136l field log): equal mtimes made the top entries

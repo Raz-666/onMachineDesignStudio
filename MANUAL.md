@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.11`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.12`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -5747,3 +5747,18 @@ Bildbereiche anhand ihrer Fläche in mm² (`0` = aus). Bei Spray betrifft das di
 Ausschnitte, bei Collage die oberen Farblagen, nicht Grundplatte oder
 Passerlöcher. Das Filter kann echte Details entfernen und garantiert keine
 Mindestbreite von Stegen. Vor dem Druck die resultierenden Lagen prüfen.
+
+### Bricks: Praxis-GCode und Katalog
+
+Im Online-Katalog eine Teileliste zusammenstellen und „Praxis-GCode“ zweimal
+bestätigen. Der installierte Slicer erzeugt Farbplatten mit Stützen; die
+Dateien liegen unter `BricksPractical` und erscheinen im SD-Dateimenü. PLA,
+PETG, ABS, ASA und TPU sind wählbar. Das Druckmaterial muss zur geladenen
+Filamentrolle passen; Stützen und Brim entfernen und Passungen prüfen. Dekore
+werden einfarbig wiedergegeben, sehr feine Details können je nach Düse
+entfallen. „Streng-GCode“ bleibt als alternative Originalgeometrie-Ausgabe
+verfügbar. Der Slicer benötigt Node.js und die beim Update/Setup geladenen,
+prüfsummengeprüften Daten. Katalogsuche benötigt gegebenenfalls Internet und
+einen eingerichteten Zugang; Minifig benötigt einen gesonderten lokalen Import.
+Die Katalogaufträge verwenden derzeit noch den älteren Nonce-Kanal und sind
+nicht neustartfest wie die neuen Generator-Queues.

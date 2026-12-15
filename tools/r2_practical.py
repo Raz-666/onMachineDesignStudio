@@ -190,6 +190,10 @@ def write_stl(path,mesh):
 def cura_settings(settings):
     n=settings['nozzle'];h=settings['layer_h'];w=n*1.08
     x0,y0,x1,y1=settings['bed'];speed=min(35.,settings['max_velocity'])
+    material=settings.get('material', 'PLA')
+    temperatures={'PLA':(205,60),'PETG':(235,80),'ABS':(245,100),'ASA':(250,100),'TPU':(225,50)}
+    hotend,bed_temp=temperatures[material]
+    gap=h*2 if material in ('PETG','TPU') else h
     values=dict(machine_width=x1-x0,machine_depth=y1-y0,machine_height=settings['max_z'],
         machine_center_is_zero=True,machine_extruder_count=1,machine_gcode_flavor='RepRap (Marlin/Sprinter)',
         machine_start_gcode='G90\nM83',machine_end_gcode='M400',machine_heated_bed=True,
@@ -199,11 +203,11 @@ def cura_settings(settings):
         speed_topbottom=min(20,speed),speed_infill=speed,speed_layer_0=min(12,speed),
         speed_print_layer_0=min(12,speed),speed_travel=min(100,settings['max_velocity']),
         speed_support=min(25,speed),speed_support_infill=min(25,speed),speed_support_interface=min(20,speed),
-        material_print_temperature=205,material_print_temperature_layer_0=205,
-        material_bed_temperature=60,material_bed_temperature_layer_0=60,
+        material_print_temperature=hotend,material_print_temperature_layer_0=hotend,
+        material_bed_temperature=bed_temp,material_bed_temperature_layer_0=bed_temp,
         retraction_enable=False,relative_extrusion=True,support_enable=True,support_type='everywhere',
-        support_structure='normal',support_angle=50,support_pattern='zigzag',support_z_distance=h,
-        support_top_distance=h,support_bottom_distance=h,support_xy_distance=n,support_line_distance=w*4,
+        support_structure='normal',support_angle=50,support_pattern='zigzag',support_z_distance=gap,
+        support_top_distance=gap,support_bottom_distance=gap,support_xy_distance=n,support_line_distance=w*4,
         support_initial_layer_line_distance=w*4,support_interface_enable=True,support_roof_enable=True,
         support_bottom_enable=True,support_roof_height=h*2,support_bottom_height=h*2,
         support_roof_line_distance=w,support_bottom_line_distance=w,support_join_distance=n,
@@ -275,12 +279,12 @@ def wrap_gcode(raw,path,settings,instances):
     """Independently scan real moves; discard slicer heater/home/end commands."""
     source=raw.read_text();match=re.search(r'^;LAYER_COUNT:(\d+)$',source,re.M)
     if not match or not 1<=int(match[1])<=4000:raise CatalogError('Praxis: leere Schichten')
-    layers=int(match[1]);n=settings['nozzle'];h=settings['layer_h'];bed=settings['bed']
+    layers=int(match[1]);n=settings['nozzle'];h=settings['layer_h'];bed=settings['bed'];material=settings['material']
     commands=['; R2 practical CuraEngine: source scale, supports, body color only',
               '; Sub-nozzle details may be omitted; detach brim/supports; fit not physically verified',
               '; R2-POSTPROC v5',
-              '_FILE_INFO MATERIAL=PLA LAYER_HEIGHT=%g TOTAL_LAYERS=%d LINE_WIDTH=%g NOZZLE=%g SPEED_FIRST=12 TYPES=BRIM,WALL-OUTER,WALL-INNER,INFILL-SPARSE,INFILL-SOLID,SUPPORT BY_OBJECT=0'%(h,layers,n*1.08,n),
-              'PRINT_START MATERIAL=PLA LAYER_HEIGHT=%g TOTAL_LAYERS=%d'%(h,layers),
+              '_FILE_INFO MATERIAL=%s LAYER_HEIGHT=%g TOTAL_LAYERS=%d LINE_WIDTH=%g NOZZLE=%g SPEED_FIRST=12 TYPES=BRIM,WALL-OUTER,WALL-INNER,INFILL-SPARSE,INFILL-SOLID,SUPPORT BY_OBJECT=0'%(material,h,layers,n*1.08,n),
+              'PRINT_START MATERIAL=%s LAYER_HEIGHT=%g TOTAL_LAYERS=%d'%(material,h,layers),
               'G90','M83','G92 E0','M204 S%g'%settings['max_accel'],'APPLY_TYPE TYPE=WALL-OUTER']
     xyz=[None,None,None];extrusions=0;coverage=Counter();observed_lo=[math.inf]*3;observed_hi=[-math.inf]*3
     active=False;last_layer=-1
@@ -344,7 +348,6 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
                   max_velocity=max_velocity,max_accel=max_accel,filament=filament,
                   orientation=orientation,support_mode='MODEL',color_mode='OFF')
     validate_settings(**settings)
-    if material!='PLA':raise CatalogError('Praxis: derzeit PLA; strenger Pfad bietet weitere Materialien')
     engine=checked_engine();rows=deepcopy(basket)
     from r2_practical_sources import SupplementalHTTP
     if http is not None and not isinstance(http,SupplementalHTTP):http=SupplementalHTTP(http)
@@ -412,13 +415,13 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
                         settings_sha256=sha(json.dumps(cura_settings(settings),sort_keys=True,separators=(',',':')).encode())),
             source_scale_unchanged=True,rigid_orientation_only=True,hole_offsets_mm=0,
             intentional_hole_filling=False,sub_nozzle_detail_may_be_omitted=True,
-            supports='everywhere, detachable PLA; remove from holes and joints',appearance='requested body color per plate; decorations omitted',
+            supports='everywhere; remove from holes and joints; release depends on filament',appearance='requested body color per plate; decorations omitted',
             max_instances_per_plate=8,unique_source_meshes=len(geometry_cache),
             original_geometry_certified=False,physical_fit_verified=False,assembly_verified=False,autostart=False)
         atomic(target/'manifest.json',(json.dumps(manifest,indent=2)+'\n').encode())
         text=['# Praxis-Druckauftrag','', '%d Teile / %d Farbplatten. Alle Mengen enthalten.'%(total,len(plates)),
               'Jede Datei genau einmal drucken; vorher die angegebene Rebrickable-Farbe laden.',
-              'Kein automatischer Start. PLA; physische Duese und Druckraum muessen zur Anforderung passen.',
+              'Kein automatischer Start. Material %s; Duese und Druckraum muessen zur Anforderung passen.'%material,
               'Bett/Modellstuetzen und Brim entfernen, insbesondere in Bohrungen und Gelenken.',
               'Quellmassstab erhalten, keine absichtliche Bohrungsfuellung oder Passungsverschiebung.',
               'Sehr kleine Details koennen entfallen. Dekor wird einfarbig. Keine Passungs-/Montagefreigabe.',

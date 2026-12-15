@@ -195,7 +195,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
             if owned:store.close()
 
 
-def poll(state,values,directory,enqueue,push,tick=lambda:None,bed=None):
+def poll(state,values,directory,enqueue,push,tick=lambda:None,bed=None,non_artifact=None):
     """Observe nonce once; freeze UI request immediately, execute in normal FIFO.
 
     Initial value is consumed without replay. Repeated watcher passes cannot
@@ -208,8 +208,17 @@ def poll(state,values,directory,enqueue,push,tick=lambda:None,bed=None):
         state['nonce']=nonce
         frozen=dict(values)
         frozen['catalog_plate_bed']=list(bed) if bed else None
-        enqueue('Catalog','catalog:'+str(nonce),
-                lambda:run_action(frozen,directory,push,tick),ram_min=500 if frozen.get('catalog_action') in ('practical','minifig') else (180 if frozen.get('catalog_action')=='gcode' else 110))
+        def execute():
+            result = run_action(frozen, directory, push, tick)
+            # Browsing, changing the basket and refreshing the catalogue are
+            # successful state operations, not generators with missing files.
+            if not result and frozen.get('catalog_action') not in ('export','plates','gcode','practical','minifig'):
+                return non_artifact if non_artifact is not None else result
+            return result
+        accepted = enqueue('Catalog','catalog:'+str(nonce), execute,
+                ram_min=500 if frozen.get('catalog_action') in ('practical','minifig') else (180 if frozen.get('catalog_action')=='gcode' else 110))
+        if accepted is False:
+            push('SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending VALUE=False\nRESPOND MSG="Catalogue queue request was not accepted - please retry"')
     hours=int(values.get('catalog_auto_hours',0))
     boot=bool(int(values.get('catalog_auto_boot',0)))
     if not (hours or boot) or time.monotonic()-state.get('last_auto_check',0)<60:
@@ -224,7 +233,9 @@ def poll(state,values,directory,enqueue,push,tick=lambda:None,bed=None):
             if not due and not (boot and not state.get('auto_checked')):continue
             with store.db:store.db.execute('INSERT OR REPLACE INTO meta VALUES (?,?)',(key,str(time.time())))
             vals=dict(catalog_automatic=True,catalog_action='refresh',catalog_domain=domain,catalog_kind='parts')
-            enqueue('Catalog','catalog:auto:'+domain,
-                    lambda v=vals:run_action(v,directory,push,tick),ram_min=110)
+            def automatic(v=vals):
+                result = run_action(v, directory, push, tick)
+                return non_artifact if not result and non_artifact is not None else result
+            enqueue('Catalog','catalog:auto:'+domain, automatic, ram_min=110)
         state['auto_checked']=True
     finally:store.close()

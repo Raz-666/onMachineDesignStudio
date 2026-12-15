@@ -1551,10 +1551,15 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     'Botanicals is a separate all-source-sets entry. RC Modellbau is separate with its own persistent parts list. '
     'OBJ + BOM export needs two presses and uses the global idle/RAM/cancel queue. One model per unique part/color, '
     'count in manifest. No auto-print, no substitute geometry, no assembly or printable-support guarantee.'),
-  P('Old native catalogue/figure menu controls below are inactive from .40 and retained only as console/history '
-    'documentation. BrickKit G-code conversion remains separate from original set inventories. '
+  P('The native Bricks, Figure and BrickKit generators are also active alongside the online catalogue. '
+    'BrickKit G-code conversion remains separate from original set inventories. '
     'Private optional key setup in setup.sh/update.sh; manual/opt-in scheduled refresh under System > Kataloge, '
     'automation OFF by default. Complete operating guide: docs-notes/KATALOGE-26.40.md.'),
+  P('In the parts list choose Praxis-GCode twice for on-machine slicing with supports. The update/setup installs '
+    'the pinned slicer and dependencies. PLA, PETG, ABS, ASA and TPU are selectable. Plates are written under '
+    'BricksPractical and appear in the SD file list. Decorations are rendered in the body color and very fine '
+    'features may be lost; remove supports and check fit. Strict-GCode remains available. Catalogue jobs use '
+    'the older nonce transport and do not yet freeze every remote source at acceptance.'),
   P("One quality rule applies to every generator (field-log rule): the nozzle never travels over an "
     "open hole or slot without retracting, no matter how short the hop. Every opening is a registered "
     "keep-out: label and screw holes, the cable-tie head channel and loop slot, the gasket groove, the "
@@ -2775,7 +2780,7 @@ chapter('24','Cheat sheet: LCD paths &amp; Mainsail commands',
    ['first layer slower/faster','Pre-Print &gt; 1st layer %'],['calibrate flow','Maintenance &gt; Flow Cal.'],
    ['run a temperature tower','Maintenance &gt; Temp Tower'],['test ironing','Maintenance &gt; Ironing Cal.'],
    ['print cable ties','Tools &gt; Cable ties &gt; Create (press 2x)'],
-   ['print building bricks','Tools &gt; Bricks &gt; Katalog &gt; Teileliste &gt; OBJ + BOM 2x'],
+   ['print building bricks','Tools &gt; Bricks &gt; Katalog &gt; Teileliste &gt; Praxis-GCode 2x'],
    ['sliced file -> brick kit','Tools &gt; Bricks &gt; Kit from file &gt; CREATE kit'],
    ['print figures','Tools &gt; Bricks &gt; Figures &gt; Scale/Count &gt; CREATE figure'],
    ['print a color picture','Tools &gt; ColorPic &gt; Images - slot press, swap at every beep'],['cable/lamp hole in a range part','Pre-Print &gt; Range/Stop &gt; Fl.hole / Top hole'],

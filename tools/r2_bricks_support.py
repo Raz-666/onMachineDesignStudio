@@ -1,6 +1,6 @@
 """Opt-in straight bed-only breakaway supports for original-source FDM paths.
 
-Only PLA, one actual layer of top Z separation, no model-on-model support,
+One actual layer of top Z separation, no model-on-model support,
 no trees, no guessed repairs. Every support column has an unobstructed path
 all the way to the bed. Validate against deposited bead footprints, not just
 an attractive support mask. No physical adhesion/removal certification.
