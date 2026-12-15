@@ -286,7 +286,7 @@ class IntakeTests(unittest.TestCase):
             self.assertNotIn('_SELECT_FILE FILE=', ''.join(messages))
             self.assertEqual([],list((root/'Toolchain').iterdir()))
 
-    def test_toolchain_preset_revision_change_is_explicit_error(self):
+    def test_toolchain_preset_is_frozen_before_original_changes(self):
         import json, toolchain
         with tempfile.TemporaryDirectory() as data:
             root=Path(data)/'gcodes';root.mkdir()
@@ -300,8 +300,8 @@ class IntakeTests(unittest.TestCase):
             q=DurableQueue(data);self.addCleanup(q.close)
             _,_,snapshot=q.queued()[0]
             preset.write_text(preset.read_text()+' ')
-            with self.assertRaisesRegex(ValueError,'preset changed'):
-                pp._intake_payload('toolchain',snapshot,str(root))
+            payload=pp._intake_payload('toolchain',snapshot,str(root))
+            self.assertEqual(110,payload['preset']['steps'][0]['params']['x'])
 
     def test_stringart_spiral_and_photo_survive_restart_with_snapshots(self):
         from PIL import Image, ImageDraw
@@ -484,7 +484,7 @@ class IntakeTests(unittest.TestCase):
             self.assertEqual('legacy.txt-Plot.gcode',Path(reg.get(rid)['outputs'][0]).name)
             self.assertTrue(any('_SELECT_FILE' in m for m in messages))
 
-    def test_plot_rejects_unsafe_or_changed_source_and_nonfinite_parameters(self):
+    def test_plot_rejects_unsafe_damaged_copy_and_nonfinite_parameters(self):
         from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
         with tempfile.TemporaryDirectory() as data:
             root=Path(data)/'gcodes';root.mkdir();src=root/'plot.txt';src.write_text('TEST')
@@ -501,7 +501,7 @@ class IntakeTests(unittest.TestCase):
             rig.cmd('SDCARD_PRINT_FILE FILENAME="plot.txt"');req=intaker.pending.get_nowait()
             intake.persist(*req);jid,_,snapshot=journal.queued()[-1]
             payload=pp._intake_payload('plot',snapshot,str(root));journal.upgrade_intake(jid,'plot',payload)
-            src.write_text('UPDATED CONTENT')
+            Path(intake.resolve_snapshot(str(root),payload['source_copy'])).write_text('CORRUPT SNAPSHOT')
             state,reg,messages,env=QueueLifecycle().make_queue(root)
             state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
             exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
@@ -644,7 +644,7 @@ class IntakeTests(unittest.TestCase):
             self.assertTrue(all('_' not in p.name for p in paths))
             self.assertEqual(4,sum('_SELECT_FILE FILE=' in m for m in messages))
 
-    def test_stencil_replaced_after_acceptance_is_not_executed(self):
+    def test_damaged_private_stencil_copy_fails_explicitly(self):
         from PIL import Image
         from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
         with tempfile.TemporaryDirectory() as data:
@@ -657,6 +657,7 @@ class IntakeTests(unittest.TestCase):
             journal.upgrade_intake(jid,kind,payload)
             other=root/'replacement.png';Image.new('L',(20,20),255).save(other)
             other.replace(src)
+            Path(intake.resolve_snapshot(str(root),payload['source_copy'])).write_bytes(b'broken private image')
             state,reg,messages,env=QueueLifecycle().make_queue(root)
             state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
             exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
@@ -732,7 +733,7 @@ class IntakeTests(unittest.TestCase):
             payload=pp._intake_payload(kind.split(':',1)[1],snapshot,str(root))
             self.assertEqual(1.4,payload['args']['scale_xy_mid_x'])
 
-    def test_revision_change_fails_closed_before_transfer(self):
+    def test_original_revision_change_keeps_saved_copy(self):
         with tempfile.TemporaryDirectory() as data:
             root=Path(data)/'gcodes';root.mkdir();source=root/'part.gcode';source.write_text('first')
             jid='a'*32
@@ -741,7 +742,8 @@ class IntakeTests(unittest.TestCase):
             q=DurableQueue(data)
             try:
                 snapshot=q.queued()[0][2]
-                with self.assertRaises(ValueError):pp._intake_payload('blocks',snapshot,str(root))
+                payload=pp._intake_payload('blocks',snapshot,str(root))
+                self.assertEqual('first',Path(intake.resolve_snapshot(str(root),payload['source_copy'])).read_text())
             finally:q.close()
 
     def test_real_watcher_polls_and_imports_new_jobs_without_restart(self):
@@ -768,7 +770,7 @@ class IntakeTests(unittest.TestCase):
             self.assertEqual(['1'*32,'2'*32],[x[2] for x in calls])
             self.assertEqual(['blocks','blocks'],[x[1] for x in q.queued()])
 
-    def test_saved_request_with_changed_source_reports_reason(self):
+    def test_damaged_private_copy_reports_reason(self):
         tree=ast.parse(Path(pp.__file__).read_text())
         watch=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='watch')
         node=next(n for n in ast.walk(watch) if isinstance(n,ast.If) and '_durable_try' in ast.unparse(n.test))
@@ -777,6 +779,7 @@ class IntakeTests(unittest.TestCase):
             root=Path(data)/'gcodes';root.mkdir();src=root/'part.gcode';src.write_text('first')
             intake.persist(str(root),'twist',{'twist_file':'part.gcode','deg':15},'3'*32)
             src.write_text('source replaced after acceptance')
+            Path(intake.resolve_snapshot(str(root),'3'*32+'/source/part.gcode')).write_text('private snapshot corrupted')
             journal=DurableQueue(data);self.addCleanup(journal.close)
             sent=[]
             env=dict(vars(pp),directory=str(root),busy=False,
@@ -786,7 +789,7 @@ class IntakeTests(unittest.TestCase):
                      _moonraker_gcode=lambda msg,**kw:sent.append(msg) or True)
             exec(code,env)
             self.assertEqual([],journal.queued())
-            self.assertTrue(any('Queued source changed' in msg and 'failed' in msg for msg in sent))
+            self.assertTrue(any('Queued source snapshot changed' in msg and 'failed' in msg for msg in sent))
             with journal._connect() as db:
                 self.assertEqual('failed',db.execute('SELECT state FROM jobs').fetchone()[0])
 

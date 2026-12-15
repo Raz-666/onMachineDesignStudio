@@ -1,4 +1,4 @@
-# Testkandidat R2-2026-12-12.8
+# Testkandidat R2-2026-12-12.9
 
 Dieser Stand ist ein installierbares **Test-Update** mit dem integrierten
 Arbeitsstand, einschließlich der bestätigten Queues für Geometrie, Dichtungen, Kabelbinder, Winkel, Formrohlinge, Bilderrahmen, Klemmbausteine, Figuren und G-Code-Brick-Kits sowie der dauerhaft quittierten StringArt-Queue und der einmaligen Aktualisierung der Generated-Liste im gehaltenen Druckdialog sowie der verbesserten Erkennung blasser Motive für Plotter und Stempel. Das Projekt ist noch in Arbeit: insbesondere sind Plotter-,
@@ -6,6 +6,14 @@ Bildgenerator- und Pre-Print-Wege nicht an diesem Drucker erprobt; die
 Geschenkverpackungen sind als neue experimentelle Faltentwürfe integriert;
 Laschen, Verschlüsse, Griffe und Faltbarkeit sind praktisch noch nicht erprobt. Auch die neuen Rahmen, Klemmbausteine, Figuren und G-Code-Brick-Kits sowie die Queue-Wege sind nur offline getestet; Klemmkraft und Passungen erfordern praktische Versuche. Bett und Düse werden beim Start des Workers aus der Konfiguration gelesen. Ältere Handbuchabschnitte
 können die neuesten Änderungen noch nicht vollständig beschreiben.
+
+**Dateibezug:** Neue bestätigte Queue-Aufträge erhalten eine private Kopie ihrer
+Quelldatei (und bei Bedarf Map/Preset), bevor SAVED gemeldet wird. Eine spätere
+Auswahl oder Änderung des Originals ändert den Auftrag nicht. Das benötigt
+freien Speicherplatz; beim Kopieren gleichzeitig veränderte Dateien werden
+nicht bestätigt. Bereits vor diesem Update angenommene Altaufträge behalten die
+frühere Revisionsprüfung. Toolchain-Zwischenschritte bleiben unsichtbar; nur
+fertige Ausgaben erscheinen im SD-Menü.
 
 Die Ausgabe ersetzt weder automatisch den ausgewählten Druck noch startet sie
 einen Druck: erzeugte Dateien ausdrücklich im SD-Menü auswählen. Beim Testen
@@ -16,17 +24,17 @@ beobachten; der früher gemeldete MCU-Abbruch ist noch nicht ursächlich geklär
 
 Vorher Konfiguration, G-Code und das bisherige Paket sichern. Druck und Heizer
 beenden und alle Writer einschließlich Klipper und `r2-postproc` stoppen. Die
-Datei `klipper-e3-r2d2-UPDATE-R2-2026-12-12.8.zip` und ihre `.sha256`-Datei
+Datei `klipper-e3-r2d2-UPDATE-R2-2026-12-12.9.zip` und ihre `.sha256`-Datei
 in `~/printer_data/config/` hochladen und den Prüfsummenwert mit dem separat
 übermittelten SHA-256 vergleichen. Für eine bestehende normale Paketinstallation:
 
 ```sh
 cd ~/printer_data/config
-sha256sum -c klipper-e3-r2d2-UPDATE-R2-2026-12-12.8.zip.sha256
-HASH=$(cut -d " " -f 1 klipper-e3-r2d2-UPDATE-R2-2026-12-12.8.zip.sha256)
+sha256sum -c klipper-e3-r2d2-UPDATE-R2-2026-12-12.9.zip.sha256
+HASH=$(cut -d " " -f 1 klipper-e3-r2d2-UPDATE-R2-2026-12-12.9.zip.sha256)
 sudo systemctl stop r2-postproc klipper
-unzip -p klipper-e3-r2d2-UPDATE-R2-2026-12-12.8.zip klipper-e3-r2d2/tools/r2_safe_update.py > /tmp/r2-safe-update.py
-python3 /tmp/r2-safe-update.py klipper-e3-r2d2-UPDATE-R2-2026-12-12.8.zip --sha256 "$HASH" --version R2-2026-12-12.8 --package-dir "$HOME/printer_data/config/klipper-e3-r2d2" --confirm-printer-and-writers-stopped
+unzip -p klipper-e3-r2d2-UPDATE-R2-2026-12-12.9.zip klipper-e3-r2d2/tools/r2_safe_update.py > /tmp/r2-safe-update.py
+python3 /tmp/r2-safe-update.py klipper-e3-r2d2-UPDATE-R2-2026-12-12.9.zip --sha256 "$HASH" --version R2-2026-12-12.9 --package-dir "$HOME/printer_data/config/klipper-e3-r2d2" --confirm-printer-and-writers-stopped
 python3 "$HOME/printer_data/config/klipper-e3-r2d2/tools/r2_install_sd_guard.py"
 sudo systemctl start klipper r2-postproc
 ```

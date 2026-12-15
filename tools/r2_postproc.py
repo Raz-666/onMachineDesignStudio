@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.8'
+POSTPROC_RELEASE = 'R2-2026-12-12.9'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -2272,7 +2272,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                floor_shape='hull', floor_fill='grid',
                top_shape='hull', top_fill='solid',
                floor_hole=0.0, top_hole=0.0, out_dir=None, inside=1,
-               _modal_normalized=False):
+               _modal_normalized=False, finalize=True):
     """R62/R73/R74: create <stem>_L<s>-<e>.gcode next to src.
 
     The excerpt starts ON THE BED: layer START prints as the FIRST layer at
@@ -2337,7 +2337,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                               top_shape=top_shape, top_fill=top_fill,
                               floor_hole=floor_hole, top_hole=top_hole,
                               out_dir=out_dir or os.path.dirname(os.path.abspath(src)),
-                              inside=inside, _modal_normalized=True)
+                              inside=inside, _modal_normalized=True, finalize=finalize)
 
     # R286 field fix: the start layer was clamped to >= 2 (legacy), so a
     # range that legitimately begins on layer 1 was refused with "Range:
@@ -3335,9 +3335,10 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         with open(out, 'a', encoding='utf-8') as fo:
             fo.write('M107' + '\n')
             fo.write('PRINT_END   ; R2-RANGE: planned end after layer %d - park + cool down' % end + '\n')
-        _meta_status = _meta_finalize(out, src=src, force=True)
-        if _meta_status not in ('meta','same','own'):
-            raise RuntimeError('Range metadata failed; no output published')
+        if finalize:
+            _meta_status = _meta_finalize(out, src=src, force=True)
+            if _meta_status not in ('meta','same','own'):
+                raise RuntimeError('Range metadata failed; no output published')
         return _output.publish(), n_layers
 
 
@@ -31424,10 +31425,21 @@ def _intake_payload(kind, snapshot, directory):
             raise ValueError('unexpected source for source-free generator')
         rel, source = '', None
     else:
-        rel, source = _file_fix_target(directory, snapshot['source'])
+        copy_ref = snapshot.get('source_copy')
+        if copy_ref:
+            from r2_queue_intake import resolve_snapshot
+            rel = str(snapshot['source'])
+            if (not rel or rel.startswith('/') or any(p in ('', '.', '..') for p in rel.split('/'))
+                    or any(ord(c) < 32 or c in '\\";' for c in rel)):
+                raise ValueError('invalid queued source name')
+            source = resolve_snapshot(directory, copy_ref)
+        else:
+            rel, source = _file_fix_target(directory, snapshot['source'])
         if not revision or _preview_key('', source) != revision:
-            raise ValueError('Queued source changed after acceptance')
+            raise ValueError('Queued source snapshot changed or is unavailable')
     payload = {'source': rel, 'revision': list(revision)}
+    if snapshot.get('source_copy'):
+        payload['source_copy'] = snapshot['source_copy']
     if kind == 'range':
         def flag(key, default):
             return str(values.get(key, default)).strip().lower() in ('1', 'true', 'on', 'yes')
@@ -31642,7 +31654,7 @@ def _intake_payload(kind, snapshot, directory):
                     ring_h=number('stringart_ringh',2.4,1.2,6), arc=number('stringart_arc',2,0,4),
                     material=str(values.get('material','PLA') or 'PLA'))
         if pattern == 'PHOTO':
-            image = _root_image_path(directory, rel)
+            image = source if snapshot.get('source_copy') else _root_image_path(directory, rel)
             identity = _image_revision(image)
             if tuple(revision[2:]) != identity:
                 raise ValueError('queued image changed after acceptance')
@@ -31678,7 +31690,7 @@ def _intake_payload(kind, snapshot, directory):
             raise ValueError('invalid plot algorithm')
         payload['values'] = settings
     elif kind in ('litho', 'colorpic'):
-        image_path = _root_image_path(directory, rel)
+        image_path = source if snapshot.get('source_copy') else _root_image_path(directory, rel)
         image_revision = _image_revision(image_path)
         if tuple(revision[2:]) != image_revision:
             raise ValueError('queued image changed after acceptance')
@@ -31729,7 +31741,7 @@ def _intake_payload(kind, snapshot, directory):
                 stands=max(0, min(int(number('litho_stands', 1)), 1)))
         payload['args'] = common
     elif kind == 'stencil':
-        image_path = _root_image_path(directory, rel)
+        image_path = source if snapshot.get('source_copy') else _root_image_path(directory, rel)
         image_revision = _image_revision(image_path)
         if tuple(revision[2:]) != image_revision:
             raise ValueError('queued image changed after acceptance')
@@ -31757,7 +31769,11 @@ def _intake_payload(kind, snapshot, directory):
         if preset_rel:
             if not preset_rel.lower().endswith('.json'):
                 raise ValueError('toolchain preset must be JSON')
-            _, preset_path = _file_fix_target(directory, preset_rel)
+            if snapshot.get('preset_copy'):
+                from r2_queue_intake import resolve_snapshot
+                preset_path = resolve_snapshot(directory, snapshot['preset_copy'])
+            else:
+                _, preset_path = _file_fix_target(directory, preset_rel)
             before = tuple(snapshot.get('preset_revision') or ())
             if not before or _preview_key('', preset_path) != before:
                 raise ValueError('Queued toolchain preset changed after acceptance')
@@ -31819,7 +31835,11 @@ def _intake_payload(kind, snapshot, directory):
         map_revision = tuple(snapshot.get('map_revision') or ())
         map_path = None
         if map_revision:
-            _, map_path = _file_fix_target(directory, str(values.get('texture_map', '')))
+            if snapshot.get('map_copy'):
+                from r2_queue_intake import resolve_snapshot
+                map_path = resolve_snapshot(directory, snapshot['map_copy'])
+            else:
+                _, map_path = _file_fix_target(directory, str(values.get('texture_map', '')))
             if _preview_key('', map_path) != map_revision:
                 raise ValueError('Queued texture image changed after acceptance')
         cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
@@ -33185,9 +33205,17 @@ def watch(directory, interval=5.0, once=False):
                 raise ValueError('unexpected source for source-free generator')
             rel, src = '', None
         else:
-            rel, src = _file_fix_target(directory, payload.get('source', ''))
+            if payload.get('source_copy'):
+                from r2_queue_intake import resolve_snapshot
+                rel = str(payload.get('source', ''))
+                if (not rel or rel.startswith('/') or any(p in ('', '.', '..') for p in rel.split('/'))
+                        or any(ord(c) < 32 or c in '\\";' for c in rel)):
+                    raise ValueError('invalid queued source name')
+                src = resolve_snapshot(directory, payload['source_copy'])
+            else:
+                rel, src = _file_fix_target(directory, payload.get('source', ''))
         def run():
-            if not no_source and (not revision or _preview_key('', os.path.join(directory, rel)) != revision):
+            if not no_source and (not revision or _preview_key('', src) != revision):
                 raise ValueError('Queued source changed or disappeared; submit again')
             if kind == 'range':
                 args = dict(payload['args'])
@@ -33271,7 +33299,7 @@ def watch(directory, interval=5.0, once=False):
                         raise ValueError('kit returned invalid output names')
                     staged = [os.path.join(private, name) for name in names]
                     _finalize_before_ready(staged)
-                    if _preview_key('', os.path.join(directory, rel)) != revision:
+                    if _preview_key('', src) != revision:
                         raise ValueError('Source changed during kit generation; submit again')
                     pairs = [(path, os.path.join(output_dir, insert_marker(rel,
                                 'Kit' + (str(i) if len(staged) > 1 else '')) + '.gcode'))
@@ -33309,7 +33337,7 @@ def watch(directory, interval=5.0, once=False):
                 from r2_output_group import publish_group
                 from r2_output_names import b_suffix
                 args = dict(payload['args'])
-                image = _root_image_path(directory, rel) if not no_source else None
+                image = (src if payload.get('source_copy') else _root_image_path(directory, rel)) if not no_source else None
                 if image and _image_revision(image) != tuple(args['source_revision']):
                     raise ValueError('Queued image changed or disappeared; submit again')
                 cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
@@ -33357,7 +33385,7 @@ def watch(directory, interval=5.0, once=False):
                         output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
             elif kind in ('litho', 'colorpic'):
                 args = dict(payload['args'])
-                image = _root_image_path(directory, rel)
+                image = src if payload.get('source_copy') else _root_image_path(directory, rel)
                 if _image_revision(image) != tuple(args['source_revision']):
                     raise ValueError('Queued image changed or disappeared; submit again')
                 output_dir = _gensub(directory, kind)
@@ -33390,7 +33418,7 @@ def watch(directory, interval=5.0, once=False):
                         output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
             elif kind == 'stencil':
                 args = dict(payload['args'])
-                image = _root_image_path(directory, rel)
+                image = src if payload.get('source_copy') else _root_image_path(directory, rel)
                 if _image_revision(image) != tuple(args['source_revision']):
                     raise ValueError('Queued image changed or disappeared; submit again')
                 output_dir = _gensub(directory, 'collage' if args['mode'] == 'COLLAGE' else 'stencil')
@@ -33486,10 +33514,11 @@ def watch(directory, interval=5.0, once=False):
                 cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')),
                                    'config', 'printer.cfg')
                 outputs, _ = run_export('blocks', values, directory,
-                                        configured_nozzle(directory), _bed_limits(cfg), tick=_job_tick)
+                                        configured_nozzle(directory), _bed_limits(cfg), tick=_job_tick,
+                                        trusted_source=src if payload.get('source_copy') else None)
             else:
                 raise ValueError('unknown durable generator')
-            if not no_source and _preview_key('', os.path.join(directory, rel)) != revision:
+            if not no_source and _preview_key('', src) != revision:
                 raise ValueError('Source changed during generation; inspect output and retry')
             if kind in ('stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit'):
                 label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt', 'giftbox': 'Giftbox', 'shape': 'Shape', 'seal': 'Seal', 'ties': 'Ties', 'angles': 'Angles', 'moldblank': 'Blank mold', 'frame': 'Frame', 'bricks': 'Bricks', 'figures': 'Figures', 'brickkit': 'Brick kit'}[kind]

@@ -1712,6 +1712,8 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "holes per leg. The ready-message lists EVERY automatic adjustment — nothing clamps silently. Console: "
     "GEN_ANGLES COUNT=2 ANGLE=90 LEG_A=60 LEG_B=60 WIDTH=25 LAYERS=6 HOLES=2 HOLE_D=4 CS=1 STIFFENER=1 FLAT=0 "
     "(CS=1 countersunk; FLAT=1 = flat connector)."),
+  H2('Queue source stays with its job'),
+  P('Before SAVED, each new durable job makes a private copy of its selected source, texture map and chain preset where applicable. Later selections, edits or deletion of the original cannot change that job. Copying needs free space; a source changing during the copy is not acknowledged. Older queued requests still use revision checks. Toolchain intermediates remain private and only final results are indexed.'),
   H2('Generator queue: geometry and functional parts'),
   P('Geometry, gaskets, cable ties, angle plates, blank molds, picture frames, building bricks, figures and G-code brick kits now save independent requests in the persistent queue. New outputs use collision-safe names and appear in Generated without replacing a held selection. Interrupted running jobs are not replayed. Multi-part publication is not atomic across a crash or power loss. Bed and nozzle settings are read at worker start.'),
   H2('Gift packages — one-piece folding blanks (experimental)'),

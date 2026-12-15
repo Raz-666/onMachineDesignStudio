@@ -103,6 +103,15 @@ class DurableQueue:
                 row = db.execute('SELECT state FROM jobs WHERE id=?', (jid,)).fetchone()
                 if not (source == 'queued' and target == 'cancelled' and row and row[0] == target):
                     raise ValueError('durable job is no longer %s' % source)
+        if target in ('completed', 'failed', 'cancelled'):
+            self._discard_snapshot(jid)
+
+    def _discard_snapshot(self, jid):
+        try:
+            from r2_queue_intake import discard_snapshot
+            discard_snapshot(os.path.dirname(self.path), jid)
+        except OSError as exc:
+            print('[queue] snapshot cleanup failed: %s' % exc, flush=True)
 
     def upgrade_intake(self, jid, kind, payload):
         """Atomically replace a raw intake snapshot with its executable data."""
@@ -137,7 +146,9 @@ class DurableQueue:
                 db.execute("UPDATE jobs SET state='cancelled',updated=?,detail=? "
                            "WHERE id=? AND state='queued'",
                            (time.time(), 'removed before watcher transfer', jid))
-            return len(ids)
+        for jid in ids:
+            self._discard_snapshot(jid)
+        return len(ids)
 
     def interrupted_count(self):
         with self._connect() as db:

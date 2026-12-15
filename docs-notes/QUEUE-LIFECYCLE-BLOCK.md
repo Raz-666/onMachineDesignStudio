@@ -312,8 +312,8 @@ alle Platten desselben Satzes gemeinsam das nächste `B`, damit neue und alte
 Sätze nicht verwechselt werden. Ein behandelter Abbruch oder Linkfehler rollt
 bestmöglich zurück; ein Stromausfall kann dennoch einen Teilsatz hinterlassen.
 Abbruch wird zwischen Platten und Layern abgefragt. Klemmkraft und Passung sind
-nicht physisch geprüft; die separate quellbasierte Brick-Kit-Umwandlung bleibt
-noch auf dem bisherigen Nonce-Pfad. Bei Farbwechseln BY_OBJECT wird M600 in
+nicht physisch geprüft. Neue Brick-Kit-Aufträge nutzen ebenfalls die bestätigte
+Queue. Bei Farbwechseln BY_OBJECT wird M600 in
 der Ausgabedatei verwendet, BY_LAYER erzeugt mehrere Platten.
 
 ## Brick-Kit aus G-Code
@@ -323,13 +323,42 @@ quittierte Anfrage mit Quelldatei, Revision und Einstellungen an. Mit INDEX
 wird die konkrete Datei einmalig im Intake vor der Speicherbestätigung
 ermittelt; ein später neu hinzugefügter Druck verschiebt die angenommene
 Anfrage nicht. Explizit ausgewählte Dateien in Unterordnern sind ebenfalls
-zulässig. Wird die Quelle vor dem Start oder während der Berechnung geändert,
-scheitert der Auftrag ausdrücklich; vor Veröffentlichung der privaten
-Platten wird die Revision erneut kontrolliert. Erfolgreiche Mehrplatten-Kits
+zulässig. Historisch wurden Aufträge bei einer nachträglichen Quelländerung abgebrochen. Für neu bestätigte Aufträge gilt stattdessen die private Kopie, wie im folgenden Abschnitt beschrieben. Erfolgreiche Mehrplatten-Kits
 werden gemeinsam kollisionssicher benannt und in Generated angeboten. Der
 ältere Nonce-Pfad bleibt für alte Anfragen erhalten. Die Umsetzung prüft
 Abbruch auch während beider Voxelisierungsdurchgänge. Dateisystemrennen und
 Stromausfall zwischen einzelnen Links bleiben Einschränkungen der
 bestmöglichen Gruppenveröffentlichung. Geometrie und Klemmkraft sind nicht
-physisch geprüft. Der alte Absatz oben zur Kit-Nonce gilt nur noch für
-Altanfragen, nicht für neue GEN_BRICKKIT-Aufträge.
+physisch geprüft. Der ältere Nonce-Pfad gilt nur noch für Altanfragen.
+
+## Feste Auftragsgrundlage statt aktiver Dateiauswahl
+
+Für neue Anfragen der bestätigten Queue kopiert der asynchrone Intake die
+ausgewählte Quelldatei vor der SAVED-Bestätigung in einen privaten Ordner
+`printer_data/.r2-queue-inputs/<Auftrags-ID>/` außerhalb des SD-Baums. Auch
+verwendete Texture-Maps und Toolchain-Presetdateien werden für den jeweiligen
+Auftrag kopiert. Die SQLite-Queue speichert den ursprünglichen Namen für die
+Ausgabe und einen Bezug auf diese Kopien. Spätere Auswahl einer anderen Datei,
+Änderung, Ersetzung oder Löschung des Originals verändert einen bestätigten
+Auftrag nicht. Es sind echte Kopien, keine Hardlinks. Läuft die ursprüngliche
+Datei während des Kopierens noch durch einen externen Writer, ist keine
+konsistente Kopie nachweisbar: Dann wird **nicht bestätigt**, sondern ein
+Fehler gemeldet. Dasselbe gilt bei fehlendem Speicherplatz. Erst SAVED bedeutet,
+dass Kopie und Auftrag gespeichert sind. Für alte, bereits vor diesem Update
+angenommene Aufträge ohne Kopie bleibt die frühere Revisionsprüfung erhalten.
+
+Abgeschlossene, fehlgeschlagene oder regulär abgebrochene Aufträge räumen ihre
+Kopie bestmöglich auf; bei laufendem/stuck oder durch Neustart unterbrochenem
+Auftrag bleibt sie zunächst erhalten. Bei Absturz während der Aufnahme können
+verwaiste private Reste entstehen. Große Dateien und viele wartende Aufträge
+benötigen entsprechend freien Speicherplatz. Kopien werden niemals im SD-Menü
+angeboten oder vom SD-Watcher gescannt.
+
+Toolchain: Jeder Schritt erhält tatsächlich die Ausgabe des vorangehenden
+Schrittes (bei Verzweigung je Ast). Zwischenstände liegen in verborgenen
+privaten Arbeitsordnern, werden nicht im SD-Menü registriert und anschließend
+gelöscht. Sie erhalten keinen Watcher-/SD-Dateicheck; lediglich eine kleine
+interne Existenz-/Lesbarkeitskontrolle schützt den nächsten Schritt. Range
+erstellt in der Kette keine zeitaufwendigen Vorschau-Metadaten je Zwischenstand;
+die fertigen Ergebnisse werden finalisiert und über `_SELECT_FILE` in Generated
+angeboten, wie die einzeln ausgeführten Modifikatoren auch.

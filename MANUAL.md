@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.8`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.9`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -1913,9 +1913,17 @@ with a `B` suffix rather than overwriting. Interrupted running jobs are not
 automatically replayed. Multi-part publication rolls back on handled
 errors, but is not atomic across a crash or power loss. Bed and nozzle settings are read when the worker starts, not when the request is accepted.
 
-Brick-kit `INDEX` resolves the selected recent source before the queue confirms
-storage. Its revision is checked again before execution and publication; changing
-the file fails the request rather than silently building a different kit.
+For a newly accepted durable job, the selected source is copied privately before
+the SAVED confirmation, together with any texture map or chain preset. Selecting
+another file, or editing or deleting the original afterward, does not change
+that job. If the source changes while the copy itself is being made, or storage
+is full, intake reports failure rather than acknowledging an incomplete copy.
+Copies require free disk space; interrupted jobs retain theirs for recovery.
+Older queued requests accepted before this update still use revision checks.
+Toolchain intermediate files are private and not indexed; each step consumes the
+previous step's output, and only the final result is exposed in Generated.
+
+Brick-kit `INDEX` resolves the selected recent source before confirmation.
 Explicit sources may be in subfolders. These kits are approximations and their
 physical fit has not been tested.
 

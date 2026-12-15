@@ -3,7 +3,7 @@ from pathlib import Path
 from r2_botanicals import export_plan
 
 
-def run_export(kind, variables, directory, nozzle, bed, tick=lambda:None):
+def run_export(kind, variables, directory, nozzle, bed, tick=lambda:None, trusted_source=None):
     root=Path(directory).resolve()
     if kind=='botanicals':
         path,data=export_plan(root,str(variables.get('botanical_plant','rose')),
@@ -49,8 +49,8 @@ def run_export(kind, variables, directory, nozzle, bed, tick=lambda:None):
             shutil.rmtree(run, ignore_errors=True)
             raise
     if kind=='blocks':
-        src=(root/str(variables.get('blocks_src',''))).resolve()
-        if not src.is_relative_to(root) or not src.is_file() or src.suffix.lower()!='.gcode':
+        src=Path(trusted_source).resolve() if trusted_source is not None else (root/str(variables.get('blocks_src',''))).resolve()
+        if (trusted_source is None and not src.is_relative_to(root)) or not src.is_file() or src.suffix.lower()!='.gcode':
             raise ValueError('Blocks source must be a G-code file inside the gcodes folder')
         from r2_blocks_print import make_print
         path,info=make_print(src,root/'Blocks',*[float(variables.get('blocks_'+a,3)) for a in 'xyz'],

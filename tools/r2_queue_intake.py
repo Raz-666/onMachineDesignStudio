@@ -11,8 +11,10 @@ import os
 import queue
 import re
 import sqlite3
+import shutil
 import stat
 import threading
+import tempfile
 import time
 import uuid
 
@@ -38,6 +40,86 @@ def _revision(root, relative):
     if not stat.S_ISREG(st.st_mode):
         raise ValueError('source is not a regular file')
     return ['', path, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
+
+
+def _snapshot_base(root):
+    return os.path.join(os.path.dirname(os.path.abspath(root).rstrip('/')), '.r2-queue-inputs')
+
+
+def resolve_snapshot(root, relative):
+    """Resolve only a private, non-symlink snapshot belonging to a request."""
+    parts = str(relative).split('/')
+    if (len(parts) != 3 or not re.fullmatch(r'[0-9a-f]{32}', parts[0])
+            or parts[1] not in ('source', 'map', 'preset')
+            or parts[2] in ('', '.', '..') or '\\' in parts[2]):
+        raise ValueError('invalid queue snapshot reference')
+    base = _snapshot_base(root)
+    path = os.path.join(base, *parts)
+    for item in (base, os.path.join(base, parts[0]), os.path.join(base, parts[0], parts[1]), path):
+        if os.path.islink(item): raise ValueError('queue snapshot is a symlink')
+    st = os.stat(path)
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+        raise ValueError('queue snapshot is not a private regular file')
+    return path
+
+
+def discard_snapshot(data_dir, request_id):
+    """Remove only our request directory, never a user path or a symlink."""
+    if not re.fullmatch(r'[0-9a-f]{32}', str(request_id)):
+        return
+    base = os.path.join(os.path.abspath(data_dir), '.r2-queue-inputs')
+    path = os.path.join(base, request_id)
+    if os.path.islink(base) or os.path.islink(path): return
+    if os.path.isdir(path): shutil.rmtree(path)
+
+
+def _copy_snapshot(root, relative, request_id, role):
+    """Copy a stable source before acknowledgment; never hard-link user data."""
+    before = _revision(root, relative)
+    original = before[1]
+    name = os.path.basename(original)
+    ref = '/'.join((request_id, role, name))
+    base = _snapshot_base(root)
+    for folder in (base, os.path.join(base, request_id), os.path.join(base, request_id, role)):
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        if os.path.islink(folder) or not os.path.isdir(folder):
+            raise ValueError('unsafe queue snapshot directory')
+        # Persist each newly-created directory entry before acknowledging the
+        # SQLite record, including the root of the private snapshot tree.
+        parentfd = os.open(os.path.dirname(folder), os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0))
+        try: os.fsync(parentfd)
+        finally: os.close(parentfd)
+    dest = os.path.join(base, request_id, role, name)
+    if os.path.lexists(dest):
+        st = os.stat(resolve_snapshot(root, ref))
+        return ref, ['', dest, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns], False
+    pending = None
+    try:
+        fd = os.open(original, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+        with os.fdopen(fd, 'rb') as inp:
+            opened = os.fstat(inp.fileno())
+            if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != tuple(before[2:]):
+                raise ValueError('source changed during queue acceptance')
+            outfd, pending = tempfile.mkstemp(prefix='.pending-', dir=os.path.dirname(dest))
+            with os.fdopen(outfd, 'wb') as out:
+                shutil.copyfileobj(inp, out, length=1024*1024)
+                out.flush(); os.fsync(out.fileno())
+            end = os.fstat(inp.fileno())
+            if ((end.st_dev, end.st_ino, end.st_size, end.st_mtime_ns, end.st_ctime_ns) != tuple(before[2:])
+                    or _revision(root, relative) != before):
+                raise ValueError('source changed during queue acceptance')
+        os.link(pending, dest, follow_symlinks=False)
+        os.unlink(pending); pending = None
+        folderfd = os.open(os.path.dirname(dest), os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0))
+        try: os.fsync(folderfd)
+        finally: os.close(folderfd)
+        st = os.stat(dest)
+        return ref, ['', dest, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns], True
+    except BaseException:
+        if pending:
+            try: os.unlink(pending)
+            except OSError: pass
+        raise
 
 
 def persist(root, kind, values, request_id):
@@ -131,9 +213,24 @@ def persist(root, kind, values, request_id):
         preset_revision = _revision(root, preset)
         if preset_revision[4] > MAX_PAYLOAD:
             raise ValueError('toolchain preset too large')
+    source_copy = map_copy = preset_copy = None
+    had_snapshot = os.path.lexists(os.path.join(_snapshot_base(root), request_id))
+    try:
+        if not is_spiral:
+            source_copy, revision, _ = _copy_snapshot(root, source, request_id, 'source')
+        if map_revision:
+            map_copy, map_revision, _ = _copy_snapshot(root, str(values.get('texture_map') or ''), request_id, 'map')
+        if preset_revision:
+            preset_copy, preset_revision, _ = _copy_snapshot(root, str(values['toolchain_preset']), request_id, 'preset')
+    except BaseException:
+        if not had_snapshot:
+            try: discard_snapshot(os.path.dirname(os.path.abspath(root).rstrip('/')), request_id)
+            except OSError: logging.exception('could not remove incomplete queue snapshot')
+        raise
     body = {'schema': 1, 'data': {'values': values, 'source': source,
                                  'revision': revision, 'map_revision': map_revision,
-                                 'preset_revision': preset_revision}}
+                                 'preset_revision': preset_revision, 'source_copy': source_copy,
+                                 'map_copy': map_copy, 'preset_copy': preset_copy}}
     text = json.dumps(body, ensure_ascii=True, sort_keys=True, allow_nan=False)
     if len(text.encode('utf-8')) > MAX_PAYLOAD:
         raise ValueError('request too large')
@@ -196,11 +293,15 @@ def cancel_saved(root):
                    'detail TEXT NOT NULL DEFAULT "")')
         db.execute('BEGIN IMMEDIATE')
         cutoff = db.execute('SELECT coalesce(max(rowid),0) FROM jobs').fetchone()[0]
+        ids = [r[0] for r in db.execute("SELECT id FROM jobs WHERE state='queued' AND rowid<=?", (cutoff,))]
         cur = db.execute("UPDATE jobs SET state='cancelled',updated=?,detail=? "
                          "WHERE state='queued' AND rowid<=?",
                          (time.time(), 'cancelled by intake barrier', cutoff))
         count = cur.rowcount
         db.commit()
+        for jid in ids:
+            try: discard_snapshot(os.path.dirname(os.path.abspath(root).rstrip('/')), jid)
+            except OSError: logging.exception('could not remove cancelled queue snapshot')
         return count, cutoff
     except BaseException:
         db.rollback()

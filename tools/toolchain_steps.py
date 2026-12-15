@@ -18,9 +18,8 @@
 # Die Engines benennen ihre Ausgaben selbst (z. B. <stem>_L10-40.gcode) —
 # der Plan diktiert Vnn_<stem>.gcode. Der lineare Adapter veröffentlicht
 # ohne Überschreiben mittels Hardlink und entfernt danach seinen Quellnamen. Engine-Metadaten
-# (_meta_finalize-Sidecars) entstehen pro Zwischenstand und sind für die
-# Kette bedeutungslos; die ENDAUSGabe bekommt ihre Meta in Phase 2b/2 vom
-# Watcher-Verbund (dokumentiert, hier nicht erfunden).
+# Zwischenstände bleiben privat; Range überspringt die aufwendige Metadaten-
+# Erstellung. Erst die finale Ausgabe bekommt Thumbnail/Metadaten vom Worker.
 #
 # Bewusst NICHT drin (Phase 2b/2): Watcher-Nonce, Makro, LCD, _spawn_job,
 # Moonraker-Meldungen, Ausgabemodus-Registrierung. Diese Adapter sind die
@@ -111,7 +110,7 @@ def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False):
                 floor=int(_pick(params, 'floor', 'range_floor', default=0) or 0),
                 top=int(_pick(params, 'top', 'range_top', default=0) or 0),
                 brim=int(_pick(params, 'brim', 'range_brim', default=0) or 0),
-                out_dir=workspace)
+                out_dir=workspace, finalize=False)
             _relocate(out, out_path)
 
         elif tool == 'scale':

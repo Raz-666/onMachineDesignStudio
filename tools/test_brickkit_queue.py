@@ -51,7 +51,7 @@ class BrickKitQueueTests(unittest.TestCase):
             self.assertEqual(sum(map(len,allnames)),sum('_SELECT_FILE FILE=' in m for m in messages))
             self.assertEqual(src.read_bytes(),other.read_bytes());self.assertFalse(list(root.rglob('.r2kit-*')))
 
-    def test_changed_source_and_cancel_refuse_without_output(self):
+    def test_changed_original_still_runs_and_cancel_stops(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)/'gcodes';root.mkdir();source=root/'model.gcode'
             path,_=pp.make_shape(shape='SQUARE',size_x=25,size_y=25,height=5,out_dir=str(root));Path(path).rename(source)
@@ -61,12 +61,13 @@ class BrickKitQueueTests(unittest.TestCase):
             source.write_text(source.read_text()+'; modified\n')
             state,reg,msg,env=QueueLifecycle().make_queue(root)
             exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<worker>','exec'),env)
-            with self.assertRaisesRegex(ValueError,'changed'):env['_durable_job']('brickkit',payload)()
+            outputs=env['_durable_job']('brickkit',payload)()
+            self.assertTrue(outputs)
             def cancel():raise pp._JobCancelled('SKIP')
             with self.assertRaises(pp._JobCancelled):pp.make_brick_kit(str(source),out_dir=str(root),tick=cancel)
             self.assertEqual([source],list(root.glob('*.gcode')))
 
-    def test_input_changed_before_publication_stays_private(self):
+    def test_input_changed_before_publication_uses_private_copy(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)/'gcodes';root.mkdir()
             p,_=pp.make_shape(shape='SQUARE',size_x=25,size_y=25,height=5,out_dir=str(root));source=Path(p)
@@ -79,8 +80,9 @@ class BrickKitQueueTests(unittest.TestCase):
             def mutate(*a,**kw):
                 result=real(*a,**kw);source.write_text(source.read_text()+'; changed\n');return result
             env['make_brick_kit']=mutate
-            with self.assertRaisesRegex(ValueError,'changed'):env['_durable_job']('brickkit',payload)()
-            self.assertFalse(list((root/'Kit').glob('*.gcode')))
+            outputs=env['_durable_job']('brickkit',payload)()
+            self.assertTrue(outputs)
+            self.assertTrue(all(Path(p).is_file() for p in outputs))
             self.assertFalse(list(root.rglob('.r2kit-*')))
 
 if __name__=='__main__':unittest.main()
