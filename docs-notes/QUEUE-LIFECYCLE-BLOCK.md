@@ -235,3 +235,17 @@ Arbeitsordner auf. Offline geprüft: echte Makros, Intake, SQLite-Neustart,
 beide Muster, Bildänderung, Symlink-Ablehnung, Kollision, Bettkonfiguration,
 Abbruch und Generated-Liste. Benachrichtigungszustellung und Verhalten am
 Drucker bleiben praktisch zu prüfen.
+
+## Gehaltener Druckdialog: einmalige Aktualisierung
+
+Der Worker setzt bei Ausgaben eine eigene Einmal-Markierung. Während ein
+Druckdialog gehalten wird, wird damit höchstens ein begrenzter Generated-Index
+pro zusammengefasster Fertigstellung versucht, statt wegen des für den späteren
+Leerlauf weiterhin gesetzten Dirty-Merkers alle 15 Sekunden erneut zu scannen.
+Bei niedrigem RAM oder noch laufendem Worker bleibt dieser Versuch zunächst
+vorgemerkt. Ein Fehler, ein zwischenzeitlich aktiver Druck oder eine nicht
+zustellbare Meldung löst keine Dauerschleife aus: direkte `_SELECT_FILE`-
+Meldungen beziehungsweise der spätere vollständige Leerlaufscan bleiben die
+Fallbacks. Die Klipper-Seite prüft weiterhin vor dem Setzen den gehaltenen
+Reader und verändert nicht die aktuelle Auswahl. Das ist offline getestet,
+aber kein Nachweis der Ursache oder Vermeidung des früheren MCU-Abbruchs.

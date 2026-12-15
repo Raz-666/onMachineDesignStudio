@@ -10659,6 +10659,24 @@ def _push_waiting_generated(directory, previous=None):
     return rows if _moonraker_gcode(command, timeout=10.0, retries=1) else previous
 
 
+def _refresh_held_generated_once(state, directory, previous=None, low_ram=False):
+    """Consume at most one bounded held-dialog refresh per output batch.
+
+    Full idle refresh remains independently dirty. A failed or unavailable
+    one-shot is not polled during a held print; direct output announcements
+    and the next idle scan are the fallback. Low memory or an active worker
+    postpones, rather than consumes, the pending attempt.
+    """
+    with state['lock']:
+        if low_ram or state.get('busy') or not state.pop('held_refresh_pending', False):
+            return previous
+    try:
+        return _push_waiting_generated(directory, previous)
+    except Exception as exc:
+        print('[sdfiles] held-dialog one-shot failed; idle refresh remains pending: %r' % exc, flush=True)
+        return previous
+
+
 def _gen_file_safe_path(rel):
     # These paths enter a Klipper command, not shell-escaped arguments.
     return (isinstance(rel, str) and rel and all(
@@ -32266,7 +32284,6 @@ def watch(directory, interval=5.0, once=False):
     last_cake_nonce = None           # R177: cake cut (plane split)
     last_stringart_nonce = None      # R178: string art (R171 live)
     gen_files_pushed = ['']          # R133f: generator outputs for the LCD
-    waiting_gen_last = [0.0]
     waiting_gen_pushed = [None]
     gen_files_last_check = [0.0]    # volatile mirror verification (independent of parked SD browser)
     sd_tree_pushed = [None]          # R154/R247: folder tree (daemon-side now)
@@ -32806,7 +32823,8 @@ def watch(directory, interval=5.0, once=False):
                 # busy still wins).
                 if outs:
                     waiting_gen_pushed[0] = None
-                    waiting_gen_last[0] = 0.0
+                    with _JOB_STATE['lock']:
+                        _JOB_STATE['held_refresh_pending'] = True
                     _JOB_STATE['dirty'] = True
                     # R236 (.136af field log): moonraker's file manager
                     # missed the files the watcher wrote (the web UI
@@ -37418,13 +37436,8 @@ def watch(directory, interval=5.0, once=False):
         if busy:
             if _dirty224:
                 _JOB_STATE['dirty'] = True      # retain full idle refresh
-                if (not _JOB_STATE['busy'] and not _ram_low148 and
-                        time.monotonic() - waiting_gen_last[0] >= 15.0):
-                    waiting_gen_last[0] = time.monotonic()
-                    try:
-                        waiting_gen_pushed[0] = _push_waiting_generated(directory, waiting_gen_pushed[0])
-                    except Exception as exc:
-                        print('[sdfiles] held-dialog index deferred: %r' % exc, flush=True)
+                waiting_gen_pushed[0] = _refresh_held_generated_once(
+                    _JOB_STATE, directory, waiting_gen_pushed[0], low_ram=_ram_low148)
             pass
         elif _JOB_STATE['busy'] and not _dirty224:
             # R133: while klippy streams g-code the SD card and the CPU

@@ -5,6 +5,7 @@ are doubles. These tests are not a certification of physical printer safety.
 """
 from pathlib import Path
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -141,6 +142,30 @@ class HeldWorkflow(unittest.TestCase):
                 self.assertIn('_GEN_INDEX_SET', send.call_args.args[0])
             with patch.object(pp, '_printer_busy', return_value=True), patch.object(pp, '_moonraker_gcode') as send:
                 self.assertIsNone(pp._push_waiting_generated(d)); send.assert_not_called()
+
+    def test_held_refresh_is_one_shot_per_output_batch(self):
+        state={'lock':threading.Lock(), 'busy':False, 'dirty':True, 'held_refresh_pending':True}
+        with patch.object(pp, '_push_waiting_generated', return_value=['Scale/new.gcode']) as scan:
+            value=None
+            for _ in range(50):
+                value=pp._refresh_held_generated_once(state, '/unused', value)
+            self.assertEqual(['Scale/new.gcode'],value)
+            self.assertEqual(1,scan.call_count)
+            self.assertTrue(state['dirty'])  # full idle refresh is independent
+            state['held_refresh_pending']=True
+            pp._refresh_held_generated_once(state,'/unused',value)
+            self.assertEqual(2,scan.call_count)
+
+    def test_held_refresh_defers_low_ram_and_worker_but_failure_does_not_poll(self):
+        state={'lock':threading.Lock(), 'busy':True, 'dirty':True, 'held_refresh_pending':True}
+        with patch.object(pp,'_push_waiting_generated',side_effect=OSError('failure')) as scan:
+            pp._refresh_held_generated_once(state,'/unused')
+            state['busy']=False
+            pp._refresh_held_generated_once(state,'/unused',low_ram=True)
+            self.assertTrue(state['held_refresh_pending']);scan.assert_not_called()
+            for _ in range(20): pp._refresh_held_generated_once(state,'/unused')
+            self.assertEqual(1,scan.call_count)
+            self.assertTrue(state['dirty'])
 
     def test_cancel_does_not_claim_idle_if_reset_does_not_close_reader(self):
         with tempfile.TemporaryDirectory() as d:

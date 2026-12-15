@@ -66,6 +66,15 @@ class QueueLifecycle(unittest.TestCase):
                      '<actual worker>', 'exec'), env)
         return state, registry, messages, env
 
+    def test_real_worker_arms_one_held_refresh_without_losing_idle_dirty(self):
+        with tempfile.TemporaryDirectory() as d:
+            state,reg,messages,env=self.make_queue(d)
+            env['_spawn_job']('result','result',self.completed_job(d,[],'result'))
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertTrue(state['dirty'])
+            self.assertTrue(state['held_refresh_pending'])
+            self.assertFalse(state['busy'])
+
     def test_clear_cancels_registry_and_allows_fresh_same_key(self):
         with tempfile.TemporaryDirectory() as d:
             state, reg, _, env = self.make_queue(d)
