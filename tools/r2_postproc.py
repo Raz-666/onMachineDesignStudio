@@ -10073,6 +10073,13 @@ class _JobCancelled(Exception):
     worker reports it; each generator owns its staging cleanup."""
 
 
+def _job_retryable(exc):
+    """Only retry failures that may clear without changing the user's request."""
+    if isinstance(exc, _JobCancelled): return False
+    from r2_retry_policy import is_transient
+    return is_transient(exc)
+
+
 def _job_finish_key_locked(state, key, final_state, error):
     """Retire an owned key and its in-memory registry record under queue lock."""
     # Cancellation of a persisted queued job must be recorded before the
@@ -10133,6 +10140,8 @@ def _job_drop_pending_locked(state, cutoff=None):
         try:
             owned = {v['id'] for v in state.get('durable_jobs', {}).values()}
             count += journal.cancel_unclaimed(owned, cutoff)
+            if hasattr(journal,'retry_waiting'):
+                state['durable_retry_waiting'] = journal.retry_waiting()
             state['cancel_unclaimed_pending'] = False
             state.pop('pending_cancel_cutoff', None)
         except Exception as exc:
@@ -10188,9 +10197,12 @@ def _genq_push():
     """Publish count and a bounded volatile view of the actual FIFO."""
     _genbusy_selfheal()
     with _JOB_STATE['lock']:
-        n = len(_JOB_STATE['queue'])
+        waiting_retry = max(0,int(_JOB_STATE.get('durable_retry_waiting',0)))
+        n = len(_JOB_STATE['queue']) + waiting_retry
         labels = [re.sub(r'[^A-Za-z0-9 .:/+-]', '_', str(item[0]))[:36]
                   for item in _JOB_STATE['queue'][:8]]
+        if waiting_retry and len(labels)<8:
+            labels.append('Wiederholung: %d' % waiting_retry)
     labels += ['--'] * (8 - len(labels))
     if _GENQ_PUSHED[0] != n:
         try:
@@ -32917,16 +32929,44 @@ def watch(directory, interval=5.0, once=False):
                     time.sleep(5.0)
                     continue
                 _zdone = _JOB_STATE.get('zombie')
+                _zdefer_error = None
                 with _JOB_STATE['lock']:
                     if _zdone is not None:
-                        _job_finish_key_locked(
-                            _JOB_STATE, _zdone[1], 'failed',
-                            'timed out; thread exited, output not confirmed')
-                    _JOB_STATE['thread'] = None
-                    _JOB_STATE['zombie'] = None
-                    _JOB_STATE['busy'] = False
-                    _JOB_STATE['kill'] = None
-                    _JOB_YIELD['on'] = False
+                        _zkey=_zdone[1]
+                        _zdurable=_JOB_STATE.get('durable_jobs',{}).get(_zkey)
+                        if _zdurable and _JOB_STATE.get('kill'):
+                            if not _job_finish_key_locked(_JOB_STATE,_zkey,'cancelled','cancelled by operator'):
+                                _zdefer_error=RuntimeError('cancellation not yet saved')
+                        elif _zdurable:
+                            try:
+                                _zjournal=_JOB_STATE['durable_journal']
+                                _zstatus,_zdelay=_zjournal.defer(_zdurable['id'],
+                                    'timed out; worker exited without confirmed result')
+                                _JOB_STATE['durable_jobs'].pop(_zkey,None)
+                                _JOB_STATE.setdefault('durable_retry_forget',set()).add(_zdurable['id'])
+                                _JOB_STATE['durable_retry_waiting']=_zjournal.retry_waiting()
+                                _zreg=_JOB_STATE.get('registry')
+                                _zid=_JOB_STATE.get('job_ids',{}).pop(_zkey,None)
+                                if _zreg and _zid:
+                                    try:_zreg.transition(_zid,'retrying' if _zstatus=='retry' else 'failed')
+                                    except (KeyError,ValueError):pass
+                                _JOB_STATE['keys'].discard(_zkey)
+                            except Exception as exc:
+                                _zdefer_error=exc
+                        else:
+                            _job_finish_key_locked(_JOB_STATE,_zkey,'failed',
+                                'timed out; thread exited, output not confirmed')
+                    if _zdefer_error is None:
+                        _JOB_STATE['thread'] = None
+
+                        _JOB_STATE['zombie'] = None
+                        _JOB_STATE['busy'] = False
+                        _JOB_STATE['kill'] = None
+                        _JOB_YIELD['on'] = False
+                if _zdefer_error is not None:
+                    print('[queue] stalled-job retry not saved: %r' % _zdefer_error,flush=True)
+                    time.sleep(5.0)
+                    continue
                 _job_led_done()     # R240: a zombie job ended
                 try:
                     _moonraker_gcode(
@@ -33180,14 +33220,15 @@ def watch(directory, interval=5.0, once=False):
             try:
                 if 'err' in box:
                     e = box['err']
-                    _durable_result = 'cancelled' if isinstance(e, _JobCancelled) else 'failed'
+                    _durable_result = ('cancelled' if isinstance(e, _JobCancelled) else
+                                       'retry' if _durable and _job_retryable(e) else 'failed')
                     _durable_detail = str(e)
                     if _reg_w is not None and _jid_w:
                         try:
                             _reg_w.transition(
                                 _jid_w,
-                                'cancelled' if isinstance(e, _JobCancelled)
-                                else 'failed',
+                                'cancelled' if _durable_result == 'cancelled' else
+                                'retrying' if _durable_result == 'retry' else 'failed',
                                 error=str(e))
                         except Exception:                   # noqa: BLE001
                             pass
@@ -33216,6 +33257,8 @@ def watch(directory, interval=5.0, once=False):
                             pass
                         print('[queue] %s cancelled (%s)' % (name, _k238c),
                               flush=True)
+                    elif _durable_result == 'retry':
+                        print(f'[job:{name}] temporary error; scheduling retry: {e!r}', flush=True)
                     else:
                         print(f'[job:{name}] error: {e!r}', flush=True)
                         try:
@@ -33385,8 +33428,20 @@ def watch(directory, interval=5.0, once=False):
             finally:
                 if _durable:
                     try:
-                        _JOB_STATE['durable_journal'].transition(
-                            _durable['id'], 'running', _durable_result, _durable_detail)
+                        _journal=_JOB_STATE['durable_journal']
+                        if _durable_result == 'retry':
+                            # Transfer back to the journal atomically with the
+                            # in-memory ownership change, so CLEAR cannot miss it.
+                            with _JOB_STATE['lock']:
+                                _durable_result, delay = _journal.defer(_durable['id'], _durable_detail)
+                                _JOB_STATE['durable_jobs'].pop(key, None)
+                                _JOB_STATE.setdefault('durable_retry_forget',set()).add(_durable['id'])
+                                _JOB_STATE['durable_retry_waiting']=_journal.retry_waiting()
+                            if _durable_result == 'retry':
+                                _moonraker_gcode('RESPOND MSG="[queue] %s: waiting; automatic retry in %d s"\nM117 Retry scheduled' %
+                                                 (_queue_error_message(name,35),delay),retries=1)
+                        else:
+                            _journal.transition(_durable['id'], 'running', _durable_result, _durable_detail)
                         _JOB_STATE['durable_jobs'].pop(key, None)
                         if _durable_result == 'completed':
                             if any(str(path).lower().endswith('.gcode') and
@@ -33769,6 +33824,8 @@ def watch(directory, interval=5.0, once=False):
                         try:
                             raw=capture_part(http,row,settings,tick)
                         except (CatalogError,OSError,KeyError,TypeError,ValueError) as exc:
+                            from r2_retry_policy import is_transient
+                            if is_transient(exc): raise
                             missing.append(dict(position=position,part=str(row['id']),color=str(row['color']),quantity=row['quantity'],reason=str(exc)[:500]))
                             continue
                         source=os.path.join(work,'original-%04d.json'%position)
@@ -34755,6 +34812,12 @@ def watch(directory, interval=5.0, once=False):
                         print('[queue] deferred cancellation saved (%d removed)' % removed, flush=True)
                 records = journal.queued()
                 restored = 0
+                with _JOB_STATE['lock']:
+                    _durable_seen.difference_update(_JOB_STATE.pop('durable_retry_forget',set()))
+                    old_retry_waiting=_JOB_STATE.get('durable_retry_waiting',0)
+                    _JOB_STATE['durable_retry_waiting']=journal.retry_waiting()
+                    retry_count_changed=(old_retry_waiting != _JOB_STATE['durable_retry_waiting'])
+                if retry_count_changed:_genq_push()
                 _durable_seen.intersection_update(row[0] for row in records)
                 for jid, kind, payload in records:
                     if jid in _durable_seen:
@@ -34766,6 +34829,14 @@ def watch(directory, interval=5.0, once=False):
                             journal.upgrade_intake(jid, kind, payload)
                         fn = _durable_job(kind, payload)
                     except (ValueError, KeyError, TypeError, OSError) as exc:
+                        if _job_retryable(exc):
+                            outcome,delay=journal.defer(jid,str(exc),source='queued')
+                            _durable_seen.discard(jid)
+                            with _JOB_STATE['lock']:
+                                _JOB_STATE['durable_retry_waiting']=journal.retry_waiting()
+                            _genq_push()
+                            print('[queue] saved request %s waiting for retry in %ds: %r' % (jid,delay,exc),flush=True)
+                            continue
                         journal.transition(jid, 'queued', 'failed', str(exc))
                         _durable_seen.add(jid)
                         print('[queue] invalid saved request %s: %r' % (jid, exc), flush=True)

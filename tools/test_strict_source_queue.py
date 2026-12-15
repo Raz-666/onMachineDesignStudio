@@ -47,7 +47,7 @@ class StrictSources(unittest.TestCase):
 
     def test_cancel_and_processing_error_are_not_missing_parts(self):
         import r2_postproc as pp
-        for error,expected in ((pp._JobCancelled('SKIP'),'CANCELLED'),(OSError('disk full'),'FAILED')):
+        for error,expected in ((pp._JobCancelled('SKIP'),'CANCELLED'),(OSError('disk full'),'QUEUED')):
             with self.subTest(expected=expected), tempfile.TemporaryDirectory() as d:
                 root=Path(d)/'gcodes';root.mkdir();db=DurableQueue(d);self.addCleanup(db.close)
                 state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
@@ -60,7 +60,7 @@ class StrictSources(unittest.TestCase):
                     with self.assertRaises(StopWorker):env['_job_worker']()
                 doc=json.loads(Path(manifest).read_text())
                 self.assertEqual(expected,doc['plates'][0]['status'])
-                self.assertFalse(doc['complete_requested_bom'])
+                self.assertEqual(expected=='QUEUED',doc['complete_requested_bom'])
                 self.assertEqual([],doc['missing_parts'])
                 self.assertFalse(any('CATALOG_MISSING ACTION=append' in m for m in msg))
 

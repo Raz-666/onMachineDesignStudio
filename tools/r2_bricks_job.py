@@ -204,6 +204,8 @@ def _build_complete(http,basket,output,batch_builder,settings,tick=lambda:None,m
                     remaining-=take
                 pending.appendleft(right);pending.appendleft(left);continue
             except (CatalogError,KeyError,TypeError,ValueError) as error:
+                from r2_retry_policy import is_transient
+                if is_transient(error): raise
                 if len(selection)>1:
                     # Locate every rejected row without repeatedly regrouping
                     # the same failing batch or hiding later bad originals.

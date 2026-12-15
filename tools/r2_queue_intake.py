@@ -698,8 +698,15 @@ def update_strict_reports(root, updates):
                 item['files'] = files
             if reason and item.get('reason') != str(reason)[:500]:
                 item['reason'] = str(reason)[:500]; changed = True
+            elif state in ('QUEUED','DONE') and 'reason' in item:
+                del item['reason']; changed = True
             if state in ('FAILED','CANCELLED','INTERRUPTED') and document.get('complete_requested_bom') is not False:
                 document['complete_requested_bom'] = False; changed = True
+        if any(u[2] in ('QUEUED','DONE') for u in updates):
+            complete = not document.get('missing_parts') and not any(
+                p.get('status') in ('FAILED','CANCELLED','INTERRUPTED') for p in plates)
+            if document.get('complete_requested_bom') != complete:
+                document['complete_requested_bom'] = complete; changed = True
         if not changed: return
         raw = (json.dumps(document, ensure_ascii=True, indent=2) + '\n').encode()
         tmpfd, tmp = tempfile.mkstemp(prefix='.report-', dir=folder)
@@ -771,6 +778,8 @@ def cancel_saved(root):
                          "WHERE state='queued' AND rowid<=?",
                          (time.time(), 'cancelled by intake barrier', cutoff))
         count = cur.rowcount
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='job_retries'").fetchone():
+            db.executemany('DELETE FROM job_retries WHERE job_id=?', [(jid,) for jid in ids])
         db.commit()
         sync_strict_cancels(root, records, 'cancelled by intake barrier')
         for jid in ids:

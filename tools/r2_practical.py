@@ -395,7 +395,8 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
                     geometry_cache[key]=(mesh,provenance,size,pose)
                 else:mesh,provenance,size,pose=geometry_cache[key]
             except (CatalogError,ValueError,OSError,KeyError) as exc:
-                if not allow_partial:raise
+                from r2_retry_policy import is_transient
+                if is_transient(exc) or not allow_partial:raise
                 missing_parts.append(dict(position=original_index+1,part=row['id'],color=str(row['color']),
                                           quantity=row['quantity'],reason=str(exc)[:500]))
                 continue

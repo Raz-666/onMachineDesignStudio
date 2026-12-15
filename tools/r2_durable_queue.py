@@ -37,6 +37,8 @@ class DurableQueue:
                            'detail TEXT NOT NULL DEFAULT "")')
                 db.execute('CREATE TABLE IF NOT EXISTS plate_batches '
                            '(parent_id TEXT PRIMARY KEY, created REAL NOT NULL)')
+                db.execute('CREATE TABLE IF NOT EXISTS job_retries '
+                           '(job_id TEXT PRIMARY KEY, attempts INTEGER NOT NULL, due REAL NOT NULL)')
                 recovering = list(db.execute("SELECT id,kind,payload FROM jobs "
                                              "WHERE kind='strictsource' AND state IN ('running','interrupted')"))
                 # The batch marker and its children are committed together.
@@ -179,7 +181,8 @@ class DurableQueue:
 
     def queued(self):
         with self._connect() as db:
-            rows = db.execute("SELECT id,kind,payload FROM jobs WHERE state='queued' ORDER BY rowid").fetchall()
+            rows = db.execute("SELECT j.id,j.kind,j.payload FROM jobs j LEFT JOIN job_retries r ON r.job_id=j.id "
+                              "WHERE j.state='queued' AND (r.due IS NULL OR r.due<=?) ORDER BY j.rowid", (time.time(),)).fetchall()
         result = []
         for jid, kind, text in rows:
             payload = json.loads(text)
@@ -187,6 +190,41 @@ class DurableQueue:
                 raise ValueError('invalid durable job record %s' % jid)
             result.append((jid, kind, payload['data']))
         return result
+
+    def retry_waiting(self):
+        """Count saved jobs in backoff; they remain cancellable and capacity-bound."""
+        with self._connect() as db:
+            return db.execute("SELECT count(*) FROM jobs j JOIN job_retries r ON r.job_id=j.id "
+                              "WHERE j.state='queued' AND r.due>?",(time.time(),)).fetchone()[0]
+
+    def defer(self, jid, detail='', source='running'):
+        """Keep a failed attempt's inputs and retry with bounded exponential delay.
+
+        If the parent already committed its child batch, recovery completes the
+        parent instead of submitting a duplicate batch.
+        """
+        if source not in ('running','queued'): raise ValueError('invalid retry source')
+        with self._connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            record=db.execute("SELECT id,kind,payload FROM jobs WHERE id=? AND state=?",(jid,source)).fetchone()
+            if not record: raise ValueError('durable job is no longer '+source)
+            if db.execute('SELECT 1 FROM plate_batches WHERE parent_id=?',(jid,)).fetchone():
+                db.execute("UPDATE jobs SET state='completed',updated=?,detail=? WHERE id=?",
+                           (time.time(),'child plate batch already committed',jid))
+                db.execute('DELETE FROM job_retries WHERE job_id=?',(jid,))
+                status='completed';delay=0
+            else:
+                old=db.execute('SELECT attempts FROM job_retries WHERE job_id=?',(jid,)).fetchone()
+                attempts=(old[0] if old else 0)+1
+                delay=min(1800,30*(2**min(attempts-1,6)))
+                db.execute('INSERT OR REPLACE INTO job_retries(job_id,attempts,due) VALUES(?,?,?)',
+                           (jid,attempts,time.time()+delay))
+                db.execute("UPDATE jobs SET state='queued',updated=?,detail=? WHERE id=?",
+                           (time.time(),str(detail)[:2000],jid))
+                status='retry'
+        if status=='completed':self._discard_snapshot(jid)
+        else:self._sync_strict_resumed([record])
+        return status,delay
 
     def transition(self, jid, source, target, detail=''):
         allowed = {('queued', 'running'), ('queued', 'cancelled'),
@@ -204,6 +242,8 @@ class DurableQueue:
                 row = db.execute('SELECT state FROM jobs WHERE id=?', (jid,)).fetchone()
                 if not (source == 'queued' and target == 'cancelled' and row and row[0] == target):
                     raise ValueError('durable job is no longer %s' % source)
+            if target in ('completed','failed','cancelled'):
+                db.execute('DELETE FROM job_retries WHERE job_id=?',(jid,))
         if target == 'cancelled' and record:
             self._sync_cancelled_report(record, detail or 'cancelled in queue')
         if target in ('completed', 'failed', 'cancelled'):
@@ -306,6 +346,7 @@ class DurableQueue:
                 db.execute("UPDATE jobs SET state='cancelled',updated=?,detail=? "
                            "WHERE id=? AND state='queued'",
                            (time.time(), 'removed before watcher transfer', jid))
+                db.execute('DELETE FROM job_retries WHERE job_id=?',(jid,))
         self._sync_cancelled_reports(records, 'removed before watcher transfer')
         for jid in ids:
             self._discard_snapshot(jid)

@@ -598,9 +598,17 @@ class IntakeTests(unittest.TestCase):
                 return original(source,target,*args,**kwargs)
             with patch('r2_output_group.os.link',side_effect=link):
                 with self.assertRaises(StopWorker):env['_job_worker']()
-            self.assertEqual(['succeeded','failed'],[reg.get(i)['state'] for i in ids])
+            self.assertEqual(['succeeded','retrying'],[reg.get(i)['state'] for i in ids])
             self.assertTrue(Path(reg.get(ids[0])['outputs'][0]).is_file())
             self.assertFalse(list((root/'Litho').glob('.r2image-*')))
+            self.assertEqual(1,journal.retry_waiting())
+            with journal._connect() as sql:sql.execute('UPDATE job_retries SET due=0')
+            jid,kind,payload=journal.queued()[0]
+            env['_spawn_job'](kind,'retry',env['_durable_job'](kind,payload),replay_id=jid)
+            rid=state['job_ids']['retry']
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(rid)['state'])
+            self.assertTrue(Path(reg.get(rid)['outputs'][0]).is_file())
 
     def test_stencil_snapshots_survive_restart_and_produce_spray_and_collage(self):
         from PIL import Image, ImageDraw

@@ -35,21 +35,22 @@ PROTECTED_IMAGE_EXTENSIONS = frozenset({
 
 JOB_STATES = frozenset({
     'queued', 'running', 'validating',
-    'succeeded', 'failed', 'cancelled', 'stuck', 'interrupted',
+    'succeeded', 'failed', 'cancelled', 'stuck', 'interrupted', 'retrying',
 })
 TERMINAL_JOB_STATES = frozenset({'succeeded', 'failed', 'cancelled',
-                                 'interrupted'})
+                                 'interrupted', 'retrying'})
 _ALLOWED_TRANSITIONS = {
     'queued': frozenset({'running', 'cancelled', 'failed', 'interrupted'}),
     'running': frozenset({'validating', 'succeeded', 'failed',
-                          'cancelled', 'stuck', 'interrupted'}),
+                          'cancelled', 'stuck', 'interrupted', 'retrying'}),
     'validating': frozenset({'succeeded', 'failed', 'cancelled',
                              'interrupted'}),
-    'stuck': frozenset({'failed', 'cancelled', 'interrupted'}),
+    'stuck': frozenset({'failed', 'cancelled', 'interrupted', 'retrying'}),
     'succeeded': frozenset(),
     'failed': frozenset(),
     'cancelled': frozenset(),
     'interrupted': frozenset(),
+    'retrying': frozenset(),
 }
 
 _NONFINITE_TOKEN_RE = re.compile(
