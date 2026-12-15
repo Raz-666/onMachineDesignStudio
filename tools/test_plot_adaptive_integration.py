@@ -52,6 +52,24 @@ class AdaptivePlotTests(unittest.TestCase):
                            (m := re.search(r' E([0-9.]+)', line)))
             self.assertAlmostEqual(actual_e, expected, delta=0.002)
 
+    def test_real_plot_finds_pale_ink_in_shaded_background(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);img=Image.new('L',(100,60))
+            pixels=img.load()
+            for y in range(60):
+                for x in range(100):
+                    pixels[x,y]=round(240-x*0.45)-(40 if 18<=y<42 and (17<=x<23 or 77<=x<83) else 0)
+            src=root/'pale.png';img.save(src)
+            cfg=root/'vars.cfg';cfg.write_text('[variables]\nplot_algorithm = "ADAPTIVE_CONTOUR"\n')
+            out=root/'pale.gcode';strokes=[];real=pp._emit_plot
+            def capture(lines,polys,*args,**kwargs):
+                strokes.extend(polys);return real(lines,polys,*args,**kwargs)
+            with patch.object(pp,'_emit_plot',side_effect=capture):
+                pens,_=pp.plot_convert(str(src),var_path=str(cfg),out=str(out))
+            self.assertEqual(1,pens);self.assertEqual(2,len(strokes))
+            self.assertTrue(all(p[0]==p[-1] for p in strokes))
+            self.assertIn('_PLOT_END',out.read_text())
+
     def test_default_raster_uses_existing_hatch_and_vector_is_unchanged(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

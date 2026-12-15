@@ -167,6 +167,62 @@ def quantize(grid, k, method='AUTO', block=9, offset=2.0, seed=1):
              for v in row] for row in grid], rep
 
 
+def adaptive_ink_mask(grid, contrast=0.06, absolute=0.5):
+    """Binary dark-ink detection on a 0..1 darkness grid.
+
+    A pixel is ink when it is absolutely dark OR is sufficiently darker than
+    its local neighbourhood at one of three scales. The absolute anchor keeps
+    large, uniformly black filled shapes intact; local contrast recovers pale
+    marks on light paper. This is intentionally separate from multi-tone
+    ADAPTIVE quantization, which must retain stable absolute colour bands.
+
+    A local threshold cannot distinguish ink from sharp lighting shadows, and
+    broad pale regions wider than every window may have unfilled centres.
+    Preview is essential; this is not segmentation or a width guarantee.
+    Integral sums keep runtime O(pixels * scales), without numpy or PIL.
+    """
+    if not grid:
+        return []
+    rows, cols = len(grid), len(grid[0])
+    if not cols or any(len(row) != cols for row in grid):
+        raise ValueError('ink grid must be a nonempty rectangle')
+    contrast, absolute = float(contrast), float(absolute)
+    if not (math.isfinite(contrast) and 0 < contrast <= 1 and
+            math.isfinite(absolute) and 0 <= absolute <= 1):
+        raise ValueError('invalid ink threshold')
+    integral = [[0.0] * (cols + 1) for _ in range(rows + 1)]
+    for r, row in enumerate(grid):
+        acc = 0.0
+        for c, value in enumerate(row):
+            value = float(value)
+            if not math.isfinite(value) or not 0 <= value <= 1:
+                raise ValueError('ink darkness must be finite and in 0..1')
+            acc += value
+            integral[r + 1][c + 1] = integral[r][c + 1] + acc
+    # Keep the largest neighbourhood meaningful for small images and avoid
+    # repeating identical radii. Wide windows help preserve pale fills.
+    extent = max(rows, cols)
+    radii = sorted({max(1, min(v, extent)) for v in (4, 16, 48)})
+    mask = []
+    for r, row in enumerate(grid):
+        result = []
+        for c, value in enumerate(row):
+            marked = value >= absolute
+            if not marked:
+                for radius in radii:
+                    r0, r1 = max(0, r-radius), min(rows, r+radius+1)
+                    c0, c1 = max(0, c-radius), min(cols, c+radius+1)
+                    area = (r1-r0) * (c1-c0)
+                    total = (integral[r1][c1] - integral[r0][c1]
+                             - integral[r1][c0] + integral[r0][c0])
+                    if value - total / area >= contrast:
+                        marked = True
+                        break
+            result.append(marked)
+        mask.append(result)
+    return mask
+
+
 # ---------------------------------------------------------------------------
 # Tiefen-Mapping (Lithopane)
 # ---------------------------------------------------------------------------

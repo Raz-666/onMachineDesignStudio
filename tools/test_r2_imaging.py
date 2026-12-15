@@ -23,6 +23,38 @@ class ToneCleanupTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             imaging.clean_tone_speckles([[0], [0, 1]], 2, 2)
 
+class AdaptiveInkTests(unittest.TestCase):
+    def test_light_marks_on_uneven_background_and_flat_fields(self):
+        source=[[0.08 + 0.002*c for c in range(100)] for _ in range(60)]
+        for r in range(18, 42):
+            for c in list(range(17, 23)) + list(range(77, 83)):
+                source[r][c] += 0.16
+        old,_=imaging.quantize(source,2,'ADAPTIVE')
+        self.assertEqual((0,0),(old[30][20],old[30][80]))
+        mask=imaging.adaptive_ink_mask(source)
+        self.assertTrue(mask[30][20]);self.assertTrue(mask[30][80])
+        self.assertFalse(mask[30][5]);self.assertFalse(mask[30][50]);self.assertFalse(mask[30][95])
+        for v,expected in ((0.0,False),(0.25,False),(1.0,True)):
+            result=imaging.adaptive_ink_mask([[v]*40 for _ in range(40)])
+            self.assertEqual({expected},{cell for row in result for cell in row})
+
+    def test_solid_dark_ring_and_white_hole_are_retained(self):
+        source=[[0.0]*100 for _ in range(100)]
+        for r in range(10,90):
+            for c in range(10,90):source[r][c]=1.0
+        for r in range(40,60):
+            for c in range(40,60):source[r][c]=0.0
+        mask=imaging.adaptive_ink_mask(source)
+        self.assertTrue(mask[20][20]);self.assertTrue(mask[35][50])
+        self.assertFalse(mask[50][50]);self.assertFalse(mask[5][5])
+
+    def test_invalid_grid_is_not_silently_accepted(self):
+        for bad in ([[0.0],[0.0,1.0]], [[float('nan')]], [[1.1]], [[]]):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):
+                imaging.adaptive_ink_mask(bad)
+        self.assertEqual([],imaging.adaptive_ink_mask([]))
+
+
 class AdaptiveToneTests(unittest.TestCase):
     def test_flat_fields_preserve_absolute_tone_and_polarity(self):
         for value, expected in ((0.0, 0), (0.5, 1), (1.0, 2)):

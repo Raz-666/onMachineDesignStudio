@@ -4385,8 +4385,7 @@ def plot_convert(path, var_path=None, out=None, values=None):
             import r2_imaging as _rim
             darkness = [[1.0 - raw_lum(*pixel) / 255.0 for pixel in row]
                         for row in rows]
-            levels, _ = _rim.quantize(_rim.median3(darkness), 2, method='ADAPTIVE')
-            mask = [[v > 0 for v in row] for row in levels]
+            mask = _rim.adaptive_ink_mask(_rim.median3(darkness))
             mask = _rim.min_feature(mask, 3)  # area, not minimum line width
             contours = _cell_contours(mask, 0.0, 0.0, size / max(w, h))
             polys = [loop + [loop[0]] for loop in contours if len(loop) >= 4]
@@ -15455,8 +15454,7 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
     _adaptive_stamp = bool(stamp and stamp_algorithm == 'ADAPTIVE')
     if _adaptive_stamp:
         import r2_imaging as _rim
-        _binary, _ = _rim.quantize(_rim.median3(grid), 2, method='ADAPTIVE')
-        _mask = _rim.min_feature([[v > 0 for v in row] for row in _binary], 3)
+        _mask = _rim.min_feature(_rim.adaptive_ink_mask(_rim.median3(grid)), 3)
         # Both levels are deliberate: all dark ink rises to a common height.
         LV = [[(L - 1) if _mask[r][c] else 0 for c in range(cols)]
               for r in range(rows)]

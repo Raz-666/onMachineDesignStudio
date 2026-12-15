@@ -249,3 +249,17 @@ Meldungen beziehungsweise der spätere vollständige Leerlaufscan bleiben die
 Fallbacks. Die Klipper-Seite prüft weiterhin vor dem Setzen den gehaltenen
 Reader und verändert nicht die aktuelle Auswahl. Das ist offline getestet,
 aber kein Nachweis der Ursache oder Vermeidung des früheren MCU-Abbruchs.
+
+## Plotter und Stempel: lokale Hell-Dunkel-Erkennung
+
+Der binäre ADAPTIVE-Konturweg für Rasterplotter und Stempel verwendet jetzt
+lokale Kontraste auf drei Skalen plus eine absolute Dunkel-Schwelle. Damit
+bleiben große schwarze Vollflächen erhalten; zugleich werden im Offline-Test
+blasse Linien vor unterschiedlich hellem Papier erkannt, die die bisherige
+absolute Zweistufenquantisierung ausließ. Die mehrstufige ADAPTIVE-Auswahl für
+ColorPic und Schablonen bleibt unverändert. Getestet wurden reale Plotter- und
+Stempelgeneratoren, Konturschluss und Aussparungen, flache Hintergründe und
+ungültige Eingabewerte sowie die Queue-Regressionen. Grenzen: harte Schatten
+können wie Tinte wirken; sehr breite blasse Flächen können innen unvollständig
+sein; der Flächenfilter garantiert weder Strichbreite noch mechanische
+Druckbarkeit. Vorschau und echte Materialtests sind weiterhin wichtig.

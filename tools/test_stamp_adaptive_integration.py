@@ -62,6 +62,26 @@ class AdaptiveStampTests(unittest.TestCase):
             self.assertEqual(snapshots[0][0], [list(reversed(row)) for row in unmirrored])
             self.assertTrue(any('UNMIRRORED' in n for n in other['notes']))
 
+    def test_real_stamp_recovers_pale_marks_on_shaded_paper(self):
+        import r2_imaging
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);img=Image.new('L',(100,60));pixels=img.load()
+            for y in range(60):
+                for x in range(100):
+                    pixels[x,y]=round(240-x*0.45)-(40 if 18<=y<42 and (17<=x<23 or 77<=x<83) else 0)
+            src=root/'pale.png';img.save(src);results=[];real=r2_imaging.adaptive_ink_mask
+            def capture(grid):
+                result=real(grid);results.append(result);return result
+            with patch.object(r2_imaging,'adaptive_ink_mask',side_effect=capture):
+                output,info=pp.make_lithophane(str(src),orient='FLAT',stamp=1,
+                    stamp_algorithm='ADAPTIVE',height_mm=30,frame=False,out_dir=d)
+            self.assertTrue(Path(output).is_file());self.assertEqual(1,len(results))
+            mask=results[0];rows=len(mask);cols=len(mask[0]);mid=rows//2
+            self.assertTrue(mask[mid][round(cols*0.2)])
+            self.assertTrue(mask[mid][round(cols*0.8)])
+            self.assertFalse(mask[mid][round(cols*0.5)])
+            self.assertFalse(any('entire image becomes raised' in n for n in info['notes']))
+
     def test_nonstamp_litho_does_not_change_when_stamp_setting_selected(self):
         with tempfile.TemporaryDirectory() as d:
             src = self.make_image(d)

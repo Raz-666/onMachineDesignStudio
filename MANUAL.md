@@ -1689,8 +1689,11 @@ vector graphics or text — no slicer involved.
 
 - DRAW lines vs **DOTS stipple** (fine pencil lines), dot gap
 - **Raster**: `HATCH` keeps the existing hatch/dots behavior;
-  `ADAPTIVE_CONTOUR` uses locally adjusted monochrome PNG/JPEG contours with
-  one pen, including hole outlines. It overrides hatch/dots and shade-count
+  `ADAPTIVE_CONTOUR` detects dark ink using local contrast at several scales
+  plus an absolute-darkness anchor, then traces monochrome PNG/JPEG contours
+  with one pen, including hole outlines. Pale marks may be recovered, but
+  sharp lighting shadows can be mistaken for ink and very broad pale areas
+  may have unfilled centers. It overrides hatch/dots and shade-count
   settings for raster images; SVG, PDF and text paths stay unchanged. Small
   components can be removed; outlines follow the pixel grid, not subpixel
   curves. Preview and check the result before plotting.
@@ -1893,8 +1896,10 @@ a snap socket in its underside under the mirrored relief; the optional
 **handle** (own file, `Handle 1`) snaps in and holds firm for stamping —
 push in until the tip rests on the socket ceiling and the lip clicks into
 the groove. **Stamp alg** selects the existing `LINEAR` relief or
-`ADAPTIVE` binary relief. Adaptive uses the locally corrected image and
-cell-edge contours including holes; small components can disappear, and
+`ADAPTIVE` binary relief. Adaptive uses local contrast at several scales
+plus an absolute-darkness anchor, and cell-edge contours including holes.
+Sharp shadows can be mistaken for ink and broad pale areas can have unfilled
+centers; small components can disappear, and
 thin strokes and fit are not physically guaranteed. With contour set to off,
 it uses filled regions with true cell-edge walls; explicit contour modes remain
 available. Check the preview and print fit samples. Text stamps: **Labels**
@@ -4380,7 +4385,7 @@ is a switch you can turn off.
 | Question came only after the bed heated | M190/M109 do not block while the decision is pending — bed preheats in background, question within seconds |
 | Z_TILT refuses: no [z_tilt] section | add it to printer.cfg — one X,Y pair per Z stepper, e.g. `z_positions: 45,45` + `215,45`; single-driver printers don't need it (SYNC_GANTRY) |
 | Nozzle preheats to 182 on select | that is the filament-swap level — change filament while the start dialog waits; Pre-Print > Preheat changes or disables it |
-| **MCU 'Timer too close' shutdown** (host cannot feed the MCU) | ALWAYS a HOST problem — NEVER stepper current, never the electronics fan, never a safety trigger, and never a zip lying in the config folder (nothing scans it). **System > Host check** names it: THROTTLED = undervoltage (PSU/USB cable!) or heat · OVERLOADED = load >= core count, the Top-CPU list shows who — typical eaters on a Pi Zero 2: **webcam (crowsnest), sonar, OctoEverywhere, moonraker's object processing (enable_object_processing: True — your own moonraker.conf comment warns against it on a Pi Zero!)**, update manager, a fan/temp script with software PWM (RPi.GPIO) · SWAPPING = swap traffic RIGHT NOW (the check measures in/out — quietly parked pages after boot are OK and no reason to panic) — **the verdict names the processes sitting in the swap („Top SWAP") directly** · also: after boot/update give the Pi ~2 min before starting a print (moonraker + watcher both re-scan the whole gcode folder while klippy parses the big config). Software side already hardened: mesh travels capped, preview pushes cost zero disk writes, meshes run adaptive |
+| **MCU 'Timer too close' shutdown** | The MCU received an event too late; the cause is not established by this message alone. Check Klipper logs, host load, swap activity, power/throttling and the MCU connection; other timing/configuration or hardware faults may also contribute. **System > Host check** reports relevant host symptoms, not a definitive diagnosis. The previously reported shutdown is still unexplained. |
 | Mesh is full bed although 'adaptive' |: honest wording — 'full bed (file has no object data)' now SAYS so. The mesh before a held file runs adaptive (the watcher replays the file's EXCLUDE_OBJECT_DEFINE at selection); Orca files carry them when 'Label objects' is enabled. Plot/label/bridge files bring their own object polygon |
 | KAMP meshes the whole bed | check KAMP_Settings.cfg margin — AND the file needs object data (see row above) |
 | `sudo` + the watcher check lists 2–3 r2-postproc "processes" | measurement artifact, NOT hidden watchers (.136d field log): `pgrep -f` matches the full command line and the sudo+pgrep pair carries the pattern itself — pgrep excludes only its own PID. A real watcher line looks like `/usr/bin/python3 …/r2_postproc.py --watch …`. Self-match-proof check (with or without sudo): `pgrep -af '[r]2_postproc.py'` — exactly ONE line. Better: update.sh prints the watcher census after every update ("exactly 1 r2-postproc watcher (PID …)"), and a second .136+ watcher cannot even start (kernel flock — it refuses with the reason) |
