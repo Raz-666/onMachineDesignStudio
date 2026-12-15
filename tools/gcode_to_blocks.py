@@ -122,8 +122,8 @@ class GCodeBlockConverter:
         self.source_sha256=digest.hexdigest()
         return self.objekt_bloecke
 
-    def exportiere_stl(self):
-        self.scanne_bloecke()
+    def exportiere_stl(self,tick=lambda:None):
+        self.scanne_bloecke(tick=tick)
         cells=self.objekt_bloecke
         # Right-handed outward quads; internal faces removed.
         faces=[((-1,0,0),[(0,0,0),(0,0,1),(0,1,1),(0,1,0)]),
@@ -139,27 +139,34 @@ class GCodeBlockConverter:
             raise ValueError('Blocks output escapes gcodes root')
         out.mkdir(parents=True,exist_ok=True)
         run=Path(tempfile.mkdtemp(prefix='model-',dir=out));path=run/'blocks.stl'
-        count=0
-        with path.open('wb') as fh:
-            fh.write(b'R2 Blocks MODEL ONLY: re-slice, supports must be regenerated'.ljust(80,b'\0'))
-            fh.write(struct.pack('<I',0))
-            for c in sorted(cells):
-                for normal,vertices in faces:
-                    if tuple(c[i]+normal[i] for i in range(3)) in cells: continue
-                    v=[tuple((c[i]-origin[i]+p[i])*size[i] for i in range(3)) for p in vertices]
-                    for ids in ((0,1,2),(0,2,3)):
-                        fh.write(struct.pack('<12fH',*normal,*v[ids[0]],*v[ids[1]],*v[ids[2]],0));count+=1
-            fh.seek(80);fh.write(struct.pack('<I',count))
-        report=dict(schema='r2-blocks-model/1',source_sha256=self.source_sha256,
-                    cells=len(cells),triangles=count,block_mm=size,skipped_aux_segments=self.skipped_aux,
-                    include_all=self.cfg.include_all,print_ready=False,
-                    limitations=['Toolpath occupancy, not an exact solid reconstruction.',
-                                 'Input feature tags are unverified evidence, not geometry proof.',
-                                 'Corner/edge-only voxel contacts may be non-manifold; inspect/repair in slicer.',
-                                 'No original supports replayed. Re-slice and regenerate supports.',
-                                 'Unknown commands and arcs refused. Source opened read-only.'])
-        (run/'report.json').write_text(json.dumps(report,indent=2)+'\n')
-        return path
+        try:
+            count=0
+            with path.open('wb') as fh:
+                fh.write(b'R2 Blocks MODEL ONLY: re-slice, supports must be regenerated'.ljust(80,b'\0'))
+                fh.write(struct.pack('<I',0))
+                for index,c in enumerate(sorted(cells)):
+                    if index%128==0:tick()
+                    for normal,vertices in faces:
+                        if tuple(c[i]+normal[i] for i in range(3)) in cells: continue
+                        v=[tuple((c[i]-origin[i]+p[i])*size[i] for i in range(3)) for p in vertices]
+                        for ids in ((0,1,2),(0,2,3)):
+                            fh.write(struct.pack('<12fH',*normal,*v[ids[0]],*v[ids[1]],*v[ids[2]],0));count+=1
+                fh.seek(80);fh.write(struct.pack('<I',count))
+            report=dict(schema='r2-blocks-model/1',source_sha256=self.source_sha256,
+                        cells=len(cells),triangles=count,block_mm=size,skipped_aux_segments=self.skipped_aux,
+                        include_all=self.cfg.include_all,print_ready=False,
+                        limitations=['Toolpath occupancy, not an exact solid reconstruction.',
+                                     'Input feature tags are unverified evidence, not geometry proof.',
+                                     'Corner/edge-only voxel contacts may be non-manifold; inspect/repair in slicer.',
+                                     'No original supports replayed. Re-slice and regenerate supports.',
+                                     'Unknown commands and arcs refused. Source opened read-only.'])
+            (run/'report.json').write_text(json.dumps(report,indent=2)+'\n')
+            return path
+
+        except BaseException:
+            import shutil
+            shutil.rmtree(run,ignore_errors=True)
+            raise
 
     def erzeuge_block_gcode(self):
         raise ValueError('Unsafe direct G-code export disabled; use exportiere_stl() and re-slice')

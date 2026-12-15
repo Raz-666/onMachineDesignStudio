@@ -724,6 +724,7 @@ class QueueIntake:
                       'blocks_y': gcmd.get_float('Y', minval=1., maxval=8.),
                       'blocks_z': gcmd.get_float('Z', minval=1., maxval=8.),
                       'blocks_include_all': gcmd.get_int('ALL', 0, minval=0, maxval=1),
+                      'blocks_output': gcmd.get('OUTPUT', 'PRINT').upper(),
                       'material': variables.get('material', 'PLA')}
         elif kind == 'scale':
             values = {'scale_file': gcmd.get('SOURCE'),

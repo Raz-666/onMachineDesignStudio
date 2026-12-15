@@ -502,6 +502,11 @@ def build_pdf(out_pdf):
             titel='Bricks-Quellkatalog, RC und historische native Generatoren',
         )
         st = doc.story
+        st += H1('Einzelne Platten und Fehlteile')
+        st += P('Strenge Bricks-Auftraege erhalten bei ausreichendem Queueplatz je Exemplar einen '
+                'eigenen Plattenjob mit Kopie der Originalquellen. Die Platte wird im jeweiligen '
+                'Job erzeugt. Fehlende Quellen stehen im Teileplan und andere Teile laufen weiter. '
+                'Sehr grosse Listen nutzen den gestaffelten Gesamtplan. Kein automatischer Druckstart.')
         st += H1('26.107: Quellen, Bundles und wiederaufnehmbare Produktion')
         st += P('56 von61 eingefrorenen Stuecklisten verfuegbar, nicht56 fertige Drucksets. '
                 'Drei Bundles aus ihren echten Kindsets expandiert; fuenf Inventare weiter unbekannt. '

@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.19'
+POSTPROC_RELEASE = 'R2-2026-12-12.20'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -31662,7 +31662,7 @@ def _intake_payload(kind, snapshot, directory):
             raise ValueError('invalid layer interval')
     elif kind == 'blocks':
         payload['values'] = {k: values[k] for k in ('blocks_x', 'blocks_y', 'blocks_z',
-                             'blocks_include_all', 'material') if k in values}
+                             'blocks_include_all', 'blocks_output', 'material') if k in values}
     elif kind == 'scale':
         def factor(name, optional=False):
             value = float(values[name])
@@ -33719,6 +33719,66 @@ def watch(directory, interval=5.0, once=False):
         _job_report('RESPOND MSG="Bricks Streng: %d fertige Platten einzeln gespeichert"' % len(records))
         return [os.path.join(folder,'manifest.json')]
 
+    def _submit_strict_source_plates(http, rows, settings, tick):
+        """Freeze original inputs, then queue independently generated plates."""
+        import uuid, tempfile, shutil
+        from r2_catalog import CatalogError, atomic
+        from r2_queue_intake import snapshot_lock, _copy_snapshot, discard_snapshot
+        from r2_frozen_catalog import capture_part
+        journal=_JOB_STATE.get('durable_journal')
+        if journal is None or not _JOB_STATE.get('durable_ready'):
+            raise RuntimeError('persistent queue unavailable')
+        root=_gensub(directory,'bricks')
+        folder=os.path.join(root,'Teileplan-'+uuid.uuid4().hex)
+        os.mkdir(folder,0o755)
+        records=[];ids=[];missing=[];available=[]
+        try:
+            with tempfile.TemporaryDirectory(prefix='.r2sources-',dir=root) as work:
+                with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                    for position,row in enumerate(rows,1):
+                        tick()
+                        try:
+                            raw=capture_part(http,row,settings,tick)
+                        except (CatalogError,OSError,KeyError,TypeError,ValueError) as exc:
+                            missing.append(dict(position=position,part=str(row['id']),color=str(row['color']),quantity=row['quantity'],reason=str(exc)[:500]))
+                            continue
+                        source=os.path.join(work,'original-%04d.json'%position)
+                        atomic(source,raw)
+                        available.append(dict(position=position,part=str(row['id']),color=str(row['color']),quantity=row['quantity']))
+                        for copy_number in range(1,row['quantity']+1):
+                            tick();jid=uuid.uuid4().hex;ids.append(jid)
+                            ref,revision,_=_copy_snapshot(directory,os.path.relpath(source,directory),jid,'source')
+                            part=dict(row);part['quantity']=1
+                            records.append((jid,dict(source='original.json',source_copy=ref,revision=revision,
+                                row=part,settings=settings,number=len(records)+1,copy=copy_number,
+                                plan=os.path.basename(folder))))
+                    for _,payload in records:payload['total']=len(records)
+                    manifest=dict(schema='r2-strict-source-plates/1',status='PLANNED' if records else 'NO_PARTS',
+                        complete_requested_bom=not missing,requested_instances=sum(row['quantity'] for row in rows),
+                        available=available,missing_parts=missing,
+                        plates=[dict(job_id=jid,number=p['number'],part=p['row']['id'],color=p['row']['color'],copy=p['copy']) for jid,p in records],
+                        notice='Jede Platte wird unabhaengig erzeugt. Nur vorhandene G-Code-Dateien sind fertig.')
+                    atomic(os.path.join(folder,'manifest.json'),(json.dumps(manifest,ensure_ascii=True,indent=2)+'\n').encode())
+                    lines=['# Bricks: einzelne Platten','','%d Plattenjobs gespeichert.'%len(records),
+                           'Jede Platte wird einzeln erzeugt und kann einzeln abgebrochen werden.',
+                           'Die Originalquellen und Einstellungen sind fuer jeden Job kopiert.']
+                    if missing:lines+=['','## Fehlende Teile']+['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s'%item for item in missing]
+                    atomic(os.path.join(folder,'README.md'),('\n'.join(lines)+'\n').encode())
+                    tick()
+                    if records:journal.enqueue_plate_batch(records,kind='strictsource')
+        except BaseException:
+            try:
+                with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                    with journal._connect() as db:
+                        committed=any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid in ids)
+                    if not committed:
+                        for jid in ids:discard_snapshot(os.path.dirname(journal.path),jid)
+                        shutil.rmtree(folder)
+            except Exception as exc:print('[strict] snapshot cleanup deferred: %r'%exc,flush=True)
+            raise
+        _job_report('RESPOND MSG="Bricks: %d Platten einzeln in Queue - %d Positionen fehlen"\nM117 Bricks %d fehlen'%(len(records),len(missing),len(missing)))
+        return [os.path.join(folder,'manifest.json')]
+
     def _durable_job(kind, payload):
         # Journal records are data, not executable Python. Constrain the source
         # again after reboot and refuse ordinary file replacement/edits.
@@ -33772,27 +33832,55 @@ def watch(directory, interval=5.0, once=False):
                     settings=parse_request(repr(payload['settings']))
                     http=HTTP(store.root,tick=_job_tick)
                     if action=='gcode':
-                        import tempfile
-                        from r2_bricks_gcode import build as strict_build
-                        root=_gensub(directory,'bricks')
-                        with tempfile.TemporaryDirectory(prefix='.r2strict-plan-',dir=root) as private:
-                            from r2_bricks_job import BricksJobError
-                            try:
-                                files=strict_build(http,rows,private,tick=_job_tick,**settings)
-                            except BricksJobError as exc:
-                                # Even if every requested row is unavailable, retain
-                                # the report outside temporary preparation storage.
-                                import shutil, uuid
-                                report_dir=os.path.join(root,'Fehlteile-'+uuid.uuid4().hex)
-                                shutil.copytree(os.path.dirname(exc.report),report_dir)
-                                outputs=[os.path.join(report_dir,'pruefung.json')]
-                                _job_report('RESPOND MSG="Bricks: keine Teile verfuegbar - Fehlteile im Bericht"\nM117 Bricks Fehlteile')
-                            else:
-                                outputs=_submit_strict_plates(files,_job_tick)
+                        # Keep very large baskets usable when the bounded journal
+                        # cannot hold a separate record for every requested copy.
+                        with _JOB_STATE['durable_journal']._connect() as db:
+                            occupied=db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
+                        if sum(int(row['quantity']) for row in rows) <= max(0,1000-occupied):
+                            outputs=_submit_strict_source_plates(http,rows,settings,_job_tick)
+                        else:
+                            from r2_bricks_gcode import build as strict_build
+                            import tempfile
+                            root=_gensub(directory,'bricks')
+                            with tempfile.TemporaryDirectory(prefix='.r2strict-plan-',dir=root) as private:
+                                from r2_bricks_job import BricksJobError
+                                try:
+                                    files=strict_build(http,rows,private,tick=_job_tick,**settings)
+                                except BricksJobError as exc:
+                                    import shutil, uuid
+                                    report_dir=os.path.join(root,'Fehlteile-'+uuid.uuid4().hex)
+                                    shutil.copytree(os.path.dirname(exc.report),report_dir)
+                                    outputs=[os.path.join(report_dir,'pruefung.json')]
+                                    _job_report('RESPOND MSG="Bricks: keine Teile verfuegbar - Bericht gespeichert"\nM117 Bricks Fehlteile')
+                                else:
+                                    outputs=_submit_strict_plates(files,_job_tick)
                     else:
                         outputs=build(http,rows,directory,tick=_job_tick,
                                       submit_plates=_submit_brick_plates,**settings)
                 finally:store.close()
+            elif kind == 'strictsource':
+                from r2_frozen_catalog import Replay, MAX_CAPTURE
+                from r2_bricks_gcode import build as strict_build
+                with open(src,'rb') as stream:raw=stream.read(MAX_CAPTURE+1)
+                frozen=Replay(raw,tick=_job_tick)
+                from r2_catalog import atomic
+                plan=payload['plan']
+                if not re.fullmatch(r'Teileplan-[0-9a-f]{32}',plan):raise ValueError('invalid strict plan')
+                planpath=os.path.join(_gensub(directory,'bricks'),plan,'manifest.json')
+                def save_plate(state, result=None, reason=None):
+                    with open(planpath,encoding='utf8') as stream:document=json.load(stream)
+                    item=document['plates'][payload['number']-1]
+                    item['status']=state
+                    if result:item['files']=[os.path.relpath(path,directory).replace(os.sep,'/') for path in result]
+                    if reason:item['reason']=str(reason)[:500]
+                    atomic(planpath,(json.dumps(document,ensure_ascii=True,indent=2)+'\n').encode())
+                try:
+                    outputs=strict_build(frozen,[payload['row']],directory,tick=_job_tick,**payload['settings'])
+                except Exception as exc:
+                    save_plate('FAILED',reason=exc)
+                    raise
+                save_plate('DONE',result=outputs)
+                _job_report('RESPOND MSG="Bricks Platte %d/%d fertig"' % (payload['number'],payload['total']))
             elif kind == 'strictplate':
                 import hashlib, shutil, tempfile
                 from r2_output_group import publish_group
@@ -34590,7 +34678,7 @@ def watch(directory, interval=5.0, once=False):
                             print('[queue] failed to notify invalid request: %r' % _notice_error, flush=True)
                         continue
                     job_label = (('Bricks plate %d/%d' % (payload['number'], payload['total']))
-                                 if kind in ('bricksplate','strictplate') else
+                                 if kind in ('bricksplate','strictplate','strictsource') else
                                  'Bricks Vorbereitung' if kind == 'catalogplan' else
                                  ('Toolchain Zweig ' + str(payload['chain_branch'])) if kind == 'toolchain' and payload.get('chain_branch') else
                                  ('Cake ' + str(payload.get('args', {}).get('part', ''))) if kind == 'cake' else
@@ -34598,7 +34686,7 @@ def watch(directory, interval=5.0, once=False):
                                  ('%s %d/%d' % (kind.title(),payload['plate_number'],payload['plate_total'])) if payload.get('plate_total')
                                  else kind.title())
                     if _spawn_job(job_label, 'persist:' + jid, fn,
-                                  ram_min=500 if kind in ('bricksplate','catalogplan') or (kind=='botanicals' and payload.get('values',{}).get('botanical_export_mode')=='PARTS') else (110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures', 'brickkit', 'botanicals', 'filefix', 'obj', 'optimized') else 60),
+                                  ram_min=500 if kind in ('bricksplate','catalogplan') or (kind=='botanicals' and payload.get('values',{}).get('botanical_export_mode')=='PARTS') else (110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures', 'brickkit', 'botanicals', 'filefix', 'obj', 'optimized', 'strictsource') else 60),
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1

@@ -52,6 +52,14 @@ def run_export(kind, variables, directory, nozzle, bed, tick=lambda:None, truste
         src=Path(trusted_source).resolve() if trusted_source is not None else (root/str(variables.get('blocks_src',''))).resolve()
         if (trusted_source is None and not src.is_relative_to(root)) or not src.is_file() or src.suffix.lower()!='.gcode':
             raise ValueError('Blocks source must be a G-code file inside the gcodes folder')
+        mode=str(variables.get('blocks_output','PRINT')).upper()
+        if mode=='MODEL':
+            from gcode_to_blocks import BlockSettings, GCodeBlockConverter
+            cfg=BlockSettings(src,*[float(variables.get('blocks_'+a,3)) for a in 'xyz'],root,
+                              str(variables.get('blocks_include_all',False)).lower() in ('true','1'))
+            path=GCodeBlockConverter(cfg).exportiere_stl(tick=tick)
+            return [str(path),str(path.with_name('report.json'))], 'Blocks STL erstellt - Modell im Slicer oeffnen'
+        if mode!='PRINT':raise ValueError('Blocks Ausgabe unbekannt')
         from r2_blocks_print import make_print
         path,info=make_print(src,root/'Blocks',*[float(variables.get('blocks_'+a,3)) for a in 'xyz'],
                              nozzle=nozzle,bed=bed,material=str(variables.get('material','PLA')),

@@ -1,4 +1,4 @@
-# Testkandidat R2-2026-12-12.19
+# Testkandidat R2-2026-12-12.20
 
 Dieser Stand ist ein installierbares **Test-Update** mit dem integrierten
 Arbeitsstand, einschließlich der bestätigten Queues für Geometrie, Dichtungen, Kabelbinder, Winkel, Formrohlinge, Bilderrahmen, Klemmbausteine, Figuren und G-Code-Brick-Kits sowie der dauerhaft quittierten StringArt-Queue und der einmaligen Aktualisierung der Generated-Liste im gehaltenen Druckdialog sowie der verbesserten Erkennung blasser Motive für Plotter und Stempel. Das Projekt ist noch in Arbeit: insbesondere sind Plotter-,
@@ -26,9 +26,10 @@ Wege speichern zunächst eine neustartfeste Vorbereitung mit Teileliste und
 Druckeinstellungen. Der lokale Minifig-Import wird bereits dabei als prüfsummengebundene
 Kopie übernommen. Die Vorbereitung bestätigt noch keine entfernte Quelle: Erst nach
 Abruf und Planung sind die einzelnen Plattenjobs mit eigener STL- bzw.
-fertig berechneter G-Code-Kopie angenommen. Streng-GCode berechnet alle
-Platten bereits in der Vorbereitung; die Einzeljobs veröffentlichen diese
-anschließend unabhängig. Eine laufende Vorbereitung wird nach Neustart zur
+kopierter Originalquellen angenommen. Streng-GCode plant bei ausreichender
+Queuekapazität pro Exemplar einen unabhängigen Plattenjob; dieser berechnet
+und veröffentlicht seine Platte selbst. Sehr große Listen verwenden bei nicht
+ausreichender Queuekapazität den bisherigen gestaffelten Gesamtplan. Eine laufende Vorbereitung wird nach Neustart zur
 Prüfung markiert und nicht automatisch wiederholt. Suche und Modell-Exporte
 verwenden weiterhin den älteren Katalogtransport. Für entfernte Quellen und
 Minifig gelten Zugang, Verfügbarkeit und Lizenzen; für Praxis gelten außerdem
@@ -42,6 +43,10 @@ Vorlauf einzelne Fortsetzungsjobs; Cake/Mold BOTH ohne Sektoren werden dabei
 erst in den jeweiligen Zweigjobs erzeugt. Weitere nicht genannte
 Mehrfachausgaben können ein gemeinsamer Job bleiben. Die Queue zeigt bis zu acht Einträge namentlich,
 der Zähler erfasst alle. Die Umsetzung ist offline geprüft.
+
+**Blocks und Live-Retract:** Blocks bietet am Display wieder die Auswahl
+zwischen Druck-G-Code und STL-Modell. Im Live-Retract-Menü lassen sich die
+einzelnen LIVE-Prioritäten und alle gemeinsam wieder freigeben.
 
 **Dateibezug:** Neue bestätigte dateibasierte Generator-/Modifier-Queue-Aufträge erhalten eine private Kopie ihrer
 Quelldatei (und bei Bedarf Map/Preset), bevor SAVED gemeldet wird. Eine spätere
@@ -60,17 +65,17 @@ beobachten; der früher gemeldete MCU-Abbruch ist noch nicht ursächlich geklär
 
 Vorher Konfiguration, G-Code und das bisherige Paket sichern. Druck und Heizer
 beenden und alle Writer einschließlich Klipper und `r2-postproc` stoppen. Die
-Datei `klipper-e3-r2d2-UPDATE-R2-2026-12-12.19.zip` und ihre `.sha256`-Datei
+Datei `klipper-e3-r2d2-UPDATE-R2-2026-12-12.20.zip` und ihre `.sha256`-Datei
 in `~/printer_data/config/` hochladen und den Prüfsummenwert mit dem separat
 übermittelten SHA-256 vergleichen. Für eine bestehende normale Paketinstallation:
 
 ```sh
 cd ~/printer_data/config
-sha256sum -c klipper-e3-r2d2-UPDATE-R2-2026-12-12.19.zip.sha256
-HASH=$(cut -d " " -f 1 klipper-e3-r2d2-UPDATE-R2-2026-12-12.19.zip.sha256)
+sha256sum -c klipper-e3-r2d2-UPDATE-R2-2026-12-12.20.zip.sha256
+HASH=$(cut -d " " -f 1 klipper-e3-r2d2-UPDATE-R2-2026-12-12.20.zip.sha256)
 sudo systemctl stop r2-postproc klipper
-unzip -p klipper-e3-r2d2-UPDATE-R2-2026-12-12.19.zip klipper-e3-r2d2/tools/r2_safe_update.py > /tmp/r2-safe-update.py
-python3 /tmp/r2-safe-update.py klipper-e3-r2d2-UPDATE-R2-2026-12-12.19.zip --sha256 "$HASH" --version R2-2026-12-12.19 --package-dir "$HOME/printer_data/config/klipper-e3-r2d2" --confirm-printer-and-writers-stopped
+unzip -p klipper-e3-r2d2-UPDATE-R2-2026-12-12.20.zip klipper-e3-r2d2/tools/r2_safe_update.py > /tmp/r2-safe-update.py
+python3 /tmp/r2-safe-update.py klipper-e3-r2d2-UPDATE-R2-2026-12-12.20.zip --sha256 "$HASH" --version R2-2026-12-12.20 --package-dir "$HOME/printer_data/config/klipper-e3-r2d2" --confirm-printer-and-writers-stopped
 python3 "$HOME/printer_data/config/klipper-e3-r2d2/tools/r2_install_sd_guard.py"
 bash "$HOME/printer_data/config/klipper-e3-r2d2/tools/setup_practical.sh"
 sudo systemctl start klipper r2-postproc

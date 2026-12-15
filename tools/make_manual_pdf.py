@@ -1558,12 +1558,12 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
   P('In the parts list choose Praxis-GCode twice for on-machine slicing with supports. The update/setup installs '
     'the pinned slicer and dependencies. PLA, PETG, ABS, ASA and TPU are selectable. Plates are written under '
     'BricksPractical and appear in the SD file list. Decorations are rendered in the body color and very fine '
-    'features may be lost; remove supports and check fit. Strict-GCode remains available. Catalogue jobs use '
-    'the older nonce transport and do not yet freeze every remote source at acceptance.'),
+    'features may be lost; remove supports and check fit. Strict-GCode remains available. Catalogue preparation '
+    'is persistent. Remote originals are copied during preparation before individual plate jobs are queued.'),
   P('Praxis-GCode and Praxis-Minifig first plan the complete batch, then save one persistent queue job per '
     'plate with its own frozen mesh. The queue counts all plates and shows the first eight waiting jobs. '
-    'A later plate failure or cancellation does not delete completed plates. Other multi-output generators '
-    'are not yet split into separate plate jobs.'),
+    'A later plate failure or cancellation does not delete completed plates. Strict Bricks also queues one '
+    'independently generated plate per copy if the queue has sufficient capacity; missing sources are reported.'),
   P("One quality rule applies to every generator (field-log rule): the nozzle never travels over an "
     "open hole or slot without retracting, no matter how short the hop. Every opening is a registered "
     "keep-out: label and screw holes, the cable-tie head channel and loop slot, the gasket groove, the "
@@ -3098,7 +3098,7 @@ chapter('R','Current release: offline corrections',
     'are listed in the batch README and manifest. A report is retained even if no part can be created. '
     'The catalogue is an unverified draft, not a confirmed original set inventory. '
     'Teilebericht and R2 Eigenentwurf remain separate options. No print starts automatically.'),
-  P('Tools > Blocks (STL model): voxelizes deposited toolpaths with strict modal state. '
+  P('Tools > Blocks offers STL model or direct print. STL voxelizes deposited toolpaths with strict modal state. '
     '1..8 mm per axis, 0.1-mm grid. Excludes tagged auxiliary structures, refuses unknown state/arcs. '
     'Model only: inspect/repair, re-slice, regenerate supports. No original support G-code replayed.'),
   P('Host audio has 21 event/mood names and 33 conversational variants, based on the approved .33 timbre. '

@@ -127,7 +127,7 @@ class DurableQueue:
         Files referenced by each payload must already be private snapshots; the
         caller holds snapshot_lock until this transaction has committed.
         """
-        if kind not in ('bricksplate','brickkit','frame','stencil','labels','litho','mold','moldblank','strictplate','toolchain'):
+        if kind not in ('bricksplate','brickkit','frame','stencil','labels','litho','mold','moldblank','strictplate','strictsource','toolchain'):
             raise ValueError('unsupported plate batch kind')
         if not records or len(records) > self.MAX_PENDING:
             raise ValueError('invalid plate batch size')
