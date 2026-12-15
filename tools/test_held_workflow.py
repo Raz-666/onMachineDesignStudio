@@ -227,7 +227,7 @@ class HeldWorkflow(unittest.TestCase):
                         r.cmd(command + (' FILE="Scale/new.gcode"' if explicit else ''))
                         sv=r.p['save_variables']['variables']
                         self.assertEqual('Scale/new.gcode',sv.get(path_key))
-                        if path_key in ('twist_file','mirror_file','cake_file','mold_file'):
+                        if path_key in ('twist_file','mirror_file','cake_file','mold_file','toolchain_file'):
                             self.assertEqual([(path_key.split('_')[0], 'Scale/new.gcode')],r.requests)
                         else:
                             self.assertEqual(1,sv.get(nonce_key))

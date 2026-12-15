@@ -41,19 +41,28 @@ def persist(root, kind, values, request_id):
     whose commit outcome is uncertain must be inspected rather than retried
     with another id. Source revision is captured at acceptance time.
     """
-    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold') or not isinstance(values, dict):
+    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain') or not isinstance(values, dict):
         raise ValueError('invalid request')
     if len(request_id) != 32 or any(c not in '0123456789abcdef' for c in request_id):
         raise ValueError('invalid request id')
     source_key = {'range': 'range_src', 'blocks': 'blocks_src', 'texture': 'texture_file',
-                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file'}[kind]
+                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file'}[kind]
     source = str(values.get(source_key) or '')
     revision = _revision(root, source)
     map_revision = None
     if kind == 'texture' and str(values.get('texture_mode', '')).upper() in ('BUMPS', 'DISPLACE') and str(values.get('texture_pattern', '')).upper() == 'MAP':
         map_revision = _revision(root, str(values.get('texture_map') or ''))
+    preset_revision = None
+    if kind == 'toolchain' and values.get('toolchain_preset'):
+        preset = str(values['toolchain_preset'])
+        if not preset.lower().endswith('.json'):
+            raise ValueError('toolchain preset must be JSON')
+        preset_revision = _revision(root, preset)
+        if preset_revision[4] > MAX_PAYLOAD:
+            raise ValueError('toolchain preset too large')
     body = {'schema': 1, 'data': {'values': values, 'source': source,
-                                 'revision': revision, 'map_revision': map_revision}}
+                                 'revision': revision, 'map_revision': map_revision,
+                                 'preset_revision': preset_revision}}
     text = json.dumps(body, ensure_ascii=True, sort_keys=True, allow_nan=False)
     if len(text.encode('utf-8')) > MAX_PAYLOAD:
         raise ValueError('request too large')
@@ -149,13 +158,13 @@ class QueueIntake:
 
     def cmd_submit(self, gcmd):
         kind = gcmd.get('KIND', '').lower()
-        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold') or not self.root:
+        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain') or not self.root:
             raise gcmd.error('R2 queue unavailable or unsupported request')
         # Copy only bounded primitives, never hold Klipper status objects in the
         # worker. SAVE_VARIABLE commands before this call have already executed.
         variables = self.printer.lookup_object('save_variables').get_status(self.reactor.monotonic())['variables']
         prefix = {'range': 'range_', 'blocks': 'blocks_', 'texture': 'texture_',
-                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_'}[kind]
+                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_'}[kind]
         values = {str(k): v for k, v in variables.items()
                   if str(k).startswith(prefix) or k in ('material', 'gen_version')}
         if kind == 'range':
@@ -194,6 +203,11 @@ class QueueIntake:
             values = {'twist_file': gcmd.get('SOURCE'), 'deg': gcmd.get_float('DEG', minval=-720., maxval=720.)}
         elif kind == 'mirror':
             values = {'mirror_file': gcmd.get('SOURCE'), 'axis': gcmd.get('AXIS'), 'obj': gcmd.get('OBJ', '')}
+        elif kind == 'toolchain':
+            values = {'toolchain_file': gcmd.get('SOURCE'),
+                      'toolchain_preset': gcmd.get('PRESET', ''),
+                      'toolchain_chain': str(variables.get('toolchain_chain', '')),
+                      'gen_out': variables.get('gen_out', 0)}
         elif kind == 'mold':
             # Snapshot only the values the mold engine actually consumes.
             defaults = {'mold_wall': 5., 'mold_gap': .15, 'mold_pour': 8.,

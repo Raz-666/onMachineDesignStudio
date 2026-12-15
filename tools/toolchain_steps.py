@@ -61,6 +61,7 @@ def _engines():
             spec = importlib.util.spec_from_file_location('r2_postproc_steps', engine)
             _PP = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(_PP)
+    if _TEX is None:
         spec2 = importlib.util.spec_from_file_location(
             'r2_texture_steps', os.path.join(_ROOT, 'tools', 'r2_texture.py'))
         _TEX = importlib.util.module_from_spec(spec2)
@@ -79,7 +80,9 @@ def _pick(params, *names, default=None):
 def _relocate(engine_out, out_path):
     """Engine-Ausgabe -> Plan-Pfad (Verschieben, kein Kopieren)."""
     if os.path.abspath(engine_out) != os.path.abspath(out_path):
-        os.replace(engine_out, out_path)
+        # No overwrite if another writer claimed the planned path.
+        os.link(engine_out, out_path, follow_symlinks=False)
+        os.unlink(engine_out)
     return out_path
 
 
@@ -168,7 +171,8 @@ def system_step_runner(tool, params, bed=None, nozzle=.4):
             if part not in ('UPPER','LOWER'):raise ValueError('Cake chain needs one explicit half, not BOTH')
             paths,_info=cut_cake(in_path,out_dir=workspace,pitch=float(params.get('pitch',0)),
                 roll=float(params.get('roll',0)),z_offset=float(params.get('zoff',5)),
-                part=part,reorient=bool(params.get('reorient',1)),bed=limits)
+                part=part,reorient=bool(params.get('reorient',1)),bed=limits,
+                tick=lambda: pp._job_tick(step=25))
             if len(paths)!=1:raise ValueError('Unexpected Cake output set')
             _relocate(paths[0],out_path)
 

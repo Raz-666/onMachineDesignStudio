@@ -31237,6 +31237,32 @@ def _intake_payload(kind, snapshot, directory):
         if axis not in ('x', 'y') or len(obj) > 200 or any(ord(c) < 32 or c in '\";#' for c in obj):
             raise ValueError('invalid mirror axis or object name')
         payload['args'] = {'axis': axis, 'obj': obj or None}
+    elif kind == 'toolchain':
+        import toolchain
+        preset_rel = str(values.get('toolchain_preset') or '')
+        if preset_rel:
+            if not preset_rel.lower().endswith('.json'):
+                raise ValueError('toolchain preset must be JSON')
+            _, preset_path = _file_fix_target(directory, preset_rel)
+            before = tuple(snapshot.get('preset_revision') or ())
+            if not before or _preview_key('', preset_path) != before:
+                raise ValueError('Queued toolchain preset changed after acceptance')
+            if os.path.getsize(preset_path) > 65536:
+                raise ValueError('toolchain preset too large')
+            preset, errors = toolchain.load_preset_file(preset_path)
+            if _preview_key('', preset_path) != before:
+                raise ValueError('Queued toolchain preset changed while reading')
+            if preset is None:
+                raise ValueError(' | '.join(errors))
+        else:
+            jobs, error = toolchain.chain_from_string(str(values.get('toolchain_chain') or ''))
+            if error or not jobs:
+                raise ValueError('Toolchain job list invalid or empty: %s' % (error or 'empty'))
+            preset = toolchain.preset_from_jobs(jobs, 'LCD chain')
+            valid, errors = toolchain.validate_preset(preset)
+            if not valid:
+                raise ValueError(' | '.join(errors))
+        payload['preset'] = preset
     elif kind == 'mold':
         def number(key, default):
             value = float(values.get(key, default))
@@ -32657,6 +32683,41 @@ def watch(directory, interval=5.0, once=False):
                 output, info = transform(src, out_dir=_gensub(directory, kind), **args)
                 print('[%s] %s: completed' % (kind, info.get('file', output)), flush=True)
                 outputs = [output]
+            elif kind == 'toolchain':
+                import tempfile
+                import toolchain
+                import toolchain_steps
+                from r2_output_group import publish_group
+                from r2_output_names import insert_marker, b_suffix
+                from r2_nozzle import configured_nozzle
+                output_dir = _gensub(directory, 'toolchain')
+                preset = payload['preset']
+                plan, errors = toolchain.plan_chain(preset, rel, first_version=1)
+                if plan is None:
+                    raise ValueError(' | '.join(errors))
+                cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+                bed = _bed_limits(cfg)
+                nozzle = configured_nozzle(directory) if any(
+                    step['tool'] == 'blocks' for step in plan['steps']) else .4
+                runner = toolchain_steps.plan_step_runner(plan, bed=bed, nozzle=nozzle)
+                with tempfile.TemporaryDirectory(prefix='.r2chain-', dir=output_dir) as workspace:
+                    def checkpoint(_index):
+                        _job_tick(step=25)
+                        return False
+                    report = toolchain.run_chain(plan, workspace, src, runner,
+                                                 cancel_check=checkpoint)
+                    if _JOB_STATE.get('kill'):
+                        raise _JobCancelled(_JOB_STATE['kill'])
+                    if not report['ok']:
+                        raise ValueError(report['error'])
+                    final = report['final_output']
+                    _finalize_before_ready([final], src=src)
+                    _job_tick(step=25)
+                    name = insert_marker(os.path.splitext(os.path.basename(rel))[0], 'Chain') + '.gcode'
+                    target = os.path.join(output_dir, name)
+                    outputs = publish_group([(final, target)], collision=lambda p: os.path.join(
+                        os.path.dirname(p), b_suffix(os.path.basename(p))))
+                print('[toolchain] %d step(s): %s' % (len(plan['steps']), outputs[0]), flush=True)
             elif kind == 'mold':
                 mold_dir = _gensub(directory, 'mold')
                 _, info = make_mold(src, out_dir=mold_dir, **dict(payload['args']))
@@ -32913,7 +32974,7 @@ def watch(directory, interval=5.0, once=False):
                             print('[queue] failed to notify invalid request: %r' % _notice_error, flush=True)
                         continue
                     if _spawn_job(kind.title(), 'persist:' + jid, fn,
-                                  ram_min=110 if kind in ('blocks', 'texture', 'mold') else 60,
+                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain') else 60,
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1
@@ -36210,7 +36271,7 @@ def watch(directory, interval=5.0, once=False):
                     if _plan259 is None:
                         raise ValueError(' | '.join(_perr259))
                     _mode259 = 'queue' if _gen_out(rvq) else 'preview'
-                    _bed259 = _bed_limits(os.path.join(directory, rel))
+                    _bed259 = _bed_limits(os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg'))
                     _chain_nozzle259 = .4
                     if any(s['tool'] == 'blocks' for s in _plan259['steps']):
                         from r2_nozzle import configured_nozzle

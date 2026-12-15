@@ -488,8 +488,7 @@ class SystemWiringTests(unittest.TestCase):
 
     def test_macro_and_lcd_and_pick_wired(self):
         macro = self._read('macros', '17_generator.cfg')
-        self.assertIn('SAVE_VARIABLE VARIABLE=toolchain_nonce '
-                      'VALUE={sv.toolchain_nonce|default(0)|int + 1}', macro)
+        self.assertIn('_GEN_QUEUE_INTAKE KIND=toolchain SOURCE=', macro)
         self.assertIn('_GEN_GO KEY=toolchain', macro)
         lcd = self._read('menus', 'lcd_menues.cfg')
         self.assertIn('[menu __main __preprint __mods __toolchain __go]',

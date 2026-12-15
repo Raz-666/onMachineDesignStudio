@@ -150,6 +150,62 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual('Part-S110BB-T15.gcode', names.b_suffix('Part-S110B-T15.gcode'))
         self.assertEqual('Part-My-S110BB-T15.gcode', names.make_name('Mirror','Part-S110BB-T15.gcode',('y',)))
 
+    def test_toolchains_survive_restart_with_independent_lists_and_real_engines(self):
+        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir()
+            src,_=pp.make_shape(height=3,walls=1,base=3,out_dir=str(root))
+            r,intaker=self.rig(root);r.register('_PACE',lambda c:None,extended=True)
+            v=r.p['save_variables']['variables'];v['preview_file']=Path(src).name
+            v['toolchain_chain']='scale:x=110,y=110|twist:deg=15'
+            r.cmd('TOOLCHAIN_APPLY')
+            v['toolchain_chain']='scale:x=120,y=100|twist:deg=30'
+            r.cmd('TOOLCHAIN_APPLY')
+            requests=[intaker.pending.get_nowait() for _ in range(2)]
+            self.assertNotEqual(requests[0][3],requests[1][3])
+            for request in requests: intake.persist(*request)
+            journal=DurableQueue(data);self.addCleanup(journal.close)
+            for jid,kind,snapshot in journal.queued():
+                payload=pp._intake_payload('toolchain',snapshot,str(root))
+                journal.upgrade_intake(jid,'toolchain',payload)
+            journal.close();journal=DurableQueue(data);self.addCleanup(journal.close)
+            saved=journal.queued()
+            self.assertEqual([15,30],[row[2]['preset']['steps'][1]['params']['deg'] for row in saved])
+            state,reg,messages,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+                         '<actual durable chain callback>','exec'),env)
+            ids=[]
+            for n,(jid,kind,payload) in enumerate(saved):
+                key='chain:'+str(n);env['_spawn_job']('Toolchain',key,env['_durable_job'](kind,payload),replay_id=jid)
+                ids.append(state['job_ids'][key])
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            records=[reg.get(jid) for jid in ids]
+            self.assertTrue(all(r['state']=='succeeded' for r in records),records)
+            paths=[Path(r['outputs'][0]) for r in records]
+            self.assertTrue(all(p.is_file() for p in paths))
+            self.assertNotEqual(paths[0],paths[1]);self.assertNotIn('_',paths[0].name)
+            self.assertTrue(paths[1].stem.endswith('B'))
+            self.assertEqual(2,sum('_SELECT_FILE FILE=' in m for m in messages))
+            self.assertFalse(list(paths[0].parent.glob('.r2chain-*')))
+
+    def test_toolchain_preset_revision_change_is_explicit_error(self):
+        import json, toolchain
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir()
+            (root/'part.gcode').write_text('G1 X1 E1\n')
+            preset=root/'chain.json';preset.write_text(json.dumps({'schema':toolchain.SCHEMA,
+                'name':'Test','steps':[{'tool':'scale','params':{'x':110,'y':100}}]}))
+            r,intaker=self.rig(root);r.register('_PACE',lambda c:None,extended=True)
+            r.p['save_variables']['variables']['preview_file']='part.gcode'
+            r.cmd('TOOLCHAIN_APPLY PRESET=chain.json')
+            intake.persist(*intaker.pending.get_nowait())
+            q=DurableQueue(data);self.addCleanup(q.close)
+            _,_,snapshot=q.queued()[0]
+            preset.write_text(preset.read_text()+' ')
+            with self.assertRaisesRegex(ValueError,'preset changed'):
+                pp._intake_payload('toolchain',snapshot,str(root))
+
     def test_mold_jobs_save_distinct_snapshots_and_generate_actual_parts(self):
         from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
         with tempfile.TemporaryDirectory() as data:
