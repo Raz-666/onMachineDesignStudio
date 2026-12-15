@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.5'
+POSTPROC_RELEASE = 'R2-2026-12-12.6'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -10711,7 +10711,7 @@ def _is_new_gen_path(rel):
         'Range': r'R[0-9]+to[0-9]+(?:F[0-9]+)?(?:K[0-9]+)?B*',
         'Texture': r'Tex[A-Z][A-Za-z0-9]*',
         'Blocks': r'Blk[A-Z0-9][A-Za-z0-9]*',
-        'Frames': r'Frm[A-Z0-9][A-Za-z0-9]*',
+        'Frames': r'(?:Frm[A-Z0-9][A-Za-z0-9]*|Frame(?:P[A-Za-z0-9]+)?[0-9]*B*)',
         'Toolchain': r'Chain[0-9]*B*',
         'Litho': r'(?:Litho|Stamp|Handle)B*',
         'ColorPic': r'ColorPicB*',
@@ -12894,7 +12894,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                out_dir='.', version=1, front='IRON', disc='NONE', disc_t=1.0,
                disc_side='FRONT', cable=False, s_deep=0.8, s_space=6.0,
                s_angle=45.0, s_amp=1.2, s_size=8.0, s_dir='OUT',
-               top_layers=0, bottom_layers=2, wall_loops=1):
+               top_layers=0, bottom_layers=2, wall_loops=1, tick=None):
     # R101 (field log .78): top_layers = solid layers of the FRONT face
     # (0 = auto, the classic ~1mm band) and bottom_layers = solid skin at
     # the BACK face (0 = infill from layer 1 as before, default 2) - both
@@ -13425,6 +13425,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
 
     files = []
     for sfx, want_frame, want_rest in plates:
+        if tick: tick()
         L = []
         a = L.append
         a('; ' + TAG)
@@ -13829,6 +13830,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                                    (st_layers + stud_layers) if stand_ok else 0)
 
             for li in range(1, pl_total + 1):
+                if tick: tick()
                 z = round(first_h + (li - 1) * layer_h, 3)
                 a(';LAYER_CHANGE')
                 a(';Z:%.3f' % z)
@@ -14148,6 +14150,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                                    (st_layers + stud_layers) if stand_ok else 0)
 
             for li in range(1, pl_total + 1):
+                if tick: tick()
                 z = round(first_h + (li - 1) * layer_h, 3)
                 a(';LAYER_CHANGE')
                 a(';Z:%.3f' % z)
@@ -31401,7 +31404,7 @@ def _texture_watch_params(rv, map_path, bed):
 def _intake_payload(kind, snapshot, directory):
     """Convert the saved Klipper snapshot without refreshing its revisions."""
     values = dict(snapshot['values'])
-    no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
+    no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     revision = tuple(snapshot.get('revision') or ())
     if no_source:
         if snapshot.get('source') or revision:
@@ -31455,7 +31458,7 @@ def _intake_payload(kind, snapshot, directory):
         if axis not in ('x', 'y') or len(obj) > 200 or any(ord(c) < 32 or c in '\";#' for c in obj):
             raise ValueError('invalid mirror axis or object name')
         payload['args'] = {'axis': axis, 'obj': obj or None}
-    elif kind in ('shape', 'seal', 'ties', 'angles', 'moldblank'):
+    elif kind in ('shape', 'seal', 'ties', 'angles', 'moldblank', 'frame'):
         def n(key, default):
             value = float(values.get(key, default))
             if not math.isfinite(value) or abs(value) > 10000:
@@ -31508,6 +31511,23 @@ def _intake_payload(kind, snapshot, directory):
                 stiffener=integer('angle_stiffener',1,0,2),walls=integer('angle_walls',2,1,6),
                 infill=n('angle_infill',100),ironing=flag('angle_ironing'),
                 flat=flag('angle_flat'),layer_h=n('angle_layer_h',.2))
+        elif kind == 'frame':
+            preset = str(values.get('frame_preset','') or '')
+            if len(preset)>40 or any(ord(c)<32 or c in '\";#' for c in preset):
+                raise ValueError('invalid frame preset')
+            common.update(preset=preset,width=n('frame_w',102),height=n('frame_h',152),
+                depth=n('frame_depth',8),frame_w=n('frame_border',12),corner=n('frame_corner',6),
+                shape=choice('frame_shape','RECT',('RECT','OVAL')),
+                closure=choice('frame_closure','BACK',('BACK','SIDE')),
+                hang=choice('frame_hang','TOP',('TOP','BOTTOM','LEFT','RIGHT','OFF')),
+                stand=flag('frame_stand'),ironing=flag('frame_ironing',True),infill=n('frame_infill',60),
+                top_layers=integer('frame_top_l',0,0,100),bottom_layers=integer('frame_bot_l',2,0,100),
+                layer_h=n('frame_layer_h',.2),front=choice('frame_front','IRON',('IRON','FLIP','LINES','WAVES','HEX')),
+                disc=choice('frame_disc','NONE',('NONE','GLASS','PLEXI','FOIL','LITHO')),
+                disc_t=n('frame_disc_t',1),disc_side=choice('frame_disc_side','FRONT',('FRONT','BACK')),
+                cable=flag('frame_cable'),s_deep=n('frame_s_deep',.8),s_space=n('frame_s_space',6),
+                s_angle=n('frame_s_angle',45),s_amp=n('frame_s_amp',1.2),s_size=n('frame_s_size',8),
+                s_dir=choice('frame_s_dir','OUT',('IN','OUT')),wall_loops=integer('frame_walls',1,1,4))
         else:
             common.update(shape=choice('mold_blank_shape','MEDALLION',('MEDALLION','PLAQUE','BAR')),
                 dia=n('mold_blank_dia',40),thick=n('mold_blank_thick',8),
@@ -33103,7 +33123,7 @@ def watch(directory, interval=5.0, once=False):
     def _durable_job(kind, payload):
         # Journal records are data, not executable Python. Constrain the source
         # again after reboot and refuse ordinary file replacement/edits.
-        no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
+        no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
         revision = tuple(payload.get('revision') or ())
         if no_source:
             if payload.get('source') or revision:
@@ -33128,21 +33148,21 @@ def watch(directory, interval=5.0, once=False):
                 output, info = transform(src, out_dir=_gensub(directory, kind), **args)
                 print('[%s] %s: completed' % (kind, info.get('file', output)), flush=True)
                 outputs = [output]
-            elif kind in ('shape', 'seal', 'ties', 'angles', 'moldblank'):
+            elif kind in ('shape', 'seal', 'ties', 'angles', 'moldblank', 'frame'):
                 import tempfile
                 from r2_output_group import publish_group
                 from r2_output_names import b_suffix
                 args = dict(payload['args'])
                 cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
-                folder = {'shape':'shapes','seal':'gaskets','ties':'ties','angles':'angles','moldblank':'mold'}[kind]
+                folder = {'shape':'shapes','seal':'gaskets','ties':'ties','angles':'angles','moldblank':'mold','frame':'frames'}[kind]
                 generator = {'shape':make_shape,'seal':make_seal,'ties':make_cable_ties,
-                             'angles':make_angles,'moldblank':make_mold_blank}[kind]
+                             'angles':make_angles,'moldblank':make_mold_blank,'frame':make_frame}[kind]
                 output_dir = _gensub(directory, folder)
                 with tempfile.TemporaryDirectory(prefix='.r2parts-', dir=output_dir) as private:
                     output, info = generator(out_dir=private, bed=_bed_limits(cfg),
                                              nozzle=_gen_nozzle(directory), tick=_job_tick, **args)
-                    if kind == 'moldblank':
-                        names = info.get('files') or []
+                    if kind in ('moldblank', 'frame'):
+                        names = info.get('plates' if kind == 'frame' else 'files') or []
                         if not names or any(not isinstance(name,str) or os.path.basename(name)!=name for name in names):
                             raise ValueError('blank mold returned invalid output names')
                         staged = [os.path.join(private,name) for name in names]
@@ -33153,8 +33173,19 @@ def watch(directory, interval=5.0, once=False):
                     _finalize_before_ready(staged)
                     base = {'shape':args.get('shape','Shape').title(), 'seal':args.get('profile','Seal').title(),
                             'ties':args.get('variant','Ties').title(), 'angles':('Flat' if args.get('flat') else 'Plate'),
-                            'moldblank':args.get('shape','Blank').title()}[kind]
-                    marker = {'shape':'Shape','seal':'Seal','ties':'Ties','angles':'Angle','moldblank':'Mold'}[kind]
+                            'moldblank':args.get('shape','Blank').title(), 'frame':args.get('shape','Frame').title()}[kind]
+                    marker = {'shape':'Shape','seal':'Seal','ties':'Ties','angles':'Angle','moldblank':'Mold','frame':'Frame'}[kind]
+                    if kind == 'frame':
+                        base = '%s%dx%d' % (info['shape'].title(), round(info['width']), round(info['height']))
+                        preset_name = re.sub(r'[^A-Za-z0-9]', '', info.get('preset', ''))
+                        if preset_name:
+                            marker += 'P' + preset_name
+                        note = 'Frame: %d plate(s)%s' % (len(staged), ' - assemble strip kit' if info.get('kit') else '')
+                        _job_report('RESPOND MSG="%s"' % note)
+                        for detail in info.get('notes', [])[:3]:
+                            safe = re.sub(r'[^A-Za-z0-9 .,:()/%+_-]', '', str(detail))[:180]
+                            if safe:
+                                _job_report('RESPOND MSG="Frame: %s"' % safe)
                     pairs = [(path,os.path.join(output_dir,base+'-'+marker+
                              (str(i) if len(staged)>1 else '')+'.gcode'))
                              for i,path in enumerate(staged,1)]
@@ -33368,8 +33399,8 @@ def watch(directory, interval=5.0, once=False):
                 raise ValueError('unknown durable generator')
             if not no_source and _preview_key('', os.path.join(directory, rel)) != revision:
                 raise ValueError('Source changed during generation; inspect output and retry')
-            if kind in ('stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank'):
-                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt', 'giftbox': 'Giftbox', 'shape': 'Shape', 'seal': 'Seal', 'ties': 'Ties', 'angles': 'Angles', 'moldblank': 'Blank mold'}[kind]
+            if kind in ('stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame'):
+                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt', 'giftbox': 'Giftbox', 'shape': 'Shape', 'seal': 'Seal', 'ties': 'Ties', 'angles': 'Angles', 'moldblank': 'Blank mold', 'frame': 'Frame'}[kind]
                 _job_report('RESPOND MSG="%s: %d file(s) ready - select in file list"\n'
                             'M117 %s ready\n_SOUND_LIB NAME=r2_done' % (label, len(outputs), label))
             # Durable modifiers can rely solely on the broad

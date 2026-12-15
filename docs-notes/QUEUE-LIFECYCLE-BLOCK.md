@@ -285,3 +285,16 @@ oder festhängenden Teilfunktionen ist die Abbruchverzögerung nicht garantiert.
 Offline: alle fünf Familien über echte Makros, Intake, SQLite-Neustart und
 Worker; Duplikat, konfigurierbare Düse, Mold BOTH und simulierter zweiter
 Publikationsfehler. Alte Printdateien und Eingaben bleiben unüberschrieben.
+
+## Bilderrahmen
+
+Auch FRAME_GENERATE/GEN_FRAME übergeben ihre Einstellungen jetzt einzeln an die
+bestätigte Queue. Die bestehende Nonce-Verarbeitung bleibt als Altpfad erhalten.
+Ein- und Mehrplattenrahmen entstehen privat und werden erst nach Validierung
+veröffentlicht. Format, Preset und Plattennummer stehen im Kurznamen; `B`
+kennzeichnet Namenskollisionen. Hinweise auf mehrteilige Bausätze und bis zu drei
+Engine-Hinweise werden nach Erfolg gemeldet. Abbruch wird an Platten- und
+Layergrenzen geprüft. Der Rahmen selbst und seine Passungen wurden nicht am
+Drucker erprobt. Bett und Düse werden wie bei den anderen Generatoren beim
+Start des Workers aus der aktuellen Konfiguration gelesen; sie sind nicht im
+Auftrags-Snapshot eingefroren.
