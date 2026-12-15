@@ -265,15 +265,16 @@ def run_transaction(src, out_dir, kind, runner, *, arc_points, obj=None, tick=No
         with open(built, 'rb') as fh:
             os.fsync(fh.fileno())
         name = Path(built).name
-        stem, suffix = os.path.splitext(name)
-        for index in range(1, 10001):
-            candidate = os.path.join(directory, name if index == 1 else '%s_%d%s' % (stem, index, suffix))
+        from r2_output_names import b_suffix
+        candidate_name = name
+        for _ in range(10000):
+            candidate = os.path.join(directory, candidate_name)
             try:
                 os.link(built, candidate, follow_symlinks=False)
                 info['file'] = os.path.basename(candidate)
                 return candidate, info
             except FileExistsError:
-                continue
+                candidate_name = b_suffix(candidate_name)
         raise FileExistsError(kind + ': output variants exhausted')
 
 

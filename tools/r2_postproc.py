@@ -31208,6 +31208,31 @@ def _intake_payload(kind, snapshot, directory):
     elif kind == 'blocks':
         payload['values'] = {k: values[k] for k in ('blocks_x', 'blocks_y', 'blocks_z',
                              'blocks_include_all', 'material') if k in values}
+    elif kind == 'scale':
+        def factor(name, optional=False):
+            value = float(values[name])
+            if not math.isfinite(value) or (not (25 <= value <= 300) and not (optional and value == 0)):
+                raise ValueError('invalid scale ' + name)
+            return value / 100.0 if value else None
+        mid_pos = float(values['mid_pos'])
+        curve = str(values['curve']).lower()
+        if not math.isfinite(mid_pos) or not 0 <= mid_pos <= 100 or curve not in ('bezier', 'linear'):
+            raise ValueError('invalid scale middle profile')
+        payload['args'] = dict(sx=factor('x'), sy=factor('y'),
+                               sxt=factor('top_x', True), syt=factor('top_y', True),
+                               scale_xy_mid_x=factor('mid_x', True) or 0.0,
+                               scale_xy_mid_y=factor('mid_y', True) or 0.0,
+                               scale_xy_mid_pos=mid_pos, scale_xy_curve=curve)
+    elif kind == 'twist':
+        deg = float(values['deg'])
+        if not math.isfinite(deg) or not -720 <= deg <= 720 or abs(deg) < 0.5:
+            raise ValueError('invalid twist angle')
+        payload['args'] = {'deg': deg}
+    elif kind == 'mirror':
+        axis, obj = str(values['axis']).lower(), str(values.get('obj', ''))
+        if axis not in ('x', 'y') or len(obj) > 200 or any(ord(c) < 32 or c in '\";#' for c in obj):
+            raise ValueError('invalid mirror axis or object name')
+        payload['args'] = {'axis': axis, 'obj': obj or None}
     elif kind == 'texture':
         map_revision = tuple(snapshot.get('map_revision') or ())
         map_path = None
@@ -32581,6 +32606,15 @@ def watch(directory, interval=5.0, once=False):
                 args['out_dir'] = _gensub(directory, 'range')
                 out, _ = make_range(src, int(payload['start']), int(payload['end']), **args)
                 outputs = [out]
+            elif kind in ('scale', 'twist', 'mirror'):
+                transform = {'scale': apply_scale, 'twist': apply_twist,
+                             'mirror': apply_mirror}[kind]
+                args = dict(payload['args'])
+                if kind in ('scale', 'twist'):
+                    args['bed'] = _bed_limits(os.path.join(directory, rel))
+                output, info = transform(src, out_dir=_gensub(directory, kind), **args)
+                print('[%s] %s: completed' % (kind, info.get('file', output)), flush=True)
+                outputs = [output]
             elif kind == 'texture':
                 from r2_texture import apply_texture
                 args = dict(payload['args'])
@@ -32812,6 +32846,14 @@ def watch(directory, interval=5.0, once=False):
                         journal.transition(jid, 'queued', 'failed', str(exc))
                         _durable_seen.add(jid)
                         print('[queue] invalid saved request %s: %r' % (jid, exc), flush=True)
+                        try:
+                            _moonraker_gcode(
+                                'RESPOND MSG="[queue] %s %s failed: %s"\n'
+                                'M117 Queue error\n_SOUND_LIB NAME=r2_error'
+                                % (_queue_error_message(kind, 24), jid[:8],
+                                   _queue_error_message(exc)), retries=1)
+                        except Exception as _notice_error:
+                            print('[queue] failed to notify invalid request: %r' % _notice_error, flush=True)
                         continue
                     if _spawn_job(kind.title(), 'persist:' + jid, fn,
                                   ram_min=110 if kind in ('blocks', 'texture') else 60,

@@ -29,6 +29,8 @@ class HeldWorkflow(unittest.TestCase):
             r.stats.note_pause()
         r.register('M25', pause)
         r.register('NOTIFY', lambda c: None, extended=True)
+        r.requests=[]
+        r.register('_GEN_QUEUE_INTAKE', lambda c: r.requests.append((c.get('KIND'), c.get('SOURCE'))), extended=True)
         return r
 
     def test_generated_ready_list_uses_real_parser_and_does_not_change_reader(self):
@@ -201,9 +203,9 @@ class HeldWorkflow(unittest.TestCase):
                 r.cmd('SCALE_APPLY X=120 Y=100' + (' FILE="%s"' % filename if explicit else ''))
                 sv = r.p['save_variables']['variables']
                 if filename == 'Scale/new.gcode':
-                    self.assertEqual(filename, sv.get('scale_file')); self.assertEqual(1, sv.get('scale_nonce'))
+                    self.assertEqual(filename, sv.get('scale_file')); self.assertEqual([('scale', filename)],r.requests)
                 else:
-                    self.assertNotEqual(filename, sv.get('scale_file')); self.assertFalse(sv.get('scale_nonce'))
+                    self.assertNotEqual(filename, sv.get('scale_file')); self.assertEqual([],r.requests)
 
     def test_modifier_paths_allow_subfolders_and_remain_after_cancel(self):
         commands = [('MOLD_CREATE', 'mold_file', 'mold_nonce'),
@@ -225,7 +227,10 @@ class HeldWorkflow(unittest.TestCase):
                         r.cmd(command + (' FILE="Scale/new.gcode"' if explicit else ''))
                         sv=r.p['save_variables']['variables']
                         self.assertEqual('Scale/new.gcode',sv.get(path_key))
-                        self.assertEqual(1,sv.get(nonce_key))
+                        if path_key in ('twist_file','mirror_file'):
+                            self.assertEqual([(path_key.split('_')[0], 'Scale/new.gcode')],r.requests)
+                        else:
+                            self.assertEqual(1,sv.get(nonce_key))
 
     def test_modifier_rejects_unsafe_implicit_or_explicit_source_without_enqueue(self):
         commands = [('MOLD_CREATE','mold_nonce'), ('TWIST_APPLY DEG=30','twist_nonce'), ('MIRROR_APPLY AXIS=X','mirror_nonce'),
@@ -238,6 +243,7 @@ class HeldWorkflow(unittest.TestCase):
                         r.p['save_variables']['variables'].update(preview_file=bad,toolchain_chain='scale:x=110')
                         r.cmd(command + (' FILE="%s"' % bad if explicit else ''))
                         self.assertFalse(r.p['save_variables']['variables'].get(nonce))
+                        self.assertEqual([],r.requests)
 
     def test_mold_request_is_allowed_only_for_safely_held_dialog(self):
         for scenario in ('held','advanced','active','decided','printing'):

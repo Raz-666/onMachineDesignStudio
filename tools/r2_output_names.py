@@ -81,7 +81,10 @@ def marker(text):
 
 
 def is_marker(token):
-    return any(r.match(token) for r in MARKER_RES)
+    # Collision Bs are part of a marker, not the source name. Preserve them
+    # when another modifier is chained or a further collision is resolved.
+    return any(r.fullmatch(token) or r.fullmatch(token.rstrip('B'))
+               for r in MARKER_RES)
 
 
 def scale_marker(sx=1.0, sy=None, sxt=None, syt=None,

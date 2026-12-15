@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Klipper-side asynchronous, acknowledged intake for Range/Blocks/Texture.
+"""Klipper-side asynchronous, acknowledged intake for Range/Blocks/Texture and Scale/Twist/Mirror.
 
 The gcode handler takes a small immutable snapshot only. A single bounded
 background thread validates file revisions and commits to SQLite; only its
@@ -41,11 +41,12 @@ def persist(root, kind, values, request_id):
     whose commit outcome is uncertain must be inspected rather than retried
     with another id. Source revision is captured at acceptance time.
     """
-    if kind not in ('range', 'blocks', 'texture') or not isinstance(values, dict):
+    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror') or not isinstance(values, dict):
         raise ValueError('invalid request')
     if len(request_id) != 32 or any(c not in '0123456789abcdef' for c in request_id):
         raise ValueError('invalid request id')
-    source_key = {'range': 'range_src', 'blocks': 'blocks_src', 'texture': 'texture_file'}[kind]
+    source_key = {'range': 'range_src', 'blocks': 'blocks_src', 'texture': 'texture_file',
+                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file'}[kind]
     source = str(values.get(source_key) or '')
     revision = _revision(root, source)
     map_revision = None
@@ -148,12 +149,13 @@ class QueueIntake:
 
     def cmd_submit(self, gcmd):
         kind = gcmd.get('KIND', '').lower()
-        if kind not in ('range', 'blocks', 'texture') or not self.root:
+        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror') or not self.root:
             raise gcmd.error('R2 queue unavailable or unsupported request')
         # Copy only bounded primitives, never hold Klipper status objects in the
         # worker. SAVE_VARIABLE commands before this call have already executed.
         variables = self.printer.lookup_object('save_variables').get_status(self.reactor.monotonic())['variables']
-        prefix = {'range': 'range_', 'blocks': 'blocks_', 'texture': 'texture_'}[kind]
+        prefix = {'range': 'range_', 'blocks': 'blocks_', 'texture': 'texture_',
+                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_'}[kind]
         values = {str(k): v for k, v in variables.items()
                   if str(k).startswith(prefix) or k in ('material', 'gen_version')}
         if kind == 'range':
@@ -178,6 +180,20 @@ class QueueIntake:
                       'blocks_z': gcmd.get_float('Z', minval=1., maxval=8.),
                       'blocks_include_all': gcmd.get_int('ALL', 0, minval=0, maxval=1),
                       'material': variables.get('material', 'PLA')}
+        elif kind == 'scale':
+            values = {'scale_file': gcmd.get('SOURCE'),
+                      'x': gcmd.get_float('X', minval=25., maxval=300.),
+                      'y': gcmd.get_float('Y', minval=25., maxval=300.),
+                      'top_x': gcmd.get_float('TOP_X', 0.),
+                      'top_y': gcmd.get_float('TOP_Y', 0.),
+                      'mid_x': gcmd.get_float('MID_X', 0.),
+                      'mid_y': gcmd.get_float('MID_Y', 0.),
+                      'mid_pos': gcmd.get_float('MID_POS', 50.),
+                      'curve': gcmd.get('CURVE', 'bezier')}
+        elif kind == 'twist':
+            values = {'twist_file': gcmd.get('SOURCE'), 'deg': gcmd.get_float('DEG', minval=-720., maxval=720.)}
+        elif kind == 'mirror':
+            values = {'mirror_file': gcmd.get('SOURCE'), 'axis': gcmd.get('AXIS'), 'obj': gcmd.get('OBJ', '')}
         else:
             values = {'texture_file': gcmd.get('SOURCE'),
                       'texture_mode': gcmd.get('MODE'),

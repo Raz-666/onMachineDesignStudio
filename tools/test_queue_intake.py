@@ -60,6 +60,81 @@ class IntakeTests(unittest.TestCase):
                 self.assertEqual([2,5],[r[2]['start'] for r in rows])
             finally: q.close()
 
+    def test_modifier_requests_survive_restart_and_run_with_their_own_values(self):
+        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes'; root.mkdir()
+            source, _ = pp.make_shape(height=3, walls=1, base=3, out_dir=str(root))
+            rel=Path(source).name
+            r,intaker=self.rig(root)
+            r.register('_PACE',lambda c:None,extended=True)
+            r.p['save_variables']['variables']['preview_file']=rel
+            commands=['SCALE_APPLY X=110 Y=100','SCALE_APPLY X=110 Y=100','SCALE_APPLY X=130 Y=100',
+                      'TWIST_APPLY DEG=15','TWIST_APPLY DEG=45',
+                      'MIRROR_APPLY AXIS=X','MIRROR_APPLY AXIS=Y']
+            for command in commands: r.cmd(command)
+            requests=[intaker.pending.get_nowait() for _ in commands]
+            self.assertEqual(7,len({req[3] for req in requests}))
+            for req in requests: intake.persist(*req)
+            journal=DurableQueue(data)
+            self.addCleanup(journal.close)
+            raw=journal.queued(); self.assertEqual(7,len(raw))
+            payloads=[]
+            for jid, raw_kind, snapshot in raw:
+                kind=raw_kind.split(':',1)[1]
+                payload=pp._intake_payload(kind,snapshot,str(root))
+                journal.upgrade_intake(jid,kind,payload)
+                payloads.append((kind,payload))
+            self.assertEqual([1.1,1.1,1.3],[round(p['args']['sx'],2) for k,p in payloads if k=='scale'])
+            self.assertEqual([15.,45.],[p['args']['deg'] for k,p in payloads if k=='twist'])
+            self.assertEqual(['x','y'],[p['args']['axis'] for k,p in payloads if k=='mirror'])
+            journal.close(); journal=DurableQueue(data); self.addCleanup(journal.close)
+            restored=journal.queued(); self.assertEqual(7,len(restored))
+            state,reg,messages,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=journal, durable_jobs={}, durable_ready=True)
+            node=copy.deepcopy(FUNCTIONS['_durable_job'])
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),
+                         '<actual durable callback>', 'exec'),env)
+            ids=[]
+            for index, (saved_id,kind,payload) in enumerate(restored):
+                key='test:'+str(index)
+                env['_spawn_job'](kind,key,env['_durable_job'](kind,payload),replay_id=saved_id)
+                ids.append(state['job_ids'][key])
+            with self.assertRaises(StopWorker): env['_job_worker']()
+            outputs=[]
+            for jid in ids:
+                record=reg.get(jid)
+                self.assertEqual('succeeded',record['state'],record)
+                outputs.extend(record['outputs'])
+            self.assertEqual(7,len(set(outputs)))
+            self.assertTrue(Path(outputs[1]).stem.endswith('B'))
+            self.assertNotIn('_',Path(outputs[1]).name)
+            self.assertTrue(all(Path(path).is_file() for path in outputs))
+            self.assertEqual(7,sum('_SELECT_FILE FILE=' in message for message in messages))
+            self.assertEqual([],journal.queued())
+            with journal._connect() as db:
+                self.assertEqual([('completed',)]*7,db.execute('SELECT state FROM jobs ORDER BY rowid').fetchall())
+
+    def test_collision_markers_stay_in_history_when_chaining(self):
+        import r2_output_names as names
+        self.assertEqual('Part-S110B-T15.gcode', names.b_suffix('Part-S110-T15.gcode'))
+        self.assertEqual('Part-S110BB-T15.gcode', names.b_suffix('Part-S110B-T15.gcode'))
+        self.assertEqual('Part-My-S110BB-T15.gcode', names.make_name('Mirror','Part-S110BB-T15.gcode',('y',)))
+
+    def test_middle_only_scale_is_not_blocked_at_macro(self):
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();(root/'part.gcode').write_text('G1 X1 E1\n')
+            r,intaker=self.rig(root);r.register('_PACE',lambda c:None,extended=True)
+            r.p['save_variables']['variables'].update(preview_file='part.gcode',scale_xy_mid_x=140)
+            r.cmd('SCALE_APPLY X=100 Y=100')
+            req=intaker.pending.get_nowait()
+            self.assertEqual(140.,req[2]['mid_x'])
+            intake.persist(*req)
+            q=DurableQueue(data);self.addCleanup(q.close)
+            _,kind,snapshot=q.queued()[0]
+            payload=pp._intake_payload(kind.split(':',1)[1],snapshot,str(root))
+            self.assertEqual(1.4,payload['args']['scale_xy_mid_x'])
+
     def test_revision_change_fails_closed_before_transfer(self):
         with tempfile.TemporaryDirectory() as data:
             root=Path(data)/'gcodes';root.mkdir();source=root/'part.gcode';source.write_text('first')
@@ -95,6 +170,28 @@ class IntakeTests(unittest.TestCase):
             env['_durable_try'][0]=-1e9;exec(code,env)
             self.assertEqual(['1'*32,'2'*32],[x[2] for x in calls])
             self.assertEqual(['blocks','blocks'],[x[1] for x in q.queued()])
+
+    def test_saved_request_with_changed_source_reports_reason(self):
+        tree=ast.parse(Path(pp.__file__).read_text())
+        watch=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='watch')
+        node=next(n for n in ast.walk(watch) if isinstance(n,ast.If) and '_durable_try' in ast.unparse(n.test))
+        code=compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(node)],type_ignores=[])), '<watcher poll>', 'exec')
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();src=root/'part.gcode';src.write_text('first')
+            intake.persist(str(root),'twist',{'twist_file':'part.gcode','deg':15},'3'*32)
+            src.write_text('source replaced after acceptance')
+            journal=DurableQueue(data);self.addCleanup(journal.close)
+            sent=[]
+            env=dict(vars(pp),directory=str(root),busy=False,
+                     _JOB_STATE={'durable_journal':journal,'durable_ready':True,'durable_jobs':{},'lock':threading.Lock()},
+                     _durable_seen=set(),_durable_try=[-1e9],
+                     _durable_job=lambda *a:None,_spawn_job=lambda *a,**kw:self.fail('invalid job ran'),
+                     _moonraker_gcode=lambda msg,**kw:sent.append(msg) or True)
+            exec(code,env)
+            self.assertEqual([],journal.queued())
+            self.assertTrue(any('Queued source changed' in msg and 'failed' in msg for msg in sent))
+            with journal._connect() as db:
+                self.assertEqual('failed',db.execute('SELECT state FROM jobs').fetchone()[0])
 
     def test_real_klipper_parser_dispatches_generator_hold(self):
         with tempfile.TemporaryDirectory() as d:

@@ -405,3 +405,32 @@ Drucker-/Service-Integration und alle Familien sind damit nicht abgenommen.
 Einige aeltere Modifier uebergeben Auftraege noch ueber einzelne Nonces und
 konnten bei schneller wiederholter Eingabe ueberschrieben werden; das ist
 keine nachgewiesene verlustfreie mehrfache Queue-Annahme und bleibt offen.
+
+### Dauerhafte Queue: Scale, Twist, Mirror
+
+Scale, Twist und Mirror uebergeben neue LCD-/Makroanfragen nun wie Range und
+Texture an die asynchrone Klipper-Intake mit je eigenem Parameterschnappschuss
+und Request-ID. Erst die Persistenz bestaetigt `saved`; der bestehende
+Watcher/Worker uebernimmt die Auftraege in Reihenfolge, prueft die Quelle
+erneut und meldet validierte Ausgaben. Bereits vorhandene alte Nonce-Aufrufe
+bleiben im Watcher als Legacy-Pfad; neue Makroaufrufe erzeugen dort keinen
+Nonce. Queue-Clear/Stop nutzt die vorhandene Journal-Barriere. Ein geaenderter
+Quellstand wird als Fehler gemeldet, nicht unbemerkt auf einer anderen Datei
+ausgefuehrt. Ungueltige gespeicherte Anfragen melden nun auch den Grund in
+der Konsole. Die Auswahl ist weiterhin explizit.
+
+Offline: sieben direkt nacheinander eingegebene reale Makroaufrufe, darunter
+zweimal identisches Scale, wurden separat gespeichert, nach Journal-Neustart
+wieder geladen und vom realen Queue-Worker mit den drei echten Modifiern
+verarbeitet; sieben verschiedene Dateien, jeweils Abschlussstatus. Eine
+Mittelpunkt-only-Scale-Aenderung wird im Makro nicht mehr irrtuemlich als
+wirkungslos abgewiesen. Bei der Wiederholung zeigte sich eine `_2`-Kollision
+im gemeinsamen Transaktionspfad; er verwendet jetzt das vereinbarte `B`, und
+`B`-Marker bleiben bei erneutem Verkettungs-Namen erhalten. Keine wirkliche
+Druckerinstallation, kein Stromausfall-/hardwareseitiger End-to-End-Nachweis.
+
+Die Umstellung gilt nicht automatisch fuer Cake, Mold, Toolchain oder alle
+uebrigen alten Nonce-Kanaele; deren Mehrfachannahme bleibt offen. Auch die
+bestehende Transform-Preflight akzeptiert nicht nachgewiesen jede beliebige
+G-Code-Syntax. Diese Grenzen nicht als vollstaendige Erfuellung des
+uneingeschraenkten Modifier-Wunsches darstellen.
