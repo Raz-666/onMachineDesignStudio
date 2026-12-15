@@ -17466,6 +17466,13 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
                 pass
         del pending270[:]
 
+    def _publish270():
+        from r2_output_group import publish_group
+        try:
+            publish_group(pending270, tick=_job_tick)
+        finally:
+            _cleanup270()
+
     def _fuzz270(pts, li, amp=0.12):
         """R272 FUZZY surface: deterministic jitter on a wall loop, ONLY
         into the material. _cell_contours keeps the filled cells on the
@@ -18054,10 +18061,7 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
                      os.path.join(out_dir, fn290)))
                 files290.append(fn290)
 
-            for (t290, o290) in pending270:
-                # Do not clobber a file created after the name check.
-                os.link(t290, o290)
-                os.unlink(t290)
+            _publish270()
             if filled290:
                 notes.append('%d enclosed-hole cell fills across the '
                              'slabs - silhouette mode: through-holes '
@@ -18519,10 +18523,7 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
                      os.path.join(out_dir, fn290)))
                 files290.append(fn290)
 
-            for (t290, o290) in pending270:
-                # Do not clobber a file created after the name check.
-                os.link(t290, o290)
-                os.unlink(t290)
+            _publish270()
             if filled290:
                 notes.append('%d enclosed-hole cell fills across the '
                              'slabs - silhouette mode: through-holes '
@@ -19088,10 +19089,7 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
         if _commit270_done[0]:
             return
         _commit270_done[0] = True
-        for (tmp270, out270) in pending270:
-            # Fail explicitly rather than overwrite a competing writer.
-            os.link(tmp270, out270)
-            os.unlink(tmp270)
+        _publish270()
 
     _commit270()
 
@@ -32655,7 +32653,7 @@ def watch(directory, interval=5.0, once=False):
                              'mirror': apply_mirror}[kind]
                 args = dict(payload['args'])
                 if kind in ('scale', 'twist'):
-                    args['bed'] = _bed_limits(os.path.join(directory, rel))
+                    args['bed'] = _bed_limits(os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg'))
                 output, info = transform(src, out_dir=_gensub(directory, kind), **args)
                 print('[%s] %s: completed' % (kind, info.get('file', output)), flush=True)
                 outputs = [output]
@@ -32670,7 +32668,7 @@ def watch(directory, interval=5.0, once=False):
             elif kind == 'cake':
                 from r2_cake import cut_cake
                 outputs, info = cut_cake(src, out_dir=_gensub(directory, 'cake'),
-                                         bed=_bed_limits(os.path.join(directory, rel)),
+                                         bed=_bed_limits(os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')),
                                          tick=lambda: _job_tick(step=25),
                                          **dict(payload['args']))
                 print('[cake] %s: completed' % ', '.join(info['file']), flush=True)

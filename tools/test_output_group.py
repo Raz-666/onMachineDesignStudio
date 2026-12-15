@@ -1,0 +1,94 @@
+"""Fault injection for multi-output publishing, including real Cake path."""
+import errno
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import r2_cake
+import r2_output_group
+
+
+class GroupPublication(unittest.TestCase):
+    def test_failed_second_link_rolls_back_first_without_clobbering_competitor(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            a, b, x, y = [d / p for p in ('a.tmp', 'b.tmp', 'a.gcode', 'b.gcode')]
+            a.write_text('ours A'); b.write_text('ours B'); y.write_text('theirs')
+            with self.assertRaises(FileExistsError):
+                r2_output_group.publish_group([(str(a), str(x)), (str(b), str(y))])
+            self.assertFalse(x.exists()); self.assertEqual('theirs', y.read_text())
+            self.assertEqual('ours A', a.read_text())
+
+    def test_replaced_first_output_is_not_removed_on_failure(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            a, b, x, y = [d / p for p in ('a.tmp', 'b.tmp', 'a.gcode', 'b.gcode')]
+            a.write_text('ours A'); b.write_text('ours B')
+            real_link = os.link
+            def competing(src, dst, **kwargs):
+                if dst == str(y):
+                    x.unlink(); x.write_text('replacement')
+                    raise OSError(errno.EIO, 'failure')
+                return real_link(src, dst, **kwargs)
+            with patch.object(r2_output_group.os, 'link', side_effect=competing):
+                with self.assertRaises(OSError):
+                    r2_output_group.publish_group([(str(a), str(x)), (str(b), str(y))])
+            self.assertEqual('replacement', x.read_text()); self.assertFalse(y.exists())
+
+    def test_cake_later_finalization_cancel_leaves_no_output(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / 'part.gcode'
+            src.write_text('G90\nM83\n' + ''.join(
+                'G0 X90 Y90 Z%.3f\nG1 X130 Y90 E1 F1800\n' % (.2 + .2*i)
+                for i in range(20)))
+            actual = r2_cake._finalize_atomic
+            counter = [0]
+            class Cancel(Exception): pass
+            def finalize(*args, **kwargs):
+                counter[0] += 1
+                if counter[0] == 2: raise Cancel()
+                return actual(*args, **kwargs)
+            with patch.object(r2_cake, '_finalize_atomic', side_effect=finalize):
+                with self.assertRaises(Cancel):
+                    r2_cake.cut_cake(str(src), out_dir=d, z_offset=2)
+            self.assertEqual([src], list(Path(d).iterdir()))
+
+    def test_mold_real_multi_part_link_failure_cleans_all_staging(self):
+        import r2_postproc as pp
+        from r270_mold_check import write_shape
+        with tempfile.TemporaryDirectory() as d:
+            src = write_shape(d, 'cylinder.gcode', lambda z: 12.0, n_lay=20)
+            out = Path(d) / 'out'; out.mkdir()
+            real_link = os.link
+            counter = [0]
+            def fail_second(a, b, **kwargs):
+                counter[0] += 1
+                if counter[0] == 2: raise OSError(errno.ENOSPC, 'simulated')
+                return real_link(a, b, **kwargs)
+            with patch.object(r2_output_group.os, 'link', side_effect=fail_second):
+                with self.assertRaises(OSError):
+                    pp.make_mold(src, layout='FLAT', part='BOTH', out_dir=str(out))
+            self.assertEqual(2, counter[0])
+            self.assertEqual([], list(out.iterdir()))
+
+    def test_cake_link_failure_rolls_back_and_cleans_staging(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / 'part.gcode'
+            src.write_text('G90\nM83\n' + ''.join(
+                'G0 X90 Y90 Z%.3f\nG1 X130 Y90 E1 F1800\n' % (.2 + .2*i)
+                for i in range(20)))
+            real_link = os.link
+            counter = [0]
+            def fail_second(a, b, **kwargs):
+                counter[0] += 1
+                if counter[0] == 2: raise OSError(errno.ENOSPC, 'simulated')
+                return real_link(a, b, **kwargs)
+            with patch.object(r2_output_group.os, 'link', side_effect=fail_second):
+                with self.assertRaises(OSError):
+                    r2_cake.cut_cake(str(src), out_dir=d, z_offset=2)
+            self.assertEqual([src], list(Path(d).iterdir()))
+
+
+if __name__ == '__main__': unittest.main()

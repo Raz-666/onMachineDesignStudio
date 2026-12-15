@@ -196,7 +196,7 @@ def _rewrite_metadata_line(line, n_layers, used_types):
     return line
 
 
-def _finalize_atomic(body_tmp, dst_path, meta_line, n_layers, used_types, tick=None):
+def _finalize_atomic(body_tmp, dst_path, meta_line, n_layers, used_types, tick=None, stage=False):
     """Stream body_tmp into dst_path atomically with patched layer metadata."""
     out_dir = os.path.dirname(os.path.abspath(dst_path))
     fd, final_tmp = tempfile.mkstemp(prefix='.r2cake_', suffix='.tmp',
@@ -217,6 +217,8 @@ def _finalize_atomic(body_tmp, dst_path, meta_line, n_layers, used_types, tick=N
                         raw, n_layers, used_types))
             out.flush()
             os.fsync(out.fileno())
+        if stage:
+            return final_tmp
         # Never replace an existing file if another writer claimed the name
         # after the initial check. Publish the completed temp inode atomically
         # and follow the common B-collision naming convention.
@@ -234,7 +236,7 @@ def _finalize_atomic(body_tmp, dst_path, meta_line, n_layers, used_types, tick=N
             raise FileExistsError('cake: output variants exhausted')
         os.unlink(final_tmp)
         return candidate
-    except Exception:
+    except BaseException:
         try:
             os.unlink(final_tmp)
         except OSError:
@@ -521,6 +523,7 @@ def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
     paths = [p for p in (dst_up, dst_lo) if p]
 
     tmp_up = tmp_lo = None
+    staged = []
     fo_up = fo_lo = None
     try:
         if want_up:
@@ -949,13 +952,19 @@ def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
         if want_up:
             meta_u = ('; R2-CAKE: PART=UPPER LAYERS=%d LAYER_HEIGHT=%.3f\n'
                       % (st['U']['layers'], lh))
-            dst_up = _finalize_atomic(tmp_up, dst_up, meta_u,
-                                      st['U']['layers'], st['U']['types'], tick=tick)
+            staged.append((_finalize_atomic(tmp_up, dst_up, meta_u,
+                                      st['U']['layers'], st['U']['types'], tick=tick, stage=True), dst_up))
         if want_lo:
             meta_l = ('; R2-CAKE: PART=LOWER LAYERS=%d LAYER_HEIGHT=%.3f\n'
                       % (st['L']['layers'], lh))
-            dst_lo = _finalize_atomic(tmp_lo, dst_lo, meta_l,
-                                      st['L']['layers'], st['L']['types'], tick=tick)
+            staged.append((_finalize_atomic(tmp_lo, dst_lo, meta_l,
+                                      st['L']['layers'], st['L']['types'], tick=tick, stage=True), dst_lo))
+        from r2_output_group import publish_group
+        from r2_output_names import b_suffix
+        published = publish_group(staged, collision=lambda p: os.path.join(
+            os.path.dirname(p), b_suffix(os.path.basename(p))), tick=tick)
+        dst_up = published.pop(0) if want_up else None
+        dst_lo = published.pop(0) if want_lo else None
     finally:
         for fo in (fo_up, fo_lo):
             if fo is not None:
@@ -963,7 +972,7 @@ def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
                     fo.close()
                 except OSError:
                     pass
-        for tp in (tmp_up, tmp_lo):
+        for tp in (tmp_up, tmp_lo, *(p for p, _ in staged)):
             if tp is not None and os.path.exists(tp):
                 try:
                     os.unlink(tp)

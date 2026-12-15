@@ -118,6 +118,32 @@ class IntakeTests(unittest.TestCase):
             with journal._connect() as db:
                 self.assertEqual([('completed',)]*9,db.execute('SELECT state FROM jobs ORDER BY rowid').fetchall())
 
+    def test_scale_twist_and_cake_use_configured_bed_not_source_file(self):
+        from test_queue_lifecycle_block import QueueLifecycle, FUNCTIONS
+        import r2_cake
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir()
+            cfg=Path(data)/'config';cfg.mkdir()
+            (cfg/'printer.cfg').write_text('[gcode_macro _R2_CONFIG]\n'
+                'variable_bed_min_x: 4\nvariable_bed_max_x: 180\n'
+                'variable_bed_min_y: 6\nvariable_bed_max_y: 170\n')
+            source=root/'source.gcode';source.write_text('G1 X1 Y1 E1\n')
+            revision=pp._preview_key('',str(source))
+            _,_,_,env=QueueLifecycle().make_queue(root)
+            env['_job_report']=lambda *_:None
+            expected=(4.,6.,180.,170.);seen=[]
+            def transform(src, **kwargs):
+                seen.append(kwargs['bed']);return str(root/'result.gcode'),{'file':'result.gcode'}
+            def cake(src, **kwargs):
+                seen.append(kwargs['bed']);return [str(root/'result.gcode')],{'file':['result.gcode']}
+            env['apply_scale']=env['apply_twist']=transform
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+                         '<real durable callback>', 'exec'),env)
+            payload={'source':source.name,'revision':list(revision),'args':{}}
+            with patch.object(r2_cake,'cut_cake',side_effect=cake):
+                for kind in ('scale','twist','cake'):env['_durable_job'](kind,payload)()
+            self.assertEqual([expected]*3,seen)
+
     def test_collision_markers_stay_in_history_when_chaining(self):
         import r2_output_names as names
         self.assertEqual('Part-S110B-T15.gcode', names.b_suffix('Part-S110-T15.gcode'))
