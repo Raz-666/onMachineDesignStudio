@@ -351,3 +351,28 @@ Callback-Ausgabe-/Auswahlpfade aufgedeckt und behoben, siehe
 `QUEUE-LIFECYCLE-BLOCK.md`. Das schließt die noch dort beschriebenen
 Meldungs-, Validierungs- und Zustellgrenzen nicht ab. Historischer
 Projektabgleich und Installationsaudit bleiben die höchste Priorität.
+
+### Fortsetzung: SD-Ausgabe und Setup-Dienst
+
+Ein erfolgreicher, an `_SELECT_FILE` gemeldeter Generator aktualisiert bei
+sicher gehaltenem Startdialog nun unmittelbar auch `SD Card > Generated`:
+ein begrenztes RAM-Listenupdate ohne Verzeichnis-Vollscan, ohne Readerwechsel
+und ohne Druckstart. Der unabhaengige kleine Index darf bei laufendem
+Generatorhold kein zuvor ermitteltes, aelteres Ergebnis mehr aufspielen.
+Der normale grosse Watcher-Scan bleibt waehrend des Dialogs und Drucks
+pausiert. Der Pfad haengt von der Zustellung der Completion-Meldung ab;
+ein nicht gemeldeter oder nur teilweise abgeschlossener Job ist nicht
+automatisch sichtbar. Die bestehende Index-Auffrischung und die drei
+`Use fresh`-Zeilen bleiben erhalten. Kein Nachweis fuer native `vsdlist` oder
+Moonraker-Ansicht, keine reale MCU- oder Druckerpruefung.
+
+Setup-Abgleich: Das Diensttemplate ersetzte frueher nur `/home/pi/`; eine
+Paketkopie an anderer Stelle konnte so trotz Setup auf den falschen Watcher
+zeigen. `setup.sh` rendert User, konkreten Paketpfad und G-Code-Verzeichnis
+nun explizit mit `r2_service_unit.py`; Sonderzeichen werden fuer systemd
+escaped und ungueltige Vorlagen abgewiesen. Der Check weist nun auch auf
+fehlendes Pillow fuer bildbasierte Texture-MAPs im System-Python hin. Der
+Daemon-Kern und die anderen Imaging-Wege benoetigen nicht pauschal Pillow.
+Das ist ein Offline-Abgleich, keine durchgefuehrte Installation, kein
+systemd-/Pi-Hardwaretest. `update.sh`, weitere Archiv-/Legacy-Pfade sowie
+alle anderen projekweiten Integrationsfragen bleiben offen.

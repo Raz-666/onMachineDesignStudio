@@ -40,9 +40,26 @@ class HeldWorkflow(unittest.TestCase):
             self.assertEqual(['Scale/my part.gcode', 'Stencil/third.gcode',
                               'Collage/photo-Collage1.gcode'],
                              r.p['gcode_macro _STATE']['gen_ready_files'])
+            self.assertEqual(['Scale/my part.gcode', 'Stencil/third.gcode',
+                              'Collage/photo-Collage1.gcode'],
+                             r.p['gcode_macro _SDM']['gen_files'])
             self.assertEqual('old.gcode', Path(r.sd.current_file.name).name)
             self.assertEqual('waiting', r.p['gcode_macro _STATE']['mode'])
             self.assertEqual([], r.moves)
+
+    def test_fresh_result_does_not_touch_sd_index_after_decision_or_motion(self):
+        for scenario in ('position', 'decision', 'active', 'printing', 'unsafe'):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as d:
+                r=self.rig(d); r.p['gcode_macro _SDM']['gen_files']=['old.gcode']
+                if scenario == 'position': r.sd.file_position = 1
+                if scenario == 'decision': r.p['save_variables']['variables']['start_decision'] = 'as_sliced'
+                if scenario == 'active': r.sd.work_timer = object()
+                if scenario == 'printing': r.p['gcode_macro _STATE']['mode'] = 'printing'
+                name='../bad.gcode' if scenario == 'unsafe' else 'Scale/new.gcode'
+                r.cmd('_SELECT_FILE FILE="%s"' % name)
+                self.assertEqual(['old.gcode'], r.p['gcode_macro _SDM']['gen_files'])
+                self.assertEqual('old.gcode', Path(r.sd.current_file.name).name)
+                self.assertEqual([], r.moves)
 
     def test_switch_is_explicit_and_stays_held_even_with_confirmation_disabled(self):
         with tempfile.TemporaryDirectory() as d:
@@ -111,6 +128,9 @@ class HeldWorkflow(unittest.TestCase):
             self.assertEqual(['Scale/new.gcode'], files)
             r.cmd('_GEN_INDEX_SET FILES="Scale/new.gcode"')
             self.assertEqual(files, r.p['gcode_macro _SDM']['gen_files'])
+            r.p['save_variables']['variables']['gen_busy'] = 1
+            with self.assertRaises(r.g.error): r.cmd('_GEN_INDEX_SET FILES="Scale/new.gcode"')
+            r.p['save_variables']['variables']['gen_busy'] = 0
             r.sd.file_position = 1
             with self.assertRaises(r.g.error): r.cmd('_GEN_INDEX_SET FILES="Scale/new.gcode"')
             self.assertEqual(files, r.p['gcode_macro _SDM']['gen_files'])

@@ -19,7 +19,7 @@
 #                       variables.cfg reset.
 #                       mainboard pin or EBB CAN split chain
 #    3. Klipper stack   klipper / moonraker / mainsail services + API check
-#    4. Python          the watcher is stdlib-only -> compile + smoke check
+#    4. Python          watcher compile + optional image dependency check
 #    5. r2-postproc     systemd unit installed / enabled / running / CURRENT
 #                       (the unit file is templated to YOUR user + paths)
 #    6. KAMP            optional adaptive meshing & purging - detected,
@@ -326,7 +326,7 @@ fi
 #  4) Python for the watcher
 # =====================================================================================
 echo
-echo "--- 4) Python (the watcher is stdlib-only) ---------------------------------------"
+echo "--- 4) Python (watcher and image dependencies) --------------------------------------"
 if command -v python3 >/dev/null 2>&1; then
     PYV="$(python3 -V 2>&1)"
     ok "python3 present (${PYV})"
@@ -334,6 +334,14 @@ if command -v python3 >/dev/null 2>&1; then
         ok "r2_postproc.py compiles clean"
     else
         warn "r2_postproc.py does NOT compile - package broken?"
+    fi
+    # The daemon's core uses stdlib, but image-based texture maps import
+    # Pillow lazily in this SAME system Python, not the Klipper venv.
+    if /usr/bin/python3 -c 'from PIL import Image, ImageFilter' >/dev/null 2>&1; then
+        ok "Pillow available to watcher Python (image texture maps)"
+    else
+        warn "Pillow missing from watcher Python: image-based texture maps will fail"
+        info "   Debian/Raspberry Pi OS: sudo apt install python3-pil (or install Pillow for /usr/bin/python3)"
     fi
 else
     warn "python3 missing!  sudo apt install python3"
@@ -369,9 +377,12 @@ else
     # byte-identical there is NOTHING to do (the old flow asked for sudo and
     # rewrote an unchanged file - field log .81)
     _tmpl_unit="$(mktemp)"
-    sed -e "s|^User=.*|User=${USER_NAME}|" \
-        -e "s|/home/pi/|${HOME_DIR}/|g" \
-        "${DIR}/tools/r2-postproc.service" > "${_tmpl_unit}"
+    if ! python3 "${DIR}/tools/r2_service_unit.py" \
+        "${DIR}/tools/r2-postproc.service" "${USER_NAME}" "${DIR}" "${GC_DIR}" > "${_tmpl_unit}"; then
+        warn "cannot render watcher unit for this package - installation skipped"
+        rm -f "${_tmpl_unit}"
+        exit 1
+    fi
     _unit_current=0
     if [ "${INSTALLED}" -eq 1 ] && cmp -s "${_tmpl_unit}" /etc/systemd/system/r2-postproc.service 2>/dev/null; then
         _unit_current=1
@@ -397,8 +408,8 @@ else
                     || warn "service installation failed - manual steps in INSTALL.md 3d"
             else
                 info "no sudo - manual install:"
-                info "   sed -i 's|^User=.*|User=${USER_NAME}|; s|/home/pi/|${HOME_DIR}/|g' ${DIR}/tools/r2-postproc.service"
-                info "   sudo cp ${DIR}/tools/r2-postproc.service /etc/systemd/system/"
+                info "   python3 '${DIR}/tools/r2_service_unit.py' '${DIR}/tools/r2-postproc.service' '${USER_NAME}' '${DIR}' '${GC_DIR}' > /tmp/r2-postproc.service"
+                info "   sudo install -m 644 /tmp/r2-postproc.service /etc/systemd/system/r2-postproc.service"
                 info "   sudo systemctl daemon-reload && sudo systemctl enable --now r2-postproc"
             fi
         else

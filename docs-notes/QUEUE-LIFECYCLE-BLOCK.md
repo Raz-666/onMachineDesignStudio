@@ -130,3 +130,12 @@ Meldung. Andere Ausgaben und mehr als drei Platten bleiben auf die vorhandenen
 Listen-/Indexwege angewiesen; Zustellung und Druckerbetrieb sind nicht
 hardwaregetestet. Offline-Test: echter dauerhafter Range-Callback und Worker
 mit gueltiger und leerer Ausgabe, plus Parser-Test der drei frischen Eintraege.
+
+Die Completion-Nachricht aktualisiert bei sicherem Startdialog zusaetzlich
+`SD Card > Generated` direkt (bis zu 12 Eintraege), ohne den grossen Watcher
+aufzuwecken. Der Pfad bleibt bestaetigungspflichtig; unter Bewegung, nach
+Startentscheidung oder bei ungueltigem Namen wird die Liste nicht geaendert.
+Der begrenzte Index darf waehrend eines Generatorholds nicht mit einem alten
+Scanergebnis die Direktmeldung ueberschreiben. Alte Eintraege werden beim
+spaeteren Indexabgleich nachgezogen. Das ist kein Nachweis fuer die native
+Klipper-Dateiliste oder die Moonraker-Dateiverwaltung.
