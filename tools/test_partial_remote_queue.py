@@ -207,3 +207,31 @@ class PartialRemote(unittest.TestCase):
             intake.cancel_saved(str(root))
             doc=json.loads(manifest.read_text())
             self.assertEqual('CANCELLED',doc['pending_parts'][0]['status'])
+
+    def test_completed_plate_count_reconciles_after_lost_progress_write(self):
+        import r2_queue_intake as intake
+        with tempfile.TemporaryDirectory() as data,patch.dict('os.environ',{'R2_CATALOG_HOME':str(Path(data)/'cat')}):
+            root=Path(data)/'gcodes';root.mkdir();db=DurableQueue(data)
+            state,reg,msg,env=self.env(root,db,('_submit_strict_source_plates','_durable_job'))
+            report=Path(env['_submit_strict_source_plates'](source(prism(box(0,0,8,8))),basket(1),settings(),lambda:None)[0])
+            jid,kind,payload=db.queued()[0]
+            env['_spawn_job']('plate','a',env['_durable_job'](kind,payload),replay_id=jid)
+            with patch.object(intake,'mark_catalog_plate',side_effect=OSError('display storage unavailable')),patch.object(db,'_sync_catalog_completed',side_effect=OSError('power loss')):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertNotIn('finished_quantity',json.loads(report.read_text())['plates'][0])
+            db.close();db=DurableQueue(data);self.addCleanup(db.close)
+            self.assertEqual(1,json.loads(report.read_text())['plates'][0]['finished_quantity'])
+            db.reconcile_catalog_completed()
+            self.assertEqual(1,json.loads(report.read_text())['plates'][0]['finished_quantity'])
+
+    def test_terminal_failure_overrides_speculative_ready_count(self):
+        import r2_queue_intake as intake
+        with tempfile.TemporaryDirectory() as data,patch.dict('os.environ',{'R2_CATALOG_HOME':str(Path(data)/'cat')}):
+            root=Path(data)/'gcodes';root.mkdir();db=DurableQueue(data);self.addCleanup(db.close)
+            state,reg,msg,env=self.env(root,db,('_submit_strict_source_plates','_durable_job'))
+            report=Path(env['_submit_strict_source_plates'](source(prism(box(0,0,8,8))),basket(1),settings(),lambda:None)[0])
+            jid,kind,payload=db.queued()[0]
+            intake.mark_catalog_plate(str(root),{'folder':'Bricks','plan':payload['plan']},jid,1)
+            db.transition(jid,'queued','failed','validation failed')
+            item=json.loads(report.read_text())['plates'][0]
+            self.assertEqual('FAILED',item['status']);self.assertNotIn('finished_quantity',item)

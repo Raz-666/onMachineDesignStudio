@@ -153,3 +153,44 @@ class StrictSources(unittest.TestCase):
                 restored=env['_durable_job'](kind,db.queued()[0][2])()
             self.assertEqual(original,restored)
             self.assertTrue(all(Path(path).is_file() for path in restored))
+
+class OwnedStrictRecovery(unittest.TestCase):
+    def test_after_publication_report_failure_reuses_same_plate_after_restart(self):
+        import r2_queue_intake as intake
+        import r2_bricks_gcode
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir();db=DurableQueue(d)
+            state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            nodes=[copy.deepcopy(FUNCTIONS[n]) for n in ('_submit_strict_source_plates','_durable_job')]
+            exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<owned strict>','exec'),env)
+            report=Path(env['_submit_strict_source_plates'](source(prism(box(0,0,8,8))),basket(1),settings(),lambda:None)[0])
+            jid,kind,payload=db.queued()[0]
+            env['_spawn_job']('strict','first',env['_durable_job'](kind,payload),replay_id=jid)
+            with patch.object(intake,'update_strict_report',side_effect=OSError('simulated loss of receipt')):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            files=list(root.rglob('*.gcode'));self.assertEqual(1,len(files));first=files[0]
+            self.assertTrue(payload['owned_output']);self.assertTrue(first.is_file())
+            db.close();db=DurableQueue(d);self.addCleanup(db.close)
+            with db._connect() as sql:sql.execute('UPDATE job_retries SET due=0')
+            state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<owned strict restart>','exec'),env)
+            jid,kind,payload=db.queued()[0]
+            env['_spawn_job']('strict','second',env['_durable_job'](kind,payload),replay_id=jid);rid=state['job_ids']['second']
+            with patch.object(r2_bricks_gcode,'build',side_effect=AssertionError('must reuse existing output')):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(rid)['state'],reg.get(rid))
+            self.assertEqual([first],list(root.rglob('*.gcode')))
+            doc=json.loads(report.read_text());self.assertEqual('DONE',doc['plates'][0]['status'])
+            self.assertEqual(1,doc['plates'][0]['finished_quantity'])
+
+    def test_recovery_rejects_changed_output(self):
+        from r2_strict_plate_recovery import recover
+        import hashlib
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);plan='Teileplan-'+'a'*32;jid='b'*32
+            parent=root/'Bricks'/plan/'Platte-00001'/'Bricks'/'OriginalGcode-V0001'
+            parent.mkdir(parents=True)
+            f=parent/'V0001_Bricks_C4_P0001.gcode';f.write_text('modified\n')
+            (parent/'manifest.json').write_text(json.dumps({'plates':[{'file':f.name,'gcode_sha256':hashlib.sha256(b'original').hexdigest()}]}))
+            payload={'plan':plan,'number':1,'job_id':jid}
+            with self.assertRaisesRegex(ValueError,'differs'):recover(str(root),payload)

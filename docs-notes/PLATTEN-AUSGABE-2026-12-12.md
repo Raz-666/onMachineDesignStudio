@@ -23,8 +23,25 @@ Abgebrochene wartende strenge Bricks-Platten erhalten nun auch im jeweiligen
 Teileplan den Status `CANCELLED`. Das gilt für Einzelabbruch und Queue-Leeren;
 bei gleichzeitig laufenden Berichtsschreibvorgängen schützt eine gemeinsame
 Dateisperre vor verlorenen Änderungen. Beim Watcher-Neustart werden die letzten
-1000 Abbruch-/Unterbrechungseinträge mit ihren Berichten abgeglichen. Ein bei
-Neustart laufender Auftrag bleibt `INTERRUPTED` und wird nicht automatisch
-wiederholt. Der SQLite-Queuezustand bleibt maßgeblich, falls ein Bericht fehlt
+1000 Abbruch-/Unterbrechungseinträge mit ihren Berichten abgeglichen. Bei einem Neustart laufende Aufträge werden automatisch wieder in die
+Queue aufgenommen; ausdrücklich abgebrochene Aufträge bleiben abgebrochen. Der SQLite-Queuezustand bleibt maßgeblich, falls ein Bericht fehlt
 oder sein Schreiben fehlschlägt; eine unbegrenzte historische Nachholung ist
 nicht zugesagt.
+
+## Neustart zwischen Ausgabe und Bestätigung
+
+Neue strenge Bricks-Einzelplatten besitzen ein eigenes, dauerhaftes
+Ausgabeverzeichnis innerhalb ihres Teileplans. Ist die Ausgabe vor einem
+Neustart bereits vollständig veröffentlicht, aber noch nicht im Teileplan
+bestätigt worden, wird sie anhand des eigenen Manifests und Dateihashes
+wiedergefunden statt nochmals erzeugt. Unvollständige private Stagingordner
+dieses Plattenjobs werden beim erneuten Versuch entfernt. Bereits vor dieser
+Änderung angenommene Plattenjobs behalten ihr bisheriges Ausgabeformat.
+
+Nach einem Ausfall zwischen Queue-Abschluss und Fortschrittsmeldung werden
+kürzlich abgeschlossene Bricks-Platten beim Neustart erneut mit ihren
+Teileplänen abgeglichen; fehlende Fertig-Zähler werden idempotent nachgetragen.
+Die Queue bleibt maßgeblich, wenn eine Validierung scheitert: ein zuvor
+gemeldeter vorläufiger Fertigstatus wird dann als Fehler ausgewiesen.
+Andere Generatoren mit gruppenweiser Veröffentlichung besitzen diesen
+platteneigenen Wiederfindemechanismus nicht durchgehend.

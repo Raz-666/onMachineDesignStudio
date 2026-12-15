@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.28'
+POSTPROC_RELEASE = 'R2-2026-12-12.29'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -33923,7 +33923,7 @@ def watch(directory, interval=5.0, once=False):
                             part=dict(row);part['quantity']=1
                             records.append((jid,dict(source='original.json',source_copy=ref,revision=revision,
                                 row=part,settings=settings,number=len(records)+1,copy=copy_number,
-                                plan=os.path.basename(folder),plan_root=os.path.basename(os.path.abspath(directory)),job_id=jid,progress_parent=progress_parent)))
+                                plan=os.path.basename(folder),plan_root=os.path.basename(os.path.abspath(directory)),job_id=jid,progress_parent=progress_parent,owned_output=True)))
                     for _,payload in records:payload['total']=len(records)
                     manifest=dict(schema='r2-strict-source-plates/1',status='PLANNED' if records or deferred else 'NO_PARTS',
                         complete_requested_bom=not missing and not pending_parts,requested_instances=sum(row['quantity'] for row in rows),
@@ -34078,7 +34078,9 @@ def watch(directory, interval=5.0, once=False):
                 planpath=os.path.join(_gensub(directory,'bricks'),plan,'manifest.json')
                 with open(planpath,encoding='utf8') as stream:document=json.load(stream)
                 entry=document['plates'][payload['number']-1]
-                if entry.get('job_id') == payload.get('job_id',entry.get('job_id')) and entry.get('status') == 'DONE':
+                if entry.get('job_id') != payload.get('job_id',entry.get('job_id')):
+                    raise ValueError('strict plate job does not match plan')
+                if entry.get('status') == 'DONE':
                     from r2_job_service import validate_job_output
                     names=entry.get('files') or []
                     if names and all(isinstance(p,str) and not os.path.isabs(p) and
@@ -34087,7 +34089,13 @@ def watch(directory, interval=5.0, once=False):
                         if all(not os.path.islink(p) and validate_job_output(p,root_dir=directory)['ok'] for p in paths):
                             recovered=paths
                 try:
-                    outputs=recovered if recovered is not None else strict_build(frozen,[payload['row']],directory,tick=_job_tick,**payload['settings'])
+                    build_root=directory
+                    if payload.get('owned_output'):
+                        from r2_strict_plate_recovery import owned_root, recover
+                        build_root=owned_root(directory,payload)
+                        if recovered is None:
+                            recovered=recover(directory,payload,tick=_job_tick)
+                    outputs=recovered if recovered is not None else strict_build(frozen,[payload['row']],build_root,tick=_job_tick,**payload['settings'])
                 except Exception as exc:
                     # A cancellation, disk error or slicing failure is not proof
                     # that a catalogue part is missing. Keep the actual failure
@@ -34105,6 +34113,7 @@ def watch(directory, interval=5.0, once=False):
                     _job_report('CATALOG_PROGRESS KEY=%s READY=%d TOTAL=%d'%(progress['plan'],ready,total))
                 except (OSError,ValueError,TypeError,KeyError) as error:
                     print('[Bricks] Fortschritt nicht gespeichert: %r'%error,flush=True)
+                    _JOB_STATE['catalog_progress_restored']=False
                 _job_report('RESPOND MSG="Bricks Platte %d/%d fertig"' % (payload['number'],payload['total']))
             elif kind == 'strictplate':
                 import hashlib, shutil, tempfile
@@ -34150,6 +34159,7 @@ def watch(directory, interval=5.0, once=False):
                         _job_report('CATALOG_PROGRESS KEY=%s READY=%d TOTAL=%d'%(progress['plan'],ready,total))
                     except (OSError,ValueError,TypeError,KeyError) as error:
                         print('[Bricks] Fortschritt nicht gespeichert: %r'%error,flush=True)
+                        _JOB_STATE['catalog_progress_restored']=False
                 _job_report('RESPOND MSG="Bricks Platte %d/%d fertig"' % (payload['number'],payload['total']))
             elif kind == 'optimized':
                 import tempfile

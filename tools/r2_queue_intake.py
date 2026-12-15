@@ -1176,11 +1176,14 @@ def sync_catalog_terminal(root, records, state, reason):
                             item['status']=state;item['reason']=str(reason)[:500];changed=True
                     elif kind=='plate':
                         item=next((x for x in doc.get('plates',[]) if x.get('job_id')==jid),None)
-                        if item and item.get('status')!='DONE':
-                            item['status']=state;item['reason']=str(reason)[:500];changed=True
+                        if item and (item.get('status')!=state or item.get('reason')!=str(reason)[:500]):
+                            item['status']=state;item['reason']=str(reason)[:500];item.pop('finished_quantity',None);changed=True
                     else:
                         item=next((x for x in doc.get('pending_parts',[]) if x.get('job_id')==ref.get('job_id')),None)
-                        if item and not any(x.get('job_id')==jid for x in item.get('finished_plates',[])):
+                        if item:
+                            done=item.get('finished_plates',[])
+                            remaining=[x for x in done if x.get('job_id')!=jid]
+                            if len(remaining)!=len(done):item['finished_plates']=remaining;changed=True
                             failures=item.setdefault('failed_plates',[])
                             if not any(x.get('job_id')==jid for x in failures):
                                 failures.append(dict(job_id=jid,status=state,reason=str(reason)[:500]));changed=True
@@ -1198,3 +1201,63 @@ def sync_catalog_terminal(root, records, state, reason):
             pass
         except (OSError, ValueError, TypeError, KeyError):
             logging.exception('catalog terminal report update deferred')
+
+
+def sync_catalog_completed(root, records):
+    """Repair counts after the job committed but its display receipt did not."""
+    groups={}
+    for jid,kind,text in records:
+        if kind not in ('strictsource','bricksplate'):continue
+        try:
+            p=json.loads(text)['data'];ref=p.get('progress_parent')
+            if not ref:
+                ref=({'folder':'Bricks','plan':p['plan']} if kind=='strictsource' else
+                     {'folder':'BricksPractical','plan':'Batch-'+p['batch']})
+            folder,plan=ref.get('folder'),ref.get('plan')
+            quantity=1 if kind=='strictsource' else len(p['instances'])
+            if (folder not in ('Bricks','BricksPractical') or
+                not re.fullmatch(r'(?:Teileplan|Batch)-[0-9a-f]{32}',str(plan)) or
+                not re.fullmatch(r'[0-9a-f]{32}',str(jid)) or not 1<=quantity<=100000):
+                raise ValueError('invalid completed catalog record')
+            groups.setdefault((folder,plan),[]).append((jid,ref.get('job_id'),quantity))
+        except (ValueError,TypeError,KeyError):
+            logging.exception('invalid completed catalog record')
+    for (folder,plan),items in groups.items():
+        path=os.path.join(root,folder,plan)
+        try:
+            if any(os.path.islink(p) or not os.path.isdir(p) for p in (os.path.join(root,folder),path)):
+                raise ValueError('unsafe catalog report directory')
+            fd=os.open(os.path.join(path,'.report.lock'),os.O_CREAT|os.O_RDWR|getattr(os,'O_NOFOLLOW',0),0o600)
+            try:
+                st=os.fstat(fd)
+                if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:raise ValueError('unsafe catalog lock')
+                fcntl.flock(fd,fcntl.LOCK_EX)
+                report=os.path.join(path,'manifest.json');rfd=os.open(report,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+                with os.fdopen(rfd,encoding='utf8') as stream:doc=json.load(stream)
+                plates={x.get('job_id'):x for x in doc.get('plates',[])}
+                pending={x.get('job_id'):x for x in doc.get('pending_parts',[])};changed=False
+                for jid,parent,quantity in items:
+                    item=pending.get(parent) if parent else plates.get(jid)
+                    if item is None:continue
+                    if parent:
+                        failures=item.get('failed_plates',[])
+                        remaining=[x for x in failures if x.get('job_id')!=jid]
+                        if len(remaining)!=len(failures):item['failed_plates']=remaining;changed=True
+                        done=item.setdefault('finished_plates',[])
+                        if not any(x.get('job_id')==jid for x in done):
+                            done.append(dict(job_id=jid,quantity=quantity));changed=True
+                    elif item.get('status')!='DONE' or item.get('finished_quantity')!=quantity:
+                        item['status']='DONE';item['finished_quantity']=quantity;item.pop('reason',None);changed=True
+                if changed:
+                    raw=(json.dumps(doc,ensure_ascii=True,indent=2)+'\n').encode()
+                    tmpfd,tmp=tempfile.mkstemp(prefix='.report-',dir=path)
+                    try:
+                        with os.fdopen(tmpfd,'wb') as stream:stream.write(raw);stream.flush();os.fsync(stream.fileno())
+                        os.replace(tmp,report)
+                    finally:
+                        if os.path.exists(tmp):os.unlink(tmp)
+            finally:os.close(fd)
+        except FileNotFoundError:
+            pass
+        except (OSError,ValueError,TypeError,KeyError):
+            logging.exception('completed catalog progress reconciliation deferred')

@@ -63,6 +63,7 @@ class DurableQueue:
                 self.reconcile_strict_reports()
                 self.reconcile_deferred_plans()
                 self.reconcile_catalog_terminal()
+                self.reconcile_catalog_completed()
             except (OSError, ValueError, sqlite3.Error) as exc:
                 print('[queue] strict report reconciliation deferred: %s' % exc, flush=True)
         except BaseException:
@@ -270,6 +271,8 @@ class DurableQueue:
             self._sync_cancelled_report(record, detail or 'cancelled in queue')
         if target in ('cancelled','failed') and record:
             self._sync_catalog_terminal([record],target.upper(),detail or target)
+        if target == 'completed' and record:
+            self._sync_catalog_completed([record])
         if target in ('completed', 'failed', 'cancelled'):
             self._discard_snapshot(jid)
 
@@ -312,6 +315,25 @@ class DurableQueue:
             rows=list(db.execute("SELECT id,kind,payload,state,detail FROM jobs WHERE kind IN ('catalogplan','strictsource','bricksplate') AND state IN ('failed','cancelled') ORDER BY updated DESC LIMIT 1000"))
         for jid,kind,text,state,detail in rows:
             self._sync_catalog_terminal([(jid,kind,text)],state.upper(),detail)
+
+    def _sync_catalog_completed(self, records):
+        from r2_queue_intake import sync_catalog_completed
+        roots={}
+        for record in records:
+            try:
+                payload=json.loads(record[2])['data'];root=payload.get('plan_root','gcodes')
+                if not isinstance(root,str) or root in ('','.','..') or os.path.basename(root)!=root:
+                    raise ValueError('invalid catalog root')
+                roots.setdefault(root,[]).append(record)
+            except (ValueError,TypeError,KeyError):
+                print('[queue] invalid completed catalog reference',flush=True)
+        for root,items in roots.items():
+            sync_catalog_completed(os.path.join(os.path.dirname(self.path),root),items)
+
+    def reconcile_catalog_completed(self):
+        with self._connect() as db:
+            rows=list(db.execute("SELECT id,kind,payload FROM jobs WHERE kind IN ('strictsource','bricksplate') AND state='completed' ORDER BY updated DESC LIMIT 1000"))
+        self._sync_catalog_completed(rows)
 
     def _sync_strict_resumed(self, records):
         from r2_queue_intake import sync_strict_states
