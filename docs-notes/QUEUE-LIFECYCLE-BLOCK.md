@@ -362,3 +362,13 @@ interne Existenz-/Lesbarkeitskontrolle schützt den nächsten Schritt. Range
 erstellt in der Kette keine zeitaufwendigen Vorschau-Metadaten je Zwischenstand;
 die fertigen Ergebnisse werden finalisiert und über `_SELECT_FILE` in Generated
 angeboten, wie die einzeln ausgeführten Modifikatoren auch.
+
+### Wiederaufnahme nach unvollständiger Annahme
+
+Bleibt nach einem Absturz eine bereits vollständig kopierte Eingabedatei ohne
+Queue-Eintrag zurück, darf dieselbe Anfragekennung die Kopie nur nach einem
+Inhaltsvergleich mit der erneut eingereichten Quelle verwenden. Bei abweichendem
+Inhalt wird die Anfrage nicht bestätigt; die vorhandene Kopie wird nicht
+überschrieben. Verwaiste Verzeichnisse werden nicht automatisch anhand ihres
+Alters gelöscht, da noch eine langsame Annahme laufen könnte. Hier ist eine
+spätere sichere Bereinigung noch offen.

@@ -118,6 +118,19 @@ class FrozenSourceTests(unittest.TestCase):
             self.assertFalse((Path(d)/'.r2-queue-inputs'/('d'*32)).exists())
             self.assertFalse((Path(d)/'.r2-generator-queue.sqlite3').exists())
 
+    def test_crash_leftover_cannot_be_reused_for_changed_source(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir();source=root/'part.gcode';source.write_text('first')
+            jid='e'*32
+            ref,_,_=intake._copy_snapshot(str(root),source.name,jid,'source')
+            source.write_text('other')
+            with self.assertRaisesRegex(ValueError,'different source data'):
+                intake.persist(str(root),'twist',{'twist_file':source.name,'deg':15},jid)
+            self.assertEqual('first',Path(intake.resolve_snapshot(str(root),ref)).read_text())
+            self.assertFalse((Path(d)/'.r2-generator-queue.sqlite3').exists())
+            source.write_text('first')
+            self.assertEqual(jid,intake.persist(str(root),'twist',{'twist_file':source.name,'deg':15},jid))
+
     def test_cancel_cleanup_and_copy_not_symlink(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)/'gcodes';root.mkdir();source=root/'part.gcode';source.write_text('before')

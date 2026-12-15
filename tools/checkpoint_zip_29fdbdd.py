@@ -22,7 +22,7 @@ if path.exists() or side.exists():
 
 # Schlanker Produktfilter (wie tools/build_release_zip.py) + docs-notes/*.md oben.
 EXCLUDE_DIRS = {'.git', 'analyse', 'manual_work', '__pycache__', 'r2_backups', 'backups',
-                'testprotokolle', '.mypy_cache', '.ruff_cache', '.pytest_cache', '.audio_cache',
+                'testprotokolle', 'recovered-local', 'testkandidaten', '.mypy_cache', '.ruff_cache', '.pytest_cache', '.audio_cache',
                 '.venv', 'uploads_ref', 'releases', 'node_modules', 'dist', 'build', '.cache',
                 '.local', '.config', 'testfixtures', 'Unselected files'}
 EXCLUDE_FILES = ['*.zip', '*.zip.sha256', '*.log', '.env', '.env.*', '*catalog-secrets*.json',

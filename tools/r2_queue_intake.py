@@ -6,6 +6,7 @@ background thread validates file revisions and commits to SQLite; only its
 post-commit callback says SAVED. It never invokes printer objects off-reactor.
 """
 import json
+import hashlib
 import logging
 import os
 import queue
@@ -91,6 +92,25 @@ def _copy_snapshot(root, relative, request_id, role):
         finally: os.close(parentfd)
     dest = os.path.join(base, request_id, role, name)
     if os.path.lexists(dest):
+        # A crash may leave a complete copy without a database record. Never
+        # silently associate that copy with a different retry's file contents.
+        # Check both files while the selected source remains at its revision.
+        saved = resolve_snapshot(root, ref)
+        st = os.stat(saved)
+        def digest(path):
+            h = hashlib.sha256()
+            fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+            with os.fdopen(fd, 'rb') as f:
+                opened = os.fstat(f.fileno())
+                for block in iter(lambda: f.read(1024 * 1024), b''):
+                    h.update(block)
+                end = os.fstat(f.fileno())
+                identity = lambda x: (x.st_dev, x.st_ino, x.st_size, x.st_mtime_ns, x.st_ctime_ns)
+                if identity(opened) != identity(end):
+                    raise ValueError('file changed during queue retry')
+            return h.digest()
+        if st.st_size != before[4] or digest(saved) != digest(original) or _revision(root, relative) != before:
+            raise ValueError('request id already has different source data')
         st = os.stat(resolve_snapshot(root, ref))
         return ref, ['', dest, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns], False
     pending = None
