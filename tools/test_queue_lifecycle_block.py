@@ -350,19 +350,22 @@ class QueueLifecycle(unittest.TestCase):
             out=root/'Molds';out.mkdir()
             state,reg,messages,env=self.make_queue(root)
             def make_mold(*args, **kwargs):
+                if kwargs.get('plan_only'): return None, {'plate_count': 1}
+                target=Path(kwargs['out_dir'])
                 names=['Part%d.gcode' % i for i in range(4)]
-                for name in names:(out/name).write_text('G90\nG1 X1\n')
-                return str(out/names[0]), {'files': names}
-            env.update(_preview_key=lambda *a:(1,2,3), _gensub=lambda *a:str(out), make_mold=make_mold)
+                for name in names:(target/name).write_text('G90\nG1 X1\n')
+                return str(target/names[0]), {'files': names}
+            env.update(_preview_key=lambda *a:(1,2,3), _gensub=lambda *a:str(out), make_mold=make_mold,
+                       _finalize_before_ready=lambda *a,**k:None)
             exec(compile(ast.fix_missing_locations(ast.Module(body=[deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
                          '<actual multi callback>','exec'),env)
-            payload={'source':'source.gcode','revision':[1,2,3],'args':{},'plate_index':0,'plate_total':4}
+            payload={'source':'source.gcode','revision':[1,2,3],'args':{}}
             env['_spawn_job']('Mold','key',env['_durable_job']('mold',payload))
             jid=state['job_ids']['key']
             with self.assertRaises(StopWorker):env['_job_worker']()
             self.assertEqual('succeeded',reg.get(jid)['state'])
             for i in range(4):
-                self.assertIn('_SELECT_FILE FILE="Molds/Part%d.gcode"' % i, ''.join(messages))
+                self.assertIn('_SELECT_FILE FILE="Molds/source-Mold%d.gcode"' % (i+1), ''.join(messages))
 
     def test_error_reason_reaches_user_without_gcode_injection(self):
         with tempfile.TemporaryDirectory() as d:

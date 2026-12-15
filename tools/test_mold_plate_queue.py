@@ -26,6 +26,7 @@ class MoldPlateQueue(unittest.TestCase):
             journal.close();journal=DurableQueue(data);self.addCleanup(journal.close)
             state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
             exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<mold worker>','exec'),env)
+            prior=root/'Molds'/'shape-Mold1.gcode';prior.write_bytes(b'older output')
             ids=[];actual=env['make_mold']
             def fail_second(*args,**kw):
                 if kw.get('plate_index')==1:raise ValueError('injected second plate failure')
@@ -37,5 +38,8 @@ class MoldPlateQueue(unittest.TestCase):
             records=[reg.get(i) for i in ids]
             self.assertEqual(['succeeded','failed'],[r['state'] for r in records],records)
             self.assertTrue(Path(records[0]['outputs'][0]).is_file())
+            self.assertEqual('shape-Mold1B.gcode',Path(records[0]['outputs'][0]).name)
+            self.assertEqual(b'older output',prior.read_bytes())
+            self.assertTrue(pp._is_new_gen_path(str(Path(records[0]['outputs'][0]).relative_to(root))))
 
 if __name__=='__main__':unittest.main()

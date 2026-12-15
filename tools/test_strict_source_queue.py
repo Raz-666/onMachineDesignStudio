@@ -41,3 +41,22 @@ class StrictSources(unittest.TestCase):
             manifest=env['_submit_strict_source_plates'](source(prism(box(0,0,8,8))),rows,settings(),lambda:None)[0]
             doc=json.loads(Path(manifest).read_text());self.assertEqual(1,len(db.queued()))
             self.assertEqual(('absent',2),(doc['missing_parts'][0]['part'],doc['missing_parts'][0]['quantity']))
+
+    def test_cancel_and_processing_error_are_not_missing_parts(self):
+        import r2_postproc as pp
+        for error,expected in ((pp._JobCancelled('SKIP'),'CANCELLED'),(OSError('disk full'),'FAILED')):
+            with self.subTest(expected=expected), tempfile.TemporaryDirectory() as d:
+                root=Path(d)/'gcodes';root.mkdir();db=DurableQueue(d);self.addCleanup(db.close)
+                state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+                nodes=[copy.deepcopy(FUNCTIONS[n]) for n in ('_submit_strict_source_plates','_durable_job')]
+                exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<strict queue>','exec'),env)
+                manifest=env['_submit_strict_source_plates'](source(prism(box(0,0,8,8))),basket(1),settings(),lambda:None)[0]
+                jid,kind,payload=db.queued()[0]
+                env['_spawn_job']('strict plate','p',env['_durable_job'](kind,payload),replay_id=jid)
+                with patch('r2_bricks_gcode.build',side_effect=error):
+                    with self.assertRaises(StopWorker):env['_job_worker']()
+                doc=json.loads(Path(manifest).read_text())
+                self.assertEqual(expected,doc['plates'][0]['status'])
+                self.assertFalse(doc['complete_requested_bom'])
+                self.assertEqual([],doc['missing_parts'])
+                self.assertFalse(any('CATALOG_MISSING ACTION=append' in m for m in msg))

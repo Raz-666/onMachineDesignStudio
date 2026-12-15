@@ -33910,16 +33910,19 @@ def watch(directory, interval=5.0, once=False):
                     item['status']=state
                     if result:item['files']=[os.path.relpath(path,directory).replace(os.sep,'/') for path in result]
                     if reason:item['reason']=str(reason)[:500]
+                    if state in ('FAILED','CANCELLED'):
+                        document['complete_requested_bom']=False
                     atomic(planpath,(json.dumps(document,ensure_ascii=True,indent=2)+'\n').encode())
                 try:
                     outputs=strict_build(frozen,[payload['row']],directory,tick=_job_tick,**payload['settings'])
                 except Exception as exc:
-                    save_plate('FAILED',reason=exc)
+                    # A cancellation, disk error or slicing failure is not proof
+                    # that a catalogue part is missing. Keep the actual failure
+                    # on its plate; do not pollute another job's LCD list.
                     try:
-                        ident=re.sub(r'[^A-Za-z0-9._-]','',str(payload['row']['id']))[:24]
-                        color=re.sub(r'[^0-9]','',str(payload['row']['color']))[:6]
-                        _moonraker_gcode('CATALOG_MISSING ACTION=append ITEM=1x_%s_C%s' % (ident,color),retries=1)
-                    except Exception:pass
+                        save_plate('CANCELLED' if isinstance(exc,_JobCancelled) else 'FAILED',reason=exc)
+                    except Exception as report_error:
+                        print('[strict] could not update plate report: %r' % report_error,flush=True)
                     raise
                 save_plate('DONE',result=outputs)
                 _job_report('RESPOND MSG="Bricks Platte %d/%d fertig"' % (payload['number'],payload['total']))
@@ -34318,12 +34321,27 @@ def watch(directory, interval=5.0, once=False):
                             return _submit_stencil_plates(image,rel,revision,payload,plan,private,output_dir)
                 else:
                     args['plate_index']=payload['plate_index']
-                _, info = make_stencil(image, out_dir=output_dir, **args)
-                names = info.get('files') or []
-                if not names or any(not isinstance(f, str) or os.path.basename(f) != f for f in names):
-                    raise ValueError('stencil returned invalid output names')
-                outputs = [os.path.join(output_dir, name) for name in names]
-                _finalize_before_ready(outputs)
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import insert_marker, b_suffix
+                with tempfile.TemporaryDirectory(prefix='.r2stencil-final-',dir=output_dir) as private:
+                    _, info = make_stencil(image, out_dir=private, **args)
+                    names = info.get('files') or []
+                    if not names or any(not isinstance(f,str) or os.path.basename(f)!=f for f in names):
+                        raise ValueError('stencil returned invalid output names')
+                    staged=[os.path.join(private,name) for name in names]
+                    _finalize_before_ready(staged)
+                    if _image_revision(image) != tuple(args['source_revision']):
+                        raise ValueError('Queued image changed during generation; submit again')
+                    base=os.path.splitext(os.path.basename(rel))[0]
+                    targets=[]
+                    for i,path in enumerate(staged):
+                        index=payload.get('plate_index',i)+1
+                        marker=('Collage%d'%index if args['mode']=='COLLAGE' else
+                                ('Stencil%d'%index if payload.get('plate_total',len(staged))>1 else 'Stencil'))
+                        targets.append((path,os.path.join(output_dir,insert_marker(base,marker)+'.gcode')))
+                    outputs=publish_group(targets,collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),
+                                          tick=_job_tick,coherent=True)
                 print('[stencil] %s: %d plates completed' % (args['mode'], len(outputs)), flush=True)
             elif kind == 'toolchain':
                 import tempfile, shutil, uuid
@@ -34465,11 +34483,23 @@ def watch(directory, interval=5.0, once=False):
                         with tempfile.TemporaryDirectory(prefix='.r2mold-plan-',dir=mold_dir) as private:
                             return _submit_stencil_plates(src,rel,revision,payload,plan,private,mold_dir,kind='mold')
                 else:args['plate_index']=payload['plate_index']
-                _, info = make_mold(src, out_dir=mold_dir, **args)
-                files = info['files']
-                if not files or any(not isinstance(f, str) or os.path.basename(f) != f for f in files):
-                    raise ValueError('mold returned invalid output names')
-                outputs = [os.path.join(mold_dir, f) for f in files]
+                from r2_output_group import publish_group
+                from r2_output_names import insert_marker, b_suffix
+                with tempfile.TemporaryDirectory(prefix='.r2mold-final-',dir=mold_dir) as private:
+                    _, info = make_mold(src, out_dir=private, **args)
+                    files = info['files']
+                    if not files or any(not isinstance(f, str) or os.path.basename(f) != f for f in files):
+                        raise ValueError('mold returned invalid output names')
+                    staged=[os.path.join(private,name) for name in files]
+                    _finalize_before_ready(staged,src=src)
+                    if _preview_key('',src)!=revision:raise ValueError('Queued mold source changed during generation')
+                    targets=[]
+                    for i,path in enumerate(staged):
+                        number=(i if len(staged)>1 else payload.get('plate_index',0))+1
+                        marker='Mold'+(str(number) if len(staged)>1 or payload.get('plate_total',1)>1 else '')
+                        targets.append((path,os.path.join(mold_dir,insert_marker(rel,marker)+'.gcode')))
+                    outputs=publish_group(targets,collision=lambda p:os.path.join(mold_dir,b_suffix(os.path.basename(p))),
+                                          tick=_job_tick,coherent=True)
                 print('[mold] %d file(s) generated' % len(outputs), flush=True)
             elif kind == 'cake':
                 from r2_cake import cut_cake
