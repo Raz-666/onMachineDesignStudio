@@ -251,3 +251,17 @@ Litho-Pfad geprüft. 75 kombinierte Tests und bestehender Stempelcheck 19/19
 bestanden. Kein tatsächlicher Abdruck, Griff-/Passungs- oder Drucktest. Die
 bestehenden PDFs sind für diese neue Wahl noch nicht aktualisiert. Der übrige
 Bildblock, die Rund-Collage und der projektweite Altstandsabgleich sind offen.
+
+### Rund-Collage: laufender Entwurf (nicht druckfertig)
+
+`make_stencil(..., mode='COLLAGE')` ist ein unvollständiger Entwicklungsstand,
+noch nicht über LCD/Makro/Watcher erreichbar. Ein synthetisches Querformat
+(100 × 60 px, drei Tonwerte, 55 mm Bildkante, Bett 220 × 220 mm) erzeugte
+drei Dateien in etwa einer Sekunde; das ist kein Geometrie- oder Drucknachweis.
+Der bestehende Spray-Schablonentest lief mit 34/34 durch.
+Vor Integration müssen insbesondere Verbindungssicherheit (kein Publizieren
+loser Inseln), Loch-/Randgeometrie, Brim und Bettgrenzen, Abbruch-/Fehlerbereinigung
+mehrteiliger Ausgaben, Dateiliste/Löschen/Queue sowie reale Druckbarkeit geprüft
+und fertiggestellt werden. Die bestehende Dateiliste darf nicht durch einen
+breiten Namensfilter zum Löschen beliebiger Nutzerdateien erweitert werden.
+Der Projektabgleich und Installationsaudit sind weiterhin offen.

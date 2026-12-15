@@ -15982,10 +15982,62 @@ def _stencil_bridges267(mask, bw):
     return bridges, False
 
 
+def _collage_connect(mask, allowed, seed, width, limit=80):
+    """Connect printed islands to the round carrier with visible material webs.
+
+    Four-neighbour connectivity is intentional: corner-only contact is not a
+    printable attachment. Registration holes/outside the disk are forbidden.
+    The limited-area search is deterministic, not an optimal artwork layout.
+    """
+    from collections import deque
+    rows, cols = len(mask), len(mask[0])
+    width = max(1, int(width))
+    count = 0
+    for _ in range(limit + 1):
+        seen = [[False] * cols for _ in range(rows)]
+        q = deque([seed]); seen[seed[0]][seed[1]] = True
+        while q:
+            r, c = q.popleft()
+            for nr, nc in ((r-1,c),(r+1,c),(r,c-1),(r,c+1)):
+                if 0 <= nr < rows and 0 <= nc < cols and mask[nr][nc] and not seen[nr][nc]:
+                    seen[nr][nc] = True; q.append((nr,nc))
+        island = next(((r,c) for r in range(rows) for c in range(cols)
+                       if mask[r][c] and not seen[r][c]), None)
+        if island is None:
+            return count, True
+        if count == limit:
+            return count, False
+        # Grow a shortest allowed route from the disconnected component until
+        # it reaches the already connected carrier. Boundaries are respected.
+        queue = deque([island]); previous = {island: None}; target = None
+        while queue and target is None:
+            r,c = queue.popleft()
+            for nr,nc in ((r-1,c),(r+1,c),(r,c-1),(r,c+1)):
+                nxt = (nr,nc)
+                if (0 <= nr < rows and 0 <= nc < cols and allowed[nr][nc]
+                        and nxt not in previous):
+                    previous[nxt] = (r,c)
+                    if seen[nr][nc]:
+                        target = nxt
+                        break
+                    queue.append(nxt)
+        if target is None:
+            return count, False
+        while target is not None:
+            r,c = target
+            for rr in range(max(0,r-width//2), min(rows,r-width//2+width)):
+                for cc in range(max(0,c-width//2), min(cols,c-width//2+width)):
+                    if allowed[rr][cc]: mask[rr][cc] = True
+            target = previous[target]
+        count += 1
+    return count, False
+
+
 def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
                  frame_w=8.0, hole_d=4.2, negative=False, brim_loops=4,
                  material='PLA', bed=None, bed_margin=6.0, nozzle=0.4,
-                 out_dir='.', version=1, source_revision=None, algorithm='LINEAR'):
+                 out_dir='.', version=1, source_revision=None, algorithm='LINEAR',
+                 mode='SPRAY'):
     """R267 (J9): image -> SPRAY STENCILS, one flat plate per tone band.
 
     The image is contrast-stretched, quantized into `steps` tone bands
@@ -16000,7 +16052,10 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     thin plate, no slicer.
     Returns (first_path, info) with info['files'] = all stencil paths.
     """
-    single_stencil = int(steps or 3) == 1
+    mode = str(mode or 'SPRAY').upper()
+    if mode not in ('SPRAY', 'COLLAGE'):
+        raise ValueError('stencil mode must be SPRAY or COLLAGE')
+    single_stencil = mode == 'SPRAY' and int(steps or 3) == 1
     S = max(2, min(int(steps or 3), 4))
     size_mm = max(40.0, min(float(size_mm or 100.0), 220.0))
     layer_h = max(0.08, min(float(layer_h or 0.2), 0.24))
@@ -16033,8 +16088,19 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     ux1, uy1 = bx1 - bed_margin, by1 - bed_margin
     FR = max(3, int(round(frame_w / wid)))
     notes = []
-    _sc267 = min(1.0, (ux1 - ux0 - 2 * frame_w) / (cols * wid),
-                 (uy1 - uy0 - 2 * frame_w) / (rows * wid))
+    if mode == 'COLLAGE':
+        # A complete rectangle fits inside the circular image window: scale by
+        # its diagonal, never silently crop a portrait or landscape image.
+        FR = max(FR, int(math.ceil((hole_d + 4 * wid) / wid)))
+        reserve = _brim_gap(wid) + max(0, brim_loops - 1) * wid + wid
+        available = min(ux1 - ux0, uy1 - uy0) - 2 * reserve - 2 * FR * wid - 2 * wid
+        _diagonal = math.hypot(cols, rows) * wid
+        _sc267 = min(1.0, available / _diagonal)
+        if _sc267 <= 0:
+            raise ValueError('bed too small for round collage, registration and brim')
+    else:
+        _sc267 = min(1.0, (ux1 - ux0 - 2 * frame_w) / (cols * wid),
+                     (uy1 - uy0 - 2 * frame_w) / (rows * wid))
     if _sc267 < 0.999:
         cols = max(8, int(cols * _sc267))
         rows = max(8, int(rows * _sc267))
@@ -16044,6 +16110,16 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     height_real = rows * wid
     W = width_real + 2 * frame_w
     H = height_real + 2 * frame_w
+    if mode == 'COLLAGE':
+        # Make the full image rectangle fit within a circular window, retaining
+        # its aspect ratio. Outside the picture the background is tone zero.
+        _side = int(math.ceil(math.hypot(cols, rows))) + 2
+        W = H = (_side + 2 * FR) * wid
+        if W + 2 * reserve > min(ux1 - ux0, uy1 - uy0) + 1e-7:
+            raise ValueError('round collage plus brim does not fit the bed')
+        notes.append('round collage: entire aspect-ratio image fitted without cropping')
+        if negative:
+            notes.append('negative setting applies to spray stencils only')
 
     # image pipeline exactly like the litho FLAT mode: percentile stretch,
     # blur, contrast boost, NO mirror (top view reads straight), top at
@@ -16156,19 +16232,52 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
 
     # the full plate grid: frame ring + window; registration holes sit in
     # the four frame corners (identical cells in EVERY file = pin registry)
-    GR = rows + 2 * FR
-    GC = cols + 2 * FR
+    GR = (_side if mode == 'COLLAGE' else rows) + 2 * FR
+    GC = (_side if mode == 'COLLAGE' else cols) + 2 * FR
     _hr267 = (hole_d / 2.0) / wid
-    _hc267 = (FR / 2.0, FR / 2.0, GC - FR / 2.0, GR - FR / 2.0)
-    _holes267 = ((_hc267[0], _hc267[1]), (_hc267[2], _hc267[1]),
-                 (_hc267[0], _hc267[3]), (_hc267[2], _hc267[3]))
+    if mode == 'COLLAGE':
+        _cr = GC / 2.0
+        _reg_radius = (_side + FR) / 2.0
+        _holes267 = ((_cr - _reg_radius, _cr), (_cr + _reg_radius, _cr),
+                     (_cr, _cr - _reg_radius), (_cr, _cr + _reg_radius))
+        # Cell-centred round plate; register holes remain forbidden to bridges.
+        _allowed267 = [[(c + .5 - _cr)**2 + (r + .5 - _cr)**2 <= _cr**2 and
+                         all((c + .5 - hx)**2 + (r + .5 - hy)**2 > _hr267**2
+                             for hx, hy in _holes267)
+                        for c in range(GC)] for r in range(GR)]
+        _image_x = FR + (_side - cols) // 2
+        _image_y = FR + (_side - rows) // 2
+    else:
+        _hc267 = (FR / 2.0, FR / 2.0, GC - FR / 2.0, GR - FR / 2.0)
+        _holes267 = ((_hc267[0], _hc267[1]), (_hc267[2], _hc267[1]),
+                     (_hc267[0], _hc267[3]), (_hc267[2], _hc267[3]))
     bw = max(2, int(round(3.0 * nozzle / wid)))
     notes.append('bridges: %dx nozzle = %.1fmm (%d cells), registration '
-                 'holes %d x D%.1fmm in the frame corners'
-                 % (3, 3.0 * nozzle, bw, 4, hole_d))
+                 'holes %d x D%.1fmm in the %s'
+                 % (3, 3.0 * nozzle, bw, 4, hole_d,
+                    'round rim' if mode == 'COLLAGE' else 'frame corners'))
+    if mode == 'COLLAGE':
+        notes.append('manual stacking: base first then darker layers, align four holes on separate pins')
+        notes.append('carrier and joining webs remain visible, colors and pin fit require physical tests')
 
     def _plate267(band):
-        """Frame and window material; negative swaps the selected cutout."""
+        """Spray cutout or a round, cumulative printed collage layer."""
+        if mode == 'COLLAGE':
+            inner_radius = _side / 2.0
+            m = [[False] * GC for _ in range(GR)]
+            for r in range(GR):
+                for c in range(GC):
+                    if not _allowed267[r][c]:
+                        continue
+                    radial = math.hypot(c + .5 - _cr, r + .5 - _cr)
+                    # Continuous rim and base disk; upper layers contain only
+                    # increasingly dark areas plus the connecting rim.
+                    if radial >= inner_radius or band == 0:
+                        m[r][c] = True
+                    elif (_image_y <= r < _image_y + rows and
+                          _image_x <= c < _image_x + cols):
+                        m[r][c] = LV[r - _image_y][c - _image_x] >= band
+            return m
         m = [[True] * GC for _ in range(GR)]
         for r in range(rows):
             for c in range(cols):
@@ -16227,133 +16336,160 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     files = []
     masks = []
     bridges_all = []
-    jobs = ([(1, 'SchabloneMotiv')] if single_stencil else
-            [(k, 'Schablone%d' % (k + 1)) for k in range(S)])
+    jobs = ([(k, 'Collage%d' % (k + 1)) for k in range(S)] if mode == 'COLLAGE' else
+            ([(1, 'SchabloneMotiv')] if single_stencil else
+             [(k, 'Schablone%d' % (k + 1)) for k in range(S)]))
     for (band, label) in jobs:
         mask = _plate267(band)
-        nbr, ok = _stencil_bridges267(mask, bw)
+        if mode == 'COLLAGE':
+            # Start on an actual rim cell away from the four register holes.
+            seed = next(((_r, _c) for _r in range(GR) for _c in range(GC)
+                         if mask[_r][_c] and math.hypot(_c+.5-_cr, _r+.5-_cr) >= _side/2.0), None)
+            if seed is None:
+                raise ValueError('round collage has no carrier rim')
+            nbr, ok = _collage_connect(mask, _allowed267, seed, bw)
+        else:
+            nbr, ok = _stencil_bridges267(mask, bw)
         bridges_all.append(nbr)
         if not ok:
             notes.append('%s: bridge fallback - an island stayed separate'
                          ' after 80 bridges' % label)
         masks.append((label, mask))
-        fname = 'V%02d_%s_%s.gcode' % (
-            _next_gen_version(out_dir), label, stem)
-        fname = _dedupe_gen_fname(out_dir, fname)
-        out = os.path.join(out_dir, fname)
+        if mode == 'COLLAGE':
+            from r2_output_names import component, Output
+            fname = '%s-Collage%d.gcode' % (component(stem), band + 1)
+            publisher = Output(out_dir, fname)
+        else:
+            from contextlib import nullcontext
+            from types import SimpleNamespace
+            fname = 'V%02d_%s_%s.gcode' % (_next_gen_version(out_dir), label, stem)
+            fname = _dedupe_gen_fname(out_dir, fname)
+            out = os.path.join(out_dir, fname)
+            publisher = nullcontext(SimpleNamespace(path=out, publish=lambda: out))
         contours = _cell_contours(mask, x0, y0, wid)
         blocks = _blocks267(mask)
-        with open(out, 'w') as f:
-            sk = _Sink(f)
-            a = sk.append
-            a('; R267-STENCIL generated spray stencil - print it like any'
-              ' other file')
-            a(TAG)
-            a('; source %s (%dx%d px) -> %dx%d cells, band %s of %d,'
-              ' plate %.1f x %.1fmm, %d layers @%.2gmm = %.1fmm thick'
-              % (os.path.basename(src), w, h, cols, rows,
-                 band + 1 if band >= 0 else 'NEGATIVE', S,
-                 W, H, n_layers, layer_h, n_layers * layer_h))
-            a('; %s' % rep)
-            a('; plate = frame %.1fmm + material; cutouts = tone band %s;'
-              ' bridges %d x %.1fmm (3x nozzle) keep islands on the plate'
-              % (frame_w, 'ALL' if band < 0 else str(band + 1), nbr,
-                 3.0 * nozzle))
-            a('; registration: 4 holes D%.1fmm at the SAME bed position in'
-              ' every stencil - stack the plates on pins and spray in'
-              ' order: lightest first, darkest last (each darker layer'
-              ' sprays THROUGH its own stencil on top of the previous)'
-              % hole_d)
-            a('; %s' % ('NEGATIVE: cutouts and material swapped for band %d of %d'
-                        % (band + 1, S) if negative else
-                        'band %d of %d: cutout = this tone only'
-                        % (band + 1, S)))
-            for _n267 in notes:
-                a('; note: %s' % _n267)
-            a('; filament_type = %s' % material)
-            a('; layer_height = %.2g' % layer_h)
-            a('; nozzle_diameter = %.1f' % nozzle)
-            a('; line_width = %.2g' % wid)
-            a('; inner_wall_speed = 18')
-            a('; initial_layer_speed = 10')
-            a('; travel_speed = 120')
-            types = ['WALL-OUTER', 'SURFACE-BOTTOM', 'INFILL-SOLID',
-                     'SURFACE-TOP']
-            if brim_loops:
-                types.insert(0, 'BRIM')
-            a('_FILE_INFO MATERIAL=%s LAYER_HEIGHT=%.2g TOTAL_LAYERS=%d '
-              'LINE_WIDTH=%.2g LINE_WIDTH_FIRST=%.2g LINE_WIDTH_WALL=%.2g '
-              'FLOW_RATIO=1 NOZZLE=%.1f WALL_LOOPS=2 SPEED_INNER=18 '
-              'SPEED_FIRST=10 SPEED_TRAVEL=120 TYPES=%s BY_OBJECT=0'
-              % (material, layer_h, n_layers, wid, layer_h, wid, nozzle,
-                 ','.join(types)))
-            fpoly = ('[[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f]]'
-                     % (x0, y0, x0 + W, y0, x0 + W, y0 + H, x0, y0 + H))
-            a('EXCLUDE_OBJECT_DEFINE NAME=SCHABLONE CENTER=%.1f,%.1f '
-              'POLYGON=%s' % (cx, cy, fpoly))
-            a('PRINT_START MATERIAL=%s LAYER_HEIGHT=%.2g TOTAL_LAYERS=%d'
-              ' OUTER_WALL_SPEED=18' % (material, layer_h, n_layers))
-            a('G90')
-            a('M83')
-            a('M107   ; R267-STENCIL: first layer = fan off')
-            pen = _Pen(sk, jump_d=6.0)
-            outer_c = _rect_loop(x0, y0, x0 + W, y0 + H)
-            for li in range(1, n_layers + 1):
-                _job_tick()
-                z = round(li * layer_h, 3)
-                a(';LAYER_CHANGE')
-                a(';Z:%.3f' % z)
-                a('LAYER_MARK')
-                pen.set_z(z)
-                if li == 2:
-                    a('M106 S178   ; R267-STENCIL: part fan from layer 2')
-                a('EXCLUDE_OBJECT_START NAME=SCHABLONE')
-                if li == 1 and brim_loops:
-                    a(_apply_type_lines('BRIM'))
-                    for _b267 in range(brim_loops - 1, -1, -1):
-                        off = _brim_gap(wid) + _b267 * wid
-                        _emit_loop(pen, _poly_offset(outer_c, off),
-                                   e_wall, 900)
-                a(_apply_type_lines('WALL-OUTER'))
-                for _lp267 in contours:
-                    _emit_loop(pen, _lp267, e_wall,
-                               900 if li == 1 else 1800)
-                _ty267 = ('SURFACE-BOTTOM' if li == 1 else
-                          'SURFACE-TOP' if li == n_layers else 'INFILL-SOLID')
-                a(';TYPE:%s' % {'SURFACE-BOTTOM': 'Bottom surface',
-                                'SURFACE-TOP': 'Top surface',
-                                'INFILL-SOLID': 'Internal solid infill',
-                                }[_ty267])
-                a('APPLY_TYPE TYPE=%s' % _ty267)
-                # Fill the actual boolean material mask, not diagonal hatches
-                # of zero-height one-row rectangles. NEVER extrude connectors
-                # across cutouts (the generic serpentine helper may bridge gaps).
-                for r, row in enumerate(mask):
-                    for c_a, c_b in _runs267(row):
-                        yy = y0 + (r + .5) * wid
-                        left, right = x0 + (c_a + .5)*wid, x0 + (c_b + .5)*wid
-                        if c_a == c_b:
-                            p, q = (left, yy-wid*.25), (left, yy+wid*.25)
-                        else:
-                            p, q = (left, yy), (right, yy)
-                            if r % 2: p, q = q, p
-                        pen.travel(*p)
-                        pen.extrude(q[0], q[1], math.dist(p,q)*e_wall,
-                                    1200 if li == 1 else 2400)
-                a('EXCLUDE_OBJECT_END NAME=SCHABLONE')
-            a('M107')
-            a('PRINT_END')
-            sk.flush()
-        _gen_normalize_speeds(out)
-        files.append(fname)
+        with publisher as _publisher:
+            with open(_publisher.path, 'w') as f:
+                sk = _Sink(f)
+                a = sk.append
+                a('; R2-COLLAGE round stacked color layer - manual assembly' if mode == 'COLLAGE' else
+                  '; R267-STENCIL generated spray stencil - print it like any other file')
+                a(TAG)
+                a('; source %s (%dx%d px) -> %dx%d cells, band %s of %d,'
+                  ' plate %.1f x %.1fmm, %d layers @%.2gmm = %.1fmm thick'
+                  % (os.path.basename(src), w, h, cols, rows,
+                     band + 1 if band >= 0 else 'NEGATIVE', S,
+                     W, H, n_layers, layer_h, n_layers * layer_h))
+                a('; %s' % rep)
+                if mode == 'COLLAGE':
+                    a('; round layer %d/%d: base then cumulative dark regions; printed separately' % (band + 1, S))
+                    a('; four identical holes in the carrier rim; align on separate pins')
+                    a('; visible connecting webs remain part of the artwork; review and fit-test')
+                else:
+                    a('; plate = frame %.1fmm + material; cutouts = tone band %s;'
+                      ' bridges %d x %.1fmm (3x nozzle) keep islands on the plate'
+                      % (frame_w, 'ALL' if band < 0 else str(band + 1), nbr,
+                         3.0 * nozzle))
+                    a('; registration: 4 holes D%.1fmm at the SAME bed position in'
+                      ' every stencil - stack the plates on pins and spray in'
+                      ' order: lightest first, darkest last (each darker layer'
+                      ' sprays THROUGH its own stencil on top of the previous)'
+                      % hole_d)
+                    a('; %s' % ('NEGATIVE: cutouts and material swapped for band %d of %d'
+                                % (band + 1, S) if negative else
+                                'band %d of %d: cutout = this tone only'
+                                % (band + 1, S)))
+                for _n267 in notes:
+                    a('; note: %s' % _n267)
+                a('; filament_type = %s' % material)
+                a('; layer_height = %.2g' % layer_h)
+                a('; nozzle_diameter = %.1f' % nozzle)
+                a('; line_width = %.2g' % wid)
+                a('; inner_wall_speed = 18')
+                a('; initial_layer_speed = 10')
+                a('; travel_speed = 120')
+                types = ['WALL-OUTER', 'SURFACE-BOTTOM', 'INFILL-SOLID',
+                         'SURFACE-TOP']
+                if brim_loops:
+                    types.insert(0, 'BRIM')
+                a('_FILE_INFO MATERIAL=%s LAYER_HEIGHT=%.2g TOTAL_LAYERS=%d '
+                  'LINE_WIDTH=%.2g LINE_WIDTH_FIRST=%.2g LINE_WIDTH_WALL=%.2g '
+                  'FLOW_RATIO=1 NOZZLE=%.1f WALL_LOOPS=2 SPEED_INNER=18 '
+                  'SPEED_FIRST=10 SPEED_TRAVEL=120 TYPES=%s BY_OBJECT=0'
+                  % (material, layer_h, n_layers, wid, layer_h, wid, nozzle,
+                     ','.join(types)))
+                fpoly = ('[[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f]]'
+                         % (x0, y0, x0 + W, y0, x0 + W, y0 + H, x0, y0 + H))
+                a('EXCLUDE_OBJECT_DEFINE NAME=SCHABLONE CENTER=%.1f,%.1f '
+                  'POLYGON=%s' % (cx, cy, fpoly))
+                a('PRINT_START MATERIAL=%s LAYER_HEIGHT=%.2g TOTAL_LAYERS=%d'
+                  ' OUTER_WALL_SPEED=18' % (material, layer_h, n_layers))
+                a('G90')
+                a('M83')
+                a('M107   ; R267-STENCIL: first layer = fan off')
+                pen = _Pen(sk, jump_d=6.0)
+                outer_c = (_circle(cx, cy, W / 2.0, 96) if mode == 'COLLAGE'
+                           else _rect_loop(x0, y0, x0 + W, y0 + H))
+                for li in range(1, n_layers + 1):
+                    _job_tick()
+                    z = round(li * layer_h, 3)
+                    a(';LAYER_CHANGE')
+                    a(';Z:%.3f' % z)
+                    a('LAYER_MARK')
+                    pen.set_z(z)
+                    if li == 2:
+                        a('M106 S178   ; R267-STENCIL: part fan from layer 2')
+                    a('EXCLUDE_OBJECT_START NAME=SCHABLONE')
+                    if li == 1 and brim_loops:
+                        a(_apply_type_lines('BRIM'))
+                        for _b267 in range(brim_loops - 1, -1, -1):
+                            off = _brim_gap(wid) + _b267 * wid
+                            _emit_loop(pen, _poly_offset(outer_c, off),
+                                       e_wall, 900)
+                    a(_apply_type_lines('WALL-OUTER'))
+                    for _lp267 in contours:
+                        _emit_loop(pen, _lp267, e_wall,
+                                   900 if li == 1 else 1800)
+                    _ty267 = ('SURFACE-BOTTOM' if li == 1 else
+                              'SURFACE-TOP' if li == n_layers else 'INFILL-SOLID')
+                    a(';TYPE:%s' % {'SURFACE-BOTTOM': 'Bottom surface',
+                                    'SURFACE-TOP': 'Top surface',
+                                    'INFILL-SOLID': 'Internal solid infill',
+                                    }[_ty267])
+                    a('APPLY_TYPE TYPE=%s' % _ty267)
+                    # Fill the actual boolean material mask, not diagonal hatches
+                    # of zero-height one-row rectangles. NEVER extrude connectors
+                    # across cutouts (the generic serpentine helper may bridge gaps).
+                    for r, row in enumerate(mask):
+                        for c_a, c_b in _runs267(row):
+                            yy = y0 + (r + .5) * wid
+                            left, right = x0 + (c_a + .5)*wid, x0 + (c_b + .5)*wid
+                            if c_a == c_b:
+                                p, q = (left, yy-wid*.25), (left, yy+wid*.25)
+                            else:
+                                p, q = (left, yy), (right, yy)
+                                if r % 2: p, q = q, p
+                            pen.travel(*p)
+                            pen.extrude(q[0], q[1], math.dist(p,q)*e_wall,
+                                        1200 if li == 1 else 2400)
+                    a('EXCLUDE_OBJECT_END NAME=SCHABLONE')
+                a('M107')
+                a('PRINT_END')
+                sk.flush()
+            _gen_normalize_speeds(_publisher.path)
+            out = _publisher.publish()
+        files.append(os.path.basename(out))
 
     info = {'file': files[0], 'files': list(files), 'source':
             os.path.basename(src), 'kind': 'stencil-set',
             'width': W, 'height': H, 'layers': n_layers, 'steps': 1 if single_stencil else S,
             'thickness': n_layers * layer_h, 'bridges': bridges_all,
-            'hole_d': hole_d, 'frame': frame_w, 'notes': notes,
+            'hole_d': hole_d, 'frame': (FR * wid if mode == 'COLLAGE' else frame_w), 'notes': notes,
             'masks': masks, 'bands': _cnt267, 'grid': (GR, GC),
-            'window': (FR, FR, cols, rows), 'negative': bool(negative)}
+            'window': ((_image_x, _image_y, cols, rows) if mode == 'COLLAGE'
+                       else (FR, FR, cols, rows)),
+            'mode': mode, 'registration_cells': _holes267,
+            'negative': bool(negative) if mode == 'SPRAY' else False}
     return os.path.join(out_dir, files[0]), info
 
 
