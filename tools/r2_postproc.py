@@ -28846,6 +28846,15 @@ def _moonraker_gcode(script, host='127.0.0.1', port=7125, timeout=8.0,
     return False
 
 
+def _queue_error_message(detail, limit=160):
+    """Bound and neutralize untrusted exceptions before embedding in G-code."""
+    text = str(detail or 'unknown error')
+    text = ''.join(' ' if ord(ch) < 32 or ord(ch) == 127 or ch in '\";#' else ch
+                   for ch in text)
+    text = ' '.join(text.split())
+    return (text[:limit - 3] + '...') if len(text) > limit else text or 'unknown error'
+
+
 # Final output announcements made by a queued callback are buffered in the
 # callback thread. They are released by the worker only after output checks.
 _JOB_REPORT_CONTEXT = threading.local()
@@ -32333,9 +32342,11 @@ def watch(directory, interval=5.0, once=False):
                         print(f'[job:{name}] error: {e!r}', flush=True)
                         try:
                             _moonraker_gcode(
-                                'RESPOND MSG="[queue] %s ABORTED - see host log"\n'
+                                'RESPOND MSG="[queue] %s failed: %s"\n'
                                 'M117 %s error\n_SOUND_LIB NAME=r2_error'
-                                % (name, name))
+                                % (_queue_error_message(name, 35),
+                                   _queue_error_message(e),
+                                   _queue_error_message(name, 35)))
                         except Exception:                       # noqa: BLE001
                             pass
                     outs = []
@@ -32472,8 +32483,10 @@ def watch(directory, interval=5.0, once=False):
                     if _failed:
                         try:
                             _moonraker_gcode(
-                                'RESPOND MSG="[queue] %s failed validation or finalization - inspect watcher log"\n'
-                                'M117 Generator error\n_SOUND_LIB NAME=r2_error' % name)
+                                'RESPOND MSG="[queue] %s failed: %s"\n'
+                                'M117 Generator error\n_SOUND_LIB NAME=r2_error'
+                                % (_queue_error_message(name, 35),
+                                   _queue_error_message(_durable_detail)))
                         except Exception:                       # noqa: BLE001
                             pass
                     else:
@@ -33097,7 +33110,7 @@ def watch(directory, interval=5.0, once=False):
                 # pre-print modifiers; other jobs remain frozen during print.
                 _dialog_ready = not _printer_busy(allow_waiting=True)
                 _dialog_jobs = ('range_nonce', 'blocks_nonce', 'texture_nonce',
-                                'scale_nonce', 'twist_nonce', 'mirror_nonce',
+                                'mold_nonce', 'scale_nonce', 'twist_nonce', 'mirror_nonce',
                                 'cake_nonce', 'stringart_nonce', 'toolchain_nonce',
                                 'toolchain_add_nonce', 'toolchain_load_nonce',
                                 'toolchain_op_nonce', 'toolchain_save_nonce')
@@ -34590,9 +34603,12 @@ def watch(directory, interval=5.0, once=False):
                         return dflt
                     return v in ('true', '1', 'on', 'yes')
 
-                _m_src270 = os.path.basename(
-                    str(rv.get('mold_file', '') or ''))
-                _m_p270 = os.path.join(directory, _m_src270)
+                _m_src270 = str(rv.get('mold_file', '') or '').strip()
+                _m_p270 = ''
+                if _m_src270:
+                    if _m_src270.startswith('/'):
+                        raise ValueError('source must be relative to SD root')
+                    _m_src270, _m_p270 = _file_fix_target(directory, _m_src270)
                 if not _m_src270:
                     _moonraker_gcode(
                         'RESPOND MSG="Mold: no file selected - pick one '
@@ -35509,9 +35525,11 @@ def watch(directory, interval=5.0, once=False):
             _scn176 = rv.get('scale_nonce', '')
             if _scn176 and _scn176 != last_scale_nonce:
                 last_scale_nonce = _scn176
-                _srel176 = str(rv.get('scale_file', '') or '').strip().lstrip('/')
-                if '..' in _srel176 or _srel176.startswith('/'):
-                    _srel176 = os.path.basename(_srel176)
+                _srel176 = str(rv.get('scale_file', '') or '').strip()
+                if _srel176:
+                    if _srel176.startswith('/'):
+                        raise ValueError('source must be relative to SD root')
+                    _srel176, _ = _file_fix_target(directory, _srel176)
                 _sx176 = float(rv.get('scale_x', 100) or 100) / 100.0
                 _sy176 = float(rv.get('scale_y', 100) or 100) / 100.0
                 # R216 taper: top factors (0 = off -> same as the bottom)
@@ -35601,9 +35619,11 @@ def watch(directory, interval=5.0, once=False):
             _twn216 = rv.get('twist_nonce', '')
             if _twn216 and _twn216 != last_twist_nonce:
                 last_twist_nonce = _twn216
-                _twrel216 = str(rv.get('twist_file', '') or '').strip().lstrip('/')
-                if '..' in _twrel216 or _twrel216.startswith('/'):
-                    _twrel216 = os.path.basename(_twrel216)
+                _twrel216 = str(rv.get('twist_file', '') or '').strip()
+                if _twrel216:
+                    if _twrel216.startswith('/'):
+                        raise ValueError('source must be relative to SD root')
+                    _twrel216, _ = _file_fix_target(directory, _twrel216)
                 _twdeg216 = float(rv.get('twist_deg', 30) or 30)
                 _twbed216 = _bed_limits(os.path.join(
                     directory, _twrel216) if _twrel216 else directory)
@@ -35656,9 +35676,11 @@ def watch(directory, interval=5.0, once=False):
             _mn224 = rv.get('mirror_nonce', '')
             if _mn224 and _mn224 != last_mirror_nonce:
                 last_mirror_nonce = _mn224
-                _mrel224 = str(rv.get('mirror_file', '') or '').strip().lstrip('/')
-                if '..' in _mrel224 or _mrel224.startswith('/'):
-                    _mrel224 = os.path.basename(_mrel224)
+                _mrel224 = str(rv.get('mirror_file', '') or '').strip()
+                if _mrel224:
+                    if _mrel224.startswith('/'):
+                        raise ValueError('source must be relative to SD root')
+                    _mrel224, _ = _file_fix_target(directory, _mrel224)
                 _maxis224 = str(rv.get('mirror_axis', 'x') or 'x').strip().lower()[:1]
                 _mobj224 = str(rv.get('mirror_obj', '') or '').strip()
                 if not _mrel224:
@@ -35989,8 +36011,10 @@ def watch(directory, interval=5.0, once=False):
                 if '..' in _tcp259.split('/'):
                     raise ValueError('preset paths may not climb up (..)')
                 _tcr259 = str(rv.get('toolchain_file', '') or '').strip()
-                if '..' in _tcr259 or _tcr259.startswith('/'):
-                    _tcr259 = os.path.basename(_tcr259)
+                if _tcr259:
+                    if _tcr259.startswith('/'):
+                        raise ValueError('source must be relative to SD root')
+                    _tcr259, _ = _file_fix_target(directory, _tcr259)
                 _tcpre259 = None          # Datei-Modus: das Preset
                 _tcjobs259 = None         # Listen-Modus: die Jobs
                 _tcl259 = None
@@ -36179,15 +36203,17 @@ def watch(directory, interval=5.0, once=False):
             _ccn177 = rv.get('cake_nonce', '')
             if _ccn177 and _ccn177 != last_cake_nonce:
                 last_cake_nonce = _ccn177
-                _crel177 = str(rv.get('cake_file', '') or '').strip().lstrip('/')
-                if '..' in _crel177 or _crel177.startswith('/'):
-                    _crel177 = os.path.basename(_crel177)
+                _crel177 = str(rv.get('cake_file', '') or '').strip()
+                if _crel177:
+                    if _crel177.startswith('/'):
+                        raise ValueError('source must be relative to SD root')
+                    _crel177, _ = _file_fix_target(directory, _crel177)
                 # R224 (.136s field log): yaw is GONE from the tool
                 # (it pointed the tilt - pitch/roll alone say it all)
                 _cyaw177 = 0.0
                 _cpit177 = float(rv.get('cake_pitch', 0) or 0)
                 _croll177 = float(rv.get('cake_roll', 0) or 0)
-                _czoff177 = float(rv.get('cake_zoff', 5) or 5)
+                _czoff177 = float(rv.get('cake_zoff', 5))
                 _cpart177 = str(rv.get('cake_part', 'BOTH')
                                 or 'BOTH').upper()
                 _creo177 = str(rv.get('cake_reorient', 1)) in ('1', 'True', 'true', 'on')

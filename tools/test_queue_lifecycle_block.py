@@ -335,6 +335,18 @@ class QueueLifecycle(unittest.TestCase):
                 self.assertEqual('succeeded' if valid else 'failed',reg.get(jid)['state'])
                 self.assertEqual(valid, any('_SELECT_FILE FILE="Range/new.gcode"' in m for m in messages))
 
+    def test_error_reason_reaches_user_without_gcode_injection(self):
+        with tempfile.TemporaryDirectory() as d:
+            state,reg,messages,env=self.make_queue(d)
+            def fail(): raise ValueError('Source changed; reselect "part"\nM112')
+            env['_spawn_job']('Texture','key',fail)
+            with self.assertRaises(StopWorker): env['_job_worker']()
+            report=next(m for m in messages if '[queue] Texture failed:' in m)
+            self.assertIn('Source changed',report)
+            self.assertNotIn('\nM112', report)
+            self.assertNotIn(';',report)
+            self.assertLessEqual(len(pp._queue_error_message('x'*500)),160)
+
     def test_success_report_waits_for_validation_and_postprocessing(self):
         with tempfile.TemporaryDirectory() as d:
             state,reg,messages,env=self.make_queue(d)

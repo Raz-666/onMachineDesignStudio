@@ -376,3 +376,32 @@ Daemon-Kern und die anderen Imaging-Wege benoetigen nicht pauschal Pillow.
 Das ist ein Offline-Abgleich, keine durchgefuehrte Installation, kein
 systemd-/Pi-Hardwaretest. `update.sh`, weitere Archiv-/Legacy-Pfade sowie
 alle anderen projekweiten Integrationsfragen bleiben offen.
+
+### Pre-Print-Quellen, gehaltener Dialog und Fehlerausgabe
+
+Der Pfadabgleich fand drei Modifier-Makros (Twist, Mirror, Cake), die ein
+explizites FILE aus einem Unterordner ablehnten, obwohl deren eigene Ausgaben
+in Unterordnern liegen. Sie akzeptieren jetzt relative G-Code-Pfade sowohl
+explizit als auch aus `preview_file`. Auch Toolchain validiert die
+Vorschauquelle, nicht nur ein explizites FILE. Der Watcher verwirft bei Scale,
+Twist, Mirror, Cake und Toolchain ungueltige oder aus dem SD-Root weisende
+Quellen statt sie still auf einen gleichnamigen Root-Basename umzudeuten.
+Wiederholte Anwendung und explizite Auswahl bleiben moeglich.
+
+Mold war im gehaltenen Startdialog bei Klipper-Status `paused` faelschlich
+blockiert, und der Watcher kuerzte zusaetzlich seine Quelle auf den Basename.
+Ein sicher bei Position 0 gehaltener und noch nicht entschiedener Dialog darf
+Mold jetzt annehmen; sein Nonce darf in diesem Zustand bis zum Queue-Worker
+laufen und der Unterordner bleibt erhalten. Wirklich aktive/fortgeschrittene
+Reader bleiben gesperrt. Cake verarbeitet zudem einen eingestellten Z-Wert 0
+nicht mehr still als 5 und erkennt den bestaetigten LCD-Aufruf `CONFIRM=1`.
+
+Queue-Fehler geben ausser dem Jobnamen auch eine begrenzte, fuer G-Code
+neutralisierte Fehlerursache aus, statt nur auf das Hostlog zu verweisen.
+Kein Zustellnachweis bei nicht erreichbarem Moonraker. Offline-Parserpruefung
+umfasst explizite und zuletzt ausgewaehlte Unterordnerquellen im Dialog sowie
+nach simuliertem Abbruch; der Cleanup-Hook wird dort ersetzt. Echte
+Drucker-/Service-Integration und alle Familien sind damit nicht abgenommen.
+Einige aeltere Modifier uebergeben Auftraege noch ueber einzelne Nonces und
+konnten bei schneller wiederholter Eingabe ueberschrieben werden; das ist
+keine nachgewiesene verlustfreie mehrfache Queue-Annahme und bleibt offen.

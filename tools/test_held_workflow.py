@@ -205,6 +205,52 @@ class HeldWorkflow(unittest.TestCase):
                 else:
                     self.assertNotEqual(filename, sv.get('scale_file')); self.assertFalse(sv.get('scale_nonce'))
 
+    def test_modifier_paths_allow_subfolders_and_remain_after_cancel(self):
+        commands = [('MOLD_CREATE', 'mold_file', 'mold_nonce'),
+                    ('TWIST_APPLY DEG=30', 'twist_file', 'twist_nonce'),
+                    ('MIRROR_APPLY AXIS=X', 'mirror_file', 'mirror_nonce'),
+                    ('CAKE_APPLY Z=5', 'cake_file', 'cake_nonce'),
+                    ('TOOLCHAIN_APPLY', 'toolchain_file', 'toolchain_nonce')]
+        for command, path_key, nonce_key in commands:
+            for cancelled in (False, True):
+                for explicit in (False, True):
+                    with self.subTest(command=command, cancelled=cancelled, explicit=explicit), tempfile.TemporaryDirectory() as d:
+                        r=self.rig(d); r.register('_PACE', lambda c: None, extended=True)
+                        r.p['save_variables']['variables'].update(preview_file='Scale/new.gcode', toolchain_chain='scale:x=110')
+                        if cancelled:
+                            r.register('_PRINT_CLEANUP', lambda c: None, extended=True)
+                            r.register('_RESTORE_IDLE_TIMEOUT', lambda c: None, extended=True)
+                            r.cmd('CANCEL_PRINT')
+                            self.assertEqual('Scale/new.gcode',r.p['save_variables']['variables']['preview_file'])
+                        r.cmd(command + (' FILE="Scale/new.gcode"' if explicit else ''))
+                        sv=r.p['save_variables']['variables']
+                        self.assertEqual('Scale/new.gcode',sv.get(path_key))
+                        self.assertEqual(1,sv.get(nonce_key))
+
+    def test_modifier_rejects_unsafe_implicit_or_explicit_source_without_enqueue(self):
+        commands = [('MOLD_CREATE','mold_nonce'), ('TWIST_APPLY DEG=30','twist_nonce'), ('MIRROR_APPLY AXIS=X','mirror_nonce'),
+                    ('CAKE_APPLY Z=5','cake_nonce'), ('TOOLCHAIN_APPLY','toolchain_nonce')]
+        for command, nonce in commands:
+            for bad in ('../outside.gcode','/absolute.gcode','Scale/bad#name.gcode'):
+                for explicit in (False,True):
+                    with self.subTest(command=command,bad=bad,explicit=explicit), tempfile.TemporaryDirectory() as d:
+                        r=self.rig(d); r.register('_PACE',lambda c:None,extended=True)
+                        r.p['save_variables']['variables'].update(preview_file=bad,toolchain_chain='scale:x=110')
+                        r.cmd(command + (' FILE="%s"' % bad if explicit else ''))
+                        self.assertFalse(r.p['save_variables']['variables'].get(nonce))
+
+    def test_mold_request_is_allowed_only_for_safely_held_dialog(self):
+        for scenario in ('held','advanced','active','decided','printing'):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as d:
+                r=self.rig(d); r.register('_PACE',lambda c:None,extended=True)
+                r.p['save_variables']['variables']['preview_file']='Scale/new.gcode'
+                if scenario=='advanced': r.sd.file_position=1
+                if scenario=='active': r.sd.work_timer=object()
+                if scenario=='decided': r.p['save_variables']['variables']['start_decision']='as_sliced'
+                if scenario=='printing': r.p['gcode_macro _STATE']['mode']='printing'
+                r.cmd('MOLD_CREATE')
+                self.assertEqual(scenario=='held',bool(r.p['save_variables']['variables'].get('mold_nonce')))
+
     def test_real_scale_twice_on_generated_output(self):
         with tempfile.TemporaryDirectory() as d:
             source, _ = pp.make_shape(height=3, walls=1, base=3, out_dir=d)
