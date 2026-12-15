@@ -1,4 +1,4 @@
-# Testkandidat R2-2026-12-12.20
+# Testkandidat R2-2026-12-12.21
 
 Dieser Stand ist ein installierbares **Test-Update** mit dem integrierten
 Arbeitsstand, einschließlich der bestätigten Queues für Geometrie, Dichtungen, Kabelbinder, Winkel, Formrohlinge, Bilderrahmen, Klemmbausteine, Figuren und G-Code-Brick-Kits sowie der dauerhaft quittierten StringArt-Queue und der einmaligen Aktualisierung der Generated-Liste im gehaltenen Druckdialog sowie der verbesserten Erkennung blasser Motive für Plotter und Stempel. Das Projekt ist noch in Arbeit: insbesondere sind Plotter-,
@@ -6,6 +6,17 @@ Bildgenerator- und Pre-Print-Wege nicht an diesem Drucker erprobt; die
 Geschenkverpackungen sind als neue experimentelle Faltentwürfe integriert;
 Laschen, Verschlüsse, Griffe und Faltbarkeit sind praktisch noch nicht erprobt. Auch die neuen Rahmen, Klemmbausteine, Figuren und G-Code-Brick-Kits sowie die Queue-Wege sind nur offline getestet; Klemmkraft und Passungen erfordern praktische Versuche. Bett und Düse werden beim Start des Workers aus der Konfiguration gelesen. Ältere Handbuchabschnitte
 können die neuesten Änderungen noch nicht vollständig beschreiben.
+
+**Neu in .21:** Fehlteile sind direkt am Display unter Bricks bzw.
+Botanicals → Fehlteile anzeigen durchblätterbar. Das Display zeigt bis zu
+256 Positionen, die vollständige Liste mit Gründen steht im Bericht. Kann die
+Katalogzuordnung nicht abgerufen werden, wird eine tatsächlich vorhandene
+LDraw-Datei mit gleicher Nummer verwendet und die nicht überprüfte Zuordnung
+im Manifest gekennzeichnet. Der Praxis-Slicer berücksichtigt die gewählte
+Stützart. Unter Bricks → Katalog → Jobs ist die freie RAM-Reserve für den
+Praxis-Slicer einstellbar (Standard 256 MB, vorher 500 MB); bei Speicherfehlern
+höher einstellen. Die Einstellung wird für jeden neu angenommenen Plattenjob
+übernommen. Der Slicer läuft nur im Leerlauf.
 
 **Bricks und Botanicals – Teilaufträge:** Verfügbare Teile werden vorbereitet,
 fehlende Positionen mit Mengen und Gründen in Manifest und README aufgeführt.
@@ -65,17 +76,17 @@ beobachten; der früher gemeldete MCU-Abbruch ist noch nicht ursächlich geklär
 
 Vorher Konfiguration, G-Code und das bisherige Paket sichern. Druck und Heizer
 beenden und alle Writer einschließlich Klipper und `r2-postproc` stoppen. Die
-Datei `klipper-e3-r2d2-UPDATE-R2-2026-12-12.20.zip` und ihre `.sha256`-Datei
+Datei `klipper-e3-r2d2-UPDATE-R2-2026-12-12.21.zip` und ihre `.sha256`-Datei
 in `~/printer_data/config/` hochladen und den Prüfsummenwert mit dem separat
 übermittelten SHA-256 vergleichen. Für eine bestehende normale Paketinstallation:
 
 ```sh
 cd ~/printer_data/config
-sha256sum -c klipper-e3-r2d2-UPDATE-R2-2026-12-12.20.zip.sha256
-HASH=$(cut -d " " -f 1 klipper-e3-r2d2-UPDATE-R2-2026-12-12.20.zip.sha256)
+sha256sum -c klipper-e3-r2d2-UPDATE-R2-2026-12-12.21.zip.sha256
+HASH=$(cut -d " " -f 1 klipper-e3-r2d2-UPDATE-R2-2026-12-12.21.zip.sha256)
 sudo systemctl stop r2-postproc klipper
-unzip -p klipper-e3-r2d2-UPDATE-R2-2026-12-12.20.zip klipper-e3-r2d2/tools/r2_safe_update.py > /tmp/r2-safe-update.py
-python3 /tmp/r2-safe-update.py klipper-e3-r2d2-UPDATE-R2-2026-12-12.20.zip --sha256 "$HASH" --version R2-2026-12-12.20 --package-dir "$HOME/printer_data/config/klipper-e3-r2d2" --confirm-printer-and-writers-stopped
+unzip -p klipper-e3-r2d2-UPDATE-R2-2026-12-12.21.zip klipper-e3-r2d2/tools/r2_safe_update.py > /tmp/r2-safe-update.py
+python3 /tmp/r2-safe-update.py klipper-e3-r2d2-UPDATE-R2-2026-12-12.21.zip --sha256 "$HASH" --version R2-2026-12-12.21 --package-dir "$HOME/printer_data/config/klipper-e3-r2d2" --confirm-printer-and-writers-stopped
 python3 "$HOME/printer_data/config/klipper-e3-r2d2/tools/r2_install_sd_guard.py"
 bash "$HOME/printer_data/config/klipper-e3-r2d2/tools/setup_practical.sh"
 sudo systemctl start klipper r2-postproc

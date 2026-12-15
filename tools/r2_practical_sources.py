@@ -109,3 +109,27 @@ def main():
 
 
 if __name__=='__main__':main()
+
+
+class ExactIdHTTP:
+    """Use an available same-ID LDraw file if catalogue metadata is offline.
+
+    This is a practical same-number lookup, not a verified Rebrickable mapping.
+    It never changes the requested ID and still resolves actual LDraw geometry.
+    """
+    def __init__(self,http):
+        self.http=http
+        self.tick=getattr(http,'tick',lambda:None)
+        self.fallback_ids=[]
+    def get(self,*args,**kwargs):return self.http.get(*args,**kwargs)
+    def json(self,url,force=False):
+        try:return self.http.json(url,force=force)
+        except CatalogError as exc:
+            match=re.fullmatch(r'https://rebrickable\.com/api/v3/lego/parts/([a-zA-Z0-9_-]+)/',url)
+            message=str(exc)
+            if not match or not (message.startswith('Rebrickable key missing') or
+                                 message.startswith('Catalogue network failed') or
+                                 message.startswith('Catalogue HTTP 404')):
+                raise
+            ident=match.group(1);self.fallback_ids.append(ident)
+            return {'external_ids':{'LDraw':[ident]}}

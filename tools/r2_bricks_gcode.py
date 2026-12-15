@@ -386,6 +386,9 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
         raise CatalogError('Bricks: ungueltige Quell-Farb-ID')
     for index,row in enumerate(rows):
         tick();mesh,source=part_mesh(http,row['data'],tick)
+        if row['data'].get('part_num') in getattr(http,'unverified_mapping',[]):
+            source['mapping_verified']=False
+            source['mapping_note']='Same-number LDraw source without verified catalogue mapping'
         from r2_bricks_mesh_seams import repair,surfaces
         original_mesh=mesh;raw_sources[index]=original_mesh
         mesh,row['source_mesh_seams']=repair(mesh,tick,part_num=row['id'])

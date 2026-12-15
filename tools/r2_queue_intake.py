@@ -329,7 +329,9 @@ def _persist_catalog_preparation_record(root, values, request_id, bundle=None):
         if snapshot.get('domain')!='bricks' or not isinstance(snapshot.get('parts'),list):raise ValueError('invalid catalog basket')
         rows=snapshot['parts']
         if not rows:raise ValueError('catalog basket is empty')
-    body={'schema':1,'data':{'action':action,'settings':settings,'count':count,'rows':rows}}
+    ram_mb=int(values.get('ram_mb',256))
+    if not 160<=ram_mb<=1000:raise ValueError('invalid practical RAM preference')
+    body={'schema':1,'data':{'action':action,'settings':settings,'count':count,'rows':rows,'ram_mb':ram_mb}}
     if bundle is not None:body['data']['minifig_bundle']=bundle
     text=json.dumps(body,ensure_ascii=True,sort_keys=True,allow_nan=False)
     if len(text.encode())>MAX_PAYLOAD:raise ValueError('catalog preparation exceeds queue size')
@@ -693,7 +695,8 @@ class QueueIntake:
             if not isinstance(settings,dict):raise gcmd.error('Praxis settings missing')
             values={'action':gcmd.get('ACTION','').lower(), 'snapshot':gcmd.get('SNAPSHOT',''),
                     'count':gcmd.get_int('COUNT',1,minval=1,maxval=24),
-                    'settings':json.dumps(settings,ensure_ascii=True,sort_keys=True,allow_nan=False)}
+                    'settings':json.dumps(settings,ensure_ascii=True,sort_keys=True,allow_nan=False),
+                    'ram_mb':max(160,min(1000,int(variables.get('catalog_gcode_ram',256))))}
             jid=uuid.uuid4().hex
             try:self.pending.put_nowait((self.root,kind,values,jid))
             except queue.Full:raise gcmd.error('R2 intake full - preparation NOT saved')

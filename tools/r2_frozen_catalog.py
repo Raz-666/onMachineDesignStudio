@@ -35,6 +35,8 @@ class Replay:
         record=json.loads(raw)
         if record.get('schema')!='r2-frozen-catalog/1' or not isinstance(record.get('entries'),dict):raise CatalogError('Originalquelle ungueltig')
         self.data=record['entries'];self.tick=tick
+        self.unverified_mapping=record.get('unverified_mapping',[])
+        if not isinstance(self.unverified_mapping,list):raise CatalogError('Originalquelle Metadaten ungueltig')
     def get(self,url,force=False,missing=False):
         self.tick();key='get:'+url
         if key not in self.data:raise CatalogError('Originalquelle nicht eingefroren')
@@ -51,9 +53,15 @@ class Replay:
 
 def capture_part(http,row,settings,tick=lambda:None):
     from lego_rebrickable_ldraw_catalog import part_mesh
-    capture=Capture(http)
+    from r2_practical_sources import ExactIdHTTP
+    exact=ExactIdHTTP(http)
+    capture=Capture(exact)
     _,geometry=part_mesh(capture,row['data'],tick)
     if settings.get('color_mode','OFF')=='MANUAL':
         from r2_ldraw_texture import prepare
         prepare(capture,[dict(row,geometry=geometry)],tick)
-    return capture.serialize()
+    record=json.loads(capture.serialize())
+    record['unverified_mapping']=exact.fallback_ids
+    raw=json.dumps(record,ensure_ascii=True,sort_keys=True,separators=(',',':'),allow_nan=False).encode()
+    if len(raw)>MAX_CAPTURE:raise CatalogError('Originalquelle zu gross fuer Plattenkopie')
+    return raw

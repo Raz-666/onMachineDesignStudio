@@ -24,3 +24,10 @@ hinreichender Queuekapazität den bisherigen gestaffelten Gesamtplan.
 Blocks bietet wieder STL oder direkten G-Code. STL ist ein voxelbasiertes
 Modell und wird nicht als fertige Druckdatei bezeichnet; Ausgabemodus,
 Quelldatei und Einstellungen werden in den persistenten Job übernommen.
+
+Die neun Bricks-Arbeitsstände 26.55 bis 26.63 wurden zusätzlich gegen die
+aktuellen Python-Produktionsmodule verglichen: 8, 11, 13, 17, 19, 20, 21,
+22 beziehungsweise 24 vorhandene Modulpfade pro Archiv. Keine darin definierte
+Top-Level-Funktion oder -Klasse fehlt unter demselben Namen im aktuellen
+Modul. Das ist ein Symbolabgleich, keine Gleichheitsbehauptung für Funktions-
+inhalte oder für andere Archive.

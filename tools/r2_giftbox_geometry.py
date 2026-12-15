@@ -141,7 +141,7 @@ def blank_mask(width, depth, height, variant='BOX', pitch=0.6, fold_width=1.2):
     w, d, h, pitch, fold_width = map(float, (width, depth, height, pitch, fold_width))
     if not all(math.isfinite(x) for x in (w,d,h,pitch,fold_width)):
         raise ValueError('dimensions must be finite')
-    if min(w,d,h) < MIN_SIZE or not .25 <= pitch <= 1.2 or not pitch <= fold_width <= 4:
+    if min(w,d,h) < MIN_SIZE or not .2 <= pitch <= 1.2 or not pitch <= fold_width <= 4:
         raise ValueError('invalid size, line pitch or fold width')
     layout = _layout(w,d,h,variant,pitch)
     cols, rows = math.ceil(layout['width']/pitch), math.ceil(layout['height']/pitch)

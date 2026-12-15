@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.20'
+POSTPROC_RELEASE = 'R2-2026-12-12.21'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -6685,6 +6685,20 @@ def _nozzle_diameter(cfg_path):
         pass
     _NOZZLE_CACHE[_ck] = (val, ok)
     return val, ok
+
+
+def _catalog_missing_script(items):
+    """Send a compact, injection-safe LCD list; full details remain in report."""
+    rows=[]
+    for item in (items or [])[:256]:
+        part=re.sub(r'[^A-Za-z0-9._-]','',str(item.get('part','')))[:24] or 'Teil'
+        color=re.sub(r'[^0-9]','',str(item.get('color','')))[:6] or '0'
+        quantity=max(0,min(int(item.get('quantity',0)),100000))
+        rows.append('%sx %s C%s'%(quantity,part,color))
+    text=json.dumps(rows,ensure_ascii=True,separators=(',',':'))
+    return ("SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=missing_rows VALUE='%s'\n"
+            'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=missing_total VALUE=%d\n'
+            'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=missing_page VALUE=0')%(text,len(items or []))
 
 
 def _gen_nozzle(directory):
@@ -16749,13 +16763,13 @@ def make_giftbox(width=30, depth=30, height=30, variant='BOX', layers=2,
         raise ValueError('unknown giftbox variant or adhesion')
     if material not in ('PLA','PETG','ABS','ASA','TPU'):
         raise ValueError('unsupported material')
-    if not math.isfinite(speed) or not 10 <= speed <= 100 or not math.isfinite(nozzle) or not .25 <= nozzle <= 1.2:
+    if not math.isfinite(speed) or not 10 <= speed <= 100 or not math.isfinite(nozzle) or not .2 <= nozzle <= 1.2:
         raise ValueError('invalid speed or nozzle')
     if layers not in (1,2,3):
         raise ValueError('giftbox layers must be 1..3')
     if bed is None:
         bed = (0,-3,220,217)
-    pitch=max(.3,nozzle)
+    pitch=max(.2,nozzle)
     reserve = max(4.0, 5.0*pitch) if adhesion != 'OFF' else 0.0
     fit=fit_dimensions(width,depth,height,bed,variant=variant,margin=bed_margin+pitch,
                        brim=reserve,priority=tuple(priority))
@@ -31630,7 +31644,7 @@ def _intake_payload(kind, snapshot, directory):
             raise ValueError('invalid botanical settings')
         payload['values'] = {'botanical_plant':plant, 'botanical_posture':posture,
                              'botanical_export_mode':mode, 'botanical_quantity':quantity,
-                             'bricks_layer_h':layer}
+                             'bricks_layer_h':layer, 'botanical_ram':max(160,min(1000,int(values.get('botanical_ram',256))))}
         if mode == 'PARTS':
             from r2_bricks_gcode import parse_request
             payload['values']['botanical_request'] = parse_request(repr(values.get('botanical_request')))
@@ -33432,7 +33446,7 @@ def watch(directory, interval=5.0, once=False):
                     _JOB_STATE['keys'].discard(key)
                     _JOB_STATE.get('job_ids', {}).pop(key, None)
 
-    def _submit_brick_plates(planned, settings, rows, tick, missing_parts=None, requested_instances=None):
+    def _submit_brick_plates(planned, settings, rows, tick, missing_parts=None, requested_instances=None, ram_mb=256):
         """Freeze each planned STL and commit all plate jobs in one transaction."""
         import json, uuid
         from r2_queue_intake import snapshot_lock, _copy_snapshot
@@ -33456,7 +33470,7 @@ def watch(directory, interval=5.0, once=False):
                     ref,revision,_=_copy_snapshot(directory,source,jid,'source')
                     payload=dict(source=plate['name']+'.stl',source_copy=ref,revision=revision,
                                  settings=settings,instances=plate['instances'],plate_name=plate['name'],
-                                 batch=batch,number=number,total=len(planned))
+                                 batch=batch,number=number,total=len(planned),ram_min_mb=max(160,min(1000,int(ram_mb))))
                     records.append((jid,payload))
                 document=dict(schema='r2-practical-plate-batch/1',batch=batch,
                               status='PLANNED' if records else 'NO_PARTS', settings=settings,rows=rows,
@@ -33518,6 +33532,7 @@ def watch(directory, interval=5.0, once=False):
                 part=re.sub(r'[^A-Za-z0-9._-]','',str(item['part']))[:24]
                 color=re.sub(r'[^0-9]','',str(item['color']))[:6]
                 notices.append('RESPOND MSG="Fehlt %dx %s Farbe %s"' % (item['quantity'],part,color))
+            notices.append(_catalog_missing_script(missing_parts))
             _moonraker_gcode('\n'.join(notices),retries=1)
         except Exception as notice_error:
             print('[Bricks] plate plan saved, notice failed: %r' % notice_error, flush=True)
@@ -33776,7 +33791,7 @@ def watch(directory, interval=5.0, once=False):
                         shutil.rmtree(folder)
             except Exception as exc:print('[strict] snapshot cleanup deferred: %r'%exc,flush=True)
             raise
-        _job_report('RESPOND MSG="Bricks: %d Platten einzeln in Queue - %d Positionen fehlen"\nM117 Bricks %d fehlen'%(len(records),len(missing),len(missing)))
+        _job_report('RESPOND MSG="Bricks: %d Platten einzeln in Queue - %d Positionen fehlen"\nM117 Bricks %d fehlen\n%s'%(len(records),len(missing),len(missing),_catalog_missing_script(missing)))
         return [os.path.join(folder,'manifest.json')]
 
     def _durable_job(kind, payload):
@@ -33855,8 +33870,11 @@ def watch(directory, interval=5.0, once=False):
                                 else:
                                     outputs=_submit_strict_plates(files,_job_tick)
                     else:
+                        def submit_practical(planned, config, selected, tick, **kwargs):
+                            return _submit_brick_plates(planned,config,selected,tick,
+                                ram_mb=payload.get('ram_mb',256),**kwargs)
                         outputs=build(http,rows,directory,tick=_job_tick,
-                                      submit_plates=_submit_brick_plates,**settings)
+                                      submit_plates=submit_practical,**settings)
                 finally:store.close()
             elif kind == 'strictsource':
                 from r2_frozen_catalog import Replay, MAX_CAPTURE
@@ -33878,6 +33896,11 @@ def watch(directory, interval=5.0, once=False):
                     outputs=strict_build(frozen,[payload['row']],directory,tick=_job_tick,**payload['settings'])
                 except Exception as exc:
                     save_plate('FAILED',reason=exc)
+                    try:
+                        ident=re.sub(r'[^A-Za-z0-9._-]','',str(payload['row']['id']))[:24]
+                        color=re.sub(r'[^0-9]','',str(payload['row']['color']))[:6]
+                        _moonraker_gcode('CATALOG_MISSING ACTION=append ITEM=1x_%s_C%s' % (ident,color),retries=1)
+                    except Exception:pass
                     raise
                 save_plate('DONE',result=outputs)
                 _job_report('RESPOND MSG="Bricks Platte %d/%d fertig"' % (payload['number'],payload['total']))
@@ -33994,8 +34017,11 @@ def watch(directory, interval=5.0, once=False):
                                          data=dict(part_num=ident,catalogue_color_name=label)))
                     store=Store()
                     try:
+                        def submit_botanical(planned, config, selected, tick, **kwargs):
+                            return _submit_brick_plates(planned,config,selected,tick,
+                                ram_mb=values.get('botanical_ram',256),**kwargs)
                         outputs=build(HTTP(store.root,tick=_job_tick),rows,directory,
-                                      submit_plates=_submit_brick_plates,tick=_job_tick,
+                                      submit_plates=submit_botanical,tick=_job_tick,
                                       **values['botanical_request'])
                     finally:store.close()
                     _job_report('RESPOND MSG="Botanicals: verfuegbare Teile als Plattenjobs und fehlende im Bericht"')
@@ -34686,7 +34712,7 @@ def watch(directory, interval=5.0, once=False):
                                  ('%s %d/%d' % (kind.title(),payload['plate_number'],payload['plate_total'])) if payload.get('plate_total')
                                  else kind.title())
                     if _spawn_job(job_label, 'persist:' + jid, fn,
-                                  ram_min=500 if kind in ('bricksplate','catalogplan') or (kind=='botanicals' and payload.get('values',{}).get('botanical_export_mode')=='PARTS') else (110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures', 'brickkit', 'botanicals', 'filefix', 'obj', 'optimized', 'strictsource') else 60),
+                                  ram_min=max(160,min(1000,int(payload.get('ram_min_mb',256)))) if kind=='bricksplate' else (160 if kind=='catalogplan' or (kind=='botanicals' and payload.get('values',{}).get('botanical_export_mode')=='PARTS') else (110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures', 'brickkit', 'botanicals', 'filefix', 'obj', 'optimized', 'strictsource') else 60)),
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1

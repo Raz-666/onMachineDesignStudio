@@ -147,11 +147,15 @@ def source_mesh(http,row,tick):
         return mesh,dict(kind='user-upload-variant',file=name,sha256=digest,license='CC0',
                          attribution='thall72',not_authenticated_ldraw_original=True)
     from lego_rebrickable_ldraw_catalog import part_mesh
-    from r2_practical_sources import SupplementalHTTP
+    from r2_practical_sources import SupplementalHTTP, ExactIdHTTP
     if not isinstance(http,SupplementalHTTP):http=SupplementalHTTP(http)
+    source_http=ExactIdHTTP(http)
     try:
-        mesh,provenance=part_mesh(http,row['data'],tick)
-        return mesh,dict(kind='ldraw-source',source=http.annotate(provenance),appearance='body color; decorations omitted')
+        mesh,provenance=part_mesh(source_http,row['data'],tick)
+        return mesh,dict(kind='ldraw-same-id-unverified-mapping' if source_http.fallback_ids else 'ldraw-source',
+                         source=http.annotate(provenance),
+                         mapping_note='Same part number; Rebrickable mapping unavailable, verify fit' if source_http.fallback_ids else 'Rebrickable LDraw mapping',
+                         appearance='body color; decorations omitted')
     except CatalogError:
         # Explicit practical alternative: an undecorated base for a printed
         # part number, not an arbitrary "similar" component or clutch resize.
@@ -159,12 +163,13 @@ def source_mesh(http,row,tick):
         aliases={'64567':'64567a','75c20':'76276','13591':'30088'}
         if not match and ident not in aliases:raise
         base=match[1] if match else aliases[ident]
-        mesh,provenance=part_mesh(http,dict(part_num=base),tick)
+        mesh,provenance=part_mesh(source_http,dict(part_num=base),tick)
         return mesh,dict(kind='practical-undecorated-base' if match else ('practical-alternate-mold' if ident=='13591' else 'ldraw-explicit-alias'),
                          requested_part=ident,base_part=base,source=http.annotate(provenance),
                          mapping_evidence=('Rebrickable A relationship: 13591 -> 30088, squared/rounded trigger alternative' if ident=='13591' else 'LDraw Rebrickable keyword on '+base) if not match else 'explicit undecorated-base alternative',
                          appearance='printed pattern omitted; base geometry only' if match else 'body color',
-                         exact_source_alias=not match and ident!='13591',
+                         exact_source_alias=not match and ident!='13591' and not source_http.fallback_ids,
+                         mapping_note='Same LDraw ID, catalogue mapping unavailable' if source_http.fallback_ids else 'Catalogue mapping available',
                          shape_difference='squared/thick requested trigger/base replaced by rounded/thin alternate' if ident=='13591' else None,
                          relationship_source=dict(repository='sdu07git/BrickLabo',revision='41e660b9b8f09cba9a21b7a7611a6e702abb66d0',
                              member='ressources/part_relationships.csv.zip',sha256='246de868f673ae49d58d319bd242e061f336b774503a608ea9b34a3d1735bbe1',
@@ -204,6 +209,7 @@ def cura_settings(settings):
     temperatures={'PLA':(205,60),'PETG':(235,80),'ABS':(245,100),'ASA':(250,100),'TPU':(225,50)}
     hotend,bed_temp=temperatures[material]
     gap=h*2 if material in ('PETG','TPU') else h
+    support_mode=settings.get('support_mode','MODEL')
     values=dict(machine_width=x1-x0,machine_depth=y1-y0,machine_height=settings['max_z'],
         machine_center_is_zero=True,machine_extruder_count=1,machine_gcode_flavor='RepRap (Marlin/Sprinter)',
         machine_start_gcode='G90\nM83',machine_end_gcode='M400',machine_heated_bed=True,
@@ -215,7 +221,8 @@ def cura_settings(settings):
         speed_support=min(25,speed),speed_support_infill=min(25,speed),speed_support_interface=min(20,speed),
         material_print_temperature=hotend,material_print_temperature_layer_0=hotend,
         material_bed_temperature=bed_temp,material_bed_temperature_layer_0=bed_temp,
-        retraction_enable=False,relative_extrusion=True,support_enable=True,support_type='everywhere',
+        retraction_enable=False,relative_extrusion=True,support_enable=support_mode!='OFF',
+        support_type='everywhere' if support_mode=='MODEL' else 'buildplate',
         support_structure='normal',support_angle=50,support_pattern='zigzag',support_z_distance=gap,
         support_top_distance=gap,support_bottom_distance=gap,support_xy_distance=n,support_line_distance=w*4,
         support_initial_layer_line_distance=w*4,support_interface_enable=True,support_roof_enable=True,
