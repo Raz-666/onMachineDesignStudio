@@ -80,3 +80,10 @@ class DurableOutput(unittest.TestCase):
             path.write_text('user edit')
             with self.assertRaisesRegex(ValueError,'changed'):output.recover(str(root),'d'*32)
             self.assertEqual('user edit',path.read_text())
+
+    def test_obj_collision_retains_the_double_extension(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);a=root/'a.tmp';a.write_text('v 0 0 0\n');target=root/'Part-Obj.obj.gcode';target.write_text('other')
+            result=output.publish(str(root),'e'*32,[(str(a),str(target))])
+            self.assertEqual('Part-ObjB.obj.gcode',Path(result[0]).name)
+            self.assertEqual('other',target.read_text())

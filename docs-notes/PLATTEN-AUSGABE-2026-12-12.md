@@ -43,8 +43,8 @@ kürzlich abgeschlossene Bricks-Platten beim Neustart erneut mit ihren
 Teileplänen abgeglichen; fehlende Fertig-Zähler werden idempotent nachgetragen.
 Die Queue bleibt maßgeblich, wenn eine Validierung scheitert: ein zuvor
 gemeldeter vorläufiger Fertigstatus wird dann als Fehler ausgewiesen.
-Andere Generatoren mit gruppenweiser Veröffentlichung besitzen diesen
-platteneigenen Wiederfindemechanismus nicht durchgehend.
+Die anderen Generatoren verwenden je nach Ausgabeform eine Datei- oder
+Verzeichnisquittung für die Wiederaufnahme.
 
 ## Wiederaufnahme weiterer Einzelausgaben
 
@@ -62,3 +62,19 @@ Die Wiederaufnahme prüft den gespeicherten Dateiinhalt. Zwischenzeitlich
 veränderte Ausgaben werden nicht überschrieben oder als unverändert ausgegeben.
 Für andere, hier nicht genannte Generatorpfade gilt weiterhin deren jeweilige
 Wiederanlauflogik; dies ist kein allgemeiner Nachweis für jeden Generator.
+
+## Übrige dauerhafte Generatorpfade
+
+Range, Scale, Twist, Mirror, Cake, Texture, Optimized und OBJ veröffentlichen
+ihre Enddateien ebenfalls erst aus einem privaten Arbeitsordner über die
+dauerhafte Ausgabequittung. Blocks und Botanical-Entwürfe/Audits veröffentlichen
+den vollständigen Ergebnisordner inklusive Begleitdateien durch eine atomare
+No-Replace-Verzeichnisumbenennung; die Ausgaben bleiben im jeweiligen
+Blocks- bzw. Botanical-Ordner sichtbar. Private Quittungen werden nach dem
+Queue-Abschluss entfernt. Platten aus Bricks Praxis/Streng verwenden weiterhin
+ihre eigenen Plattenquittungen und Prüfungen.
+
+Für vorher bereits begonnene ältere Jobs kann ein vor dieser Änderung
+entstandenes, nicht quittiertes Ergebnis nicht in jedem Fall zugeordnet werden.
+Nachträglich veränderte Dateien werden nicht überschrieben. Ein Neustart setzt
+die Dateierzeugung fort, nicht einen bereits laufenden physischen Druck.

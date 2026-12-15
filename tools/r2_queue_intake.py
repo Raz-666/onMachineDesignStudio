@@ -789,6 +789,8 @@ def cancel_saved(root):
             except OSError: logging.exception('could not remove cancelled queue snapshot')
             try: discard_output_stage(root,jid)
             except (OSError,ValueError): logging.exception('could not remove cancelled output spool')
+            try: discard_tree_stage(root,jid)
+            except (OSError,ValueError): logging.exception('could not remove cancelled tree spool')
         return count, cutoff
     except BaseException:
         db.rollback()
@@ -1276,4 +1278,29 @@ def discard_output_stage(root, jid):
     if os.path.islink(marker) or not os.path.isfile(marker):return
     with open(marker,encoding='ascii') as stream:
         if stream.read(40)!=jid+'\n':raise ValueError('invalid output spool marker')
+    shutil.rmtree(job)
+
+
+def discard_tree_stage(root, jid):
+    """Remove a terminal job's marked tree staging, not published outputs."""
+    if not re.fullmatch(r'[0-9a-f]{32}',str(jid)):raise ValueError('invalid directory job id')
+    base=os.path.join(os.path.abspath(root),'.r2-tree-jobs');job=os.path.join(base,jid)
+    if not os.path.lexists(job):return
+    if os.path.islink(base) or os.path.islink(job) or not os.path.isdir(job):raise ValueError('unsafe tree spool')
+    marker=os.path.join(job,'.r2-owned-tree')
+    if os.path.islink(marker) or not os.path.isfile(marker):return
+    with open(marker,encoding='ascii') as stream:
+        if stream.read(40)!=jid+'\n':raise ValueError('invalid tree spool marker')
+    kindfile=os.path.join(job,'.r2-kind')
+    if not os.path.islink(kindfile) and os.path.isfile(kindfile):
+        with open(kindfile,encoding='ascii') as stream:kind=stream.read(32).strip()
+        parts={'blocks':('Blocks',),'botanicals':('Bricks','Botanicals')}.get(kind)
+        if parts:
+            path=os.path.join(os.path.abspath(root),*parts,'Auftrag-'+jid)
+            components=[os.path.join(os.path.abspath(root),*parts[:n]) for n in range(1,len(parts)+1)]+[path]
+            receipt=os.path.join(path,'.r2-tree-result.json')
+            if (not any(os.path.islink(p) for p in components) and
+                    not os.path.islink(receipt) and os.path.isfile(receipt) and os.path.getsize(receipt)<=4*1024*1024):
+                with open(receipt,encoding='utf8') as stream:doc=json.load(stream)
+                if doc.get('job_id')==jid and doc.get('kind')==kind and doc.get('schema')=='r2-durable-tree/1':os.unlink(receipt)
     shutil.rmtree(job)

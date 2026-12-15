@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.30'
+POSTPROC_RELEASE = 'R2-2026-12-12.31'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -33983,56 +33983,90 @@ def watch(directory, interval=5.0, once=False):
             # again after power loss.
             receipt_kinds=('filefix','labels','shape','seal','ties','angles','moldblank','frame',
                            'bricks','figures','brickkit','giftbox','stringart','plot','litho',
-                           'colorpic','stencil','toolchain','mold')
-            output_job=getattr(_JOB_REPORT_CONTEXT,'durable_id',None) if kind in receipt_kinds else None
-            if output_job:
-                from r2_durable_output import recover as recover_output
-                resumed=recover_output(directory,output_job,tick=_job_tick)
+                           'colorpic','stencil','toolchain','mold','range','scale','twist','mirror',
+                           'cake','texture','optimized','obj')
+            job_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None)
+            output_job=job_id if kind in receipt_kinds else None
+            tree_kind=('blocks' if kind=='blocks' else 'botanicals' if kind=='botanicals' and payload.get('values',{}).get('botanical_export_mode')!='PARTS' else None)
+            tree_job=job_id if tree_kind else None
+            if not no_source and (not revision or _preview_key('',src)!=revision):
+                raise ValueError('Queued source changed or disappeared; submit again')
+            if kind=='texture' and payload.get('map_revision'):
+                map_path=payload.get('args',{}).get('map_file')
+                if not map_path or _preview_key('',map_path)!=tuple(payload['map_revision']):
+                    raise ValueError('Queued texture image changed or disappeared')
+            def _register_optimized_profile(output):
+                tuned=_opt_snap_from_file(output)
+                if tuned:
+                    try:
+                        rv_now=_read_vars(VAR_PATH) or {}
+                        profiles=dict(rv_now.get('file_profiles') or {})
+                        epoch=int(rv_now.get('fp_epoch') or 0)+1
+                        profiles[os.path.relpath(output,directory)]={'pre':tuned,'pre_ep':epoch}
+                        _job_report('SAVE_VARIABLE VARIABLE=fp_epoch VALUE=%d\nSAVE_VARIABLE VARIABLE=file_profiles VALUE=%s'%(epoch,repr(profiles)))
+                    except Exception as exc:
+                        print('[opt] pre-profile registration failed: %r'%exc,flush=True)
+            if output_job or tree_job:
+                if tree_job:
+                    from r2_durable_tree import recover as recover_tree
+                    resumed=recover_tree(directory,tree_job,tree_kind,tick=_job_tick)
+                else:
+                    from r2_durable_output import recover as recover_output
+                    resumed=recover_output(directory,output_job,tick=_job_tick)
                 if resumed is not None:
-                    if not no_source and _preview_key('',src)!=revision:
-                        raise ValueError('Source changed during generation; inspect output and retry')
+                    if kind=='optimized':
+                        _register_optimized_profile(resumed[0])
                     for output in resumed[-12:]:
                         candidate=os.path.relpath(output,directory)
-                        if (candidate.lower().endswith('.gcode') and _gen_file_safe_path(candidate)
+                        if (candidate.lower().endswith('.gcode') and
+                                not candidate.lower().endswith(('.stl.gcode','.obj.gcode')) and _gen_file_safe_path(candidate)
                                 and not candidate.startswith('/') and all(p not in ('','.','..') for p in candidate.split('/'))):
                             _job_report('_SELECT_FILE FILE="%s"'%candidate)
                     _job_report('RESPOND MSG="[queue] Fertige Ausgabe nach Neustart wiedergefunden"')
                     _JOB_REPORT_CONTEXT.output_finalized=True
                     return resumed
+            def _finalize_publication(staged_paths,tick=None):
+                # Finalize privately so a published, hashed output is immutable
+                # while its queue completion receipt is still pending.
+                for staged in staged_paths:
+                    if tick:tick()
+                    if (_is_flow_sd(staged) or not str(staged).endswith('.gcode') or
+                            str(staged).lower().endswith(('.stl.gcode','.obj.gcode'))):continue
+                    worst,rate=_move_rate_stats(staged)
+                    if worst>1.0:
+                        _patch_info_kv(staged,'MOVERATE','%.0f'%rate)
+                        _patch_info_kv(staged,'MOVERATEMAX','%.0f'%worst)
+                    if rate and rate>400.0:
+                        fixed,before,after,renamed=_segment_fix_auto(staged)
+                        if (fixed or renamed) and after:_patch_info_kv(staged,'MOVERATE','%.0f'%after)
+                        if fixed or renamed:
+                            _job_report('RESPOND MSG="[queue] AUTO segment fix - %d moves merged, %.0f to %.0f/s"'%(fixed,before,after))
             def _publish_final(pairs,collision=None,tick=None,coherent=False):
                 if output_job:
-                    # Apply the same move-rate metadata and automatic segment
-                    # correction while files are private. Once published, no
-                    # worker post-processing may replace their owned inode.
-                    pairs=list(pairs)
-                    for staged,_ in pairs:
-                        if tick:tick()
-                        if (_is_flow_sd(staged) or not str(staged).endswith('.gcode') or
-                                str(staged).lower().endswith(('.stl.gcode','.obj.gcode'))):continue
-                        worst,rate=_move_rate_stats(staged)
-                        if worst>1.0:
-                            _patch_info_kv(staged,'MOVERATE','%.0f'%rate)
-                            _patch_info_kv(staged,'MOVERATEMAX','%.0f'%worst)
-                        if rate and rate>400.0:
-                            fixed,before,after,renamed=_segment_fix_auto(staged)
-                            if (fixed or renamed) and after:
-                                _patch_info_kv(staged,'MOVERATE','%.0f'%after)
-                            if fixed or renamed:
-                                _job_report('RESPOND MSG="[queue] AUTO segment fix - %d moves merged, %.0f to %.0f/s"'%(fixed,before,after))
+                    pairs=list(pairs);_finalize_publication([p for p,_ in pairs],tick)
                     from r2_durable_output import publish
                     result=publish(directory,output_job,pairs,tick=tick)
                     _JOB_REPORT_CONTEXT.output_finalized=True
                     return result
                 from r2_output_group import publish_group
                 return publish_group(pairs,collision=collision,tick=tick,coherent=coherent)
+            def _publish_tree(builder):
+                if not tree_job:return builder(directory)
+                from r2_durable_tree import prepare, commit
+                work=prepare(directory,tree_job,tree_kind)
+                paths,message=builder(work)
+                if not no_source and _preview_key('',src)!=revision:
+                    raise ValueError('Source changed during generation; inspect output and retry')
+                _finalize_publication(paths,_job_tick)
+                result=commit(directory,tree_job,tree_kind,paths,tick=_job_tick)
+                _JOB_REPORT_CONTEXT.output_finalized=True
+                return result,message
             machine=payload.get('machine') or {}
             def job_bed():
                 cfg=os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
                 return tuple(machine['bed']) if 'bed' in machine else _bed_limits(cfg)
             def job_nozzle():
                 return machine['nozzle'] if 'nozzle' in machine else _gen_nozzle(directory)
-            if not no_source and (not revision or _preview_key('', src) != revision):
-                raise ValueError('Queued source changed or disappeared; submit again')
             if kind == 'catalogplan':
                 from r2_practical import build, minifig_rows
                 from r2_catalog import Store, HTTP
@@ -34224,21 +34258,9 @@ def watch(directory, interval=5.0, once=False):
                     if os.path.dirname(os.path.abspath(stage)) != os.path.abspath(private):
                         raise ValueError('optimized copy returned an unsafe output path')
                     _finalize_before_ready([stage], src=src)
-                    outputs = publish_group([(stage, os.path.join(output_dir, insert_marker(rel, 'Opt')+'.gcode'))],
+                    outputs = _publish_final([(stage, os.path.join(output_dir, insert_marker(rel, 'Opt')+'.gcode'))],
                          collision=lambda p: os.path.join(output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
-                dest = os.path.relpath(outputs[0], directory)
-                # As in the legacy path, register the copy's own pre-profile.
-                # Moonraker delivery is best effort and does not start a print.
-                tuned = _opt_snap_from_file(outputs[0])
-                if tuned:
-                    try:
-                        rv_now = _read_vars(VAR_PATH) or {}
-                        profiles = dict(rv_now.get('file_profiles') or {})
-                        epoch = int(rv_now.get('fp_epoch') or 0) + 1
-                        profiles[dest] = {'pre':tuned, 'pre_ep':epoch}
-                        _job_report('SAVE_VARIABLE VARIABLE=fp_epoch VALUE=%d\nSAVE_VARIABLE VARIABLE=file_profiles VALUE=%s' % (epoch, repr(profiles)))
-                    except Exception as exc:
-                        print('[opt] pre-profile registration failed: %r' % exc, flush=True)
+                _register_optimized_profile(outputs[0])
                 _job_report('RESPOND MSG="Optimized copy ready: %d values"' % nvals)
             elif kind == 'obj':
                 import tempfile
@@ -34260,7 +34282,7 @@ def watch(directory, interval=5.0, once=False):
                     target = os.path.join(output_dir, stem + '.obj.gcode')
                     def next_obj(path):
                         return path[:-len('.obj.gcode')] + 'B.obj.gcode'
-                    outputs = publish_group([(stage, target)], collision=next_obj, tick=_job_tick)
+                    outputs = _publish_final([(stage, target)], collision=next_obj, tick=_job_tick)
                     _job_report('RESPOND MSG="OBJ ready: %d vertices - download and remove .gcode suffix"' % info['obj_vertices'])
             elif kind == 'filefix':
                 import shutil
@@ -34312,8 +34334,8 @@ def watch(directory, interval=5.0, once=False):
                     from r2_extra_generators import run_export
                     cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
                     export_kind = 'botanicals_native' if values['botanical_export_mode'] == 'NATIVE' else 'botanicals'
-                    outputs, message = run_export(export_kind, values, directory, job_nozzle(),
-                                                  job_bed(), tick=_job_tick)
+                    outputs, message = _publish_tree(lambda root:run_export(export_kind, values, root, job_nozzle(),
+                                                  job_bed(), tick=_job_tick))
                     _job_report('RESPOND MSG="%s"' % message)
             elif kind == 'labels':
                 import tempfile
@@ -34349,19 +34371,28 @@ def watch(directory, interval=5.0, once=False):
                     outputs = _publish_final(targets, collision=lambda p: os.path.join(
                         output_dir, b_suffix(os.path.basename(p))), tick=_job_tick, coherent=True)
             elif kind == 'range':
-                args = dict(payload['args'])
-                args['out_dir'] = _gensub(directory, 'range')
-                out, _ = make_range(src, int(payload['start']), int(payload['end']), **args)
-                outputs = [out]
+                import tempfile
+                from r2_output_names import b_suffix
+                output_dir=_gensub(directory,'range')
+                with tempfile.TemporaryDirectory(prefix='.r2range-',dir=output_dir) as private:
+                    args=dict(payload['args']);args['out_dir']=private
+                    out,_=make_range(src,int(payload['start']),int(payload['end']),**args)
+                    if os.path.dirname(os.path.abspath(out))!=os.path.abspath(private):raise ValueError('invalid range output')
+                    outputs=_publish_final([(out,os.path.join(output_dir,os.path.basename(out)))],
+                        collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
             elif kind in ('scale', 'twist', 'mirror'):
-                transform = {'scale': apply_scale, 'twist': apply_twist,
-                             'mirror': apply_mirror}[kind]
-                args = dict(payload['args'])
-                if kind in ('scale', 'twist'):
-                    args['bed'] = job_bed()
-                output, info = transform(src, out_dir=_gensub(directory, kind), **args)
-                print('[%s] %s: completed' % (kind, info.get('file', output)), flush=True)
-                outputs = [output]
+                import tempfile
+                from r2_output_names import b_suffix
+                transform={'scale':apply_scale,'twist':apply_twist,'mirror':apply_mirror}[kind]
+                args=dict(payload['args'])
+                if kind in ('scale','twist'):args['bed']=job_bed()
+                output_dir=_gensub(directory,kind)
+                with tempfile.TemporaryDirectory(prefix='.r2transform-',dir=output_dir) as private:
+                    output,info=transform(src,out_dir=private,**args)
+                    if os.path.dirname(os.path.abspath(output))!=os.path.abspath(private):raise ValueError('invalid transform output')
+                    outputs=_publish_final([(output,os.path.join(output_dir,os.path.basename(output)))],
+                        collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
+                print('[%s] %s: completed'%(kind,os.path.basename(outputs[0])),flush=True)
             elif kind in ('shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures'):
                 import tempfile
                 from r2_output_group import publish_group
@@ -34763,31 +34794,40 @@ def watch(directory, interval=5.0, once=False):
                                           tick=_job_tick,coherent=True)
                 print('[mold] %d file(s) generated' % len(outputs), flush=True)
             elif kind == 'cake':
+                import tempfile
                 from r2_cake import cut_cake
-                outputs, info = cut_cake(src, out_dir=_gensub(directory, 'cake'),
-                                         bed=job_bed(),
-                                         tick=lambda: _job_tick(step=25),
-                                         **dict(payload['args']))
-                print('[cake] %s: completed' % ', '.join(info['file']), flush=True)
+                from r2_output_names import b_suffix
+                output_dir=_gensub(directory,'cake')
+                with tempfile.TemporaryDirectory(prefix='.r2cake-',dir=output_dir) as private:
+                    staged,info=cut_cake(src,out_dir=private,bed=job_bed(),
+                                         tick=lambda:_job_tick(step=25),**dict(payload['args']))
+                    if not staged or any(os.path.dirname(os.path.abspath(p))!=os.path.abspath(private) for p in staged):
+                        raise ValueError('invalid cake output')
+                    outputs=_publish_final([(p,os.path.join(output_dir,os.path.basename(p))) for p in staged],
+                        collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),
+                        tick=lambda:_job_tick(step=25),coherent=True)
+                print('[cake] %s: completed'%(', '.join(os.path.basename(p) for p in outputs)),flush=True)
             elif kind == 'texture':
+                import tempfile
                 from r2_texture import apply_texture
-                args = dict(payload['args'])
-                map_revision = tuple(payload.get('map_revision') or ())
-                map_path = args.get('map_file')
-                if map_revision and (not map_path or _preview_key('', map_path) != map_revision):
+                from r2_output_names import b_suffix
+                args=dict(payload['args']);map_revision=tuple(payload.get('map_revision') or ())
+                map_path=args.get('map_file')
+                if map_revision and (not map_path or _preview_key('',map_path)!=map_revision):
                     raise ValueError('Queued texture image changed or disappeared; submit again')
-                output, info = apply_texture(src, out_dir=_gensub(directory, 'texture'),
-                                             progress=_job_led,
-                                             tick=lambda: _job_tick(step=25), **args)
-                if map_revision and _preview_key('', map_path) != map_revision:
-                    raise ValueError('Texture image changed during generation; inspect output and retry')
-                _meta_finalize(output, src=src)
-                print('[texture] %s: %d shifted, %d ambiguous contours' %
-                      (info['file'], info['shifted'], info.get('normal_ambiguous', 0)), flush=True)
+                output_dir=_gensub(directory,'texture')
+                with tempfile.TemporaryDirectory(prefix='.r2texture-',dir=output_dir) as private:
+                    output,info=apply_texture(src,out_dir=private,progress=_job_led,
+                                              tick=lambda:_job_tick(step=25),**args)
+                    if os.path.dirname(os.path.abspath(output))!=os.path.abspath(private):raise ValueError('invalid texture output')
+                    if map_revision and _preview_key('',map_path)!=map_revision:
+                        raise ValueError('Texture image changed during generation; inspect output and retry')
+                    _meta_finalize(output,src=src)
+                    outputs=_publish_final([(output,os.path.join(output_dir,os.path.basename(output)))],
+                        collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
+                print('[texture] %s: %d shifted, %d ambiguous contours'%(os.path.basename(outputs[0]),info['shifted'],info.get('normal_ambiguous',0)),flush=True)
                 if info.get('normal_ambiguous'):
-                    _moonraker_gcode('RESPOND MSG="Texture: %d open or ambiguous contours use path-side fallback - inspect preview"' %
-                                     info['normal_ambiguous'], retries=1)
-                outputs = [output]
+                    _moonraker_gcode('RESPOND MSG="Texture: %d open or ambiguous contours use path-side fallback - inspect preview"'%info['normal_ambiguous'],retries=1)
             elif kind == 'blocks':
                 from r2_extra_generators import run_export
                 from r2_nozzle import configured_nozzle
@@ -34795,9 +34835,9 @@ def watch(directory, interval=5.0, once=False):
                 values['blocks_src'] = os.path.relpath(src, os.path.realpath(directory))
                 cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')),
                                    'config', 'printer.cfg')
-                outputs, _ = run_export('blocks', values, directory,
+                outputs, _ = _publish_tree(lambda root:run_export('blocks', values, root,
                                         (job_nozzle() if machine else configured_nozzle(directory)), job_bed(), tick=_job_tick,
-                                        trusted_source=src if payload.get('source_copy') else None)
+                                        trusted_source=src))
             else:
                 raise ValueError('unknown durable generator')
             if not no_source and _preview_key('', src) != revision:

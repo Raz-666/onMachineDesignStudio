@@ -330,8 +330,9 @@ class QueueLifecycle(unittest.TestCase):
                 root=Path(d); (root/'source.gcode').write_text('G90\nG1 X1\n')
                 out=root/'Range'/'new.gcode';out.parent.mkdir()
                 def make_range(*args, **kwargs):
-                    out.write_text('G90\nG1 X1\n' if valid else '')
-                    return str(out), {}
+                    staged=Path(kwargs['out_dir'])/out.name
+                    staged.write_text('G90\nG1 X1\n' if valid else '')
+                    return str(staged), {}
                 env.update(_preview_key=lambda *a:(1,2,3), _gensub=lambda *a:str(out.parent),
                            make_range=make_range)
                 node=deepcopy(FUNCTIONS['_durable_job'])

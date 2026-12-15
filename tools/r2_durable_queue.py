@@ -57,6 +57,7 @@ class DurableQueue:
             try:
                 self.collect_snapshots()
                 self.collect_output_stages()
+                self.collect_tree_stages()
             except (OSError, ValueError, sqlite3.Error) as exc:
                 # Never prevent queue recovery because optional cleanup failed.
                 print('[queue] snapshot reconciliation deferred: %s' % exc, flush=True)
@@ -144,10 +145,26 @@ class DurableQueue:
                 discard_output_stage(self.output_root,entry.name);count+=1
         return count
 
+    def collect_tree_stages(self):
+        from r2_queue_intake import discard_tree_stage
+        import re
+        base=os.path.join(self.output_root,'.r2-tree-jobs')
+        if not os.path.lexists(base):return 0
+        if os.path.islink(base) or not os.path.isdir(base):raise ValueError('unsafe tree spool root')
+        with self._connect() as db:states=dict(db.execute('SELECT id,state FROM jobs'))
+        count=0
+        for entry in os.scandir(base):
+            if (re.fullmatch(r'[0-9a-f]{32}',entry.name) and entry.is_dir(follow_symlinks=False)
+                    and states.get(entry.name) in ('completed','failed','cancelled')):
+                discard_tree_stage(self.output_root,entry.name);count+=1
+        return count
+
     def _discard_output_stage(self, jid):
         try:
             from r2_queue_intake import discard_output_stage
             discard_output_stage(self.output_root,jid)
+            from r2_queue_intake import discard_tree_stage
+            discard_tree_stage(self.output_root,jid)
         except (OSError,ValueError) as exc:
             print('[queue] output spool cleanup deferred: %s'%exc,flush=True)
 

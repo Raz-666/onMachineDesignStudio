@@ -134,9 +134,11 @@ class IntakeTests(unittest.TestCase):
             env['_job_report']=lambda *_:None
             expected=(4.,6.,180.,170.);seen=[]
             def transform(src, **kwargs):
-                seen.append(kwargs['bed']);return str(root/'result.gcode'),{'file':'result.gcode'}
+                seen.append(kwargs['bed']);p=Path(kwargs['out_dir'])/'result.gcode';p.write_text('G90\nG1 X1\n')
+                return str(p),{'file':'result.gcode'}
             def cake(src, **kwargs):
-                seen.append(kwargs['bed']);return [str(root/'result.gcode')],{'file':['result.gcode']}
+                seen.append(kwargs['bed']);p=Path(kwargs['out_dir'])/'result.gcode';p.write_text('G90\nG1 X1\n')
+                return [str(p)],{'file':['result.gcode']}
             env['apply_scale']=env['apply_twist']=transform
             exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
                          '<real durable callback>', 'exec'),env)

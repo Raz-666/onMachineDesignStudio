@@ -160,7 +160,14 @@ def recover(root,jid,tick=None):
                 if os.path.samestat(os.stat(source,follow_symlinks=False),os.stat(target,follow_symlinks=False)):os.unlink(target)
             except FileNotFoundError:pass
         for row in doc['files']:
-            target=_target(root,row['target']);new=os.path.join(os.path.dirname(target),b_suffix(os.path.basename(target)))
+            target=_target(root,row['target']);name=os.path.basename(target)
+            if name.lower().endswith('.obj.gcode'):
+                name=name[:-len('.obj.gcode')]+'B.obj.gcode'
+            elif name.lower().endswith('.gcode'):
+                name=b_suffix(name)
+            else:
+                raise ValueError('unsupported durable output suffix')
+            new=os.path.join(os.path.dirname(target),name)
             row['target']=os.path.relpath(new,root).replace(os.sep,'/')
         _save(job,doc)
     raise FileExistsError('output variants exhausted')
