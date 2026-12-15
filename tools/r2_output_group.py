@@ -8,13 +8,41 @@ rollback may leave a partial set; callers must not promise transactions.
 import os
 
 
-def publish_group(pairs, collision=None, tick=None):
+def publish_group(pairs, collision=None, tick=None, coherent=False):
     """Publish (private temporary path, target path) pairs; return actual paths.
 
     `collision`, if provided, derives the next candidate from a target path.
     The caller owns the temporary paths and removes them in all cases.
     """
     pairs = list(pairs)
+    if coherent and collision is not None and len(pairs) > 1:
+        # Retry the *whole* set with one shared suffix generation. Otherwise
+        # a pre-existing plate 2 could produce plate 1 without B and plate 2
+        # with B, making the new set indistinguishable from an old one.
+        candidates = pairs
+        for _ in range(10000):
+            linked = []
+            try:
+                for temp, target in candidates:
+                    if tick: tick()
+                    os.link(temp, target, follow_symlinks=False)
+                    linked.append((temp, target))
+                return [target for _, target in linked]
+            except BaseException as exc:
+                rollback_failed = False
+                for temp, target in reversed(linked):
+                    try:
+                        if os.path.samestat(os.stat(temp, follow_symlinks=False),
+                                            os.stat(target, follow_symlinks=False)):
+                            os.unlink(target)
+                    except OSError:
+                        rollback_failed = True
+                if rollback_failed:
+                    raise OSError('group publication rollback incomplete; inspect outputs') from exc
+                if not isinstance(exc, FileExistsError):
+                    raise
+                candidates = [(temp, collision(target)) for temp, target in candidates]
+        raise FileExistsError('output variants exhausted')
     published = []
     try:
         if tick:

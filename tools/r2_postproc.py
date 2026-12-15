@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.6'
+POSTPROC_RELEASE = 'R2-2026-12-12.7'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -10721,6 +10721,7 @@ def _is_new_gen_path(rel):
         'Shapes': r'ShapeB*', 'Gaskets': r'SealB*',
         'CableTies': r'TiesB*', 'Angles': r'AngleB*',
         'Molds': r'Mold[0-9]*B*',
+        'Bricks': r'Bricks[0-9]*B*', 'Figures': r'Figures[0-9]*B*',
         'Stencil': r'Stencil[1-4]?B*',
         'Collage': r'Collage[1-4]B*',
     }
@@ -20290,7 +20291,7 @@ def _brick_studs(kind, w, l, x, y, bw, bl, pitch):
 
 def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                 nozzle=0.6, out_dir='.', version=1, brim=2, colors=1,
-                mode='BY_LAYER', scale=100):
+                mode='BY_LAYER', scale=100, tick=None):
     """R121/R132: print exact stud-and-tube building bricks.
 
     jobs = [('B2x4', 3), ...] - catalog codes, counts 1..99.
@@ -20491,6 +20492,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
     # LCD cuts off.
     v = _next_gen_version(out_dir) - 1
     for (label, plate_ci, plist) in plates:
+        if tick: tick()
         v += 1
         # ---- layout: row packing, tallest first --------------------------
         plist.sort(key=lambda c: (-(c['nl'] + c['sl']), -c['bw'] * c['bl']))
@@ -21281,6 +21283,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                     prev_ci = c['ci']
                     pen.holes = []
                     for li in range(1, c['nl'] + c['sl'] + 1):
+                        if tick: tick()
                         z = round(first_h + (li - 1) * layer_h, 3)
                         _layer_head(li, z)
                         pen.holes = [(tx, ty, _TO216 / 2.0 - 0.6)
@@ -21289,6 +21292,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                         brick_block(c, li)
             else:
                 for li in range(1, pl_layers + 1):
+                    if tick: tick()
                     z = round(first_h + (li - 1) * layer_h, 3)
                     _layer_head(li, z)
                     for c in plist:
@@ -21993,7 +21997,7 @@ def _rings126(pen, cx, cy, r_out, r_in, e, feed, wid):
 
 def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
                  bed=None, bed_margin=6.0, nozzle=0.6, out_dir='.', version=1,
-                 brim=2, mode='PARTS', colors=1, colormode='BY_LAYER'):
+                 brim=2, mode='PARTS', colors=1, colormode='BY_LAYER', tick=None):
     """R126/R132: stylized figures in the building system.
 
     count 1..24. scale 25..300 percent; only 100% mates with the system
@@ -22177,6 +22181,7 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
                  - nl_sock * layer_h)
 
     for (label, plate_ci, plist) in plates:
+        if tick: tick()
         v += 1
 
         _gap187 = _layout_gap(brim, wid)   # R186: reserve the brim reach
@@ -22883,11 +22888,13 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
                         prev_ci = c['ci']
                         pen.holes = []
                         for li in range(1, c['nl'] + 1):
+                            if tick: tick()
                             z = round(first_h + (li - 1) * layer_h, 3)
                             _layer_head(li, z)
                             _emit_part(c, li, z)
                 else:
                     for li in range(1, pl_layers + 1):
+                        if tick: tick()
                         z = round(first_h + (li - 1) * layer_h, 3)
                         _layer_head(li, z)
                         for c in plist:
@@ -31404,7 +31411,7 @@ def _texture_watch_params(rv, map_path, bed):
 def _intake_payload(kind, snapshot, directory):
     """Convert the saved Klipper snapshot without refreshing its revisions."""
     values = dict(snapshot['values'])
-    no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
+    no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     revision = tuple(snapshot.get('revision') or ())
     if no_source:
         if snapshot.get('source') or revision:
@@ -31458,7 +31465,7 @@ def _intake_payload(kind, snapshot, directory):
         if axis not in ('x', 'y') or len(obj) > 200 or any(ord(c) < 32 or c in '\";#' for c in obj):
             raise ValueError('invalid mirror axis or object name')
         payload['args'] = {'axis': axis, 'obj': obj or None}
-    elif kind in ('shape', 'seal', 'ties', 'angles', 'moldblank', 'frame'):
+    elif kind in ('shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures'):
         def n(key, default):
             value = float(values.get(key, default))
             if not math.isfinite(value) or abs(value) > 10000:
@@ -31511,6 +31518,33 @@ def _intake_payload(kind, snapshot, directory):
                 stiffener=integer('angle_stiffener',1,0,2),walls=integer('angle_walls',2,1,6),
                 infill=n('angle_infill',100),ironing=flag('angle_ironing'),
                 flat=flag('angle_flat'),layer_h=n('angle_layer_h',.2))
+        elif kind in ('bricks', 'figures'):
+            common['layer_h'] = n('bricks_layer_h', .2)
+            if not .08 <= common['layer_h'] <= .32:
+                raise ValueError('invalid bricks layer height')
+            if kind == 'bricks':
+                raw = values.get('brick_jobs', '')
+                if isinstance(raw, list): raw = '|'.join(str(v) for v in raw)
+                jobs = []
+                for segment in str(raw).replace('[','').replace(']','').replace(chr(39),'').replace(chr(34),'').replace(', ', '|').split('|'):
+                    segment = segment.strip().strip(',').strip()
+                    match = re.fullmatch(r'([A-Za-z0-9]+):([0-9]{1,2})', segment)
+                    if not match: raise ValueError('invalid brick job list')
+                    code = re.sub(r'(\d)X', r'\1x', match.group(1).upper())
+                    count = int(match.group(2))
+                    if code not in BRICK_CATALOG or not 1 <= count <= 99:
+                        raise ValueError('invalid brick code or quantity')
+                    jobs.append((code,count))
+                if not jobs or sum(count for _,count in jobs) > 120:
+                    raise ValueError('brick job list exceeds plate limit')
+                common.update(jobs=jobs,brim=integer('brick_brim',2,0,8),colors=integer('brick_colors',1,1,8),
+                    scale=integer('brick_scale',100,25,300),mode=choice('brick_mode','BY_LAYER',('BY_LAYER','BY_OBJECT')))
+            else:
+                scale=n('figures_scale',100)
+                if not 25 <= scale <= 300: raise ValueError('invalid figure scale')
+                common.update(count=integer('figures_count',1,1,24),scale=scale,
+                    brim=integer('figures_brim',2,0,8),mode=choice('figures_mode','PARTS',('PARTS','SINGLE')),
+                    colors=integer('figures_colors',1,1,4),colormode=choice('figures_colormode','BY_LAYER',('BY_LAYER','BY_OBJECT')))
         elif kind == 'frame':
             preset = str(values.get('frame_preset','') or '')
             if len(preset)>40 or any(ord(c)<32 or c in '\";#' for c in preset):
@@ -33123,7 +33157,7 @@ def watch(directory, interval=5.0, once=False):
     def _durable_job(kind, payload):
         # Journal records are data, not executable Python. Constrain the source
         # again after reboot and refuse ordinary file replacement/edits.
-        no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
+        no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
         revision = tuple(payload.get('revision') or ())
         if no_source:
             if payload.get('source') or revision:
@@ -33148,23 +33182,23 @@ def watch(directory, interval=5.0, once=False):
                 output, info = transform(src, out_dir=_gensub(directory, kind), **args)
                 print('[%s] %s: completed' % (kind, info.get('file', output)), flush=True)
                 outputs = [output]
-            elif kind in ('shape', 'seal', 'ties', 'angles', 'moldblank', 'frame'):
+            elif kind in ('shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures'):
                 import tempfile
                 from r2_output_group import publish_group
                 from r2_output_names import b_suffix
                 args = dict(payload['args'])
                 cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
-                folder = {'shape':'shapes','seal':'gaskets','ties':'ties','angles':'angles','moldblank':'mold','frame':'frames'}[kind]
+                folder = {'shape':'shapes','seal':'gaskets','ties':'ties','angles':'angles','moldblank':'mold','frame':'frames','bricks':'bricks','figures':'figures'}[kind]
                 generator = {'shape':make_shape,'seal':make_seal,'ties':make_cable_ties,
-                             'angles':make_angles,'moldblank':make_mold_blank,'frame':make_frame}[kind]
+                             'angles':make_angles,'moldblank':make_mold_blank,'frame':make_frame,'bricks':make_bricks,'figures':make_figures}[kind]
                 output_dir = _gensub(directory, folder)
                 with tempfile.TemporaryDirectory(prefix='.r2parts-', dir=output_dir) as private:
                     output, info = generator(out_dir=private, bed=_bed_limits(cfg),
                                              nozzle=_gen_nozzle(directory), tick=_job_tick, **args)
-                    if kind in ('moldblank', 'frame'):
-                        names = info.get('plates' if kind == 'frame' else 'files') or []
+                    if kind in ('moldblank', 'frame', 'bricks', 'figures'):
+                        names = info.get({'frame':'plates','moldblank':'files','bricks':'plate_files','figures':'plate_files'}[kind]) or []
                         if not names or any(not isinstance(name,str) or os.path.basename(name)!=name for name in names):
-                            raise ValueError('blank mold returned invalid output names')
+                            raise ValueError('%s returned invalid output names' % kind)
                         staged = [os.path.join(private,name) for name in names]
                     else:
                         staged = [output]
@@ -33173,8 +33207,18 @@ def watch(directory, interval=5.0, once=False):
                     _finalize_before_ready(staged)
                     base = {'shape':args.get('shape','Shape').title(), 'seal':args.get('profile','Seal').title(),
                             'ties':args.get('variant','Ties').title(), 'angles':('Flat' if args.get('flat') else 'Plate'),
-                            'moldblank':args.get('shape','Blank').title(), 'frame':args.get('shape','Frame').title()}[kind]
-                    marker = {'shape':'Shape','seal':'Seal','ties':'Ties','angles':'Angle','moldblank':'Mold','frame':'Frame'}[kind]
+                            'moldblank':args.get('shape','Blank').title(), 'frame':args.get('shape','Frame').title(), 'bricks':'Parts', 'figures':('Figure%d' % round(args.get('scale',100)))}[kind]
+                    marker = {'shape':'Shape','seal':'Seal','ties':'Ties','angles':'Angle','moldblank':'Mold','frame':'Frame','bricks':'Bricks','figures':'Figures'}[kind]
+                    if kind in ('bricks', 'figures'):
+                        if kind == 'bricks':
+                            code, count = args['jobs'][0]
+                            base = '%s%d%s' % (code, count, 'More' if len(args['jobs']) > 1 else '')
+                        detail = ('%s: %d part(s), %d plate(s), %d color(s); fit requires a physical test'
+                                  % (kind.title(), info['count'], len(staged), info['colors']))
+                        _job_report('RESPOND MSG="%s"' % detail)
+                        for item in info.get('notes', [])[:3]:
+                            safe = re.sub(r'[^A-Za-z0-9 .,:()/%+_-]', '', str(item))[:180]
+                            if safe: _job_report('RESPOND MSG="%s: %s"' % (kind.title(), safe))
                     if kind == 'frame':
                         base = '%s%dx%d' % (info['shape'].title(), round(info['width']), round(info['height']))
                         preset_name = re.sub(r'[^A-Za-z0-9]', '', info.get('preset', ''))
@@ -33190,7 +33234,7 @@ def watch(directory, interval=5.0, once=False):
                              (str(i) if len(staged)>1 else '')+'.gcode'))
                              for i,path in enumerate(staged,1)]
                     outputs = publish_group(pairs,collision=lambda p:os.path.join(
-                        output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
+                        output_dir,b_suffix(os.path.basename(p))),tick=_job_tick,coherent=True)
             elif kind == 'giftbox':
                 import tempfile
                 from r2_output_group import publish_group
@@ -33399,8 +33443,8 @@ def watch(directory, interval=5.0, once=False):
                 raise ValueError('unknown durable generator')
             if not no_source and _preview_key('', os.path.join(directory, rel)) != revision:
                 raise ValueError('Source changed during generation; inspect output and retry')
-            if kind in ('stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame'):
-                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt', 'giftbox': 'Giftbox', 'shape': 'Shape', 'seal': 'Seal', 'ties': 'Ties', 'angles': 'Angles', 'moldblank': 'Blank mold', 'frame': 'Frame'}[kind]
+            if kind in ('stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures'):
+                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt', 'giftbox': 'Giftbox', 'shape': 'Shape', 'seal': 'Seal', 'ties': 'Ties', 'angles': 'Angles', 'moldblank': 'Blank mold', 'frame': 'Frame', 'bricks': 'Bricks', 'figures': 'Figures'}[kind]
                 _job_report('RESPOND MSG="%s: %d file(s) ready - select in file list"\n'
                             'M117 %s ready\n_SOUND_LIB NAME=r2_done' % (label, len(outputs), label))
             # Durable modifiers can rely solely on the broad
@@ -33613,7 +33657,7 @@ def watch(directory, interval=5.0, once=False):
                             print('[queue] failed to notify invalid request: %r' % _notice_error, flush=True)
                         continue
                     if _spawn_job(kind.title(), 'persist:' + jid, fn,
-                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank') else 60,
+                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures') else 60,
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1

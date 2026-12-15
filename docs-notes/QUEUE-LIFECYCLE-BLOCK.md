@@ -298,3 +298,20 @@ Layergrenzen geprüft. Der Rahmen selbst und seine Passungen wurden nicht am
 Drucker erprobt. Bett und Düse werden wie bei den anderen Generatoren beim
 Start des Workers aus der aktuellen Konfiguration gelesen; sie sind nicht im
 Auftrags-Snapshot eingefroren.
+
+## Klemmbausteine und Figuren
+
+BRICK_CREATE/GEN_BRICKS und GEN_FIGURES übernehmen jetzt unabhängig gespeicherte
+Aufträge mit Teileliste, Farbeinstellung, Modus, Skalierung und Layerhöhe in
+die bestätigte Queue. `AX4` und ähnliche Achs-Codes bleiben bei GEN_BRICKS
+korrekt großgeschrieben; nur das Größen-Trennzeichen wird zu `x`. Die
+bestehenden Alt-Nonce-Pfade bleiben für alte Anfragen erhalten. Ein- und
+Mehrfarbplatten werden zunächst privat erzeugt, geprüft und anschließend als
+zusammengehörige Gruppe veröffentlicht. Kollidiert nur eine Platte, bekommen
+alle Platten desselben Satzes gemeinsam das nächste `B`, damit neue und alte
+Sätze nicht verwechselt werden. Ein behandelter Abbruch oder Linkfehler rollt
+bestmöglich zurück; ein Stromausfall kann dennoch einen Teilsatz hinterlassen.
+Abbruch wird zwischen Platten und Layern abgefragt. Klemmkraft und Passung sind
+nicht physisch geprüft; die separate quellbasierte Brick-Kit-Umwandlung bleibt
+noch auf dem bisherigen Nonce-Pfad. Bei Farbwechseln BY_OBJECT wird M600 in
+der Ausgabedatei verwendet, BY_LAYER erzeugt mehrere Platten.

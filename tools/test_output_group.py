@@ -21,6 +21,32 @@ class GroupPublication(unittest.TestCase):
             self.assertFalse(x.exists()); self.assertEqual('theirs', y.read_text())
             self.assertEqual('ours A', a.read_text())
 
+    def test_coherent_collision_retries_every_plate_together(self):
+        from r2_output_names import b_suffix
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            a,b = d/'a.tmp',d/'b.tmp'
+            a.write_text('a');b.write_text('b')
+            (d/'Part-Frame2.gcode').write_text('old second plate')
+            pairs=[(str(a),str(d/'Part-Frame1.gcode')),(str(b),str(d/'Part-Frame2.gcode'))]
+            outputs=r2_output_group.publish_group(pairs,collision=lambda p:str(d/b_suffix(Path(p).name)),coherent=True)
+            self.assertEqual(['Part-Frame1B.gcode','Part-Frame2B.gcode'],[Path(p).name for p in outputs])
+            self.assertFalse((d/'Part-Frame1.gcode').exists())
+            self.assertEqual('old second plate',(d/'Part-Frame2.gcode').read_text())
+
+    def test_coherent_cancel_rolls_back_linked_plate(self):
+        class Cancel(Exception): pass
+        with tempfile.TemporaryDirectory() as d:
+            d=Path(d);a,b=d/'a.tmp',d/'b.tmp';a.write_text('a');b.write_text('b')
+            ticks=[]
+            def stop():
+                ticks.append(1)
+                if len(ticks)==2:raise Cancel()
+            with self.assertRaises(Cancel):
+                r2_output_group.publish_group([(str(a),str(d/'a.gcode')),(str(b),str(d/'b.gcode'))],
+                                              collision=lambda p:p+'B',tick=stop,coherent=True)
+            self.assertFalse(list(d.glob('*.gcode')))
+
     def test_replaced_first_output_is_not_removed_on_failure(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
