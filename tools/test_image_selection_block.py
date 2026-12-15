@@ -200,6 +200,12 @@ class ImageConfirm(unittest.TestCase):
             ENV.from_string(cfg.get(section,'gcode')).render(printer=self.r.p,menu=menu)
             self.assertEqual(expected,menu.exits)
             self.assertEqual(bool(expected),'AGAIN' in name)
+        self.sv['stringart_src']='alpha.png'
+        self.files['litho_revs']=['new-revision', 'other']
+        self.state['gen_arm_image_rev']='old-revision';menu=Menu()
+        name=ENV.from_string(cfg.get(section,'name')).render(printer=self.r.p,menu=menu)
+        ENV.from_string(cfg.get(section,'gcode')).render(printer=self.r.p,menu=menu)
+        self.assertNotIn('AGAIN',name);self.assertEqual(0,menu.exits)
 
     def test_stringart_spiral_does_not_bind_stale_photo_revision(self):
         self.files['litho_revs']=['photo-revision','other-revision']
@@ -208,7 +214,9 @@ class ImageConfirm(unittest.TestCase):
         self.assertEqual('SPIRAL',self.state['gen_arm_image'])
         self.assertEqual('',self.state['gen_arm_image_rev'])
         self.r.cmd('STRINGART_APPLY CONFIRM=1')
-        self.assertEqual(1,self.sv['stringart_nonce'])
+        self.assertNotIn('stringart_nonce',self.sv)
+        self.assertEqual('stringart',self.requests[-1]['KIND'])
+        self.assertEqual('0',self.requests[-1]['PATTERN'])
 
     def test_stringart_confirmation_binds_pattern_and_source(self):
         self.sv.update(stringart_src='alpha.png', stringart_pattern=1)
@@ -219,7 +227,9 @@ class ImageConfirm(unittest.TestCase):
         self.assertEqual('PHOTO:beta.jpg', self.state['gen_arm_image'])
         self.assertNotIn('stringart_nonce', self.sv)
         self.r.cmd('STRINGART_APPLY CONFIRM=1')
-        self.assertEqual(1, self.sv['stringart_nonce'])
+        self.assertNotIn('stringart_nonce', self.sv)
+        self.assertEqual('beta.jpg',self.requests[-1]['SOURCE'])
+        self.assertEqual('1',self.requests[-1]['PATTERN'])
         self.assertEqual('', self.state['gen_arm_image'])
 
     def test_plot_text_menu_stays_open_if_filename_changed_after_arming(self):

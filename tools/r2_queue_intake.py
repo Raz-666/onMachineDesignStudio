@@ -46,13 +46,16 @@ def persist(root, kind, values, request_id):
     whose commit outcome is uncertain must be inspected rather than retried
     with another id. Source revision is captured at acceptance time.
     """
-    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot') or not isinstance(values, dict):
+    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart') or not isinstance(values, dict):
         raise ValueError('invalid request')
     if len(request_id) != 32 or any(c not in '0123456789abcdef' for c in request_id):
         raise ValueError('invalid request id')
     source_key = {'range': 'range_src', 'blocks': 'blocks_src', 'texture': 'texture_file',
-                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src'}[kind]
+                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src', 'stringart': 'stringart_src'}[kind]
     source = str(values.get(source_key) or '')
+    is_spiral = kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL')
+    if is_spiral:
+        source = ''
     if kind == 'plot' and (not source or source != source.strip() or source.startswith('/')
             or any(part in ('', '.', '..') for part in source.split('/'))
             or any(ord(c) < 32 or ord(c) == 127 or c in '\\"\';#' for c in source)):
@@ -64,7 +67,7 @@ def persist(root, kind, values, request_id):
         # Historic PLOT_TEXT FILE=x.txt also accepted x.txt.gcode. Never
         # rewrite that input: publish a separate result in Plot/ instead.
         source += '.gcode'
-    if kind in ('stencil', 'litho', 'colorpic'):
+    if kind in ('stencil', 'litho', 'colorpic') or (kind == 'stringart' and not is_spiral):
         if (not source or source != os.path.basename(source) or source != source.strip()
                 or any(ord(c) < 32 or ord(c) == 127 or c in '\\"\';#' for c in source)
                 or not source.lower().endswith(('.png', '.jpg', '.jpeg'))):
@@ -73,14 +76,14 @@ def persist(root, kind, values, request_id):
         st = os.lstat(image)
         if not stat.S_ISREG(st.st_mode) or st.st_size > 16 * 1024 * 1024:
             raise ValueError('image must be a regular file up to 16 MiB')
-    revision = _revision(root, source)
+    revision = [] if is_spiral else _revision(root, source)
     if kind == 'plot' and revision[4] > 16 * 1024 * 1024:
         raise ValueError('plot source exceeds 16 MiB')
-    if kind in ('stencil', 'litho', 'colorpic'):
+    if kind in ('stencil', 'litho', 'colorpic') or (kind == 'stringart' and not is_spiral):
         identity = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
         if tuple(revision[2:]) != identity:
             raise ValueError('image changed while accepting request')
-        selected = str(values.get('stencil_file_rev' if kind == 'stencil' else 'litho_file_rev') or '')
+        selected = str(values.get({'stencil':'stencil_file_rev','stringart':'stringart_src_rev'}.get(kind, 'litho_file_rev')) or '')
         if selected and selected != ':'.join(map(str, identity)):
             raise ValueError('image changed since confirmation; select it again')
     map_revision = None
@@ -192,13 +195,13 @@ class QueueIntake:
 
     def cmd_submit(self, gcmd):
         kind = gcmd.get('KIND', '').lower()
-        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot') or not self.root:
+        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart') or not self.root:
             raise gcmd.error('R2 queue unavailable or unsupported request')
         # Copy only bounded primitives, never hold Klipper status objects in the
         # worker. SAVE_VARIABLE commands before this call have already executed.
         variables = self.printer.lookup_object('save_variables').get_status(self.reactor.monotonic())['variables']
         prefix = {'range': 'range_', 'blocks': 'blocks_', 'texture': 'texture_',
-                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_'}[kind]
+                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_', 'stringart': 'stringart_'}[kind]
         values = {str(k): v for k, v in variables.items()
                   if str(k).startswith(prefix) or k in ('material', 'gen_version')}
         if kind == 'range':
@@ -237,6 +240,13 @@ class QueueIntake:
             values = {'twist_file': gcmd.get('SOURCE'), 'deg': gcmd.get_float('DEG', minval=-720., maxval=720.)}
         elif kind == 'mirror':
             values = {'mirror_file': gcmd.get('SOURCE'), 'axis': gcmd.get('AXIS'), 'obj': gcmd.get('OBJ', '')}
+        elif kind == 'stringart':
+            keys = ('stringart_pattern', 'stringart_diameter', 'stringart_anchors', 'stringart_lines',
+                    'stringart_shape', 'stringart_w', 'stringart_h', 'stringart_ringh', 'stringart_arc')
+            values = {key: variables[key] for key in keys if key in variables}
+            values.update(stringart_pattern=gcmd.get_int('PATTERN', 0, minval=0, maxval=1),
+                          stringart_src=gcmd.get('SOURCE', ''), stringart_src_rev=gcmd.get('SOURCE_REV', ''),
+                          material=variables.get('material', 'PLA'))
         elif kind == 'plot':
             values = {key: variables[key] for key in PLOT_SETTING_KEYS if key in variables}
             values['plot_src'] = gcmd.get('SOURCE')

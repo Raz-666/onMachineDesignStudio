@@ -224,4 +224,14 @@ Alt-Nonce-Worker prüft die Revision nur für tatsächlich gewählte Fotos. Der
 Worker liest die Bettgrenzen aus `config/printer.cfg` statt versehentlich aus
 dem G-Code-Verzeichnis. Offline wurden die realen Makro- und Watcherblöcke mit
 altem Fotozustand und abweichendem Bettpfad geprüft. StringArt verwendet weiter
-den bestehenden Nonce-Weg und ist noch nicht dauerhaft quittiert.
+für neue Makro-Aufträge jetzt den dauerhaft quittierten Queue-Weg; der alte
+Nonce-Watcher bleibt für bereits vorhandene Alt-Anfragen kompatibel.
+
+PHOTO bindet Bildname und Revision bereits bei der Bestätigung; SPIRAL hat
+keine Bildquelle. Queue-Snapshots überstehen einen Worker-Neustart und
+verwenden eigene Parameter. Ausgabe entsteht privat, wird validiert und mit
+B-Kollisionssuffix veröffentlicht; kooperative Abbrüche räumen den privaten
+Arbeitsordner auf. Offline geprüft: echte Makros, Intake, SQLite-Neustart,
+beide Muster, Bildänderung, Symlink-Ablehnung, Kollision, Bettkonfiguration,
+Abbruch und Generated-Liste. Benachrichtigungszustellung und Verhalten am
+Drucker bleiben praktisch zu prüfen.

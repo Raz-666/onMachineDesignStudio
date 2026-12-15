@@ -303,6 +303,90 @@ class IntakeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'preset changed'):
                 pp._intake_payload('toolchain',snapshot,str(root))
 
+    def test_stringart_spiral_and_photo_survive_restart_with_snapshots(self):
+        from PIL import Image, ImageDraw
+        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();src=root/'photo.png'
+            image=Image.new('L',(28,28),255);ImageDraw.Draw(image).rectangle((4,4,22,22),fill=0);image.save(src)
+            rig,intaker=self.rig(root);rig.register('_PACE',lambda c:None,extended=True)
+            rig.register('NOTIFY',lambda c:None,extended=True)
+            rig.p['gcode_macro _SDM']['litho_files']=['photo.png']
+            rig.p['gcode_macro _SDM']['litho_revs']=[':'.join(map(str,pp._image_revision(str(src))))]
+            v=rig.p['save_variables']['variables'];v.update(stringart_src='photo.png',stringart_src_rev='stale')
+            rig.cmd('STRINGART_APPLY PATTERN=0 DIAMETER=65 ANCHORS=24 LINES=50 ARC=0')
+            rig.cmd('STRINGART_APPLY PATTERN=1 FILE=photo.png DIAMETER=70 ANCHORS=24 LINES=50 ARC=1')
+            rig.cmd('STRINGART_APPLY PATTERN=0 DIAMETER=65 ANCHORS=24 LINES=50 ARC=0')
+            requests=[intaker.pending.get_nowait() for _ in range(3)]
+            self.assertEqual([0,1,0],[r[2]['stringart_pattern'] for r in requests])
+            self.assertEqual(['','photo.png',''],[r[2]['stringart_src'] for r in requests])
+            for req in requests:intake.persist(*req)
+            journal=DurableQueue(data)
+            raw=journal.queued();self.assertEqual([],raw[0][2]['revision'])
+            for jid,_,snapshot in raw:journal.upgrade_intake(jid,'stringart',pp._intake_payload('stringart',snapshot,str(root)))
+            journal.close();journal=DurableQueue(data);self.addCleanup(journal.close)
+            rows=journal.queued();self.assertEqual(['SPIRAL','PHOTO','SPIRAL'],[r[2]['args']['pattern'] for r in rows])
+            self.assertEqual([0,1,0],[r[2]['args']['arc'] for r in rows])
+            config=Path(data)/'config';config.mkdir()
+            (config/'printer.cfg').write_text('[gcode_macro _R2_CONFIG]\nvariable_bed_min_x: 10\nvariable_bed_min_y: 20\nvariable_bed_max_x: 150\nvariable_bed_max_y: 180\n')
+            state,reg,messages,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            beds=[]
+            def build(*args,**kwargs):
+                beds.append(kwargs['bed']);return pp.make_string_art(*args,**kwargs)
+            env['make_string_art']=build
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+                         '<actual stringart callback>','exec'),env)
+            ids=[]
+            for i,(jid,kind,payload) in enumerate(rows):
+                key='string:'+str(i);env['_spawn_job']('StringArt',key,env['_durable_job'](kind,payload),replay_id=jid);ids.append(state['job_ids'][key])
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            records=[reg.get(jid) for jid in ids]
+            self.assertTrue(all(r['state']=='succeeded' for r in records),records)
+            outputs=[Path(r['outputs'][0]) for r in records]
+            self.assertEqual(['Spiral-StringArt.gcode','photo-StringArt.gcode','Spiral-StringArtB.gcode'],[p.name for p in outputs])
+            self.assertTrue(all(p.is_file() and pp._is_new_gen_path(str(p.relative_to(root))) for p in outputs))
+            self.assertEqual(3,sum('_SELECT_FILE FILE=' in m for m in messages))
+            self.assertEqual([(10,20,150,180)]*3,beds)
+
+    def test_stringart_photo_revision_and_symlink_rejected_at_intake(self):
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();src=root/'photo.png';src.write_bytes(b'one')
+            rev=':'.join(map(str,pp._image_revision(str(src))));src.write_bytes(b'different')
+            values={'stringart_pattern':1,'stringart_src':'photo.png','stringart_src_rev':rev}
+            with self.assertRaisesRegex(ValueError,'changed since confirmation'):
+                intake.persist(str(root),'stringart',values,'a'*32)
+            (root/'link.png').symlink_to(src);values.update(stringart_src='link.png',stringart_src_rev='')
+            with self.assertRaisesRegex(ValueError,'regular file'):
+                intake.persist(str(root),'stringart',values,'b'*32)
+
+    def test_stringart_cooperative_cancel_removes_private_output(self):
+        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir()
+            intake.persist(str(root),'stringart',{'stringart_pattern':0,'stringart_lines':50,
+                'stringart_diameter':65,'stringart_anchors':24},'a'*32)
+            journal=DurableQueue(data);self.addCleanup(journal.close)
+            jid,_,snapshot=journal.queued()[0];payload=pp._intake_payload('stringart',snapshot,str(root))
+            journal.upgrade_intake(jid,'stringart',payload)
+            state,reg,messages,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            calls=[]
+            def cancel(*args,**kwargs):
+                calls.append(1)
+                if len(calls)>=3:raise pp._JobCancelled('SKIP')
+            env['_job_tick']=cancel
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
+                         '<actual stringart callback>','exec'),env)
+            env['_spawn_job']('StringArt','cancel',env['_durable_job']('stringart',payload),replay_id=jid)
+            rid=state['job_ids']['cancel']
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('cancelled',reg.get(rid)['state'])
+            self.assertGreaterEqual(len(calls),3)
+            self.assertFalse(list(root.rglob('*.gcode')))
+            self.assertFalse(list(root.rglob('.r2stringart-*')))
+            self.assertFalse(any('_SELECT_FILE' in m or 'StringArt ready' in m for m in messages))
+
     def test_plot_macro_snapshots_restart_real_raster_vector_and_text_worker(self):
         from PIL import Image, ImageDraw
         from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS

@@ -10699,6 +10699,7 @@ def _is_new_gen_path(rel):
         'Litho': r'(?:Litho|Stamp|Handle)B*',
         'ColorPic': r'ColorPicB*',
         'Plot': r'PlotB*',
+        'StringArt': r'StringArtB*',
         'Stencil': r'Stencil[1-4]?B*',
         'Collage': r'Collage[1-4]B*',
     }
@@ -11804,7 +11805,7 @@ def _spread_starts(plan, n_anchors, min_deg=15.0):
 
 def _string_art_plan(iw, ih, lum, n_anchors, n_lines, grid=100, n_cand=240,
                      thread_dark=0.10, min_chord=0.18, seed=170,
-                     rect=None):
+                     rect=None, tick=None):
     """R171: greedy string-art planner - a photo becomes anchor-to-anchor
     chords. The image is center-cropped (square for ROUND, to the frame
     aspect for RECT), mapped onto a grid inside the ring (dark cell =
@@ -11867,6 +11868,7 @@ def _string_art_plan(iw, ih, lum, n_anchors, n_lines, grid=100, n_cand=240,
     chosen = set()
     out = []
     for _it in range(n_lines):
+        if tick: tick()
         # R223 RAM checkpoint: if the host is exhausted MID-build (something
         # else ate the memory), stop with a plain reason instead of grinding
         # the box into swap-thrash - klippy then dies with 'Timer too close'
@@ -11933,7 +11935,7 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
                     bed=None, bed_margin=6.0, nozzle=0.6, out_dir='.',
                     version=1, seed=170, grid=100, n_cand=240,
                     shape='ROUND', size_w=180.0, size_h=130.0, arc=2.0,
-                    source_revision=None):
+                    source_revision=None, tick=None):
     """R171: STRING ART - the proven StringArt3D scheme as a native
     generator (field print .128: a 180mm/600-anchor/1700-line portrait
     printed beautifully - this reproduces its architecture exactly).
@@ -12028,7 +12030,7 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
         plan = _string_art_plan(iw, ih, lum, n_anchors, n_lines,
                                 grid=grid, n_cand=n_cand, seed=seed,
                                 rect=(size_w, size_h)
-                                if shape == 'RECT' else None)
+                                if shape == 'RECT' else None, tick=tick)
         if len(plan) < n_lines:
             notes.append('planner converged after %d chords - the image is '
                          'saturated' % len(plan))
@@ -12079,6 +12081,7 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
 
     # ---- the anchor ring ------------------------------------------------
     for li in range(1, nl + 1):
+        if tick: tick()
         z = first_h if li == 1 else round(first_h + (li - 1) * layer_h, 3)
         L.append(';LAYER_CHANGE')
         L.append(';Z:%.3f' % z)
@@ -12168,6 +12171,7 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
         L.append('M106 S%d   ; R2-STRINGART: band %d cooling ramp'
                  % (min(255, 60 + bi * 40), bi + 1))
         for si, (i, j) in enumerate(blk):
+            if tick: tick()
             if si % 2:                   # R216: alternate the pull direction
                 i, j = j, i
             a = (cx + anchor_pts[i][0], cy + anchor_pts[i][1])
@@ -31240,10 +31244,16 @@ def _texture_watch_params(rv, map_path, bed):
 def _intake_payload(kind, snapshot, directory):
     """Convert the saved Klipper snapshot without refreshing its revisions."""
     values = dict(snapshot['values'])
-    rel, source = _file_fix_target(directory, snapshot['source'])
-    revision = tuple(snapshot['revision'])
-    if not revision or _preview_key('', source) != revision:
-        raise ValueError('Queued source changed after acceptance')
+    no_source = kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL')
+    revision = tuple(snapshot.get('revision') or ())
+    if no_source:
+        if snapshot.get('source') or revision:
+            raise ValueError('unexpected source for spiral string art')
+        rel, source = '', None
+    else:
+        rel, source = _file_fix_target(directory, snapshot['source'])
+        if not revision or _preview_key('', source) != revision:
+            raise ValueError('Queued source changed after acceptance')
     payload = {'source': rel, 'revision': list(revision)}
     if kind == 'range':
         def flag(key, default):
@@ -31288,6 +31298,33 @@ def _intake_payload(kind, snapshot, directory):
         if axis not in ('x', 'y') or len(obj) > 200 or any(ord(c) < 32 or c in '\";#' for c in obj):
             raise ValueError('invalid mirror axis or object name')
         payload['args'] = {'axis': axis, 'obj': obj or None}
+    elif kind == 'stringart':
+        def number(key, default, lo, hi, integer=False):
+            value = float(values.get(key, default))
+            if not math.isfinite(value) or not lo <= value <= hi or (integer and value != int(value)):
+                raise ValueError('invalid string art parameter ' + key)
+            return int(value) if integer else value
+        raw_pattern = str(values.get('stringart_pattern', 0)).upper()
+        if raw_pattern not in ('0', '1', 'SPIRAL', 'PHOTO'):
+            raise ValueError('invalid string art pattern')
+        pattern = 'SPIRAL' if raw_pattern in ('0', 'SPIRAL') else 'PHOTO'
+        shape = str(values.get('stringart_shape', 0)).upper()
+        if shape not in ('0', '1', 'ROUND', 'RECT'):
+            raise ValueError('invalid string art shape')
+        args = dict(pattern=pattern, shape='RECT' if shape in ('1', 'RECT') else 'ROUND',
+                    diameter=number('stringart_diameter',180,60,400),
+                    anchors=number('stringart_anchors',300,24,720,True),
+                    lines=number('stringart_lines',1700,50,4000,True),
+                    size_w=number('stringart_w',102,60,400), size_h=number('stringart_h',152,60,400),
+                    ring_h=number('stringart_ringh',2.4,1.2,6), arc=number('stringart_arc',2,0,4),
+                    material=str(values.get('material','PLA') or 'PLA'))
+        if pattern == 'PHOTO':
+            image = _root_image_path(directory, rel)
+            identity = _image_revision(image)
+            if tuple(revision[2:]) != identity:
+                raise ValueError('queued image changed after acceptance')
+            args['source_revision'] = list(identity)
+        payload['args'] = args
     elif kind == 'plot':
         if (not _gen_file_safe_path(rel) or rel.startswith('/')
                 or any(part in ('', '.', '..') for part in rel.split('/'))):
@@ -32818,10 +32855,16 @@ def watch(directory, interval=5.0, once=False):
     def _durable_job(kind, payload):
         # Journal records are data, not executable Python. Constrain the source
         # again after reboot and refuse ordinary file replacement/edits.
-        rel, src = _file_fix_target(directory, payload.get('source', ''))
+        no_source = kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL'
         revision = tuple(payload.get('revision') or ())
+        if no_source:
+            if payload.get('source') or revision:
+                raise ValueError('unexpected source for spiral string art')
+            rel, src = '', None
+        else:
+            rel, src = _file_fix_target(directory, payload.get('source', ''))
         def run():
-            if not revision or _preview_key('', os.path.join(directory, rel)) != revision:
+            if not no_source and (not revision or _preview_key('', os.path.join(directory, rel)) != revision):
                 raise ValueError('Queued source changed or disappeared; submit again')
             if kind == 'range':
                 args = dict(payload['args'])
@@ -32837,6 +32880,28 @@ def watch(directory, interval=5.0, once=False):
                 output, info = transform(src, out_dir=_gensub(directory, kind), **args)
                 print('[%s] %s: completed' % (kind, info.get('file', output)), flush=True)
                 outputs = [output]
+            elif kind == 'stringart':
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import b_suffix
+                args = dict(payload['args'])
+                image = _root_image_path(directory, rel) if not no_source else None
+                if image and _image_revision(image) != tuple(args['source_revision']):
+                    raise ValueError('Queued image changed or disappeared; submit again')
+                cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+                output_dir = _gensub(directory, 'stringart')
+                with tempfile.TemporaryDirectory(prefix='.r2stringart-', dir=output_dir) as private:
+                    output, info = make_string_art(src=image, out_dir=private, bed=_bed_limits(cfg),
+                                                   nozzle=_gen_nozzle(directory), tick=_job_tick, **args)
+                    if os.path.dirname(os.path.abspath(output)) != os.path.abspath(private):
+                        raise ValueError('string art returned invalid output path')
+                    _finalize_before_ready([output])
+                    if image and _image_revision(image) != tuple(args['source_revision']):
+                        raise ValueError('Queued image changed during generation; submit again')
+                    stem = _image_output_stem(os.path.splitext(os.path.basename(image))[0]) if image else 'Spiral'
+                    target = os.path.join(output_dir, stem + '-StringArt.gcode')
+                    outputs = publish_group([(output, target)], collision=lambda p: os.path.join(
+                        output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
             elif kind == 'plot':
                 import tempfile
                 from r2_output_group import publish_group
@@ -33000,10 +33065,10 @@ def watch(directory, interval=5.0, once=False):
                                         configured_nozzle(directory), _bed_limits(cfg), tick=_job_tick)
             else:
                 raise ValueError('unknown durable generator')
-            if _preview_key('', os.path.join(directory, rel)) != revision:
+            if not no_source and _preview_key('', os.path.join(directory, rel)) != revision:
                 raise ValueError('Source changed during generation; inspect output and retry')
-            if kind in ('stencil', 'litho', 'colorpic', 'plot'):
-                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot'}[kind]
+            if kind in ('stencil', 'litho', 'colorpic', 'plot', 'stringart'):
+                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt'}[kind]
                 _job_report('RESPOND MSG="%s: %d file(s) ready - select in file list"\n'
                             'M117 %s ready\n_SOUND_LIB NAME=r2_done' % (label, len(outputs), label))
             # Durable modifiers can rely solely on the broad
@@ -33216,7 +33281,7 @@ def watch(directory, interval=5.0, once=False):
                             print('[queue] failed to notify invalid request: %r' % _notice_error, flush=True)
                         continue
                     if _spawn_job(kind.title(), 'persist:' + jid, fn,
-                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot') else 60,
+                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart') else 60,
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1
