@@ -315,3 +315,21 @@ Abbruch wird zwischen Platten und Layern abgefragt. Klemmkraft und Passung sind
 nicht physisch geprüft; die separate quellbasierte Brick-Kit-Umwandlung bleibt
 noch auf dem bisherigen Nonce-Pfad. Bei Farbwechseln BY_OBJECT wird M600 in
 der Ausgabedatei verwendet, BY_LAYER erzeugt mehrere Platten.
+
+## Brick-Kit aus G-Code
+
+GEN_BRICKKIT nimmt jetzt wie die anderen Pre-Print-Generatoren eine separat
+quittierte Anfrage mit Quelldatei, Revision und Einstellungen an. Mit INDEX
+wird die konkrete Datei einmalig im Intake vor der Speicherbestätigung
+ermittelt; ein später neu hinzugefügter Druck verschiebt die angenommene
+Anfrage nicht. Explizit ausgewählte Dateien in Unterordnern sind ebenfalls
+zulässig. Wird die Quelle vor dem Start oder während der Berechnung geändert,
+scheitert der Auftrag ausdrücklich; vor Veröffentlichung der privaten
+Platten wird die Revision erneut kontrolliert. Erfolgreiche Mehrplatten-Kits
+werden gemeinsam kollisionssicher benannt und in Generated angeboten. Der
+ältere Nonce-Pfad bleibt für alte Anfragen erhalten. Die Umsetzung prüft
+Abbruch auch während beider Voxelisierungsdurchgänge. Dateisystemrennen und
+Stromausfall zwischen einzelnen Links bleiben Einschränkungen der
+bestmöglichen Gruppenveröffentlichung. Geometrie und Klemmkraft sind nicht
+physisch geprüft. Der alte Absatz oben zur Kit-Nonce gilt nur noch für
+Altanfragen, nicht für neue GEN_BRICKKIT-Aufträge.

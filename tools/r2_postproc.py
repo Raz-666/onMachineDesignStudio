@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.7'
+POSTPROC_RELEASE = 'R2-2026-12-12.8'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -10721,7 +10721,7 @@ def _is_new_gen_path(rel):
         'Shapes': r'ShapeB*', 'Gaskets': r'SealB*',
         'CableTies': r'TiesB*', 'Angles': r'AngleB*',
         'Molds': r'Mold[0-9]*B*',
-        'Bricks': r'Bricks[0-9]*B*', 'Figures': r'Figures[0-9]*B*',
+        'Bricks': r'Bricks[0-9]*B*', 'Figures': r'Figures[0-9]*B*', 'Kit': r'Kit[0-9]*B*',
         'Stencil': r'Stencil[1-4]?B*',
         'Collage': r'Collage[1-4]B*',
     }
@@ -21335,7 +21335,7 @@ KIT_MAX_PARTS = 800
 KIT_PLATE_PARTS = 110          # soft cap per plate (row packing decides the fit)
 
 
-def _kit_moves(path):
+def _kit_moves(path, tick=None):
     """stream (x0,y0,z0, x1,y1,z1, canon_type) for every EXTRUDING move.
 
     Modal X/Y/Z/E tracking like process(); ;TYPE: comments AND APPLY_TYPE
@@ -21348,7 +21348,8 @@ def _kit_moves(path):
     canon = None
     num = re.compile(r'([XYZE])(-?\d+(?:\.\d+)?)')
     with open(path, 'r', errors='replace') as f:
-        for raw in f:
+        for line_number, raw in enumerate(f):
+            if tick and line_number % 2048 == 0: tick()
             ls = raw.strip()
             if not ls or ls[0] == ';':
                 m = re.match(r'^;\s*TYPE\s*:\s*(.+?)\s*$', ls, re.IGNORECASE)
@@ -21406,7 +21407,7 @@ def _kit_moves(path):
             x, y, z = nx, ny, nz
 
 
-def _kit_voxelize(path):
+def _kit_voxelize(path, tick=None):
     """two-pass streaming rasterization onto the 8 x 8 x 3.2mm grid.
 
     Returns (cells, stats, bbox): cells = {(gx, gy, bz)} with bz at PLATE
@@ -21416,7 +21417,7 @@ def _kit_voxelize(path):
     # pass A: bbox + category lengths
     x0 = y0 = x1 = y1 = z1 = None
     wall = infill = other = 0.0
-    for (ax, ay, az, bx, by, bz, canon) in _kit_moves(path):
+    for (ax, ay, az, bx, by, bz, canon) in _kit_moves(path, tick=tick):
         for cx, cy in ((ax, ay), (bx, by)):
             x0 = cx if x0 is None else min(x0, cx)
             y0 = cy if y0 is None else min(y0, cy)
@@ -21437,9 +21438,10 @@ def _kit_voxelize(path):
     gy0 = math.floor(y0 / BRICK_PITCH) * BRICK_PITCH
     cells = set()
     step = 0.8
-    for (ax, ay, az, bx, by, bz, canon) in _kit_moves(path):
+    for (ax, ay, az, bx, by, bz, canon) in _kit_moves(path, tick=tick):
         n = max(1, int(math.ceil(math.hypot(bx - ax, by - ay) / step)))
         for i in range(n + 1):
+            if tick and i % 2048 == 0: tick()
             t = i / float(n)
             px = ax + (bx - ax) * t
             py = ay + (by - ay) * t
@@ -21524,7 +21526,7 @@ def _kit_decompose(cells, kind):
 
 def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
                    layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
-                   nozzle=0.6, out_dir='.', version=1):
+                   nozzle=0.6, out_dir='.', version=1, tick=None):
     """R125: turn a sliced print file into a stylized brick kit.
 
     detail: AUTO (by model size) / BIG (plate bands = finest - small
@@ -21553,7 +21555,7 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
     if not os.path.isfile(src):
         raise ValueError('source file not found: %s' % os.path.basename(src))
 
-    cells, stats, bbox = _kit_voxelize(src)
+    cells, stats, bbox = _kit_voxelize(src, tick=tick)
     if not cells or bbox is None:
         raise ValueError('no object geometry found in %s (support-only, a '
                          'plot file or not a print file?)'
@@ -21608,6 +21610,7 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
     parts = []
     n_slope = 0
     for bi, s in enumerate(bands):
+        if tick: tick()
         above = bands[bi + 1] if bi + 1 < len(bands) else set()
         below = bands[bi - 1] if bi > 0 else set()
         edges = {}
@@ -21712,6 +21715,7 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
     first_h = layer_h
     out_files = []
     for (label, plate_ci, plist) in plates:
+        if tick: tick()
         v += 1
         # R160d: plate letter behind the version (V05_A_BrickKit_box)
         fname = 'V%02d_%s_BrickKit_%s.gcode' % (v, label, stem)
@@ -21926,6 +21930,7 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
 
             if mode == 'BY_LAYER':
                 for li in range(1, total_layers + 1):
+                    if tick: tick()
                     z = round(first_h + (li - 1) * layer_h, 3)
                     a(';LAYER_CHANGE')
                     a(';Z:%.3f' % z)
@@ -21949,6 +21954,7 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
                     prev_ci = p['ci']
                     pen.holes = []
                     for li in range(1, total_layers + 1):
+                        if tick: tick()
                         z = round(first_h + (li - 1) * layer_h, 3)
                         a(';LAYER_CHANGE')
                         a(';Z:%.3f' % z)
@@ -31579,6 +31585,21 @@ def _intake_payload(kind, snapshot, directory):
                 sec_half=choice('mold_sec_half','AUTO',('AUTO','TOP','BOTTOM')),
                 master=flag('mold_master'))
         payload['args'] = common
+    elif kind == 'brickkit':
+        detail = str(values.get('brickkit_detail', 'AUTO')).upper()
+        mode = str(values.get('brickkit_mode', 'BY_LAYER')).upper().replace('-', '_')
+        colors = float(values.get('brickkit_colors', 3))
+        layer_h = float(values.get('bricks_layer_h', .2))
+        version = float(values.get('gen_version', 1))
+        material = str(values.get('material', 'PLA') or 'PLA').upper()
+        if (detail not in ('AUTO','MICRO','SMALL','BIG') or mode not in ('BY_LAYER','BY_OBJECT')
+                or not math.isfinite(colors) or colors != int(colors) or not 1 <= colors <= 8
+                or not math.isfinite(layer_h) or not .08 <= layer_h <= .32
+                or not math.isfinite(version) or version != int(version) or not 1 <= version <= 99
+                or not re.fullmatch(r'[A-Z0-9][A-Z0-9.+-]{0,19}', material)):
+            raise ValueError('invalid brick kit settings')
+        payload['args'] = dict(detail=detail,mode=mode,colors=int(colors),layer_h=layer_h,
+                               version=int(version),material=material)
     elif kind == 'giftbox':
         def number(key, default, lo, hi):
             value=float(values.get('giftbox_'+key,default))
@@ -33235,6 +33256,33 @@ def watch(directory, interval=5.0, once=False):
                              for i,path in enumerate(staged,1)]
                     outputs = publish_group(pairs,collision=lambda p:os.path.join(
                         output_dir,b_suffix(os.path.basename(p))),tick=_job_tick,coherent=True)
+            elif kind == 'brickkit':
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import insert_marker, b_suffix
+                args = dict(payload['args'])
+                cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+                output_dir = _gensub(directory, 'kit')
+                with tempfile.TemporaryDirectory(prefix='.r2kit-', dir=output_dir) as private:
+                    output, info = make_brick_kit(src, out_dir=private, bed=_bed_limits(cfg),
+                                                  nozzle=_gen_nozzle(directory), tick=_job_tick, **args)
+                    names = info.get('plates') or []
+                    if not names or any(not isinstance(name, str) or os.path.basename(name) != name for name in names):
+                        raise ValueError('kit returned invalid output names')
+                    staged = [os.path.join(private, name) for name in names]
+                    _finalize_before_ready(staged)
+                    if _preview_key('', os.path.join(directory, rel)) != revision:
+                        raise ValueError('Source changed during kit generation; submit again')
+                    pairs = [(path, os.path.join(output_dir, insert_marker(rel,
+                                'Kit' + (str(i) if len(staged) > 1 else '')) + '.gcode'))
+                             for i, path in enumerate(staged, 1)]
+                    outputs = publish_group(pairs, collision=lambda p: os.path.join(
+                        output_dir, b_suffix(os.path.basename(p))), tick=_job_tick, coherent=True)
+                    _job_report('RESPOND MSG=\"Brick kit: %d parts on %d plates; physical fit untested\"' %
+                                (info['parts'], len(outputs)))
+                    for item in info.get('notes', [])[:3]:
+                        safe = re.sub(r'[^A-Za-z0-9 .,:()/%+_-]', '', str(item))[:180]
+                        if safe: _job_report('RESPOND MSG=\"Kit: %s\"' % safe)
             elif kind == 'giftbox':
                 import tempfile
                 from r2_output_group import publish_group
@@ -33443,8 +33491,8 @@ def watch(directory, interval=5.0, once=False):
                 raise ValueError('unknown durable generator')
             if not no_source and _preview_key('', os.path.join(directory, rel)) != revision:
                 raise ValueError('Source changed during generation; inspect output and retry')
-            if kind in ('stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures'):
-                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt', 'giftbox': 'Giftbox', 'shape': 'Shape', 'seal': 'Seal', 'ties': 'Ties', 'angles': 'Angles', 'moldblank': 'Blank mold', 'frame': 'Frame', 'bricks': 'Bricks', 'figures': 'Figures'}[kind]
+            if kind in ('stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit'):
+                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt', 'giftbox': 'Giftbox', 'shape': 'Shape', 'seal': 'Seal', 'ties': 'Ties', 'angles': 'Angles', 'moldblank': 'Blank mold', 'frame': 'Frame', 'bricks': 'Bricks', 'figures': 'Figures', 'brickkit': 'Brick kit'}[kind]
                 _job_report('RESPOND MSG="%s: %d file(s) ready - select in file list"\n'
                             'M117 %s ready\n_SOUND_LIB NAME=r2_done' % (label, len(outputs), label))
             # Durable modifiers can rely solely on the broad
@@ -33657,7 +33705,7 @@ def watch(directory, interval=5.0, once=False):
                             print('[queue] failed to notify invalid request: %r' % _notice_error, flush=True)
                         continue
                     if _spawn_job(kind.title(), 'persist:' + jid, fn,
-                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures') else 60,
+                                  ram_min=110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures', 'brickkit') else 60,
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1

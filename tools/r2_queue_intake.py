@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import queue
+import re
 import sqlite3
 import stat
 import threading
@@ -46,13 +47,46 @@ def persist(root, kind, values, request_id):
     whose commit outcome is uncertain must be inspected rather than retried
     with another id. Source revision is captured at acceptance time.
     """
-    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures') or not isinstance(values, dict):
+    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit') or not isinstance(values, dict):
         raise ValueError('invalid request')
     if len(request_id) != 32 or any(c not in '0123456789abcdef' for c in request_id):
         raise ValueError('invalid request id')
     source_key = {'range': 'range_src', 'blocks': 'blocks_src', 'texture': 'texture_file',
-                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src', 'stringart': 'stringart_src', 'giftbox': 'giftbox_src', 'shape': 'shape_src', 'seal': 'seal_src', 'ties': 'tie_src', 'angles': 'angle_src', 'moldblank': 'mold_blank_src', 'frame': 'frame_src', 'bricks': 'brick_src', 'figures': 'figures_src'}[kind]
+                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src', 'stringart': 'stringart_src', 'giftbox': 'giftbox_src', 'shape': 'shape_src', 'seal': 'seal_src', 'ties': 'tie_src', 'angles': 'angle_src', 'moldblank': 'mold_blank_src', 'frame': 'frame_src', 'bricks': 'brick_src', 'figures': 'figures_src', 'brickkit': 'brickkit_src'}[kind]
     source = str(values.get(source_key) or '')
+    if kind == 'brickkit' and not source:
+        # INDEX is resolved once by the asynchronous intake, before SAVED.
+        # Its concrete path/revision, not the moving index, enters SQLite.
+        index = int(values.get('brickkit_index', -1))
+        if not 0 <= index <= 4:
+            raise ValueError('select a brick kit source first')
+        candidates = []
+        for entry in os.scandir(root):
+            name = entry.name
+            if (not name.lower().endswith('.gcode')
+                    or name.lower().endswith(('.stl.gcode', '.obj.gcode'))
+                    or re.match(r'^(?:V\d+[a-z]?_|00_|(?:Range|Texture)-V\d+[a-z]+-)', name)):
+                continue
+            try:
+                if not entry.is_file(): continue
+                # Refuse outside aliases before reading candidate content.
+                _revision(root, name)
+                with open(entry.path, 'r', errors='replace') as f:
+                    if 'R2-PLOT' in f.read(4096): continue
+                candidates.append((entry.stat().st_mtime_ns, name))
+            except (OSError, ValueError):
+                continue
+        candidates.sort(reverse=True)
+        if not candidates:
+            raise ValueError('no sliced G-code found for kit index')
+        source = candidates[min(index, len(candidates)-1)][1]
+    if kind == 'brickkit':
+        if (not source or source.startswith('/') or source != source.strip()
+                or not source.lower().endswith('.gcode')
+                or source.lower().endswith(('.stl.gcode', '.obj.gcode'))
+                or any(part in ('', '.', '..') for part in source.split('/'))
+                or any(ord(c) < 32 or ord(c) == 127 or c in '\\";#' for c in source)):
+            raise ValueError('invalid brick kit source')
     is_spiral = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     if is_spiral:
         source = ''
@@ -195,13 +229,13 @@ class QueueIntake:
 
     def cmd_submit(self, gcmd):
         kind = gcmd.get('KIND', '').lower()
-        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures') or not self.root:
+        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit') or not self.root:
             raise gcmd.error('R2 queue unavailable or unsupported request')
         # Copy only bounded primitives, never hold Klipper status objects in the
         # worker. SAVE_VARIABLE commands before this call have already executed.
         variables = self.printer.lookup_object('save_variables').get_status(self.reactor.monotonic())['variables']
         prefix = {'range': 'range_', 'blocks': 'blocks_', 'texture': 'texture_',
-                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_', 'stringart': 'stringart_', 'giftbox': 'giftbox_', 'shape': 'shape_', 'seal': 'seal_', 'ties': 'tie_', 'angles': 'angle_', 'moldblank': 'mold_', 'frame': 'frame_', 'bricks': 'brick_', 'figures': 'figures_'}[kind]
+                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_', 'stringart': 'stringart_', 'giftbox': 'giftbox_', 'shape': 'shape_', 'seal': 'seal_', 'ties': 'tie_', 'angles': 'angle_', 'moldblank': 'mold_', 'frame': 'frame_', 'bricks': 'brick_', 'figures': 'figures_', 'brickkit': 'brickkit_'}[kind]
         values = {str(k): v for k, v in variables.items()
                   if str(k).startswith(prefix) or k in ('material', 'gen_version')}
         if kind == 'range':
@@ -243,6 +277,9 @@ class QueueIntake:
         elif kind in ('shape', 'seal', 'ties', 'angles', 'moldblank', 'frame'):
             values = {str(k): v for k, v in variables.items()
                       if str(k).startswith(prefix) or k in ('material', 'gen_version')}
+        elif kind == 'brickkit':
+            values = {str(k): v for k, v in variables.items()
+                      if str(k).startswith('brickkit_') or k in ('bricks_layer_h', 'material', 'gen_version')}
         elif kind in ('bricks', 'figures'):
             values = {str(k): v for k, v in variables.items()
                       if str(k).startswith(prefix) or k in ('bricks_layer_h', 'material', 'gen_version')}
