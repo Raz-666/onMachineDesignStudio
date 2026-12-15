@@ -215,3 +215,13 @@ getestet; der Parser ist kein vollstaendiger PDF-Renderer. Quelldateien und
 expandierte PDF-Inhaltsstroeme sind auf 16 MiB begrenzt. MCU, Stift-/
 Filamentbetrieb und physische Bettsicherheit sind nicht praktisch abgenommen;
 keinen Druck daraus freigeben.
+
+## StringArt SPIRAL: Revision und Druckbett
+
+Ein alter Foto-Revisionswert darf einen späteren SPIRAL-Auftrag ohne Foto nicht
+blockieren. Die Bestätigung für SPIRAL bindet deshalb keine Foto-Revision; der
+Alt-Nonce-Worker prüft die Revision nur für tatsächlich gewählte Fotos. Der
+Worker liest die Bettgrenzen aus `config/printer.cfg` statt versehentlich aus
+dem G-Code-Verzeichnis. Offline wurden die realen Makro- und Watcherblöcke mit
+altem Fotozustand und abweichendem Bettpfad geprüft. StringArt verwendet weiter
+den bestehenden Nonce-Weg und ist noch nicht dauerhaft quittiert.

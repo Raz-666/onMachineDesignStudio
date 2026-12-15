@@ -73,6 +73,22 @@ class ImageJobs(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'changed during request'):
                     pp._read_image_bytes(image, revision)
 
+    def test_stringart_spiral_ignores_old_photo_revision_and_uses_configured_bed(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir();(root/'unused.png').write_bytes(b'old')
+            calls=[];jobs=[];notices=[]
+            env=dict(pp.__dict__)
+            env.update(directory=str(root),rv={'stringart_nonce':1,'stringart_pattern':0,
+                'stringart_src':'unused.png','stringart_src_rev':'old-photo-revision'},
+                last_stringart_nonce=None,
+                _bed_limits=lambda path:calls.append(path) or (10,20,140,150),
+                _spawn_job=lambda name,key,fn,**kw:jobs.append((name,key,fn)) or True,
+                _moonraker_gcode=lambda text,**kw:notices.append(text) or True)
+            exec(watcher_handler('stringart_nonce'),env)
+            self.assertEqual(1,len(jobs),notices)
+            self.assertEqual(str(Path(d)/'config'/'printer.cfg'),calls[0])
+            self.assertFalse(any('error' in m.lower() for m in notices))
+
     def test_stringart_duplicate_key_includes_selected_image(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d); (root/'photo.png').write_bytes(b'first')

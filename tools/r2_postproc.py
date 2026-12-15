@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-30.107ac'
+POSTPROC_RELEASE = 'R2-2026-12-12.1'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -36724,9 +36724,10 @@ def watch(directory, interval=5.0, once=False):
                 if _spat178 == 'PHOTO' and _ssrc178:
                     _srev178 = _image_revision(_root_image_path(directory, _ssrc178))
                 _armrev178 = str(rv.get('stringart_src_rev', '') or '')
-                if _armrev178 and _armrev178 != '%d:%d:%d:%d:%d' % _srev178:
+                if _spat178 == 'PHOTO' and _srev178 is not None and _armrev178 and _armrev178 != '%d:%d:%d:%d:%d' % _srev178:
                     raise ValueError('image changed since it was armed - select it again')
-                _sbed178 = _bed_limits(directory)
+                _sbed178 = _bed_limits(os.path.join(
+                    os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg'))
                 if _spat178 == 'PHOTO' and not _ssrc178:
                     _moonraker_gcode(
                         'RESPOND MSG=\"ArtisticStrings: PHOTO needs an image '

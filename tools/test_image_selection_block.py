@@ -201,6 +201,15 @@ class ImageConfirm(unittest.TestCase):
             self.assertEqual(expected,menu.exits)
             self.assertEqual(bool(expected),'AGAIN' in name)
 
+    def test_stringart_spiral_does_not_bind_stale_photo_revision(self):
+        self.files['litho_revs']=['photo-revision','other-revision']
+        self.sv.update(stringart_src='alpha.png',stringart_pattern=0)
+        self.r.cmd('STRINGART_APPLY CONFIRM=1')
+        self.assertEqual('SPIRAL',self.state['gen_arm_image'])
+        self.assertEqual('',self.state['gen_arm_image_rev'])
+        self.r.cmd('STRINGART_APPLY CONFIRM=1')
+        self.assertEqual(1,self.sv['stringart_nonce'])
+
     def test_stringart_confirmation_binds_pattern_and_source(self):
         self.sv.update(stringart_src='alpha.png', stringart_pattern=1)
         self.r.cmd('STRINGART_APPLY CONFIRM=1')

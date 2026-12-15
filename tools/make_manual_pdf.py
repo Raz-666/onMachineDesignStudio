@@ -3119,7 +3119,7 @@ chapter('R','Current release: offline corrections',
   H2('Historical intermediate .107u'),
   P('Selected offline tests cover parser, queue recovery and one synthetic spiral. This is not printer validation. Pre-confirmation queue intake remains lossy. See docs-notes/ZWISCHENSTAND-107u.md.'),
   H2('Historical intermediate .107t'),
-  P('Range, Blocks and Texture use a partial persistent queue after the saved confirmation. An interrupted running job is not replayed. Before confirmation and for other generators requests can still be lost. Inspect generated paths before printing; no hardware validation has been performed.'),
+  P('Range, Blocks, Texture, Scale, Twist, Mirror, Cake, Mold, Toolchain, Stencil, Lithophane, ColorPic and plot sources use a persistent queue after the saved confirmation. An interrupted running job is not replayed. Other generator requests can still be lost before they are handled. Verify the selected output and machine settings for your test.'),
   H2('Generators, textures, Range and Web'),
   P('Eight active label fonts; retired PIXEL maps to SMOOTH. No Label Flip. Frame backplate is exactly '
     'three layers; fit uses 0.15 mm clearance per side. Spiral-vase angle unwrap and per-object texture state are implemented but not printer-validated; '
