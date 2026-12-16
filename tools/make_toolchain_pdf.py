@@ -531,8 +531,10 @@ def build_pdf(out_pdf):
             '<b>Verfügbare System-Adapter (SYSTEM_TOOLS):</b> Aktuell sind <b>%d</b> echte '
             'Engines angebunden: <b>%s</b>. Cake, Mold und Blank Mold können '
             'mit BOTH und weiteren Schritten verzweigen. Bei einfachen Hälften '
-            'entsteht jede Hälfte im eigenen Job; Sektorteile werden zunächst privat '
-            'geplant und danach separat fortgesetzt.'
+            'entsteht jede Hälfte im eigenen Job. Bei Mold und Blank Mold werden die '
+            'Teile nur gezählt und anschließend einzeln erzeugt. AUTO und VSPLIT '
+            'bleiben für beide Seiten erhalten. Blank Mold erzeugt seinen eigenen '
+            'Grundkörper und verwendet die vorherige Geometrie nicht.'
             % (len(tcs.SYSTEM_TOOLS), ', '.join(tcs.SYSTEM_TOOLS)),
             '<b>Atomare Stufen-Übergabe (§20.3 / §22.4):</b> Schritt i schreibt '
             '<b>V0i_&lt;Stamm&gt;_...gcode</b>; erst wenn <b>default_validator()</b> '

@@ -42,7 +42,7 @@ class RegistryTests(unittest.TestCase):
         # R270 (J2): mold joins - its UI is the generator menu (__gen),
         # the anchor registry is its contract
         self.assertEqual(sorted(report),
-                         ['blocks','cake','mirror','mold','mold_blank','plot','range','scale','texture','twist'])
+                         ['blocks','cake','filefix','mirror','mold','mold_blank','plot','range','scale','texture','twist'])
         for tool, spec in toolchain.TOOL_REGISTRY.items():
             self.assertIsInstance(spec['title'], str)
             self.assertGreater(len(spec['params']), 0)
@@ -422,7 +422,7 @@ class MenuRegistryTests(unittest.TestCase):
     def test_build_registry_finds_all_mods_tools(self):
         registry = toolchain.build_registry(toolchain.load_menu_data())
         self.assertEqual(sorted(registry),
-                         ['blocks','cake','mirror','mold','plot','range','scale','texture','twist'])
+                         ['blocks','cake','filefix','mirror','mold','plot','range','scale','texture','twist'])
         self.assertEqual(registry['cake']['outputs'], 1)   # U46: one explicit half
         for name in ('range', 'scale', 'texture', 'twist', 'mirror', 'plot'):
             self.assertEqual(registry[name]['outputs'], 1)

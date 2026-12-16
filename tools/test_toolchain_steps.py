@@ -612,3 +612,56 @@ class SystemWiringTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
+
+class RealIndependentMoldPlates(unittest.TestCase):
+    def test_vsplit_auto_remains_vertical_when_each_side_is_run_independently(self):
+        import tempfile
+        from pathlib import Path
+        from r290_vsplit_check import write_cyl
+        with tempfile.TemporaryDirectory() as data:
+            source=write_cyl(data,'cyl.gcode');params={'part':'BOTH','plane':'AUTO','sectors':0}
+            plan=toolchain_steps.system_step_runner('mold',params,bed=(0,-3,244,238),plan_only=True)
+            self.assertEqual(2,plan({},source,str(Path(data)/'unused.gcode'))['plate_count'])
+            for index,side in enumerate(('LEFT','RIGHT')):
+                folder=Path(data)/str(index);folder.mkdir();dest=folder/'result.gcode'
+                toolchain_steps.system_step_runner('mold',params,bed=(0,-3,244,238),plate_index=index)({},source,str(dest))
+                with dest.open() as stream:head=''.join(stream.readline() for _ in range(20))
+                self.assertIn('R290 VSPLIT '+side+' PLATE',head)
+                self.assertEqual([dest],list(folder.iterdir()))
+
+    def test_real_sector_plate_selection_for_mold_and_blank(self):
+        import math,tempfile
+        from pathlib import Path
+        from r271_mold_check import write_shape
+        with tempfile.TemporaryDirectory() as data:
+            source=write_shape(data,'m.gcode',lambda z: 5 if z<8 else 5+10*math.sin(math.pi*min(1.,(z-8)/8)))
+            requests=[('mold',{'part':'BOTH','plane':'OFF','zoff':0,'sectors':1}),
+                      ('mold_blank',{'part':'BOTH','shape':'MEDALLION','dia':40,'thick':8,'pocket_t':0,'plane':'OFF','sectors':1})]
+            for tool,params in requests:
+                folder=Path(data)/tool;folder.mkdir()
+                info=toolchain_steps.system_step_runner(tool,params,bed=(0,-3,244,238),plan_only=True)({},source,str(folder/'plan.gcode'))
+                self.assertEqual(3,info['plate_count'])
+                output=folder/'result.gcode'
+                toolchain_steps.system_step_runner(tool,params,bed=(0,-3,244,238),plate_index=1)({},source,str(output))
+                self.assertGreater(output.stat().st_size,100)
+                self.assertFalse(list(folder.glob('*Form*.gcode')))
+
+    def test_forced_vsplit_is_forwarded_and_kept_for_selected_plates(self):
+        from unittest.mock import patch
+        import r2_postproc
+        seen=[]
+        def mold(src,**kwargs):
+            seen.append(kwargs)
+            if kwargs['plan_only']:return None,{'plate_count':2}
+            import os
+            path=os.path.join(kwargs['out_dir'],'plate.gcode')
+            with open(path,'w') as f:f.write('G1 X1 Y1 E1\n')
+            return path,{'files':['plate.gcode']}
+        import tempfile,os
+        with tempfile.TemporaryDirectory() as folder,patch.object(toolchain_steps,'_engines',return_value=(r2_postproc,None)),patch.object(r2_postproc,'make_mold',side_effect=mold):
+            source=os.path.join(folder,'src.gcode');open(source,'w').write('G1 X1 E1\n')
+            params={'part':'BOTH','layout':'VSPLIT'}
+            toolchain_steps.system_step_runner('mold',params,plan_only=True)({},source,os.path.join(folder,'plan.gcode'))
+            toolchain_steps.system_step_runner('mold',params,plate_index=1)({},source,os.path.join(folder,'result.gcode'))
+            self.assertEqual(['VSPLIT','VSPLIT'],[x['layout'] for x in seen])
+            self.assertEqual([None,1],[x['plate_index'] for x in seen])

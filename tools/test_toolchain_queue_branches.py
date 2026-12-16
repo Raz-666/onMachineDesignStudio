@@ -97,3 +97,118 @@ class BranchQueueTests(unittest.TestCase):
             deleted=Path(intake.resolve_snapshot(str(root),jobs[1][2]['source_copy']))
             db.transition(jobs[1][0],'queued','cancelled');self.assertFalse(deleted.exists())
             self.assertEqual(1,len(db.queued()))
+
+class SectorChainQueue(unittest.TestCase):
+    def test_sector_outputs_are_queued_before_generation_and_independent_after_restart(self):
+        import os
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();(Path(data)/'config').mkdir()
+            (Path(data)/'config/printer.cfg').write_text('[extruder]\nnozzle_diameter: 0.4\n')
+            src,_=pp.make_shape(height=3,walls=1,base=3,out_dir=str(root))
+            rig,q=IntakeTests().rig(root);rig.register('_PACE',lambda c:None,extended=True)
+            rig.p['save_variables']['variables'].update(preview_file=Path(src).name,
+                toolchain_chain='mold:part=BOTH,sectors=1|scale:x=100,y=100')
+            rig.cmd('TOOLCHAIN_APPLY');intake.persist(*q.pending.get_nowait())
+            db=DurableQueue(data);self.addCleanup(db.close)
+            jid,_,snap=db.queued()[0];payload=pp._intake_payload('toolchain',snap,str(root));db.upgrade_intake(jid,'toolchain',payload)
+            node=copy.deepcopy(FUNCTIONS['_durable_job']);calls=[]
+            def fake_mold(source,**kw):
+                index=kw.get('plate_index');calls.append((kw.get('plan_only'),index))
+                if kw.get('plan_only'):return None,{'plate_count':3}
+                if index==1:raise ValueError('one sector failed')
+                path=Path(kw['out_dir'])/('sector%d.gcode'%index)
+                path.write_text('; sector %d\nG90\nM83\nG1 X1 Y1 Z0.2 E0.2\nG1 X2 Y2 E0.2\n'%index)
+                return str(path),{'files':[path.name]}
+            def runner(plan,bed=None,nozzle=.4,selected_first=None):
+                real=toolchain_steps.system_step_runner('mold',plan['steps'][0]['params'],bed=bed,nozzle=nozzle,plate_index=selected_first)
+                def apply(step,source,target):
+                    if step['tool']=='mold':return real(step,source,target)
+                    import shutil;shutil.copyfile(source,target)
+                return apply
+            def env_for(db):
+                state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<sector chain>','exec'),env)
+                return state,reg,env
+            state,reg,env=env_for(db)
+            with patch.object(toolchain_steps,'_engines',return_value=(pp,None)),patch.object(pp,'make_mold',side_effect=fake_mold),patch.object(toolchain_steps,'plan_step_runner',side_effect=runner):
+                env['_spawn_job']('Toolchain','parent',env['_durable_job']('toolchain',payload),replay_id=jid);parent=state['job_ids']['parent']
+                with self.assertRaises(StopWorker):env['_job_worker']()
+                self.assertEqual('succeeded',reg.get(parent)['state'],reg.get(parent))
+                self.assertEqual([(True,None)],calls)
+                children=db.queued();self.assertEqual([0,1,2],[p['chain_plate_index'] for _,_,p in children])
+                Path(src).unlink();db.close();db=DurableQueue(data);self.addCleanup(db.close)
+                state,reg,env=env_for(db);ids=[]
+                for child,kind,p in db.queued():
+                    env['_spawn_job']('Toolchain',child,env['_durable_job'](kind,p),replay_id=child);ids.append(state['job_ids'][child])
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            results=[reg.get(x) for x in ids]
+            self.assertEqual(['succeeded','failed','succeeded'],[x['state'] for x in results],results)
+            self.assertTrue(all(Path(results[i]['outputs'][0]).is_file() for i in (0,2)))
+            self.assertEqual([(True,None),(False,0),(False,1),(False,2)],calls)
+            self.assertFalse(list(root.rglob('.r2chain-*')))
+
+    def test_sector_followed_by_split_uses_each_selected_sector_as_input(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();(Path(data)/'config').mkdir()
+            (Path(data)/'config/printer.cfg').write_text('[extruder]\nnozzle_diameter: 0.4\n')
+            src,_=pp.make_shape(height=3,walls=1,base=3,out_dir=str(root))
+            rig,q=IntakeTests().rig(root);rig.register('_PACE',lambda c:None,extended=True)
+            rig.p['save_variables']['variables'].update(preview_file=Path(src).name,
+                toolchain_chain='mold:part=BOTH,sectors=1|cake:zoff=1.5,part=BOTH,reorient=0')
+            rig.cmd('TOOLCHAIN_APPLY');intake.persist(*q.pending.get_nowait())
+            db=DurableQueue(data);self.addCleanup(db.close);jid,_,snap=db.queued()[0]
+            payload=pp._intake_payload('toolchain',snap,str(root));db.upgrade_intake(jid,'toolchain',payload)
+            node=copy.deepcopy(FUNCTIONS['_durable_job'])
+            state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<sector nested>','exec'),env)
+            def fake_mold(source,**kw):
+                if kw.get('plan_only'):return None,{'plate_count':3}
+                index=kw['plate_index'];path=Path(kw['out_dir'])/'selected.gcode'
+                path.write_bytes(('; SECTOR %d\n'%index).encode()+Path(source).read_bytes())
+                return str(path),{'files':[path.name]}
+            def run(record):
+                jid,kind,p=record;env['_spawn_job']('Toolchain',jid,env['_durable_job'](kind,p),replay_id=jid);rid=state['job_ids'][jid]
+                with self.assertRaises(StopWorker):env['_job_worker']()
+                self.assertEqual('succeeded',reg.get(rid)['state'],reg.get(rid))
+            with patch.object(toolchain_steps,'_engines',return_value=(pp,None)),patch.object(pp,'make_mold',side_effect=fake_mold):
+                run((jid,'toolchain',payload));sector=db.queued()[2];self.assertEqual(2,sector[2]['chain_plate_index'])
+                run(sector)
+            children=[p for _,_,p in db.queued() if p.get('chain_branch','').startswith('3-')]
+            self.assertEqual(2,len(children))
+            self.assertTrue(all('chain_plate_index' not in p for p in children))
+            for p in children:
+                frozen=Path(intake.resolve_snapshot(str(root),p['source_copy'])).read_text()
+                self.assertIn('; SECTOR 2',frozen)
+                self.assertEqual('cake',p['preset']['steps'][0]['tool'])
+
+    def test_actual_vsplit_both_sides_remain_vertical_after_restart(self):
+        from r290_vsplit_check import write_cyl
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();(Path(data)/'config').mkdir()
+            (Path(data)/'config/printer.cfg').write_text('[extruder]\nnozzle_diameter: 0.4\n')
+            src=Path(write_cyl(str(root),'cyl.gcode'))
+            rig,q=IntakeTests().rig(root);rig.register('_PACE',lambda c:None,extended=True)
+            rig.p['save_variables']['variables'].update(preview_file=src.name,
+                toolchain_chain='mold:part=BOTH,layout=VSPLIT')
+            rig.cmd('TOOLCHAIN_APPLY');intake.persist(*q.pending.get_nowait())
+            db=DurableQueue(data);jid,_,snap=db.queued()[0]
+            payload=pp._intake_payload('toolchain',snap,str(root));db.upgrade_intake(jid,'toolchain',payload)
+            node=copy.deepcopy(FUNCTIONS['_durable_job'])
+            def env_for(db):
+                state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<vsplit chain>','exec'),env)
+                return state,reg,env
+            state,reg,env=env_for(db);env['_spawn_job']('Toolchain','parent',env['_durable_job']('toolchain',payload),replay_id=jid);parent=state['job_ids']['parent']
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(parent)['state'],reg.get(parent))
+            self.assertEqual([0,1],[p['chain_plate_index'] for _,_,p in db.queued()])
+            src.unlink();db.close();db=DurableQueue(data);self.addCleanup(db.close)
+            state,reg,env=env_for(db);ids=[]
+            for jid,kind,p in db.queued():
+                env['_spawn_job']('Toolchain',jid,env['_durable_job'](kind,p),replay_id=jid);ids.append(state['job_ids'][jid])
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            for rid,side in zip(ids,('LEFT','RIGHT')):
+                result=reg.get(rid);self.assertEqual('succeeded',result['state'],result)
+                with open(result['outputs'][0]) as f:head=''.join(f.readline() for _ in range(25))
+                self.assertIn('R290 VSPLIT '+side+' PLATE',head)

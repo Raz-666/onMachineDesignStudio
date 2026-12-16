@@ -84,7 +84,7 @@ def _relocate(engine_out, out_path):
     return out_path
 
 
-def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False):
+def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False, plate_index=None, plan_only=False):
     """Baut einen step_runner(step, in_path, out_path) für ein echtes Werkzeug.
 
     bed=(x0, y0, x1, y1) ist optional — ohne Angabe fragt der Adapter
@@ -193,7 +193,7 @@ def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False):
             # Multi-output calls are handled by the branch-capable runner.
             part = str(_pick(params, 'part', 'mold_part',
                              default='TOP') or 'TOP').upper()
-            if part == 'BOTH' and not multi:
+            if part == 'BOTH' and not multi and plate_index is None and not plan_only:
                 raise ValueError('mold: part=BOTH schreibt ZWEI Dateien '
                                  '(Unten + Oben) und bleibt in Ketten '
                                  'gesperrt - part TOP oder BOTTOM waehlen '
@@ -209,7 +209,7 @@ def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False):
                                              default=0) or 0))
             except (TypeError, ValueError):
                 sectors271 = 0
-            if sectors271 and not multi:
+            if sectors271 and not multi and plate_index is None and not plan_only:
                 raise ValueError('mold: sectors=%d schreibt ein Stueck-'
                                  'Set (3/4-part, mehrere Dateien) - im '
                                  'Generator-Menue __gen __mold bauen, '
@@ -233,7 +233,10 @@ def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False):
                 plane=('OFF' if plane == 'OFF'
                        else ('MID' if plane == 'MID' else 'AUTO')),
                 z_off=float(_pick(params, 'zoff', 'mold_zoff', default=0.0)),
-                sectors=sectors271, out_dir=workspace, bed=limits, nozzle=nozzle)
+                layout=str(_pick(params, 'layout', 'mold_layout', default='AUTO') or 'AUTO').upper(),
+                sectors=sectors271, out_dir=workspace, bed=limits, nozzle=nozzle,
+                plan_only=plan_only, plate_index=plate_index)
+            if plan_only:return _info
             if multi:
                 return [os.path.join(workspace, name) for name in _info['files']]
             _relocate(out, out_path)
@@ -241,14 +244,13 @@ def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False):
         elif tool == 'mold_blank':
             # R273 (J2 bite 2): parametric blank mold - the chain input
             # is IGNORED (the blank is its own source; it lands in the
-            # workspace as the silhouette reference). part=BOTH writes
-            # TWO files and stays refused (cake rule), sectors likewise
-            # (piece set) - the LCD menu (__gen __mold __blank) does
-            # both. The pocket dims default per shape (dia-10 / w-12 /
+            # workspace as the silhouette reference). Queue plans select
+            # each BOTH/sector plate independently. The pocket dims default
+            # per shape (dia-10 / w-12 /
             # h-12); only the depth rides in the chain.
             part = str(_pick(params, 'part', 'mold_part',
                              default='TOP') or 'TOP').upper()
-            if part == 'BOTH' and not multi:
+            if part == 'BOTH' and not multi and plate_index is None and not plan_only:
                 raise ValueError('mold_blank: part=BOTH schreibt ZWEI '
                                  'Dateien (Unten + Oben) und bleibt in '
                                  'Ketten gesperrt - part TOP oder BOTTOM '
@@ -260,7 +262,7 @@ def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False):
                                              default=0) or 0))
             except (TypeError, ValueError):
                 sectors273 = 0
-            if sectors273 and not multi:
+            if sectors273 and not multi and plate_index is None and not plan_only:
                 raise ValueError('mold_blank: sectors=%d schreibt ein '
                                  'Stueck-Set (3/4-part, mehrere Dateien) '
                                  '- im Generator-Menue __gen __mold '
@@ -301,7 +303,8 @@ def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False):
                 plane=('OFF' if plane273 == 'OFF'
                        else ('MID' if plane273 == 'MID' else 'AUTO')),
                 sectors=sectors273, out_dir=workspace, bed=limits, nozzle=nozzle,
-                tick=lambda: pp._job_tick(step=25))
+                tick=lambda: pp._job_tick(step=25), plan_only=plan_only, plate_index=plate_index)
+            if plan_only:return _info
             if multi:
                 return [os.path.join(workspace, name) for name in _info['files']]
             _relocate(out, out_path)
@@ -345,7 +348,7 @@ def system_runner_for_plan(plan, bed=None, nozzle=.4):
     return runners
 
 
-def plan_step_runner(plan, bed=None, nozzle=.4):
+def plan_step_runner(plan, bed=None, nozzle=.4, selected_first=None):
     """R259 (Phase 2b/2): EIN step_runner fuer den GESAMTEN Plan.
 
     run_chain(step, in_path, out_path) verlangt ein einzelnes Callable —
@@ -355,6 +358,9 @@ def plan_step_runner(plan, bed=None, nozzle=.4):
     Eingabepfad) und gilt fuer alle Schritte.
     """
     runners = system_runner_for_plan(plan, bed=bed, nozzle=nozzle)
+    if selected_first is not None:
+        step=plan['steps'][0]
+        runners[step['job']]=system_step_runner(step['tool'],step.get('params',{}),bed=bed,nozzle=nozzle,plate_index=selected_first)
 
     def runner(step, in_path, out_path):
         return runners[step['job']](step, in_path, out_path)
@@ -362,7 +368,7 @@ def plan_step_runner(plan, bed=None, nozzle=.4):
     return runner
 
 
-def run_branching_chain(plan, workspace, input_path, bed, nozzle=.4, tick=None):
+def run_branching_chain(plan, workspace, input_path, bed, nozzle=.4, tick=None, selected_first=None):
     """Run each following step on every Cake output, in private directories.
 
     All branches must validate; nothing escapes the workspace here. Caller
@@ -382,7 +388,11 @@ def run_branching_chain(plan, workspace, input_path, bed, nozzle=.4, tick=None):
             directory = os.path.join(workspace, 'step%dbranch%d' % (index, branch))
             os.makedirs(directory)
             params = step.get('params', {})
-            if step['tool'] == 'cake' and str(params.get('part', 'UPPER')).upper() == 'BOTH':
+            if index==1 and selected_first is not None:
+                destination=os.path.join(directory,'result.gcode')
+                system_step_runner(step['tool'],params,bed=bed,nozzle=nozzle,plate_index=selected_first)(step,source,destination)
+                results=[destination]
+            elif step['tool'] == 'cake' and str(params.get('part', 'UPPER')).upper() == 'BOTH':
                 results, _ = cut_cake(source, out_dir=directory,
                     pitch=float(params.get('pitch', 0)), roll=float(params.get('roll', 0)),
                     z_offset=float(params.get('zoff', 5)), part='BOTH',

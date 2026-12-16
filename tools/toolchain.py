@@ -321,6 +321,8 @@ TOOL_REGISTRY = {
                      'required': False, 'default': 'TOP'},
             'plane': {'type': 'enum', 'values': ('AUTO', 'MID', 'OFF'),
                       'required': False, 'default': 'AUTO'},
+            'layout': {'type': 'enum', 'values': ('AUTO', 'VSPLIT', 'FLAT'),
+                       'required': False, 'default': 'AUTO'},
             'zoff': {'type': 'number', 'min': -50.0, 'max': 250.0,
                      'required': False, 'default': 0.0},
             # R271: sector stage - in Ketten immer 0 gepinnt (die Regel

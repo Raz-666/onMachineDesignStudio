@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.41'
+POSTPROC_RELEASE = 'R2-2026-12-12.42'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -34924,8 +34924,12 @@ def watch(directory, interval=5.0, once=False):
                     (job_nozzle() if machine else configured_nozzle(directory)) if plan and any(
                     step['tool'] in ('blocks','mold','mold_blank') for step in plan['steps']) else .4))
                 with tempfile.TemporaryDirectory(prefix='.r2chain-', dir=output_dir) as workspace:
+                    selected_first=payload.get('chain_plate_index')
+                    if selected_first is not None and (type(selected_first) is not int or selected_first<0 or
+                            not plan or plan['steps'][0]['tool'] not in ('mold','mold_blank')):
+                        raise ValueError('invalid saved chain plate selection')
                     branch_index = next((i for i, step in enumerate(plan['steps'])
-                        if toolchain.effective_outputs(step['tool'], step['params']) > 1), None) if plan else None
+                        if not (i==0 and selected_first is not None) and toolchain.effective_outputs(step['tool'], step['params']) > 1), None) if plan else None
                     if branch_index is not None:
                         # Execute the common prefix once in private storage. The
                         # branching outputs are immutable inputs for separately
@@ -34933,18 +34937,18 @@ def watch(directory, interval=5.0, once=False):
                         split_step = plan['steps'][branch_index]
                         params = split_step['params']
                         split_tool = split_step['tool']
-                        simple_split = (str(params.get('part','')).upper() == 'BOTH' and
-                                        int(params.get('sectors',0) or 0) == 0 and
-                                        split_tool in ('cake','mold','mold_blank'))
-                        if simple_split:
+                        simple_split = (split_tool=='cake' and str(params.get('part','')).upper()=='BOTH')
+                        mold_split = split_tool in ('mold','mold_blank')
+                        if simple_split or mold_split:
                             # Do not generate the halves in the planner. Copy
                             # the shared prefix to independently queued jobs;
                             # each job executes its own half and all later steps.
                             if branch_index:
                                 partial = dict(plan, steps=plan['steps'][:branch_index])
+                                options={'selected_first':selected_first} if selected_first is not None else {}
                                 common = toolchain_steps.run_branching_chain(
                                     partial, workspace, src, bed=bed, nozzle=nozzle,
-                                    tick=lambda: _job_tick(step=25))
+                                    tick=lambda: _job_tick(step=25), **options)
                                 if len(common)!=1:raise ValueError('unexpected chain prefix branches')
                                 stage=common[0]
                             else:
@@ -34952,19 +34956,30 @@ def watch(directory, interval=5.0, once=False):
                                 shutil.copyfile(src,stage)
                                 if _preview_key('',src)!=revision:
                                     raise ValueError('chain source changed during branch planning')
-                            branches=[stage,stage]
-                            parts=('UPPER','LOWER') if split_tool=='cake' else ('TOP','BOTTOM')
-                            variants=[]
-                            for part in parts:
-                                original=preset['steps'][branch_index]
-                                variants.append([dict(original,params=dict(original.get('params') or {},part=part))]
-                                                + preset['steps'][branch_index+1:])
+                            selectors=None
+                            if mold_split:
+                                probe=toolchain_steps.system_step_runner(split_tool,params,bed=bed,nozzle=nozzle,plan_only=True)
+                                info=probe(split_step,stage,os.path.join(workspace,'sector-plan.gcode'))
+                                count=info.get('plate_count')
+                                if type(count) is not int or not 1<=count<=16:raise ValueError('invalid mold sector plate count')
+                                branches=[stage]*count;selectors=list(range(count))
+                                variants=[preset['steps'][branch_index:] for _ in branches]
+                            else:
+                                branches=[stage,stage]
+                                parts=('UPPER','LOWER') if split_tool=='cake' else ('TOP','BOTTOM')
+                                variants=[]
+                                for part in parts:
+                                    original=preset['steps'][branch_index]
+                                    variants.append([dict(original,params=dict(original.get('params') or {},part=part))]
+                                                    + preset['steps'][branch_index+1:])
                         else:
                             partial = dict(plan, steps=plan['steps'][:branch_index+1])
+                            options={'selected_first':selected_first} if selected_first is not None else {}
                             branches = toolchain_steps.run_branching_chain(
                                 partial, workspace, src, bed=bed, nozzle=nozzle,
-                                tick=lambda: _job_tick(step=25))
+                                tick=lambda: _job_tick(step=25), **options)
                             variants=[preset['steps'][branch_index+1:] for _ in branches]
+                            selectors=None
                         from r2_queue_intake import snapshot_lock, _copy_snapshot, discard_snapshot
                         from r2_catalog import atomic
                         journal = _JOB_STATE.get('durable_journal')
@@ -34987,7 +35002,11 @@ def watch(directory, interval=5.0, once=False):
                                                chain_bed=bed,chain_nozzle=nozzle,
                                                chain_final=not remainder,
                                                preset=dict(preset,steps=remainder))
+                                    child.pop('chain_plate_index',None)
+                                    if selectors is not None:child['chain_plate_index']=selectors[index-1]
                                     records.append((jid,child))
+                                if _preview_key('',src)!=revision:
+                                    raise ValueError('chain source changed during branch planning')
                                 atomic(manifest,(json.dumps({'schema':'r2-chain-branches/1','batch':batch,
                                     'branches':[{'number':i+1,'job_id':jid} for i,(jid,_) in enumerate(records)]},indent=2)+'\n').encode())
                                 _job_tick(step=25);journal.enqueue_plate_batch(records,kind='toolchain',parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None))
@@ -35007,7 +35026,7 @@ def watch(directory, interval=5.0, once=False):
                         staged=os.path.join(workspace,'result.gcode')
                         shutil.copyfile(src,staged);finals=[staged]
                     else:
-                        runner = toolchain_steps.plan_step_runner(plan, bed=bed, nozzle=nozzle)
+                        runner = toolchain_steps.plan_step_runner(plan, bed=bed, nozzle=nozzle, **({'selected_first':selected_first} if selected_first is not None else {}))
                         def checkpoint(_index):
                             _job_tick(step=25)
                             return False
