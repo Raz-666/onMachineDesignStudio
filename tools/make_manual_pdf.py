@@ -1968,7 +1968,7 @@ chapter('5.14','String Art: a picture woven from strands',
    ['Img','root images','PHOTO source - the lithophane image list, newest first'],
   ],[30*mm,34*mm,100*mm]),
   P("Workflow: Tools > String art, pattern + shape + values, Img picks the PHOTO source, > Weave it (press 2x). "
-    "The file lands in the StringArt folder as V01_StringArt_... (RECT names carry the size, e.g. _102x152) and "
+    "The queued file lands in StringArt as Spiral-StringArt or photo-StringArt; repeats add B. It "
     "appears in Generated. Print notes: strands run at 60 mm/s (field-proven; FS_BRIDGE is in the file - the Pre-Print "
     "Spd/Acc/feature row can slow them live), leave the fan to the file (first layer off, then a ramp per band), "
     "no ironing. My presets saves every value (ch. 5.0)."),

@@ -54,6 +54,23 @@ class StandaloneNames(unittest.TestCase):
                 with self.assertRaises(OSError):pp.make_shape(height=3,walls=1,base=3,out_dir=d)
             self.assertEqual([],list(root.iterdir()))
 
+    def test_stringart_direct_publication_and_collision(self):
+        with tempfile.TemporaryDirectory() as d:
+            from PIL import Image
+            root=Path(d);img=root/'Mein_Bild.png'
+            Image.new('RGB',(8,8),(100,100,100)).save(img)
+            args=dict(out_dir=d,diameter=70,anchors=24,lines=50,arc=0)
+            for source,pattern,stem in ((None,'SPIRAL','Spiral'),(str(img),'PHOTO','Mein-Bild')):
+                with self.subTest(pattern=pattern):
+                    path,info=pp.make_string_art(src=source,pattern=pattern,**args)
+                    self.assertEqual(stem+'-StringArt.gcode',Path(path).name)
+                    original=Path(path).read_bytes()
+                    second,_=pp.make_string_art(src=source,pattern=pattern,**args)
+                    self.assertEqual(stem+'-StringArtB.gcode',Path(second).name)
+                    self.assertEqual(original,Path(path).read_bytes())
+                    self.assertEqual(Path(path).name,info['file'])
+            self.assertFalse(list(root.glob('.r2pending-*')))
+
     def test_modifier_inserts_new_marker_before_original_generator_marker(self):
         with tempfile.TemporaryDirectory() as d:
             source,_=pp.make_shape(height=3,walls=1,base=3,out_dir=d)

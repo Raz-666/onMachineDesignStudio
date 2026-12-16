@@ -1,0 +1,117 @@
+# Projektstand und Restaufträge – Abgleich nach .63
+
+**Kurzantwort: Nein, ein vollständiger Abschluss aller jemals aufgeführten
+Aufgaben ist noch nicht belegt.** Es gibt viele implementierte Teilblöcke,
+überholte Altbefunde und auch noch echte Softwarearbeit. Eine sinnvolle Zahl
+„noch X Aufgaben“ lässt sich aus den überlappenden Listen derzeit nicht seriös
+ableiten. Diese Übersicht ist ein Arbeitsabgleich, keine neue parallele
+Aufgabenquelle. Sie bezieht sich auf Quellstand `35c0349` (.63); die .64-Änderung
+an StringArt ist unten zusätzlich genannt.
+
+## Was diesmal tatsächlich verglichen wurde
+
+- Das 81er-Register enthält die Nummern 1–81 ohne Lücke; sämtliche Themen sind
+  unten in Gruppen referenziert. Der historische Text und dessen V/O/F-Status
+  sind keine automatisch aktuelle Abnahme.
+- Der Quellenindex `python3 tools/r2_task_source_index.py` fand auf .63
+  2.934 sich überschneidende Quellen-/Reviewdatensätze: 512 Briefingblöcke,
+  521 ältere Briefingzeilen, 93 Konzeptüberschriften, 101 Master-Checkboxen,
+  32 alte Backlogpositionen sowie weitere Register-, Dokument- und
+  Codehinweise. 777 Dateien lagen im geprüften Suchbereich. Das sind **keine
+  2.934 unabhängigen oder offenen Aufgaben**. Treffer sind nicht alle einzeln
+  fachlich gegen Implementierung und Nutzerentscheid verifiziert.
+- Der Index fand einen `NotImplementedError` bei `_iter_source_pts` in
+  `tools/r2_cake.py`; die aktuelle Quellsuche findet nur dessen Definition,
+  die tatsächlich verwendete Verarbeitung liegt in `_scan_geometry`. Das ist
+  ein unbenutzter Stub, kein Beweis eines aktiven Cake-Fehlers. Dynamische
+  externe Aufrufe sind durch diese Suche nicht ausgeschlossen.
+- Hier sind die 24 bestehenden A38-Pakete mit aktuellen Belegen und konkretem
+  Rest zusammengeführt. Die Belege nennen vorhandenen Code und Tests; sofern
+  nicht ausdrücklich eine Testzahl angegeben ist, bedeutet die Nennung
+  **nicht**, dass die jeweilige komplette Testsuite in diesem Schritt lief.
+  Die 101 Checkboxen/512 Briefingblöcke sind nicht vollständig einzeln
+  abgenommen. A38-01 bleibt deshalb offen.
+
+## Gegenstand und Entscheidungen
+
+**T** = vorhandener Teil, aber Gesamtvertrag noch nicht nachgewiesen oder nicht
+vollständig implementiert; **O** = konkrete Software-/Abgleicharbeit offen;
+**Q** = externe Originaldaten/Referenz fehlen; **F** = reale Wirkung/Passung
+noch nicht nachgewiesen; **D** = nach Nutzerentscheidung geparkt/abgelehnt.
+Auch eine Zeile ohne F behauptet keine Hardwareprüfung. Verweise sind
+Repository-Pfade, keine Behauptung einer lückenlosen Beweiskette.
+
+| Paket | Aktueller Beleg/integrierter Teil | Weiter offen oder begrenzt |
+|---|---|---|
+| A38-01 | Quellenindex `tools/r2_task_source_index.py`; Originale in `analyse/`, MASTER, 81er-Register | **O:** einzelne Anforderungen aus allen Primärquellen auf geltende Nutzerentscheidung, aktiven Code und Nachweis abgleichen. Weder Checkboxen noch diese Tabelle schließen dies automatisch. |
+| A38-02 | `tools/r2_botanical_catalog_data.json`, `tools/r2_bricks_job.py`, `tools/test_botanicals_queue.py`, `docs-notes/QUEUE-AUTOMATISCHE-FORTSETZUNG.md` | **T/Q/F:** Katalog ist Entwurf, nicht als vollständige Originalstückliste oder Montagebeweis bestätigt. Fehlende Originalquellen separat ausweisen; keine erfundene Geometrie. |
+| A38-03 | `tools/r2_bricks_gcode.py`, `tools/test_release51_bricks_support.py`, `tools/test_release58_bricks_removal.py` | **T/Q/F:** genaue Original-Gelenke, Stützenkontakte, Entfernbarkeit und Montage nicht allgemein belegt. |
+| A38-04 | `tools/r2_output_names.py`, `tools/r2_durable_output.py`, `tools/r2_durable_tree.py`, `.63` direkte Form-/Dichtungs-/Binder-/Winkel-Ausgabe | **T/O:** nicht alle direkten Writer auf gleiche atomare Namens-/Originalschutzregel migriert. Mehrdatei-Publikation und externe Writer sind nicht generell transaktional. Alte Dateien nicht umbenennen. |
+| A38-05 | `tools/r2_imaging.py`, `tools/test_png_transparency.py`, `tools/test_png_advanced.py`, `tools/test_image_cleanup_integration.py` | **T/O/F:** Bildauswahl, Revision, Format-/Ressourcengrenzen und Fehlermeldung nicht über jeden Einstieg durchgängig abgenommen; keine beliebigen Formate oder unbegrenzte Bilder versprechen. |
+| A38-06 | `tools/r2_queue_intake.py`, `tools/r2_durable_queue.py`, `tools/test_queue_automatic_retry.py`, `tools/test_queue_receipt_without_source.py` | **T/O:** dauerhafte Jobs, getrennte Platten, Wiederanlauf und Belege vorhanden. Familienübergreifende STOP/SKIP-/Zombie-/Nachrichtenzustell- und unabhängige Writer-Matrix nicht vollständig. Physischer Druck ist kein wiederaufgenommener Generatorjob. |
+| A38-07 | `tools/r2_transform_safety.py`, `tools/test_object_bbox_modes.py`, `tools/test_texture_geometry_safety.py` | **T/O:** gemeinsame Instanz-/Helferidentität und alle By-Object-/Mehrfachobjekt-Kombinationen nicht durchgängig belegt; Modifier nicht wegen Objektzahl oder Herkunft pauschal sperren. |
+| A38-08 | `tools/toolchain.py`, `tools/toolchain_steps.py`, `tools/test_toolchain_queue_branches.py`, `tools/test_mold_plate_queue.py` | **T/O:** Cake-/Mold-Verzweigungen und unabhängige Queuejobs sind implementiert; die alte Aussage „Multi-Output generell abgewiesen“ ist überholt. Nicht jede Generator-/Modellkette und jeder Abbruch-/Handoff-Fall ist geprüft. Kein zusätzlicher LCD-Editor beauftragt. |
+| A38-09 | `tools/r2_transform_safety.py`, `tools/test_transform_modal_arcs.py`, `tools/test_scale_height_profile.py`, `tools/test_twist_height_flow.py` | **T/O:** relative Achsen bei bekanntem Start, Bögen und Höhenprofile sind teilweise unterstützt. Parserpfade, Offsets, Units, unbekannte Startzustände und Makrowirkungen bleiben nicht universell belegt. |
+| A38-10 | `tools/r2_postproc.py`, `tools/test_feature_modal_oracles.py`, `tools/test_r2_shadow.py` | **T/O/Q:** Feature-/Support-/Patternrollen samt UNKNOWN mit versionierten realen Slicer- und Negativfällen vollständig zuordnen. |
+| A38-11 | `tools/r2_shadow.py`, historische Analysen in `analyse/` | **O/Q:** kalibrierte Konfidenz, Ground Truth, Metriken und Fehlerbudget nicht nachgewiesen; kein Genauigkeitsversprechen aus synthetischen Beispielen. |
+| A38-12 | `tools/r2_shadow.py`, `tools/test_shadow_analysis_audit_v2.py` | **T/O/F:** lückenlose Erhaltungs-/Schema- und Ressourcenbelege für alle Analysepasses und Ziel-Pi fehlen. |
+| A38-13 | `macros/`, `tools/test_profile_validation.py`, `tools/test_release102_flow_context.py` | **T/O/F:** komplette Kalibrierungs-/Ergebnis-/Profil-/Anzeige-Matrix nicht erledigt; bestehende Teilpfade nicht als Gesamtmatrix ausgeben. |
+| A38-14 | `tools/r2_postproc.py`, `tools/test_machine_snapshot_queue.py`, `macros/` | **T/O/F:** Maschinenraum, Park/Probe und Kinematik für alle Helfer nicht durchgängig belegt. Keine unaufgeforderte Änderung der Nutzerkonfiguration. |
+| A38-15 | `tools/r2_queue_intake.py`, `tools/r2_postproc.py`, `tools/test_held_workflow.py` | **T/O/F:** Watcher bei wartendem Druck absichtlich pausiert, einmaliger Refresh vorhanden. Gesamte Poll-/Schreib-/RAM- und Pi-/MCU-Last nicht quantifiziert. |
+| A38-16 | `menus/lcd_menues.cfg`, `web/menu_structure.json`, `tools/menu_sync_check.py`, `tools/test_output_browser.py` | **T/O/F:** LCD-/Web-Menüexport synchronisiert, Seitenbrowser seit .60. Gesamte Aktionen, Fehlermeldung, Verbindungsverlust und alternative Displays nicht vollständig belegt. |
+| A38-17 | `MANUAL.md`, `MANUAL.pdf`, PDF-Generatoren, `docs-notes/` | **T/O:** historische Abschnitte widersprechen teils aktuellen Regeln. Vollständige inhaltliche Code-/PDF-/Bildparität fehlt; Stempel/Builder allein reichen nicht. |
+| A38-18 | `tools/r2_postproc.py`, `tools/r2_giftbox_geometry.py`, `tools/r2_texture.py` | **T/O:** kreative Einzelwünsche aus Originalquellen und Nutzerentscheidungen noch einzeln disponieren. Geschenkbox ist experimentell, keine nachgewiesene mechanische Passung. |
+| A38-19 | `tools/r2_postproc.py`, `tools/test_motion_fix_safety.py` | **T/O/F:** Quality-/Speed-Fix-Heuristiken, tatsächlich betroffene Oberflächen und Grenzfälle benötigen vollständige Zuordnung/Gegenbelege. |
+| A38-20 | `tools/r2_texture.py`, `tools/test_texture_flow_modes.py`, `tools/test_texture_contour_normals.py`, `tools/test_toolchain_texture_queue.py` | **T/O/F:** Texturmodus/MAP und Ketteneingabe vorhanden. Innenkanäle, Wandstärke und alle Werkzeugkombinationen nicht pauschal nachgewiesen. |
+| A38-21 | `tools/test_shutdown_watchdog_safety.py`, historische Shutdown-Analyse | **T/Q/F:** Ursachen wie Strom, Sensor, Host/MCU und Transport nicht pauschal gleichsetzen; konkrete reale Vorfälle ohne Daten nicht rekonstruierbar. |
+| A38-22 | `tools/r2_extra_generators.py`, vorhandene begrenzte OBJ-/Blocks-Wege | **D:** universelle STL-/Organik-Rekonstruktion ausdrücklich geparkt; nicht als erledigt oder ohne neue Entscheidung reaktiviert ausgeben. |
+| A38-23 | `tools/r2_audio_play.sh`, `tools/r2_audio_synth.py`, `tools/test_audio_voice.py` | **T/F:** Host/Beeper und gewählter Klangbestand erhalten; reale Ausgabe-/Idle-Wirkung nicht offline bewiesen. |
+| A38-24 | Quellen für KI-/Sprachideen im historischen Register | **D:** spätere Idee, keine automatische neue Umsetzung ohne Nutzerauftrag. |
+
+## Abdeckung des 81er-Registers
+
+Dies ist eine Themenlandkarte, keine doppelte Zählung neuer Aufgaben; Details
+und alte Einzelzeilen stehen in `REGISTER-81-26.31.md`.
+
+| Nummern | Zusammenhang / heutige Einordnung |
+|---|---|
+| 1–7 | Layer, Features, Support, Vokabular und Anzeige → A38-09/10/11/12/16. Alte Tests sind Teilbelege, nicht vollständige Semantik. |
+| 8–19 | Rahmen, Dichtungen, Labels, Generatoren und Mold → A38-03/04/06/18; Passung separat. |
+| 20–29 | Namen, Bild, Range, Scale, Vasen und Toolchain → A38-04/05/07/08/09. Die historische Tool-Vnn-Regel ist durch die spätere B-/Marker-Regel ersetzt. |
+| 30–35 | Lüfter, Flow, Motion, Retract, Geschwindigkeit und Konsolenlast → A38-13/15. |
+| 36–43 | Textur/PDF/Naht/Blur und Vasenpipeline → A38-07/17/20. Einzelne alte Textursperren sind überholt; reale Oberfläche ist nicht simuliert. |
+| 44–50 | Audio, LED und Hardwareprofile → A38-14/23; keine erneute pauschale LED-/Klangentscheidung ableiten. |
+| 51–58 | Eine Engine, Ressourcen, Pfadoptimierung, Shutdown, Dateiliste, Reinigung → A38-04/15/16/21. Zweite Postproc-Datei ist Kompatibilitätseinstieg, keine separate produktive Engine. |
+| 59–66 | Kalibrierung, Menü, Shell, STATE und Klassifizierer → A38-09/10/13/14. |
+| 67–75 | Testhygiene, OBJ, Paket, Update und Doku → A38-04/06/17; selektive grüne Suiten sind kein grüner Gesamtlauf. |
+| 76–81 | Gerätekonfiguration/Feldtest, geparkte STL-Rekonstruktion, Web, kreative Ideen und geparkte KI → A38-14/16/18/22/24. |
+
+## Überholte Angaben nicht als neue Bugs wiederholen
+
+- Alte Aussagen „keine Wiederaufnahme“ oder „Multi-Output generell gesperrt“
+  sind durch die dauerhafte Queue und Kettenverzweigungen teilweise überholt;
+  dies ist keine pauschale Abnahme aller Lebenszyklusfälle.
+- Die ursprüngliche Scale-Wiederholungssperre und ein zusätzlicher Recovery-
+  Latch wurden ausdrücklich verworfen; sie sind keine offenen Wiedereinbauten.
+- Große Katalogpläne dürfen verfügbare Teile verarbeiten und zeitweise
+  unerreichbare Quellen einzeln nachholen. Diese Quellen können erst bei
+  ihrer Vorbereitung eingefroren werden; der Nutzer hat das akzeptiert.
+- Kein dauerhafter Dateisystem-Watcher während wartender Drucke. Letzte
+  Dateiauswahl bleibt bis zur ausdrücklichen Neuauswahl erhalten.
+- Alte ZIPs sind Backups, nicht das Projektziel; kein erneutes historisches
+  ZIP-Analyseprogramm daraus ableiten.
+
+## Diese Runde (.64)
+
+Direktes StringArt nutzt jetzt die gleiche kurze Marker-/B-Kollisionsregel
+und veröffentlicht nach abgeschlossener Normalisierung ohne Überschreiben.
+Der Queuepfad hatte bereits eigene sichere Ausgabe; er behält seinen
+bisherigen Namen und sein eingefrorenes Bild. Andere direkte Alt-Writer bleiben
+offen; .64 bedeutet **nicht** Gesamtabschluss der Namensmigration.
+
+Ein breiter Zusatzlauf auf .60 mit `test_generator_selection_safety` und
+`test_live_menu_usability` schlug fehl; derselbe Fehlersatz wurde auch auf der
+unveränderten .59-Basis reproduziert. Teile dieser Tests erwarten den vom Nutzer
+abgelehnten Recovery-Latch bzw. ältere Menüentscheidungen. Sie dürfen weder
+als heutiger Gesamt-PASS verbucht noch ohne Prüfung als neuer .60-Fehler
+bezeichnet werden. Test-/Vertragsabgleich bleibt bei A38-06/16/67 offen.

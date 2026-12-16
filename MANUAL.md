@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.63`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.64`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -2712,8 +2712,9 @@ findings, all fixed):
 4. **PHOTO only: `Img:`** — cycles the root image list (the same list
    as the lithophane, newest first; upload or pick via the SD browser).
 5. **`> Weave it`** — press twice (arm + start). The file lands in the
-   **StringArt** folder as `V01_StringArt_…` (RECT names carry the
-   size, e.g. `_102x152`) and appears in Generated.
+   **StringArt** folder as `Spiral-StringArt.gcode` or
+   `photo-StringArt.gcode` and appears in Generated. Repeats add `B`;
+   direct rectangular output includes its dimensions in the name.
 
 **Print notes:** strands run at 60 mm/s (field-proven at exactly that
 speed — the bows keep them tame; the file writes FS_BRIDGE, so the
@@ -5801,6 +5802,12 @@ bereits angelegte Plattenjobs werden nicht erneut eingeplant. Verzweigte Toolcha
 gemeinsamen Vorlauf ebenfalls einzelne Fortsetzungsjobs an; nicht alle anderen
 Mehrfachausgaben sind allgemein aufgeteilt.
 
+
+## StringArt: Dateiname beim direkten Generatoraufruf (.64)
+
+Direkt erzeugtes StringArt verwendet einen kurzen Namen mit `-StringArt`;
+bei gleichen Namen wird `B` am Marker ergänzt, nie überschrieben. Der
+Queuepfad behält seine bisherigen Namen und die eingefrorene Bildquelle.
 
 ## Bricks und Botanicals: verfügbare Teile
 

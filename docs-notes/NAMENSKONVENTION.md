@@ -93,6 +93,15 @@ z. B. `Cylinder40x40x3Vase-T15-Shape.gcode`. Bei Stromausfall können versteckte
 Arbeitsdateien verbleiben; auf Dateisystemen ohne Hardlinks schlägt die
 Veröffentlichung ausdrücklich fehl. Offline geprüft, kein Druckertest.
 
+### StringArt direkt (.64)
+
+Auch der direkte StringArt-Aufruf publiziert erst nach Fertigstellung atomar
+und verwendet `Spiral-StringArt` oder den Bildnamen mit `-StringArt`; bei
+Kollision steht `B` am Marker. Bei rechteckigen direkten Ausgaben bleiben die
+Maße im Namen. Der Queuepfad behält seine etablierten Namen und die eigene
+dauerhafte Publikation. Ein Stromausfall kann versteckte Arbeitsdateien
+hinterlassen; bestehende Dateien werden nicht umbenannt.
+
 ## Offene Abarbeitung (Fein-Reinigung, gleiche Regel)
 
 - Verbleibende direkte Generator-Alt-Stellen (`V%02d_…` + `_next_gen_version`):

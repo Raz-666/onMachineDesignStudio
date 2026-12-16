@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.63'
+POSTPROC_RELEASE = 'R2-2026-12-12.64'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -12721,15 +12721,10 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
                             'M107   ; R2-STRINGART: first layer = fan off']
             + _gen_markers(L[i0:]))
     outl.append('PRINT_END')
-    base = 'V%02d_StringArt_%s' % (_next_gen_version(out_dir), stem or pattern)
+    base = _image_output_stem(os.path.splitext(os.path.basename(str(src)))[0]) if src else 'Spiral'
     if shape == 'RECT':
-        base += '_%dx%d' % (round(size_w), round(size_h))
-    fname = base + '.gcode'
-    fname = _dedupe_gen_fname(out_dir, fname)
-    out = os.path.join(out_dir, fname)
-    with open(out, 'w') as f:
-        f.write('\n'.join(outl) + '\n')
-    _gen_normalize_speeds(out)   # R159: uniform speeds + travel caps
+        base += '%dx%d' % (round(size_w), round(size_h))
+    out, fname = _write_named_generator(out_dir, base, 'StringArt', outl, tick)
     info = {'file': fname, 'kind': 'string-art', 'pattern': pattern,
             'shape': shape,
             'source': os.path.basename(str(src)) if src else None,
