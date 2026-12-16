@@ -148,3 +148,18 @@ Kollisionen, parallele Aufrufe, fehlerhafte Nachbearbeitung und defekte Symlinks
 wurden offline geprüft. Die alten synchronen Anfragen sind dadurch keine
 dauerhaften Queuejobs; Resonanz-CSV-Dateien werden hier nicht eingefroren.
 Andere Alt-Writer und der Primärquellen-Einzelabgleich bleiben offen.
+
+## Fortschritt .67: direkte Labels und Textstempel
+
+Direkte Labels und Textstempel mit optional separat erzeugtem Griff werden
+privat vorbereitet und als Satz ohne Überschreiben veröffentlicht.
+Mehrplattennamen und `B`-Kollisionen sind einheitlich, Fehler und Abbruch
+hinterlassen bei normaler Bereinigung keine sichtbaren Teilergebnisse.
+Die dauerhafte Queue behält ihre eigenständigen Platten und Griffjobs.
+Stromausfall kann Teilsätze oder verborgene Dateien hinterlassen. Der
+Primärquellenabgleich und weitere Alt-Writer sind nicht abgeschlossen.
+
+Ein älterer Testlauf `test_release36_names` schlägt mit acht Fällen fehl, die
+u. a. die historische V-Nummernkonvention erwarten; die restlichen Ursachen
+sind nicht einzeln abgeglichen. Er ist kein bestandener Gesamtlauf. Der Queue-Fehlerzustand nach temporärem
+Linkfehler ist `retrying`; die dortige veraltete Testerwartung wurde angepasst.

@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.66`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.67`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -1222,7 +1222,7 @@ Details and all parameters: ch. 5.1.
    NARROW / CAPS), hole side + diameter, stroke = letter line width.
 3. Job > Add label — repeat for several DIFFERENT labels (queue shows n/24).
 4. Job > Create (press 2× — arm, then start) — the watcher builds
-   `Vnn_<text>.gcode` and beeps.
+   `<text>-Labels.gcode` and beeps.
 5. Start it like any file. Two colors: print pauses with M600 after all base
    plates — load color 2, RESUME purges into the purge tower, the text goes
    on top. Every label is an exclude object (skip single labels live).
@@ -1535,12 +1535,11 @@ entirely from the LCD (or one console line).
 2. **Tools > Labels > Settings**: size, font, stroke, layers, hole … (table below).
 3. **Job > Add label** — repeat Text+Add for several DIFFERENT labels (same
    text twice = two identical plates). The queue shows n/24.
-4. **Job > Create (press 2×)** — the watcher generates `Vnn_<text>.gcode` (beeps
-   when ready) and the file appears in Generated. Start it like any file: start
-   dialog, adaptive mesh over the labels, purge, your overrides. The same
-   generation bumps the version (V01, V02, …) — an existing file is never
-   overwritten; a deleted highest number gets reused, so experiments never
-   pile up as duplicates. The uploaded original is never touched.
+4. **Job > Create (press 2×)** — the queue generates `<text>-Labels.gcode`
+   and reports when it is ready. Select it explicitly for the start dialog.
+   Repeat results get `B` on the marker; an existing file is never overwritten.
+   A job spanning multiple plates has numbered markers and independent queue
+   entries. Direct calls publish their complete set together where possible.
 5. Print sequence is **by layer**: all base plates in color 1 → **M600
    pause** (park, unload — you load color 2) → RESUME purges into the purge
    tower, the text goes on top. Every label is an exclude object, the tower
@@ -5879,3 +5878,11 @@ include `-Bridge`, `-Resonance`, `-ResonancePlot` or `-Plot`; repetitions
 append `B`. Errors in generation or print postprocessing are reported rather
 than publishing a partial result. A power loss can leave hidden work files.
 These legacy request paths are not newly converted to durable queue jobs.
+
+## Direct labels and stamps (.67)
+
+Direct label and stamp generation stages complete results privately, then
+publishes them without overwriting. Separate handles and split plates use
+matching collision suffixes; handled publication failures roll back the set.
+A power loss may leave hidden work files or a partially visible set. Queued
+plates and handles remain independent durable jobs with their own receipts.

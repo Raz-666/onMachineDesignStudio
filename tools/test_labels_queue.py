@@ -65,7 +65,7 @@ class LabelsQueueTests(unittest.TestCase):
                     with self.assertRaises(StopWorker):env['_job_worker']()
                 records=[reg.get(x) for x in ids]
                 self.assertEqual('succeeded',records[0]['state'],records)
-                self.assertEqual('failed' if fail else 'succeeded',records[1]['state'],records)
+                self.assertEqual('retrying' if fail else 'succeeded',records[1]['state'],records)
                 self.assertTrue(Path(records[0]['outputs'][0]).is_file())
                 if not fail:self.assertEqual('Stamp-Handle.gcode',Path(records[1]['outputs'][0]).name)
 

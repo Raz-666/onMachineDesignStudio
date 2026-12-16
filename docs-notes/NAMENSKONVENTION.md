@@ -125,6 +125,16 @@ Datei auszugeben. Versteckte Arbeitsdateien nach Stromausfall sind möglich.
 Die bestehenden direkten Anfragen wurden nicht in eine dauerhafte Queue
 umgebaut; Resonanz-CSV-Eingaben werden hier nicht revisionsgebunden eingefroren.
 
+### Labels und Textstempel direkt (.67)
+
+Auch direkte Labels, Textstempel und separate Griffe werden privat gebaut und
+als `Text-Labels`, `Text-Stamp` oder `Text-Handle` ohne Überschreiben
+veröffentlicht. Geteilte Platten tragen Marker `Labels1`, `Labels2` usw.;
+bei Kollision erhält der gesamte direkt erzeugte Satz dieselbe B-Generation.
+Aufgefangene Gruppenfehler rollen eigene Links bestmöglich zurück, Stromausfall
+ist nicht gruppenatomar. Queue-Platten und -Griffe bleiben getrennte dauerhafte
+Jobs und erhalten eigene Ausgabebelege. Altdateien werden nicht umbenannt.
+
 ## Offene Abarbeitung (Fein-Reinigung, gleiche Regel)
 
 - Verbleibende direkte Generator-Alt-Stellen (`V%02d_…` + `_next_gen_version`):

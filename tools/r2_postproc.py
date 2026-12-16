@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.66'
+POSTPROC_RELEASE = 'R2-2026-12-12.67'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -7392,6 +7392,65 @@ def _make_stamp_handle(fit, out_dir='.', material='PLA', nozzle=0.6,
     return out, info
 
 
+def _atomic_labels_output(generator):
+    """Stage direct label sets and publish completed plates without clobbering."""
+    import functools
+    import inspect
+    import tempfile
+    from r2_output_group import publish_group
+    from r2_output_names import b_suffix
+    signature = inspect.signature(generator)
+
+    @functools.wraps(generator)
+    def run(*args, **kwargs):
+        bound = signature.bind(*args, **kwargs)
+        bound.apply_defaults()
+        if bound.arguments['plan_only']:
+            return generator(*bound.args, **bound.kwargs)
+        directory = os.path.abspath(os.fspath(bound.arguments['out_dir']))
+        texts = bound.arguments['texts']
+        stem = re.sub(r'[^A-Za-z0-9-]', '', _safe_label_name(str(texts[0]))).strip('-') if texts else ''
+        stem = stem or 'Labels'
+        with tempfile.TemporaryDirectory(prefix='.r2labels-build-', dir=directory) as private:
+            bound.arguments['out_dir'] = private
+            output, info = generator(*bound.args, **bound.kwargs)
+            names = list(info.get('files') or [os.path.basename(output)])
+            handle = info.get('handle_file')
+            if handle:
+                names.append(handle)
+            if (not names or len(set(names)) != len(names) or
+                    any(not isinstance(n, str) or os.path.basename(n) != n for n in names) or
+                    os.path.dirname(os.path.abspath(output)) != os.path.abspath(private) or
+                    os.path.basename(output) != names[0]):
+                raise ValueError('labels returned invalid output names')
+            stamp = info.get('stamp', False)
+            handle_only = info.get('kind') == 'stamp-handle'
+            plate_count = len(names) - (1 if handle else 0)
+            pairs = []
+            for i, name in enumerate(names):
+                source = os.path.join(private, name)
+                with open(source, 'rb') as stream:
+                    import stat
+                    if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                        raise ValueError('label output is not a regular file')
+                    os.fsync(stream.fileno())
+                marker = ('Handle' if handle_only or name == handle else
+                          ('Stamp' if stamp else 'Labels') +
+                          (str(i + 1) if plate_count > 1 else ''))
+                pairs.append((source, os.path.join(directory, stem + '-' + marker + '.gcode')))
+            tick = bound.arguments['tick']
+            outputs = publish_group(pairs, collision=lambda path: os.path.join(
+                directory, b_suffix(os.path.basename(path))), tick=tick, coherent=True)
+            info['file'] = os.path.basename(outputs[0])
+            if info.get('files'):
+                info['files'] = [os.path.basename(p) for p in outputs[:plate_count]]
+            if handle:
+                info['handle_file'] = os.path.basename(outputs[-1])
+            return outputs[0], info
+    return run
+
+
+@_atomic_labels_output
 def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers=2,
                 layer_h=0.2, first_h=0.28, ironing=True, hole_side=0, hole_d=5.0,
                 brim=True, gap=12.0, color2=True, material='PLA', bed=None,
@@ -7432,7 +7491,7 @@ def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers
             wid=max(0.4, nozzle * 1.08), layer_h=_lh170h,
             src_stem=_safe_label_name(str(texts[0]) if texts else 'IMG'))
 
-    def _one170(txts, cfgs, part=0, dry=False):
+    def _one170(txts, cfgs, part=0, dry=False, omit_handle=False):
         return _make_labels_one(
             txts, w=w, h=h, font=font, base_layers=base_layers,
             text_layers=text_layers, layer_h=layer_h, first_h=first_h,
@@ -7445,7 +7504,7 @@ def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers
             border_gap=border_gap, sparse_pct=sparse_pct, ring=ring,
             ring_d=ring_d, ring_h=ring_h, mirror_x=mirror_x,
             mirror_y=mirror_y, stamp=stamp, stamp_base=stamp_base,
-            stamp_tol=stamp_tol, handle=handle, stamp_infill=stamp_infill,
+            stamp_tol=stamp_tol, handle=0 if omit_handle else handle, stamp_infill=stamp_infill,
             part=part, dry_layout=dry, walls=walls, flip=flip, tick=tick)
 
     if plan_only:
@@ -7497,7 +7556,7 @@ def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers
         _part170 += 1
         _outp170, _infop170 = _one170(
             _rest170[:_k170], (_cfgs170[:_k170] if _cfgs170 else None),
-            part=_part170)
+            part=_part170, omit_handle=stamp_b and handle_i == 2)
         _outs170.append(_outp170)
         _infos170.append(_infop170)
         _rest170 = _rest170[_k170:]
@@ -7508,6 +7567,13 @@ def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers
     _info170 = dict(_infos170[0])
     _info170['files'] = [i['file'] for i in _infos170]
     _info170['parts'] = len(_infos170)
+    if stamp_b and handle_i == 2:
+        _lh = max(0.06, min(float(layer_h or 0.2), 0.34))
+        _fit = _StampFit168(tol=max(0.10, min(float(stamp_tol or 0.25), 0.50)), layer_h=_lh)
+        _handle_path, _ = _make_stamp_handle(_fit, out_dir=out_dir, material=material,
+            nozzle=nozzle, wid=max(0.4, nozzle * 1.08), layer_h=_lh,
+            src_stem=_safe_label_name(str(texts[0]) if texts else 'IMG'))
+        _info170['handle_file'] = os.path.basename(_handle_path)
     return _outs170[0], _info170
 
 
@@ -34969,7 +35035,7 @@ def watch(directory, interval=5.0, once=False):
                     staged = [os.path.join(private, n) for n in names]
                     _finalize_before_ready(staged)
                     stem = _safe_label_name(payload['texts'][0]) or 'Labels'
-                    stem = re.sub(r'[^A-Za-z0-9-]', '', stem) or 'Labels'
+                    stem = re.sub(r'[^A-Za-z0-9-]', '', stem).strip('-') or 'Labels'
                     marker = 'Stamp' if args['stamp'] else 'Labels'
                     if info.get('kind') == 'stamp-handle': marker = 'Handle'
                     targets = []

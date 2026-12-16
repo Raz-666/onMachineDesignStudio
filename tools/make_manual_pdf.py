@@ -1640,8 +1640,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
   H2('5.2 Labels — the built-in label maker'),
   P("Name tags, key fobs, drawer labels — engraved text without a slicer, entirely from the LCD: Tools > Labels > Text "
     "(up to 5 lines, character editor), Settings, Job > Add (queue n/24), Create. The watcher builds "
-    "V01_text.gcode and beeps (running number FIRST: sorts to the top of the list and stays unique on the 15-character LCD - two generations never look alike; the number counts up per folder and never repeats). The same text at the same "
-    "version REPLACES its own generated file — tweaks never pile up, and the uploaded original is never touched. "
+    "text-Labels.gcode and beeps; a repeat adds B to the marker without overwriting. Split queue plates and separate handles are independent jobs. Direct results are privately staged and published without clobber; a power loss can leave a partial set. "
     "Printing by layer: all bases in color 1, M600 pause, RESUME purges into the purge tower (15 mm clear, on the "
     "side the probe does not sweep), text on top. Every label is an exclude object. Between glyphs the head "
     "retracts — discrete letters, no ghost lines; the stroke never exceeds 1/5 of the cap height (anti-merge)."),
