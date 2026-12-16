@@ -110,8 +110,10 @@ class IntakeTests(unittest.TestCase):
                 self.assertEqual('succeeded',record['state'],record)
                 outputs.extend(record['outputs'])
             self.assertEqual(11,len(set(outputs)))
-            self.assertTrue(Path(outputs[1]).stem.endswith('B'))
-            self.assertTrue(all(Path(path).stem.endswith('B') for path in outputs[-2:]))
+            from r2_output_names import split_stem
+            self.assertTrue(split_stem(Path(outputs[1]).name)[1][0].endswith('B'))
+            self.assertTrue(all(split_stem(Path(path).name)[1][0].endswith('B') for path in outputs[-2:]))
+            self.assertTrue(all(split_stem(Path(path).name)[1][-1] == 'Shape' for path in outputs))
             self.assertNotIn('_',Path(outputs[1]).name)
             self.assertTrue(all(Path(path).is_file() for path in outputs))
             self.assertEqual(11,sum('_SELECT_FILE FILE=' in message for message in messages))
@@ -228,7 +230,9 @@ class IntakeTests(unittest.TestCase):
             self.assertTrue(all(r['state']=='succeeded' for r in records),records)
             outputs=[Path(r['outputs'][0]) for r in records]
             self.assertTrue(all(p.is_file() and '-T15-Cut' in p.name for p in outputs))
-            self.assertEqual({'CutU','CutL'}, {p.stem.split('-')[-1] for p in outputs})
+            from r2_output_names import split_stem
+            self.assertEqual({'CutU','CutL'}, {split_stem(p.name)[1][1] for p in outputs})
+            self.assertTrue(all(split_stem(p.name)[1][-1] == 'Shape' for p in outputs))
             self.assertEqual(2,sum('_SELECT_FILE FILE=' in m for m in messages))
             for output in outputs:self.assertIn('TWIST',output.read_text().upper())
             self.assertFalse(list(outputs[0].parent.glob('.r2chain-*')))
@@ -894,8 +898,9 @@ class IntakeTests(unittest.TestCase):
             with self.assertRaises(StopWorker):env['_job_worker']()
             done=[reg.get(x) for x in ids];self.assertTrue(all(x['state']=='succeeded' for x in done),done)
             names=[Path(x['outputs'][0]).name for x in done]
-            self.assertTrue(names[0].endswith('-TexWabenMarkant.gcode'),names)
-            self.assertTrue(names[1].endswith('-TexWabenMarkantB.gcode'),names)
+            from r2_output_names import split_stem
+            self.assertEqual(['TexWabenMarkant','Shape'],split_stem(names[0])[1])
+            self.assertEqual(['TexWabenMarkantB','Shape'],split_stem(names[1])[1])
 
     def test_selecting_texture_pattern_clears_stale_preset_label(self):
         with tempfile.TemporaryDirectory() as data:

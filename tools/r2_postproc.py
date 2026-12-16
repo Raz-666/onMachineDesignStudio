@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.62'
+POSTPROC_RELEASE = 'R2-2026-12-12.63'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -11270,6 +11270,30 @@ def _dedupe_gen_fname(out_dir, fname):
             return _cand
     raise FileExistsError('No free generated filename for %s' % fname)
 
+def _write_named_generator(out_dir, base, operation, lines, tick=None):
+    """Write a complete source-free generator result and publish without clobber.
+
+    The temporary is hidden until speed normalization succeeds.  Hard-link
+    publication and the B collision rule also cover parallel invocations.
+    """
+    from r2_output_names import component, Output
+    stem = component(base)[:100].rstrip('.-') or 'Model'
+    name = stem + '-' + operation + '.gcode'
+    with Output(out_dir, name) as output:
+        try:
+            with open(output.path, 'w', encoding='utf-8', newline='\n') as stream:
+                stream.write('\n'.join(lines) + '\n')
+            _gen_normalize_speeds(output.path)
+            if tick: tick()
+            published = output.publish()
+        finally:
+            # The normalizer uses a sibling scratch file.  It may remain if
+            # normalization or a write fails before its replace step.
+            try: os.unlink(output.path + '.nsx')
+            except FileNotFoundError: pass
+    return published, os.path.basename(published)
+
+
 def _parse_ps(out):
     """R76: parse 'ps -eo pcpu,pmem,rss,comm --sort=-pcpu' output -> rows."""
     rows = []
@@ -13039,13 +13063,8 @@ def make_cable_ties(count=6, length=120.0, width=8.0, layers=3, variant='CLASSIC
                             'M107   ; R2-TIES: first layer = fan off']
             + _gen_markers(L[i0:]))
 
-    fname = 'V%02d_Ties_%.0fx%.0f_%s.gcode' % (
-        _next_gen_version(out_dir), length, width, variant[:3])
-    fname = _dedupe_gen_fname(out_dir, fname)
-    out = os.path.join(out_dir, fname)
-    with open(out, 'w') as f:
-        f.write('\n'.join(outl) + '\n')
-    _gen_normalize_speeds(out)   # R159: uniform 60/1500 + travel 180/8000
+    out, fname = _write_named_generator(
+        out_dir, '%s%.0fx%.0f' % (variant.title(), length, width), 'Ties', outl, tick)
     if variant == 'CLASSIC':
         notes = (['classic one-way pawl: head %.1fx%.1fmm, slot %.2fmm, '
                   'tooth pitch %.1fmm - pull tight, cut to remove'
@@ -15148,17 +15167,9 @@ def make_angles(count=2, angle_deg=90, leg_a=60.0, leg_b=60.0, width=25.0,
                             'M107   ; R2-ANGLES: first layer = fan off']
             + _gen_markers(L[i0:]))
 
-    if flat:
-        fname = 'V%02d_Flat_%.0fx%.0f.gcode' % (
-            _next_gen_version(out_dir), la + lb, width)
-    else:
-        fname = 'V%02d_Angle_%ddeg_%.0fx%.0f.gcode' % (
-            _next_gen_version(out_dir), round(theta), la, lb)
-    fname = _dedupe_gen_fname(out_dir, fname)   # R160b: never overwrite
-    out = os.path.join(out_dir, fname)
-    with open(out, 'w') as f:
-        f.write('\n'.join(outl) + '\n')
-    _gen_normalize_speeds(out)   # R159: uniform 60/1500 + travel 180/8000
+    base = ('Flat%.0fx%.0f' % (la + lb, width) if flat else
+            'Angle%ddeg%.0fx%.0f' % (round(theta), la, lb))
+    out, fname = _write_named_generator(out_dir, base, 'Angle', outl, tick)
     info = {'file': fname, 'count': count, 'kind': kind, 'angle': round(theta),
             'legs': (la, lb), 'width': width, 'layers': total_layers,
             'holes': '%d+%d' % (len(holes_a), len(holes_b)), 'hole_d': hole_d,
@@ -15349,13 +15360,6 @@ def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
     cy = (uy0 + uy1) / 2.0
     oxs = [(cx + px, cy + py) for (px, py) in pts]
 
-    fname_kind = kind.replace(' ', '')
-    fname = 'V%02d_Shape_%s_%.0fx%.0fx%.0f%s.gcode' % (
-        _next_gen_version(out_dir), fname_kind, w, h, height,
-        '_vase' if vase else '')
-    fname = _dedupe_gen_fname(out_dir, fname)
-    out = os.path.join(out_dir, fname)
-
     L = []
     a = L.append
     a('; R2-SHAPE generated %s (R216) - start it like any other file' % kind)
@@ -15501,9 +15505,8 @@ def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
                             'M107   ; R2-SHAPE: first layer = fan off']
             + _gen_markers(L[i0:]))
 
-    with open(out, 'w') as f:
-        f.write('\n'.join(outl) + '\n')
-    _gen_normalize_speeds(out)
+    base_name = '%s%.0fx%.0fx%.0f%s' % (kind, w, h, height, 'Vase' if vase else '')
+    out, fname = _write_named_generator(out_dir, base_name, 'Shape', outl, tick)
     info = {'file': fname, 'kind': kind.lower(), 'shape': shape, 'w': w,
             'h': h, 'height': height, 'walls': walls, 'wall_thick':
             round(walls * wid, 2), 'infill': infill, 'vase': vase,
@@ -23856,13 +23859,8 @@ def make_seal(od=40.0, id_=20.0, height=1.2, profile='FLAT', ironing=False,
     a('M107')
     a('PRINT_END')
 
-    fname = 'V%02d_Seal_%.0fx%.0fx%.2g.gcode' % (
-        _next_gen_version(out_dir), od, id_, height_real)
-    fname = _dedupe_gen_fname(out_dir, fname)
-    out = os.path.join(out_dir, fname)
-    with open(out, 'w') as f:
-        f.write('\n'.join(L) + '\n')
-    _gen_normalize_speeds(out)   # R159: uniform 60/1500 + travel 180/8000
+    out, fname = _write_named_generator(
+        out_dir, '%s%.0fx%.0f' % ('Groove' if groove else 'Flat', od, id_), 'Seal', L, tick)
     info = {'file': fname, 'kind': 'seal', 'od': od, 'id': id_,
             'height': height_real, 'layers': layers,
             'profile': 'GROOVE' if groove else 'FLAT', 'ironing': bool(ironing),
@@ -34985,9 +34983,14 @@ def watch(directory, interval=5.0, once=False):
                             safe = re.sub(r'[^A-Za-z0-9 .,:()/%+_-]', '', str(detail))[:180]
                             if safe:
                                 _job_report('RESPOND MSG="Frame: %s"' % safe)
-                    pairs = [(path,os.path.join(output_dir,base+'-'+marker+
-                             (str(payload['plate_number']) if 'plate_number' in payload else str(payload['plate_index']+1) if 'plate_index' in payload else str(i) if len(staged)>1 else '')+'.gcode'))
-                             for i,path in enumerate(staged,1)]
+                    if kind in ('shape', 'seal', 'ties', 'angles'):
+                        # These generators already produce canonical, descriptive
+                        # names; keep the same name for direct and queued use.
+                        pairs = [(path,os.path.join(output_dir,os.path.basename(path))) for path in staged]
+                    else:
+                        pairs = [(path,os.path.join(output_dir,base+'-'+marker+
+                                 (str(payload['plate_number']) if 'plate_number' in payload else str(payload['plate_index']+1) if 'plate_index' in payload else str(i) if len(staged)>1 else '')+'.gcode'))
+                                 for i,path in enumerate(staged,1)]
                     outputs = _publish_final(pairs,collision=lambda p:os.path.join(
                         output_dir,b_suffix(os.path.basename(p))),tick=_job_tick,coherent=True)
             elif kind == 'brickkit':

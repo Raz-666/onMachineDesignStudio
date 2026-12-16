@@ -46,8 +46,8 @@ class SourcefreeQueueTests(unittest.TestCase):
             records=[registry.get(jid) for jid in ids]
             self.assertTrue(all(r['state']=='succeeded' for r in records),records)
             paths=[Path(r['outputs'][0]) for r in records]
-            self.assertEqual(['Cylinder-Shape.gcode','Cylinder-ShapeB.gcode','Flat-Seal.gcode',
-                              'Classic-Ties.gcode','Plate-Angle.gcode','Medallion-Mold.gcode'],[p.name for p in paths])
+            self.assertEqual(['Cylinder40x40x3Vase-Shape.gcode','Cylinder40x40x3Vase-ShapeB.gcode','Flat60x22-Seal.gcode',
+                              'Classic70x5-Ties.gcode','Angle90deg30x30-Angle.gcode','Medallion-Mold.gcode'],[p.name for p in paths])
             self.assertTrue(all(pp._is_new_gen_path(str(p.relative_to(root))) for p in paths))
             self.assertEqual(6,sum('_SELECT_FILE FILE=' in m for m in messages))
             self.assertFalse(list(root.rglob('.r2parts-*')))

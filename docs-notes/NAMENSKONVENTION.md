@@ -77,10 +77,26 @@ bleiben die neuesten Marker vollständig sichtbar; ältere Historie wird durch
 weitere Modifikationen möglich, ohne lange Namen oder vorhandene Dateien zu
 überschreiben. Der Hash ist kein lesbarer Ersatz für die vollständige Historie.
 
+### Direkt und Queue: Grundkörper und Funktionsteile (.63)
+
+Formen, Dichtungen, Kabelbinder und Winkel/Verbinder schreiben jetzt auch
+beim direkten Generatoraufruf kurze Namen mit Größenangaben und Marken
+`Shape`, `Seal`, `Ties` beziehungsweise `Angle`. Queue und Direktaufruf
+verwenden dieselben Namen; bei Kollision wird `B` am Marker ergänzt. Die
+Ausgabe wird erst nach vollständigem Schreiben und Normalisieren atomar ohne
+Überschreiben verlinkt. Abgebrochene oder fehlgeschlagene Zwischenstände
+bleiben nicht als auswählbare G-Code-Datei zurück. Bereits vorhandene Dateien
+und ältere gespeicherte Ausgabebelege werden nicht umbenannt.
+
+Ein nachfolgender Modifikator behält die Generatormarke als ältere Historie,
+z. B. `Cylinder40x40x3Vase-T15-Shape.gcode`. Bei Stromausfall können versteckte
+Arbeitsdateien verbleiben; auf Dateisystemen ohne Hardlinks schlägt die
+Veröffentlichung ausdrücklich fehl. Offline geprüft, kein Druckertest.
+
 ## Offene Abarbeitung (Fein-Reinigung, gleiche Regel)
 
-- Generator-Alt-Stellen (rund 20× `V%02d_…` + `_next_gen_version`):
-  Litho/Label/Plot/Ties/Angle/Shape/… auf die Konvention umstellen
+- Verbleibende direkte Generator-Alt-Stellen (`V%02d_…` + `_next_gen_version`):
+  z. B. Litho/Label/Plot und weitere einzeln auf die Konvention umstellen
   (keine V-Nummern, keine `_`, Marker-Kette). **Die Regel gilt ab
   jetzt auch für sie** – Schritt-folgt-Schritt, wie besprochen.
 - Toolchain-Zwischennamen (`V%02d_`-Job-Arbeitsstände) sind intern
