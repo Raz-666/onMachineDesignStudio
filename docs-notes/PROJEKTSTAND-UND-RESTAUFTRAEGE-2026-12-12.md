@@ -177,3 +177,15 @@ gegen jeden fremden Schreiber exklusiv gesperrt. Die bestehenden Grenzen
 der unterstützten Formate, Größe und PDF-Vektorauswertung gelten weiter.
 182 gezielte Tests einschließlich Queue, Wiederanlauf, Ausgabe und Bildpipeline
 bestanden. Andere Alt-Writer und der Einzelabgleich der Anforderungen bleiben.
+
+## Fortschritt .69: Rahmenplatten direkt und in der Queue
+
+Direkte Rahmen- und Mehrplattenausgabe wird privat vorbereitet und nach der
+Normalisierung ohne Überschreiben mit den Queue-Markern veröffentlicht.
+Bei Kollision erhält ein direkt erzeugter Satz einheitlich `B`; aufgefangene
+Fehler rollen eigene Links bestmöglich zurück. Die Endmeldung verweist auf die
+andere Rahmenplatte statt auf einen vorab geratenen Dateinamen. Bei Stromausfall
+ist die Satzpublikation nicht atomar. Getrennte Queueplatten behalten ihre
+eigenen Auftragsdaten und Belege. 262 gezielte Tests einschließlich Queue,
+Mehrplatten, Kollisionen, Abbruch, Nachbearbeitungsfehler und Ketten bestanden.
+Mechanische Passung und vollständiger Abgleich der Primärquellen bleiben offen.

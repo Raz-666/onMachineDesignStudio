@@ -146,6 +146,17 @@ Beide direkten Wege schreiben privat und überschreiben weder Quelle noch Ziel.
 Alte Nonce-Anfragen werden nach Empfang wie neue Queuejobs eingefroren, sind
 aber vor Empfang durch den Watcher weiterhin kein verlustfreier Kanal.
 
+### Rahmen direkt (.69)
+
+Direkte Rahmen verwenden nun wie die Queue `Rect50x60-Frame` oder
+`Rect…-FrameP<Preset>`; Mehrplatten tragen die Nummer am Marker. Alle direkt
+angeforderten Platten werden privat gebaut und gemeinsam ohne Überschreiben
+publiziert. Eine Kollision gibt dem gesamten Satz dieselbe B-Generation.
+Aufgefangene Fehler rollen eigene Links bestmöglich zurück; Stromausfall kann
+einen Teilsatz oder versteckte Arbeitsdateien hinterlassen. Queueplatten
+bleiben eigenständige dauerhafte Jobs. Der Hinweis am Ende einer direkt
+erzeugten Platte nennt kein vorab geratenes Kollisionsziel mehr.
+
 ## Offene Abarbeitung (Fein-Reinigung, gleiche Regel)
 
 - Verbleibende direkte Generator-Alt-Stellen (`V%02d_…` + `_next_gen_version`):

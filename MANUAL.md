@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.68`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.69`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -2113,14 +2113,12 @@ cross open holes (keyhole, stud holes, cable slot) — and those retract.
    Cable, Infill, Walls, Vers — each topic is its own submenu, plus
    **Presets** (save/load/delete your own complete frame configurations,
    8 slots).
-2. **Create (press 2×)** — arm, then start; the watcher checks the bed fit
-   while generating
-   (≈ 1 s), the happy tune plays and the file appears in Generated:
-   `V01_Frame_<preset>_FLATx8.gcode` (Part A when the bed needs two
-   plates — one beep per plate, the number of beeps = number of files).
-3. Start it like any file. Multi-plate: after the last layer of Part A the
-   console + LCD say which file is next — **nothing auto-starts**, load and
-   start Part B yourself (same material, same settings).
+2. **Create (press 2×)** — arm, then start; the bed fit determines whether
+   one plate or two are needed. Files use names such as
+   `Rect180x180-Frame1.gcode` and `Rect180x180-Frame2.gcode`; preset names
+   appear in the marker. A collision adds `B` to the marker.
+3. Select and start each finished plate explicitly. The queue treats split
+   plates as independent jobs; neither plate auto-starts the other.
 
 **What a frame consists of**
 
@@ -2130,7 +2128,7 @@ cross open holes (keyhole, stud holes, cable slot) — and those retract.
 | BACKPLATE | exactly 3 cover layers — 0.15 mm play per side through the photo shaft (measured fit round, field log .125), snaps under the 4 wall nubs; hidden keyhole (TOP/BOTTOM/LEFT/RIGHT) and, with Stand, two D2.7 stud holes |
 | STAND | easel leg with two studs that plug into the backplate holes (24 mm apart) |
 | STRIP_T/B/L/R | only in the split KIT: the four frame walls as glue strips |
-| Part A / B | multi-plate: when frame + backplate do not fit side by side, the generator writes two files — `Vnn_A_Frame_….gcode` (frame) and the next number `Vnn_B_…` (backplate + stand) — the plate letter sits DIRECTLY behind the version, so the 15-character LCD shows the role (the old tail suffix was cut off); consecutive numbers tell any two files apart at a glance. Part A appears in Generated, the end-of-plate hint (console + LCD + beeps) names Part B, no auto-start |
+| Part A / B | When frame and backplate cannot share a plate, the frame is plate 1 and the backplate plus stand is plate 2. Both files appear independently; select each explicitly. A direct multi-plate build can remind you to choose the other plate without guessing its final collision name. |
 
 **Settings**
 
@@ -5898,3 +5896,12 @@ The lower-level image/vector `plot_convert` requires an explicit unused output
 path and fails if it is occupied; neither direct converter overwrites a source.
 The input is bounded and checked during reading and before publishing, but
 this is not an exclusive lock against arbitrary external writers.
+
+## Direct frame plates (.69)
+
+Direct frames are built privately and published without overwriting after all
+requested plates finish. A collision adds the same `B` generation to all
+files in a direct set; handled errors roll back the set where possible. A
+power loss can leave a partial visible set or hidden work files. Queued split
+plates remain independent durable jobs with their own receipts and collision
+names. Existing files are not renamed.

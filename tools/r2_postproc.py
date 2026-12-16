@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.68'
+POSTPROC_RELEASE = 'R2-2026-12-12.69'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -13502,6 +13502,57 @@ def _bite_contour(pts, side, y0, y1, nd):
     return out
 
 
+def _atomic_frame_output(generator):
+    """Privately build direct frame plates, then publish a collision-safe set."""
+    import functools
+    import inspect
+    import tempfile
+    from r2_output_group import publish_group
+    from r2_output_names import b_suffix
+    signature = inspect.signature(generator)
+
+    @functools.wraps(generator)
+    def run(*args, **kwargs):
+        bound = signature.bind(*args, **kwargs)
+        bound.apply_defaults()
+        if bound.arguments['plan_only']:
+            return generator(*bound.args, **bound.kwargs)
+        directory = os.path.abspath(os.fspath(bound.arguments['out_dir']))
+        with tempfile.TemporaryDirectory(prefix='.r2frame-build-', dir=directory) as private:
+            bound.arguments['out_dir'] = private
+            output, info = generator(*bound.args, **bound.kwargs)
+            names = info.get('plates')
+            if (not isinstance(names, list) or not names or len(names) != len(set(names)) or
+                    any(not isinstance(name, str) or os.path.basename(name) != name for name in names) or
+                    os.path.dirname(os.path.abspath(output)) != os.path.abspath(private) or
+                    os.path.basename(output) != names[0]):
+                raise ValueError('frame returned invalid output paths')
+            base = '%s%dx%d' % (info['shape'].title(), round(info['width']), round(info['height']))
+            preset = re.sub(r'[^A-Za-z0-9]', '', info.get('preset', ''))
+            marker = 'Frame' + ('P' + preset if preset else '')
+            selected = bound.arguments['plate_index']
+            pairs = []
+            for i, name in enumerate(names):
+                staged = os.path.join(private, name)
+                with open(staged, 'rb') as stream:
+                    import stat
+                    if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                        raise ValueError('frame output is not a regular file')
+                    os.fsync(stream.fileno())
+                number = (str(selected + 1) if selected is not None and info['multi'] else
+                          str(i + 1) if len(names) > 1 else '')
+                pairs.append((staged, os.path.join(directory, base + '-' + marker + number + '.gcode')))
+            outputs = publish_group(pairs, collision=lambda path: os.path.join(
+                directory, b_suffix(os.path.basename(path))),
+                tick=bound.arguments['tick'], coherent=True)
+            info['file'] = os.path.basename(outputs[0])
+            info['plates'] = [os.path.basename(path) for path in outputs]
+            info['all_files'] = outputs
+            return outputs[0], info
+    return run
+
+
+@_atomic_frame_output
 def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                corner=6.0, shape='RECT', closure='BACK', hang='TOP', stand=False,
                hang_ring=False, ring_d=6.0, ring_h=0.0,
@@ -14954,8 +15005,8 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
         if plate_index is None and len(plates) > 1 and sfx != plates[-1][0]:
             nxt = plates[-1][0] if sfx == plates[0][0] else plates[0][0]
             a('')
-            a('RESPOND MSG="R2-FRAME: plate %s of %d done - next file: %s '
-              '(NOT auto-started)"' % (sfx, len(plates), frame_fname(nxt)))
+            a('RESPOND MSG="R2-FRAME: plate %s of %d done - select the other '
+              'frame plate from the file list (NOT auto-started)"' % (sfx, len(plates)))
             a('M117 R2-FRAME: next -> Part %s' % nxt)
             for _k in range(len(plates)):
                 a('M300 P150 S880   ; R2-FRAME: plate beep')

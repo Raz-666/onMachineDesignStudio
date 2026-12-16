@@ -1800,6 +1800,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
   CENT(d_seal_anatomy()),CAP("The ring (OD/ID, one continuous spiral — no seam) and the two faces in "
     "cross-section: FLAT = full contact, NUT = groove with two raised sealing lips"),
   H2('5.8 Frames — picture frames & display cases'),
+  P('Direct frames stage all requested plates privately and publish without overwriting. A collision adds the same B generation to the set. Handled errors roll back where possible; power loss can leave a partial set. Queue plates remain separate durable jobs and are selected explicitly.'),
   P("A frame for a photo or a deep display case, printed in one piece with its backplate, stand and "
     "hidden hanging options (menu Tools > Frames). Main design goal: a uniform, smooth FRONT face — the "
     "frame prints lying on its back, the visible face points up and gets the ironing pass. Settings: "
@@ -1819,7 +1820,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "fit = one file; they don't but the frame alone fits = TWO PLATES (R90.1a): Part A = frame, Part B = "
     "backplate + stand — Part A follows the After gen and start-confirmation settings, "
     "the generation beeps once per plate, "
-    "and the end of Part A says on console + LCD which file is next; even the frame alone too big and "
+    "and direct multi-plate output reminds you to select the other plate without guessing its name; even the frame alone too big and "
     "RECT = 4-strip glue kit (strips on plate A, plate on B, every part an exclude object, glue the "
     "butt joints with wood glue); still too big or OVAL = a clear message with the border limit — the "
     "guard beeps and shows on the LCD, nothing is written. Assembly BACK (.91 field fix): the photo "
