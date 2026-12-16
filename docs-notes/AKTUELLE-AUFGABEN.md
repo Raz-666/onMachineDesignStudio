@@ -681,9 +681,8 @@ null absolute E-Koordinaten sowie Rückzüge auf Bögen werden berücksichtigt.
 Quelle, Einstellungen und Plattenausgabe bleiben wie bisher pro Queuejob
 fixiert und nach Neustart automatisch abarbeitbar.
 
-Twist lässt E gemäß Werkzeugkonvention unverändert. Bei gleichzeitiger
-Z-Änderung ist die Drehung nicht entlang des ganzen Segments starr; die
-mögliche Längenänderung wird dabei nicht zusätzlich ausgeglichen. Unbekannte
+Im Stand .51 blieb E auch bei Z-Änderung unverändert. Dies wurde in .55
+für höhenveränderliche Wege angepasst; siehe den Eintrag zu Twist .55. Unbekannte
 Positionen und nicht unterstützte Koordinatenmodi melden weiterhin Fehler.
 
 ### Textur: modale X/Y-Bewegungen und Objektkontext (R2-2026-12-12.50)
@@ -815,3 +814,16 @@ Selektives Spiegeln, Bögen, relative Wege, Ketten und Queue-Neustart sind
 mit abgedeckt. Textur-MAP sucht relative Bildpfade wieder wie die normale
 Texturverarbeitung neben der ursprünglichen Quelle, auch mit Dateinamen-
 Fallback.
+
+
+### Twist: Spiralwege und Extrusion (.55)
+Bei XY-Bewegungen mit gleichzeitiger Höhenänderung wird die veränderliche
+Verdrehung in kurze Schritte zerlegt; auch helikale Bögen erhalten bei
+bedarf weitere Sehnen. Die abgelegte Extrusion folgt dem Verhältnis der
+ausgegebenen zur ursprünglichen XY-Weglänge. Bei konstanter Höhe bleibt die
+starre Drehung unverändert; explizite Retracts und Rückförderung bleiben
+unskaliert, auch bei absolutem E und G92. Ein reiner Z-Schritt kann einen
+zusätzlichen XY-Reiseweg bei der neuen Höhe erzeugen, damit die nächste Wand
+am richtigen Punkt beginnt. Die Wege werden nicht auf Hindernisse geprüft.
+Ist der Startpunkt einer ersten Bewegung unbekannt, bleibt deren E unverändert.
+Queue, Werkzeugkette und Dokumentation nutzen dieselbe Verarbeitung.

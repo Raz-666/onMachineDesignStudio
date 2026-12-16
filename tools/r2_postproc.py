@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.54'
+POSTPROC_RELEASE = 'R2-2026-12-12.55'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -30772,9 +30772,10 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
     Pre-Print > Tools (unlike the taper, which is an option in Scale X/Y).
 
     Every layer rotates around the object's XY center: 0 deg at the
-    bottom, deg at the top, linear in between. Rotation is isometric -
-    lengths, widths and layer heights stay EXACTLY as sliced, so E is
-    copied verbatim (no flow drift, unlike a scale). G2/G3 arcs flatten
+    bottom, deg at the top, linear in between. Constant-height rotations
+    preserve XY lengths. Height-changing paths are approximated by short
+    chords and deposited E follows the XY path-length ratio; explicit
+    retractions and their recovery remain unchanged. G2/G3 arcs flatten
     to chords (an arc around a shifted center is not the same arc), the
     output is name_TWR<deg>.gcode in the Twist folder, never overwrites,
     and the object is re-centered on the bed like every modifier.
@@ -30849,7 +30850,7 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
             if _e_delta is not None and _e_delta > 0 and mpts and pz1 is not None:
                 ezmin = min(ezmin, pz1)
                 ezmax = max(ezmax, pz1)
-                if g is None and gz is not None and prior_z is not None:
+                if gz is not None and prior_z is not None:
                     ezmin = min(ezmin, prior_z)
                     ezmax = max(ezmax, prior_z)
             for x, y in mpts:
@@ -30928,13 +30929,34 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
     last_e_t = 0.0
     new_e_t = 0.0
     px1 = py1 = None
+    out_xy = None
+    from r2_transform_safety import RetractionBalance, arc_extrusion
+    retract_balance = RetractionBalance()
+    def rotated(x, y, z):
+        angle = _rot216(z)
+        ca, sa = _m216t.cos(angle), _m216t.sin(angle)
+        return (tx + (x-cx)*ca - (y-cy)*sa,
+                ty + (x-cx)*sa + (y-cy)*ca)
+
+    def extrusion_values(delta, original, transformed):
+        if delta is None:
+            return [None] * len(original), new_e_t
+        total = sum(original)
+        # E-only movements and zero-length roads are not deposition.
+        weights = [length / total for length in original] if total > 1e-12 else [1.0 / len(original)] * len(original)
+        amounts = []
+        for fraction, old_len, new_len in zip(weights, original, transformed):
+            factor = new_len / old_len if old_len > 1e-12 and delta > 0 else 1.0
+            amounts.append(retract_balance.scale(delta * fraction, factor))
+        return arc_extrusion(1.0, amounts, relative=e_rel_t, output_e=new_e_t)
+
     with _TextureExpandedSource(src, arcs_only=True) as fi, open(out, 'w') as fo:
         fo.write(_core_stamp() + '\n')
         fo.write('; R216 twist: %.1f deg around the object Z axis (0 at the '
                  'bottom, %.1f at the top), centered on the bed '
                  '(%.1f,%.1f)\n' % (deg, deg, tx, ty))
-        fo.write('; rotation is isometric - E is copied verbatim, arcs '
-                 'flattened to rotated chords\n')
+        fo.write('; same-height rotation preserves E; height-changing paths '
+                 'use chord length flow, arcs flattened\n')
         for _line_no, line in enumerate(fi):
             if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.rstrip('\n')
@@ -30965,20 +30987,76 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
                 continue
             g = _pm216t(ls)
             if g is not None:
-                if g[3] is not None:
-                    cur_z = g[3]
-                ang = _rot216(cur_z)
-                e_val = g[4]            # verbatim - rotation changes no E
-                if e_val is not None:
-                    last_e_t = last_e_t + e_val if e_rel_t else e_val
-                    new_e_t = last_e_t
-                _comment = (' ;' + ls.split(';', 1)[1]) if ';' in ls else ''
-                fo.write(_fmt_move(g[0], g[1], g[2], g[3], e_val, _tok(ls, 'F'),
-                                   ang) + _comment + '\n')
-                if g[1] is not None:
-                    px1 = g[1]
-                if g[2] is not None:
-                    py1 = g[2]
+                old_z = cur_z
+                target_z = g[3] if g[3] is not None else cur_z
+                xy = g[1] is not None or g[2] is not None
+                x = g[1] if g[1] is not None else px1
+                y = g[2] if g[2] is not None else py1
+                can_split = (xy and px1 is not None and py1 is not None and
+                             x is not None and y is not None and old_z is not None and
+                             target_z is not None and abs(_rot216(target_z)-_rot216(old_z)) > 1e-10)
+                if can_split:
+                    turn = abs(_rot216(target_z)-_rot216(old_z))
+                    distance = _m216t.hypot(x-px1, y-py1)
+                    count = max(1, int(_m216t.ceil(turn/_m216t.radians(2.0))),
+                                int(_m216t.ceil(distance/2.0)))
+                    if count > 4096:
+                        raise ValueError('twist: height-changing move requires too many segments; no output published')
+                    points=[(px1+(x-px1)*i/count, py1+(y-py1)*i/count,
+                             old_z+(target_z-old_z)*i/count) for i in range(count+1)]
+                    mapped=[rotated(*p) for p in points]
+                    if out_xy is not None: mapped[0]=out_xy
+                    mapped=[(round(xx,3),round(yy,3)) for xx,yy in mapped]
+                    original=[_m216t.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(points,points[1:])]
+                    changed=[_m216t.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(mapped,mapped[1:])]
+                    delta=None if g[4] is None else (g[4] if e_rel_t else g[4]-last_e_t)
+                    values,next_e=extrusion_values(delta,original,changed)
+                    for i, ((xx,yy,zz),e_val) in enumerate(zip(points[1:],values)):
+                        if i % 256 == 0: _job_tick(step=25)
+                        comment=(' ;'+ls.split(';',1)[1]) if i==count-1 and ';' in ls else ''
+                        fo.write(_fmt_move(g[0],xx,yy,zz,e_val,_tok(ls,'F'),_rot216(zz))+comment+'\n')
+                    out_xy=mapped[-1]
+                    if delta is not None:
+                        last_e_t += delta
+                        new_e_t = next_e
+                else:
+                    e_val = None
+                    old_len=new_len=1.0
+                    mapped_end = None
+                    if xy and x is not None and y is not None:
+                        mapped_end = rotated(x,y,target_z)
+                        mapped_end = (round(mapped_end[0],3),round(mapped_end[1],3))
+                        if px1 is not None and py1 is not None and out_xy is not None:
+                            old_len=_m216t.hypot(x-px1,y-py1)
+                            new_len=_m216t.hypot(mapped_end[0]-out_xy[0],mapped_end[1]-out_xy[1])
+                            # A same-height rigid rotation should not drift due
+                            # only to the output's three-decimal rounding.
+                            ideal=rotated(px1,py1,target_z)
+                            if _m216t.hypot(ideal[0]-out_xy[0],ideal[1]-out_xy[1]) < .001:
+                                new_len=old_len
+                    if g[4] is not None:
+                        delta=g[4] if e_rel_t else g[4]-last_e_t
+                        values,next_e=extrusion_values(delta,[old_len],[new_len])
+                        e_val=values[0];last_e_t += delta;new_e_t=next_e
+                    comment=(' ;'+ls.split(';',1)[1]) if ';' in ls else ''
+                    fo.write(_fmt_move(g[0],g[1],g[2],g[3],e_val,_tok(ls,'F'),
+                                       _rot216(target_z))+comment+'\n')
+                    if mapped_end is not None: out_xy=mapped_end
+                    # A Z-only move changes the twist angle but not XY on the
+                    # printer. Re-align as a non-extruding travel at the new
+                    # height, so the next wall does not start at the old angle.
+                    if (not xy and g[3] is not None and old_z is not None and
+                            target_z is not None and out_xy is not None and
+                            px1 is not None and py1 is not None and
+                            abs(_rot216(target_z)-_rot216(old_z)) > 1e-10):
+                        align=rotated(px1,py1,target_z)
+                        align=(round(align[0],3),round(align[1],3))
+                        if align != out_xy:
+                            fo.write('G0 X%.3f Y%.3f ; R2 twist height alignment\n' % align)
+                            out_xy=align
+                cur_z=target_z
+                if xy:
+                    px1,py1=x,y
                 n_moves += 1
                 continue
             ga = _pa216t(ls)
@@ -30988,41 +31066,51 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
                     pts = _ap216t(px1, py1, ga[1], ay2, i=ga[4], j=ga[5],
                                   rr=ga[6], cw=(ga[0] == 'G2'))
                     if pts:
-                        arc_z0 = cur_z
-                        if ga[3] is not None:
-                            cur_z = ga[3]
+                        arc_z0=cur_z
+                        target_z=ga[3] if ga[3] is not None else cur_z
                         n_arcs += 1
-                        # the arc's E splits across the chords by length
-                        # (isometric rotation: fractions, no factor)
-                        chain = [(px1, py1)] + pts
-                        lens = [_m216t.hypot(b[0] - a[0], b[1] - a[1])
-                                for a, b in zip(chain, chain[1:])]
-                        tot = sum(lens) or 1.0
-                        running = 0.0
-                        arc_heights = []
+                        chain=[(px1,py1)]+pts
+                        lens=[_m216t.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(chain,chain[1:])]
+                        total=sum(lens) or 1.0
+                        running=0.0
+                        heights=[arc_z0]
                         for length in lens:
-                            running += length
-                            arc_heights.append(None if ga[3] is None else
-                                               arc_z0 + (ga[3] - arc_z0) * running / tot)
-                        if ga[7] is not None and not e_rel_t:
-                            d_total = ga[7] - (last_e_t if last_e_t is not None
-                                               else 0.0)
-                        elif ga[7] is not None and e_rel_t:
-                            d_total = ga[7]
-                        else:
-                            d_total = None
-                        from r2_transform_safety import arc_extrusion
-                        values, next_e = arc_extrusion(d_total, [ln / tot for ln in lens],
-                                                      relative=e_rel_t, output_e=new_e_t)
-                        for i, ((bx, byv), e_i) in enumerate(zip(chain[1:], values)):
-                            comment = (' ;' + ls.split(';', 1)[1]) if i == len(values)-1 and ';' in ls else ''
-                            z = arc_heights[i]
-                            fo.write(_fmt_move('G1', bx, byv, z, e_i, ga[8],
-                                               _rot216(z if z is not None else cur_z)) + comment + '\n')
-                        if d_total is not None:
-                            last_e_t += d_total
+                            running+=length
+                            heights.append(arc_z0+(target_z-arc_z0)*running/total if ga[3] is not None else cur_z)
+                        # Curvature from rotation can exceed the original arc's
+                        # chord density, especially on short steep helices.
+                        refined=[(chain[0][0],chain[0][1],heights[0])]
+                        for (ax,ay),(bx,by),za,zb in zip(chain,chain[1:],heights,heights[1:]):
+                            turn=abs(_rot216(zb)-_rot216(za))
+                            n=max(1,int(_m216t.ceil(turn/_m216t.radians(2.0))))
+                            if len(refined)+n > 8192:
+                                raise ValueError('twist: arc requires too many segments; no output published')
+                            for k in range(1,n+1):
+                                f=k/n
+                                refined.append((ax+(bx-ax)*f,ay+(by-ay)*f,
+                                                None if za is None else za+(zb-za)*f))
+                        chain=[(x,y) for x,y,z in refined]
+                        heights=[z for x,y,z in refined]
+                        lens=[_m216t.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(chain,chain[1:])]
+                        mapped=[rotated(x,y,z) for (x,y),z in zip(chain,heights)]
+                        if out_xy is not None: mapped[0]=out_xy
+                        mapped=[(round(xx,3),round(yy,3)) for xx,yy in mapped]
+                        changed=[_m216t.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(mapped,mapped[1:])]
+                        if (abs(_rot216(heights[-1])-_rot216(heights[0])) < 1e-10 and
+                                (out_xy is None or _m216t.hypot(*(a-b for a,b in zip(rotated(*refined[0]),out_xy))) < .001)):
+                            changed=list(lens)
+                        delta=None if ga[7] is None else (ga[7] if e_rel_t else ga[7]-last_e_t)
+                        values,next_e=extrusion_values(delta,lens,changed)
+                        for i,((xx,yy),z,e_val) in enumerate(zip(chain[1:],heights[1:],values)):
+                            if i % 256 == 0: _job_tick(step=25)
+                            comment=(' ;'+ls.split(';',1)[1]) if i==len(values)-1 and ';' in ls else ''
+                            fo.write(_fmt_move('G1',xx,yy,z if ga[3] is not None else None,
+                                               e_val,ga[8],_rot216(z))+comment+'\n')
+                        if delta is not None:
+                            last_e_t += delta
                             new_e_t = next_e
-                        px1, py1 = ga[1], ay2
+                        out_xy=mapped[-1]
+                        cur_z=target_z;px1,py1=ga[1],ay2
                         continue
             fo.write(ls + '\n')
     info = {'file': fname, 'src': base, 'deg': deg, 'zrange': (zmin, zmax),

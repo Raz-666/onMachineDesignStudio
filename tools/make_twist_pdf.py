@@ -225,7 +225,7 @@ def _fig_twist_toolpaths(tw90_path, tw180_path, out_png):
     d.rectangle([rx0, ry0, rx0 + rw, ry0 + rh], outline='#8aa4c2', width=2,
                 fill='#f9fbfe')
     d.text((rx0, 22),
-           'B) 3D-Helix DEG=+180° (Z = 0,2..30,0 mm, E 1:1 verbatim)',
+           'B) 3D-Helix DEG=+180° (Z = 0,2..30,0 mm)',
            font=f_m, fill='#1c4e8c')
 
     segs180 = _parse_extruding_segments(tw180_path)
@@ -250,7 +250,7 @@ def _fig_twist_toolpaths(tw90_path, tw180_path, out_png):
            'Kopf (Z=30,0 mm): α = +180,0°  |  Innen-Halbkreis dreht exakt mit!',
            font=f_xs, fill='#b35900')
     d.text((rx0 + 18, ry0 + rh - 30),
-           'Isometrie-Beweis: det R(α) = +1 -> jede Zuglänge & jedes ΔE exakt unverändert.',
+           'Gleiche Höhe: starre Drehung. Bei Z-Änderung folgt E der XY-Weglänge.',
            font=f_xs, fill='#1e7d32')
 
     im.save(out_png)
@@ -389,9 +389,9 @@ def build_pdf(out_pdf):
                 ['G-Code-Makro / Engine', 'TWIST_APPLY  ->  r2_postproc.apply_twist()'],
                 ['Drehwinkel-Bereich (DEG)', '-720° .. +720° (Schritt 5° am Rad; Sperre |DEG| < 0,5°)'],
                 ['Vorzeichen-Konvention', '+DEG = gegen Uhrzeigersinn (CCW), -DEG = im Uhrzeigersinn (CW)'],
-                ['Extrusions-Behandlung', '100 % unverändert (E verbatim — Rotation ist längentreu)'],
+                ['Extrusions-Behandlung', 'Gleiche Höhe: E gleich; Spiralwege: E nach XY-Weglänge'],
                 ['Bettwächter-Geometrie', 'Umkreis 2 · R_circ <= Bettbreite + 0,5 mm'],
-                ['Ausgabeordner & Namensschema', 'Twist/<Stamm>_TWR<DEG>.gcode  (zentriert auf Bettmitte)'],
+                ['Ausgabeordner & Namensschema', 'Twist/<Stamm>-T<Winkel>.gcode  (zentriert auf Bettmitte)'],
             ],
             [58 * mm, 104 * mm],
         )[0]
@@ -451,7 +451,7 @@ def build_pdf(out_pdf):
                  'gegen den Uhrzeigersinn (CCW = mathematisch positiv), DEG < 0 im Uhrzeigersinn (CW).'
         )
         st += SP(2)
-        st += H2('Warum E zu 100 % unangetastet bleibt (Euklidische Isometrie)', '2.1')
+        st += H2('Extrusion: starre Schichten und Spiralwege', '2.1')
         st += P(
             'Innerhalb einer konstanten Druckschicht (z = const, also α = const) ist die '
             'Abbildung p -> t + R(α)(p - c) eine starre euklidische Bewegung mit '
@@ -460,15 +460,18 @@ def build_pdf(out_pdf):
         st += FORMULA(
             '||Δp\'|| = ||R(α) · Δp|| = √( (Δx cos α - Δy sin α)² + (Δx sin α + Δy cos α)² ) = ||Δp||',
             note='Länge L, Spurbreite w und Schichthöhe h jeder Raupe bleiben identisch -> '
-                 'ΔE\' = ΔE (E verbatim) bei gleicher Höhe. Bei Bewegungen mit Z-Änderung '
-                 'ist die Abbildung nicht starr; E bleibt dennoch unverändert.'
+                 'ΔE\' = ΔE bei gleicher Höhe. Bei Bewegungen mit Z-Änderung '
+                 'ist die Abbildung nicht starr und die Weglänge kann sich ändern.'
         )
         st += P(
             '<b>Feinheit bei Spiralvasen (kontinuierliches Z):</b> Steigt z während eines '
             'einzelnen G1-Segments minimal an, kommt ein winziger Tangentialterm r·Δα hinzu. '
-            'Die Stärke hängt von Radius, Steigung und Verdrehwinkel ab. Auch bei '
-            'helikalen Bögen bleibt E nach der Twist-Konvention unverändert; die '
-            'dadurch mögliche Längenänderung wird nicht automatisch ausgeglichen.'
+            'Die Stärke hängt von Radius, Steigung und Verdrehwinkel ab. Geraden '
+            'mit wechselnder Höhe und helikale Bögen werden in kurze Sehnen '
+            'geteilt; die abgelegte Extrusion folgt dem Verhältnis der XY-Sehnenlängen. '
+            'Explizite Rückzüge und deren Rückförderung bleiben unverändert. '
+            'Bei reinen Z-Fahrten kann ein zusätzlicher XY-Reiseweg zur Ausrichtung '
+            'entstehen; Hindernisse werden nicht geprüft.'
         )
         st += P('Relative XYZ-Wege mit bekannten Startachsen sowie kompakte Achswörter werden intern umgerechnet. Unbekannte Startachsen und manche Koordinatenzustände werden abgewiesen.')
         st += H2('Umkreis-Bettwächter & G2/G3-Bogensehnen', '2.2')

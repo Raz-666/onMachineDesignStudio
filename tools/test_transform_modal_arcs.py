@@ -85,7 +85,7 @@ class TransformModalArcs(unittest.TestCase):
             self.assertEqual(sorted(zs),zs)
             if name=='twist':
                 self.assertEqual((1.,11.),info['zrange'])
-                self.assertAlmostEqual(sum(g[4] for g in lines),10,places=5)
+                self.assertGreater(sum(g[4] for g in lines),10)
                 # top is rotated through 90 degrees about the computed center
                 self.assertNotAlmostEqual(lines[-1][2],lines[0][2],places=2)
             if name=='mirror':self.assertAlmostEqual(sum(g[4] for g in lines),10,places=5)
