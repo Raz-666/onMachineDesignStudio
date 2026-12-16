@@ -48,7 +48,7 @@ import tempfile
 # One marker per applied operation. Shape-distinctive so the chain
 # parses right-to-left: stop at the first token that is NOT a marker.
 RE_S = re.compile(r'^S\d{3,}$')
-RE_T = re.compile(r'^T\d{1,4}$')
+RE_T = re.compile(r'^Tm?\d{1,4}$')
 RE_M = re.compile(r'^M[xy]$')
 RE_R = re.compile(r'^R\d+to\d+(F\d+)?(K\d+)?$')
 RE_CUT = re.compile(r'^Cut[UL]$')
@@ -57,7 +57,8 @@ RE_BLK = re.compile(r'^Blk[A-Z0-9].*$')
 RE_FRM = re.compile(r'^Frm[A-Z0-9].*$')
 RE_IMAGE = re.compile(r'^(?:Stencil[1-4]?|Collage[1-4]|ColorPic|Litho|Stamp|Handle|Plot|StringArt|Giftbox(?:P[123])?|Shape|Seal|Ties|Angle|Frame(?:P[A-Za-z0-9]+)?[0-9]*|Bricks[0-9]*|Figures[0-9]*|Kit[0-9]*|Mold[0-9]*|Labels[0-9]*|Obj|Opt|Fix(?:Retract|Vol|Flowcap|Travel|Travelacc|Segments|Quality|Speed))$')
 RE_CHAIN = re.compile(r'^Chain[0-9]*$')
-MARKER_RES = (RE_S, RE_T, RE_M, RE_R, RE_CUT, RE_TEX, RE_BLK, RE_FRM, RE_IMAGE, RE_CHAIN)
+RE_HIST = re.compile(r'^Hist[0-9a-f]{12}$')
+MARKER_RES = (RE_S, RE_T, RE_M, RE_R, RE_CUT, RE_TEX, RE_BLK, RE_FRM, RE_IMAGE, RE_CHAIN, RE_HIST)
 
 _LEGACY_TAIL = re.compile(
     r'_(TX|L[0-9]+-[0-9]+|CUT-[UL]|S\d+-\d+(T\d+-\d+)?|TWR\d+|MIR[XY])$')
@@ -90,15 +91,23 @@ def is_marker(token):
 
 
 def scale_marker(sx=1.0, sy=None, sxt=None, syt=None,
-                 mid_x=None, mid_y=None):
+                 mid_x=None, mid_y=None, mid_pos=50.0):
     """S<groups>: one 3-digit group per used point (X only while X==Y).
 
     Points = bottom (sx), middle (mid), top (taper). A differing Y
     adds its own 3-digit group after its X so nothing is lost.
     """
     pts = [(sx, sx if sy is None else sy)]
-    if mid_x:
-        pts.append((mid_x, mid_x if mid_y is None else mid_y))
+    if mid_x or mid_y:
+        # An unset axis remains linear between its end factors.  Represent
+        # that axis at the configured middle position, not as zero.
+        t = max(0., min(1., float(mid_pos) / 100.))
+        topx = sx if sxt is None else sxt
+        topy = (sx if sy is None else sy) if syt is None else syt
+        boty = sx if sy is None else sy
+        mx = mid_x if mid_x else sx + (topx - sx) * t
+        my = mid_y if mid_y else boty + (topy - boty) * t
+        pts.append((mx, my))
     if sxt is not None:
         pts.append((sxt, sxt if syt is None else syt))
     out = 'S'
@@ -109,6 +118,12 @@ def scale_marker(sx=1.0, sy=None, sxt=None, syt=None,
         if yi != xi:
             out += '%03d' % yi
     return out
+
+
+def twist_marker(deg):
+    """Signed degrees without a filename separator inside the marker."""
+    value = round(float(deg))
+    return 'T' + ('m' if value < 0 else '') + str(abs(value))
 
 
 def tex_marker(name):
@@ -186,7 +201,30 @@ def _legacy_tag_to_marker(tag):
 def insert_marker(stem, new_marker):
     """Insert new_marker DIRECTLY AFTER the base, before older markers."""
     base, tags = split_stem(stem)
-    return '-'.join([base, new_marker] + tags)
+    return compact_stem('-'.join([base, new_marker] + tags))
+
+
+def compact_stem(stem, max_bytes=234):
+    """Bound a long operation history without making repeat operations fail.
+
+    Keep the newest whole markers; replace older history with a deterministic
+    digest. The digest is itself recognized as a marker on the next operation.
+    Leave space for extension and collision suffixes.
+    """
+    import hashlib
+    if len((stem + '.gcode').encode('utf-8')) <= max_bytes + 6:
+        return stem
+    base, tags = split_stem(stem)
+    digest = 'Hist' + hashlib.sha256(stem.encode('utf-8')).hexdigest()[:12]
+    # component() and all markers are ASCII, so byte/character counts agree.
+    base = base[:min(80, max_bytes - len(digest) - 2)] or 'MODEL'
+    kept = []
+    for tag in tags:
+        candidate = '-'.join([base] + kept + [tag, digest])
+        if len(candidate.encode('utf-8')) > max_bytes:
+            break
+        kept.append(tag)
+    return '-'.join([base] + kept + [digest])
 
 
 def make_name(tool, source, parameters=(), name_hint=None):
@@ -216,11 +254,7 @@ def make_name(tool, source, parameters=(), name_hint=None):
         else:
             mk = marker(base_mk + ''.join(str(p) for p in parameters))
     stem, tags = split_stem(source)
-    name = '-'.join([stem, mk] + tags) + '.gcode'
-    if len(name.encode()) > 240:
-        raise ValueError('Generated filename exceeds 240 bytes; '
-                         'shorten source name')
-    return name
+    return compact_stem('-'.join([stem, mk] + tags)) + '.gcode'
 
 
 def _range_marker(parameters):

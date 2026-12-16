@@ -49,7 +49,7 @@ class RegistryTests(unittest.TestCase):
             self.assertLessEqual(len(spec['params']),
                                  toolchain.MAX_PARAMS_PER_STEP)
             for name, pspec in spec['params'].items():
-                self.assertIn(pspec['type'], ('int', 'number', 'enum'))
+                self.assertIn(pspec['type'], ('int', 'number', 'enum', 'tag'))
                 if pspec['type'] in ('int', 'number'):
                     self.assertLess(pspec['min'], pspec['max'])
                     if 'default' in pspec:

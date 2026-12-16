@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.43'
+POSTPROC_RELEASE = 'R2-2026-12-12.44'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -30677,7 +30677,7 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     from r2_output_names import insert_marker, b_suffix, scale_marker
     fname = insert_marker(stem, scale_marker(
         sx, sy, sxt if taper else None, syt if taper else None,
-        scale_xy_mid_x or None, scale_xy_mid_y or None)) + '.gcode'
+        scale_xy_mid_x or None, scale_xy_mid_y or None, scale_xy_mid_pos)) + '.gcode'
     while os.path.exists(os.path.join(out_dir, fname)):
         fname = b_suffix(fname)
     out = os.path.join(out_dir, fname)
@@ -30960,7 +30960,8 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
                             bx1 - bx0, by1 - by0))
 
     from r2_output_names import insert_marker, b_suffix
-    fname = insert_marker(stem, 'T%d' % round(deg)) + '.gcode'
+    from r2_output_names import twist_marker
+    fname = insert_marker(stem, twist_marker(deg)) + '.gcode'
     while os.path.exists(os.path.join(out_dir, fname)):
         fname = b_suffix(fname)
     out = os.path.join(out_dir, fname)
@@ -35019,8 +35020,16 @@ def watch(directory, interval=5.0, once=False):
                                     jid=uuid.uuid4().hex;ids.append(jid)
                                     ref,rev,_=_copy_snapshot(directory,os.path.relpath(branch,directory),jid,'source')
                                     suffix=str(payload.get('chain_branch','')) + ('-' if payload.get('chain_branch') else '') + str(index)
+                                    # The frozen branch source already contains the prefix.
+                                    # Keep its logical name separately from the private path,
+                                    # so later steps and restarts retain the whole history.
+                                    completed = plan['steps'][:branch_index if (simple_split or mold_split) else branch_index+1]
+                                    chain_stem = toolchain.output_stem(payload.get('chain_stem') or rel,
+                                                completed, selected_first=selected_first)
+                                    if not (simple_split or mold_split):
+                                        chain_stem = insert_marker(chain_stem, 'Chain%d' % index)
                                     child=dict(payload,source=rel,source_copy=ref,revision=rev,
-                                               chain_branch=suffix,chain_total=len(branches),
+                                               chain_branch=suffix,chain_total=len(branches),chain_stem=chain_stem,
                                                chain_bed=bed,chain_nozzle=nozzle,
                                                chain_final=not remainder,
                                                preset=dict(preset,steps=remainder))
@@ -35069,10 +35078,14 @@ def watch(directory, interval=5.0, once=False):
                         raise ValueError('toolchain MAP changed during generation')
                     _finalize_before_ready(finals, src=src)
                     _job_tick(step=25)
-                    stem = os.path.splitext(os.path.basename(rel))[0]
-                    suffix=str(payload.get('chain_branch',''))
-                    pairs = [(final, os.path.join(output_dir, insert_marker(
-                        stem, 'Chain'+suffix) + '.gcode')) for final in finals]
+                    stem = payload.get('chain_stem') or rel
+                    # Existing queued branch records predate chain_stem. Keep
+                    # their branch identity rather than guessing lost history.
+                    if payload.get('chain_branch') and not payload.get('chain_stem'):
+                        stem = insert_marker(stem, 'Chain' + str(payload['chain_branch']).replace('-', ''))
+                    stem = toolchain.output_stem(stem, plan['steps'] if plan else [],
+                                                 selected_first=selected_first)
+                    pairs = [(final, os.path.join(output_dir, stem + '.gcode')) for final in finals]
                     outputs = _publish_final(pairs, collision=lambda p: os.path.join(
                         os.path.dirname(p), b_suffix(os.path.basename(p))), tick=lambda: _job_tick(step=25))
                 print('[toolchain] completed: %s' % outputs[0], flush=True)

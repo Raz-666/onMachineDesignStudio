@@ -188,7 +188,8 @@ class IntakeTests(unittest.TestCase):
             paths=[Path(r['outputs'][0]) for r in records]
             self.assertTrue(all(p.is_file() for p in paths))
             self.assertNotEqual(paths[0],paths[1]);self.assertNotIn('_',paths[0].name)
-            self.assertTrue(paths[1].stem.endswith('B'))
+            self.assertIn('-T15-S110', paths[0].stem)
+            self.assertIn('-T30-S120100', paths[1].stem)
             self.assertEqual(2,sum('_SELECT_FILE FILE=' in m for m in messages))
             self.assertFalse(list(paths[0].parent.glob('.r2chain-*')))
 
@@ -226,7 +227,8 @@ class IntakeTests(unittest.TestCase):
             records=[reg.get(i) for i in worker_ids]
             self.assertTrue(all(r['state']=='succeeded' for r in records),records)
             outputs=[Path(r['outputs'][0]) for r in records]
-            self.assertTrue(all(p.is_file() and 'Chain' in p.name for p in outputs))
+            self.assertTrue(all(p.is_file() and '-T15-Cut' in p.name for p in outputs))
+            self.assertEqual({'CutU','CutL'}, {p.stem.split('-')[-1] for p in outputs})
             self.assertEqual(2,sum('_SELECT_FILE FILE=' in m for m in messages))
             for output in outputs:self.assertIn('TWIST',output.read_text().upper())
             self.assertFalse(list(outputs[0].parent.glob('.r2chain-*')))
@@ -847,8 +849,60 @@ class IntakeTests(unittest.TestCase):
             try:
                 payload=pp._intake_payload('texture',q.queued()[0][2],str(root))
                 self.assertEqual('BASKET',payload['args']['bump_pattern'])
+                self.assertEqual('BASKET',payload['args']['name_hint'])
                 self.assertEqual(0,payload['args']['seed'])
             finally:q.close()
+
+    def test_texture_preset_name_is_frozen_and_explicit_pattern_discards_it(self):
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();(root/'part.gcode').write_text('G1 X1 E1')
+            rig,obj=self.rig(root)
+            sv=rig.p['save_variables']['variables']
+            sv.update(texture_pattern='RIDGES',texture_preset_name='Waben markant')
+            rig.cmd('TEXTURE_APPLY FILE=part.gcode MODE=BUMPS')
+            first=obj.pending.get_nowait()
+            sv['texture_preset_name']='Changed later'
+            rig.cmd('TEXTURE_APPLY FILE=part.gcode MODE=BUMPS PATTERN=GRID')
+            second=obj.pending.get_nowait()
+            self.assertEqual('WabenMarkant',first[2]['texture_preset_name'])
+            self.assertEqual('',second[2]['texture_preset_name'])
+            for req in (first,second):intake.persist(*req)
+            q=DurableQueue(data);self.addCleanup(q.close)
+            p=[pp._intake_payload('texture',snap,str(root)) for _,_,snap in q.queued()]
+            self.assertEqual(['WabenMarkant',None],[x['args']['name_hint'] for x in p])
+
+    def test_texture_preset_names_and_collision_survive_restart(self):
+        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir()
+            src,_=pp.make_shape(height=3,walls=1,base=3,out_dir=str(root))
+            rig,obj=self.rig(root);rig.register('_PACE',lambda c:None,extended=True)
+            sv=rig.p['save_variables']['variables']
+            sv.update(texture_pattern='RIDGES',texture_preset_name='Waben markant')
+            for _ in range(2):
+                rig.cmd('TEXTURE_APPLY FILE="%s" MODE=BUMPS' % Path(src).name)
+                intake.persist(*obj.pending.get_nowait())
+            db=DurableQueue(data)
+            for jid,_,snap in db.queued():db.upgrade_intake(jid,'texture',pp._intake_payload('texture',snap,str(root)))
+            Path(src).unlink();sv['texture_preset_name']='Changed'
+            db.close();db=DurableQueue(data);self.addCleanup(db.close)
+            state,reg,messages,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),'<texture names>','exec'),env)
+            ids=[]
+            for jid,kind,payload in db.queued():
+                env['_spawn_job']('Texture',jid,env['_durable_job'](kind,payload),replay_id=jid);ids.append(state['job_ids'][jid])
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            done=[reg.get(x) for x in ids];self.assertTrue(all(x['state']=='succeeded' for x in done),done)
+            names=[Path(x['outputs'][0]).name for x in done]
+            self.assertTrue(names[0].endswith('-TexWabenMarkant.gcode'),names)
+            self.assertTrue(names[1].endswith('-TexWabenMarkantB.gcode'),names)
+
+    def test_selecting_texture_pattern_clears_stale_preset_label(self):
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();rig,_=self.rig(root)
+            sv=rig.p['save_variables']['variables'];sv['texture_preset_name']='Old preset'
+            rig.cmd('_TX_PATTERN SLOT=0')
+            self.assertEqual('',sv['texture_preset_name'])
 
     def test_barrier_cancels_before_watcher_restart_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as data:

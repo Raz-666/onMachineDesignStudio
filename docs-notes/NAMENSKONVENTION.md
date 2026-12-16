@@ -41,7 +41,7 @@ Format: `<Basis>-<neuester Marker>-…-<ältester Marker>.gcode`
 | Werkzeug | Marker | Beispiel |
 |---|---|---|
 | Scale (Einheit/Taper/Middle) | `S` + 3-stellige Gruppen | `S110`, `S120060`, `S100165085` |
-| Twist | `T` + Grad | `T45` |
+| Twist | `T` + Grad, `Tm` bei negativen Grad | `T45`, `Tm45` |
 | Mirror | `Mx` / `My` | `Mx` |
 | Range | `R<from>to<to>` (+`F`/`K`) | `R2to8` |
 | Cake-Cut | `CutU` / `CutL` | `CutU` |
@@ -61,6 +61,21 @@ Format: `<Basis>-<neuester Marker>-…-<ältester Marker>.gcode`
   Preset, mit dem generiert wurde.
 - Ablage weiterhin überschreibsicher (atomarer `Output`-Hardlink,
   Kollision → B-Regel, nie Zähler, nie Überschreiben).
+
+### Queue und Werkzeugketten (R2-2026-12-12.44)
+
+Sichtbare Kettenergebnisse tragen die angewendeten Werkzeugmarker in der
+üblichen Reihenfolge, auch nach Verzweigung und Neustart. Jede Mold-Platte
+trägt ihre eigene Nummer; Cake-Hälften tragen `CutU` beziehungsweise `CutL`.
+Der Textur-Presetname wird beim Hinzufügen zur Kette beziehungsweise bei der
+Queue-Annahme eingefroren; ohne Preset dient der Mustername als Kennung.
+Beim manuellen Wechsel des Musters wird ein alter Presetname gelöscht.
+
+Dateisysteme begrenzen die Länge eines Dateinamens. Bei sehr langen Ketten
+bleiben die neuesten Marker vollständig sichtbar; ältere Historie wird durch
+`Hist` und einen deterministischen Kurzhash zusammengefasst. Damit sind auch
+weitere Modifikationen möglich, ohne lange Namen oder vorhandene Dateien zu
+überschreiben. Der Hash ist kein lesbarer Ersatz für die vollständige Historie.
 
 ## Offene Abarbeitung (Fein-Reinigung, gleiche Regel)
 

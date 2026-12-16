@@ -259,6 +259,7 @@ TOOL_REGISTRY = {
             'blur': {'type': 'number', 'min': 0, 'max': 2, 'required': False, 'default': 0},
             'map_mode': {'type': 'enum', 'values': ('TILE', 'ONCE'), 'required': False, 'default': 'TILE'},
             'map_pos': {'type': 'enum', 'values': ('TOP', 'CENTER', 'BOTTOM'), 'required': False, 'default': 'CENTER'},
+            'preset_tag': {'type': 'tag', 'required': False},
         },
         'rules': [],
     },
@@ -579,6 +580,8 @@ def _type_ok(value, spec):
         return _is_number(value)
     if kind == 'enum':
         return isinstance(value, str) and value in spec['values']
+    if kind == 'tag':
+        return isinstance(value, str) and bool(re.fullmatch(r'[A-Za-z0-9]{1,48}', value))
     return False
 
 
@@ -862,6 +865,50 @@ def load_preset_file(path, registry=None):
     return preset, []
 
 
+def output_stem(source, steps, selected_first=None):
+    """Accumulate applied operation markers; newest is directly after base.
+
+    Only call for steps actually applied. selected_first identifies the
+    independently queued plate of a multi-output mold step (zero based).
+    """
+    from r2_output_names import insert_marker, scale_marker, tex_marker, twist_marker, compact_stem
+    stem = os.path.basename(source)
+    if stem.lower().endswith('.gcode'):
+        stem = stem[:-6]
+    for index, step in enumerate(steps):
+        tool = step['tool']
+        p = _effective_params(tool, step.get('params'), TOOL_REGISTRY)
+        if tool == 'range':
+            mk = 'R%dto%d' % (p['start'], p['end'])
+        elif tool == 'scale':
+            sx, sy = p['x']/100., p['y']/100.
+            tx = (p.get('top_x') or p['x'])/100.
+            ty = (p.get('top_y') or p['y'])/100.
+            taper = tx != sx or ty != sy
+            mk = scale_marker(sx, sy, tx if taper else None, ty if taper else None,
+                              (p.get('mid_x') or 0)/100., (p.get('mid_y') or 0)/100., p.get('mid_pos', 50))
+        elif tool == 'texture':
+            mk = tex_marker(p.get('preset_tag') or p.get('pattern') or 'Texture')
+        elif tool == 'twist':
+            mk = twist_marker(p['deg'])
+        elif tool == 'mirror':
+            mk = 'M' + p['axis'].lower()
+        elif tool == 'cake':
+            mk = 'CutU' if p.get('part', 'UPPER') == 'UPPER' else 'CutL'
+        elif tool in ('mold', 'mold_blank'):
+            mk = 'Mold' + (str(selected_first + 1) if index == 0 and selected_first is not None else '')
+        elif tool == 'filefix':
+            mk = 'Fix' + p.get('what', 'RETRACT').title()
+        elif tool == 'blocks':
+            mk = 'Blk%dx%dx%d' % (round(p['x']), round(p['y']), round(p['z']))
+        elif tool == 'plot':
+            mk = 'Plot'
+        else:
+            raise ValueError('No output marker for tool %s' % tool)
+        stem = insert_marker(stem, mk)
+    return compact_stem(stem)
+
+
 def registry_report(registry=None):
     """Kurzbericht ueber eine Registry (fuer Tests und spaetige UI-Anzeige)."""
     if registry is None:
@@ -1068,7 +1115,8 @@ TOOL_VAR_MAP = {
                 'direction': 'texture_dir', 'seed': 'texture_seed',
                 'mode':'texture_mode', 'fuzzy_thick':'texture_fuzzy_thick',
                 'fuzzy_density':'texture_fuzzy_density', 'tilt':'texture_tilt',
-                'blur':'texture_blur', 'map_mode':'texture_map_mode', 'map_pos':'texture_map_pos'},
+                'blur':'texture_blur', 'map_mode':'texture_map_mode', 'map_pos':'texture_map_pos',
+                'preset_tag':'texture_preset_name'},
     'twist': {'deg': 'twist_deg'},
     'mirror': {'axis': 'mirror_axis'},
 }
@@ -1112,6 +1160,9 @@ def params_from_vars(tool, rv, registry=None):
                 params[name] = int(float(raw))
             elif pspec['type'] == 'number':
                 params[name] = float(raw)
+            elif pspec['type'] == 'tag':
+                from r2_output_names import tex_marker
+                params[name] = tex_marker(str(raw))[3:][:48]
             else:                                   # enum: plain string
                 params[name] = str(raw).strip()
         except (TypeError, ValueError):
@@ -1139,6 +1190,8 @@ def params_to_vars(tool, params, registry=None):
             out[var] = float(val)
         else:
             out[var] = str(val)
+    if tool == 'texture' and 'preset_tag' not in params:
+        out['texture_preset_name'] = ''
     return out
 
 
@@ -1187,7 +1240,7 @@ def chain_from_string(text):
             val = val.strip()
             pspec = TOOL_REGISTRY.get(tool, {}).get('params', {}).get(key)
             try:
-                if pspec is not None and pspec['type'] == 'enum':
+                if pspec is not None and pspec['type'] in ('enum', 'tag'):
                     params[key] = val                # enum: keep the word
                 elif '.' in val or 'e' in val.lower():
                     params[key] = float(val)

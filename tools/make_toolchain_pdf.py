@@ -426,7 +426,7 @@ def build_pdf(out_pdf):
                 ['Verfügbare Ketten-Werkzeuge', ', '.join(tcs.SYSTEM_TOOLS)],
                 ['Zwischenstands-Regel (§22.4)', 'V01 -> V02 -> ... -> Enddatei bleibt, Vorstufen atomar gelöscht'],
                 ['Ergänzung: Offset X/Y/Z', 'Pre-Print > Offset X/Y/Z (±5,00 mm Live-Kinematikversatz)'],
-                ['Ausgabeordner & Namensschema', 'Toolchain/V<nn>_<Stamm>_TC_<PresetTag>.gcode'],
+                ['Ausgabeordner & Namensschema', 'Toolchain/<Basis>-<neuester Marker>-<ältere Marker>.gcode'],
             ],
             [58 * mm, 104 * mm],
         )[0]
@@ -536,7 +536,9 @@ def build_pdf(out_pdf):
             'bleiben für beide Seiten erhalten. Blank Mold erzeugt gewollt seinen eigenen '
             'Grundkörper. Texture unterstützt alle Engine-Muster sowie FUZZY, BUMPS '
             'und DISPLACE. Bei MAP bindet die Queue das gewählte Bild separat und '
-            'kopiert es für jeden Zweig; das Preset enthält keinen Dateinamen.'
+            'kopiert es für jeden Zweig; das Preset enthält keinen Dateinamen. '
+            'Die Enddatei trägt die Werkzeugmarker neuester zuerst; bei sehr langer '
+            'Historie ersetzt Hist mit Kurzhash die ältesten Marker.'
             % (len(tcs.SYSTEM_TOOLS), ', '.join(tcs.SYSTEM_TOOLS)),
             '<b>Atomare Stufen-Übergabe (§20.3 / §22.4):</b> Schritt i schreibt '
             '<b>V0i_&lt;Stamm&gt;_...gcode</b>; erst wenn <b>default_validator()</b> '

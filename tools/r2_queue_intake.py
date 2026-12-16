@@ -1245,7 +1245,14 @@ class QueueIntake:
                       'z_offset': gcmd.get_float('Z'), 'part': gcmd.get('PART'),
                       'reorient': gcmd.get_int('REORIENT', 0, minval=0, maxval=1)}
         else:
+            from r2_output_names import tex_marker
+            name_preset = str(gcmd.get('NAMEPRESET', 'NONE') or 'NONE')
+            name_saved = gcmd.get_int('NAMESAVED', 1, minval=0, maxval=1)
+            hint = (str(variables.get('texture_preset_name') or '') if name_saved else
+                    (name_preset if name_preset != 'NONE' else ''))
+            hint = tex_marker(hint)[3:][:48] if hint else ''
             values = {'texture_file': gcmd.get('SOURCE'),
+                      'texture_preset_name': hint,
                       'texture_mode': gcmd.get('MODE'),
                       'texture_pattern': gcmd.get('PATTERN'),
                       'texture_fuzzy_thick': gcmd.get_float('THICK'),

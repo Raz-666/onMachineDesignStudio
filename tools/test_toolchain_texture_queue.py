@@ -50,6 +50,8 @@ class TextureChain(unittest.TestCase):
             results=[reg.get(i) for i in ids]
             self.assertEqual(['succeeded','succeeded'],[x['state'] for x in results],results)
             self.assertTrue(all(Path(x['outputs'][0]).is_file() for x in results))
+            self.assertEqual({'TexMAP-CutU','TexMAP-CutL'},
+                             {Path(x['outputs'][0]).stem.split('-vase-')[-1] for x in results})
             self.assertTrue(all(not x.exists() for x in maps))
 
     def test_fuzzy_map_does_not_require_image(self):
