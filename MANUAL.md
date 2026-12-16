@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.67`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.68`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -1232,7 +1232,7 @@ Details: ch. 5.2.
 1. Mount a pen (Tools > Plotter > Pen offset X/Y/Z tells the system where it sits).
 2. Upload `bild.png` (or .jpg/.svg/.pdf/.txt) — plain, **no `.gcode` tail**
    anymore. Select it in the file list → the watcher generates
-   `V01_Plot_bild.gcode` on demand (settings: Tools > Plotter;
+   `bild-Plot.gcode` on demand (settings: Tools > Plotter;
    auto-contrast finds the ink on any paper tint, dark boards invert
    automatically; The generator output setting decides available in the file list vs
    preview only).
@@ -1651,7 +1651,7 @@ vector graphics or text — no slicer involved.
 
 | Select in the file list | What the watcher generates |
 |---|---|
-| `photo.png` | PNG → `V01_Plot_photo.gcode` (pen lines) |
+| `photo.png` | PNG → `photo-Plot.gcode` (pen lines) |
 | `foto.jpg` | JPEG (baseline; progressive photos refuse — export as PNG) |
 | `drawing.svg` | SVG vector graphics |
 | `plan.pdf` | vector PDF |
@@ -5886,3 +5886,15 @@ publishes them without overwriting. Separate handles and split plates use
 matching collision suffixes; handled publication failures roll back the set.
 A power loss may leave hidden work files or a partially visible set. Queued
 plates and handles remain independent durable jobs with their own receipts.
+
+## Plotter source and output protection (.68)
+
+Normal plot requests and the older plot and text-plot nonce requests save a
+private source copy and settings in the persistent queue. Once saved, later
+source edits do not change that job; the queue resumes it after restart. The
+old nonce channel can still lose a request before the watcher receives it.
+Direct text conversion writes a separate `-Plot` file and adds `B` on collision.
+The lower-level image/vector `plot_convert` requires an explicit unused output
+path and fails if it is occupied; neither direct converter overwrites a source.
+The input is bounded and checked during reading and before publishing, but
+this is not an exclusive lock against arbitrary external writers.

@@ -455,7 +455,7 @@ class QueueLifecycle(unittest.TestCase):
             '_mold_job270':'make_mold','_mold_blank_job273':'make_mold_blank',
             '_colorpic_job120':'make_colorpic','_bricks_job121':'make_bricks',
             '_kit_job125':'make_brick_kit','_fig_job126':'make_figures',
-            '_plot_job134':'text_convert','_job169':'_optimize_copy',
+            '_job169':'_optimize_copy',
             '_job286':'_obj_export',
         }
         for name, producer in targets.items():

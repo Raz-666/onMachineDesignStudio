@@ -1663,9 +1663,10 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "tower does not fit). Console one-liner: "
     "GEN_LABELS TEXT=Werkstatt~Keller|Vase W=60 H=30 FONT=COND SIZE=8 HOLE=LEFT HOLE_D=5 (~ = line break)."),
   H2('5.3 Plotter — images, photos and text with a pen'),
+  P('Saved plot requests, including the older plot nonce channels, use a private source copy and frozen settings and resume through the queue. The old nonce channel can still lose a request before the watcher receives it. Direct text plots publish a separate file without overwriting; direct image or vector conversion requires an explicit unused output path.'),
   P("Mount a pen instead of (or next to) the nozzle. Upload the PLAIN file - photo.png (PNG), "
     "foto.jpg (baseline JPEG), drawing.svg (SVG), plan.pdf (vector PDF), notes.txt (text page) - no .gcode "
-    "tail anymore: SELECT it in the file list and the watcher generates V01_Plot_name.gcode on demand "
+    "tail anymore: SELECT it in the file list and the queue generates name-Plot.gcode on demand "
     "(settings: Tools > Plotter; Maintenance > gen-out decides start vs preview). "
     "Options in the name: bild.c3.s035.png = 3 shades, 0.35 mm hatch (defaults c2/s040)."),
   *B('auto-contrast (Otsu) finds the ink on any paper tint — photos of hand sketches just work',

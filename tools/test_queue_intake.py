@@ -465,11 +465,21 @@ class IntakeTests(unittest.TestCase):
             exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])),
                          '<actual plot callback>','exec'),env)
             exec(watcher_handler('plot_text_nonce'),env)
-            rid=state['job_ids']['legacy-plot-text:1']
+            journal=DurableQueue(data);self.addCleanup(journal.close)
+            jid,kind,snapshot=journal.queued()[0];self.assertEqual('intake:plot',kind)
+            self.assertEqual('legacy.txt.gcode',snapshot['source'])
+            self.assertTrue(snapshot.get('source_copy'))
+            src.write_text('CHANGED AFTER ACCEPTANCE')
+            payload=pp._intake_payload('plot',snapshot,str(root))
+            journal.upgrade_intake(jid,'plot',payload)
+            state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            env['_spawn_job']('Plot','text',env['_durable_job']('plot',payload),replay_id=jid)
+            rid=state['job_ids']['text']
             with self.assertRaises(StopWorker):env['_job_worker']()
             self.assertEqual('succeeded',reg.get(rid)['state'])
-            self.assertEqual(before,src.read_bytes())
-            self.assertEqual('legacy.txt-Plot.gcode',Path(reg.get(rid)['outputs'][0]).name)
+            self.assertEqual('CHANGED AFTER ACCEPTANCE',src.read_text())
+            out=Path(reg.get(rid)['outputs'][0]);self.assertEqual('legacy.txt-Plot.gcode',out.name)
+            self.assertIn('_PLOT_END',out.read_text())
             self.assertTrue(any('_SELECT_FILE' in m for m in messages))
 
     def test_plot_rejects_unsafe_damaged_copy_and_nonfinite_parameters(self):

@@ -135,10 +135,21 @@ Aufgefangene Gruppenfehler rollen eigene Links bestmöglich zurück, Stromausfal
 ist nicht gruppenatomar. Queue-Platten und -Griffe bleiben getrennte dauerhafte
 Jobs und erhalten eigene Ausgabebelege. Altdateien werden nicht umbenannt.
 
+### Plotter und Altanfragen (.68)
+
+Gespeicherte Plot- und Textplot-Anfragen verwenden die Queue-Namen
+`Bild-Plot.gcode`, die direkte Textkonvertierung ebenso; Kollision ergänzt `B`.
+Der technische Bild-/Vektorkonverter gibt nur Zähler zurück und verlangt
+daher ein ausdrücklich freies Ausgabeziel: eine Kollision wird gemeldet,
+nicht automatisch an einem für den Aufrufer unbekannten Ort abgelegt.
+Beide direkten Wege schreiben privat und überschreiben weder Quelle noch Ziel.
+Alte Nonce-Anfragen werden nach Empfang wie neue Queuejobs eingefroren, sind
+aber vor Empfang durch den Watcher weiterhin kein verlustfreier Kanal.
+
 ## Offene Abarbeitung (Fein-Reinigung, gleiche Regel)
 
 - Verbleibende direkte Generator-Alt-Stellen (`V%02d_…` + `_next_gen_version`):
-  z. B. Label/Plot und weitere einzeln auf die Konvention umstellen
+  z. B. Statusplot und weitere einzeln auf die Konvention umstellen
   (keine V-Nummern, keine `_`, Marker-Kette). **Die Regel gilt ab
   jetzt auch für sie** – Schritt-folgt-Schritt, wie besprochen.
 - Toolchain-Zwischennamen (`V%02d_`-Job-Arbeitsstände) sind intern

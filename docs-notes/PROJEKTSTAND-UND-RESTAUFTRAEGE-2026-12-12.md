@@ -163,3 +163,17 @@ Ein älterer Testlauf `test_release36_names` schlägt mit acht Fällen fehl, die
 u. a. die historische V-Nummernkonvention erwarten; die restlichen Ursachen
 sind nicht einzeln abgeglichen. Er ist kein bestandener Gesamtlauf. Der Queue-Fehlerzustand nach temporärem
 Linkfehler ist `retrying`; die dortige veraltete Testerwartung wurde angepasst.
+
+## Fortschritt .68: Plotter-Ausgabe und alte Anfragewege
+
+Alte Plot- und Textplot-Nonce-Anfragen werden nach Empfang mit Kopie der
+Quelle und eingefrorenen Einstellungen dauerhaft gespeichert und über den
+bestehenden Queue-Wiederanlauf ausgeführt. Der Nonce-Kanal selbst kann vor
+dem Empfang weiterhin Ereignisse verlieren. Direkte Textkonvertierung
+publiziert geschützt mit Plot-/B-Namen; die technische Bild-/Vektorkonversion
+verlangt ein freies explizites Ziel und überschreibt weder Quelle noch Ziel.
+Quelle wird beim Lesen und vor Veröffentlichung auf Revision geprüft, nicht
+gegen jeden fremden Schreiber exklusiv gesperrt. Die bestehenden Grenzen
+der unterstützten Formate, Größe und PDF-Vektorauswertung gelten weiter.
+182 gezielte Tests einschließlich Queue, Wiederanlauf, Ausgabe und Bildpipeline
+bestanden. Andere Alt-Writer und der Einzelabgleich der Anforderungen bleiben.
