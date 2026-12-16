@@ -63,7 +63,7 @@ class GeneratedList(unittest.TestCase):
                 return True
             env = dict(os=os, time=SimpleNamespace(time=lambda:clock[0], monotonic=lambda:clock[0]),
                        directory=d, GEN_FOLDER_NAMES=['Frames','Scale','Stencil','Toolchain','Blocks'], _is_gen_name=pp._is_gen_name,
-                       _is_new_gen_path=pp._is_new_gen_path,
+                       _is_new_gen_path=pp._is_new_gen_path, _strict_plate_output_dirs=pp._strict_plate_output_dirs,
                        _gen_file_safe_path=pp._gen_file_safe_path, _SkipPush215=Skip,
                        _printer_idle_strict=lambda:idle[0], SD_BROWSER_ON=False,
                        _gen_file_mirror_mismatch=pp._gen_file_mirror_mismatch,

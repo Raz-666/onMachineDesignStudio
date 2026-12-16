@@ -85,7 +85,7 @@ class SourcefreeQueueTests(unittest.TestCase):
                     with self.assertRaises(StopWorker):env['_job_worker']()
                 records=[reg.get(jid) for jid in ids]
                 self.assertEqual('succeeded',records[0]['state'],records)
-                self.assertEqual('failed' if fail else 'succeeded',records[1]['state'],records)
+                self.assertEqual('retrying' if fail else 'succeeded',records[1]['state'],records)
                 self.assertTrue(Path(records[0]['outputs'][0]).is_file())
                 self.assertEqual(1 if fail else 2,sum('_SELECT_FILE FILE=' in m for m in messages))
 

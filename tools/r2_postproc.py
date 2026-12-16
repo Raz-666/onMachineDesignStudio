@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.56'
+POSTPROC_RELEASE = 'R2-2026-12-12.57'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -10854,6 +10854,66 @@ def _gen_file_mirror_mismatch(expected):
         return None
 
 
+def _strict_plate_output_dirs(root, scan_cap=4000):
+    """Recent strict-plan output folders, without following directory links."""
+    import stat
+    base = os.path.join(root, 'Bricks')
+    if os.path.islink(base) or not os.path.isdir(base):
+        return []
+    count = 0
+    found = []
+    with os.scandir(base) as entries:
+        plans = []
+        for entry in entries:
+            count += 1
+            if count > scan_cap:
+                raise ValueError('strict output index scan limit exceeded')
+            if re.fullmatch(r'Teileplan-[0-9a-f]{32}', entry.name) and entry.is_dir(follow_symlinks=False):
+                plans.append((entry.stat(follow_symlinks=False).st_mtime_ns, entry.path))
+    for _, plan in sorted(plans, reverse=True)[:24]:
+        with os.scandir(plan) as entries:
+            plates = []
+            for entry in entries:
+                count += 1
+                if count > scan_cap:
+                    raise ValueError('strict output index scan limit exceeded')
+                if re.fullmatch(r'Platte-[0-9]{5,}', entry.name) and entry.is_dir(follow_symlinks=False):
+                    plates.append((entry.stat(follow_symlinks=False).st_mtime_ns, entry.path))
+        for _, plate in sorted(plates, reverse=True)[:24]:
+            bricks = os.path.join(plate, 'Bricks')
+            if os.path.islink(bricks) or not os.path.isdir(bricks):
+                continue
+            with os.scandir(bricks) as entries:
+                for entry in entries:
+                    count += 1
+                    if count > scan_cap:
+                        raise ValueError('strict output index scan limit exceeded')
+                    if re.fullmatch(r'OriginalGcode-V[0-9]+', entry.name) and entry.is_dir(follow_symlinks=False):
+                        found.append(entry.path)
+    return found
+
+
+def _generated_delete_path(root, rel):
+    """Resolve an owned-looking output only through real directories."""
+    import stat
+    if not isinstance(rel, str) or not _gen_file_safe_path(rel) or os.path.isabs(rel):
+        raise ValueError('invalid generated output path')
+    parts = rel.split('/')
+    if any(part in ('', '.', '..') for part in parts):
+        raise ValueError('invalid generated output path')
+    if not (_is_new_gen_path(rel) or (len(parts) <= 2 and _is_gen_name(parts[-1]))):
+        raise ValueError('not a generated output')
+    path = root
+    for part in parts[:-1]:
+        path = os.path.join(path, part)
+        if not stat.S_ISDIR(os.lstat(path).st_mode):
+            raise ValueError('output folder is not a real directory')
+    path = os.path.join(path, parts[-1])
+    if not stat.S_ISREG(os.lstat(path).st_mode):
+        raise ValueError('output is not a regular file')
+    return path
+
+
 def _waiting_generated_files(directory, limit=12, scan_cap=4000):
     """Bounded read-only generated index; never walk or alter aliases."""
     rows = []
@@ -10875,7 +10935,7 @@ def _waiting_generated_files(directory, limit=12, scan_cap=4000):
                             or name.lower().endswith(('.stl.gcode', '.obj.gcode'))
                             or not _gen_file_safe_path(rel)
                             or any(ch not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-./()[]+' for ch in rel)
-                            or len(rel) > 110 or (not sub and not _is_gen_name(name))):
+                            or len(rel) > 512 or (not sub and not _is_gen_name(name))):
                         continue
                     try:
                         if entry.is_file(follow_symlinks=False):
@@ -10904,11 +10964,22 @@ def _waiting_generated_files(directory, limit=12, scan_cap=4000):
                         count += 1
                         if count > scan_cap: raise ValueError('generated-file index scan limit exceeded')
                         rel = parent+'/'+jobname+'/'+entry.name
-                        if (_is_new_gen_path(rel) and _gen_file_safe_path(rel) and len(rel) <= 110
+                        if (_is_new_gen_path(rel) and _gen_file_safe_path(rel) and len(rel) <= 512
                                 and entry.is_file(follow_symlinks=False)):
                             rows.append((entry.stat(follow_symlinks=False).st_mtime_ns, rel))
         except FileNotFoundError:
             continue
+    # Strict source plans own one separate job folder per plate.
+    for path in _strict_plate_output_dirs(root, scan_cap=max(1, scan_cap-count)):
+        with os.scandir(path) as entries:
+            for entry in entries:
+                count += 1
+                if count > scan_cap:
+                    raise ValueError('generated-file index scan limit exceeded')
+                rel = os.path.relpath(entry.path, root).replace(os.sep, '/')
+                if (_is_new_gen_path(rel) and _gen_file_safe_path(rel) and len(rel) <= 512
+                        and entry.is_file(follow_symlinks=False)):
+                    rows.append((entry.stat(follow_symlinks=False).st_mtime_ns, rel))
     rows.sort(key=lambda item: (-item[0], item[1]))
     return [name for _, name in rows[:limit]]
 
@@ -10968,21 +11039,25 @@ def _is_new_gen_path(rel):
     """
     if not isinstance(rel, str):
         return False
-    # Catalogue plates live in versioned job directories rather than directly
-    # in the generator folder. Restrict recognition to our exact layouts.
-    if re.fullmatch(r'(?:Bricks/OriginalGcode-V[0-9]+/V[0-9]+_Bricks_C[0-9]+_P[0-9]+|BricksPractical/(?:Praxis-V[0-9]+|Batch-[0-9a-f]{32})/Plate-[0-9]+-Color-[0-9]+)\.gcode', rel):
+    if rel.lower().endswith(('.stl.gcode', '.obj.gcode')):
+        return False
+    # Exact catalogue layouts, including independently generated strict jobs.
+    if re.fullmatch(r'(?:Bricks/(?:OriginalGcode-V[0-9]+|Teileplan-[0-9a-f]{32}/Platte-[0-9]{5,}/Bricks/OriginalGcode-V[0-9]+)/V[0-9]+_Bricks_C[0-9]+_P[0-9]+|BricksPractical/(?:Praxis-V[0-9]+|Batch-[0-9a-f]{32})/Plate-[0-9]+-Color-[0-9]+)\.gcode', rel):
         return True
     if rel.count('/') != 1:
         return False
     folder, name = rel.split('/')
     patterns = {
-        'Scale': r'S[0-9]{3,}B*', 'Twist': r'T[0-9]{1,4}B*',
+        'Scale': r'S[0-9]{3,}B*', 'Twist': r'Tm?[0-9]{1,4}B*',
         'Mirror': r'M[xy]B*', 'Cake': r'Cut[UL]B*',
         'Range': r'R[0-9]+to[0-9]+(?:F[0-9]+)?(?:K[0-9]+)?B*',
         'Texture': r'Tex[A-Z][A-Za-z0-9]*',
         'Blocks': r'Blk[A-Z0-9][A-Za-z0-9]*',
         'Frames': r'(?:Frm[A-Z0-9][A-Za-z0-9]*|Frame(?:P[A-Za-z0-9]+)?[0-9]*B*)',
         'Toolchain': r'Chain[0-9]*B*',
+        'Labels': r'(?:Labels[0-9]*|Stamp[0-9]*|Handle[0-9]*)B*',
+        'FileFix': r'Fix(?:Retract|Vol|Flowcap|Travel|Travelacc|Segments|Quality|Speed)B*',
+        'optimized': r'OptB*',
         'Litho': r'(?:Litho|Stamp|Handle)B*',
         'ColorPic': r'ColorPicB*',
         'Plot': r'PlotB*',
@@ -11000,8 +11075,14 @@ def _is_new_gen_path(rel):
         return False
     stem = name[:-6]
     parts = stem.split('-')
-    return (len(parts) > 1 and all(parts) and '..' not in name
-            and any(re.fullmatch(pattern, p) for p in parts[1:]))
+    if not (len(parts) > 1 and all(parts) and '..' not in name):
+        return False
+    if folder == 'Toolchain':
+        # Chain outputs use the actual operation history, not necessarily a
+        # synthetic Chain marker. Require a recognized marker in this folder.
+        from r2_output_names import is_marker
+        return any(is_marker(p) for p in parts[1:])
+    return any(re.fullmatch(pattern, p) for p in parts[1:])
 
 
 def _is_gen_name(name):
@@ -36468,26 +36549,15 @@ def watch(directory, interval=5.0, once=False):
                 # R146 (.107): entries can carry a subfolder (Labels/x.gcode)
                 _grel146 = str(rv.get('gen_del_file', '') or '').strip().lstrip('/')
                 _gfn = os.path.basename(_grel146)
-                if (not (_is_gen_name(_gfn) or (_is_new_gen_path(_grel146)
-                        and not os.path.islink(os.path.join(directory, _grel146.split('/')[0]))))
-                        or not _grel146 or '..' in _grel146.split('/')):
-                    _moonraker_gcode(
-                        'RESPOND MSG=\"File delete refused: %s is not a '
-                        'generator output (Vnn_/00_ names only)\"'
-                        '\nM117 Delete refused\n'
-                        '_SOUND_LIB NAME=r2_error' % _gfn)
-                else:
-                    _gp = os.path.join(directory, _grel146)
-                    if os.path.isfile(_gp):
-                        os.remove(_gp)
-                        gen_files_pushed[0] = ''      # refresh the LCD list
-                        _msg, _snd = ('Generated file deleted: %s' % _gfn,
-                                      'r2_done')
-                    else:
-                        _msg, _snd = ('File not found: %s' % _gfn, 'r2_notice')
-                    _moonraker_gcode(
-                        'RESPOND MSG=\"%s\"\nM117 File deleted\n'
-                        '_SOUND_LIB NAME=%s' % (_msg, _snd))
+                try:
+                    _gp = _generated_delete_path(directory, _grel146)
+                    os.unlink(_gp)
+                    gen_files_pushed[0] = ''
+                    _msg, _snd = ('Generated file deleted: %s' % _gfn, 'r2_done')
+                except (OSError, ValueError):
+                    _msg, _snd = ('File delete refused or not found: %s' % _gfn, 'r2_error')
+                _moonraker_gcode(
+                    'RESPOND MSG="%s"\nM117 File delete\n_SOUND_LIB NAME=%s' % (_msg, _snd))
         except Exception as e:                              # noqa: BLE001
             print(f'[gendl] error: {e!r}', flush=True)
 
@@ -39764,6 +39834,11 @@ def watch(directory, interval=5.0, once=False):
                                 _add_gen146(_job.path, _entry.name, _parent+'/'+_job.name+'/'+_entry.name)
                     except OSError:
                         pass
+                for _strict_dir in _strict_plate_output_dirs(directory):
+                    with os.scandir(_strict_dir) as _strict_entries:
+                        for _entry in _strict_entries:
+                            _rel = os.path.relpath(_entry.path, directory).replace(os.sep, '/')
+                            _add_gen146(_strict_dir, _entry.name, _rel)
                 _gf = sorted(_gfe146, reverse=True)[:24]
                 _gfl = [f for _, f in _gf]
                 # R215 (.136l field log): equal mtimes made the top entries
