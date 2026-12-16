@@ -756,7 +756,7 @@ def main():
         'XY-Endpunkt sind ebenfalls möglich. Noch unbekannte Startkoordinaten '
         'werden nicht erfunden. Auch bei mehreren kleinen Objekten bleiben '
         'Objektzuordnung und modale Anfahrposition erhalten.'))
-    A(P('Relative XYZ-Wege mit bekannten Startachsen werden intern umgerechnet.'))
+    A(P('Relative XYZ-Wege mit bekannten Startachsen sowie kompakte Achswörter werden intern umgerechnet.'))
     A(P('<b>Sicherheitsgrenzen:</b> Unbekannte Startachsen, Koordinaten-'
         'Resets ausser G92 E, Units-/Offset-/Toolwechsel und Bögen mit '
         'unbekannter Position werden abgewiesen. Auch manche gültige '

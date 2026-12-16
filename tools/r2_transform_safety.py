@@ -220,8 +220,10 @@ def preflight(path, kind, arc_points, *, obj=None, tick=None):
                 fail('parameterised firmware retract')
             elif re.match(r'(?i)^G\d', cmd) and cmd not in ('G4', 'G10', 'G11', 'G21'):
                 fail('unknown G-code command')
-            elif cmd.lower() in ('m82', 'm83', 'm200') and cmd != cmd.upper():
-                fail('unsupported command spelling')
+            elif re.match(r'(?i)^M(?:82|83|200)', cmd):
+                # Compact/malformed modal commands must never pass through as
+                # an ignored command while affecting the printer's E mode.
+                fail('unsupported extrusion mode syntax')
     if active_obj is not None:
         raise ValueError('%s: unterminated object block; no output published' % kind)
     if obj is not None and not seen_selected:
@@ -245,6 +247,61 @@ def _digest(path, tick):
                 tick()
 
 
+# Conservative canonicalization of legacy Klipper G-code word forms. Unknown
+# commands and malformed words are left untouched for the normal preflight.
+_CANON_COMMAND = re.compile(r'^\s*(G(?:90|91|92|0|1|2|3)|M(?:82|83))(?=$|\s|[XYZEFIJR])', re.I)
+_CANON_WORD = re.compile(r'([XYZEFIJR])([+-]?(?:\d+(?:\.\d*)?|\.\d+))', re.I)
+
+
+def _canonical_motion_line(raw):
+    """Normalize known word-based commands without interpreting other syntax."""
+    code, sep, comment = raw.partition(';')
+    match = _CANON_COMMAND.match(code)
+    if not match:
+        return raw
+    cmd = match.group(1).upper()
+    tail = code[match.end():]
+    if cmd in ('G90', 'G91', 'M82', 'M83'):
+        if tail.strip(): return raw
+        words = []
+    else:
+        words = []
+        index = 0
+        while index < len(tail):
+            if tail[index].isspace():
+                index += 1
+                continue
+            word = _CANON_WORD.match(tail, index)
+            if word is None: return raw
+            value = word.group(2)
+            words.append(word.group(1).upper() + (value[1:] if value.startswith('+') else value))
+            index = word.end()
+        # G92 without an explicit E and all invalid/duplicate axes stay
+        # subject to existing preflight rather than gaining new semantics.
+    newline = '\n' if raw.endswith('\n') else ''
+    suffix = (' ;' + comment.rstrip('\r\n')) if sep else ''
+    return cmd + ((' ' + ' '.join(words)) if words else '') + suffix + newline
+
+
+def normalize_motion_syntax(src, work, tick=None):
+    """Create a private canonical stream only when recognized syntax differs."""
+    with open(src, encoding='utf-8', errors='strict', newline='') as source:
+        for number, raw in enumerate(source, 1):
+            if tick and number % 2048 == 0: tick()
+            if _canonical_motion_line(raw) != raw:
+                break
+        else:
+            return src
+    target_dir = Path(work) / '.canonical'
+    target_dir.mkdir()
+    target = target_dir / Path(src).name
+    with open(src, encoding='utf-8', errors='strict', newline='') as source, target.open('w', encoding='utf-8', newline='') as out:
+        for number, raw in enumerate(source, 1):
+            if tick and number % 2048 == 0: tick()
+            out.write(_canonical_motion_line(raw))
+    return str(target)
+
+
 def normalize_relative_xyz(src, work, kind, tick=None):
     """Privately convert known relative XYZ moves to absolute coordinates.
 
@@ -253,6 +310,7 @@ def normalize_relative_xyz(src, work, kind, tick=None):
     center offsets. Unknown axis positions are never guessed. The original
     file is untouched, and the caller verifies its revision after building.
     """
+    src = normalize_motion_syntax(src, work, tick=tick)
     with open(src, encoding='utf-8', errors='strict') as source:
         has_relative = False
         for number, raw in enumerate(source, 1):

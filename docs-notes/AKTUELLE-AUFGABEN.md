@@ -802,3 +802,16 @@ vorberechnete strenge Platten werden mit ihrem gespeicherten Hash geprüft.
 Fortschritt und Plattenberichte werden weiterhin aktualisiert. Veränderte
 Ausgaben werden nicht als eigene fertige Ausgabe ausgegeben. Existiert noch
 kein belastbarer Ausgabebeleg, ist die gespeicherte Quelle weiterhin nötig.
+
+
+### Kompakte Bewegungsbefehle in Modifikatoren (.54)
+Scale, Twist, Mirror und Texture verarbeiten auch eingerückte und kleine
+G0/G1/G2/G3-, G90/G91-, M82/M83- sowie G92-E-Befehle und direkt aneinander
+geschriebene Achswörter. Führende Pluszeichen bei Zahlen sind möglich.
+Die Umformung geschieht nur privat; Quelldateien und eingefrorene Queuejobs
+bleiben unangetastet. Unbekannte Parameter, doppelte Achsen, nicht unterstützte
+Koordinatenzustände und beschädigte Modusbefehle werden weiterhin gemeldet.
+Selektives Spiegeln, Bögen, relative Wege, Ketten und Queue-Neustart sind
+mit abgedeckt. Textur-MAP sucht relative Bildpfade wieder wie die normale
+Texturverarbeitung neben der ursprünglichen Quelle, auch mit Dateinamen-
+Fallback.

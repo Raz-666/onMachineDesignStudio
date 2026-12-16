@@ -92,7 +92,7 @@ class TextureTests(unittest.TestCase):
     def test_reject_unsupported_state_without_output(self):
         before=fixture()
         cases=('G92 X0\n', 'G20\n', 'G2 R1 E.1\n',
-               'G1 X1Y2 E.1\n', 'G1X10 Y10\n', ' G1 X1 Y2\n',
+               'G1 X1Q2 E.1\n', 'G1X10 Y10 Q2\n', ' G1 X1 X2 Y2\n',
                'G10 L2\n', 'SET_GCODE_OFFSET X=1\n')
         for case in cases:
             with self.subTest(case=case):

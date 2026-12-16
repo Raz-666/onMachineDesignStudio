@@ -2418,8 +2418,10 @@ def _texture_motion_preflight(path, mode, tick=None):
                 fail('parameterised firmware retract')
             elif re.match(r'(?i)^G[0-9]', cmd) and cmd not in ('G4', 'G10', 'G11', 'G21'):
                 fail('unsupported G-code command')
-            elif cmd.lower() in ('m82', 'm83', 'm200') and cmd != cmd.upper():
-                fail('unsupported command spelling')
+            elif re.match(r'(?i)^M(?:82|83|200)', cmd):
+                # Compact/malformed modal commands must never pass through as
+                # an ignored command while affecting the printer's E mode.
+                fail('unsupported extrusion mode syntax')
 
 
 
@@ -3834,7 +3836,10 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
         if normalized == src:
             return _apply_texture_impl(src, out_dir=directory, **kwargs)
         if map_file and not os.path.isabs(map_file):
-            kwargs['map_file'] = os.path.join(os.path.dirname(os.path.abspath(src)), map_file)
+            source_dir = os.path.dirname(os.path.abspath(src))
+            candidates = [os.path.join(source_dir, map_file),
+                          os.path.join(source_dir, os.path.basename(map_file))]
+            kwargs['map_file'] = next((p for p in candidates if os.path.isfile(p)), candidates[0])
         built, info = _apply_texture_impl(normalized, out_dir=work, **kwargs)
         if source_revision(src) != revision or _digest(src, tick) != digest or source_revision(src) != revision:
             raise ValueError('texture: source changed while processing; no output published')
