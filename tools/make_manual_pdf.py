@@ -1739,13 +1739,14 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
   H2('Gift packages — one-piece folding blanks (experimental)'),
   P('Tools &gt; Gift packages: choose box or handbag style and one of three presets, then width, depth and height. The last edited dimension has priority when fitting to the configured bed including tab and adhesion reserves. Queue the file and select it explicitly in SD Card &gt; Generated.'),
   P('Choose one to three layers, optional brim or skirt and ironing. Default feature speed is 30 mm/s. The first layer connects the net; upper layers leave thinner fold bands. Slots, flaps and handle locks depend on nozzle and material. Check the preview and test the fit and fold durability; physical closure and strength are not yet established.'),
+  P('Lithophane, image stamps and ColorPic stage direct outputs privately and verify the image revision before publishing without overwriting. Stamp and separate handle publication rolls back on handled errors, but is not atomic across a power loss.'),
   H2('5.6 Lithophanes — photos that glow (+ spray stencils)'),
   P("Turn any picture into a back-lit relief print: dark areas print thick, light areas thin — held against a "
     "lamp or window the photo appears. No slicer, no modeling, no manual image editing: upload a .png/.jpg into "
     "the gcodes folder (drag + drop in Mainsail), the Images list of Tools > Lithophane refreshes on its own "
     "(newest first, 10 slots — pictures uploaded for PEN PLOTTING are in the same list, the original stays "
     "untouched). Slot press = Create (press twice): the watcher generates in its own background thread (big pictures ~a "
-    "minute), the file appears in Generated as Vxx_Litho_name.gcode. The picture prints STANDING (layer lines run "
+    "minute), the file appears in Generated as name-Litho.gcode (a repeat adds B). The picture prints STANDING (layer lines run "
     "with the image — that is what keeps the detail), 100% solid, thickness 0.7-3.0 mm, the file sets speeds "
     "and fan itself. White or natural PLA glows best; the effect unfolds with back-light 20-50 mm behind the "
     "plate. Delete image = 2-press confirm — only the image goes away, its plotter .gcode stays. Console: "
@@ -1773,7 +1774,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "nested region on top, the darkest = the black contour lines. Nothing ever prints "
     "over air, the nozzle never dives, the probe never catches. The classic sketch "
     "recipe: white background image + Levels 3 + Color swap LAST = white body with "
-    "black lines. File: Vxx_LithoF_name.gcode."),
+    "black lines. File: name-Litho.gcode (stamp: name-Stamp.gcode)."),
   P("SPRAY STENCILS (R267) — the same images, cut into tone bands (menu Tools > Stencil, it reuses the "
     "lithophane image list): the picture is quantized into 2-4 tone bands (Bands setting) and EVERY band "
     "becomes its own flat stencil plate — the cutouts are exactly that tone, so you spray lightest first, "

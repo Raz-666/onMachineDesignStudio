@@ -1,4 +1,4 @@
-> **Aktueller Aufgabenabgleich nach .63/.64:** [Projektstand und Restaufträge](PROJEKTSTAND-UND-RESTAUFTRAEGE-2026-12-12.md). Historische Hinweise und Status darunter sind nicht automatisch aktueller Stand.
+> **Aktueller Aufgabenabgleich nach .63–.65:** [Projektstand und Restaufträge](PROJEKTSTAND-UND-RESTAUFTRAEGE-2026-12-12.md). Historische Hinweise und Status darunter sind nicht automatisch aktueller Stand.
 
 > **Feature-/Range-Modalsprache – Teilblock A38-09/A38-04:** E-/Bewegungs-/
 > G92-Zustand folgt jetzt per Zeilenorakel der gepinnten Klipper-Referenz;

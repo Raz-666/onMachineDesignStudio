@@ -102,10 +102,22 @@ Maße im Namen. Der Queuepfad behält seine etablierten Namen und die eigene
 dauerhafte Publikation. Ein Stromausfall kann versteckte Arbeitsdateien
 hinterlassen; bestehende Dateien werden nicht umbenannt.
 
+### Bildgeneratoren direkt (.65)
+
+Lithophane (flach/stehend), Stempel mit optionalem separatem Griff und
+ColorPic veröffentlichen direkte Ergebnisse als `Bild-Litho`, `Bild-Stamp`,
+`Bild-Handle` oder `Bild-ColorPic`, jeweils mit `B` am Marker bei Kollision.
+Die Bildrevision wird beim Lesen und vor Veröffentlichung geprüft. Stempel
+und Griff erhalten bei kollidierenden Paaren dieselbe B-Generation; bei
+behandelten Fehlern werden eigene Links bestmöglich zurückgenommen. Ein
+Stromausfall kann einen Teilsatz oder versteckte Arbeitsdateien hinterlassen.
+Die dauerhafte Queue nutzt weiterhin ihre individuellen Platten und Belege.
+Private Alt-Helfer sind nicht als öffentliche Namensmigration abgeschlossen.
+
 ## Offene Abarbeitung (Fein-Reinigung, gleiche Regel)
 
 - Verbleibende direkte Generator-Alt-Stellen (`V%02d_…` + `_next_gen_version`):
-  z. B. Litho/Label/Plot und weitere einzeln auf die Konvention umstellen
+  z. B. Label/Plot und weitere einzeln auf die Konvention umstellen
   (keine V-Nummern, keine `_`, Marker-Kette). **Die Regel gilt ab
   jetzt auch für sie** – Schritt-folgt-Schritt, wie besprochen.
 - Toolchain-Zwischennamen (`V%02d_`-Job-Arbeitsstände) sind intern

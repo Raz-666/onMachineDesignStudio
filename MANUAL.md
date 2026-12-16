@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.64`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.65`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -1982,7 +1982,7 @@ inspect any partial generated files after errors or cancellation.
    press starts it (start chirp); the watcher generates in its own
    background thread (big pictures ~a minute, the printer keeps serving
    previews meanwhile), the happy tune plays and the file appears in Generated:
-   `00_Litho_<name>_V<xx>.gcode`.
+   `<name>-Litho.gcode` (a repeat adds `B` to the marker).
 4. Start it like any file. The message reports the plate size, layer count,
    thickness range and the level count.
 
@@ -2631,7 +2631,7 @@ optional boost), then the picture is quantized into 2–8 luminance bands.
 lithophane (upload a `.png`/`.jpg` into the gcodes folder), Width, Bands,
 Band height, Colors (per-band palette, light→dark; auto ramps when empty),
 Layer, Ironing, Brim, **Swap**, **Contrast**, Vers → CREATE →
-`V01_ColorPic_<name>.gcode`.
+`<name>-ColorPic.gcode` (a repeat adds `B` to the marker).
 
 Lithophane, ColorPic and Stencil slot confirmation is bound to the displayed
 image name as well as its slot: if the list changes, confirm the newly shown
@@ -5802,6 +5802,17 @@ bereits angelegte Plattenjobs werden nicht erneut eingeplant. Verzweigte Toolcha
 gemeinsamen Vorlauf ebenfalls einzelne Fortsetzungsjobs an; nicht alle anderen
 Mehrfachausgaben sind allgemein aufgeteilt.
 
+
+## Bildgeneratoren: sichere Ausgabe (.65)
+
+Lithophane (stehend und flach), Bildstempel mit separat erzeugtem Griff und
+ColorPic schreiben ihre direkten Ausgaben zunächst verborgen. Erst nach
+Abschluss und erneuter Prüfung der Bildrevision werden sie ohne Überschreiben
+veröffentlicht. Namen enthalten `-Litho`, `-Stamp`, `-Handle` oder `-ColorPic`;
+bei Kollision folgt `B`. Die Queue verarbeitet weiterhin eingefrorene Quellen
+und ihre bestehenden Ausgabebelege. Bei einem Stromausfall kann eine Gruppe aus
+Stempel und Griff teilweise sichtbar sein; behandelte Fehler rollen die eigene
+Gruppe bestmöglich zurück.
 
 ## StringArt: Dateiname beim direkten Generatoraufruf (.64)
 

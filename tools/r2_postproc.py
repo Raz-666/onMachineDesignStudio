@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.64'
+POSTPROC_RELEASE = 'R2-2026-12-12.65'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -11294,6 +11294,69 @@ def _write_named_generator(out_dir, base, operation, lines, tick=None):
     return published, os.path.basename(published)
 
 
+def _atomic_image_output(generator):
+    """Stage image generators privately and publish completed bodies together.
+
+    The queue already has durable output receipts; this protects direct calls
+    as well. Existing files (including dangling symlinks) are never replaced.
+    Multi-file publication rolls back on caught errors but is not crash-atomic.
+    """
+    import functools
+    import inspect
+    import tempfile
+    from r2_output_group import publish_group
+    from r2_output_names import b_suffix
+    signature = inspect.signature(generator)
+
+    @functools.wraps(generator)
+    def run(*args, **kwargs):
+        bound = signature.bind(*args, **kwargs)
+        bound.apply_defaults()
+        directory = os.path.abspath(os.fspath(bound.arguments['out_dir']))
+        source = bound.arguments['src']
+        revision = _image_revision(source)
+        expected = bound.arguments.get('source_revision')
+        if expected is not None and tuple(expected) != revision:
+            raise ValueError('image changed since request - select it again')
+        # Bind the actual read to the accepted revision even for direct calls.
+        bound.arguments['source_revision'] = revision
+        stem = _image_output_stem(os.path.splitext(os.path.basename(os.fspath(source)))[0])
+        with tempfile.TemporaryDirectory(prefix='.r2image-build-', dir=directory) as private:
+            bound.arguments['out_dir'] = private
+            output, info = generator(*bound.args, **bound.kwargs)
+            if os.path.dirname(os.path.abspath(output)) != os.path.abspath(private):
+                raise ValueError('image generator returned invalid output path')
+            handle = info.get('handle_file')
+            staged = [output]
+            if handle:
+                if not isinstance(handle, str) or os.path.basename(handle) != handle:
+                    raise ValueError('image generator returned invalid handle name')
+                staged.append(os.path.join(private, handle))
+            for path in staged:
+                with open(path, 'rb') as stream:
+                    import stat
+                    if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                        raise ValueError('image generator returned non-regular output')
+                    os.fsync(stream.fileno())
+            if _image_revision(source) != revision:
+                raise ValueError('image changed during generation - select it again')
+            marker = ('ColorPic' if generator.__name__ == 'make_colorpic' else
+                      'Handle' if info.get('kind') == 'stamp-handle' else
+                      'Stamp' if info.get('stamp') else 'Litho')
+            target = [os.path.join(directory, stem + '-' + marker + '.gcode')]
+            if handle: target.append(os.path.join(directory, stem + '-Handle.gcode'))
+            result = publish_group(list(zip(staged, target)),
+                collision=lambda p: os.path.join(directory, b_suffix(os.path.basename(p))),
+                tick=_job_tick, coherent=True)
+            info['file'] = os.path.basename(result[0])
+            if handle:
+                info['handle_file'] = os.path.basename(result[1])
+                info['notes'] = [note.replace(handle, info['handle_file']) if isinstance(note, str) else note
+                                 for note in info.get('notes', [])]
+            return result[0], info
+    return run
+
+
 def _parse_ps(out):
     """R76: parse 'ps -eo pcpu,pmem,rss,comm --sort=-pcpu' output -> rows."""
     rows = []
@@ -19921,6 +19984,7 @@ def make_mold_blank(shape='MEDALLION', dia=40.0, thick=8.0,
     return out, info
 
 
+@_atomic_image_output
 def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                     brim_loops=6, ironing=False, base=0.7, dyn=2.3, gamma=1.0,
                     material='PLA', bed=None, bed_margin=6.0, nozzle=0.6,
@@ -23340,6 +23404,7 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
     return first_out, info
 
 
+@_atomic_image_output
 def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
                   band_h=0.8, ironing=True, brim_loops=3, gamma=1.0,
                   material='PLA', bed=None, bed_margin=6.0, nozzle=0.6,

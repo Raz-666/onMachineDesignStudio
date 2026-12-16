@@ -115,3 +115,15 @@ unveränderten .59-Basis reproduziert. Teile dieser Tests erwarten den vom Nutze
 abgelehnten Recovery-Latch bzw. ältere Menüentscheidungen. Sie dürfen weder
 als heutiger Gesamt-PASS verbucht noch ohne Prüfung als neuer .60-Fehler
 bezeichnet werden. Test-/Vertragsabgleich bleibt bei A38-06/16/67 offen.
+
+## Fortschritt .65: Bilddateien und Originalschutz
+
+Öffentliche Direktaufrufe für Lithophane, Bildstempel mit separatem Griff und
+ColorPic schreiben zunächst privat, prüfen die Bildrevision vor der Ausgabe
+und publizieren ohne Überschreiben mit der vereinbarten Marker-/B-Regel.
+Behandelte Gruppenfehler rollen eigene Links bestmöglich zurück; vollständige
+Crash-Atomarität für zwei Dateien und Schutz vor beliebigen Fremdschreibern
+werden nicht behauptet. Die Queue behält unabhängige Platten und ihre
+dauerhaften Ausgabebelege. 187 gezielte Offline-Tests einschließlich Queue,
+Bilddecoder, Fehler-/Revisions- und Kollisionsfällen bestanden. Andere Writer
+und die Gesamtzuordnung der Quellen bleiben offen.
