@@ -827,3 +827,17 @@ zusätzlichen XY-Reiseweg bei der neuen Höhe erzeugen, damit die nächste Wand
 am richtigen Punkt beginnt. Die Wege werden nicht auf Hindernisse geprüft.
 Ist der Startpunkt einer ersten Bewegung unbekannt, bleibt deren E unverändert.
 Queue, Werkzeugkette und Dokumentation nutzen dieselbe Verarbeitung.
+
+
+### Scale: Höhenprofile bei Spiralwegen (.56)
+Geraden und helikale Bögen mit gleichzeitigem Höhenwechsel folgen dem
+eingestellten unteren, mittleren und oberen Skalierungsprofil in kurzen
+Schritten. Die Materialschätzung integriert den lokalen XY-Flächenfaktor,
+statt für einen langen Zug nur den Endwert zu verwenden. Zwischenpunkte
+werden auch bei nah am Rand liegender Mittelposition berücksichtigt.
+Explizite Rückzüge und deren Rückförderung bleiben unskaliert; die E-Position
+bleibt bei absoluter und relativer Extrusion sowie G92 konsistent.
+Nach reinen Z-Fahrten kann ein zusätzlicher XY-Reiseweg zum Profilpunkt
+entstehen; eine Hindernisprüfung findet nicht statt. Ist der Startpunkt
+unbekannt, bleibt die erste Bewegung bei der bisherigen Näherung. Queue und
+Werkzeugkette verwenden die eingefrorenen Einstellungen.

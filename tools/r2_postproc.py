@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.55'
+POSTPROC_RELEASE = 'R2-2026-12-12.56'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -30499,7 +30499,7 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
             if _e_delta is not None and _e_delta > 0 and mpts and pz1 is not None:
                 ezmin = min(ezmin, pz1)
                 ezmax = max(ezmax, pz1)
-                if g is None and gz is not None and prior_z is not None:
+                if gz is not None and prior_z is not None:
                     ezmin = min(ezmin, prior_z)
                     ezmax = max(ezmax, prior_z)
             for x, y in mpts:
@@ -30621,6 +30621,32 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
             parts.append('F%g' % f_val)
         return ' '.join(parts)
 
+    def profile_steps(z0, z1, distance):
+        # Include every control point exactly, then resolve each profile region
+        # independently. This also handles a middle placed near 0 or 100%.
+        if not taper or z0 is None or z1 is None or abs(z1-z0) < 1e-12 or zspan <= 0:
+            return [0.0, 1.0]
+        knots=[zmin,zmax]
+        mid_enabled = scale_xy_mid_x > 1e-9 or scale_xy_mid_y > 1e-9
+        middle=zmin+zspan*(scale_xy_mid_pos/100.0)
+        if mid_enabled and zmin < middle < zmax: knots.append(middle)
+        boundaries=sorted(set([0.0,1.0]+[(k-z0)/(z1-z0) for k in knots if 0 < (k-z0)/(z1-z0) < 1]))
+        result=[0.0]
+        for left,right in zip(boundaries,boundaries[1:]):
+            zl=z0+(z1-z0)*left; zr=z0+(z1-z0)*right; center=(zl+zr)/2
+            if center < zmin or center > zmax:
+                n=1
+            else:
+                region=zspan
+                if mid_enabled and zmin < middle < zmax:
+                    region=(middle-zmin) if center <= middle else (zmax-middle)
+                n=max(1,int(_m176.ceil(abs(zr-zl)/region*40)),
+                      int(_m176.ceil(distance*(right-left)/2)))
+            if len(result)+n > 8192:
+                raise ValueError('scale: profile requires too many segments; no output published')
+            result.extend(left+(right-left)*j/n for j in range(1,n+1))
+        return result
+
     with _TextureExpandedSource(src, arcs_only=True) as fi, open(out, 'w') as fo:
         fo.write(_core_stamp() + '\n')   # R186: R166 stamp, always first -
         # scaling a GENERATED file carries the source's own stamp line,
@@ -30671,39 +30697,54 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                 continue
             g = _pm176(ls)
             if g is not None:
-                x, y = g[1], g[2]
-                ay = y if y is not None else py
-                if g[3] is not None:
-                    cur_z = g[3]
-                mfx, mfy = _fac176(cur_z)
-                e_val = None
-                if g[4] is not None:
-                    delta = g[4] if e_rel else g[4] - last_e
-                    # Retract/wipe E and E-only moves are material handling,
-                    # not deposited roads, and must never be scaled.
-                    f176 = (_f176(px, py, x if x is not None else px, ay, mfx, mfy)
-                            if delta > 0 and px is not None and py is not None
-                            and (x is not None or y is not None) else 1.0)
-                    scaled_delta = retract_balance.scale(delta, f176)
-                    last_e += delta
-                    if e_rel:
-                        e_val = round(scaled_delta, 5)
-                        new_e = round(new_e + e_val, 5)
-                    else:
-                        new_e = round(new_e + scaled_delta, 5)
-                        e_val = new_e
-                _comment = (' ;' + ls.split(';', 1)[1]) if ';' in ls else ''
-                # A variable scale couples a previously unchanged axis to Z.
-                # Emit both transformed coordinates whenever XY moves.
-                ox = x if x is not None else px
-                oy = y if y is not None else py
-                fo.write(_fmt_move(g[0], ox if x is not None or y is not None else None,
-                                   oy if x is not None or y is not None else None,
-                                   g[3], e_val, _tok(ls, 'F'), mfx, mfy) + _comment + '\n')
-                if x is not None or y is not None:
-                    px = x if x is not None else px
-                    py = y if y is not None else py
-                n_moves += 1
+                old_z=cur_z
+                target_z=g[3] if g[3] is not None else cur_z
+                xy=g[1] is not None or g[2] is not None
+                x=g[1] if g[1] is not None else px
+                y=g[2] if g[2] is not None else py
+                can_split=(xy and px is not None and py is not None and x is not None and y is not None
+                           and old_z is not None and target_z is not None and taper and zspan>0
+                           and abs(old_z-target_z)>1e-12)
+                steps=profile_steps(old_z,target_z,_m176.hypot(x-px,y-py)) if can_split else [0.0,1.0]
+                delta=None if g[4] is None else (g[4] if e_rel else g[4]-last_e)
+                if len(steps)>2:
+                    amounts=[]
+                    for lo,hi in zip(steps,steps[1:]):
+                        middle_z=old_z+(target_z-old_z)*(lo+hi)/2
+                        factor=_f176(px,py,x,y,*_fac176(middle_z))
+                        amounts.append(retract_balance.scale(delta*(hi-lo),factor) if delta is not None else 0)
+                    from r2_transform_safety import arc_extrusion
+                    values,next_e=arc_extrusion(1.0,amounts,relative=e_rel,output_e=new_e) if delta is not None else ([None]*len(amounts),new_e)
+                    for i,(fraction,e_val) in enumerate(zip(steps[1:],values)):
+                        if i%256==0:_job_tick(step=25)
+                        xx=px+(x-px)*fraction;yy=py+(y-py)*fraction;zz=old_z+(target_z-old_z)*fraction
+                        fx,fy=_fac176(zz)
+                        comment=(' ;'+ls.split(';',1)[1]) if i==len(values)-1 and ';' in ls else ''
+                        fo.write(_fmt_move(g[0],xx,yy,zz,e_val,_tok(ls,'F'),fx,fy)+comment+'\n')
+                    if delta is not None:last_e+=delta;new_e=next_e
+                else:
+                    mfx,mfy=_fac176(target_z)
+                    e_val=None
+                    if delta is not None:
+                        factor=(_f176(px,py,x,y,mfx,mfy) if delta>0 and px is not None and py is not None and xy else 1.0)
+                        scaled=retract_balance.scale(delta,factor)
+                        last_e+=delta
+                        if e_rel:
+                            e_val=round(scaled,5);new_e=round(new_e+e_val,5)
+                        else:
+                            new_e=round(new_e+scaled,5);e_val=new_e
+                    comment=(' ;'+ls.split(';',1)[1]) if ';' in ls else ''
+                    fo.write(_fmt_move(g[0],x if xy else None,y if xy else None,g[3],e_val,_tok(ls,'F'),mfx,mfy)+comment+'\n')
+                    # After a Z-only move, reposition without extrusion to the
+                    # profile's new XY frame before the next wall is printed.
+                    if (not xy and g[3] is not None and px is not None and py is not None and old_z is not None):
+                        oldfx,oldfy=_fac176(old_z)
+                        oldpt=(round(tx+(px-cx)*oldfx,3),round(ty+(py-cy)*oldfy,3))
+                        newpt=(round(tx+(px-cx)*mfx,3),round(ty+(py-cy)*mfy,3))
+                        if oldpt!=newpt:fo.write('G0 X%.3f Y%.3f ; R2 scale height alignment\n'%newpt)
+                cur_z=target_z
+                if xy:px,py=x,y
+                n_moves+=1
                 continue
             ga = _pa176(ls)
             if ga is not None and ga[1] is not None and px is not None:
@@ -30712,46 +30753,38 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                     pts = _ap176(px, py, ga[1], ay2, i=ga[4], j=ga[5],
                                  rr=ga[6], cw=(ga[0] == 'G2'))
                     if pts:
-                        arc_z0 = cur_z
-                        if ga[3] is not None:
-                            cur_z = ga[3]
-                        n_arcs += 1
-                        chain = [(px, py)] + pts
-                        lens = [_m176.hypot(b[0] - a[0], b[1] - a[1])
-                                for a, b in zip(chain, chain[1:])]
-                        tot = sum(lens) or 1.0
-                        running = 0.0
-                        arc_heights = []
+                        arc_z0=cur_z;target_z=ga[3] if ga[3] is not None else cur_z
+                        n_arcs+=1
+                        chain=[(px,py)]+pts
+                        lens=[_m176.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(chain,chain[1:])]
+                        total=sum(lens) or 1.0;running=0.0;heights=[arc_z0]
                         for length in lens:
-                            running += length
-                            arc_heights.append(None if ga[3] is None else
-                                               arc_z0 + (ga[3] - arc_z0) * running / tot)
-                        if ga[7] is not None and not e_rel:
-                            d_total = ga[7] - (last_e if last_e is not None
-                                               else 0.0)
-                        elif ga[7] is not None and e_rel:
-                            d_total = ga[7]
-                        else:
-                            d_total = None
+                            running+=length
+                            heights.append(arc_z0+(target_z-arc_z0)*running/total if ga[3] is not None else cur_z)
+                        refined=[(chain[0][0],chain[0][1],heights[0])]
+                        for (ax,ay),(bx,by),za,zb in zip(chain,chain[1:],heights,heights[1:]):
+                            for f in profile_steps(za,zb,_m176.hypot(bx-ax,by-ay))[1:]:
+                                if len(refined)>=8192:raise ValueError('scale: arc requires too many segments; no output published')
+                                refined.append((ax+(bx-ax)*f,ay+(by-ay)*f,None if za is None else za+(zb-za)*f))
+                        lens=[_m176.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(refined,refined[1:])]
+                        total=sum(lens) or 1.0
+                        delta=None if ga[7] is None else (ga[7] if e_rel else ga[7]-last_e)
                         from r2_transform_safety import arc_extrusion
-                        # Split source extrusion by chord before accounting for
-                        # an outstanding explicit retract. Recovery is not ink.
-                        if d_total is None:
-                            values, next_e = [None] * len(lens), new_e
+                        if delta is None:values,next_e=[None]*len(lens),new_e
                         else:
-                            amounts = [retract_balance.scale(d_total * ln / tot,
-                                       _f176(ax, ayv, bx, byv, *_fac176(z if z is not None else cur_z)))
-                                       for (ax, ayv), (bx, byv), ln, z in zip(chain, chain[1:], lens, arc_heights)]
-                            values, next_e = arc_extrusion(1.0, amounts, relative=e_rel, output_e=new_e)
-                        for i, ((bx, byv), e_i) in enumerate(zip(chain[1:], values)):
-                            comment = (' ;' + ls.split(';', 1)[1]) if i == len(values)-1 and ';' in ls else ''
-                            z = arc_heights[i]
-                            afx, afy = _fac176(z if z is not None else cur_z)
-                            fo.write(_fmt_move('G1', bx, byv, z, e_i, ga[8], afx, afy) + comment + '\n')
-                        if d_total is not None:
-                            last_e += d_total
-                            new_e = next_e
-                        px, py = ga[1], ay2
+                            amounts=[]
+                            for (ax,ay,za),(bx,by,zb),length in zip(refined,refined[1:],lens):
+                                zmid=None if za is None else (za+zb)/2
+                                factor=_f176(ax,ay,bx,by,*_fac176(zmid))
+                                amounts.append(retract_balance.scale(delta*length/total,factor))
+                            values,next_e=arc_extrusion(1.0,amounts,relative=e_rel,output_e=new_e)
+                        for i,((xx,yy,zz),e_val) in enumerate(zip(refined[1:],values)):
+                            if i%256==0:_job_tick(step=25)
+                            comment=(' ;'+ls.split(';',1)[1]) if i==len(values)-1 and ';' in ls else ''
+                            fx,fy=_fac176(zz)
+                            fo.write(_fmt_move('G1',xx,yy,zz if ga[3] is not None else None,e_val,ga[8],fx,fy)+comment+'\n')
+                        if delta is not None:last_e+=delta;new_e=next_e
+                        cur_z=target_z;px,py=ga[1],ay2
                         continue
             fo.write(ls + '\n')
     info = {'file': fname, 'src': base, 'sx': sx, 'sy': sy,
