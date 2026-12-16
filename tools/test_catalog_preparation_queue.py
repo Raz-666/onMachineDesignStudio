@@ -81,8 +81,12 @@ class StrictPlateTests(unittest.TestCase):
                 (folder/'manifest.json').write_text(json.dumps({'plates':plates}))
                 return files+[str(folder/'manifest.json')]
             jid,kind,payload=db.queued()[0]
-            # Oversized baskets still exercise the explicit fallback; a queue
-            # that is merely busy must instead retry the per-plate planner.
+            # Exercise the legacy prebuilt-plate replay path independently;
+            # large new baskets now use the incremental source planner.
+            def legacy_plan(rows,settings,tick):
+                with tempfile.TemporaryDirectory(dir=root) as private:
+                    return env['_submit_strict_plates'](strict(None,rows,private),tick)
+            env['_submit_large_strict_plan']=legacy_plan
             env['_spawn_job']('Catalog','parent',env['_durable_job'](kind,payload),replay_id=jid);pid=state['job_ids']['parent']
             with patch.object(r2_bricks_gcode,'build',side_effect=strict):
                 with self.assertRaises(StopWorker):env['_job_worker']()

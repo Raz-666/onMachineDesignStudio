@@ -12,10 +12,9 @@ in eine möglicherweise zwischenzeitlich geänderte LCD-Fehlteileliste geschrieb
 Die Queue ist maßgeblich für den Zustand auch vor Ausführung abgebrochener Jobs.
 
 Gezielt geprüft: Queue-, Intake-, Katalog- und Platten-Tests (105); der
-Konfigurationsvalidator meldet keine Fehler. Keine Hardwareprüfung. Bei sehr
-großen strengen Teilelisten über dem Queue-Limit besteht weiterhin der bisherige
-Sammel-Vorbereitungsweg; entfernte Katalogquellen werden bei der Vorbereitung,
-nicht bereits bei der ursprünglichen Annahme eingefroren.
+Konfigurationsvalidator meldet keine Fehler. Keine Hardwareprüfung. Auch große strenge Teilelisten werden abschnittsweise in Einzelplattenjobs
+eingereiht; entfernte Katalogquellen werden bei der Vorbereitung des jeweiligen
+Abschnitts, nicht bereits bei der ursprünglichen Annahme eingefroren.
 
 ## Abbruch und Neustart
 
@@ -78,3 +77,14 @@ Für vorher bereits begonnene ältere Jobs kann ein vor dieser Änderung
 entstandenes, nicht quittiertes Ergebnis nicht in jedem Fall zugeordnet werden.
 Nachträglich veränderte Dateien werden nicht überschrieben. Ein Neustart setzt
 die Dateierzeugung fort, nicht einen bereits laufenden physischen Druck.
+
+## Große Bricks-Teilelisten
+
+Ab 1000 Exemplaren wird die Liste in Abschnitte mit höchstens 128 Exemplaren
+je Teileposition zerlegt. Ein dauerhafter Planer reiht Abschnitt für Abschnitt
+ein. Er speichert Liste, Farben, Mengen und Einstellungen vor dem ersten
+Abschnitt; nach Neustart wird ein bereits festgeschriebener Abschnitt nicht
+doppelt eingeplant. Einzelne vorübergehend nicht erreichbare Teile warten
+separat, während erreichbare Positionen weiterlaufen. Am Display zeigt
+„Wart/Fehl“ die Gesamtzahl und die jeweils sichtbare Auswahl. Bereits
+geplante Platten laufen eigenständig durch die Queue.

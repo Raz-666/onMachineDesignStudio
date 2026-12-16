@@ -185,7 +185,7 @@ class DurableQueue:
                        (jid, kind, text, 'queued', now, now))
         return jid
 
-    def enqueue_plate_batch(self, records, kind='bricksplate', parent_id=None, deferred=None, receipt=None):
+    def enqueue_plate_batch(self, records, kind='bricksplate', parent_id=None, deferred=None, receipt=None, feed_mode=False):
         """Atomically publish a planned set of independently owned plate jobs.
 
         Files referenced by each payload must already be private snapshots; the
@@ -197,6 +197,9 @@ class DurableQueue:
                                       any(c not in '0123456789abcdef' for c in parent_id)):
             raise ValueError('invalid plate batch parent')
         deferred = list(deferred or [])
+        if feed_mode:
+            if kind!='strictsource' or any(p.get('action') not in ('strictfeed','gcode') for _,p in deferred):
+                raise ValueError('invalid large strict feed batch')
         if (not records and not deferred and not (parent_id and receipt)) or len(records)+len(deferred) > self.MAX_PENDING:
             raise ValueError('invalid plate batch size')
         rows = []
@@ -235,13 +238,19 @@ class DurableQueue:
                 if not parent or parent[0] != 'running':
                     raise ValueError('plate batch parent is not running')
                 db.execute('INSERT INTO plate_batches(parent_id,created,receipt) VALUES(?,?,?)', (parent_id,now,rel_receipt))
-            pending = db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
-            if pending + len(rows) > self.MAX_PENDING:
-                raise ValueError('persistent generator queue full')
+            if feed_mode:
+                pending=db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running') AND kind!='catalogplan'").fetchone()[0]
+                planning=db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running') AND kind='catalogplan'").fetchone()[0]
+                if pending+len(records)>self.MAX_PENDING or planning+len(deferred)>4096:
+                    raise ValueError('persistent generator queue full')
+            else:
+                pending = db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
+                if pending + len(rows) > self.MAX_PENDING:
+                    raise ValueError('persistent generator queue full')
             db.executemany("INSERT INTO jobs(id,kind,payload,state,created,updated) VALUES(?,?,?,'queued',?,?)",
                            [(jid,kind,text,now,now) for jid,kind,text in rows])
             db.executemany('INSERT INTO job_retries(job_id,attempts,due) VALUES(?,?,?)',
-                           [(jid,0,now+30) for jid in deferred_ids])
+                           [(jid,0,now+(0 if feed_mode else 30)) for jid in deferred_ids])
         return [row[0] for row in rows]
 
     def queued(self):

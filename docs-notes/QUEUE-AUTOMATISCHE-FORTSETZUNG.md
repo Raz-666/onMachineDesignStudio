@@ -45,8 +45,8 @@ keine Originalgeometrie erfunden.
 Am Display zeigt „Nachholen“ die wartenden Positionen und der Fertigzähler die
 bereits erzeugten Teile; die Daten stehen auch im jeweiligen Manifest. Der
 letzte Plan wird nach Neustart für die Anzeige wiederhergestellt. Explizites
-Leeren der Queue beendet auch Nachholjobs. Große Listen können weiterhin die
-Queue-Grenze erreichen; die Wiederholung einer belegten Queue erfolgt später.
+Leeren der Queue beendet auch Nachholjobs. Große strenge Listen werden schrittweise in Einzelplatten aufgeteilt;
+ist die Queue vorübergehend belegt, läuft die Vorbereitung später weiter.
 Die Anzeige und das reale Verhalten am Drucker sind noch nicht physisch geprüft.
 
 Ungültige Eingaben, nachgewiesene Geometrie-/Validierungsfehler und abweichende
@@ -67,7 +67,10 @@ der dauerhaften Queue ab. Ein ausdrücklicher Abbruch wird nicht automatisch
 rückgängig gemacht. Die Anzeige wird nach Queue-Änderungen bzw. beim nächsten
 sicheren Leerlauf aktualisiert.
 
-Ist die Queue nur vorübergehend belegt, wird die strenge Einzelplattenplanung
-später erneut versucht, statt deshalb auf den Sammelpfad zu wechseln. Für sehr
-große Körbe ab 1000 angeforderten Exemplaren besteht dieser Sammelpfad
-weiterhin; die Einzelplatten- und Teilnachholung ist dafür nicht zugesichert.
+Auch bei mindestens 1000 angeforderten Exemplaren werden Positionen in
+kleinen Abschnitten automatisch vorbereitet. Jeder Abschnitt friert seine
+Quelle ein und legt eigenständige Plattenjobs an; eine vorübergehend nicht
+erreichbare Position wird separat wiederholt und hält andere nicht auf. Der
+Fortschritt und die noch wartenden Abschnitte stehen im Teileplan. Am Display
+werden bis zu 256 Einträge gleichzeitig angezeigt; die Gesamtzahl bleibt
+sichtbar und die vollständige Liste steht im Manifest.

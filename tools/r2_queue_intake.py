@@ -1140,7 +1140,11 @@ def sync_catalog_terminal(root, records, state, reason):
         try:
             payload = json.loads(text)['data']
             parent = payload.get('progress_parent')
-            if kind == 'catalogplan' and parent:
+            if kind == 'catalogplan' and payload.get('action')=='strictfeed':
+                cursor=payload.get('cursor')
+                if type(cursor) is not int or cursor<0:raise ValueError('invalid feeder cursor')
+                ref,target={'folder':'Bricks','plan':payload['plan'],'cursor':cursor},('feed',jid)
+            elif kind == 'catalogplan' and parent:
                 ref, target = parent, ('pending', jid)
             elif kind in ('strictsource', 'bricksplate'):
                 if parent:
@@ -1174,7 +1178,11 @@ def sync_catalog_terminal(root, records, state, reason):
                 with os.fdopen(rfd,encoding='utf8') as stream:doc=json.load(stream)
                 changed=False
                 for ref,(kind,jid) in updates:
-                    if kind=='pending':
+                    if kind=='feed':
+                        for item in doc.get('pending_parts',[]):
+                            if item.get('status')=='WAITING' and item.get('feed_index',-1)>=ref['cursor']:
+                                item['status']=state;item['reason']=str(reason)[:500];changed=True
+                    elif kind=='pending':
                         item=next((x for x in doc.get('pending_parts',[]) if x.get('job_id')==jid),None)
                         if item and item.get('status')=='WAITING':
                             item['status']=state;item['reason']=str(reason)[:500];changed=True
@@ -1200,6 +1208,9 @@ def sync_catalog_terminal(root, records, state, reason):
                         os.replace(tmp,report)
                     finally:
                         if os.path.exists(tmp):os.unlink(tmp)
+                if any(target[0]=='feed' for _,target in updates):
+                    feed=os.path.join(path,'.feed.json')
+                    if os.path.isfile(feed) and not os.path.islink(feed):os.unlink(feed)
             finally:os.close(fd)
         except FileNotFoundError:
             pass
