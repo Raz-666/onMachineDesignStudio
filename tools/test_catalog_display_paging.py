@@ -116,3 +116,19 @@ class CatalogDisplayPaging(unittest.TestCase):
             with self.assertRaises(ValueError):intake.catalog_page(str(root),'Teileplan-'+'b'*32,'pending',0)
             (folder/'manifest.json').unlink();(folder/'manifest.json').symlink_to(root.parent/'outside.json')
             with self.assertRaises(OSError):intake.catalog_page(str(root),key,'pending',0)
+
+class RetryPageStatus(unittest.TestCase):
+    def test_retry_countdown_is_read_from_persistent_journal_after_restart(self):
+        import time
+        from r2_durable_queue import DurableQueue
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();key,folder=CatalogDisplayPaging().make_plan(root)
+            jid='%032x'%257
+            db=DurableQueue(data)
+            with db._connect() as sql:
+                sql.execute("INSERT INTO jobs VALUES(?,?,?,'queued',0,0,?)",(jid,'catalogplan','{}','Catalogue network failed - old cache retained'))
+                sql.execute('INSERT INTO job_retries(job_id,attempts,due) VALUES(?,?,?)',(jid,2,time.time()+90))
+            db.close()
+            label=intake.catalog_page(str(root),key,'pending',256)[2][0][1]
+            self.assertTrue(label.startswith('Netz 257x P256 C4 '),label)
+            self.assertRegex(label,r' C4 8[89]s$| C4 90s$')

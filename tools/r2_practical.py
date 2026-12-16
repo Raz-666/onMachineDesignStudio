@@ -398,7 +398,8 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
                 from r2_retry_policy import is_transient, is_remote_unavailable
                 if (defer_remote and submit_plates is not None and is_remote_unavailable(exc)
                         and not row.get('local_minifig_bundle')):
-                    pending_rows.append(deepcopy(row))
+                    pending=deepcopy(row);pending['_retry_reason']=str(exc)[:500]
+                    pending_rows.append(pending)
                     continue
                 if is_transient(exc) or not allow_partial:raise
                 issue=dict(position=original_index+1,part=row['id'],color=str(row['color']),

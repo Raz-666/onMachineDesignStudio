@@ -386,6 +386,11 @@ def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_
         raise CatalogError('Bricks: ungueltige Quell-Farb-ID')
     for index,row in enumerate(rows):
         tick();mesh,source=part_mesh(http,row['data'],tick)
+        stale=getattr(http,'stale_urls',())
+        if stale:
+            source['cached_during_outage_urls']=list(stale)
+            for dependency in source.get('dependencies',{}).values():
+                if dependency.get('url') in stale:dependency['cached_during_outage']=True
         if row['data'].get('part_num') in getattr(http,'unverified_mapping',[]):
             source['mapping_verified']=False
             source['mapping_note']='Same-number LDraw source without verified catalogue mapping'

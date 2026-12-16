@@ -35,6 +35,8 @@ class Replay:
         record=json.loads(raw)
         if record.get('schema')!='r2-frozen-catalog/1' or not isinstance(record.get('entries'),dict):raise CatalogError('Originalquelle ungueltig')
         self.data=record['entries'];self.tick=tick
+        self.stale_urls=record.get('stale_urls',[])
+        if not isinstance(self.stale_urls,list) or any(not isinstance(x,str) for x in self.stale_urls):raise CatalogError('Originalquelle Cache-Metadaten ungueltig')
         self.unverified_mapping=record.get('unverified_mapping',[])
         if not isinstance(self.unverified_mapping,list):raise CatalogError('Originalquelle Metadaten ungueltig')
     def get(self,url,force=False,missing=False):
@@ -62,6 +64,8 @@ def capture_part(http,row,settings,tick=lambda:None):
         prepare(capture,[dict(row,geometry=geometry)],tick)
     record=json.loads(capture.serialize())
     record['unverified_mapping']=exact.fallback_ids
+    stale=getattr(http,'stale_urls',set())
+    record['stale_urls']=sorted(url for url in stale if 'get:'+url in capture.data or 'json:'+url in capture.data)
     raw=json.dumps(record,ensure_ascii=True,sort_keys=True,separators=(',',':'),allow_nan=False).encode()
     if len(raw)>MAX_CAPTURE:raise CatalogError('Originalquelle zu gross fuer Plattenkopie')
     return raw

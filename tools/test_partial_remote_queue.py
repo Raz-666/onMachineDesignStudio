@@ -34,6 +34,8 @@ class PartialRemote(unittest.TestCase):
             doc=json.loads(manifest.read_text());self.assertEqual(1,len(doc['plates']))
             self.assertEqual(('3002',2,'WAITING'),tuple(doc['pending_parts'][0][x] for x in ('part','quantity','status')))
             self.assertEqual('strictsource',db.queued()[0][1]);self.assertEqual(1,db.retry_waiting())
+            import r2_queue_intake as intake
+            self.assertTrue(intake.catalog_page(str(root),manifest.parent.name,'pending',0)[2][0][1].startswith('Netz 2x 3002'))
             # Available plate can finish independently of the remote part.
             jid,kind,payload=db.queued()[0];env['_spawn_job']('available','a',env['_durable_job'](kind,payload),replay_id=jid)
             rid=state['job_ids']['a']
@@ -79,6 +81,8 @@ class PartialRemote(unittest.TestCase):
             doc=json.loads(Path(files[0]).read_text())
             self.assertEqual(1,len(doc['plates']));self.assertEqual(3,doc['pending_parts'][0]['quantity'])
             self.assertEqual([],doc['missing_parts']);self.assertEqual(1,db.retry_waiting())
+            import r2_queue_intake as intake
+            self.assertTrue(intake.catalog_page(str(root),Path(files[0]).parent.name,'pending',0)[2][0][1].startswith('Netz 3x 3002'))
             self.assertEqual('bricksplate',db.queued()[0][1])
             # Slicing the available plate does not wait for the remote row.
             def emit(src,payload,directory,tick,**kwargs):

@@ -299,8 +299,9 @@ class CatalogTests(unittest.TestCase):
 
     def test_menu_legacy_hidden_separate_rc_and_botanicals_and_all_rows(self):
         cfg=config('menus/lcd_menues.cfg')
-        for suffix in ('cat','fig','create','q','botanicals'):
+        for suffix in ('cat','fig','create','q'):
             self.assertEqual(cfg['menu __main __gen __bricks __'+suffix]['enable'],'{False}')
+        self.assertIn('GEN_BOTANICALS',cfg['menu __main __gen __bricks __botanicals']['enable'])
         for root in ('__main __gen __bricks __online','__main __gen __rc'):
             for i in range(8):self.assertIn('menu '+root+' __view __p'+str(i),cfg)
         self.assertIn('menu __main __gen __bricks __originals',cfg)

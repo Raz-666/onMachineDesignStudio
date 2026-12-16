@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.40'
+POSTPROC_RELEASE = 'R2-2026-12-12.41'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -33738,6 +33738,7 @@ def watch(directory, interval=5.0, once=False):
                     tick();jid=uuid.uuid4().hex;ids.append(jid)
                     pending_parts.append(dict(job_id=jid,part=str(row['id']),color=str(row['color']),quantity=row['quantity'],status='WAITING'))
                     deferred.append((jid,_catalog_deferred_payload(directory,jid,dict(action='practical',rows=[row],settings=settings,ram_mb=ram_mb,
+                        retry_reason=str(row.get('_retry_reason',''))[:500],
                         plan_root=os.path.basename(os.path.abspath(directory)),deferred_single=True,progress_parent=dict(folder='BricksPractical',plan=os.path.basename(folder),job_id=jid)))))
                 for issue in (failed_parts or []):
                     pending_parts.append(dict(issue,job_id=uuid.uuid4().hex,status='FAILED'))
@@ -34167,7 +34168,7 @@ def watch(directory, interval=5.0, once=False):
                                 pending_parts.append(dict(job_id=jid,position=position,part=str(row['id']),
                                                           color=str(row['color']),quantity=row['quantity'],status='WAITING'))
                                 deferred.append((jid,_catalog_deferred_payload(directory,jid,dict(action='gcode',rows=[row],settings=settings,
-                                    plan_root=os.path.basename(os.path.abspath(directory)),deferred_single=True,progress_parent=dict(folder='Bricks',plan=os.path.basename(folder),job_id=jid)))))
+                                    retry_reason=str(exc)[:500],plan_root=os.path.basename(os.path.abspath(directory)),deferred_single=True,progress_parent=dict(folder='Bricks',plan=os.path.basename(folder),job_id=jid)))))
                                 continue
                             if is_transient(exc): raise
                             issue=dict(position=position,part=str(row['id']),color=str(row['color']),quantity=row['quantity'],reason=str(exc)[:500])
@@ -34367,7 +34368,7 @@ def watch(directory, interval=5.0, once=False):
                 store=Store()
                 try:
                     settings=parse_request(repr(payload['settings']))
-                    http=HTTP(store.root,tick=_job_tick)
+                    http=HTTP(store.root,tick=_job_tick,stale_on_error=True)
                     if action=='gcode':
                         if sum(int(row['quantity']) for row in rows) >= _JOB_STATE['durable_journal'].MAX_PENDING:
                             outputs=_submit_large_strict_plan(rows,settings,_job_tick)

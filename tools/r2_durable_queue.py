@@ -255,6 +255,10 @@ class DurableQueue:
                            [(jid,kind,text,now,now) for jid,kind,text in rows])
             db.executemany('INSERT INTO job_retries(job_id,attempts,due) VALUES(?,?,?)',
                            [(jid,0,now+(0 if feed_mode else 30)) for jid in deferred_ids])
+            # Preserve why a position was deferred even before its first retry.
+            for jid,payload in deferred:
+                reason=str(payload.get('retry_reason',''))[:500]
+                if reason:db.execute('UPDATE jobs SET detail=? WHERE id=?',(reason,jid))
         return [row[0] for row in rows]
 
     def queued(self):

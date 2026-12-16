@@ -98,8 +98,20 @@ class SupplementalHTTP:
         return self.http.get(url,force=force,missing=missing)
 
     def annotate(self,provenance):
+        stale=getattr(self.http,'stale_urls',set())
         for info in provenance.get('dependencies',{}).values():
             if info.get('url') in self.served:info['local_supplemental_source']=self.served[info['url']]
+            if info.get('url') in stale:info['cached_during_outage']=True
+        # Limit the annotation to this part, not earlier lookups made by the
+        # same HTTP session while preparing another row.
+        used={info.get('url') for info in provenance.get('dependencies',{}).values()}
+        palette=provenance.get('palette_source') or {}
+        if isinstance(palette,dict):used.add(palette.get('url'))
+        from urllib.parse import quote
+        ident=provenance.get('part_num')
+        if isinstance(ident,str):used.add('https://rebrickable.com/api/v3/lego/parts/'+quote(ident,safe='')+'/')
+        relevant=sorted(url for url in stale if url in used)
+        if relevant:provenance['cached_during_outage_urls']=relevant
         return provenance
 
 

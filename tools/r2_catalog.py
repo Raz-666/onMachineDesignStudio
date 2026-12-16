@@ -72,11 +72,13 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 class HTTP:
     HOSTS = {'rebrickable.com', 'library.ldraw.org', 'api.github.com'}
 
-    def __init__(self, root=None, config=None, tick=lambda: None):
+    def __init__(self, root=None, config=None, tick=lambda: None, stale_on_error=False):
+        self.stale_on_error = bool(stale_on_error)
         self.root = Path(root or local_root()) / 'http'
         self.config = settings() if config is None else config
         self.tick = tick
         self.last = 0
+        self.stale_urls = set()
 
     def get(self, url, force=False, missing=False):
         parsed = urllib.parse.urlsplit(url)
@@ -84,8 +86,25 @@ class HTTP:
                 or parsed.username or parsed.password or parsed.port not in (None, 443)):
             raise CatalogError('Catalogue URL refused')
         p = self.root / (hashlib.sha256(url.encode()).hexdigest() + '.bin')
-        if not force and p.is_file() and time.time()-p.stat().st_mtime < 86400:
-            return p.read_bytes()
+        def cached():
+            # Never follow a cache symlink or read an unbounded response.
+            try:
+                import stat
+                fd=os.open(p,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+                with os.fdopen(fd,'rb') as stream:
+                    st=os.fstat(stream.fileno())
+                    if not stat.S_ISREG(st.st_mode) or st.st_size>32*1024*1024:return None
+                    data=stream.read(32*1024*1024+1)
+                    if len(data)>32*1024*1024:return None
+                    return data,st.st_mtime
+            except OSError:return None
+        saved=None if force else cached()
+        if saved is not None and time.time()-saved[1] < 86400:
+            return saved[0]
+        def offline_copy():
+            if saved is None or not self.stale_on_error:return None
+            self.stale_urls.add(url)
+            return saved[0]
         headers = {'User-Agent': 'R2-Catalog/26.40'}
         if parsed.hostname == 'rebrickable.com':
             if not parsed.path.startswith('/api/v3/lego/'):
@@ -119,9 +138,14 @@ class HTTP:
             data = b''.join(chunks)
         except urllib.error.HTTPError as exc:
             if missing and exc.code == 404:
-                return None  # no sticky missing marker for transient/network errors
+                return None  # a verified 404 must not be disguised as a cached hit
+            if exc.code==429 or 500<=exc.code<=599:
+                old=offline_copy()
+                if old is not None:return old
             raise CatalogError('Catalogue HTTP %d - old cache retained' % exc.code) from None
         except (OSError, urllib.error.URLError):
+            old=offline_copy()
+            if old is not None:return old
             raise CatalogError('Catalogue network failed - old cache retained') from None
         atomic(p, data)
         return data

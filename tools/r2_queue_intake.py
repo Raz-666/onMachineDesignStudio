@@ -642,7 +642,8 @@ def _persist_locked(root, kind, values, request_id):
         dbpath=os.path.join(os.path.dirname(os.path.abspath(root).rstrip('/')),'.r2-generator-queue.sqlite3')
         saved=None
         if os.path.isfile(dbpath) and not os.path.islink(dbpath):
-            db=sqlite3.connect('file:'+dbpath+'?mode=ro',uri=True,timeout=5)
+            from pathlib import Path
+            db=sqlite3.connect(Path(dbpath).as_uri()+'?mode=ro',uri=True,timeout=5)
             try:
                 row=db.execute('SELECT kind,payload FROM jobs WHERE id=?',(request_id,)).fetchone()
                 if row and row[0]=='intake:botanicals':
@@ -1015,10 +1016,31 @@ def catalog_page(root, key, kind, offset):
                                color='0',quantity=len(plate.get('instances',[])) or 1,status=plate['status'])
     total=sum(1 for _ in entries())
     offset=min((offset//8)*8,((max(0,total-1))//8)*8)
-    rows=[]
+    # The journal, not the report projection, is authoritative for retries.
+    # Read only this page off the Klipper reactor, so a large plan remains
+    # bounded and the wait time survives both a restart and report failures.
+    page=[]
     for index,item in enumerate(entries()):
         if index<offset:continue
         if index>=offset+8:break
+        page.append(item)
+    retries={}
+    if kind=='pending':
+        ids=[str(x.get('job_id','')) for x in page if re.fullmatch(r'[0-9a-f]{32}',str(x.get('job_id','')))]
+        dbpath=os.path.join(os.path.dirname(root.rstrip('/')),'.r2-generator-queue.sqlite3')
+        if ids and os.path.isfile(dbpath) and not os.path.islink(dbpath):
+            try:
+                from pathlib import Path
+                db=sqlite3.connect(Path(dbpath).as_uri()+'?mode=ro',uri=True,timeout=1)
+                try:
+                    query=('SELECT j.id,j.state,j.detail,r.attempts,r.due FROM jobs j '
+                           'LEFT JOIN job_retries r ON r.job_id=j.id WHERE j.id IN ('+','.join('?' for _ in ids)+')')
+                    retries={row[0]:row[1:] for row in db.execute(query,ids)}
+                finally:db.close()
+            except (OSError,sqlite3.Error):
+                logging.exception('catalog retry page unavailable')
+    rows=[]
+    for item in page:
         part=re.sub(r'[^A-Za-z0-9._-]','',str(item.get('part','')))[:24] or 'Teil'
         color=re.sub(r'[^0-9]','',str(item.get('color','')))[:6] or '0'
         qty=max(0,min(int(item.get('quantity',0)),100000))
@@ -1029,7 +1051,18 @@ def catalog_page(root, key, kind, offset):
                 rows.append(['','Ungültiger Eintrag']);continue
             status=item.get('status','WAITING')
             prefix='Abbr ' if status=='CANCELLED' else ('Fehl ' if status=='FAILED' or item.get('failed_plates') else '')
-            rows.append([jid,'%s%sx %s C%s'%(prefix,qty,part,color)])
+            suffix=''
+            info=retries.get(jid)
+            if status=='WAITING' and info and (info[2] or info[1]):
+                state,reason,attempts,due=info
+                if state=='queued':
+                    reason=str(reason or '')
+                    if reason.startswith(('Catalogue network failed','Catalogue HTTP')):prefix='Netz '
+                    else:prefix='Erneut '
+                    remaining=max(0,int(float(due or 0)-time.time()+0.999))
+                    suffix=' %ds'%remaining if remaining else ' jetzt'
+                elif state=='running':prefix='Arbeitet '
+            rows.append([jid,'%s%sx %s C%s%s'%(prefix,qty,part,color,suffix)])
     return offset,total,rows
 
 
