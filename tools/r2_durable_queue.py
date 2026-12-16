@@ -330,6 +330,49 @@ class DurableQueue:
             self._discard_snapshot(jid)
             self._discard_output_stage(jid)
 
+    def reconcile_catalog_history(self, cursor=0, limit=128):
+        """Reconcile older receipts in small batches while the machine is idle.
+
+        The immediate restart pass is intentionally bounded. This cursor-based
+        pass also reaches records older than that window, without holding a
+        full queue history in memory or monopolising a slow controller.
+        Queue state remains authoritative; missing user-removed reports are
+        left alone by the existing projection functions.
+        """
+        if type(cursor) is not int or cursor < 0 or type(limit) is not int or not 1 <= limit <= 256:
+            raise ValueError('invalid catalog reconciliation cursor')
+        with self._connect() as db:
+            rows=list(db.execute(
+                "SELECT j.rowid,j.id,j.kind,j.payload,j.state,j.detail,coalesce(b.receipt,'') "
+                "FROM jobs j LEFT JOIN plate_batches b ON b.parent_id=j.id "
+                "WHERE j.rowid>? AND j.kind IN ('catalogplan','strictsource','bricksplate') "
+                "AND j.state IN ('completed','failed','cancelled') "
+                "ORDER BY j.rowid LIMIT ?", (cursor,limit)))
+        if not rows:return cursor, True
+        completed=[]; terminals={}; base=os.path.dirname(self.path)
+        from r2_queue_intake import complete_pending_part
+        for rowid,jid,kind,text,state,detail,rel in rows:
+            record=(jid,kind,text)
+            if state == 'completed':
+                if kind in ('strictsource','bricksplate'):completed.append(record)
+                elif rel:
+                    try:
+                        payload=json.loads(text)['data'];parent=payload.get('progress_parent')
+                        parts=rel.split(os.sep)
+                        if not parent or len(parts)<3 or any(p in ('','.','..') for p in parts):continue
+                        root=os.path.join(base,parts[0]);child=os.path.abspath(os.path.join(base,rel))
+                        if os.path.commonpath((root,child))!=root:continue
+                        complete_pending_part(root,parent,[child])
+                    except (OSError,ValueError,TypeError,KeyError) as exc:
+                        print('[queue] old deferred receipt reconciliation skipped: %s'%exc,flush=True)
+            else:
+                terminals.setdefault((state,detail),[]).append(record)
+        if completed:self._sync_catalog_completed(completed)
+        for (state,detail),records in terminals.items():
+            if state=='cancelled':self._sync_cancelled_reports(records,detail or 'cancelled')
+            self._sync_catalog_terminal(records,state.upper(),detail or state)
+        return rows[-1][0], len(rows)<limit
+
     def reconcile_deferred_plans(self):
         """Finish receipt updates if power failed after a child-batch commit."""
         from r2_queue_intake import complete_pending_part

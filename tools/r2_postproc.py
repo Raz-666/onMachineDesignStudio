@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.32'
+POSTPROC_RELEASE = 'R2-2026-12-12.33'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -6697,8 +6697,7 @@ def _catalog_missing_script(items):
         rows.append('%sx %s C%s'%(quantity,part,color))
     text=json.dumps(rows,ensure_ascii=True,separators=(',',':'))
     return ("SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=missing_rows VALUE='%s'\n"
-            'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=missing_total VALUE=%d\n'
-            'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=missing_page VALUE=0')%(text,len(items or []))
+            'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=missing_total VALUE=%d')%(text,len(items or []))
 
 
 def _catalog_pending_script(items, plan=None, total=0):
@@ -6715,12 +6714,12 @@ def _catalog_pending_script(items, plan=None, total=0):
         rows.append([jid,'%s%sx %s C%s'%(prefix,quantity,part,color)])
     text=json.dumps(rows,ensure_ascii=True,separators=(',',':'))
     script=("\nSET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending_parts VALUE='%s'\n"
-            'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending_parts_page VALUE=0\n'
             'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending_parts_total VALUE=%d')%(text,len(items or []))
     if plan and re.fullmatch(r'(?:Teileplan|Batch)-[0-9a-f]{32}',str(plan)):
-        script += ("\nSET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=progress_key VALUE='\"%s\"'\n"
+        script += ("\nCATALOG_PROGRESS_PLAN KEY=%s\n"
+                   "SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=progress_key VALUE='\"%s\"'\n"
                    'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=ready_parts VALUE=0\n'
-                   'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=requested_parts VALUE=%d')%(plan,max(0,int(total)))
+                   'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=requested_parts VALUE=%d')%(plan,plan,max(0,int(total)))
     return script
 
 
@@ -34198,12 +34197,12 @@ def watch(directory, interval=5.0, once=False):
                     try:
                         result=complete_pending_part(directory,progress,outputs)
                         _JOB_STATE['catalog_progress_restored']=False
-                        _job_report('CATALOG_PENDING_PARTS ACTION=done ID=%s'%progress['job_id'])
+                        _job_report('CATALOG_PENDING_PARTS ACTION=done KEY=%s ID=%s'%(progress['plan'],progress['job_id']))
                         if result=='MISSING':
                             item=rows[0]
                             ident=re.sub(r'[^A-Za-z0-9._-]','',str(item['id']))[:24]
                             color=re.sub(r'[^0-9]','',str(item['color']))[:6]
-                            _job_report('CATALOG_MISSING ACTION=append ITEM=%dx_%s_C%s'%(item['quantity'],ident,color))
+                            _job_report('CATALOG_MISSING ACTION=append KEY=%s ITEM=%dx_%s_C%s'%(progress['plan'],item['quantity'],ident,color))
                         _job_report('RESPOND MSG="Bricks: Nachholposition %s"' % ('nicht verfuegbar' if result=='MISSING' else 'als Platten eingeplant'))
                     except (OSError,ValueError,KeyError,TypeError) as error:
                         print('[Bricks] Nachholstatus nicht aktualisiert: %r'%error,flush=True)
@@ -35006,6 +35005,7 @@ def watch(directory, interval=5.0, once=False):
     _pb_hint202 = {'t': 0.0}   # R202: klippy-down advice rate limiter
     _idle_since167 = None          # R167: busy->idle grace timer
     _durable_try = [-1e9]          # retry journal ownership without polling
+    _catalog_history = [0, False]  # bounded older receipt repair during idle
     _durable_seen = set()          # already restored ids, including finished jobs
     _durable_notice = [-1e9]       # visible errors, rate limited
     try:
@@ -35088,6 +35088,13 @@ def watch(directory, interval=5.0, once=False):
                     journal = DurableQueue(os.path.dirname(os.path.abspath(directory).rstrip('/')), output_root=directory)
                     _JOB_STATE['durable_journal'] = journal
                     atexit.register(journal.close)
+                if not busy and not _JOB_STATE.get('busy') and not _catalog_history[1]:
+                    try:
+                        _catalog_history[:]=journal.reconcile_catalog_history(_catalog_history[0])
+                        if _catalog_history[1]:_JOB_STATE['catalog_progress_restored']=False
+                    except Exception as exc:
+                        # Optional historical projection must never stop real jobs.
+                        print('[queue] older receipt repair deferred: %r' % exc, flush=True)
                 if not _JOB_STATE.get('catalog_progress_restored'):
                     _JOB_STATE['catalog_progress_restored']=_restore_catalog_progress(directory)
                 with _JOB_STATE['lock']:

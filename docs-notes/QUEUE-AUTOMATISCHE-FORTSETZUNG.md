@@ -74,3 +74,16 @@ erreichbare Position wird separat wiederholt und hält andere nicht auf. Der
 Fortschritt und die noch wartenden Abschnitte stehen im Teileplan. Am Display
 werden bis zu 256 Einträge gleichzeitig angezeigt; die Gesamtzahl bleibt
 sichtbar und die vollständige Liste steht im Manifest.
+
+Der spätere Abgleich älterer Queue-Quittungen läuft im echten Leerlauf in
+kleinen Abschnitten. So werden auch Einträge jenseits der zuletzt beim Start
+geprüften 1000 Jobs erreicht, ohne die gesamte Historie in den Speicher zu
+laden. Während eines gehaltenen Wartedrucks und während einer laufenden
+Erzeugung wird dieser zusätzliche historische Abgleich ausgesetzt; die
+normale Warteschlange bleibt davon unabhängig.
+
+Die Listen „Wart/Fehl“ und Fehlteile behalten ihre gewählte Seite bei
+Aktualisierungen. Nachholmeldungen eines anderen Teileplans verändern nicht die
+aktuelle Anzeige. „Bereit“ bezeichnet erzeugte Teile-Dateien, nicht bereits
+physisch gedruckte Teile. Die Fehlpositionen nennen jeweils Teilenummer, Farbe
+und Stückzahl.

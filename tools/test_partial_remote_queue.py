@@ -148,6 +148,37 @@ class PartialRemote(unittest.TestCase):
         other=render(cfg.get('gcode_macro CATALOG_PROGRESS','gcode'),p,{'KEY':'Batch-'+'c'*32,'READY':'2','TOTAL':'3'})
         self.assertNotIn('VARIABLE=ready_parts',other)
 
+    def test_display_pages_survive_refresh_and_late_updates_stay_in_their_plan(self):
+        import r2_postproc as pp
+        from test_release40_catalogues import config, render
+        key = 'Batch-' + 'b' * 32
+        other = 'Batch-' + 'c' * 32
+        self.assertNotIn('VARIABLE=missing_page', pp._catalog_missing_script([]))
+        self.assertNotIn('VARIABLE=pending_parts_page', pp._catalog_pending_script([], key, 10))
+        cfg = config('macros/19_bricks.cfg')
+        ui = {'progress_key': key, 'missing_rows': [str(i) for i in range(10)], 'missing_page': 1,
+              'missing_total': 10, 'pending_parts': [['a'*32, str(i)] for i in range(10)],
+              'pending_parts_page': 1}
+        printer = {'gcode_macro _CATALOG_UI': ui}
+        pending = cfg.get('gcode_macro CATALOG_PENDING_PARTS', 'gcode')
+        missing = cfg.get('gcode_macro CATALOG_MISSING', 'gcode')
+        plan = cfg.get('gcode_macro CATALOG_PROGRESS_PLAN', 'gcode')
+        self.assertIn('Warten oder Fehler: 8', render(pending, printer, {'SLOT':'0'}))
+        self.assertIn('Fehlt: 8', render(missing, printer, {'SLOT':'0'}))
+        ui['pending_parts'] = ui['pending_parts'][:2]
+        ui['missing_rows'] = ui['missing_rows'][:2]
+        self.assertIn('Warten oder Fehler: 0', render(pending, printer, {'SLOT':'0'}))
+        self.assertIn('Fehlt: 0', render(missing, printer, {'SLOT':'0'}))
+        self.assertNotIn('VARIABLE=missing_page', render(plan, printer, {'KEY':key}))
+        self.assertIn('VARIABLE=missing_page VALUE=0', render(plan, printer, {'KEY':other}))
+        self.assertNotIn('SET_GCODE_VARIABLE', render(pending, printer, {'ACTION':'done', 'KEY':other, 'ID':'a'*32}))
+        self.assertNotIn('SET_GCODE_VARIABLE', render(missing, printer, {'ACTION':'append', 'KEY':other, 'ITEM':'3x_3001_C1'}))
+        self.assertIn('VARIABLE=pending_parts', render(pending, printer, {'ACTION':'done', 'KEY':key, 'ID':'a'*32}))
+        self.assertIn('VARIABLE=missing_rows', render(missing, printer, {'ACTION':'append', 'KEY':key, 'ITEM':'3x_3001_C1'}))
+        self.assertIn('Positionen fehlen', render(missing, printer, {'ACTION':'count'}))
+        progress = cfg.get('gcode_macro CATALOG_PROGRESS', 'gcode')
+        self.assertIn('2/10 Teile bereit', render(progress, printer, {'KEY':key, 'READY':'2', 'TOTAL':'10'}))
+
     def test_botanical_queues_available_while_another_position_waits(self):
         import r2_queue_intake as intake
         from test_catalog_preparation_queue import SETTINGS
