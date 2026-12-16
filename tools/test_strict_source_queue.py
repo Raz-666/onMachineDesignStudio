@@ -41,7 +41,14 @@ class StrictSources(unittest.TestCase):
             node=copy.deepcopy(FUNCTIONS['_submit_strict_source_plates'])
             exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<strict planner>','exec'),env)
             rows=basket(1)+[{'id':'absent','color':'4','quantity':2,'data':{'part_num':'absent'}}]
-            manifest=env['_submit_strict_source_plates'](source(prism(box(0,0,8,8))),rows,settings(),lambda:None)[0]
+            import r2_frozen_catalog as frozen
+            from r2_catalog import CatalogSourceMissing
+            capture=frozen.capture_part
+            def checked_missing(http,row,config,tick):
+                if row['id']=='absent':raise CatalogSourceMissing('source definitively absent')
+                return capture(http,row,config,tick)
+            with patch.object(frozen,'capture_part',side_effect=checked_missing):
+                manifest=env['_submit_strict_source_plates'](source(prism(box(0,0,8,8))),rows,settings(),lambda:None)[0]
             doc=json.loads(Path(manifest).read_text());self.assertEqual(1,len(db.queued()))
             self.assertEqual(('absent',2),(doc['missing_parts'][0]['part'],doc['missing_parts'][0]['quantity']))
 
@@ -194,3 +201,30 @@ class OwnedStrictRecovery(unittest.TestCase):
             (parent/'manifest.json').write_text(json.dumps({'plates':[{'file':f.name,'gcode_sha256':hashlib.sha256(b'original').hexdigest()}]}))
             payload={'plan':plan,'number':1,'job_id':jid}
             with self.assertRaisesRegex(ValueError,'differs'):recover(str(root),payload)
+
+    def test_published_strict_plate_recovers_without_frozen_source(self):
+        import r2_queue_intake as intake
+        import r2_bricks_gcode
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir();db=DurableQueue(d)
+            state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            nodes=[copy.deepcopy(FUNCTIONS[n]) for n in ('_submit_strict_source_plates','_durable_job')]
+            exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<strict missing source>','exec'),env)
+            report=Path(env['_submit_strict_source_plates'](source(prism(box(0,0,8,8))),basket(1),settings(),lambda:None)[0])
+            jid,kind,payload=db.queued()[0]
+            env['_spawn_job']('strict','first',env['_durable_job'](kind,payload),replay_id=jid)
+            with patch.object(intake,'update_strict_report',side_effect=OSError('temporary report error')):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            files=list(root.rglob('*.gcode'));self.assertEqual(1,len(files))
+            Path(resolve_snapshot(str(root),payload['source_copy'])).unlink()
+            db.close();db=DurableQueue(d);self.addCleanup(db.close)
+            with db._connect() as sql:sql.execute('UPDATE job_retries SET due=0')
+            state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<strict recovery>','exec'),env)
+            jid,kind,payload=db.queued()[0]
+            env['_spawn_job']('strict','replay',env['_durable_job'](kind,payload),replay_id=jid);rid=state['job_ids']['replay']
+            with patch.object(r2_bricks_gcode,'build',side_effect=AssertionError('must not rebuild')):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(rid)['state'],reg.get(rid))
+            self.assertEqual(files,list(root.rglob('*.gcode')))
+            self.assertEqual('DONE',json.loads(report.read_text())['plates'][0]['status'])

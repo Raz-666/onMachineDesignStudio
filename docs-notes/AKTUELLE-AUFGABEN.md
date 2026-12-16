@@ -670,7 +670,7 @@ alter Auswahl-/Recovery-Tests, weiterer historischer Unterschiede, des PDFs
 und der reale Druckertest sind noch offen; dies ist noch kein neuer
 installationsfertiger Kandidat.
 
-### Scale, Twist und Mirror: modale und helikale Bögen (R2-2026-12-12.52)
+### Scale, Twist und Mirror: modale und helikale Bögen (R2-2026-12-12.51)
 
 Die drei Modifikatoren verarbeiten G2/G3 mit nur einer Zielachse und I/J-
 Vollkreise bei bekannter Position, auch mit steigendem oder fallendem Z.
@@ -790,3 +790,15 @@ und Dateien, die im relativen Modus enden, können weiterhin durch die
 Sicherheitsprüfung abgelehnt werden. Startmakros dürfen für die Berechnung
 nicht als bekannte Position angenommen werden. Queue und Werkzeugkette nutzen
 dieselbe Verarbeitung.
+
+
+### Queue: fertige Ausgaben unabhängig von Quellen wiederfinden (.53)
+Ist eine Ausgabe bereits mit dauerhaftem Beleg veröffentlicht, wird sie bei
+der Wiederaufnahme zuerst anhand dieses Belegs und ihrer Prüfsumme geprüft.
+Eine danach fehlende Eingabekopie oder Textur-MAP verhindert die Bestätigung
+der fertigen Ausgabe nicht. Dies gilt für belegte Einzel-/Gruppenausgaben,
+Blocks-/Botanical-Ausgabebäume sowie Praxis- und strenge Bricksplatten; alte
+vorberechnete strenge Platten werden mit ihrem gespeicherten Hash geprüft.
+Fortschritt und Plattenberichte werden weiterhin aktualisiert. Veränderte
+Ausgaben werden nicht als eigene fertige Ausgabe ausgegeben. Existiert noch
+kein belastbarer Ausgabebeleg, ist die gespeicherte Quelle weiterhin nötig.

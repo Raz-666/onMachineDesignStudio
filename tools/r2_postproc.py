@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.52'
+POSTPROC_RELEASE = 'R2-2026-12-12.53'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -34188,20 +34188,6 @@ def watch(directory, interval=5.0, once=False):
         # again after reboot and refuse ordinary file replacement/edits.
         no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'labels', 'botanicals', 'catalogplan') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
         revision = tuple(payload.get('revision') or ())
-        if no_source:
-            if payload.get('source') or revision:
-                raise ValueError('unexpected source for source-free generator')
-            rel, src = '', None
-        else:
-            if payload.get('source_copy'):
-                from r2_queue_intake import resolve_snapshot
-                rel = str(payload.get('source', ''))
-                if (not rel or rel.startswith('/') or any(p in ('', '.', '..') for p in rel.split('/'))
-                        or any(ord(c) < 32 or c in '\\";' for c in rel)):
-                    raise ValueError('invalid queued source name')
-                src = resolve_snapshot(directory, payload['source_copy'])
-            else:
-                rel, src = _file_fix_target(directory, payload.get('source', ''))
         def run():
             # Final publication receipts belong to the durable id, not the
             # transient worker thread. Finish them before running a generator
@@ -34214,12 +34200,6 @@ def watch(directory, interval=5.0, once=False):
             output_job=job_id if kind in receipt_kinds else None
             tree_kind=('blocks' if kind=='blocks' else 'botanicals' if kind=='botanicals' and payload.get('values',{}).get('botanical_export_mode')!='PARTS' else None)
             tree_job=job_id if tree_kind else None
-            if not no_source and (not revision or _preview_key('',src)!=revision):
-                raise ValueError('Queued source changed or disappeared; submit again')
-            if kind=='texture' and payload.get('map_revision'):
-                map_path=payload.get('args',{}).get('map_file')
-                if not map_path or _preview_key('',map_path)!=tuple(payload['map_revision']):
-                    raise ValueError('Queued texture image changed or disappeared')
             def _register_optimized_profile(output):
                 tuned=_opt_snap_from_file(output)
                 if tuned:
@@ -34250,6 +34230,63 @@ def watch(directory, interval=5.0, once=False):
                     _job_report('RESPOND MSG="[queue] Fertige Ausgabe nach Neustart wiedergefunden"')
                     _JOB_REPORT_CONTEXT.output_finalized=True
                     return resumed
+            # A practical plate has its own sealed publication receipt, too.
+            # It still runs the progress/report path below after recovery.
+            plate_recovered = None
+            if kind == 'bricksplate' and job_id:
+                from r2_durable_output import recover as recover_plate_output
+                plate_recovered = recover_plate_output(directory, job_id, tick=_job_tick)
+            elif kind == 'strictsource' and payload.get('owned_output'):
+                from r2_strict_plate_recovery import recover as recover_strict_plate
+                if job_id and payload.get('job_id') != job_id:
+                    raise ValueError('strict plate job id mismatch')
+                plate_recovered = recover_strict_plate(directory, payload, tick=_job_tick)
+            elif kind == 'strictplate':
+                # Older precomputed plates have no spool receipt; their frozen
+                # SHA-256 and exact destination are their independent proof.
+                import hashlib
+                from r2_job_service import validate_job_output
+                folder, name = payload.get('folder'), payload.get('plate_name')
+                if (not isinstance(folder, str) or not re.fullmatch(r'OriginalGcode-V[0-9]+', folder) or
+                    not isinstance(name, str) or not re.fullmatch(r'V[0-9]+_Bricks_C[0-9]+_P[0-9]+\.gcode', name)):
+                    raise ValueError('invalid strict plate destination')
+                parent = os.path.join(directory, 'Bricks')
+                output_dir = os.path.join(parent, folder)
+                if os.path.islink(parent) or os.path.islink(output_dir) or not os.path.isdir(output_dir):
+                    raise ValueError('strict plate folder missing')
+                target = os.path.join(output_dir, name)
+                if os.path.lexists(target):
+                    if os.path.islink(target) or not os.path.isfile(target):
+                        raise ValueError('unsafe existing strict plate')
+                    digest = hashlib.sha256()
+                    with open(target, 'rb') as existing:
+                        for chunk in iter(lambda: existing.read(1024*1024), b''):
+                            _job_tick(); digest.update(chunk)
+                    if digest.hexdigest() != payload.get('sha256') or not validate_job_output(target,root_dir=directory)['ok']:
+                        raise ValueError('existing strict plate differs from saved job')
+                    plate_recovered = [target]
+            if plate_recovered is not None:
+                rel, src = '', None
+            elif no_source:
+                if payload.get('source') or revision:
+                    raise ValueError('unexpected source for source-free generator')
+                rel, src = '', None
+            else:
+                if payload.get('source_copy'):
+                    from r2_queue_intake import resolve_snapshot
+                    rel = str(payload.get('source', ''))
+                    if (not rel or rel.startswith('/') or any(p in ('', '.', '..') for p in rel.split('/'))
+                            or any(ord(c) < 32 or c in '\\";' for c in rel)):
+                        raise ValueError('invalid queued source name')
+                    src = resolve_snapshot(directory, payload['source_copy'])
+                else:
+                    rel, src = _file_fix_target(directory, payload.get('source', ''))
+            if not no_source and plate_recovered is None and (not revision or _preview_key('',src)!=revision):
+                raise ValueError('Queued source changed or disappeared; submit again')
+            if kind=='texture' and payload.get('map_revision'):
+                map_path=payload.get('args',{}).get('map_file')
+                if not map_path or _preview_key('',map_path)!=tuple(payload['map_revision']):
+                    raise ValueError('Queued texture image changed or disappeared')
             def _finalize_publication(staged_paths,tick=None):
                 # Finalize privately so a published, hashed output is immutable
                 # while its queue completion receipt is still pending.
@@ -34363,8 +34400,10 @@ def watch(directory, interval=5.0, once=False):
             elif kind == 'strictsource':
                 from r2_frozen_catalog import Replay, MAX_CAPTURE
                 from r2_bricks_gcode import build as strict_build
-                with open(src,'rb') as stream:raw=stream.read(MAX_CAPTURE+1)
-                frozen=Replay(raw,tick=_job_tick)
+                frozen = None
+                if plate_recovered is None:
+                    with open(src,'rb') as stream:raw=stream.read(MAX_CAPTURE+1)
+                    frozen=Replay(raw,tick=_job_tick)
                 from r2_queue_intake import update_strict_report
                 plan=payload['plan']
                 if not re.fullmatch(r'Teileplan-[0-9a-f]{32}',plan):raise ValueError('invalid strict plan')
@@ -34376,13 +34415,13 @@ def watch(directory, interval=5.0, once=False):
                         with open(planpath,encoding='utf8') as stream:document=json.load(stream)
                         jid=document['plates'][payload['number']-1]['job_id']
                     update_strict_report(directory,payload,jid,state,result=result,reason=reason)
-                recovered = None
+                recovered = plate_recovered
                 planpath=os.path.join(_gensub(directory,'bricks'),plan,'manifest.json')
                 with open(planpath,encoding='utf8') as stream:document=json.load(stream)
                 entry=document['plates'][payload['number']-1]
                 if entry.get('job_id') != payload.get('job_id',entry.get('job_id')):
                     raise ValueError('strict plate job does not match plan')
-                if entry.get('status') == 'DONE':
+                if recovered is None and entry.get('status') == 'DONE':
                     from r2_job_service import validate_job_output
                     names=entry.get('files') or []
                     if names and all(isinstance(p,str) and not os.path.isabs(p) and
@@ -34407,6 +34446,8 @@ def watch(directory, interval=5.0, once=False):
                     except Exception as report_error:
                         print('[strict] could not update plate report: %r' % report_error,flush=True)
                     raise
+                # Strict outputs are already published with their own hashes.
+                _JOB_REPORT_CONTEXT.output_finalized=True
                 save_plate('DONE',result=outputs)
                 try:
                     from r2_queue_intake import mark_catalog_plate
@@ -34418,42 +34459,50 @@ def watch(directory, interval=5.0, once=False):
                     _JOB_STATE['catalog_progress_restored']=False
                 _job_report('RESPOND MSG="Bricks Platte %d/%d fertig"' % (payload['number'],payload['total']))
             elif kind == 'strictplate':
-                import hashlib, shutil, tempfile
-                from r2_output_group import publish_group
-                from r2_job_service import validate_job_output
-                folder=payload['folder'];name=payload['plate_name']
-                if (not re.fullmatch(r'OriginalGcode-V[0-9]+',folder) or
-                    not re.fullmatch(r'V[0-9]+_Bricks_C[0-9]+_P[0-9]+\.gcode',name)):
-                    raise ValueError('invalid strict plate destination')
-                output_dir=os.path.join(directory,'Bricks',folder)
-                if os.path.islink(output_dir) or not os.path.isdir(output_dir):raise ValueError('strict plate folder missing')
-                with tempfile.TemporaryDirectory(prefix='.r2strict-',dir=output_dir) as private:
-                    stage=os.path.join(private,name);h=hashlib.sha256()
-                    with open(src,'rb') as inp,open(stage,'xb') as out:
-                        for block in iter(lambda:inp.read(1024*1024),b''):
-                            _job_tick();h.update(block);out.write(block)
-                        out.flush();os.fsync(out.fileno())
-                    if h.hexdigest()!=payload['sha256']:raise ValueError('strict plate checksum changed')
-                    check=validate_job_output(stage,root_dir=directory)
-                    if not check['ok']:raise ValueError('invalid strict plate: '+ '; '.join(check['errors']))
-                    target=os.path.join(output_dir,name)
-                    try:
-                        outputs=publish_group([(stage,target)],tick=_job_tick)
-                    except FileExistsError:
-                        # A previous run may have published just before power
-                        # loss. Accept only the identical validated plate.
-                        if os.path.islink(target) or not os.path.isfile(target):raise
-                        actual=hashlib.sha256()
-                        with open(target,'rb') as stream:
-                            for block in iter(lambda:stream.read(1024*1024),b''):
-                                _job_tick();actual.update(block)
-                        if actual.hexdigest()!=payload['sha256'] or not validate_job_output(target,root_dir=directory)['ok']:
-                            raise ValueError('existing strict plate differs from saved job')
-                        outputs=[target]
+                if plate_recovered is not None:
+                    outputs = plate_recovered
+                else:
+                    import hashlib, shutil, tempfile
+                    from r2_output_group import publish_group
+                    from r2_job_service import validate_job_output
+                    folder=payload['folder'];name=payload['plate_name']
+                    if (not re.fullmatch(r'OriginalGcode-V[0-9]+',folder) or
+                        not re.fullmatch(r'V[0-9]+_Bricks_C[0-9]+_P[0-9]+\.gcode',name)):
+                        raise ValueError('invalid strict plate destination')
+                    output_dir=os.path.join(directory,'Bricks',folder)
+                    if os.path.islink(output_dir) or not os.path.isdir(output_dir):raise ValueError('strict plate folder missing')
+                    with tempfile.TemporaryDirectory(prefix='.r2strict-',dir=output_dir) as private:
+                        stage=os.path.join(private,name);h=hashlib.sha256()
+                        with open(src,'rb') as inp,open(stage,'xb') as out:
+                            for block in iter(lambda:inp.read(1024*1024),b''):
+                                _job_tick();h.update(block);out.write(block)
+                            out.flush();os.fsync(out.fileno())
+                        if h.hexdigest()!=payload['sha256']:raise ValueError('strict plate checksum changed')
+                        check=validate_job_output(stage,root_dir=directory)
+                        if not check['ok']:raise ValueError('invalid strict plate: '+ '; '.join(check['errors']))
+                        target=os.path.join(output_dir,name)
+                        try:
+                            outputs=publish_group([(stage,target)],tick=_job_tick)
+                        except FileExistsError:
+                            # A previous run may have published just before power
+                            # loss. Accept only the identical validated plate.
+                            if os.path.islink(target) or not os.path.isfile(target):raise
+                            actual=hashlib.sha256()
+                            with open(target,'rb') as stream:
+                                for block in iter(lambda:stream.read(1024*1024),b''):
+                                    _job_tick();actual.update(block)
+                            if actual.hexdigest()!=payload['sha256'] or not validate_job_output(target,root_dir=directory)['ok']:
+                                raise ValueError('existing strict plate differs from saved job')
+                            outputs=[target]
+                # Never mutate a precomputed plate after its SHA has been fixed.
+                _JOB_REPORT_CONTEXT.output_finalized=True
             elif kind == 'bricksplate':
                 from r2_practical import build_plate
-                outputs, info = build_plate(src, payload, directory, tick=_job_tick,
-                                            durable_id=job_id, finalize=_finalize_publication)
+                if plate_recovered is not None:
+                    outputs, info = plate_recovered, {'recovered': True}
+                else:
+                    outputs, info = build_plate(src, payload, directory, tick=_job_tick,
+                                                durable_id=job_id, finalize=_finalize_publication)
                 if job_id:_JOB_REPORT_CONTEXT.output_finalized=True
                 if payload.get('job_id'):
                     try:
@@ -35116,7 +35165,7 @@ def watch(directory, interval=5.0, once=False):
                                         trusted_source=src))
             else:
                 raise ValueError('unknown durable generator')
-            if not no_source and _preview_key('', src) != revision:
+            if not no_source and plate_recovered is None and _preview_key('', src) != revision:
                 raise ValueError('Source changed during generation; inspect output and retry')
             if kind in ('stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit'):
                 label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt', 'giftbox': 'Giftbox', 'shape': 'Shape', 'seal': 'Seal', 'ties': 'Ties', 'angles': 'Angles', 'moldblank': 'Blank mold', 'frame': 'Frame', 'bricks': 'Bricks', 'figures': 'Figures', 'brickkit': 'Brick kit'}[kind]

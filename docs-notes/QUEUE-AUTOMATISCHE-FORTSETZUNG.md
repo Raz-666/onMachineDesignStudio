@@ -18,10 +18,10 @@ Doppelplanung nicht in jedem Fall erkennbar.
 
 Bereits veröffentlichte strenge und Praxis-Bricksplatten werden bei erneuter
 Ausführung nach Möglichkeit wiederverwendet; strenge vorberechnete Platten
-werden dafür auf ihren gespeicherten Hash geprüft. Bei anderen Generatoren
-kann ein Ausfall unmittelbar nach der Veröffentlichung und vor der
-Queue-Bestätigung eine zusätzliche kollisionsfrei benannte Datei erzeugen.
-Ein automatisches Wiederholen beliebiger dauerhafter Verarbeitungsfehler ist
+werden dafür auf ihren gespeicherten Hash geprüft. Für aktuelle dauerhafte Generatorjobs sichern Ausgabequittungen auch andere
+Einzel-, Gruppen- und Baum-Ausgaben vor erneuter Erzeugung; bei älteren Jobs
+ohne passenden Beleg kann eine zusätzliche kollisionsfrei benannte Datei
+entstehen. Ein automatisches Wiederholen beliebiger dauerhafter Verarbeitungsfehler ist
 noch nicht implementiert; solche Fehler werden weiterhin gemeldet. Es gibt
 keine Garantie, dass ein Auftrag bei fehlenden Quellen, nicht verfügbarem
 Speicher oder einem dauerhaft defekten Slicer erfolgreich abgeschlossen wird.
@@ -166,3 +166,15 @@ Blank Mold erzeugt wie gewünscht einen eigenen parametrischen Grundkörper und 
 Alle Muster der aktiven Textur-Engine, einschließlich der Nahtmuster, sind auch im Kettenvertrag wählbar. FUZZY, BUMPS und DISPLACE sowie Zufallswert, Unschärfe, Neigung und Bildplatzierung werden als Schritteinstellungen übernommen. Vorhandene ältere Ketten ohne Modus behalten die bisherige automatische Moduswahl.
 
 Für Bild-MAP wird die ausgewählte Bilddatei bei Queue-Annahme separat vom Preset eingefroren. Entstehen Zweige, erhält jeder Zweig eine eigene Bildkopie; spätere Änderung oder Entfernung des gewählten Bildes ändert bestehende Aufträge nicht. Auch DISPLACE mit MAP ist direkt anwählbar. Bildquellen fehlen weiterhin nicht stillschweigend: eine benötigte, nicht ausgewählte Datei wird vor Annahme gemeldet.
+
+
+### Fertige Ausgaben auch bei fehlender Quelle wiederfinden (.53)
+Nach einem Ausfall zwischen Veröffentlichung und Queue-Abschluss werden
+vorhandene, prüfsummengebundene Ausgaben vor der Quellprüfung wiedergefunden.
+Dies umfasst die gespeicherten Ausgabebelege für Generatoren und Modifikatoren,
+Blocks-/Botanical-Bäume und Praxisplatten; strenge Bricksplatten verwenden
+ihren eigenen Ausgabebeleg beziehungsweise den Hash älterer Fertigplatten.
+Auch wenn die Eingabekopie oder ein Texturbild danach fehlt, wird ein solcher
+bereits fertig erzeugter Auftrag abgeschlossen und sein Fortschritt gepflegt.
+Fehlt ein gültiger Ausgabebeleg, wird weiterhin die eingefrorene Quelle
+benötigt. Manipulierte Ausgaben werden nicht stillschweigend akzeptiert.
