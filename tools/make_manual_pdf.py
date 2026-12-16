@@ -1560,14 +1560,14 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     'BricksPractical and appear in the SD file list. Decorations are rendered in the body color and very fine '
     'features may be lost; remove supports and check fit. Strict-GCode remains available. Catalogue preparation '
     'is persistent. Remote originals are copied during preparation before individual plate jobs are queued.'),
-  P('LCD: Bricks > Fehlteile anzeigen, also in Botanicals, lists up to 256 missing entries; '
+  P('LCD: Bricks > Fehlteile anzeigen, also in Botanicals, pages through waiting and missing entries; '
     'the result report contains all entries and reasons. Bricks > Katalog > Jobs lets you set the '
     'free RAM reserve for practical slicing, default 256 MB. Same-number LDraw fallback is explicitly '
     'marked as an unverified catalogue mapping in the manifest.'),
-  P('Praxis-GCode and Praxis-Minifig first plan the complete batch, then save one persistent queue job per '
+  P('Praxis-GCode plans large baskets in sections and saves one persistent queue job per '
     'plate with its own frozen mesh. The queue counts all plates and shows the first eight waiting jobs. '
     'A later plate failure or cancellation does not delete completed plates. Strict Bricks also queues one '
-    'independently generated plate per copy if the queue has sufficient capacity; missing sources are reported.'),
+    'independently generated plate per copy in bounded sections; missing sources are reported.'),
   P("One quality rule applies to every generator (field-log rule): the nozzle never travels over an "
     "open hole or slot without retracting, no matter how short the hop. Every opening is a registered "
     "keep-out: label and screw holes, the cable-tie head channel and loop slot, the gasket groove, the "

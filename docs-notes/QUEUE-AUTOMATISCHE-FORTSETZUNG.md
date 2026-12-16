@@ -108,3 +108,13 @@ Seite erneut geladen, soweit sie noch existiert.
 Die Lesegrenze für einen einzelnen Teileplan liegt bei 48 MiB; größere oder
 beschädigte Berichte werden nicht ungeprüft geladen und bleiben als Datei im
 Ergebnisordner erhalten.
+
+Große Katalogkörbe werden bei der Annahme bis 16 MiB als private,
+prüfsummengebundene Auftragskopie gespeichert; kleinere und ältere Aufträge
+bleiben lesbar. Große Praxis-Bricks-Körbe werden abschnittsweise geplant. Für
+vorübergehend nicht erreichbare Geometrien läuft eine eigene Wiederholung,
+während verfügbare Abschnitte eigene Plattenjobs erhalten. Die gespeicherte
+Planliste zeigt auch noch nicht importierte Abschnitte. Interne Feeder belegen
+nicht die normale Annahmequote; ihre eigene Warteschlange und die Zahl der
+Plattenjobs bleiben begrenzt. Geometrie wird beim Vorbereiten des jeweiligen
+Abschnitts eingefroren, nicht schon beim Einreichen des gesamten Korbes.

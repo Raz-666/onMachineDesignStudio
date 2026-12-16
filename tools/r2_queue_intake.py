@@ -23,8 +23,25 @@ import time
 import uuid
 
 MAX_PENDING = 1000
+
+
+def normal_pending_count(db):
+    """Count ordinary work separately from bounded, internally generated feeders."""
+    count=0
+    for kind,text in db.execute("SELECT kind,payload FROM jobs WHERE state IN ('queued','running')"):
+        if kind=='catalogplan':
+            try:
+                data=json.loads(text)['data']
+                if (data.get('action') in ('strictfeed','practicalfeed') or
+                    (data.get('action') in ('gcode','practical') and data.get('feed_chunk') is True)):
+                    continue
+            except (ValueError,TypeError,KeyError,AttributeError):
+                pass
+        count+=1
+    return count
 MAX_PAYLOAD = 65536
 MAX_CATALOG_REPORT_BYTES = 48 * 1024 * 1024
+MAX_CATALOG_SNAPSHOT_BYTES = 16 * 1024 * 1024
 PLOT_SETTING_KEYS = ('plot_algorithm', 'plot_autocontrast', 'plot_bed_max_x', 'plot_bed_max_y',
     'plot_bed_min_x', 'plot_bed_min_y', 'plot_dot_gap', 'plot_extrude', 'plot_fil_z',
     'plot_invert', 'plot_mode', 'plot_off_x', 'plot_off_y', 'plot_off_z', 'plot_scale_x',
@@ -245,7 +262,7 @@ def _persist_cake_pair(root, values, request_id):
                 for previous,(_,text,_) in zip(existing,sources):
                     if previous and previous != ('intake:cake',text): raise ValueError('request id already used')
                 missing=sum(row is None for row in existing)
-                count=db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
+                count=normal_pending_count(db)
                 if count+missing>MAX_PENDING:raise ValueError('queue full')
                 now=time.time()
                 for previous,(jid,text,_) in zip(existing,sources):
@@ -319,7 +336,7 @@ def _persist_color_plates(root, kind, values, request_id):
         existing=[db.execute('SELECT kind,payload FROM jobs WHERE id=?',(jid,)).fetchone() for jid,_ in rows]
         for previous,(_,text) in zip(existing,rows):
             if previous and previous!=('intake:'+kind,text):raise ValueError('request id already used')
-        pending=db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
+        pending=normal_pending_count(db)
         if pending+sum(row is None for row in existing)>MAX_PENDING:raise ValueError('queue full')
         now=time.time()
         for previous,(jid,text) in zip(existing,rows):
@@ -329,6 +346,49 @@ def _persist_color_plates(root, kind, values, request_id):
         db.rollback();raise
     finally:db.close()
     return True
+
+
+def _store_catalog_snapshot(root, request_id, raw):
+    """Fsync a basket directly inside its marked, private request directory."""
+    base=_snapshot_base(root);request=os.path.join(base,request_id);role=os.path.join(request,'source')
+    for folder in (base,request,role):
+        try:
+            os.mkdir(folder,0o700);created=True
+        except FileExistsError:
+            created=False
+        if os.path.islink(folder) or not os.path.isdir(folder):raise ValueError('unsafe catalog snapshot directory')
+        if folder==request and created:
+            fd=os.open(os.path.join(folder,'.r2-managed-v1'),os.O_CREAT|os.O_EXCL|os.O_WRONLY|getattr(os,'O_NOFOLLOW',0),0o600)
+            try:os.fsync(fd)
+            finally:os.close(fd)
+            dirfd=os.open(folder,os.O_RDONLY|getattr(os,'O_DIRECTORY',0))
+            try:os.fsync(dirfd)
+            finally:os.close(dirfd)
+        parentfd=os.open(os.path.dirname(folder),os.O_RDONLY|getattr(os,'O_DIRECTORY',0))
+        try:os.fsync(parentfd)
+        finally:os.close(parentfd)
+    ref=request_id+'/source/basket.json';dest=os.path.join(role,'basket.json')
+    if os.path.lexists(dest):
+        saved=resolve_snapshot(root,ref)
+        fd=os.open(saved,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+        with os.fdopen(fd,'rb') as stream:
+            old=stream.read(MAX_CATALOG_SNAPSHOT_BYTES+1)
+        if old!=raw:raise ValueError('request id already has different catalog basket')
+        return ref
+    fd,tmp=tempfile.mkstemp(prefix='.pending-',dir=role)
+    try:
+        with os.fdopen(fd,'wb') as stream:
+            stream.write(raw);stream.flush();os.fsync(stream.fileno())
+        os.link(tmp,dest,follow_symlinks=False)
+        os.unlink(tmp);tmp=None
+        dirfd=os.open(role,os.O_RDONLY|getattr(os,'O_DIRECTORY',0))
+        try:os.fsync(dirfd)
+        finally:os.close(dirfd)
+    finally:
+        if tmp:
+            try:os.unlink(tmp)
+            except FileNotFoundError:pass
+    return ref
 
 
 def _persist_catalog_preparation_record(root, values, request_id, bundle=None):
@@ -346,8 +406,13 @@ def _persist_catalog_preparation_record(root, values, request_id, bundle=None):
         if not re.fullmatch(r'[0-9a-f]{64}',token):raise ValueError('catalog snapshot missing')
         catalog_home=os.environ.get('R2_CATALOG_HOME',os.path.expanduser('~/.local/share/r2-catalog'))
         path=os.path.join(catalog_home,'snapshots',token+'.json')
-        with open(path,'rb') as f:raw=f.read(MAX_PAYLOAD+1)
-        if len(raw)>MAX_PAYLOAD or hashlib.sha256(raw).hexdigest()!=token:raise ValueError('catalog snapshot invalid or too large')
+        fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+        with os.fdopen(fd,'rb') as f:
+            st=os.fstat(f.fileno())
+            if not stat.S_ISREG(st.st_mode) or st.st_size>MAX_CATALOG_SNAPSHOT_BYTES:
+                raise ValueError('catalog snapshot invalid or too large')
+            raw=f.read(MAX_CATALOG_SNAPSHOT_BYTES+1)
+        if len(raw)>MAX_CATALOG_SNAPSHOT_BYTES or hashlib.sha256(raw).hexdigest()!=token:raise ValueError('catalog snapshot invalid or too large')
         snapshot=json.loads(raw)
         if snapshot.get('domain')!='bricks' or not isinstance(snapshot.get('parts'),list):raise ValueError('invalid catalog basket')
         rows=snapshot['parts']
@@ -357,6 +422,14 @@ def _persist_catalog_preparation_record(root, values, request_id, bundle=None):
     body={'schema':1,'data':{'action':action,'settings':settings,'count':count,'rows':rows,'ram_mb':ram_mb}}
     if bundle is not None:body['data']['minifig_bundle']=bundle
     text=json.dumps(body,ensure_ascii=True,sort_keys=True,allow_nan=False)
+    if len(text.encode())>MAX_PAYLOAD and action in ('practical','gcode'):
+        # Keep the database record bounded, but own the complete basket before
+        # acknowledging it. A private copy survives changes/deletion of the
+        # catalogue's shared snapshot and is cleaned with this queue job.
+        ref=_store_catalog_snapshot(root,request_id,raw)
+        body['data'].pop('rows')
+        body['data']['rows_source']={'ref':ref,'sha256':token}
+        text=json.dumps(body,ensure_ascii=True,sort_keys=True,allow_nan=False)
     if len(text.encode())>MAX_PAYLOAD:raise ValueError('catalog preparation exceeds queue size')
     data_dir=os.path.dirname(os.path.abspath(root).rstrip('/'))
     path=os.path.join(data_dir,'.r2-generator-queue.sqlite3')
@@ -374,7 +447,7 @@ def _persist_catalog_preparation_record(root, values, request_id, bundle=None):
         previous=db.execute('SELECT kind,payload FROM jobs WHERE id=?',(request_id,)).fetchone()
         if previous and previous!=('catalogplan',text):raise ValueError('request id already used')
         if previous is None:
-            pending=db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
+            pending=normal_pending_count(db)
             if pending>=MAX_PENDING:raise ValueError('queue full')
             now=time.time();db.execute('INSERT INTO jobs(id,kind,payload,state,created,updated) VALUES(?,?,?,?,?,?)',
                 (request_id,'catalogplan',text,'queued',now,now))
@@ -387,7 +460,27 @@ def _persist_catalog_preparation_record(root, values, request_id, bundle=None):
 
 def _persist_catalog_preparation(root, values, request_id):
     if str(values.get('action','')) != 'minifig':
-        return _persist_catalog_preparation_record(root, values, request_id)
+        data_dir=os.path.dirname(os.path.abspath(root).rstrip('/'))
+        with snapshot_lock(data_dir):
+            valid=isinstance(request_id,str) and bool(re.fullmatch(r'[0-9a-f]{32}',request_id))
+            existed=valid and os.path.lexists(os.path.join(_snapshot_base(root),request_id))
+            try:
+                return _persist_catalog_preparation_record(root, values, request_id)
+            except BaseException:
+                if valid and not existed:
+                    dbpath=os.path.join(data_dir,'.r2-generator-queue.sqlite3')
+                    try:
+                        if not os.path.lexists(dbpath):absent=True
+                        elif os.path.islink(dbpath) or not os.path.isfile(dbpath):absent=False
+                        else:
+                            from pathlib import Path
+                            db=sqlite3.connect(Path(dbpath).as_uri()+'?mode=ro',uri=True,timeout=5)
+                            try:absent=db.execute('SELECT 1 FROM jobs WHERE id=?',(request_id,)).fetchone() is None
+                            finally:db.close()
+                        if absent:discard_snapshot(data_dir,request_id)
+                    except (OSError,sqlite3.Error,ValueError):
+                        logging.exception('catalog snapshot cleanup deferred')
+                raise
     if not re.fullmatch(r'[0-9a-f]{32}', request_id):
         raise ValueError('invalid request id')
     # Snapshot the complete local import before acknowledging the preparation.
@@ -635,7 +728,7 @@ def _persist_locked(root, kind, values, request_id):
             if row != ('intake:' + kind, text):
                 raise ValueError('request id already used')
         else:
-            count = db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
+            count = normal_pending_count(db)
             if count >= MAX_PENDING:
                 raise ValueError('queue full')
             now = time.time()
@@ -798,6 +891,37 @@ def cancel_saved(root):
         raise
     finally:
         db.close()
+
+
+def load_catalog_rows(root, descriptor, job_id, tick=None):
+    """Read one job-owned basket and verify its accepted content hash."""
+    if not isinstance(descriptor,dict) or not re.fullmatch(r'[0-9a-f]{64}',str(descriptor.get('sha256',''))):
+        raise ValueError('invalid saved catalog basket')
+    ref=descriptor.get('ref')
+    if not isinstance(ref,str) or ref.split('/')[0]!=job_id:
+        raise ValueError('catalog basket belongs to another job')
+    path=resolve_snapshot(root,ref)
+    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+    with os.fdopen(fd,'rb') as stream:
+        st=os.fstat(stream.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1 or st.st_size>MAX_CATALOG_SNAPSHOT_BYTES:
+            raise ValueError('saved catalog basket is unsafe or too large')
+        digest=hashlib.sha256();chunks=[];size=0
+        while True:
+            block=stream.read(1024*1024)
+            if not block:break
+            if tick:tick()
+            size+=len(block)
+            if size>MAX_CATALOG_SNAPSHOT_BYTES:raise ValueError('saved catalog basket too large')
+            digest.update(block);chunks.append(block)
+        end=os.fstat(stream.fileno())
+        identity=lambda x:(x.st_dev,x.st_ino,x.st_size,x.st_mtime_ns,x.st_ctime_ns)
+        if identity(st)!=identity(end) or digest.hexdigest()!=descriptor['sha256']:
+            raise ValueError('saved catalog basket changed after acceptance')
+    basket=json.loads(b''.join(chunks))
+    if basket.get('domain')!='bricks' or not isinstance(basket.get('parts'),list) or not basket['parts']:
+        raise ValueError('invalid saved catalog basket')
+    return basket['parts']
 
 
 def catalog_page(root, key, kind, offset):
@@ -1228,10 +1352,11 @@ def sync_catalog_terminal(root, records, state, reason):
         try:
             payload = json.loads(text)['data']
             parent = payload.get('progress_parent')
-            if kind == 'catalogplan' and payload.get('action')=='strictfeed':
+            if kind == 'catalogplan' and payload.get('action') in ('strictfeed','practicalfeed'):
                 cursor=payload.get('cursor')
                 if type(cursor) is not int or cursor<0:raise ValueError('invalid feeder cursor')
-                ref,target={'folder':'Bricks','plan':payload['plan'],'cursor':cursor},('feed',jid)
+                folder='BricksPractical' if payload['action']=='practicalfeed' else 'Bricks'
+                ref,target={'folder':folder,'plan':payload['plan'],'cursor':cursor},('feed',jid)
             elif kind == 'catalogplan' and parent:
                 ref, target = parent, ('pending', jid)
             elif kind in ('strictsource', 'bricksplate'):

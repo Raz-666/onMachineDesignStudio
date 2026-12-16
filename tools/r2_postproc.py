@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.35'
+POSTPROC_RELEASE = 'R2-2026-12-12.36'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -33654,7 +33654,7 @@ def watch(directory, interval=5.0, once=False):
                     _JOB_STATE['keys'].discard(key)
                     _JOB_STATE.get('job_ids', {}).pop(key, None)
 
-    def _submit_brick_plates(planned, settings, rows, tick, missing_parts=None, requested_instances=None, ram_mb=256, pending_rows=None, display_progress=True, progress_parent=None):
+    def _submit_brick_plates(planned, settings, rows, tick, missing_parts=None, requested_instances=None, ram_mb=256, pending_rows=None, display_progress=True, progress_parent=None, feed_chunk=False):
         """Freeze each planned STL and commit all plate jobs in one transaction."""
         import json, uuid
         from r2_queue_intake import snapshot_lock, _copy_snapshot
@@ -33724,7 +33724,7 @@ def watch(directory, interval=5.0, once=False):
                 # After COMMIT the normal journal poll exposes every plate in
                 # FIFO. Never remove copies on uncertain commit outcomes.
                 tick()
-                if records or deferred or getattr(_JOB_REPORT_CONTEXT,'durable_id',None):journal.enqueue_plate_batch(records,parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None),deferred=deferred,receipt=manifest)
+                if records or deferred or getattr(_JOB_REPORT_CONTEXT,'durable_id',None):journal.enqueue_plate_batch(records,parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None),deferred=deferred,receipt=manifest,feed_mode=feed_chunk)
         except BaseException:
             # Clean rejected copies only after a fresh read proves no record
             # committed. A commit with an uncertain outcome must be retained.
@@ -33955,7 +33955,7 @@ def watch(directory, interval=5.0, once=False):
         _job_report('RESPOND MSG="Bricks Streng: %d fertige Platten einzeln gespeichert"' % len(records))
         return [os.path.join(folder,'manifest.json')]
 
-    def _submit_large_strict_plan(rows, settings, tick):
+    def _submit_large_strict_plan(rows, settings, tick, mode='strict', ram_mb=256):
         """Store a large list once, then feed small per-part plate batches."""
         import uuid, hashlib, shutil
         from r2_catalog import atomic
@@ -33963,7 +33963,14 @@ def watch(directory, interval=5.0, once=False):
         if journal is None or not _JOB_STATE.get('durable_ready'):raise RuntimeError('persistent queue unavailable')
         total=sum(int(row['quantity']) for row in rows)
         if not rows or total<1 or total>100000:raise ValueError('invalid large strict basket')
-        root=_gensub(directory,'bricks');folder=os.path.join(root,'Teileplan-'+uuid.uuid4().hex)
+        if mode not in ('strict','practical'):raise ValueError('invalid catalog feed mode')
+        if mode=='practical':
+            root=os.path.join(directory,'BricksPractical');os.makedirs(root,exist_ok=True)
+            prefix='Batch-';feed_kind='bricksplate';feed_action='practicalfeed'
+        else:
+            root=_gensub(directory,'bricks');prefix='Teileplan-';feed_kind='strictsource';feed_action='strictfeed'
+        if os.path.islink(root) or not os.path.isdir(root):raise ValueError('unsafe catalog feed folder')
+        folder=os.path.join(root,prefix+uuid.uuid4().hex)
         os.mkdir(folder,0o755);items=[];pending=[]
         try:
             for position,row in enumerate(rows,1):
@@ -33984,8 +33991,8 @@ def watch(directory, interval=5.0, once=False):
             atomic(manifest,(json.dumps(document,ensure_ascii=True,indent=2)+'\n').encode())
             atomic(os.path.join(folder,'README.md'),('Bricks: %d Teile. Platten werden schrittweise automatisch eingeplant.\n'%total).encode())
             feeder=uuid.uuid4().hex
-            request=dict(action='strictfeed',plan=os.path.basename(folder),plan_root=os.path.basename(os.path.abspath(directory)),cursor=0,feed_sha256=sha)
-            tick();journal.enqueue_plate_batch([],kind='strictsource',parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None),
+            request=dict(action=feed_action,plan=os.path.basename(folder),plan_root=os.path.basename(os.path.abspath(directory)),cursor=0,feed_sha256=sha,ram_mb=max(160,min(1000,int(ram_mb))))
+            tick();journal.enqueue_plate_batch([],kind=feed_kind,parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None),
                     deferred=[(feeder,request)],receipt=manifest,feed_mode=True)
         except BaseException:
             try:
@@ -34002,9 +34009,13 @@ def watch(directory, interval=5.0, once=False):
         """Atomically publish one immutable part chunk and the next feeder."""
         import uuid,hashlib
         plan=payload.get('plan');cursor=payload.get('cursor');expected=payload.get('feed_sha256')
-        if (not re.fullmatch(r'Teileplan-[0-9a-f]{32}',str(plan)) or type(cursor) is not int or cursor<0 or
-                not re.fullmatch(r'[0-9a-f]{64}',str(expected))):raise ValueError('invalid large strict feeder')
-        base=os.path.join(directory,'Bricks');folder=os.path.join(base,plan)
+        mode=payload.get('action','strictfeed')
+        if mode not in ('strictfeed','practicalfeed'):raise ValueError('invalid catalog feeder mode')
+        practical=(mode=='practicalfeed')
+        if (not re.fullmatch(r'Batch-[0-9a-f]{32}' if practical else r'Teileplan-[0-9a-f]{32}',str(plan)) or type(cursor) is not int or cursor<0 or
+                not re.fullmatch(r'[0-9a-f]{64}',str(expected))):raise ValueError('invalid large catalog feeder')
+        folder_name='BricksPractical' if practical else 'Bricks'
+        base=os.path.join(directory,folder_name);folder=os.path.join(base,plan)
         if any(os.path.islink(p) or not os.path.isdir(p) for p in (base,folder)):raise ValueError('unsafe strict feeder plan')
         feedfile=os.path.join(folder,'.feed.json')
         if os.path.islink(feedfile):raise ValueError('unsafe strict feeder source')
@@ -34020,12 +34031,13 @@ def watch(directory, interval=5.0, once=False):
             raise ValueError('invalid strict feeder item')
         row=dict(source_rows[index]);row['quantity']=quantity
         rootname=os.path.basename(os.path.abspath(directory))
-        child=dict(action='gcode',rows=[row],settings=settings,deferred_single=True,feed_chunk=True,plan_root=rootname,
-                   progress_parent=dict(folder='Bricks',plan=plan,job_id=jid))
+        ram_mb=max(160,min(1000,int(payload.get('ram_mb',256))))
+        child=dict(action='practical' if practical else 'gcode',rows=[row],settings=settings,deferred_single=True,feed_chunk=True,plan_root=rootname,ram_mb=ram_mb,
+                   progress_parent=dict(folder=folder_name,plan=plan,job_id=jid))
         requests=[(jid,child)]
         if cursor+1<len(items):
-            requests.append((uuid.uuid4().hex,dict(action='strictfeed',plan=plan,plan_root=rootname,cursor=cursor+1,feed_sha256=expected)))
-        tick();_JOB_STATE['durable_journal'].enqueue_plate_batch([],kind='strictsource',
+            requests.append((uuid.uuid4().hex,dict(action=mode,plan=plan,plan_root=rootname,cursor=cursor+1,feed_sha256=expected,ram_mb=ram_mb)))
+        tick();_JOB_STATE['durable_journal'].enqueue_plate_batch([],kind='bricksplate' if practical else 'strictsource',
               parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None),deferred=requests,
               receipt=os.path.join(folder,'manifest.json'),feed_mode=True)
         if cursor+1==len(items):
@@ -34220,7 +34232,7 @@ def watch(directory, interval=5.0, once=False):
                 from r2_catalog import Store, HTTP
                 from r2_bricks_gcode import parse_request
                 action=payload['action']
-                if action=='strictfeed':
+                if action in ('strictfeed','practicalfeed'):
                     return _feed_large_strict(payload,_job_tick)
                 if action == 'minifig':
                     rows=minifig_rows()
@@ -34241,7 +34253,11 @@ def watch(directory, interval=5.0, once=False):
                         row['quantity'] *= int(payload['count'])
                         row['local_minifig_bundle']=bundle_path
                 elif action in ('practical','gcode'):
-                    rows=payload['rows']
+                    if 'rows_source' in payload:
+                        from r2_queue_intake import load_catalog_rows
+                        rows=load_catalog_rows(directory,payload['rows_source'],job_id,_job_tick)
+                    else:
+                        rows=payload['rows']  # compatibility with already accepted small baskets
                 else:raise ValueError('invalid catalog preparation')
                 store=Store()
                 try:
@@ -34254,10 +34270,12 @@ def watch(directory, interval=5.0, once=False):
                             outputs=_submit_strict_source_plates(http,rows,settings,_job_tick,
                                 defer_remote=not payload.get('deferred_single',False),
                                 progress_parent=payload.get('progress_parent'),feed_chunk=payload.get('feed_chunk',False))
+                    elif action=='practical' and not payload.get('deferred_single') and sum(int(row['quantity']) for row in rows)>=_JOB_STATE['durable_journal'].MAX_PENDING:
+                        outputs=_submit_large_strict_plan(rows,settings,_job_tick,mode='practical',ram_mb=payload.get('ram_mb',256))
                     else:
                         def submit_practical(planned, config, selected, tick, **kwargs):
                             return _submit_brick_plates(planned,config,selected,tick,
-                                ram_mb=payload.get('ram_mb',256),display_progress=not payload.get('deferred_single',False),progress_parent=payload.get('progress_parent'),**kwargs)
+                                ram_mb=payload.get('ram_mb',256),display_progress=not payload.get('deferred_single',False),progress_parent=payload.get('progress_parent'),feed_chunk=payload.get('feed_chunk',False),**kwargs)
                         outputs=build(http,rows,directory,tick=_job_tick,
                                       submit_plates=submit_practical,defer_remote=not payload.get('deferred_single',False),**settings)
                 finally:store.close()

@@ -504,7 +504,7 @@ def build_pdf(out_pdf):
         st = doc.story
         st += H1('Fehlteile und RAM am Display')
         st += P('Bricks > Fehlteile anzeigen und Botanicals > Fehlteile anzeigen zeigen bis zu '
-                '256 fehlende Positionen; alle Positionen und Gruende stehen im Ergebnisbericht. '
+                'wartende und fehlende Positionen seitenweise; alle Positionen und Gruende stehen im Ergebnisbericht. '
                 'Bricks > Katalog > Jobs: RAM-Reserve fuer Praxis einstellbar, Standard 256 MB. '
                 'Gleichnummerige LDraw-Quellen ohne Katalogzuordnung sind im Manifest unbestaetigt gekennzeichnet.')
         st += H1('Einzelne Platten und Fehlteile')

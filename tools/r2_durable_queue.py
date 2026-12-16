@@ -178,7 +178,8 @@ class DurableQueue:
         jid, now = uuid.uuid4().hex, time.time()
         with self._connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            n = db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
+            from r2_queue_intake import normal_pending_count
+            n = normal_pending_count(db)
             if n >= self.MAX_PENDING:
                 raise ValueError('persistent generator queue full')
             db.execute('INSERT INTO jobs(id,kind,payload,state,created,updated) VALUES(?,?,?,?,?,?)',
@@ -198,8 +199,10 @@ class DurableQueue:
             raise ValueError('invalid plate batch parent')
         deferred = list(deferred or [])
         if feed_mode:
-            if kind!='strictsource' or any(p.get('action') not in ('strictfeed','gcode') for _,p in deferred):
-                raise ValueError('invalid large strict feed batch')
+            allowed={'strictsource':('strictfeed','gcode'),
+                     'bricksplate':('practicalfeed','practical')}
+            if kind not in allowed or any(p.get('action') not in allowed[kind] for _,p in deferred):
+                raise ValueError('invalid large catalog feed batch')
         if (not records and not deferred and not (parent_id and receipt)) or len(records)+len(deferred) > self.MAX_PENDING:
             raise ValueError('invalid plate batch size')
         rows = []
@@ -244,7 +247,8 @@ class DurableQueue:
                 if pending+len(records)>self.MAX_PENDING or planning+len(deferred)>4096:
                     raise ValueError('persistent generator queue full')
             else:
-                pending = db.execute("SELECT count(*) FROM jobs WHERE state IN ('queued','running')").fetchone()[0]
+                from r2_queue_intake import normal_pending_count
+                pending = normal_pending_count(db)
                 if pending + len(rows) > self.MAX_PENDING:
                     raise ValueError('persistent generator queue full')
             db.executemany("INSERT INTO jobs(id,kind,payload,state,created,updated) VALUES(?,?,?,'queued',?,?)",
