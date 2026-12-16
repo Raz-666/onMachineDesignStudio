@@ -481,7 +481,7 @@ class MenuRegistryTests(unittest.TestCase):
         """Anker wurden an die Menue-Wahrheit angeglichen (frueher falsch:
         seed 0..999999, floor 0..50, start ab 1)."""
         tex = toolchain.TOOL_REGISTRY['texture']['params']['seed']
-        self.assertEqual((tex['min'], tex['max']), (1, 999))
+        self.assertEqual((tex['min'], tex['max']), (0, 999))
         rng = toolchain.TOOL_REGISTRY['range']['params']
         self.assertEqual(rng['floor']['max'], 999999)
         self.assertEqual(rng['start']['min'], 1)

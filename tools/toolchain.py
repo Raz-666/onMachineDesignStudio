@@ -122,21 +122,8 @@ def _chain_tag(preset, limit=24):
     return ''.join(parts)[:limit]
 
 # macros/17_generator.cfg:1179 — die 27 Muster-Codes (Reihenfolge dort).
-TEXTURE_PATTERNS = (
-    'RIDGES', 'WAVES', 'GRID', 'HATCH', 'CHECKER', 'HEX', 'HONEYCOMB',
-    'BASKET', 'ROPE', 'PLANKS', 'BRICKS', 'SANDSTONE', 'CONCRETE', 'CLAY',
-    'CREPE', 'FABRIC', 'PLUSH', 'HILBERT', 'SCRATCH', 'GLITCH', 'KNIT',
-    'FLUTED', 'BARK', 'SCALES', 'FACETS', 'MACRAME', 'MAP',
-    # R265/R265.3 (was never extended there - latent inconsistency):
-    'STONEWALL', 'RUBBLE', 'TILES', 'PARQUET', 'LAMINATE', 'MAZE',
-    'PERFORATION', 'VENT', 'CARBON', 'PINDOTS', 'OCTAGONS', 'CHAINLINK',
-    'NETGRID',
-    # R266.2 bite 3: organics
-    'RINGS', 'OAK', 'BEECH', 'KNOT', 'OLDBARK', 'LEATHER', 'ORANGE',
-    'CRACKS', 'WRINKLE',
-    # R266.3 bite 4: decor & haptics
-    'HEARTS', 'GOLF', 'BASKETBALL', 'RAUFASER', 'ROOFTILES', 'CROCHET',
-)
+# The chain uses exactly the patterns supported by the active texture engine.
+from r2_texture import PATTERN_NAMES as TEXTURE_PATTERNS
 
 # ---------------------------------------------------------------------------
 # Menü-Zuordnung: LCD-Gruppe (letztes Segment der Menü-ID) -> Werkzeugname.
@@ -263,8 +250,15 @@ TOOL_REGISTRY = {
             # Engine-Default 'OUT' (r2_postproc.py:28286).
             'direction': {'type': 'enum', 'values': ('IN', 'OUT'),
                           'required': False, 'default': 'OUT'},
-            'seed': {'type': 'int', 'min': 1, 'max': 999,
+            'seed': {'type': 'int', 'min': 0, 'max': 999,
                      'required': False, 'default': 1},
+            'mode': {'type': 'enum', 'values': ('AUTO', 'FUZZY', 'BUMPS', 'DISPLACE'), 'required': False, 'default': 'AUTO'},
+            'fuzzy_thick': {'type': 'number', 'min': 0.05, 'max': 1.5, 'required': False, 'default': 0.3},
+            'fuzzy_density': {'type': 'number', 'min': 10, 'max': 100, 'required': False, 'default': 100},
+            'tilt': {'type': 'enum', 'values': ('OFF', 'ON'), 'required': False, 'default': 'OFF'},
+            'blur': {'type': 'number', 'min': 0, 'max': 2, 'required': False, 'default': 0},
+            'map_mode': {'type': 'enum', 'values': ('TILE', 'ONCE'), 'required': False, 'default': 'TILE'},
+            'map_pos': {'type': 'enum', 'values': ('TOP', 'CENTER', 'BOTTOM'), 'required': False, 'default': 'CENTER'},
         },
         'rules': [],
     },
@@ -1071,7 +1065,10 @@ TOOL_VAR_MAP = {
     'texture': {'pattern': 'texture_pattern', 'scale_mm': 'texture_scale',
                 'zsize_mm': 'texture_zsize', 'depth_mm': 'texture_amp',
                 'delta_mm': 'texture_delta',
-                'direction': 'texture_dir', 'seed': 'texture_seed'},
+                'direction': 'texture_dir', 'seed': 'texture_seed',
+                'mode':'texture_mode', 'fuzzy_thick':'texture_fuzzy_thick',
+                'fuzzy_density':'texture_fuzzy_density', 'tilt':'texture_tilt',
+                'blur':'texture_blur', 'map_mode':'texture_map_mode', 'map_pos':'texture_map_pos'},
     'twist': {'deg': 'twist_deg'},
     'mirror': {'axis': 'mirror_axis'},
 }

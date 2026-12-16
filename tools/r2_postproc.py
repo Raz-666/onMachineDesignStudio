@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.42'
+POSTPROC_RELEASE = 'R2-2026-12-12.43'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -32207,6 +32207,14 @@ def _intake_payload(kind, snapshot, directory):
             if not valid:
                 raise ValueError(' | '.join(errors))
         payload['preset'] = preset
+        if snapshot.get('map_copy'):
+            from r2_queue_intake import resolve_snapshot
+            map_path=resolve_snapshot(directory,snapshot['map_copy'])
+            map_revision=tuple(snapshot.get('map_revision') or ())
+            if not map_revision or _preview_key('',map_path)!=map_revision:
+                raise ValueError('Queued toolchain MAP changed after acceptance')
+            payload['chain_map_copy']=snapshot['map_copy']
+            payload['chain_map_revision']=list(map_revision)
     elif kind == 'mold':
         def number(key, default):
             value = float(values.get(key, default))
@@ -34905,6 +34913,12 @@ def watch(directory, interval=5.0, once=False):
                 from r2_nozzle import configured_nozzle
                 output_dir = _gensub(directory, 'toolchain')
                 preset = payload['preset']
+                chain_map=None;chain_map_revision=tuple(payload.get('chain_map_revision') or ())
+                if payload.get('chain_map_copy'):
+                    from r2_queue_intake import resolve_snapshot
+                    chain_map=resolve_snapshot(directory,payload['chain_map_copy'])
+                    if not chain_map_revision or _preview_key('',chain_map)!=chain_map_revision:
+                        raise ValueError('Queued toolchain MAP changed or disappeared')
                 final_branch = bool(payload.get('chain_final'))
                 if final_branch:
                     plan = None
@@ -34946,6 +34960,7 @@ def watch(directory, interval=5.0, once=False):
                             if branch_index:
                                 partial = dict(plan, steps=plan['steps'][:branch_index])
                                 options={'selected_first':selected_first} if selected_first is not None else {}
+                                if chain_map:options['texture_map']=chain_map
                                 common = toolchain_steps.run_branching_chain(
                                     partial, workspace, src, bed=bed, nozzle=nozzle,
                                     tick=lambda: _job_tick(step=25), **options)
@@ -34975,6 +34990,7 @@ def watch(directory, interval=5.0, once=False):
                         else:
                             partial = dict(plan, steps=plan['steps'][:branch_index+1])
                             options={'selected_first':selected_first} if selected_first is not None else {}
+                            if chain_map:options['texture_map']=chain_map
                             branches = toolchain_steps.run_branching_chain(
                                 partial, workspace, src, bed=bed, nozzle=nozzle,
                                 tick=lambda: _job_tick(step=25), **options)
@@ -34991,6 +35007,12 @@ def watch(directory, interval=5.0, once=False):
                         data_dir=os.path.dirname(os.path.abspath(directory).rstrip('/'))
                         try:
                             with snapshot_lock(data_dir):
+                                map_stage=None
+                                if chain_map:
+                                    map_stage=os.path.join(workspace,'chain-map'+os.path.splitext(chain_map)[1])
+                                    shutil.copyfile(chain_map,map_stage)
+                                    if _preview_key('',chain_map)!=chain_map_revision:
+                                        raise ValueError('toolchain MAP changed during planning')
                                 for index, branch in enumerate(branches,1):
                                     remainder = variants[index-1]
                                     _job_tick(step=25)
@@ -35004,7 +35026,12 @@ def watch(directory, interval=5.0, once=False):
                                                preset=dict(preset,steps=remainder))
                                     child.pop('chain_plate_index',None)
                                     if selectors is not None:child['chain_plate_index']=selectors[index-1]
+                                    if map_stage:
+                                        map_ref,map_rev,_=_copy_snapshot(directory,os.path.relpath(map_stage,directory),jid,'map')
+                                        child['chain_map_copy']=map_ref;child['chain_map_revision']=map_rev
                                     records.append((jid,child))
+                                if chain_map and _preview_key('',chain_map)!=chain_map_revision:
+                                    raise ValueError('toolchain MAP changed during planning')
                                 if _preview_key('',src)!=revision:
                                     raise ValueError('chain source changed during branch planning')
                                 atomic(manifest,(json.dumps({'schema':'r2-chain-branches/1','batch':batch,
@@ -35026,7 +35053,9 @@ def watch(directory, interval=5.0, once=False):
                         staged=os.path.join(workspace,'result.gcode')
                         shutil.copyfile(src,staged);finals=[staged]
                     else:
-                        runner = toolchain_steps.plan_step_runner(plan, bed=bed, nozzle=nozzle, **({'selected_first':selected_first} if selected_first is not None else {}))
+                        options={'selected_first':selected_first} if selected_first is not None else {}
+                        if chain_map:options['texture_map']=chain_map
+                        runner = toolchain_steps.plan_step_runner(plan, bed=bed, nozzle=nozzle, **options)
                         def checkpoint(_index):
                             _job_tick(step=25)
                             return False
@@ -35036,6 +35065,8 @@ def watch(directory, interval=5.0, once=False):
                         if not report['ok']:
                             raise ValueError(report['error'])
                         finals = [report['final_output']]
+                    if chain_map and _preview_key('',chain_map)!=chain_map_revision:
+                        raise ValueError('toolchain MAP changed during generation')
                     _finalize_before_ready(finals, src=src)
                     _job_tick(step=25)
                     stem = os.path.splitext(os.path.basename(rel))[0]

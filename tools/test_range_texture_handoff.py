@@ -99,3 +99,12 @@ class Handoff(unittest.TestCase):
             self.assertAlmostEqual(1.1,out['amp'])
 
 if __name__=='__main__':unittest.main(verbosity=2)
+
+class DisplacementMapIntake(unittest.TestCase):
+    def test_displacement_map_keeps_selected_image(self):
+        with tempfile.TemporaryDirectory() as d:
+            r=Handoff().rig(d);r.register('G4',lambda c:None);r.register('NOTIFY',lambda c:None,extended=True)
+            r.p['gcode_macro _STATE']['mode']='idle'
+            r.cmd('TEXTURE_APPLY MODE=DISPLACE PATTERN=MAP MAP=depth.png FILE=source.gcode DELTA=2')
+            self.assertEqual('depth.png',r.requests[0]['MAP'])
+            self.assertEqual('DISPLACE',r.requests[0]['MODE'])

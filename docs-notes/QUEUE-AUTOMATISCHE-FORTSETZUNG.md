@@ -160,4 +160,9 @@ Die Seite „Warten oder Fehler“ liest den nächsten automatischen Versuch dir
 ### Werkzeugketten: Formen einzeln erzeugen (R2-2026-12-12.42)
 Mold- und Blank-Mold-Kettenschritte mit mehreren Ausgaben werden nach dem gemeinsamen Vorlauf zunächst nur geplant. Jede Hälfte oder jedes Sektorteil wird mit eigener Quellkopie und Einstellungen als unabhängiger Queuejob erzeugt; nachfolgende Werkzeuge laufen auf der jeweiligen Teilausgabe. Neustart und Fehler eines anderen Teils benötigen keinen manuellen Wiederanstoß. Bei Mold bleiben `AUTO`, `VSPLIT` und `FLAT` einschließlich `BOTH` beim Planen und Erzeugen erhalten; vorher konnte das Aufteilen in TOP/BOTTOM die automatische vertikale Form unbeabsichtigt in eine flache Form ändern.
 
-Blank Mold erzeugt konstruktionsbedingt einen eigenen parametrischen Grundkörper und verwendet nicht die Geometrie des vorherigen Kettenschritts. Das bleibt eine Einschränkung gegenüber der allgemeinen Forderung, jede Kettenstufe auf dem vorigen Ergebnis aufzubauen; die Funktion wurde nicht gesperrt. Die Offlineprüfungen ersetzen keine Passungs- oder Druckprüfung.
+Blank Mold erzeugt wie gewünscht einen eigenen parametrischen Grundkörper und verwendet nicht die Geometrie des vorherigen Kettenschritts. Die Offlineprüfungen ersetzen keine Passungs- oder Druckprüfung.
+
+### Textur in Werkzeugketten (R2-2026-12-12.43)
+Alle Muster der aktiven Textur-Engine, einschließlich der Nahtmuster, sind auch im Kettenvertrag wählbar. FUZZY, BUMPS und DISPLACE sowie Zufallswert, Unschärfe, Neigung und Bildplatzierung werden als Schritteinstellungen übernommen. Vorhandene ältere Ketten ohne Modus behalten die bisherige automatische Moduswahl.
+
+Für Bild-MAP wird die ausgewählte Bilddatei bei Queue-Annahme separat vom Preset eingefroren. Entstehen Zweige, erhält jeder Zweig eine eigene Bildkopie; spätere Änderung oder Entfernung des gewählten Bildes ändert bestehende Aufträge nicht. Auch DISPLACE mit MAP ist direkt anwählbar. Bildquellen fehlen weiterhin nicht stillschweigend: eine benötigte, nicht ausgewählte Datei wird vor Annahme gemeldet.

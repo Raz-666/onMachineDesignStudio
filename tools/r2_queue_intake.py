@@ -741,6 +741,27 @@ def _persist_locked(root, kind, values, request_id):
             map_copy, map_revision, _ = _copy_snapshot(root, str(values.get('texture_map') or ''), request_id, 'map')
         if preset_revision:
             preset_copy, preset_revision, _ = _copy_snapshot(root, str(values['toolchain_preset']), request_id, 'preset')
+        if kind=='toolchain':
+            # Presets contain settings, never filenames. Bind the selected MAP
+            # image separately, from the exact saved chain or preset copy.
+            if preset_copy:
+                with open(resolve_snapshot(root,preset_copy),encoding='utf8') as stream:chain=json.load(stream).get('steps',[])
+                needs_map=any(isinstance(step,dict) and str(step.get('tool','')).lower()=='texture' and
+                    isinstance(step.get('params'),dict) and str(step['params'].get('pattern','')).upper()=='MAP' and
+                    str(step['params'].get('mode','AUTO')).upper()!='FUZZY' for step in chain)
+            else:
+                needs_map=False
+                for segment in str(values.get('toolchain_chain') or '').split('|'):
+                    name,sep,args=segment.partition(':')
+                    if sep and name.strip().lower()=='texture':
+                        fields={k.strip().lower():v.strip().upper() for item in args.split(',') if '=' in item for k,v in [item.split('=',1)]}
+                        if fields.get('pattern')=='MAP' and fields.get('mode','AUTO')!='FUZZY':needs_map=True
+            if needs_map:
+                name=str(values.get('toolchain_texture_map') or '')
+                if not name:raise ValueError('Toolchain MAP: Bild im Dateimenue auswaehlen')
+                before=_revision(root,name)
+                if before[4]>16*1024*1024:raise ValueError('Toolchain MAP image exceeds 16 MiB')
+                map_copy,map_revision,_=_copy_snapshot(root,name,request_id,'map')
     except BaseException:
         if not had_snapshot:
             try: discard_snapshot(os.path.dirname(os.path.abspath(root).rstrip('/')), request_id)
@@ -1205,6 +1226,7 @@ class QueueIntake:
             values = {'toolchain_file': gcmd.get('SOURCE'),
                       'toolchain_preset': gcmd.get('PRESET', ''),
                       'toolchain_chain': str(variables.get('toolchain_chain', '')),
+                      'toolchain_texture_map': str(variables.get('texture_map') or variables.get('img_pick_file') or ''),
                       'gen_out': variables.get('gen_out', 0)}
         elif kind == 'mold':
             # Snapshot only the values the mold engine actually consumes.

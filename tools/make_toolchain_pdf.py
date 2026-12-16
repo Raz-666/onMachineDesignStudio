@@ -533,8 +533,10 @@ def build_pdf(out_pdf):
             'mit BOTH und weiteren Schritten verzweigen. Bei einfachen Hälften '
             'entsteht jede Hälfte im eigenen Job. Bei Mold und Blank Mold werden die '
             'Teile nur gezählt und anschließend einzeln erzeugt. AUTO und VSPLIT '
-            'bleiben für beide Seiten erhalten. Blank Mold erzeugt seinen eigenen '
-            'Grundkörper und verwendet die vorherige Geometrie nicht.'
+            'bleiben für beide Seiten erhalten. Blank Mold erzeugt gewollt seinen eigenen '
+            'Grundkörper. Texture unterstützt alle Engine-Muster sowie FUZZY, BUMPS '
+            'und DISPLACE. Bei MAP bindet die Queue das gewählte Bild separat und '
+            'kopiert es für jeden Zweig; das Preset enthält keinen Dateinamen.'
             % (len(tcs.SYSTEM_TOOLS), ', '.join(tcs.SYSTEM_TOOLS)),
             '<b>Atomare Stufen-Übergabe (§20.3 / §22.4):</b> Schritt i schreibt '
             '<b>V0i_&lt;Stamm&gt;_...gcode</b>; erst wenn <b>default_validator()</b> '

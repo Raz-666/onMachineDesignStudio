@@ -84,7 +84,7 @@ def _relocate(engine_out, out_path):
     return out_path
 
 
-def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False, plate_index=None, plan_only=False):
+def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False, plate_index=None, plan_only=False, texture_map=None):
     """Baut einen step_runner(step, in_path, out_path) für ein echtes Werkzeug.
 
     bed=(x0, y0, x1, y1) ist optional — ohne Angabe fragt der Adapter
@@ -315,15 +315,24 @@ def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False, plate_ind
             # Displacement (Delta-Tiefe, Flow wird mitgefuehrt)
             _delta273 = float(_pick(params, 'delta_mm', 'texture_delta',
                                     default=0) or 0)
+            mode=str(_pick(params,'mode','texture_mode',default='AUTO') or 'AUTO').upper()
+            if mode=='AUTO':mode='DISPLACE' if _delta273>0 else 'BUMPS'
             out, _info = tex.apply_texture(
                 in_path,
                 out_dir=workspace,
-                mode=('DISPLACE' if _delta273 > 0 else 'BUMPS'),
+                mode=mode,
+                fuzzy_thick=float(_pick(params,'fuzzy_thick','texture_fuzzy_thick',default=.3)),
+                fuzzy_density=float(_pick(params,'fuzzy_density','texture_fuzzy_density',default=100)),
+                map_file=texture_map,
+                map_mode=str(_pick(params,'map_mode','texture_map_mode',default='TILE')).upper(),
+                map_pos=str(_pick(params,'map_pos','texture_map_pos',default='CENTER')).upper(),
+                tilt=str(_pick(params,'tilt','texture_tilt',default='OFF')).upper() in ('ON','1','TRUE','YES'),
+                blur=float(_pick(params,'blur','texture_blur',default=0)),
                 bump_pattern=str(_pick(params, 'pattern', 'bump_pattern',
                                        default='GRID')).upper(),
                 bump_scale=float(_pick(params, 'scale_mm', 'texture_scale',
                                        default=10.0)),
-                bump_amp=(float(_delta273) if _delta273 > 0
+                bump_amp=(float(_delta273) if mode=='DISPLACE'
                           else float(_pick(params, 'depth_mm', 'texture_amp',
                                            default=0.35))),
                 direction=str(_pick(params, 'direction', 'texture_dir',
@@ -339,16 +348,16 @@ def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False, plate_ind
     return runner
 
 
-def system_runner_for_plan(plan, bed=None, nozzle=.4):
+def system_runner_for_plan(plan, bed=None, nozzle=.4, texture_map=None):
     """Bequemlichkeit: step_runner-Map fuer einen Plan (je Schritt ein Adapter)."""
     runners = {}
     for step in plan['steps']:
         runners[step['job']] = system_step_runner(
-            step['tool'], step.get('params', {}), bed=bed, nozzle=nozzle)
+            step['tool'], step.get('params', {}), bed=bed, nozzle=nozzle, texture_map=texture_map)
     return runners
 
 
-def plan_step_runner(plan, bed=None, nozzle=.4, selected_first=None):
+def plan_step_runner(plan, bed=None, nozzle=.4, selected_first=None, texture_map=None):
     """R259 (Phase 2b/2): EIN step_runner fuer den GESAMTEN Plan.
 
     run_chain(step, in_path, out_path) verlangt ein einzelnes Callable —
@@ -357,7 +366,7 @@ def plan_step_runner(plan, bed=None, nozzle=.4, selected_first=None):
     wird EINMAL von aussen uebergeben (der Watcher misst es am ORIGINAL-
     Eingabepfad) und gilt fuer alle Schritte.
     """
-    runners = system_runner_for_plan(plan, bed=bed, nozzle=nozzle)
+    runners = system_runner_for_plan(plan, bed=bed, nozzle=nozzle, texture_map=texture_map)
     if selected_first is not None:
         step=plan['steps'][0]
         runners[step['job']]=system_step_runner(step['tool'],step.get('params',{}),bed=bed,nozzle=nozzle,plate_index=selected_first)
@@ -368,7 +377,7 @@ def plan_step_runner(plan, bed=None, nozzle=.4, selected_first=None):
     return runner
 
 
-def run_branching_chain(plan, workspace, input_path, bed, nozzle=.4, tick=None, selected_first=None):
+def run_branching_chain(plan, workspace, input_path, bed, nozzle=.4, tick=None, selected_first=None, texture_map=None):
     """Run each following step on every Cake output, in private directories.
 
     All branches must validate; nothing escapes the workspace here. Caller
@@ -403,7 +412,7 @@ def run_branching_chain(plan, workspace, input_path, bed, nozzle=.4, tick=None, 
                     step, source, destination)
             else:
                 destination = os.path.join(directory, 'result.gcode')
-                system_step_runner(step['tool'], params, bed=bed, nozzle=nozzle)(
+                system_step_runner(step['tool'], params, bed=bed, nozzle=nozzle, texture_map=texture_map)(
                     step, source, destination)
                 results = [destination]
             if not results:
