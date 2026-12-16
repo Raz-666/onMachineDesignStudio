@@ -424,9 +424,10 @@ class DurableQueue:
         """
         if type(cursor) is not int or cursor < 0 or type(limit) is not int or not 1 <= limit <= 256:
             raise ValueError('invalid catalog reconciliation cursor')
+        if cursor==0:self._catalog_history_latest=None
         with self._connect() as db:
             rows=list(db.execute(
-                "SELECT j.rowid,j.id,j.kind,j.payload,j.state,j.detail,coalesce(b.receipt,'') "
+                "SELECT j.rowid,j.id,j.kind,j.payload,j.state,j.detail,coalesce(b.receipt,''),coalesce(b.created,0) "
                 "FROM jobs j LEFT JOIN plate_batches b ON b.parent_id=j.id "
                 "WHERE j.rowid>? AND j.kind IN ('catalogplan','strictsource','bricksplate') "
                 "AND j.state IN ('completed','failed','cancelled') "
@@ -434,7 +435,15 @@ class DurableQueue:
         if not rows:return cursor, True
         completed=[]; terminals={}; base=os.path.dirname(self.path)
         from r2_queue_intake import complete_pending_part
-        for rowid,jid,kind,text,state,detail,rel in rows:
+        for rowid,jid,kind,text,state,detail,rel,batch_created in rows:
+            if state=='completed' and kind=='catalogplan' and rel:
+                try:
+                    payload=json.loads(text)['data']
+                    if payload.get('action') in ('gcode','practical','minifig') and not payload.get('progress_parent'):
+                        candidate=(batch_created,rowid,rel)
+                        if self._catalog_history_latest is None or candidate[:2]>self._catalog_history_latest[:2]:
+                            self._catalog_history_latest=candidate
+                except (ValueError,TypeError,KeyError,AttributeError):pass
             record=(jid,kind,text)
             if state == 'completed':
                 if kind in ('strictsource','bricksplate'):completed.append(record)
@@ -455,6 +464,57 @@ class DurableQueue:
             if state=='cancelled':self._sync_cancelled_reports(records,detail or 'cancelled')
             self._sync_catalog_terminal(records,state.upper(),detail or state)
         return rows[-1][0], len(rows)<limit
+
+    def reconcile_catalog_pointer(self):
+        """Restore the latest top-level receipt lost between commit and UI save.
+
+        A bounded history sweep supplies the candidate. Never replace a newer
+        pointer, an unrecognised user selection, or a symlinked/removed plan.
+        """
+        import re, tempfile
+        candidate=getattr(self,'_catalog_history_latest',None)
+        if not candidate:return False
+        created,rowid,rel=candidate
+        root=os.path.basename(os.path.abspath(self.output_root))
+        pattern=r'(?:Bricks/Teileplan|BricksPractical/Batch)-[0-9a-f]{32}/manifest\.json'
+        prefix=root+os.sep
+        if not rel.startswith(prefix):return False
+        plan=rel[len(prefix):].replace(os.sep,'/')
+        if not re.fullmatch(pattern,plan):return False
+        if os.path.islink(self.output_root):return False
+        pieces=plan.split('/');path=self.output_root
+        for piece in pieces:
+            path=os.path.join(path,piece)
+            if os.path.islink(path):return False
+        if not os.path.isfile(path):return False
+        pointer=os.path.join(os.path.dirname(self.path),'.r2-catalog-current.json')
+        if os.path.islink(pointer):return False
+        if os.path.exists(pointer):
+            try:
+                with open(pointer,encoding='utf8') as stream:
+                    raw=stream.read(4097)
+                if len(raw)>4096:return False
+                current=json.loads(raw)
+                if current.get('root')!=root or not re.fullmatch(pattern,str(current.get('plan',''))):return False
+                old=root+os.sep+current['plan'].replace('/',os.sep)
+                if old==rel:return False
+                with self._connect() as db:
+                    row=db.execute('SELECT b.created,j.rowid FROM plate_batches b JOIN jobs j ON j.id=b.parent_id WHERE b.receipt=? ORDER BY b.created DESC,j.rowid DESC LIMIT 1',(old,)).fetchone()
+                # Preserve an unrecognised selection or a more recently committed plan.
+                if not row or tuple(row)>=(created,rowid):return False
+            except (OSError,ValueError,TypeError,AttributeError):return False
+        data=(json.dumps({'root':root,'plan':plan})+'\n').encode()
+        fd,tmp=tempfile.mkstemp(prefix='.catalog-current-',dir=os.path.dirname(pointer))
+        try:
+            with os.fdopen(fd,'wb') as stream:
+                stream.write(data);stream.flush();os.fsync(stream.fileno())
+            os.replace(tmp,pointer)
+            dfd=os.open(os.path.dirname(pointer),os.O_RDONLY|getattr(os,'O_DIRECTORY',0))
+            try:os.fsync(dfd)
+            finally:os.close(dfd)
+        finally:
+            if os.path.exists(tmp):os.unlink(tmp)
+        return True
 
     def reconcile_deferred_plans(self):
         """Finish receipt updates if power failed after a child-batch commit."""

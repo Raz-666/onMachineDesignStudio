@@ -1561,7 +1561,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     'features may be lost; remove supports and check fit. Strict-GCode remains available. Catalogue preparation '
     'is persistent. Remote originals are copied during preparation before individual plate jobs are queued.'),
   P('LCD: Bricks > Fehlteile anzeigen, also in Botanicals, pages through waiting and missing entries; '
-    'the result report contains all entries and reasons. Bricks > Katalog > Jobs lets you set the '
+    'the result report contains all entries and reasons. Display receipts are reconciled again in idle after storage errors or restart. Bricks > Katalog > Jobs lets you set the '
     'free RAM reserve for practical slicing, default 256 MB. Same-number LDraw fallback is explicitly '
     'marked as an unverified catalogue mapping in the manifest.'),
   P('Praxis-GCode plans large baskets in sections and saves one persistent queue job per '

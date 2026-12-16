@@ -128,3 +128,12 @@ Feeder ohne Stückzähler zeigen zunächst einen allgemeinen Hinweis und erhalte
 beim nächsten Import ihren Zähler. Auch eine einzelne umfangreiche
 Katalogposition wird bei Bedarf als eigene, geprüfte Jobdatei gespeichert;
 Wiederholung und Abbruch behalten beziehungsweise bereinigen diese Datei.
+
+Ein im Leerlauf abgeschlossener Abgleich wird nach fünf Minuten erneut in
+begrenzten Abschnitten gestartet. Dadurch werden vorübergehend nicht
+schreibbare Statusberichte und später entstandene Quittungen auch ohne
+Neustart erneut abgeglichen. Ein nach dem Datenbank-Commit, aber vor der
+Anzeigeaktualisierung unterbrochener oberster Teileplan wird anhand seiner
+Quittung wiedergefunden; ein neuerer oder nicht zuordenbarer ausgewählter Plan
+wird nicht überschrieben. Auch ein Plan ohne erzeugbare Platten behält nach
+verlorener Commit-Bestätigung seinen Fehlteilbericht.

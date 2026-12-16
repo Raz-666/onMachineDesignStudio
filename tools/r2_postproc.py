@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.37'
+POSTPROC_RELEASE = 'R2-2026-12-12.38'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -10319,6 +10319,25 @@ def _catalog_deferred_payload(directory, job_id, payload):
     ref=_store_catalog_snapshot(directory,job_id,raw)
     result=dict(payload);result.pop('rows');result['rows_source']={'ref':ref,'sha256':hashlib.sha256(raw).hexdigest()}
     return result
+
+
+def _catalog_history_tick(journal, state, history, now=None):
+    """Retry bounded report reconciliation periodically without blocking jobs."""
+    if now is None:now=time.monotonic()
+    if len(history)<3:history.append(0.0)
+    if history[1]:
+        if now<history[2]:return False
+        history[0]=0;history[1]=False
+    cursor,done=journal.reconcile_catalog_history(history[0])
+    history[0]=cursor;history[1]=done
+    if done:
+        # Also recover a top-level plan committed just before a power loss,
+        # before its display pointer could be stored.
+        if hasattr(journal,'reconcile_catalog_pointer'):
+            journal.reconcile_catalog_pointer()
+        history[2]=now+300.0
+        state['catalog_progress_restored']=False
+    return True
 
 
 def _genq_push():
@@ -33759,10 +33778,13 @@ def watch(directory, interval=5.0, once=False):
                 import shutil
                 with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
                     with journal._connect() as db:
-                        any_committed = any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid in ids)
+                        parent=getattr(_JOB_REPORT_CONTEXT,'durable_id',None)
+                        any_committed = bool(parent and db.execute('SELECT 1 FROM plate_batches WHERE parent_id=?',(parent,)).fetchone()) or any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid in ids)
                     if not any_committed:
                         for jid in ids: discard_snapshot(os.path.dirname(journal.path), jid)
                         shutil.rmtree(folder)
+                    elif display_progress:
+                        _remember_catalog_plan(directory,manifest)
             except Exception as cleanup_error:
                 print('[Bricks] rejected plan cleanup deferred: %r' % cleanup_error, flush=True)
             raise
@@ -34163,10 +34185,13 @@ def watch(directory, interval=5.0, once=False):
             try:
                 with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
                     with journal._connect() as db:
-                        committed=any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid in ids)
+                        parent=getattr(_JOB_REPORT_CONTEXT,'durable_id',None)
+                        committed=bool(parent and db.execute('SELECT 1 FROM plate_batches WHERE parent_id=?',(parent,)).fetchone()) or any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid in ids)
                     if not committed:
                         for jid in ids:discard_snapshot(os.path.dirname(journal.path),jid)
                         shutil.rmtree(folder)
+                    elif defer_remote:
+                        _remember_catalog_plan(directory,os.path.join(folder,'manifest.json'))
             except Exception as exc:print('[strict] snapshot cleanup deferred: %r'%exc,flush=True)
             raise
         if defer_remote:
@@ -35150,7 +35175,7 @@ def watch(directory, interval=5.0, once=False):
     _pb_hint202 = {'t': 0.0}   # R202: klippy-down advice rate limiter
     _idle_since167 = None          # R167: busy->idle grace timer
     _durable_try = [-1e9]          # retry journal ownership without polling
-    _catalog_history = [0, False]  # bounded older receipt repair during idle
+    _catalog_history = [0, False, 0.0]  # bounded repeated receipt repair during idle
     _durable_seen = set()          # already restored ids, including finished jobs
     _durable_notice = [-1e9]       # visible errors, rate limited
     try:
@@ -35242,10 +35267,9 @@ def watch(directory, interval=5.0, once=False):
                         print('[queue] deferred cancellation saved (%d removed)' % removed, flush=True)
                 if _retry_durable_finalizations(_JOB_STATE):
                     _genq_push()
-                if not busy and not _JOB_STATE.get('busy') and not _catalog_history[1]:
+                if not busy and not _JOB_STATE.get('busy'):
                     try:
-                        _catalog_history[:]=journal.reconcile_catalog_history(_catalog_history[0])
-                        if _catalog_history[1]:_JOB_STATE['catalog_progress_restored']=False
+                        _catalog_history_tick(journal,_JOB_STATE,_catalog_history)
                     except Exception as exc:
                         # Optional historical projection must never stop real jobs.
                         print('[queue] older receipt repair deferred: %r' % exc, flush=True)
