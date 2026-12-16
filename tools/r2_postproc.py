@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.58'
+POSTPROC_RELEASE = 'R2-2026-12-12.59'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -3458,7 +3458,7 @@ def _read_image_bytes(path, expected_revision=None):
 
 
 def _png_to_rgb(data, max_dim=0):
-    """Minimal pure-python PNG reader (1/2/4/8-bit gray/palette; 8-bit RGB/alpha). -> w, h, rows[R,G,B]
+    """Pure-Python PNG reader, including Adam7 and 16-bit input. -> 8-bit RGB rows
     R223: max_dim caps the output resolution (step subsampling, same idea
     as _jpeg_to_rgb) - big screenshots stop building full-res tuple rows.
     step=1 / max_dim=0 is byte-identical to the old reader."""
@@ -3494,8 +3494,8 @@ def _png_to_rgb(data, max_dim=0):
             if w is not None or pos != 33 or ln != 13:
                 raise ValueError('invalid PNG header')
             w, h, bd, ct, compression, filtering, interlace = struct.unpack('>IIBBBBB', chunk)
-            if compression or filtering or interlace:
-                raise ValueError('unsupported PNG compression/filter/interlace')
+            if compression or filtering or interlace not in (0, 1):
+                raise ValueError('unsupported PNG compression, filter or interlace')
         elif w is None:
             raise ValueError('PNG must start with IHDR')
         elif typ == b'PLTE':
@@ -3540,15 +3540,28 @@ def _png_to_rgb(data, max_dim=0):
                 raise ValueError('unsupported PNG critical chunk')
     if not saw_end:
         raise ValueError('truncated PNG image')
-    if not (bd == 8 or (ct in (0, 3) and bd in (1, 2, 4))):
-        raise ValueError('unsupported PNG bit depth (use 8-bit RGB/gray or 1/2/4/8-bit gray/palette)')
-    nch = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(ct)
-    if nch is None or (ct == 3 and plte is None):
-        raise ValueError('unsupported or invalid PNG color type/palette')
+    valid_depths = {0: (1, 2, 4, 8, 16), 2: (8, 16), 3: (1, 2, 4, 8),
+                    4: (8, 16), 6: (8, 16)}
+    if ct not in valid_depths or bd not in valid_depths[ct]:
+        raise ValueError('unsupported PNG color type or bit depth')
+    nch = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[ct]
+    if ct == 3 and (plte is None or len(plte) > 1 << bd):
+        raise ValueError('invalid PNG palette')
     step = _image_dimensions_checked(w, h, max_dim)
-    stride = (w * nch * bd + 7) // 8
-    filter_bpp = max(1, (nch * bd + 7) // 8)
-    expected = (stride + 1) * h
+    # Adam7 passes are disjoint. Filtering restarts with an empty previous row
+    # for each pass. Decode every row, but retain only the requested sample
+    # grid so large originals do not allocate a full RGB tuple plane.
+    layout = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8),
+              (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2),
+              (0, 1, 1, 2)) if interlace else ((0, 0, 1, 1),)
+    passes = []
+    for x0, y0, dx, dy in layout:
+        pw = max(0, (w - x0 + dx - 1) // dx)
+        ph = max(0, (h - y0 + dy - 1) // dy)
+        if pw and ph:
+            stride = (pw * nch * bd + 7) // 8
+            passes.append((x0, y0, dx, dy, pw, ph, stride))
+    expected = sum((stride + 1) * ph for _, _, _, _, _, ph, stride in passes)
     try:
         decoder = zlib.decompressobj()
         raw = decoder.decompress(b''.join(idat_parts), expected + 1)
@@ -3556,74 +3569,92 @@ def _png_to_rgb(data, max_dim=0):
         raise ValueError('invalid PNG compressed data') from exc
     if len(raw) != expected or not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
         raise ValueError('PNG decompressed data length mismatch')
-    rows = []
-    prev = bytearray(stride)
+    out_w, out_h = (w + step - 1) // step, (h + step - 1) // step
+    rows = [[None] * out_w for _ in range(out_h)]
+    bpp = max(1, (nch * bd + 7) // 8)
+    sample_max = (1 << bd) - 1
     p = 0
-    for y in range(h):
-        ft = raw[p]
-        if ft not in (0, 1, 2, 3, 4):
-            raise ValueError('invalid PNG row filter')
-        p += 1
-        line = bytearray(raw[p:p + stride])
-        p += stride
-        if ft == 1:
-            for i in range(filter_bpp, stride):
-                line[i] = (line[i] + line[i - filter_bpp]) & 255
-        elif ft == 2:
-            for i in range(stride):
-                line[i] = (line[i] + prev[i]) & 255
-        elif ft == 3:
-            for i in range(stride):
-                a = line[i - filter_bpp] if i >= filter_bpp else 0
-                line[i] = (line[i] + ((a + prev[i]) >> 1)) & 255
-        elif ft == 4:
-            for i in range(stride):
-                a = line[i - filter_bpp] if i >= filter_bpp else 0
-                b = prev[i]
-                c = prev[i - filter_bpp] if i >= filter_bpp else 0
-                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
-                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
-                line[i] = (line[i] + pr) & 255
-        def sample(x):
-            if bd == 8:
-                return line[x]
-            shift = 8 - bd - (x * bd) % 8
-            return (line[(x * bd) // 8] >> shift) & ((1 << bd) - 1)
-        if ct == 3 and any(sample(x) >= len(plte) for x in range(w)):
-            raise ValueError('PNG palette index out of range')
-        row = []
-        if step == 1 or y % step == 0:
-            for x in range(0, w, step):
-                i = x * nch
-                if ct == 3:
-                    index = sample(x)
-                    r, g, b = plte[index]
-                    al = (transparency[index] if transparency is not None
-                          and index < len(transparency) else 255)
-                elif ct == 0:
-                    value = sample(x)
-                    r = g = b = (value * 255) // ((1 << bd) - 1)
-                    al = 0 if transparency is not None and value == transparency else 255
-                elif ct == 4:
-                    r = g = b = line[i]
-                    al = line[i + 1]
-                elif ct == 2:
-                    r, g, b = line[i], line[i + 1], line[i + 2]
-                    al = 0 if transparency is not None and (r, g, b) == transparency else 255
-                else:
-                    r, g, b = line[i], line[i + 1], line[i + 2]
-                    al = line[i + 3]
-                # All image generators use the same white-paper background.
-                # Preserve anti-aliased partial alpha rather than turning it
-                # into a hard 50% edge or exposing transparent palette RGB.
-                if al < 255:
-                    r = (r * al + 255 * (255 - al) + 127) // 255
-                    g = (g * al + 255 * (255 - al) + 127) // 255
-                    b = (b * al + 255 * (255 - al) + 127) // 255
-                row.append((r, g, b))
-            rows.append(row)
-        prev = line
-    return (w + step - 1) // step, (h + step - 1) // step, rows
+    for x0, y0, dx, dy, pw, ph, stride in passes:
+        prev = bytearray(stride)
+        for py in range(ph):
+            ft = raw[p]
+            if ft not in (0, 1, 2, 3, 4):
+                raise ValueError('invalid PNG row filter')
+            p += 1
+            line = bytearray(raw[p:p + stride])
+            p += stride
+            if ft == 1:
+                for i in range(bpp, stride):
+                    line[i] = (line[i] + line[i - bpp]) & 255
+            elif ft == 2:
+                for i in range(stride):
+                    line[i] = (line[i] + prev[i]) & 255
+            elif ft == 3:
+                for i in range(stride):
+                    a = line[i - bpp] if i >= bpp else 0
+                    line[i] = (line[i] + ((a + prev[i]) >> 1)) & 255
+            elif ft == 4:
+                for i in range(stride):
+                    a = line[i - bpp] if i >= bpp else 0
+                    b = prev[i]
+                    c = prev[i - bpp] if i >= bpp else 0
+                    pa, pb, pc = abs(b-c), abs(a-c), abs(a+b-2*c)
+                    line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+            def sample(index):
+                if bd == 8:
+                    return line[index]
+                if bd == 16:
+                    return (line[index * 2] << 8) | line[index * 2 + 1]
+                shift = 8 - bd - (index * bd) % 8
+                return (line[(index * bd) // 8] >> shift) & sample_max
+            if ct == 3 and any(sample(x) >= len(plte) for x in range(pw)):
+                raise ValueError('PNG palette index out of range')
+            y = y0 + py * dy
+            if y % step == 0:
+                target = rows[y // step]
+                for px in range(pw):
+                    x = x0 + px * dx
+                    if x % step:
+                        continue
+                    i = px * nch
+                    if ct == 3:
+                        index = sample(px)
+                        r, g, b = plte[index]
+                        alpha = (transparency[index] if transparency is not None
+                                 and index < len(transparency) else 255)
+                        maximum = 255
+                    elif ct == 0:
+                        value = sample(px)
+                        r = g = b = value
+                        alpha = 0 if transparency is not None and value == transparency else sample_max
+                        maximum = sample_max
+                    elif ct == 4:
+                        r = g = b = sample(i)
+                        alpha = sample(i + 1)
+                        maximum = sample_max
+                    elif ct == 2:
+                        r, g, b = sample(i), sample(i + 1), sample(i + 2)
+                        alpha = 0 if transparency is not None and (r, g, b) == transparency else sample_max
+                        maximum = sample_max
+                    else:
+                        r, g, b = sample(i), sample(i + 1), sample(i + 2)
+                        alpha = sample(i + 3)
+                        maximum = sample_max
+                    if alpha != maximum:
+                        r = (r * alpha + maximum * (maximum-alpha) + maximum//2) // maximum
+                        g = (g * alpha + maximum * (maximum-alpha) + maximum//2) // maximum
+                        b = (b * alpha + maximum * (maximum-alpha) + maximum//2) // maximum
+                    # Existing generators consume 8-bit RGB. Keep high bytes
+                    # for 16-bit input and scale low-depth grayscale exactly.
+                    if maximum == 65535:
+                        r, g, b = r >> 8, g >> 8, b >> 8
+                    elif maximum != 255:
+                        r, g, b = r * 255 // maximum, g * 255 // maximum, b * 255 // maximum
+                    target[x // step] = (r, g, b)
+            prev = line
+    if any(pixel is None for row in rows for pixel in row):
+        raise ValueError('incomplete PNG interlace data')
+    return out_w, out_h, rows
 
 
 def _svg_to_paths(text, size_mm):

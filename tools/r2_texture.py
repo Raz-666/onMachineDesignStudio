@@ -2541,9 +2541,20 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 _image_dimensions_checked(*source_image.size)
                 # MAP shares the white background used by other image tools;
                 # convert('L') alone silently discards PNG palette/alpha.
-                rgba = source_image.convert('RGBA')
-                background = Image.new('RGBA', rgba.size, (255, 255, 255, 255))
-                img = _map_prepare(Image.alpha_composite(background, rgba).convert('L'))
+                if source_image.format == 'PNG' and source_image.mode in ('I;16', 'I'):
+                    # Pillow's I;16 -> RGBA conversion clips most values to
+                    # white instead of scaling, and may discard tRNS. Decode
+                    # the 16-bit gray samples before applying the white ground.
+                    transparent = source_image.info.get('transparency')
+                    plane = bytes(255 if transparent is not None and v == transparent
+                                  else max(0, min(255, v >> 8))
+                                  for v in source_image.getdata())
+                    gray = Image.frombytes('L', source_image.size, plane)
+                else:
+                    rgba = source_image.convert('RGBA')
+                    background = Image.new('RGBA', rgba.size, (255, 255, 255, 255))
+                    gray = Image.alpha_composite(background, rgba).convert('L')
+                img = _map_prepare(gray)
         except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
             raise ValueError('cannot decode MAP image: %s' % exc) from exc
         map_mode = str(map_mode).upper()
