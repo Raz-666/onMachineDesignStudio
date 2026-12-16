@@ -670,6 +670,22 @@ alter Auswahl-/Recovery-Tests, weiterer historischer Unterschiede, des PDFs
 und der reale Druckertest sind noch offen; dies ist noch kein neuer
 installationsfertiger Kandidat.
 
+### Scale, Twist und Mirror: modale und helikale Bögen (R2-2026-12-12.51)
+
+Die drei Modifikatoren verarbeiten G2/G3 mit nur einer Zielachse und I/J-
+Vollkreise bei bekannter Position, auch mit steigendem oder fallendem Z.
+Bögen werden in G1-Sehnen mit interpolierter Höhe zerlegt; Scale verwendet
+pro Sehne das Höhenprofil, Twist den jeweiligen Höhenwinkel. Bei Mirror für
+nur ein Objekt bleiben andere Objektzeilen unverändert. Auch negative oder
+null absolute E-Koordinaten sowie Rückzüge auf Bögen werden berücksichtigt.
+Quelle, Einstellungen und Plattenausgabe bleiben wie bisher pro Queuejob
+fixiert und nach Neustart automatisch abarbeitbar.
+
+Twist lässt E gemäß Werkzeugkonvention unverändert. Bei gleichzeitiger
+Z-Änderung ist die Drehung nicht entlang des ganzen Segments starr; die
+mögliche Längenänderung wird dabei nicht zusätzlich ausgeglichen. Unbekannte
+Positionen und nicht unterstützte Koordinatenmodi melden weiterhin Fehler.
+
 ### Textur: modale X/Y-Bewegungen und Objektkontext (R2-2026-12-12.50)
 
 Geraden und Bögen mit nur einer angegebenen XY-Achse werden mit der letzten

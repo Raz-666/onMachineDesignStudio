@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.50'
+POSTPROC_RELEASE = 'R2-2026-12-12.51'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -30407,6 +30407,7 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     a local area estimate (the factor pair is evaluated at every move's own
     Z).
     """
+    from r2_texture import _TextureExpandedSource
     import math as _m176
     from r2_texture import _arc_points as _ap176, _parse_move as _pm176, \
         _parse_arc as _pa176
@@ -30458,7 +30459,7 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     pz1 = None
     from r2_texture import _TextureExtrusionState, _tok
     e_scan = _TextureExtrusionState()
-    with open(src, errors='replace') as fi:
+    with _TextureExpandedSource(src, arcs_only=True) as fi:
         for _line_no, line in enumerate(fi):
             if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.split(';', 1)[0]
@@ -30487,6 +30488,7 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                                           i=ga176[4], j=ga176[5],
                                           rr=ga176[6],
                                           cw=(ga176[0] == 'G2')) or []
+            prior_z = pz1
             if gz is not None:
                 pz1 = gz
             if pz1 is not None:
@@ -30497,6 +30499,9 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
             if _e_delta is not None and _e_delta > 0 and mpts and pz1 is not None:
                 ezmin = min(ezmin, pz1)
                 ezmax = max(ezmax, pz1)
+                if g is None and gz is not None and prior_z is not None:
+                    ezmin = min(ezmin, prior_z)
+                    ezmax = max(ezmax, prior_z)
             for x, y in mpts:
                 if x is None or y is None:
                     continue
@@ -30616,7 +30621,7 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
             parts.append('F%g' % f_val)
         return ' '.join(parts)
 
-    with open(src, errors='replace') as fi, open(out, 'w') as fo:
+    with _TextureExpandedSource(src, arcs_only=True) as fi, open(out, 'w') as fo:
         fo.write(_core_stamp() + '\n')   # R186: R166 stamp, always first -
         # scaling a GENERATED file carries the source's own stamp line,
         # we drop those while copying so the stamp never appears twice
@@ -30707,18 +30712,24 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                     pts = _ap176(px, py, ga[1], ay2, i=ga[4], j=ga[5],
                                  rr=ga[6], cw=(ga[0] == 'G2'))
                     if pts:
+                        arc_z0 = cur_z
                         if ga[3] is not None:
                             cur_z = ga[3]
-                        afx, afy = _fac176(cur_z)
                         n_arcs += 1
                         chain = [(px, py)] + pts
                         lens = [_m176.hypot(b[0] - a[0], b[1] - a[1])
                                 for a, b in zip(chain, chain[1:])]
                         tot = sum(lens) or 1.0
-                        if ga[7] is not None and ga[7] > 0 and not e_rel:
+                        running = 0.0
+                        arc_heights = []
+                        for length in lens:
+                            running += length
+                            arc_heights.append(None if ga[3] is None else
+                                               arc_z0 + (ga[3] - arc_z0) * running / tot)
+                        if ga[7] is not None and not e_rel:
                             d_total = ga[7] - (last_e if last_e is not None
                                                else 0.0)
-                        elif ga[7] is not None and ga[7] > 0 and e_rel:
+                        elif ga[7] is not None and e_rel:
                             d_total = ga[7]
                         else:
                             d_total = None
@@ -30729,12 +30740,14 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                             values, next_e = [None] * len(lens), new_e
                         else:
                             amounts = [retract_balance.scale(d_total * ln / tot,
-                                       _f176(ax, ayv, bx, byv, afx, afy))
-                                       for (ax, ayv), (bx, byv), ln in zip(chain, chain[1:], lens)]
+                                       _f176(ax, ayv, bx, byv, *_fac176(z if z is not None else cur_z)))
+                                       for (ax, ayv), (bx, byv), ln, z in zip(chain, chain[1:], lens, arc_heights)]
                             values, next_e = arc_extrusion(1.0, amounts, relative=e_rel, output_e=new_e)
                         for i, ((bx, byv), e_i) in enumerate(zip(chain[1:], values)):
                             comment = (' ;' + ls.split(';', 1)[1]) if i == len(values)-1 and ';' in ls else ''
-                            fo.write(_fmt_move('G1', bx, byv, ga[3], e_i, ga[8], afx, afy) + comment + '\n')
+                            z = arc_heights[i]
+                            afx, afy = _fac176(z if z is not None else cur_z)
+                            fo.write(_fmt_move('G1', bx, byv, z, e_i, ga[8], afx, afy) + comment + '\n')
                         if d_total is not None:
                             last_e += d_total
                             new_e = next_e
@@ -30767,6 +30780,7 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
     and the object is re-centered on the bed like every modifier.
     Returns (new_path, info).
     """
+    from r2_texture import _TextureExpandedSource
     import math as _m216t
     from r2_texture import _arc_points as _ap216t, _parse_move as _pm216t, \
         _parse_arc as _pa216t
@@ -30795,7 +30809,7 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
     pz1 = None
     from r2_texture import _TextureExtrusionState, _tok
     e_scan = _TextureExtrusionState()
-    with open(src, errors='replace') as fi:
+    with _TextureExpandedSource(src, arcs_only=True) as fi:
         for _line_no, line in enumerate(fi):
             if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.split(';', 1)[0]
@@ -30824,6 +30838,7 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
                                            i=ga216t[4], j=ga216t[5],
                                            rr=ga216t[6],
                                            cw=(ga216t[0] == 'G2')) or []
+            prior_z = pz1
             if gz is not None:
                 pz1 = gz
             if pz1 is not None:
@@ -30834,6 +30849,9 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
             if _e_delta is not None and _e_delta > 0 and mpts and pz1 is not None:
                 ezmin = min(ezmin, pz1)
                 ezmax = max(ezmax, pz1)
+                if g is None and gz is not None and prior_z is not None:
+                    ezmin = min(ezmin, prior_z)
+                    ezmax = max(ezmax, prior_z)
             for x, y in mpts:
                 if x is None or y is None:
                     continue
@@ -30910,7 +30928,7 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
     last_e_t = 0.0
     new_e_t = 0.0
     px1 = py1 = None
-    with open(src, errors='replace') as fi, open(out, 'w') as fo:
+    with _TextureExpandedSource(src, arcs_only=True) as fi, open(out, 'w') as fo:
         fo.write(_core_stamp() + '\n')
         fo.write('; R216 twist: %.1f deg around the object Z axis (0 at the '
                  'bottom, %.1f at the top), centered on the bed '
@@ -30970,9 +30988,9 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
                     pts = _ap216t(px1, py1, ga[1], ay2, i=ga[4], j=ga[5],
                                   rr=ga[6], cw=(ga[0] == 'G2'))
                     if pts:
+                        arc_z0 = cur_z
                         if ga[3] is not None:
                             cur_z = ga[3]
-                        aang = _rot216(cur_z)
                         n_arcs += 1
                         # the arc's E splits across the chords by length
                         # (isometric rotation: fractions, no factor)
@@ -30980,10 +30998,16 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
                         lens = [_m216t.hypot(b[0] - a[0], b[1] - a[1])
                                 for a, b in zip(chain, chain[1:])]
                         tot = sum(lens) or 1.0
-                        if ga[7] is not None and ga[7] > 0 and not e_rel_t:
+                        running = 0.0
+                        arc_heights = []
+                        for length in lens:
+                            running += length
+                            arc_heights.append(None if ga[3] is None else
+                                               arc_z0 + (ga[3] - arc_z0) * running / tot)
+                        if ga[7] is not None and not e_rel_t:
                             d_total = ga[7] - (last_e_t if last_e_t is not None
                                                else 0.0)
-                        elif ga[7] is not None and ga[7] > 0 and e_rel_t:
+                        elif ga[7] is not None and e_rel_t:
                             d_total = ga[7]
                         else:
                             d_total = None
@@ -30992,7 +31016,9 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
                                                       relative=e_rel_t, output_e=new_e_t)
                         for i, ((bx, byv), e_i) in enumerate(zip(chain[1:], values)):
                             comment = (' ;' + ls.split(';', 1)[1]) if i == len(values)-1 and ';' in ls else ''
-                            fo.write(_fmt_move('G1', bx, byv, ga[3], e_i, ga[8], aang) + comment + '\n')
+                            z = arc_heights[i]
+                            fo.write(_fmt_move('G1', bx, byv, z, e_i, ga[8],
+                                               _rot216(z if z is not None else cur_z)) + comment + '\n')
                         if d_total is not None:
                             last_e_t += d_total
                             new_e_t = next_e
@@ -31025,6 +31051,7 @@ def _apply_mirror_unchecked(src, axis='x', out_dir=None, bed=None, obj=None):
     finds the object. The output is name_MIRX/MIRY.gcode in the Mirror
     folder and never overwrites. Returns (new_path, info).
     """
+    from r2_texture import _TextureExpandedSource
     import math as _m224m
     from r2_texture import _arc_points as _ap224m, _parse_move as _pm224m, \
         _parse_arc as _pa224m
@@ -31040,7 +31067,7 @@ def _apply_mirror_unchecked(src, axis='x', out_dir=None, bed=None, obj=None):
 
     # ---- R224 task 10: the file's object roster (EXCLUDE_OBJECT blocks) ---
     objects_224 = []
-    with open(src, errors='replace') as fi:
+    with _TextureExpandedSource(src, arcs_only=True, object_name=obj) as fi:
         for _line_no, line in enumerate(fi):
             if _line_no % 2048 == 0: _job_tick(step=25)
             code = line.split(';', 1)[0].strip()
@@ -31061,7 +31088,7 @@ def _apply_mirror_unchecked(src, axis='x', out_dir=None, bed=None, obj=None):
     maxx = maxy = -1e9
     px1 = py1 = None
     _inobj224 = False
-    with open(src, errors='replace') as fi:
+    with _TextureExpandedSource(src, arcs_only=True, object_name=obj) as fi:
         for _line_no, line in enumerate(fi):
             if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.split(';', 1)[0]
@@ -31152,7 +31179,7 @@ def _apply_mirror_unchecked(src, axis='x', out_dir=None, bed=None, obj=None):
     _ino224 = False
     px1 = py1 = None
     from r2_texture import _tok
-    with open(src, errors='replace') as fi, open(out, 'w') as fo:
+    with _TextureExpandedSource(src, arcs_only=True, object_name=obj) as fi, open(out, 'w') as fo:
         fo.write(_core_stamp() + '\n')
         fo.write('; R224 mirror: %s axis, around the object center '
                  '(%.3f,%.3f) - the object stays at its place\n'
@@ -31246,6 +31273,7 @@ def _apply_mirror_unchecked(src, axis='x', out_dir=None, bed=None, obj=None):
                     pts = _ap224m(px1, py1, ga[1], ay2, i=ga[4], j=ga[5],
                                   rr=ga[6], cw=(ga[0] == 'G2'))
                     if pts:
+                        arc_z0 = cur_z
                         if ga[3] is not None:
                             cur_z = ga[3]
                         n_arcs += 1
@@ -31253,10 +31281,16 @@ def _apply_mirror_unchecked(src, axis='x', out_dir=None, bed=None, obj=None):
                         lens = [_m224m.hypot(b[0] - a[0], b[1] - a[1])
                                 for a, b in zip(chain, chain[1:])]
                         tot = sum(lens) or 1.0
-                        if ga[7] is not None and ga[7] > 0 and not e_rel_m:
+                        running = 0.0
+                        arc_heights = []
+                        for length in lens:
+                            running += length
+                            arc_heights.append(None if ga[3] is None else
+                                               arc_z0 + (ga[3] - arc_z0) * running / tot)
+                        if ga[7] is not None and not e_rel_m:
                             d_total = ga[7] - (last_e_m if last_e_m is not None
                                                else 0.0)
-                        elif ga[7] is not None and ga[7] > 0 and e_rel_m:
+                        elif ga[7] is not None and e_rel_m:
                             d_total = ga[7]
                         else:
                             d_total = None
@@ -31265,7 +31299,7 @@ def _apply_mirror_unchecked(src, axis='x', out_dir=None, bed=None, obj=None):
                                                       relative=e_rel_m, output_e=new_e_m)
                         for i, ((bx, byv), e_i) in enumerate(zip(chain[1:], values)):
                             comment = (' ;' + ls.split(';', 1)[1]) if i == len(values)-1 and ';' in ls else ''
-                            fo.write(_fmt_move('G1', bx, byv, ga[3], e_i, ga[8]) + comment + '\n')
+                            fo.write(_fmt_move('G1', bx, byv, arc_heights[i], e_i, ga[8]) + comment + '\n')
                         if d_total is not None:
                             last_e_m += d_total
                             new_e_m = next_e

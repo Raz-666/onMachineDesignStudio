@@ -174,7 +174,7 @@ def preflight(path, kind, arc_points, *, obj=None, tick=None):
                     fail('invalid linear parameter')
                 if 'F' in v and v['F'] <= 0: fail('nonpositive feed')
                 xy = 'X' in v or 'Y' in v
-                if any(k in v for k in 'XYZ') and absolute is not True:
+                if (any(k in v for k in 'XYZ') or cmd in ('G2', 'G3')) and absolute is not True:
                     fail('relative or unknown XYZ mode')
                 if 'E' in v and (e_absolute is None or absolute is None):
                     fail('extruder or XYZ mode not established')
@@ -193,12 +193,10 @@ def preflight(path, kind, arc_points, *, obj=None, tick=None):
                     needs_position = False
                 nx, ny = v.get('X', x), v.get('Y', y)
                 if cmd in ('G2', 'G3'):
-                    if x is None or y is None or not ('X' in v and 'Y' in v):
-                        fail('arc requires known start and explicit XY end')
-                    if 'Z' in v and (z is None or abs(v['Z']-z) > 1e-9):
-                        fail('helical arc')
-                    if de is not None and (de <= 0 or v['E'] <= 0):
-                        fail('arc retract or nonpositive absolute E')
+                    if x is None or y is None or nx is None or ny is None:
+                        fail('arc requires a known XY position')
+                    if 'Z' in v and z is None:
+                        fail('arc starting Z is unknown')
                     if 'R' in v and (('I' in v or 'J' in v) or
                                      (abs(nx-x) < 1e-9 and abs(ny-y) < 1e-9)):
                         fail('ambiguous arc center')
@@ -206,7 +204,7 @@ def preflight(path, kind, arc_points, *, obj=None, tick=None):
                         fail('unresolvable arc')
                 x, y = nx, ny
                 z = v.get('Z', z)
-                moved = moved or xy or 'Z' in v
+                moved = moved or xy or 'Z' in v or cmd in ('G2', 'G3')
                 continue
             if cmd in ('PRINT_START', 'START_PRINT'):
                 if moved: fail('start macro after movement')
@@ -297,7 +295,7 @@ class RetractionBalance:
 
 
 def arc_extrusion(delta, weights, *, relative, output_e):
-    """Cumulative-round a positive arc extrusion; keep relative E total stable."""
+    """Cumulative-round signed arc extrusion; keep relative E total stable."""
     if delta is None:
         return [None] * len(weights), output_e
     cumulative = 0.0

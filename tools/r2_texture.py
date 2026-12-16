@@ -171,8 +171,10 @@ class _TextureExpandedSource:
     comments retain their order, and E/Z/feed values are untouched. Missing
     position before homing or the first complete XY move is never invented.
     """
-    def __init__(self, path):
+    def __init__(self, path, *, arcs_only=False, object_name=None):
         self.path = path
+        self.arcs_only = arcs_only
+        self.object_name = object_name
 
     def __enter__(self):
         self.file = open(self.path, encoding='utf-8', errors='replace')
@@ -184,9 +186,15 @@ class _TextureExpandedSource:
     def _lines(self):
         x = y = None
         absolute = True
+        selected = self.object_name is None
         for raw in self.file:
             code, sep, comment = raw.partition(';')
             command = code.strip()
+            if self.object_name is not None and command.startswith('EXCLUDE_OBJECT_START '):
+                match = re.search(r'(?:^|\s)NAME=([^\s;]+)', command)
+                selected = bool(match and match.group(1) == self.object_name)
+            elif self.object_name is not None and command.startswith('EXCLUDE_OBJECT_END'):
+                selected = False
             if command == 'G90': absolute = True
             elif command == 'G91': absolute = False
             elif command.startswith('G28'):
@@ -198,7 +206,8 @@ class _TextureExpandedSource:
                 nx = m[1] if m[1] is not None else x
                 ny = m[2] if m[2] is not None else y
                 has_xy = m[1] is not None or m[2] is not None
-                if (has_xy or arc) and nx is not None and ny is not None:
+                if ((not self.arcs_only or arc) and selected and
+                        (has_xy or arc) and nx is not None and ny is not None):
                     extra = ''
                     if m[1] is None: extra += ' X' + format(nx, '.10f').rstrip('0').rstrip('.')
                     if m[2] is None: extra += ' Y' + format(ny, '.10f').rstrip('0').rstrip('.')

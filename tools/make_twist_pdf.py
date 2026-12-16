@@ -460,14 +460,15 @@ def build_pdf(out_pdf):
         st += FORMULA(
             '||Δp\'|| = ||R(α) · Δp|| = √( (Δx cos α - Δy sin α)² + (Δx sin α + Δy cos α)² ) = ||Δp||',
             note='Länge L, Spurbreite w und Schichthöhe h jeder Raupe bleiben identisch -> '
-                 'ΔE\' = ΔE (E verbatim). Es gibt prinzipbedingt null Flow-Drift, egal ob '
-                 'die Datei im M82- oder M83-Modus vorliegt!'
+                 'ΔE\' = ΔE (E verbatim) bei gleicher Höhe. Bei Bewegungen mit Z-Änderung '
+                 'ist die Abbildung nicht starr; E bleibt dennoch unverändert.'
         )
         st += P(
             '<b>Feinheit bei Spiralvasen (kontinuierliches Z):</b> Steigt z während eines '
             'einzelnen G1-Segments minimal an, kommt ein winziger Tangentialterm r·Δα hinzu. '
-            'Bei typischen Vasensegmenten (Δz ≈ 0,002 mm) liegt die relative Längenänderung '
-            'unter 0,05 % und ist physikalisch unmessbar.'
+            'Die Stärke hängt von Radius, Steigung und Verdrehwinkel ab. Auch bei '
+            'helikalen Bögen bleibt E nach der Twist-Konvention unverändert; die '
+            'dadurch mögliche Längenänderung wird nicht automatisch ausgeglichen.'
         )
         st += H2('Umkreis-Bettwächter & G2/G3-Bogensehnen', '2.2')
         st += P(
