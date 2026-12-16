@@ -1560,6 +1560,10 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     'BricksPractical and appear in the SD file list. Decorations are rendered in the body color and very fine '
     'features may be lost; remove supports and check fit. Strict-GCode remains available. Catalogue preparation '
     'is persistent. Remote originals are copied during preparation before individual plate jobs are queued.'),
+  P('If catalogue metadata is temporarily unavailable, an existing same-number LDraw source may be used '
+    'with its mapping explicitly unverified. If that source is unavailable, the part is retried individually '
+    'instead of being listed as confirmed missing or silently replaced. A missing API key or absent metadata '
+    'with no same-number source is reported as an unresolved mapping under Wart/Fehl.'),
   P('LCD: Bricks > Fehlteile anzeigen, also in Botanicals, pages through waiting and missing entries; '
     'unavailable original geometry is listed separately from ambiguous mappings and processing errors. The report contains all reasons. Display receipts are reconciled again in idle after storage errors or restart. Bricks > Katalog > Jobs lets you set the '
     'free RAM reserve for practical slicing, default 256 MB. Same-number LDraw fallback is explicitly '

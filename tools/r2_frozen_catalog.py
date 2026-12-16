@@ -1,7 +1,7 @@
 """Capture catalogue responses for independently replayable strict plate jobs."""
 import base64
 import json
-from r2_catalog import CatalogError
+from r2_catalog import CatalogError, CatalogSourceMissing
 
 MAX_CAPTURE=64*1024*1024
 
@@ -58,7 +58,11 @@ def capture_part(http,row,settings,tick=lambda:None):
     from r2_practical_sources import ExactIdHTTP
     exact=ExactIdHTTP(http)
     capture=Capture(exact)
-    _,geometry=part_mesh(capture,row['data'],tick)
+    start=len(exact.fallback_errors)
+    try:
+        _,geometry=part_mesh(capture,row['data'],tick)
+    except CatalogSourceMissing as exc:
+        exact.resolve_missing(start,exc)
     if settings.get('color_mode','OFF')=='MANUAL':
         from r2_ldraw_texture import prepare
         prepare(capture,[dict(row,geometry=geometry)],tick)

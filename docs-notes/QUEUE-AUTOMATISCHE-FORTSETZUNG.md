@@ -178,3 +178,22 @@ Auch wenn die Eingabekopie oder ein Texturbild danach fehlt, wird ein solcher
 bereits fertig erzeugter Auftrag abgeschlossen und sein Fortschritt gepflegt.
 Fehlt ein gültiger Ausgabebeleg, wird weiterhin die eingefrorene Quelle
 benötigt. Manipulierte Ausgaben werden nicht stillschweigend akzeptiert.
+
+### Unbekannte Teilezuordnung während Katalogstörungen (.62)
+
+Ein fehlgeschlagener Katalogabruf beweist nicht, dass eine Teilenummer keine
+Originalgeometrie besitzt. Sind Metadaten wegen Netzfehler, HTTP 429 oder 5xx
+vorübergehend nicht verfügbar, wird ein tatsächlich vorhandenes LDraw-Modell
+mit derselben Nummer weiterhin ausdrücklich als **ungeprüfte Zuordnung**
+verwendet und eingefroren. Fehlt diese gleichnamige Quelle oder eine ihrer
+Abhängigkeiten, kommt die Position stattdessen einzeln in die automatische
+Nachholung. Verfügbare andere Positionen erhalten weiterhin Plattenjobs.
+Insbesondere wird dann keine praktische Ersatzform ausgelöst.
+
+Bei fehlendem API-Schlüssel oder bestätigtem 404 der Katalogmetadaten und
+fehlender gleichnamiger Quelle wird die ungeklärte Zuordnung unter Wart/Fehl
+mit Grund angezeigt, nicht als bestätigtes Bestell-Fehlteil ausgegeben. Bei
+nachgewiesener Zuordnung und fehlender Originalquelle bleibt die bisherige
+Fehlteilmeldung erhalten. Dies ändert keine laufenden bereits abgeschlossenen
+Altjobs und beweist keine Originaltreue gleichnamiger Modelle. Geprüft mit
+Offlinequellen, Queue-Neustart und Fehlerfällen; kein Druckertest.

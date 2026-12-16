@@ -151,7 +151,7 @@ def source_mesh(http,row,tick):
     if not isinstance(http,SupplementalHTTP):http=SupplementalHTTP(http)
     source_http=ExactIdHTTP(http)
     try:
-        mesh,provenance=part_mesh(source_http,row['data'],tick)
+        mesh,provenance=source_http.part_mesh(part_mesh,row['data'],tick)
         return mesh,dict(kind='ldraw-same-id-unverified-mapping' if source_http.fallback_ids else 'ldraw-source',
                          source=http.annotate(provenance),
                          mapping_note='Same part number; Rebrickable mapping unavailable, verify fit' if source_http.fallback_ids else 'Rebrickable LDraw mapping',
@@ -163,7 +163,7 @@ def source_mesh(http,row,tick):
         aliases={'64567':'64567a','75c20':'76276','13591':'30088'}
         if not match and ident not in aliases:raise
         base=match[1] if match else aliases[ident]
-        mesh,provenance=part_mesh(source_http,dict(part_num=base),tick)
+        mesh,provenance=source_http.part_mesh(part_mesh,dict(part_num=base),tick)
         return mesh,dict(kind='practical-undecorated-base' if match else ('practical-alternate-mold' if ident=='13591' else 'ldraw-explicit-alias'),
                          requested_part=ident,base_part=base,source=http.annotate(provenance),
                          mapping_evidence=('Rebrickable A relationship: 13591 -> 30088, squared/rounded trigger alternative' if ident=='13591' else 'LDraw Rebrickable keyword on '+base) if not match else 'explicit undecorated-base alternative',

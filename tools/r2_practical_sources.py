@@ -14,7 +14,7 @@ import re
 import stat
 import urllib.request
 import zipfile
-from r2_catalog import CatalogError, atomic, local_root
+from r2_catalog import CatalogError, CatalogSourceMissing, atomic, local_root
 
 REVISION='41e660b9b8f09cba9a21b7a7611a6e702abb66d0'
 REPOSITORY='sdu07git/BrickLabo'
@@ -133,15 +133,44 @@ class ExactIdHTTP:
         self.http=http
         self.tick=getattr(http,'tick',lambda:None)
         self.fallback_ids=[]
+        self.fallback_errors=[]
     def get(self,*args,**kwargs):return self.http.get(*args,**kwargs)
     def json(self,url,force=False):
         try:return self.http.json(url,force=force)
         except CatalogError as exc:
             match=re.fullmatch(r'https://rebrickable\.com/api/v3/lego/parts/([a-zA-Z0-9_-]+)/',url)
             message=str(exc)
+            from r2_retry_policy import is_remote_unavailable
             if not match or not (message.startswith('Rebrickable key missing') or
-                                 message.startswith('Catalogue network failed') or
-                                 message.startswith('Catalogue HTTP 404')):
+                                 message.startswith('Catalogue HTTP 404') or
+                                 is_remote_unavailable(exc)):
                 raise
-            ident=match.group(1);self.fallback_ids.append(ident)
+            ident=match.group(1)
+            self.fallback_ids.append(ident)
+            self.fallback_errors.append((ident, message, is_remote_unavailable(exc)))
             return {'external_ids':{'LDraw':[ident]}}
+
+    def resolve_missing(self, start, error):
+        """Do not turn an unverified same-number guess into a missing part.
+
+        A successful same-ID source is usable and explicitly labelled. If that
+        guess or one of its dependencies is missing, the unavailable catalogue
+        could still map the requested part to another actual source. A transient
+        metadata failure must retry; a permanent/unconfigured one is an
+        unresolved mapping, not a confirmed orderable missing part.
+        """
+        recent=self.fallback_errors[start:]
+        if not recent:
+            raise error
+        ident,message,transient=recent[0]
+        if transient:
+            raise CatalogError(message) from error
+        raise CatalogError('Katalogzuordnung fuer %s ungeklaert: %s; '
+                           'gleichnamige LDraw-Quelle nicht vollstaendig' % (ident,message)) from error
+
+    def part_mesh(self, loader, row, tick):
+        start=len(self.fallback_errors)
+        try:
+            return loader(self,row,tick)
+        except CatalogSourceMissing as exc:
+            self.resolve_missing(start,exc)
