@@ -2539,7 +2539,11 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
         try:
             with Image.open(io.BytesIO(_read_image_bytes(_mp))) as source_image:
                 _image_dimensions_checked(*source_image.size)
-                img = _map_prepare(source_image.convert('L'))
+                # MAP shares the white background used by other image tools;
+                # convert('L') alone silently discards PNG palette/alpha.
+                rgba = source_image.convert('RGBA')
+                background = Image.new('RGBA', rgba.size, (255, 255, 255, 255))
+                img = _map_prepare(Image.alpha_composite(background, rgba).convert('L'))
         except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
             raise ValueError('cannot decode MAP image: %s' % exc) from exc
         map_mode = str(map_mode).upper()

@@ -1952,9 +1952,12 @@ StringArt PHOTO and raster Plotter accept regular image files up to 16 MiB,
 at most 2,000,000 source pixels and 8192 pixels per side. The decoded output
 is limited to 1,000,000 pixels; the existing Plotter hatch/dots path uses full
 resolution and may therefore require a smaller image. Adaptive raster contours
-are decoded at a maximum of 512 pixels along the long side. PNG must be non-interlaced, 8-bit gray/RGB/palette
-or alpha; JPEG must be 8-bit baseline/sequential (not progressive), with a
-separate coefficient-plane limit. Resize or export to a smaller supported
+are decoded at a maximum of 512 pixels along the long side. PNG must be non-interlaced:
+grayscale and palette PNG can use 1, 2, 4 or 8 bits; RGB and explicit alpha
+must use 8 bits per channel. Transparent pixels are composited on white,
+including partially transparent edges and palette transparency. Texture MAP
+uses the same white background. JPEG must be 8-bit baseline/sequential (not
+progressive), with a separate coefficient-plane limit. Resize or export to a smaller supported
 image if refused. Texture MAP uses Pillow with the same file/side/source
 limits and, without subsampling, the 1,000,000-pixel output limit. These are
 resource ceilings, not a promise of performance or a complete security check.

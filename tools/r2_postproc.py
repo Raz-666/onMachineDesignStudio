@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.57'
+POSTPROC_RELEASE = 'R2-2026-12-12.58'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -3458,7 +3458,7 @@ def _read_image_bytes(path, expected_revision=None):
 
 
 def _png_to_rgb(data, max_dim=0):
-    """Minimal pure-python PNG reader (8-bit gray/RGB/palette/alpha). -> w, h, rows[R,G,B]
+    """Minimal pure-python PNG reader (1/2/4/8-bit gray/palette; 8-bit RGB/alpha). -> w, h, rows[R,G,B]
     R223: max_dim caps the output resolution (step subsampling, same idea
     as _jpeg_to_rgb) - big screenshots stop building full-res tuple rows.
     step=1 / max_dim=0 is byte-identical to the old reader."""
@@ -3471,6 +3471,7 @@ def _png_to_rgb(data, max_dim=0):
     pos = 8
     w = h = bd = ct = None
     plte = None
+    transparency = None
     idat_parts = []
     saw_idat = saw_end = idat_closed = False
     chunks = 0
@@ -3498,9 +3499,30 @@ def _png_to_rgb(data, max_dim=0):
         elif w is None:
             raise ValueError('PNG must start with IHDR')
         elif typ == b'PLTE':
-            if saw_idat or plte is not None or not ln or ln > 768 or ln % 3:
+            if saw_idat or plte is not None or transparency is not None or not ln or ln > 768 or ln % 3:
                 raise ValueError('invalid PNG palette')
             plte = [tuple(chunk[i:i + 3]) for i in range(0, ln, 3)]
+        elif typ == b'tRNS':
+            if saw_idat or transparency is not None:
+                raise ValueError('invalid PNG transparency order')
+            if ct == 3:
+                if plte is None or not 1 <= ln <= len(plte):
+                    raise ValueError('invalid PNG palette transparency')
+                transparency = bytes(chunk)
+            elif ct == 0:
+                if ln != 2:
+                    raise ValueError('invalid PNG grayscale transparency')
+                transparency = struct.unpack('>H', chunk)[0]
+                if bd in (1, 2, 4, 8) and transparency >= 1 << bd:
+                    raise ValueError('invalid PNG transparent grayscale value')
+            elif ct == 2:
+                if ln != 6:
+                    raise ValueError('invalid PNG RGB transparency')
+                transparency = struct.unpack('>HHH', chunk)
+                if bd == 8 and any(v > 255 for v in transparency):
+                    raise ValueError('invalid PNG transparent RGB value')
+            else:
+                raise ValueError('PNG transparency invalid for color type')
         elif typ == b'IDAT':
             if idat_closed:
                 raise ValueError('PNG IDAT chunks must be contiguous')
@@ -3518,13 +3540,14 @@ def _png_to_rgb(data, max_dim=0):
                 raise ValueError('unsupported PNG critical chunk')
     if not saw_end:
         raise ValueError('truncated PNG image')
-    if bd != 8:
-        raise ValueError('only 8-bit PNG is supported (convert: 8-bit RGB/gray/palette)')
+    if not (bd == 8 or (ct in (0, 3) and bd in (1, 2, 4))):
+        raise ValueError('unsupported PNG bit depth (use 8-bit RGB/gray or 1/2/4/8-bit gray/palette)')
     nch = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(ct)
     if nch is None or (ct == 3 and plte is None):
         raise ValueError('unsupported or invalid PNG color type/palette')
     step = _image_dimensions_checked(w, h, max_dim)
-    stride = w * nch
+    stride = (w * nch * bd + 7) // 8
+    filter_bpp = max(1, (nch * bd + 7) // 8)
     expected = (stride + 1) * h
     try:
         decoder = zlib.decompressobj()
@@ -3544,48 +3567,59 @@ def _png_to_rgb(data, max_dim=0):
         line = bytearray(raw[p:p + stride])
         p += stride
         if ft == 1:
-            for i in range(nch, stride):
-                line[i] = (line[i] + line[i - nch]) & 255
+            for i in range(filter_bpp, stride):
+                line[i] = (line[i] + line[i - filter_bpp]) & 255
         elif ft == 2:
             for i in range(stride):
                 line[i] = (line[i] + prev[i]) & 255
         elif ft == 3:
             for i in range(stride):
-                a = line[i - nch] if i >= nch else 0
+                a = line[i - filter_bpp] if i >= filter_bpp else 0
                 line[i] = (line[i] + ((a + prev[i]) >> 1)) & 255
         elif ft == 4:
             for i in range(stride):
-                a = line[i - nch] if i >= nch else 0
+                a = line[i - filter_bpp] if i >= filter_bpp else 0
                 b = prev[i]
-                c = prev[i - nch] if i >= nch else 0
+                c = prev[i - filter_bpp] if i >= filter_bpp else 0
                 pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
                 pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
                 line[i] = (line[i] + pr) & 255
-        if ct == 3 and any(index >= len(plte) for index in line):
+        def sample(x):
+            if bd == 8:
+                return line[x]
+            shift = 8 - bd - (x * bd) % 8
+            return (line[(x * bd) // 8] >> shift) & ((1 << bd) - 1)
+        if ct == 3 and any(sample(x) >= len(plte) for x in range(w)):
             raise ValueError('PNG palette index out of range')
         row = []
         if step == 1 or y % step == 0:
             for x in range(0, w, step):
                 i = x * nch
                 if ct == 3:
-                    if line[i] >= len(plte):
-                        raise ValueError('PNG palette index out of range')
-                    r, g, b = plte[line[i]]
-                    al = 255
+                    index = sample(x)
+                    r, g, b = plte[index]
+                    al = (transparency[index] if transparency is not None
+                          and index < len(transparency) else 255)
                 elif ct == 0:
-                    r = g = b = line[i]
-                    al = 255
+                    value = sample(x)
+                    r = g = b = (value * 255) // ((1 << bd) - 1)
+                    al = 0 if transparency is not None and value == transparency else 255
                 elif ct == 4:
                     r = g = b = line[i]
                     al = line[i + 1]
                 elif ct == 2:
                     r, g, b = line[i], line[i + 1], line[i + 2]
-                    al = 255
+                    al = 0 if transparency is not None and (r, g, b) == transparency else 255
                 else:
                     r, g, b = line[i], line[i + 1], line[i + 2]
                     al = line[i + 3]
-                if al < 128:
-                    r = g = b = 255
+                # All image generators use the same white-paper background.
+                # Preserve anti-aliased partial alpha rather than turning it
+                # into a hard 50% edge or exposing transparent palette RGB.
+                if al < 255:
+                    r = (r * al + 255 * (255 - al) + 127) // 255
+                    g = (g * al + 255 * (255 - al) + 127) // 255
+                    b = (b * al + 255 * (255 - al) + 127) // 255
                 row.append((r, g, b))
             rows.append(row)
         prev = line
