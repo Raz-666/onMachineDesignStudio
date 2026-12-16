@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.44'
+POSTPROC_RELEASE = 'R2-2026-12-12.45'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -16265,133 +16265,20 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
 # image browser the lithophane already feeds (Tools > Stencil).
 # =====================================================================================
 
-def _stencil_bridges267(mask, bw):
-    """R267: connect every plate ISLAND to the frame with thin bridges.
-
-    A plate island (material surrounded by cutouts, e.g. the center of an
-    'O') would float off the bed. Bridges are horizontal strips of plate,
-    bw cells tall (= 3x nozzle), running from the island outward LEFT and
-    RIGHT until they hit plate material (the walk stops at the first plate
-    run; if none exists the strip runs to the grid edge = the frame ring,
-    which is always plate). Iterated until one connected component remains
-    (an island chained to another island only gets linked on the next
-    pass). Returns (bridge_count, connected).
-    """
-    R = len(mask)
-    C = len(mask[0]) if R else 0
-    if not R or not C:
+def _stencil_bridges267(mask, bw, allowed=None):
+    """Join spray stencil material without filling registration holes."""
+    from r2_stencil_connect import connect
+    if not mask or not mask[0]:
         return 0, True
-    bridges = 0
-    for _ in range(80):
-        # flood the frame-connected mainland from the grid corner
-        comp = [[False] * C for _ in range(R)]
-        stk = []
-        if mask[0][0]:
-            stk.append((0, 0))
-            comp[0][0] = True
-        while stk:
-            x, y = stk.pop()
-            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1),
-                           (x + 1, y + 1), (x - 1, y - 1),
-                           (x + 1, y - 1), (x - 1, y + 1)):
-                if 0 <= nx < C and 0 <= ny < R \
-                        and mask[ny][nx] and not comp[ny][nx]:
-                    comp[ny][nx] = True
-                    stk.append((nx, ny))
-        # first island (scan order), its centroid row + x extent
-        isl = None
-        for y in range(R):
-            for x in range(C):
-                if mask[y][x] and not comp[y][x]:
-                    isl = (x, y)
-                    break
-            if isl:
-                break
-        if isl is None:
-            return bridges, True
-        xs = []
-        ys = []
-        seen = [[False] * C for _ in range(R)]
-        stk = [isl]
-        seen[isl[1]][isl[0]] = True
-        while stk:
-            x, y = stk.pop()
-            xs.append(x)
-            ys.append(y)
-            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1),
-                           (x + 1, y + 1), (x - 1, y - 1),
-                           (x + 1, y - 1), (x - 1, y + 1)):
-                if 0 <= nx < C and 0 <= ny < R \
-                        and mask[ny][nx] and not seen[ny][nx] \
-                        and not comp[ny][nx]:
-                    seen[ny][nx] = True
-                    stk.append((nx, ny))
-        cy = sum(ys) // len(ys)
-        r0 = max(0, cy - bw // 2)
-        r1 = min(R - 1, r0 + bw - 1)
-        x0 = min(xs)
-        while x0 > 0 and not mask[cy][x0 - 1]:
-            x0 -= 1
-        x1 = max(xs)
-        while x1 < C - 1 and not mask[cy][x1 + 1]:
-            x1 += 1
-        for rr in range(r0, r1 + 1):
-            for cc in range(x0, x1 + 1):
-                mask[rr][cc] = True
-        bridges += 1
-    return bridges, False
+    if allowed is None:
+        allowed = [[True] * len(mask[0]) for _ in mask]
+    return connect(mask, allowed, (0, 0), bw, tick=_job_tick)
 
 
-def _collage_connect(mask, allowed, seed, width, limit=80):
-    """Connect printed islands to the round carrier with visible material webs.
-
-    Four-neighbour connectivity is intentional: corner-only contact is not a
-    printable attachment. Registration holes/outside the disk are forbidden.
-    The limited-area search is deterministic, not an optimal artwork layout.
-    """
-    from collections import deque
-    rows, cols = len(mask), len(mask[0])
-    width = max(1, int(width))
-    count = 0
-    for _ in range(limit + 1):
-        _job_tick()
-        seen = [[False] * cols for _ in range(rows)]
-        q = deque([seed]); seen[seed[0]][seed[1]] = True
-        while q:
-            r, c = q.popleft()
-            for nr, nc in ((r-1,c),(r+1,c),(r,c-1),(r,c+1)):
-                if 0 <= nr < rows and 0 <= nc < cols and mask[nr][nc] and not seen[nr][nc]:
-                    seen[nr][nc] = True; q.append((nr,nc))
-        island = next(((r,c) for r in range(rows) for c in range(cols)
-                       if mask[r][c] and not seen[r][c]), None)
-        if island is None:
-            return count, True
-        if count == limit:
-            return count, False
-        # Grow a shortest allowed route from the disconnected component until
-        # it reaches the already connected carrier. Boundaries are respected.
-        queue = deque([island]); previous = {island: None}; target = None
-        while queue and target is None:
-            r,c = queue.popleft()
-            for nr,nc in ((r-1,c),(r+1,c),(r,c-1),(r,c+1)):
-                nxt = (nr,nc)
-                if (0 <= nr < rows and 0 <= nc < cols and allowed[nr][nc]
-                        and nxt not in previous):
-                    previous[nxt] = (r,c)
-                    if seen[nr][nc]:
-                        target = nxt
-                        break
-                    queue.append(nxt)
-        if target is None:
-            return count, False
-        while target is not None:
-            r,c = target
-            for rr in range(max(0,r-width//2), min(rows,r-width//2+width)):
-                for cc in range(max(0,c-width//2), min(cols,c-width//2+width)):
-                    if allowed[rr][cc]: mask[rr][cc] = True
-            target = previous[target]
-        count += 1
-    return count, False
+def _collage_connect(mask, allowed, seed, width, limit=None):
+    """Join round-layer material through the disk, avoiding register holes."""
+    from r2_stencil_connect import connect
+    return connect(mask, allowed, seed, width, tick=_job_tick, limit=limit)
 
 
 def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
@@ -16661,6 +16548,9 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
         _hc267 = (FR / 2.0, FR / 2.0, GC - FR / 2.0, GR - FR / 2.0)
         _holes267 = ((_hc267[0], _hc267[1]), (_hc267[2], _hc267[1]),
                      (_hc267[0], _hc267[3]), (_hc267[2], _hc267[3]))
+        _allowed267 = [[all((c-hx)**2 + (r-hy)**2 > _hr267**2
+                            for hx, hy in _holes267)
+                        for c in range(GC)] for r in range(GR)]
     bw = max(2, int(round(3.0 * nozzle / wid)))
     notes.append('bridges: %dx nozzle = %.1fmm (%d cells), registration '
                  'holes %d x D%.1fmm in the %s'
@@ -16770,13 +16660,12 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
                 raise ValueError('round collage has no carrier rim')
             nbr, ok = _collage_connect(mask, _allowed267, seed, bw)
         else:
-            nbr, ok = _stencil_bridges267(mask, bw)
+            nbr, ok = _stencil_bridges267(mask, bw, _allowed267)
         bridges_all.append(nbr)
         if not ok:
             if mode == 'COLLAGE':
                 raise ValueError('%s: could not connect all islands to the carrier' % label)
-            notes.append('%s: bridge fallback - an island stayed separate'
-                         ' after 80 bridges' % label)
+            raise ValueError('%s: could not connect all stencil islands while preserving registration holes' % label)
         masks.append((label, mask))
         from r2_output_names import component, Output
         marker = ('Collage%d' % (band + 1) if mode == 'COLLAGE' else

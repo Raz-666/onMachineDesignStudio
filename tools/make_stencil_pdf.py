@@ -534,9 +534,9 @@ def build_pdf(out_pdf):
                 ['Tonbänder (Bands)', '1 .. 4 Bänder (Default 3) · je Band eine eigene flache G-Code-Platte'],
                 ['Bildgröße & Plattendicke', 'Edge 40 .. 220 mm (längere Bildkante) · Thick 0,4 .. 2,0 mm (Default 0,8 mm)'],
                 ['Rahmen & Passstift-Register', 'Umlaufender 8,0-mm-Rahmen + 4× Passloch D4,2 mm (M4) an identischer Bettposition'],
-                ['Automatische Inselbrücken', '_stencil_bridges267(): 8er-Flood-Fill, Stegbreite 3× Düse (max. 80 Iterationen)'],
+                ['Automatische Inselbrücken', '4er-Zellverbindung, kürzeste Zellwege; Passlöcher geschützt, nominal 3× Düse'],
                 ['Negativ', 'Negativ = ON vertauscht Aussparung und Material, ohne Zusatzplatte'],
-                ['Ausgabeordner & Dateinamen', 'gcodes/Stencil/Vnn_SchabloneMotiv oder Schablone1..4_<Stamm>.gcode'],
+                ['Ausgabeordner & Dateinamen', 'gcodes/Stencil/<Bild>-Stencil[1..4].gcode (B bei Kollision)'],
             ],
             [56 * mm, 106 * mm],
         )[0]
@@ -627,25 +627,20 @@ def build_pdf(out_pdf):
             'rein topologisch auf dem Zellgitter:'
         )
         st += B(
-            '<b>Schritt 1 — Festland-Flutung (8er-Nachbarschaft):</b> Ein Tiefensuch-Flood-Fill '
-            'ab der Rahmenecke <b>(0, 0)</b> (die im 8-mm-Rahmen garantiert Material trägt) '
-            'markiert alle mit dem Außenrahmen verbundenen Plattenzellen als <b>comp = True</b>.',
-            '<b>Schritt 2 — Erste freie Insel vermessen:</b> Existiert noch eine Zelle mit '
-            '<b>mask[y][x] == True</b> und <b>comp[y][x] == False</b>, sammelt ein zweiter '
-            'Flood-Fill alle Zellen dieser Insel und berechnet ihre Schwerpunktzeile '
-            '<b>c_y = floor(mean(y))</b> sowie ihre horizontale Ausdehnung <b>[min(x), max(x)]</b>.',
-            '<b>Schritt 3 — Beidseitiger Horizontalsteg (3× Düse):</b> Auf den Zeilen '
-            '<b>r0 .. r1</b> der Höhe <b>bw</b> (bei 0,4-mm-Düse: 1,2 mm = 3 Spuren) wächst ein '
-            'Materialstreifen von der linken Inselkante nach links und von der rechten Inselkante '
-            'nach rechts exakt bis zur ersten bestehenden Plattenzelle (spätestens bis zum '
-            '8-mm-Rahmenring). Danach startet die Prüfung erneut (bis zu 80 Runden), sodass auch '
-            'ineinander geschachtelte Mehrfachringe lückenlos ans Festland gekoppelt werden.',
-            '<b>Schritt 4 — RLE-Rechteckblöcke &amp; Konturwände:</b> Vor dem Schreiben fasst '
-            '<b>_blocks267(mask)</b> identische Zeilen-Runs zu großen Rechteckblöcken zusammen: '
-            'Jede der <b>n_layers = max(2, round(thick / layer_h))</b> Schichten druckt zuerst '
-            'geschlossene <b>WALL-OUTER</b>-Konturen (<b>_cell_contours</b>) um jedes Sprühfenster '
-            'und jedes Passloch und füllt danach die Blöcke mit alternierendem <b>45°/135°</b>-'
-            'Vollhatch.'
+            '<b>Schritt 1 — Inseln erfassen:</b> Materialzellen werden über ihre vier '
+            'Seiten verbunden. Eine bloße Berührung an einer Ecke zählt nicht als Steg.',
+            '<b>Schritt 2 — Wege finden:</b> Von allen Inseln gleichzeitig wachsende '
+            'Zellwege verbinden unterschiedliche Komponenten. Es gibt keine feste Grenze '
+            'von 80 Inseln; die Positionen sind deterministisch für dieselben Eingaben.',
+            '<b>Schritt 3 — Schutz und Kontrolle:</b> Passlöcher und Bereiche außerhalb '
+            'der runden Collage sind für Verbindungswege gesperrt. Die nominale Breite '
+            'beträgt drei Düsendurchmesser, kann an Engstellen aber kleiner ausfallen. '
+            'Sind nicht alle Inseln verbindbar, wird diese Platte als Fehler gemeldet statt '
+            'als vollständig verbunden ausgegeben. Einzelne andere Queue-Platten laufen weiter.',
+            '<b>Schritt 4 — Konturen und Füllung:</b> Jede Schicht druckt Zellkonturen '
+            'und füllt die Materialzeilen, ohne Extrusionsverbindungen über Freischnitte. '
+            'Stege bleiben im Motiv sichtbar. Die digitale Zellprüfung ersetzt keine '
+            'Prüfung von Stabilität, Passstiftspiel oder Farbwirkung am gedruckten Teil.'
         )
 
         st += SP(3)

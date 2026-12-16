@@ -88,3 +88,14 @@ doppelt eingeplant. Einzelne vorübergehend nicht erreichbare Teile warten
 separat, während erreichbare Positionen weiterlaufen. Am Display zeigt
 „Wart/Fehl“ die Gesamtzahl und die jeweils sichtbare Auswahl. Bereits
 geplante Platten laufen eigenständig durch die Queue.
+
+## Schablonen und Collage: verbindbare Inseln (R2-2026-12-12.45)
+
+Sprühlagen und runde Collagelagen verbinden Materialinseln über vierseitig
+zusammenhängende Zellwege. Die Wege schützen die Passlöcher; bei Collagen
+bleiben sie außerdem im runden Träger. Auch mehr als 80 Inseln sind möglich.
+Ein nicht vollständig verbindbares Einzelblatt wird als Fehler gemeldet und
+nicht als fertige Schablone veröffentlicht; andere dauerhafte Plattenjobs
+laufen weiter. Verbindungsstege sind sichtbar und können Bilddetails verändern.
+Die nominelle Stegbreite ist kein Nachweis für minimale Breite an Engstellen
+oder die mechanische Stabilität, und Passstiftspiel ist praktisch zu prüfen.
