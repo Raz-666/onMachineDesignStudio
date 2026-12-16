@@ -670,6 +670,21 @@ alter Auswahl-/Recovery-Tests, weiterer historischer Unterschiede, des PDFs
 und der reale Druckertest sind noch offen; dies ist noch kein neuer
 installationsfertiger Kandidat.
 
+### Textur: modale X/Y-Bewegungen und Objektkontext (R2-2026-12-12.50)
+
+Geraden und Bögen mit nur einer angegebenen XY-Achse werden mit der letzten
+bekannten absoluten Gegenachse verarbeitet. I/J-Vollkreise ohne explizites
+XY-Ziel sind ebenfalls möglich. Die unveränderte Quelldatei bleibt Grundlage
+für Queue-Snapshot und Wiederanlauf. Vor einem bekannten XY-Stand werden keine
+Koordinaten erfunden. Bei mehreren Objekten bleiben Anfahrposition und eigener
+Projektionskontext auch für kurze Bahnen erhalten; ohne erkannte Außenwand
+werden pro Objekt verfügbare extrudierende Bahnen genutzt.
+
+Relative XYZ-Modi, unbekannte Bogenpositionen und weitere nicht modellierte
+G-Code-Zustände werden weiterhin mit Fehler gemeldet; nicht jede mögliche
+Slicerdatei wird damit abgedeckt. Physische Wandstärke und Stabilität sind
+nicht allein aus der geometrischen Ausgabe gesichert.
+
 ### Textur: Flow und kurze Ausgangsgeometrien (R2-2026-12-12.49)
 
 FUZZY, BUMPS und DISPLACE führen die Extrusion anhand des Verhältnisses der

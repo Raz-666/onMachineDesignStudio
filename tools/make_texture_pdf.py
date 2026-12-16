@@ -751,10 +751,15 @@ def main():
         'Rückförderung bleiben unverändert; Firmware-Retracts sind nicht aus '
         'E-Werten ableitbar. Absolute E-Werte bleiben über nachfolgende '
         'Bewegungen und G92 E hinweg konsistent.'))
+    A(P('<b>Einzelachsen:</b> Bei bekannten XY-Positionen ergänzt die Engine '
+        'fehlende X- oder Y-Werte in Geraden und Bögen; I/J-Vollkreise ohne '
+        'XY-Endpunkt sind ebenfalls möglich. Noch unbekannte Startkoordinaten '
+        'werden nicht erfunden. Auch bei mehreren kleinen Objekten bleiben '
+        'Objektzuordnung und modale Anfahrposition erhalten.'))
     A(P('<b>Sicherheitsgrenzen:</b> Relative XYZ-Bewegungen, Koordinaten-'
-        'Resets ausser G92 E, Units-/Offset-/Toolwechsel, Bögen ohne explizites '
-        'X und Y sowie einachsige Extrusion auf texturierten Wänden werden '
-        'abgewiesen. Auch manche gültige Slicerdateien fallen darunter. Der '
+        'Resets ausser G92 E, Units-/Offset-/Toolwechsel und Bögen mit '
+        'unbekannter Position werden abgewiesen. Auch manche gültige '
+        'Slicerdateien fallen darunter. Der '
         'Dateistand wird vor Veröffentlichung anhand Identität und SHA-256 '
         'geprüft, aber andere Schreiber werden nicht gesperrt. Konturseite, '
         'Wandstärke und Kanalabstand sind Schätzungen, keine Kollisions- oder '
