@@ -54,6 +54,41 @@ class OutputBrowser(unittest.TestCase):
                 with self.subTest(bad=bad),self.assertRaises((ValueError,OSError)):intake.output_browser_page(d,bad)
             with self.assertRaises(ValueError):intake.output_browser_page(d,relative,'F:bad;name','next')
 
+    def test_parent_replaced_by_symlink_cannot_redirect_open_directory(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as outside:
+            root=Path(d); folder=root/'Bricks';folder.mkdir();(folder/'real.gcode').write_text('G1 X1')
+            (Path(outside)/'secret.gcode').write_text('G1 X2')
+            real_open=os.open
+            def replace_before_open(path, flags, *args, **kwargs):
+                if path == 'Bricks' and kwargs.get('dir_fd') is not None:
+                    folder.rename(root/'renamed')
+                    folder.symlink_to(outside, target_is_directory=True)
+                return real_open(path, flags, *args, **kwargs)
+            with patch.object(intake.os,'open',side_effect=replace_before_open):
+                with self.assertRaises(OSError): intake.output_browser_page(d,'Bricks')
+
+    def test_open_folder_stays_pinned_during_concurrent_replacement(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as outside:
+            root=Path(d); folder=root/'Bricks';folder.mkdir();(folder/'real.gcode').write_text('G1 X1')
+            (Path(outside)/'secret.gcode').write_text('G1 X2')
+            real_scandir=os.scandir
+            def replace_before_scan(fd):
+                folder.rename(root/'renamed')
+                folder.symlink_to(outside,target_is_directory=True)
+                return real_scandir(fd)
+            with patch.object(intake.os,'scandir',side_effect=replace_before_scan):
+                rows,_,_=intake.output_browser_page(d,'Bricks')
+            self.assertEqual([['F','real.gcode']],rows)
+
+    def test_descriptor_closed_on_scan_and_open_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            before=set(os.listdir('/proc/self/fd'))
+            for _ in range(10):
+                with self.assertRaises(OSError): intake.output_browser_page(d,'missing')
+                with patch.object(intake.os,'scandir',side_effect=OSError('injected')):
+                    with self.assertRaises(OSError): intake.output_browser_page(d)
+            self.assertEqual(before,set(os.listdir('/proc/self/fd')))
+
     def test_entry_limit_is_explicit_not_a_silent_partial_page(self):
         with tempfile.TemporaryDirectory() as d:
             for i in range(4): (Path(d)/('file%d.gcode'%i)).write_text('G1 X1\n')

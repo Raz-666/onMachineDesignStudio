@@ -1031,16 +1031,24 @@ def output_browser_page(root, path='', cursor='', direction='next'):
         raise ValueError('missing browser cursor')
     def key(kind,name):return (0 if kind=='D' else 1,name.casefold(),name)
     bound=key(cursor[0],cursor[2:]) if cursor else None
-    folder=os.path.abspath(root)
-    for part in path.split('/') if path else ():
-        folder=os.path.join(folder,part)
-        if not stat.S_ISDIR(os.lstat(folder).st_mode):
-            raise ValueError('browser folder is not a real directory')
+    # Walk relative to directory descriptors.  A path-based lstat followed by
+    # scandir lets a concurrent rename substitute a symlink between the two.
+    # The configured SD root itself may intentionally be a symlink.
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    folder_fd = os.open(os.path.abspath(root), os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for part in path.split('/') if path else ():
+            next_fd = os.open(part, flags, dir_fd=folder_fd)
+            os.close(folder_fd)
+            folder_fd = next_fd
+    except BaseException:
+        os.close(folder_fd)
+        raise
     lowest=highest=None
     count=0
     def candidates():
         nonlocal count,lowest,highest
-        with os.scandir(folder) as entries:
+        with os.scandir(folder_fd) as entries:
             for entry in entries:
                 count+=1
                 if count>_BROWSE_LIMIT:raise ValueError('browser folder entry limit exceeded')
@@ -1061,12 +1069,15 @@ def output_browser_page(root, path='', cursor='', direction='next'):
                 highest=k if highest is None or k>highest else highest
                 if bound is None or (k>bound if direction=='next' else k<bound):
                     yield (k,kind,name)
-    selected=(heapq.nsmallest(8,candidates()) if direction=='next' else
-              sorted(heapq.nlargest(8,candidates())))
-    rows=[[kind,name] for _,kind,name in selected]
-    has_prev=bool(selected and lowest is not None and lowest<selected[0][0])
-    has_next=bool(selected and highest is not None and highest>selected[-1][0])
-    return rows,has_prev,has_next
+    try:
+        selected=(heapq.nsmallest(8,candidates()) if direction=='next' else
+                  sorted(heapq.nlargest(8,candidates())))
+        rows=[[kind,name] for _,kind,name in selected]
+        has_prev=bool(selected and lowest is not None and lowest<selected[0][0])
+        has_next=bool(selected and highest is not None and highest>selected[-1][0])
+        return rows,has_prev,has_next
+    finally:
+        os.close(folder_fd)
 
 def catalog_page(root, key, kind, offset):
     """Read one small, sanitized page from the currently displayed plan.
