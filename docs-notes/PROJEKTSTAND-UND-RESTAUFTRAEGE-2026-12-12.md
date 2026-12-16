@@ -127,3 +127,14 @@ werden nicht behauptet. Die Queue behält unabhängige Platten und ihre
 dauerhaften Ausgabebelege. 187 gezielte Offline-Tests einschließlich Queue,
 Bilddecoder, Fehler-/Revisions- und Kollisionsfällen bestanden. Andere Writer
 und die Gesamtzuordnung der Quellen bleiben offen.
+
+Releasebau .65: Das unveränderte 128-MiB-Quellreview-Limit wurde durch die
+fortlaufenden Projektänderungen um rund 7 KiB überschritten. Die historische
+Inventar-JSON `verification-26.63-work/all-61-inventory-requests.json`
+wurde ausschließlich durch Entfernen von JSON-Whitespace verkleinert;
+Inhalt, Reihenfolge und alle Stringbytes blieben erhalten, der gelesene
+JSON-Inhalt wurde verglichen. Originaldatei in Git-Stand `05c7376`, alter
+SHA-256 `a3b650769a9c4692237bba474614737f9aa7a9143701d94ff996597cd7fff76f`,
+kompakter SHA-256
+`54425e2e4505e4a1343d47fa21402050447d36f1ba0308e476263a431d836195`.
+Der Grenzwert und die Release-/Review-Gates wurden nicht aufgeweicht.
