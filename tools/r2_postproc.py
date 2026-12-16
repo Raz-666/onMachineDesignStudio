@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.36'
+POSTPROC_RELEASE = 'R2-2026-12-12.37'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -10227,6 +10227,8 @@ def _job_drop_pending_locked(state, cutoff=None):
             state['catalog_progress_restored']=False
             if hasattr(journal,'retry_waiting'):
                 state['durable_retry_waiting'] = journal.retry_waiting()
+            if hasattr(journal,'unfed_parts'):
+                state['durable_unfed_parts'] = journal.unfed_parts()
             state['cancel_unclaimed_pending'] = False
             state.pop('pending_cancel_cutoff', None)
         except Exception as exc:
@@ -10300,6 +10302,25 @@ def _retry_durable_finalizations(state):
     return completed
 
 
+def _catalog_deferred_payload(directory, job_id, payload):
+    """Bound a deferred request while retaining a job-owned basket copy.
+
+    Caller holds snapshot_lock until the queue transaction commits or cleanup
+    has proved the job was not committed.
+    """
+    from r2_queue_intake import _store_catalog_snapshot, MAX_PAYLOAD, MAX_CATALOG_SNAPSHOT_BYTES
+    import hashlib
+    text=json.dumps({'schema':1,'data':payload},ensure_ascii=True,sort_keys=True,allow_nan=False).encode()
+    if len(text)<=MAX_PAYLOAD:return payload
+    rows=payload.get('rows')
+    if not isinstance(rows,list) or not rows:raise ValueError('catalog deferred request too large')
+    raw=json.dumps({'domain':'bricks','parts':rows},ensure_ascii=True,sort_keys=True,allow_nan=False,separators=(',',':')).encode()
+    if len(raw)>MAX_CATALOG_SNAPSHOT_BYTES:raise ValueError('catalog deferred basket too large')
+    ref=_store_catalog_snapshot(directory,job_id,raw)
+    result=dict(payload);result.pop('rows');result['rows_source']={'ref':ref,'sha256':hashlib.sha256(raw).hexdigest()}
+    return result
+
+
 def _genq_push():
     """Publish count and a bounded volatile view of the actual FIFO."""
     _genbusy_selfheal()
@@ -10309,6 +10330,11 @@ def _genq_push():
         n = len(_JOB_STATE['queue']) + waiting_retry + finishing
         labels = [re.sub(r'[^A-Za-z0-9 .:/+-]', '_', str(item[0]))[:36]
                   for item in _JOB_STATE['queue'][:8]]
+        unplanned, unknown = _JOB_STATE.get('durable_unfed_parts',(0,0))
+        if unplanned or unknown:
+            # These are parts awaiting planning, not yet known plate jobs.
+            text='Bricks: %d Teile planen' % unplanned if not unknown else 'Bricks: Teile planen%s' % (' + %d' % unplanned if unplanned else '')
+            labels.insert(0,text[:36]);labels=labels[:8]
         if waiting_retry and len(labels)<8:
             labels.append('Wiederholung: %d' % waiting_retry)
         if finishing and len(labels)<8:
@@ -33683,8 +33709,8 @@ def watch(directory, interval=5.0, once=False):
                 for row in (pending_rows or []):
                     tick();jid=uuid.uuid4().hex;ids.append(jid)
                     pending_parts.append(dict(job_id=jid,part=str(row['id']),color=str(row['color']),quantity=row['quantity'],status='WAITING'))
-                    deferred.append((jid,dict(action='practical',rows=[row],settings=settings,ram_mb=ram_mb,
-                        plan_root=os.path.basename(os.path.abspath(directory)),deferred_single=True,progress_parent=dict(folder='BricksPractical',plan=os.path.basename(folder),job_id=jid))))
+                    deferred.append((jid,_catalog_deferred_payload(directory,jid,dict(action='practical',rows=[row],settings=settings,ram_mb=ram_mb,
+                        plan_root=os.path.basename(os.path.abspath(directory)),deferred_single=True,progress_parent=dict(folder='BricksPractical',plan=os.path.basename(folder),job_id=jid)))))
                 document=dict(schema='r2-practical-plate-batch/1',batch=batch,
                               status='PLANNED' if records or deferred else 'NO_PARTS', settings=settings,rows=rows,
                               complete_requested_bom=not missing_parts and not pending_parts, missing_parts=missing_parts or [],pending_parts=pending_parts,
@@ -33982,7 +34008,9 @@ def watch(directory, interval=5.0, once=False):
                     pending.append(dict(job_id=jid,feed_index=len(items)-1,position=position,part=str(row['id']),
                                         color=str(row['color']),quantity=part['quantity'],status='WAITING'))
             feed=json.dumps(dict(schema='r2-strict-feed/1',items=items,rows=rows,settings=settings),ensure_ascii=True,sort_keys=True,allow_nan=False,separators=(',',':')).encode()
-            if len(feed)>16*1024*1024:raise ValueError('large strict plan exceeds source budget')
+            # The input can itself be 16 MiB; row indices and stable job IDs
+            # add overhead. Keep a separate bounded budget for the feed.
+            if len(feed)>48*1024*1024:raise ValueError('large catalog plan exceeds source budget')
             sha=hashlib.sha256(feed).hexdigest();atomic(os.path.join(folder,'.feed.json'),feed)
             document=dict(schema='r2-strict-source-plates/1',status='PLANNED',complete_requested_bom=False,
                           requested_instances=total,available=[],missing_parts=[],pending_parts=pending,plates=[],
@@ -33991,7 +34019,7 @@ def watch(directory, interval=5.0, once=False):
             atomic(manifest,(json.dumps(document,ensure_ascii=True,indent=2)+'\n').encode())
             atomic(os.path.join(folder,'README.md'),('Bricks: %d Teile. Platten werden schrittweise automatisch eingeplant.\n'%total).encode())
             feeder=uuid.uuid4().hex
-            request=dict(action=feed_action,plan=os.path.basename(folder),plan_root=os.path.basename(os.path.abspath(directory)),cursor=0,feed_sha256=sha,ram_mb=max(160,min(1000,int(ram_mb))))
+            request=dict(action=feed_action,plan=os.path.basename(folder),plan_root=os.path.basename(os.path.abspath(directory)),cursor=0,feed_sha256=sha,ram_mb=max(160,min(1000,int(ram_mb))),remaining_parts=total)
             tick();journal.enqueue_plate_batch([],kind=feed_kind,parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None),
                     deferred=[(feeder,request)],receipt=manifest,feed_mode=True)
         except BaseException:
@@ -34019,28 +34047,57 @@ def watch(directory, interval=5.0, once=False):
         if any(os.path.islink(p) or not os.path.isdir(p) for p in (base,folder)):raise ValueError('unsafe strict feeder plan')
         feedfile=os.path.join(folder,'.feed.json')
         if os.path.islink(feedfile):raise ValueError('unsafe strict feeder source')
-        with open(feedfile,'rb') as stream:raw=stream.read(16*1024*1024+1)
-        if len(raw)>16*1024*1024 or hashlib.sha256(raw).hexdigest()!=expected:raise ValueError('strict feeder source changed')
+        with open(feedfile,'rb') as stream:raw=stream.read(48*1024*1024+1)
+        if len(raw)>48*1024*1024 or hashlib.sha256(raw).hexdigest()!=expected:raise ValueError('strict feeder source changed')
         doc=json.loads(raw);items=doc['items'];settings=doc['settings']
         if doc.get('schema')!='r2-strict-feed/1' or not isinstance(items,list) or cursor>=len(items):raise ValueError('invalid strict feeder cursor')
-        item=items[cursor];jid=item['job_id'];index=item['row_index'];quantity=item['quantity']
         source_rows=doc.get('rows')
-        if (not re.fullmatch(r'[0-9a-f]{32}',str(jid)) or not isinstance(source_rows,list) or
-                type(index) is not int or not 0<=index<len(source_rows) or
-                type(quantity) is not int or not 1<=quantity<=128):
-            raise ValueError('invalid strict feeder item')
-        row=dict(source_rows[index]);row['quantity']=quantity
+        if not isinstance(source_rows,list):raise ValueError('invalid catalog feeder rows')
         rootname=os.path.basename(os.path.abspath(directory))
         ram_mb=max(160,min(1000,int(payload.get('ram_mb',256))))
-        child=dict(action='practical' if practical else 'gcode',rows=[row],settings=settings,deferred_single=True,feed_chunk=True,plan_root=rootname,ram_mb=ram_mb,
-                   progress_parent=dict(folder=folder_name,plan=plan,job_id=jid))
-        requests=[(jid,child)]
-        if cursor+1<len(items):
-            requests.append((uuid.uuid4().hex,dict(action=mode,plan=plan,plan_root=rootname,cursor=cursor+1,feed_sha256=expected,ram_mb=ram_mb)))
-        tick();_JOB_STATE['durable_journal'].enqueue_plate_batch([],kind='bricksplate' if practical else 'strictsource',
-              parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None),deferred=requests,
-              receipt=os.path.join(folder,'manifest.json'),feed_mode=True)
-        if cursor+1==len(items):
+        # One transaction imports a small page, not just one position.  This
+        # avoids rereading a multi-megabyte frozen basket for every position,
+        # while keeping each source preparation and each plate independent.
+        from r2_queue_intake import snapshot_lock, discard_snapshot
+        data_dir=os.path.dirname(os.path.abspath(directory).rstrip('/'))
+        requests=[];snapshot_ids=[]
+        with snapshot_lock(data_dir):
+            try:
+                end=min(len(items),cursor+16);requests=[]
+                for item in items[cursor:end]:
+                    tick();jid=item['job_id'];index=item['row_index'];quantity=item['quantity']
+                    if (not re.fullmatch(r'[0-9a-f]{32}',str(jid)) or
+                            type(index) is not int or not 0<=index<len(source_rows) or
+                            type(quantity) is not int or not 1<=quantity<=128):
+                        raise ValueError('invalid catalog feeder item')
+                    row=dict(source_rows[index]);row['quantity']=quantity
+                    child=dict(action='practical' if practical else 'gcode',rows=[row],settings=settings,deferred_single=True,feed_chunk=True,plan_root=rootname,ram_mb=ram_mb,
+                               progress_parent=dict(folder=folder_name,plan=plan,job_id=jid))
+                    snapshot_ids.append(jid)
+                    requests.append((jid,_catalog_deferred_payload(directory,jid,child)))
+                if end<len(items):
+                    remaining=payload.get('remaining_parts')
+                    consumed=sum(x['quantity'] for x in items[cursor:end])
+                    if type(remaining) is not int or not consumed<=remaining<=100000:
+                        # Compatibility with feeders saved before the counter existed.
+                        remaining=sum(int(x['quantity']) for x in items[cursor:])
+                    requests.append((uuid.uuid4().hex,dict(action=mode,plan=plan,plan_root=rootname,cursor=end,feed_sha256=expected,ram_mb=ram_mb,
+                        remaining_parts=remaining-consumed)))
+                tick();_JOB_STATE['durable_journal'].enqueue_plate_batch([],kind='bricksplate' if practical else 'strictsource',
+                      parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None),deferred=requests,
+                      receipt=os.path.join(folder,'manifest.json'),feed_mode=True)
+            except BaseException:
+                # Never erase a child after an uncertain database commit.
+                try:
+                    journal=_JOB_STATE['durable_journal']
+                    with journal._connect() as db:
+                        for jid in snapshot_ids:
+                            if not db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone():
+                                discard_snapshot(data_dir,jid)
+                except Exception as exc:
+                    print('[catalog] feeder snapshot cleanup deferred: %r'%exc,flush=True)
+                raise
+        if end==len(items):
             try:os.unlink(feedfile)
             except OSError as exc:print('[strict] feeder cleanup deferred: %r'%exc,flush=True)
         return [os.path.join(folder,'manifest.json')]
@@ -34071,8 +34128,8 @@ def watch(directory, interval=5.0, once=False):
                                 jid=uuid.uuid4().hex;ids.append(jid)
                                 pending_parts.append(dict(job_id=jid,position=position,part=str(row['id']),
                                                           color=str(row['color']),quantity=row['quantity'],status='WAITING'))
-                                deferred.append((jid,dict(action='gcode',rows=[row],settings=settings,
-                                    plan_root=os.path.basename(os.path.abspath(directory)),deferred_single=True,progress_parent=dict(folder='Bricks',plan=os.path.basename(folder),job_id=jid))))
+                                deferred.append((jid,_catalog_deferred_payload(directory,jid,dict(action='gcode',rows=[row],settings=settings,
+                                    plan_root=os.path.basename(os.path.abspath(directory)),deferred_single=True,progress_parent=dict(folder='Bricks',plan=os.path.basename(folder),job_id=jid)))))
                                 continue
                             if is_transient(exc): raise
                             missing.append(dict(position=position,part=str(row['id']),color=str(row['color']),quantity=row['quantity'],reason=str(exc)[:500]))
@@ -35199,8 +35256,10 @@ def watch(directory, interval=5.0, once=False):
                 with _JOB_STATE['lock']:
                     _durable_seen.difference_update(_JOB_STATE.pop('durable_retry_forget',set()))
                     old_retry_waiting=_JOB_STATE.get('durable_retry_waiting',0)
+                    old_unfed=_JOB_STATE.get('durable_unfed_parts',(0,0))
                     _JOB_STATE['durable_retry_waiting']=journal.retry_waiting()
-                    retry_count_changed=(old_retry_waiting != _JOB_STATE['durable_retry_waiting'])
+                    _JOB_STATE['durable_unfed_parts']=journal.unfed_parts()
+                    retry_count_changed=(old_retry_waiting != _JOB_STATE['durable_retry_waiting'] or old_unfed != _JOB_STATE['durable_unfed_parts'])
                 if retry_count_changed:_genq_push()
                 _durable_seen.intersection_update(row[0] for row in records)
                 for jid, kind, payload in records:

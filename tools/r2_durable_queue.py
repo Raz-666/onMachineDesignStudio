@@ -270,6 +270,30 @@ class DurableQueue:
             result.append((jid, kind, payload['data']))
         return result
 
+    def unfed_parts(self):
+        """Return not-yet-imported part quantities, separately from plate jobs.
+
+        A running feeder that already committed its batch is superseded by its
+        successor, even if acknowledging the old job was interrupted. Old feed
+        records have no count; report them as unknown until advanced.
+        """
+        with self._connect() as db:
+            rows=db.execute("SELECT j.payload FROM jobs j WHERE j.kind='catalogplan' "
+                "AND j.state IN ('queued','running') AND NOT EXISTS "
+                "(SELECT 1 FROM plate_batches b WHERE b.parent_id=j.id)").fetchall()
+        parts=unknown=0
+        for (text,) in rows:
+            try:
+                payload=json.loads(text)['data']
+                if payload.get('action') not in ('strictfeed','practicalfeed'):continue
+                value=payload.get('remaining_parts')
+                if type(value) is not int or not 0<=value<=100000:
+                    unknown+=1
+                else:parts+=value
+            except (ValueError,TypeError,KeyError,AttributeError):
+                continue
+        return parts,unknown
+
     def retry_waiting(self):
         """Count saved jobs in backoff; they remain cancellable and capacity-bound."""
         with self._connect() as db:

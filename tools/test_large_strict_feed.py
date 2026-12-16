@@ -46,8 +46,8 @@ class LargeStrictFeed(unittest.TestCase):
                 return actual(jid,src,dst,detail)
             with patch.object(db,'transition',side_effect=power):self.run_one(state,reg,env,feeder)
             db.close();db=DurableQueue(data);self.addCleanup(db.close)
-            queued=db.queued();self.assertEqual(2,len(queued))
-            self.assertEqual({'strictfeed','gcode'},{p['action'] for _,_,p in queued})
+            queued=db.queued();self.assertEqual(8,len(queued))
+            self.assertEqual({'gcode'},{p['action'] for _,_,p in queued})
             state,reg,msg,env=self.env(root,db)
             chunk=next(x for x in queued if x[2]['action']=='gcode')
             self.assertEqual(128,chunk[2]['rows'][0]['quantity'])
@@ -94,11 +94,54 @@ class LargeStrictFeed(unittest.TestCase):
                 self.run_one(state,reg,env,db.queued()[0])
                 first=next(x for x in db.queued() if x[2]['action']=='gcode')
                 retry=self.run_one(state,reg,env,first);self.assertEqual('retrying',retry['state'])
-                feeder=next(x for x in db.queued() if x[2]['action']=='strictfeed')
-                self.run_one(state,reg,env,feeder)
                 next_part=next(x for x in db.queued() if x[2]['action']=='gcode')
                 ready=self.run_one(state,reg,env,next_part)
             self.assertEqual('succeeded',ready['state'],ready)
             self.assertEqual(128,len([x for x in db.queued() if x[1]=='strictsource']))
             doc=json.loads(plan.read_text());self.assertEqual('WAITING',doc['pending_parts'][0]['status'])
             self.assertEqual('PLANNED',doc['pending_parts'][1]['status']);self.assertEqual(1,db.retry_waiting())
+
+    def test_multiple_feed_pages_survive_restart_and_cancel_remaining_positions(self):
+        with tempfile.TemporaryDirectory() as data,patch.dict('os.environ',{'R2_CATALOG_HOME':str(Path(data)/'cat')}):
+            root=Path(data)/'gcodes';root.mkdir();cat=Path(data)/'cat';cat.mkdir()
+            rows=[dict(id='part%d'%i,color='1',quantity=1,data={'part_num':'part%d'%i}) for i in range(40)]
+            rows.append(dict(id='bulk',color='1',quantity=1000,data={'part_num':'bulk'}))
+            token=service.put_token(cat,'snapshots',{'domain':'bricks','parts':rows})
+            intake.persist(str(root),'catalogplan',dict(action='gcode',snapshot=token,count=1,settings=json.dumps(SETTINGS)),'9'*32)
+            db=DurableQueue(data);state,reg,msg,env=self.env(root,db)
+            parent=self.run_one(state,reg,env,db.queued()[0]);plan=Path(parent['outputs'][0])
+            self.assertEqual((1040,0),db.unfed_parts())
+            self.run_one(state,reg,env,db.queued()[0])
+            self.assertEqual((1024,0),db.unfed_parts())
+            queued=db.queued();first=[x for x in queued if x[2]['action']=='gcode']
+            feeder=next(x for x in queued if x[2]['action']=='strictfeed')
+            self.assertEqual(16,len(first));self.assertEqual(16,feeder[2]['cursor'])
+            db.close();db=DurableQueue(data);self.addCleanup(db.close);state,reg,msg,env=self.env(root,db)
+            self.run_one(state,reg,env,feeder)
+            queued=db.queued();chunks=[x for x in queued if x[2]['action']=='gcode']
+            self.assertEqual(32,len(chunks));self.assertEqual(32,len({x[0] for x in chunks}))
+            feeder=next(x for x in queued if x[2]['action']=='strictfeed')
+            self.assertEqual(32,feeder[2]['cursor'])
+            self.assertEqual((1008,0),db.unfed_parts())
+            intake.cancel_saved(str(root))
+            self.assertEqual((0,0),db.unfed_parts())
+            doc=json.loads(plan.read_text())
+            self.assertTrue(all(x['status']=='CANCELLED' for x in doc['pending_parts']))
+            self.assertEqual([],doc['missing_parts'])
+
+    def test_small_basket_large_remote_row_keeps_deferred_copy(self):
+        import r2_frozen_catalog as frozen
+        with tempfile.TemporaryDirectory() as data,patch.dict('os.environ',{'R2_CATALOG_HOME':str(Path(data)/'cat')}):
+            root=Path(data)/'gcodes';root.mkdir();cat=Path(data)/'cat';cat.mkdir()
+            row=dict(id='remote',color='2',quantity=1,data={'part_num':'remote','metadata':'z'*80000})
+            token=service.put_token(cat,'snapshots',{'domain':'bricks','parts':[row]})
+            intake.persist(str(root),'catalogplan',dict(action='gcode',snapshot=token,count=1,settings=json.dumps(SETTINGS)),'7'*32)
+            db=DurableQueue(data);self.addCleanup(db.close);state,reg,msg,env=self.env(root,db)
+            with patch.object(frozen,'capture_part',side_effect=CatalogError('Catalogue network failed - old cache retained')):
+                result=self.run_one(state,reg,env,db.queued()[0])
+            self.assertEqual('succeeded',result['state'],result)
+            with db._connect() as conn:
+                jid,text=conn.execute("SELECT id,payload FROM jobs WHERE kind='catalogplan' AND state='queued'").fetchone()
+            payload=json.loads(text)['data'];saved=Path(intake.resolve_snapshot(str(root),payload['rows_source']['ref']))
+            self.assertEqual([row],intake.load_catalog_rows(str(root),payload['rows_source'],jid))
+            intake.cancel_saved(str(root));self.assertFalse(saved.exists())

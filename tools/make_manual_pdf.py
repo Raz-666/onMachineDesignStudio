@@ -1565,7 +1565,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     'free RAM reserve for practical slicing, default 256 MB. Same-number LDraw fallback is explicitly '
     'marked as an unverified catalogue mapping in the manifest.'),
   P('Praxis-GCode plans large baskets in sections and saves one persistent queue job per '
-    'plate with its own frozen mesh. The queue counts all plates and shows the first eight waiting jobs. '
+    'plate with its own frozen mesh. The queue lists actual jobs; not-yet-planned parts are shown separately. '
     'A later plate failure or cancellation does not delete completed plates. Strict Bricks also queues one '
     'independently generated plate per copy in bounded sections; missing sources are reported.'),
   P("One quality rule applies to every generator (field-log rule): the nozzle never travels over an "

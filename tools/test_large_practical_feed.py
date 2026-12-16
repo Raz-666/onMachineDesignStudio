@@ -52,8 +52,6 @@ class LargePracticalFeed(unittest.TestCase):
                 db.close();db=DurableQueue(data);self.addCleanup(db.close);state,reg,msg,env=self.env(root,db)
                 first=next(x for x in db.queued() if x[2]['action']=='practical')
                 retry=self.run_one(state,reg,env,first);self.assertEqual('retrying',retry['state'])
-                next_feed=next(x for x in db.queued() if x[2]['action']=='practicalfeed')
-                self.run_one(state,reg,env,next_feed)
                 available=next(x for x in db.queued() if x[2]['action']=='practical')
                 result=self.run_one(state,reg,env,available)
             self.assertEqual('succeeded',result['state'],result)
@@ -101,3 +99,66 @@ class FeedCapacity(unittest.TestCase):
                 self.assertEqual(1000,intake.normal_pending_count(conn))
             with self.assertRaises(ValueError):db.enqueue('scale',{})
             with self.assertRaises(ValueError):db.enqueue_plate_batch([('f'*32,{})])
+
+class FeedDisplay(unittest.TestCase):
+    def test_unimported_parts_are_labelled_not_counted_as_plate_jobs(self):
+        import threading
+        import r2_postproc as pp
+        state=dict(lock=threading.Lock(),queue=[('Plate 1',)],durable_unfed_parts=(1000,0))
+        commands=[]
+        with patch.object(pp,'_JOB_STATE',state),patch.object(pp,'_GENQ_PUSHED',[None]),patch.object(pp,'_GENQ_VIEW_PUSHED',[None]),patch.object(pp,'_genbusy_selfheal'),patch.object(pp,'_moonraker_gcode',side_effect=lambda s,**k:commands.append(s) or True):
+            pp._genq_push()
+        self.assertTrue(any('gen_queue_cnt VALUE=1' in x for x in commands))
+        self.assertTrue(any('Bricks: 1000 Teile planen' in x and 'Plate 1' in x for x in commands))
+
+    def test_old_and_committed_feeders_are_not_double_counted(self):
+        import time
+        with tempfile.TemporaryDirectory() as data:
+            db=DurableQueue(data);self.addCleanup(db.close)
+            def insert(jid,remaining=None):
+                payload={'action':'strictfeed'}
+                if remaining is not None:payload['remaining_parts']=remaining
+                with db._connect() as conn:
+                    conn.execute("INSERT INTO jobs(id,kind,payload,state,created,updated) VALUES(?,'catalogplan',?,'queued',?,?)",(jid,json.dumps({'schema':1,'data':payload}),time.time(),time.time()))
+            insert('a'*32);insert('b'*32,250)
+            self.assertEqual((250,1),db.unfed_parts())
+            with db._connect() as conn:
+                conn.execute('INSERT INTO plate_batches(parent_id,created) VALUES(?,?)',('b'*32,time.time()))
+            self.assertEqual((0,1),db.unfed_parts())
+
+class LargeDeferredRow(LargePracticalFeed):
+    def test_large_row_gets_private_job_copy_and_retry_keeps_it(self):
+        with tempfile.TemporaryDirectory() as data,patch.dict(os.environ,{'R2_CATALOG_HOME':str(Path(data)/'cat')}):
+            root=Path(data)/'gcodes';root.mkdir();cat=Path(data)/'cat';cat.mkdir()
+            rows=[dict(id='remote',color='2',quantity=1000,data={'part_num':'remote','metadata':'x'*80000})]
+            token=service.put_token(cat,'snapshots',{'domain':'bricks','parts':rows})
+            intake.persist(str(root),'catalogplan',dict(action='practical',snapshot=token,count=1,settings=json.dumps(SETTINGS)),'d'*32)
+            db=DurableQueue(data);self.addCleanup(db.close);state,reg,msg,env=self.env(root,db)
+            parent=self.run_one(state,reg,env,db.queued()[0]);self.assertEqual('succeeded',parent['state'])
+            feeder=db.queued()[0];self.run_one(state,reg,env,feeder)
+            children=[x for x in db.queued() if x[2]['action']=='practical'];self.assertEqual(8,len(children))
+            jid,_,payload=children[0]
+            saved=Path(intake.resolve_snapshot(str(root),payload['rows_source']['ref']))
+            self.assertEqual('x'*80000,intake.load_catalog_rows(str(root),payload['rows_source'],jid)[0]['data']['metadata'])
+            with patch.object(practical,'checked_engine',return_value=Path(data)),patch.object(practical,'source_mesh',side_effect=CatalogError('Catalogue network failed - old cache retained')):
+                result=self.run_one(state,reg,env,children[0])
+            self.assertEqual('retrying',result['state']);self.assertTrue(saved.exists())
+            intake.cancel_saved(str(root));self.assertFalse(saved.exists())
+
+    def test_rejected_feeder_page_retries_and_discards_uncommitted_snapshots(self):
+        with tempfile.TemporaryDirectory() as data,patch.dict(os.environ,{'R2_CATALOG_HOME':str(Path(data)/'cat')}):
+            root=Path(data)/'gcodes';root.mkdir();cat=Path(data)/'cat';cat.mkdir()
+            rows=[dict(id='remote',color='2',quantity=1000,data={'part_num':'remote','metadata':'x'*80000})]
+            token=service.put_token(cat,'snapshots',{'domain':'bricks','parts':rows})
+            intake.persist(str(root),'catalogplan',dict(action='practical',snapshot=token,count=1,settings=json.dumps(SETTINGS)),'a'*32)
+            db=DurableQueue(data);self.addCleanup(db.close);state,reg,msg,env=self.env(root,db)
+            self.run_one(state,reg,env,db.queued()[0]);feeder=db.queued()[0]
+            with patch.object(db,'enqueue_plate_batch',side_effect=ValueError('persistent generator queue full')):
+                outcome=self.run_one(state,reg,env,feeder)
+            self.assertEqual('retrying',outcome['state']);self.assertEqual(1,db.retry_waiting())
+            base=Path(data)/'.r2-queue-inputs'
+            self.assertFalse(base.exists() and any(base.iterdir()))
+            with db._connect() as conn:
+                conn.execute('UPDATE job_retries SET due=0 WHERE job_id=?',(feeder[0],))
+            result=self.run_one(state,reg,env,db.queued()[0]);self.assertEqual('succeeded',result['state'])
+            self.assertEqual(8,len([x for x in db.queued() if x[2]['action']=='practical']))

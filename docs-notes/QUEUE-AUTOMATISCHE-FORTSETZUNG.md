@@ -118,3 +118,13 @@ Planliste zeigt auch noch nicht importierte Abschnitte. Interne Feeder belegen
 nicht die normale Annahmequote; ihre eigene Warteschlange und die Zahl der
 Plattenjobs bleiben begrenzt. Geometrie wird beim Vorbereiten des jeweiligen
 Abschnitts eingefroren, nicht schon beim Einreichen des gesamten Korbes.
+
+Große Teilepläne importieren jetzt bis zu 16 Positionen pro atomarem Schritt;
+dadurch muss die gespeicherte Liste seltener erneut gelesen werden. Die
+Abschnitte bleiben eigenständige Vorbereitungen, danach bleibt jede Platte ein
+eigener Job. Im Gen-Queue-Menü werden noch nicht importierte Stücke separat
+als „Teile planen“ angezeigt, nicht als bereits bekannte Plattenzahl. Ältere
+Feeder ohne Stückzähler zeigen zunächst einen allgemeinen Hinweis und erhalten
+beim nächsten Import ihren Zähler. Auch eine einzelne umfangreiche
+Katalogposition wird bei Bedarf als eigene, geprüfte Jobdatei gespeichert;
+Wiederholung und Abbruch behalten beziehungsweise bereinigen diese Datei.
