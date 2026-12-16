@@ -608,6 +608,12 @@ def build_pdf(out_pdf):
             '<b>2 = CONTOUR RELIEF</b> = glatte Basisplatte (Stufe 0), auf der alle dunkleren '
             'Stufen als freistehende topographische Höhenlinien (inkl. innerer Lochringe!) '
             'emporwachsen; <b>3</b> = gefüllte Stufen mit echten Konturwänden statt Blockrechtecken.',
+            '<b>Adaptive Stempel-Kontur:</b> Stamp alg = ADAPTIVE erzeugt ein binäres Relief. '
+            'Stamp dots filtert kleine zusammenhängende Bereiche nach Fläche: Off, Auto '
+            '(drei Zellen) oder wählbare mm². Stamp grow erweitert die erhabene Bildmaske '
+            'je Seite um den gewählten Wert; das Raster rundet auf ganze Zellen. '
+            'Details können verschwinden oder zusammenwachsen und Löcher schließen. '
+            'Die Einstellung garantiert keine Mindestbreite oder Druckbarkeit.',
             '<b>R168-Stempelbaukasten (Stamp = ON):</b> Unterlegt das Bild mit einem '
             '<b>StampH</b> hohen Sockel (Default 5,0 mm, ~10 % Infill, geschlossene Deckhaut) '
             'samt zentrierter Unterseiten-Rastbuchse (<b>_StampFit168</b>, Spiel <b>StampFit = '

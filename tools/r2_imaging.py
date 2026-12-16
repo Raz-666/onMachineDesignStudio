@@ -430,3 +430,62 @@ def clean_tone_speckles(levels, bands, min_cells):
                     out[r][c] = level
         previous = mask
     return out
+
+
+def physical_area_cells(area_mm2, pixel_width, pixel_height, automatic=3):
+    """Convert optional physical component area to a bounded cell count.
+
+    Negative means off, zero retains the legacy automatic threshold.
+    Area is not a width test.
+    """
+    import math
+    area_mm2, pixel_width, pixel_height = map(float, (area_mm2, pixel_width, pixel_height))
+    if not all(math.isfinite(x) for x in (area_mm2, pixel_width, pixel_height)):
+        raise ValueError('image cleanup settings must be finite')
+    if not -1 <= area_mm2 <= 36 or pixel_width < 1e-6 or pixel_height < 1e-6:
+        raise ValueError('image cleanup area or cell size out of range')
+    if area_mm2 < 0:
+        return 1
+    if area_mm2 == 0:
+        return automatic
+    return max(1, int(math.ceil(area_mm2 / (pixel_width * pixel_height))))
+
+
+def grow_ink(mask, amount_mm, pixel_width, pixel_height):
+    """Expand foreground by a user-selected amount on each axis, clipped to image.
+
+    A separable rectangular dilation is linear in pixel count regardless of
+    radius. Expansion can merge nearby features or close small holes and is
+    deliberately opt-in; pixel quantisation may overshoot by one cell.
+    """
+    import math
+    amount_mm, pixel_width, pixel_height = map(float, (amount_mm, pixel_width, pixel_height))
+    if not all(math.isfinite(x) for x in (amount_mm, pixel_width, pixel_height)):
+        raise ValueError('image growth settings must be finite')
+    if not 0 <= amount_mm <= 2 or pixel_width < 1e-6 or pixel_height < 1e-6:
+        raise ValueError('image growth or cell size out of range')
+    rows = len(mask)
+    cols = len(mask[0]) if rows else 0
+    if not rows or not cols or any(len(row) != cols for row in mask):
+        raise ValueError('invalid image mask')
+    if amount_mm == 0:
+        return [list(row) for row in mask]
+    rx = min(cols, int(math.ceil(amount_mm / pixel_width)))
+    ry = min(rows, int(math.ceil(amount_mm / pixel_height)))
+    horizontal = [[False] * cols for _ in range(rows)]
+    for r, row in enumerate(mask):
+        count = sum(bool(v) for v in row[:rx+1])
+        for c in range(cols):
+            horizontal[r][c] = count > 0
+            left, right = c - rx, c + rx + 1
+            if left >= 0: count -= bool(row[left])
+            if right < cols: count += bool(row[right])
+    out = [[False] * cols for _ in range(rows)]
+    for c in range(cols):
+        count = sum(horizontal[r][c] for r in range(min(rows, ry+1)))
+        for r in range(rows):
+            out[r][c] = count > 0
+            top, bottom = r - ry, r + ry + 1
+            if top >= 0: count -= horizontal[top][c]
+            if bottom < rows: count += horizontal[bottom][c]
+    return out

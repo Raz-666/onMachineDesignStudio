@@ -510,6 +510,12 @@ def build_pdf(out_pdf):
             '<b>Automatische Dunkel-Polarität (R64):</b> Bei Fotos von dunklen LCD-Schreibtafeln '
             'oder Schiefertafeln misst <b>plot_convert()</b> den Bildrand: Liegt der Rand-Mittelwert '
             'unter <b>110</b>, invertiert die Engine das Bild automatisch (helle Kreide wird zu Tinte!).',
+            '<b>Adaptive Rasterkontur:</b> Raster = ADAPTIVE_CONTOUR zeichnet geschlossene '
+            'Maskenumrisse mit einem Stift. Plot dots wählt Off, Auto (drei Zellen) oder '
+            'eine Mindestfläche in mm² nach der tatsächlichen X/Y-Skalierung. Plot grow '
+            'erweitert die Maske je Seite und verschiebt so die Konturen; kleine Bereiche '
+            'können entfallen, Nachbarn zusammenwachsen oder Löcher schließen. Keine '
+            'automatische Garantie für Strichbreite oder Bilderkennung. SVG/PDF bleiben unverändert.',
             '<b>Dateinamen-Kurzcode ohne Menügang:</b> Wer eine Datei z. B. <b>stern.c3.s50.png</b> '
             'nennt, übergibt direkt im Namen <b>3 Tonbänder</b> (`.c3`, je eigener Stiftblock) und '
             '<b>0,50 mm Schraffurabstand</b> (`.s50`)!',

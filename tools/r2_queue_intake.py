@@ -42,7 +42,7 @@ def normal_pending_count(db):
 MAX_PAYLOAD = 65536
 MAX_CATALOG_REPORT_BYTES = 48 * 1024 * 1024
 MAX_CATALOG_SNAPSHOT_BYTES = 16 * 1024 * 1024
-PLOT_SETTING_KEYS = ('plot_algorithm', 'plot_autocontrast', 'plot_bed_max_x', 'plot_bed_max_y',
+PLOT_SETTING_KEYS = ('plot_speckle_area', 'plot_grow_mm', 'plot_algorithm', 'plot_autocontrast', 'plot_bed_max_x', 'plot_bed_max_y',
     'plot_bed_min_x', 'plot_bed_min_y', 'plot_dot_gap', 'plot_extrude', 'plot_fil_z',
     'plot_invert', 'plot_mode', 'plot_off_x', 'plot_off_y', 'plot_off_z', 'plot_scale_x',
     'plot_scale_y', 'plot_size', 'plot_speed', 'plot_text_font', 'plot_text_size',
@@ -1212,7 +1212,7 @@ class QueueIntake:
             # Every image setting is independently snapshotted at this command.
             values = {str(k): v for k, v in variables.items()
                       if str(k).startswith('litho_' if kind == 'litho' else 'colorpic_')
-                      or k in ('material', 'gen_version', 'stamp_algorithm')}
+                      or k in ('material', 'gen_version', 'stamp_algorithm', 'stamp_speckle_area', 'stamp_grow_mm')}
             values.update(litho_file=gcmd.get('SOURCE'), litho_file_rev=gcmd.get('SOURCE_REV', ''))
         elif kind == 'stencil':
             defaults = {'stencil_mode': 'SPRAY', 'stencil_algorithm': 'LINEAR',

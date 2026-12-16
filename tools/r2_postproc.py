@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.45'
+POSTPROC_RELEASE = 'R2-2026-12-12.46'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -4387,8 +4387,21 @@ def plot_convert(path, var_path=None, out=None, values=None):
             darkness = [[1.0 - raw_lum(*pixel) / 255.0 for pixel in row]
                         for row in rows]
             mask = _rim.adaptive_ink_mask(_rim.median3(darkness))
-            mask = _rim.min_feature(mask, 3)  # area, not minimum line width
-            contours = _cell_contours(mask, 0.0, 0.0, size / max(w, h))
+            # Physical threshold follows the actual capped X/Y plot scale.
+            px = size / max(w, h)
+            avail_x = (bmax_x - 2) - (bmin_x + 2) - abs(off_x)
+            avail_y = (bmax_y - 2) - (bmin_y + 2) - abs(off_y)
+            if not all(math.isfinite(v) for v in (px, bw, bh, avail_x, avail_y, sx_pct, sy_pct)) or min(px, bw, bh, avail_x, avail_y) <= 0:
+                raise ValueError('invalid plot size or available bed area')
+            real_sx = min(sx_pct / 100., avail_x / bw)
+            real_sy = min(sy_pct / 100., avail_y / bh)
+            area = _v('plot_speckle_area', 0.)
+            grow = _v('plot_grow_mm', 0.)
+            min_cells = _rim.physical_area_cells(area, px * real_sx, px * real_sy)
+            mask = _rim.min_feature(mask, min_cells)
+            mask = _rim.grow_ink(mask, grow, px * real_sx, px * real_sy)
+            note_lines.append('; adaptive cleanup: minimum %d cells; grow %.2fmm each side (clipped to image)' % (min_cells, grow))
+            contours = _cell_contours(mask, 0.0, 0.0, px)
             polys = [loop + [loop[0]] for loop in contours if len(loop) >= 4]
             if polys:
                 pens.append(('adaptive contours (one pen)', polys))
@@ -15593,7 +15606,7 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                      contrast=True, mirror_x=0, mirror_y=0, contour=0,
                      stamp=0, stamp_base=5.0, stamp_tol=0.25, handle=0,
                      stamp_infill=10.0, invert=False, source_revision=None, mapping='LINEAR',
-                     stamp_algorithm='LINEAR'):
+                     stamp_algorithm='LINEAR', stamp_speckle_area=0.0, stamp_grow_mm=0.0):
     """R128 (field report): photo -> lithophane printed FLAT as clean STEPS.
 
     The old terraced thickness map printed wavy Z relief - the nozzle dove
@@ -15728,7 +15741,10 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
     _adaptive_stamp = bool(stamp and stamp_algorithm == 'ADAPTIVE')
     if _adaptive_stamp:
         import r2_imaging as _rim
-        _mask = _rim.min_feature(_rim.adaptive_ink_mask(_rim.median3(grid)), 3)
+        _min_cells = _rim.physical_area_cells(stamp_speckle_area, wid, wid)
+        _mask = _rim.min_feature(_rim.adaptive_ink_mask(_rim.median3(grid)), _min_cells)
+        _mask = _rim.grow_ink(_mask, stamp_grow_mm, wid, wid)
+        notes.append('stamp cleanup: minimum %d cells, grow %.2f mm each side (clipped to image)' % (_min_cells, float(stamp_grow_mm)))
         # Both levels are deliberate: all dark ink rises to a common height.
         LV = [[(L - 1) if _mask[r][c] else 0 for c in range(cols)]
               for r in range(rows)]
@@ -19763,7 +19779,7 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                     contrast=True, mirror_x=0, mirror_y=0, contour=0,
                     stamp=0, stamp_base=5.0, stamp_tol=0.25, handle=0,
                     stamp_infill=10.0, stands=1, invert=False, source_revision=None, mapping='LINEAR',
-                    stamp_algorithm='LINEAR'):
+                    stamp_algorithm='LINEAR', stamp_speckle_area=0.0, stamp_grow_mm=0.0):
     """R89: photo -> lithophane g-code, printed STANDING (vertical).
 
     Why standing (the field recipe from itslitho/3dp.rocks research): the
@@ -19833,7 +19849,8 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                                 contour=_ct168, stamp=_st168,
                                 stamp_base=stamp_base, stamp_tol=stamp_tol,
                                 handle=_hd168, stamp_infill=stamp_infill, invert=invert, mapping=mapping,
-                                stamp_algorithm=stamp_algorithm, source_revision=source_revision)
+                                stamp_algorithm=stamp_algorithm, stamp_speckle_area=stamp_speckle_area,
+                                stamp_grow_mm=stamp_grow_mm, source_revision=source_revision)
     height_mm = max(30.0, min(float(height_mm or 100.0), 200.0))
     layer_h = max(0.08, min(float(layer_h or 0.12), 0.2))
     levels = max(0, min(int(levels or 0), 16))
@@ -32028,7 +32045,8 @@ def _intake_payload(kind, snapshot, directory):
             col_mode = str(values.get('litho_colmode', 'OFF') or 'OFF').upper()
             if orient not in ('STANDING', 'FLAT') or mapping not in ('LINEAR', 'BEER') or stamp_algorithm not in ('LINEAR', 'ADAPTIVE') or col_mode not in ('OFF', 'LAST', 'EACH'):
                 raise ValueError('invalid lithophane setting')
-            common.update(mapping=mapping, orient=orient, stamp_algorithm=stamp_algorithm, col_mode=col_mode,
+            common.update(mapping=mapping, orient=orient, stamp_algorithm=stamp_algorithm,
+                stamp_speckle_area=number('stamp_speckle_area', 0), stamp_grow_mm=number('stamp_grow_mm', 0), col_mode=col_mode,
                 height_mm=number('litho_height', 100), layer_h=number('litho_layer_h', .12),
                 levels=max(0, min(int(number('litho_levels', 0)), 16)), frame=flag('litho_frame', True),
                 brim_loops=max(0, min(int(number('litho_brim', 6)), 10)), ironing=flag('litho_ironing', False),
@@ -36891,6 +36909,8 @@ def watch(directory, interval=5.0, once=False):
                     contour=max(0, min(int(_vfl89('litho_contour', 0)), 3)),
                     stamp=_vbl89('litho_stamp', False),
                     stamp_algorithm=str(rv.get('stamp_algorithm', 'LINEAR') or 'LINEAR').upper(),
+                    stamp_speckle_area=float(rv.get('stamp_speckle_area', 0) or 0),
+                    stamp_grow_mm=float(rv.get('stamp_grow_mm', 0) or 0),
                     stamp_base=max(3.5, min(
                         _vfl89('litho_stamp_base', 5.0), 15.0)),
                     stamp_tol=max(0.10, min(

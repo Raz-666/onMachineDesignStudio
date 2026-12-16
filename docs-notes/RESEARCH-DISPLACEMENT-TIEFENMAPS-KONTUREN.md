@@ -371,3 +371,20 @@ verbindliche Pflicht mit dokumentiertem Modell.
 - GitHub K-9Nine/artstencils + stoatworks-labs/stencil + freestencilmaker/
   stenciliq – k-means-Töne, Insel-Bridging (Jump Flood), Registermarken,
   Posterize, Kantenmodus, hell→dunkel §5.
+
+## Adaptive Konturen: Flächenfilter und Maskenwachstum (R2-2026-12-12.46)
+
+Für den adaptiven Bildstempel und den adaptiven Rasterplotter gibt es am
+Display je einen Flächenfilter (Off / Auto mit drei Zellen / mm²) und eine
+optionale Verbreiterung der Bildmaske je Seite. Der Filter entfernt kleine
+zusammenhängende Bildregionen, nicht schmale Linien anhand ihrer Breite. Die
+Verbreiterung rundet auf ganze Rasterzellen und bleibt im Bildfenster. Beim
+Plot werden die Konturen der erweiterten Maske gezeichnet, nicht automatisch
+dickere Stiftstriche; X/Y-Skalierung und Bettbegrenzung fließen in die mm²-
+und mm-Umrechnung ein. Benachbarte Details können verschmelzen, kleine Löcher
+verschwinden. Vorschau und praktische Prüfung bleiben sinnvoll.
+
+Die Einstellungen werden mit jedem dauerhaften Bildjob eingefroren. Alte
+Jobs ohne diese Einstellungen behalten den bisherigen automatischen
+Drei-Zellen-Filter ohne Verbreiterung. LINEAR-Stempel, HATCH/DOTS und
+SVG/PDF-Plot bleiben unverändert.
