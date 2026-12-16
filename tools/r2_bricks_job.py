@@ -144,7 +144,7 @@ def reconcile(rows,plates):
                 requested_rows=len(rows),generated_rows=len(per_row),exact=True)
 
 
-def _build_complete(http,basket,output,batch_builder,settings,tick=lambda:None,missing_parts=None,original_basket=None):
+def _build_complete(http,basket,output,batch_builder,settings,tick=lambda:None,missing_parts=None,original_basket=None,failed_parts=None):
     from r2_bricks_gcode import MAX_INSTANCES,file_sha256
     if not isinstance(basket,(list,tuple)) or not basket:
         raise CatalogError('Bricks: leere/ungueltige Teileliste')
@@ -163,7 +163,7 @@ def _build_complete(http,basket,output,batch_builder,settings,tick=lambda:None,m
     if sum(row['quantity'] for row in rows)>MAX_JOB_INSTANCES:
         raise CatalogError('Bricks: Teileliste ueber 100000 Exemplaren')
     request=dict(parts=deepcopy(original_basket if original_basket is not None else rows),settings=deepcopy(settings));request_hash=digest(request)
-    missing_parts=list(missing_parts or [])
+    missing_parts=list(missing_parts or []);failed_parts=list(failed_parts or [])
     parent=Path(output)/'Bricks';parent.mkdir(parents=True,exist_ok=True)
     target=Path(tempfile.mkdtemp(prefix='.original-gcode-',dir=parent))
     work=target/'.batches';work.mkdir()
@@ -260,15 +260,16 @@ def _build_complete(http,basket,output,batch_builder,settings,tick=lambda:None,m
         parts=[receipts[i] for i in sorted(receipts)]
         if len(parts)!=len(rows):raise CatalogError('Bricks: fehlender Quellnachweis')
         summary=reconcile(rows,plates)
-        if missing_parts:
-            summary['requested_instances'] += sum(item['quantity'] for item in missing_parts)
-            summary['requested_rows'] += len(missing_parts)
+        omitted=missing_parts+failed_parts
+        if omitted:
+            summary['requested_instances'] += sum(item['quantity'] for item in omitted)
+            summary['requested_rows'] += len(omitted)
             summary['exact'] = False
         shutil.rmtree(work)
         manifest=first_manifest
         manifest.update(schema='r2-original-bricks-gcode/2',parts=parts,plates=plates,
-                        request_sha256=request_hash,complete_parts_list=not missing_parts,
-                        missing_parts=missing_parts,quantity_check=summary,actual_gcode=True,autostart=False,
+                        request_sha256=request_hash,complete_parts_list=not omitted,
+                        missing_parts=missing_parts,failed_parts=failed_parts,quantity_check=summary,actual_gcode=True,autostart=False,
                         assembled_set=False,physical_fit_verified=False,
                         section_material_rule='strict contours with bounded positive-winding union for intersecting or same-oriented nested source contours',
                         batching=dict(max_instances_per_batch=MAX_INSTANCES,
@@ -290,16 +291,18 @@ def _build_complete(http,basket,output,batch_builder,settings,tick=lambda:None,m
             # Auditable per-row exact BOM and explicit manual per-plate color plan.
             stream=io.StringIO(newline='');writer=csv.writer(stream)
             writer.writerow(['position','part','color','requested','generated','source_sha256','contributions_json'])
-            missing_positions={item['position'] for item in missing_parts}
+            missing_positions={item['position'] for item in omitted}
             positions=[i+1 for i in range(len(original_basket if original_basket is not None else rows)) if i+1 not in missing_positions]
             for i,row in enumerate(parts):
                 writer.writerow([positions[i],row['id'],row['color'],row['quantity'],row['quantity'],
                                  digest(row['geometry']),json.dumps(row['data'].get('contributions',{}),sort_keys=True)])
             for item in missing_parts:
                 writer.writerow([item['position'],item['part'],item['color'],item['quantity'],0,'',json.dumps({'missing_reason':item['reason']},ensure_ascii=True)])
+            for item in failed_parts:
+                writer.writerow([item['position'],item['part'],item['color'],item['quantity'],0,'',json.dumps({'failure_reason':item['reason']},ensure_ascii=True)])
             atomic(target/'BOM.csv',stream.getvalue().encode())
             plan=['# Bricks-Druckplan','',
-                  ('Teilauftrag: fehlende Positionen siehe unten.' if missing_parts else 'Vollständige Teileliste.'),
+                  ('Teilauftrag: nicht erzeugte Positionen siehe unten.' if omitted else 'Vollständige Teileliste.'),
                   'Kein montierter Satz und keine physische Passungsfreigabe.',
                   'Alle Platten einzeln bewusst auswählen/starten. Kein automatischer Folgeplattenstart.',
                   'Vor jeder Platte angegebene Original-Farb-ID als Filament laden. Stützen ggf. entfernen.',
@@ -311,6 +314,8 @@ def _build_complete(http,basket,output,batch_builder,settings,tick=lambda:None,m
             for n,p in enumerate(plates,1):plan.append('| %d | %s | %s | %d |'%(n,p['file'],p['requested_color'],len(p['instances'])))
             if missing_parts:
                 plan.extend(['', '## Fehlende / nicht erzeugte Teile'] + ['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s' % item for item in missing_parts] + [''])
+            if failed_parts:
+                plan.extend(['', '## Nicht verarbeitbare Teile'] + ['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s' % item for item in failed_parts] + [''])
             for n,p in enumerate(plates,1):
                 for change in p.get('filament_plan',{}).get('changes',[]):
                     plan.append('- Platte %d, vor Schicht %d, %s: %s manuell laden/primen, dann RESUME.'%(n,change['before_layer'],change['object'],change['color']))
@@ -325,14 +330,14 @@ def _build_complete(http,basket,output,batch_builder,settings,tick=lambda:None,m
 
 def build(http,basket,output,batch_builder,settings,tick=lambda:None,allow_partial=True):
     """Produce every usable row; list omitted rows explicitly, never invent parts."""
-    original=deepcopy(basket)
+    original=deepcopy(basket);settings=deepcopy(settings)
     remaining=[(i,deepcopy(row)) for i,row in enumerate(original)]
-    missing=[]
+    missing=[];failed=[]
     while remaining:
         tick()
         try:
             return _build_complete(http,[row for _,row in remaining],output,batch_builder,settings,tick,
-                                   missing_parts=missing,original_basket=original)
+                                   missing_parts=missing,original_basket=original,failed_parts=failed)
         except BricksJobError as exc:
             if not allow_partial:raise
             with open(exc.report,encoding='utf8') as stream:failure=json.load(stream)
@@ -342,8 +347,10 @@ def build(http,basket,output,batch_builder,settings,tick=lambda:None,allow_parti
             for index,(position,row) in enumerate(remaining):
                 if index in bad:
                     item=bad[index]
-                    missing.append(dict(position=position+1,part=str(row['id']),color=str(row['color']),
-                                        quantity=row['quantity'],reason=str(item.get('detail') or item.get('category') or 'Quelle fehlt')[:500]))
+                    issue=dict(position=position+1,part=str(row['id']),color=str(row['color']),
+                               quantity=row['quantity'],reason=str(item.get('detail') or item.get('category') or 'Verarbeitung fehlgeschlagen')[:500])
+                    if item.get('error_type')=='CatalogSourceMissing':missing.append(issue)
+                    else:failed.append(issue)
                 else:next_rows.append((position,row))
             if not next_rows:raise
             remaining=next_rows

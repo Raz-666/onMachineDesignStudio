@@ -22,6 +22,11 @@ class CatalogError(ValueError):
     pass
 
 
+class CatalogSourceMissing(CatalogError):
+    """All supported original-geometry locations were checked and absent."""
+    pass
+
+
 def atomic(path, data):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

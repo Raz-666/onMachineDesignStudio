@@ -6,7 +6,7 @@ from shapely.geometry import box
 import r2_practical as practical
 import r2_frozen_catalog as frozen
 import r2_catalog
-from r2_catalog import CatalogError
+from r2_catalog import CatalogError, CatalogSourceMissing
 from r2_durable_queue import DurableQueue
 from test_release49_bricks_gcode import prism,source,basket,settings
 from test_bricks_plate_jobs import mesh
@@ -193,7 +193,7 @@ class PartialRemote(unittest.TestCase):
             env['_spawn_job']('Botanical','b',env['_durable_job']('botanicals',payload),replay_id=jid);rid=state['job_ids']['b']
             def load(http,row,tick):
                 if row['id']=='15068':raise CatalogError('Catalogue network failed - old cache retained')
-                if row['id']!='30374':raise CatalogError('not available')
+                if row['id']!='30374':raise CatalogSourceMissing('not available')
                 return mesh(),{'kind':'fixture'}
             with patch.object(practical,'checked_engine',return_value=Path(data)),patch.object(practical,'source_mesh',side_effect=load):
                 with self.assertRaises(StopWorker):env['_job_worker']()

@@ -137,3 +137,12 @@ Anzeigeaktualisierung unterbrochener oberster Teileplan wird anhand seiner
 Quittung wiedergefunden; ein neuerer oder nicht zuordenbarer ausgewählter Plan
 wird nicht überschrieben. Auch ein Plan ohne erzeugbare Platten behält nach
 verlorener Commit-Bestätigung seinen Fehlteilbericht.
+
+Fehlende Originalgeometrie und nicht verarbeitbare Positionen werden getrennt
+geführt: Nur nach erfolgloser Suche an den unterstützten Originalquellen gilt
+Geometrie als fehlend. Mehrdeutige Katalogzuordnungen, fehlerhafte Geometrie,
+Druckraum- und andere Verarbeitungsgrenzen erscheinen stattdessen unter
+„Wart/Fehl“ mit konkretem Grund im Bericht, nicht als Bestell-Fehlteil.
+Vorübergehende Netzwerkfehler bleiben automatisch wiederholbare Nachholjobs.
+Für Praxis-Alternativen wird ein bestätigtes Fehlen vorausgesetzt; ein
+Netzwerk- oder Geometriefehler löst keinen stillen Wechsel der Formnummer aus.

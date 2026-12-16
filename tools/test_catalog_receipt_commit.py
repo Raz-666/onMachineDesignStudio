@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 import r2_postproc as pp
 import r2_frozen_catalog as frozen
-from r2_catalog import CatalogError
+from r2_catalog import CatalogError, CatalogSourceMissing
 from r2_durable_queue import DurableQueue
 from test_queue_lifecycle_block import QueueLifecycle,FUNCTIONS
 from test_catalog_preparation_queue import SETTINGS
@@ -29,7 +29,7 @@ class CatalogReceiptCommit(unittest.TestCase):
                 with patch.object(pp._JOB_REPORT_CONTEXT,'durable_id',jid,create=True),patch.object(db,'enqueue_plate_batch',side_effect=lost_ack):
                     with self.assertRaises(OSError):
                         if mode=='strict':
-                            with patch.object(frozen,'capture_part',side_effect=CatalogError('not found')):
+                            with patch.object(frozen,'capture_part',side_effect=CatalogSourceMissing('not found')):
                                 env['_submit_strict_source_plates'](None,[row],SETTINGS,lambda:None)
                         else:
                             env['_submit_brick_plates']([],SETTINGS,[],lambda:None,missing_parts=missing,requested_instances=2)

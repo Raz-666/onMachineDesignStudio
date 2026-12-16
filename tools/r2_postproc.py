@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.38'
+POSTPROC_RELEASE = 'R2-2026-12-12.39'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -33699,7 +33699,7 @@ def watch(directory, interval=5.0, once=False):
                     _JOB_STATE['keys'].discard(key)
                     _JOB_STATE.get('job_ids', {}).pop(key, None)
 
-    def _submit_brick_plates(planned, settings, rows, tick, missing_parts=None, requested_instances=None, ram_mb=256, pending_rows=None, display_progress=True, progress_parent=None, feed_chunk=False):
+    def _submit_brick_plates(planned, settings, rows, tick, missing_parts=None, requested_instances=None, ram_mb=256, pending_rows=None, display_progress=True, progress_parent=None, feed_chunk=False, failed_parts=None):
         """Freeze each planned STL and commit all plate jobs in one transaction."""
         import json, uuid
         from r2_queue_intake import snapshot_lock, _copy_snapshot
@@ -33730,9 +33730,11 @@ def watch(directory, interval=5.0, once=False):
                     pending_parts.append(dict(job_id=jid,part=str(row['id']),color=str(row['color']),quantity=row['quantity'],status='WAITING'))
                     deferred.append((jid,_catalog_deferred_payload(directory,jid,dict(action='practical',rows=[row],settings=settings,ram_mb=ram_mb,
                         plan_root=os.path.basename(os.path.abspath(directory)),deferred_single=True,progress_parent=dict(folder='BricksPractical',plan=os.path.basename(folder),job_id=jid)))))
+                for issue in (failed_parts or []):
+                    pending_parts.append(dict(issue,job_id=uuid.uuid4().hex,status='FAILED'))
                 document=dict(schema='r2-practical-plate-batch/1',batch=batch,
                               status='PLANNED' if records or deferred else 'NO_PARTS', settings=settings,rows=rows,
-                              complete_requested_bom=not missing_parts and not pending_parts, missing_parts=missing_parts or [],pending_parts=pending_parts,
+                              complete_requested_bom=not missing_parts and not pending_parts, missing_parts=missing_parts or [],failed_parts=failed_parts or [],pending_parts=pending_parts,
                               requested_instances=requested_instances if requested_instances is not None else sum(r['quantity'] for r in rows),
                               plates=[dict(number=p['number'],job_id=jid,
                                            file=p['plate_name']+'.gcode',instances=p['instances'])
@@ -33745,8 +33747,11 @@ def watch(directory, interval=5.0, once=False):
                           'Stuetzen und Brim entfernen, insbesondere an Bohrungen und Gelenken.',
                           'Dekore sind einfarbig; kleine Details und Passungen pruefen.',
                           'Der Gesamtplan bleibt auch bei abgebrochenen Platten erhalten.']
-                if pending_parts:
-                    readme.extend(['', 'Wird automatisch nachgeholt:'] + ['- %(quantity)s x %(part)s, Farbe %(color)s' % item for item in pending_parts])
+                waiting=[item for item in pending_parts if item.get('status')=='WAITING']
+                if waiting:
+                    readme.extend(['', 'Wird automatisch nachgeholt:'] + ['- %(quantity)s x %(part)s, Farbe %(color)s' % item for item in waiting])
+                if failed_parts:
+                    readme.extend(['', 'Nicht verarbeitbare Teile:'] + ['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s' % item for item in failed_parts])
                 if missing_parts:
                     readme.extend(['', 'Nicht erzeugte Teile:'] + ['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s' % item for item in missing_parts])
                 atomic(os.path.join(folder,'README.md'),('\n'.join(readme)+'\n').encode())
@@ -33801,7 +33806,8 @@ def watch(directory, interval=5.0, once=False):
             if display_progress:
                 notices.append(_catalog_missing_script(missing_parts))
                 notices.append(_catalog_pending_script(pending_parts,os.path.basename(folder),requested_instances if requested_instances is not None else sum(r['quantity'] for r in rows)))
-            if pending_parts:notices.append('RESPOND MSG="Bricks: %d Positionen werden automatisch nachgeholt"'%len(pending_parts))
+            if waiting:notices.append('RESPOND MSG="Bricks: %d Positionen werden automatisch nachgeholt"'%len(waiting))
+            if failed_parts:notices.append('RESPOND MSG="Bricks: %d Positionen nicht verarbeitbar - siehe Wart/Fehl"'%len(failed_parts))
             _moonraker_gcode('\n'.join(notices),retries=1)
         except Exception as notice_error:
             print('[Bricks] plate plan saved, notice failed: %r' % notice_error, flush=True)
@@ -34127,7 +34133,7 @@ def watch(directory, interval=5.0, once=False):
     def _submit_strict_source_plates(http, rows, settings, tick, defer_remote=True, progress_parent=None, feed_chunk=False):
         """Freeze original inputs, then queue independently generated plates."""
         import uuid, tempfile, shutil
-        from r2_catalog import CatalogError, atomic
+        from r2_catalog import CatalogError, CatalogSourceMissing, atomic
         from r2_queue_intake import snapshot_lock, _copy_snapshot, discard_snapshot
         from r2_frozen_catalog import capture_part
         journal=_JOB_STATE.get('durable_journal')
@@ -34154,7 +34160,11 @@ def watch(directory, interval=5.0, once=False):
                                     plan_root=os.path.basename(os.path.abspath(directory)),deferred_single=True,progress_parent=dict(folder='Bricks',plan=os.path.basename(folder),job_id=jid)))))
                                 continue
                             if is_transient(exc): raise
-                            missing.append(dict(position=position,part=str(row['id']),color=str(row['color']),quantity=row['quantity'],reason=str(exc)[:500]))
+                            issue=dict(position=position,part=str(row['id']),color=str(row['color']),quantity=row['quantity'],reason=str(exc)[:500])
+                            if isinstance(exc,CatalogSourceMissing):
+                                missing.append(issue)
+                            else:
+                                pending_parts.append(dict(issue,job_id=uuid.uuid4().hex,status='FAILED'))
                             continue
                         source=os.path.join(work,'original-%04d.json'%position)
                         atomic(source,raw)
@@ -34176,7 +34186,10 @@ def watch(directory, interval=5.0, once=False):
                     lines=['# Bricks: einzelne Platten','','%d Plattenjobs gespeichert.'%len(records),
                            'Jede Platte wird einzeln erzeugt und kann einzeln abgebrochen werden.',
                            'Die Originalquellen und Einstellungen sind fuer jeden Job kopiert.']
-                    if pending_parts:lines+=['','## Wird automatisch nachgeholt']+['- %(quantity)s x %(part)s, Farbe %(color)s'%item for item in pending_parts]
+                    waiting=[item for item in pending_parts if item['status']=='WAITING']
+                    failed=[item for item in pending_parts if item['status']=='FAILED']
+                    if waiting:lines+=['','## Wird automatisch nachgeholt']+['- %(quantity)s x %(part)s, Farbe %(color)s'%item for item in waiting]
+                    if failed:lines+=['','## Nicht verarbeitbare Teile']+['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s'%item for item in failed]
                     if missing:lines+=['','## Fehlende Teile']+['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s'%item for item in missing]
                     atomic(os.path.join(folder,'README.md'),('\n'.join(lines)+'\n').encode())
                     tick()
@@ -34197,7 +34210,7 @@ def watch(directory, interval=5.0, once=False):
         if defer_remote:
             try:_remember_catalog_plan(directory,os.path.join(folder,'manifest.json'))
             except (OSError,ValueError) as error:print('[Bricks] Fortschritt nicht gemerkt: %r'%error,flush=True)
-        _job_report('RESPOND MSG="Bricks: %d Platten geplant, %d Positionen werden nachgeholt, %d fehlen"\nM117 %d Platten %d warten\n%s%s'%(len(records),len(pending_parts),len(missing),len(records),len(pending_parts),_catalog_missing_script(missing) if defer_remote else '',_catalog_pending_script(pending_parts,os.path.basename(folder),sum(row['quantity'] for row in rows)) if defer_remote else ''))
+        _job_report('RESPOND MSG="Bricks: %d Platten geplant, %d Positionen werden nachgeholt, %d fehlen"\nM117 %d Platten %d warten\n%s%s'%(len(records),len(waiting),len(missing),len(records),len(waiting),_catalog_missing_script(missing) if defer_remote else '',_catalog_pending_script(pending_parts,os.path.basename(folder),sum(row['quantity'] for row in rows)) if defer_remote else ''))
         return [os.path.join(folder,'manifest.json')]
 
     def _durable_job(kind, payload):
@@ -34367,13 +34380,14 @@ def watch(directory, interval=5.0, once=False):
                     try:
                         result=complete_pending_part(directory,progress,outputs)
                         _JOB_STATE['catalog_progress_restored']=False
-                        _job_report('CATALOG_PENDING_PARTS ACTION=done KEY=%s ID=%s'%(progress['plan'],progress['job_id']))
+                        if result!='FAILED':
+                            _job_report('CATALOG_PENDING_PARTS ACTION=done KEY=%s ID=%s'%(progress['plan'],progress['job_id']))
                         if result=='MISSING':
                             item=rows[0]
                             ident=re.sub(r'[^A-Za-z0-9._-]','',str(item['id']))[:24]
                             color=re.sub(r'[^0-9]','',str(item['color']))[:6]
                             _job_report('CATALOG_MISSING ACTION=append KEY=%s ITEM=%dx_%s_C%s'%(progress['plan'],item['quantity'],ident,color))
-                        _job_report('RESPOND MSG="Bricks: Nachholposition %s"' % ('nicht verfuegbar' if result=='MISSING' else 'als Platten eingeplant'))
+                        _job_report('RESPOND MSG="Bricks: Nachholposition %s"' % ('nicht verfuegbar' if result=='MISSING' else 'nicht verarbeitbar' if result=='FAILED' else 'als Platten eingeplant'))
                     except (OSError,ValueError,KeyError,TypeError) as error:
                         print('[Bricks] Nachholstatus nicht aktualisiert: %r'%error,flush=True)
             elif kind == 'strictsource':

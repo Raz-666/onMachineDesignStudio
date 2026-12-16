@@ -3,7 +3,7 @@ import ast,copy,json,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 import r2_practical as practical
-from r2_catalog import CatalogError
+from r2_catalog import CatalogError, CatalogSourceMissing
 from r2_durable_queue import DurableQueue
 from test_bricks_plate_jobs import mesh
 from test_catalog_preparation_queue import SETTINGS
@@ -17,7 +17,7 @@ class PartialBricksTests(unittest.TestCase):
             node=copy.deepcopy(FUNCTIONS['_submit_brick_plates']);exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<queue>','exec'),env)
             rows=[dict(id='3001',color='4',quantity=2,data={'part_num':'3001'}),dict(id='missing',color='4',quantity=3,data={'part_num':'missing'})]
             def source(http,row,tick):
-                if row['id']=='missing':raise CatalogError('nicht vorhanden')
+                if row['id']=='missing':raise CatalogSourceMissing('nicht vorhanden')
                 return mesh(),{'kind':'fixture'}
             with patch.object(practical,'checked_engine',return_value=Path(d)),patch.object(practical,'source_mesh',side_effect=source):
                 result=practical.build(None,rows,str(root),submit_plates=env['_submit_brick_plates'],**SETTINGS)
@@ -32,7 +32,10 @@ class PartialBricksTests(unittest.TestCase):
         import r2_bricks_gcode as strict
         with tempfile.TemporaryDirectory() as d:
             rows=basket(1)+[dict(id='missing',color='4',quantity=2,data={'part_num':'missing'})]
-            files=strict.build(source(prism(box(0,0,8,8))),rows,d,**settings())
+            import lego_rebrickable_ldraw_catalog as lego
+            fake=source(prism(box(0,0,8,8)))
+            fake.pages[lego.BASE+'parts/missing/']={'external_ids':{'LDraw':['missing']}}
+            files=strict.build(fake,rows,d,**settings())
             manifest=json.loads(Path(files[-1]).read_text())
             self.assertFalse(manifest['complete_parts_list']);self.assertEqual('missing',manifest['missing_parts'][0]['part'])
             self.assertEqual((1,3),(manifest['quantity_check']['generated_instances'],manifest['quantity_check']['requested_instances']))
@@ -57,7 +60,7 @@ class BotanicalQueueTests(unittest.TestCase):
             env['_spawn_job']('Botanicals','b',env['_durable_job']('botanicals',payload),replay_id=jid)
             rid=state['job_ids']['b']
             def source(http,row,tick):
-                if row['id'] != '30374': raise CatalogError('nicht vorhanden')
+                if row['id'] != '30374': raise CatalogSourceMissing('nicht vorhanden')
                 return mesh(),{'kind':'fixture'}
             from test_queue_lifecycle_block import StopWorker
             with patch.object(practical,'checked_engine',return_value=Path(d)),patch.object(practical,'source_mesh',side_effect=source):
@@ -74,7 +77,7 @@ class BotanicalQueueTests(unittest.TestCase):
             state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
             node=copy.deepcopy(FUNCTIONS['_submit_brick_plates']);exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<queue>','exec'),env)
             rows=[dict(id='missing',color='4',quantity=3,data={'part_num':'missing'})]
-            with patch.object(practical,'checked_engine',return_value=Path(d)),patch.object(practical,'source_mesh',side_effect=CatalogError('nicht gefunden')):
+            with patch.object(practical,'checked_engine',return_value=Path(d)),patch.object(practical,'source_mesh',side_effect=CatalogSourceMissing('nicht gefunden')):
                 result=practical.build(None,rows,str(root),submit_plates=env['_submit_brick_plates'],**SETTINGS)
             report=json.loads(Path(result[0]).read_text())
             self.assertEqual('NO_PARTS',report['status']);self.assertEqual(3,report['missing_parts'][0]['quantity']);self.assertEqual([],db.queued())

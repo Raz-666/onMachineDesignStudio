@@ -7,7 +7,7 @@ import math
 from pathlib import PurePosixPath
 import re
 import urllib.parse
-from r2_catalog import CatalogError, atomic, identifier
+from r2_catalog import CatalogError, CatalogSourceMissing, atomic, identifier
 
 BASE = 'https://rebrickable.com/api/v3/lego/'
 
@@ -151,7 +151,7 @@ class LDraw:
                         notices=[line[2:].strip() for line in text.splitlines() if line.startswith('0 !LICENSE') or line.startswith('0 Author:')])
                     self.texts[path]=text
                     return path,text
-        raise CatalogError('LDraw geometry or dependency missing - no substitute exported')
+        raise CatalogSourceMissing('LDraw geometry or dependency missing - no substitute exported')
 
     def visit(self,name,transform=None,stack=(),color='16',inverted=False,texture=None):
         self.tick()

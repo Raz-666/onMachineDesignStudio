@@ -135,20 +135,23 @@ class WholeJobTests(unittest.TestCase):
             files=g.build(client(),[row(quantity=5)],d,**settings())
             self.assertEqual(json.loads(Path(files[-1]).read_text())['quantity_check']['generated_instances'],5)
 
-    def test_failure_checks_later_rows_diagnostic_only_no_partial_set_or_overwrite(self):
+    def test_missing_rows_do_not_block_usable_rows_or_overwrite_old_output(self):
         http=client()
+        for part in ('missing','absent'):
+            http.pages[lego.BASE+'parts/'+part+'/']=dict(external_ids={'LDraw':[part]})
         with tempfile.TemporaryDirectory() as d:
             old=g.build(http,[row()],d,**settings());oldbytes={f:Path(f).read_bytes() for f in old}
             selection=[row('a',40),row('missing',2),row('b',3),row('absent',4)]
-            with self.assertRaises(jobs.BricksJobError) as error:g.build(http,selection,d,**settings())
-            report=json.loads(Path(error.exception.report).read_text())
-            self.assertEqual(report['checked_rows'],4);self.assertEqual(report['blocked_rows'],2)
-            self.assertEqual([r['part'] for r in report['failures']],['missing','absent'])
-            self.assertFalse(report['complete']);self.assertFalse(report['partial_gcode_published'])
+            files=g.build(http,selection,d,**settings())
+            manifest=json.loads(Path(files[-1]).read_text())
+            self.assertEqual([r['part'] for r in manifest['missing_parts']],['missing','absent'])
+            self.assertEqual([],manifest['failed_parts'])
+            self.assertEqual(43,manifest['quantity_check']['generated_instances'])
+            self.assertEqual(49,manifest['quantity_check']['requested_instances'])
+            self.assertFalse(manifest['complete_parts_list'])
             self.assertEqual({f:Path(f).read_bytes() for f in old},oldbytes)
-            self.assertEqual(len(list((Path(d)/'Bricks').glob('OriginalGcode-*'))),1)
+            self.assertEqual(len(list((Path(d)/'Bricks').glob('OriginalGcode-*'))),2)
             self.assertEqual(list((Path(d)/'Bricks').glob('.original-gcode-*')),[])
-            self.assertEqual(len(list(Path(d).rglob('*.gcode'))),len(old)-1)
             self.assertTrue(any('parts/b/' in call[0] for call in http.calls))
 
     def test_cancel_after_first_hidden_batch_leaves_nothing_published(self):

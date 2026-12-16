@@ -1273,6 +1273,7 @@ def complete_pending_part(root, parent, outputs):
     with open(child,encoding='utf8') as stream:child_doc=json.load(stream)
     child_missing=child_doc.get('missing_parts') or []
     child_plates=child_doc.get('plates') or []
+    child_failed=child_doc.get('failed_parts') or [x for x in child_doc.get('pending_parts',[]) if x.get('status')=='FAILED']
     fd=os.open(os.path.join(folder,'.report.lock'),os.O_CREAT|os.O_RDWR|getattr(os,'O_NOFOLLOW',0),0o600)
     try:
         st=os.fstat(fd)
@@ -1284,7 +1285,8 @@ def complete_pending_part(root, parent, outputs):
         pending=next((x for x in doc.get('pending_parts',[]) if x.get('job_id')==jid),None)
         if not pending:raise ValueError('deferred part not in plan')
         if pending.get('status')!='WAITING':return pending.get('status')
-        pending['status']='MISSING' if child_missing and not child_plates else 'PLANNED'
+        pending['status']='FAILED' if child_failed else ('MISSING' if child_missing and not child_plates else 'PLANNED')
+        if child_failed:pending['reason']=str(child_failed[0].get('reason','Verarbeitung fehlgeschlagen'))[:500]
         pending['result']=os.path.relpath(child,root).replace(os.sep,'/')
         if child_missing:
             doc.setdefault('missing_parts',[]).extend(child_missing)

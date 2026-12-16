@@ -507,7 +507,8 @@ def build_pdf(out_pdf):
                 'wartende und fehlende Positionen seitenweise; alle Positionen und Gruende stehen im Ergebnisbericht. '
                 'Bricks > Katalog > Jobs: RAM-Reserve fuer Praxis einstellbar, Standard 256 MB. '
                 'Gleichnummerige LDraw-Quellen ohne Katalogzuordnung sind im Manifest unbestaetigt gekennzeichnet. '
-                'Gen queue zeigt noch nicht eingeplante Teile getrennt von echten Plattenjobs.')
+                'Gen queue zeigt noch nicht eingeplante Teile getrennt von echten Plattenjobs. '
+                'Nicht verfuegbare Originalgeometrie steht bei Fehlteilen; unklare Zuordnungen und Verarbeitungsfehler getrennt bei Wart/Fehl.')
         st += H1('Einzelne Platten und Fehlteile')
         st += P('Strenge Bricks-Auftraege erhalten bei ausreichendem Queueplatz je Exemplar einen '
                 'eigenen Plattenjob mit Kopie der Originalquellen. Die Platte wird im jeweiligen '
