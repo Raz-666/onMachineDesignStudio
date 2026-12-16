@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.65`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.66`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -1316,20 +1316,12 @@ one continuous bead per layer, nothing to cross.
 
 ### 5.0b Generated files: names, versions, select + delete
 
-**Names & versions.** Every generated file is named
-`V<number>_<name>.gcode` — the running number LEADS, free of a `00_`
-prefix — three more name characters fit the 15-character
-display: `V07_R2-D2.gcode`, `V03_Bridge_150mm_40pct.gcode`,
-`V01_Figure_s100_SINGLE.gcode`. Why: the LCD shows only the first ~15
-characters of a file name — with the number at the end a
-regeneration looks exactly like its predecessor and frame plates A/B are
-indistinguishable. The leading number alone tells any two files apart,
-and the number is ONE folder-wide counter: it never repeats inside a folder,
-regenerating never overwrites an older file (a deleted highest number gets
-reused), and it continues above every legacy file that still
-sits in the same folder. The counter uses at least two digits and continues as V100, V101, etc.;
-existing files are never deliberately overwritten. Both LCD browsers additionally hide the `.gcode`
-tail — 6 more characters of real name per line.
+**Names.** Migrated generators use short names without underscores or running
+version numbers, for example `160mm30pct-Bridge.gcode`, `X-Resonance.gcode`
+and `Calibration-Plot.gcode`. A collision appends `B` to the newest marker;
+existing files are not overwritten. A later modifier inserts its marker before
+the older ones. Some older generators still use the previous versioned names;
+old files are not renamed. Both LCD browsers hide the `.gcode` tail.
 
 **Output folders.** Every generator writes into its OWN subfolder of
 the gcodes directory — `Labels/`, `CableTies/`, `Angles/`, `Gaskets/`,
@@ -1343,15 +1335,14 @@ selects/deletes via the relative path. **Sort order:** the ROOT lists
 folders first, then files A–Z — inside a SUBFOLDER the NEWEST file sits on
 top (modification time, newest first), folders below it. Long folders page
 through 40 entries per page. Nothing moves on the update: existing
-outputs stay in the root and keep working — numbering is folder-local
-(each folder counts its own `Vnn_` files plus the legacy
-`00_Name_Vnn` files inside it and takes the next free number).
+outputs stay where they are and keep working.
 
 **Tools > Gen files.** Every generator output — the 24 newest —
 right on the display: press a slot to SELECT that file (the start dialog catches it —
 nothing prints unasked), or open **Delete file** and press a slot TWICE
-(first press arms, second deletes). Only generated files (`Vnn_`/`00_`
-names) can ever be deleted this way — your own sliced files are untouchable.
+(first press arms, second deletes). The legacy versioned names and recognized short names in their designated
+generator folders can be deleted here. A name is not proof of origin; do not
+put unrelated files under generated-name patterns in these folders.
 
 ### 5.0 After generating: QUEUE or PREVIEW only
 
@@ -3524,7 +3515,7 @@ Setup, ranges and limits: `docs-notes/RETRACT-SD-26.75.md`. No physical approval
 
 GENERATED test: LEN (long span, default 160 mm), SHORT % (10–50 % of it),
 tower heights, tower size, bridge layers, bridge speed, bridge fan %.
-"> Create file" builds `Bridge_<len>mm_<pct>pct.gcode`: two tall towers
+"> Create file" builds `<len>mm<pct>pct-Bridge.gcode`: two tall towers
 diagonally across the bed with the long bridge on top, plus one additional
 SHORT span at SHORT % hanging clearly BELOW the long bridge on its own lower
 tower — inspect both sags from the side. Normal start procedure, every tower
@@ -5879,3 +5870,12 @@ konfigurierten Bettgrenzen und die Düsengröße zusammen mit den gewählten
 Auftragseinstellungen gespeichert. Spätere Änderungen gelten für danach
 angenommene Aufträge. Alte Warteschlangeneinträge ohne Maschinensnapshot
 verwenden den bisherigen Konfigurationsweg.
+
+## Calibration generator outputs (.66)
+
+Bridge, printed and plotted resonance diagrams, and plot calibration stage
+their direct files privately before no-overwrite publication. Their names
+include `-Bridge`, `-Resonance`, `-ResonancePlot` or `-Plot`; repetitions
+append `B`. Errors in generation or print postprocessing are reported rather
+than publishing a partial result. A power loss can leave hidden work files.
+These legacy request paths are not newly converted to durable queue jobs.

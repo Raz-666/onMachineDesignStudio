@@ -1596,14 +1596,14 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "offers the result in the file list without replacing the current or held selection. "
     "Select the finished file explicitly; it will not start automatically. "
     "for an explicit start. PREVIEW writes the file without requesting automatic selection. "
-    "Generated files are named Vnn_Name.gcode. Every generator also takes a per-run OUT= "
+    "Migrated outputs have short marker names and collision B; older generators may still use versioned names. Every generator also takes a per-run OUT= "
     "(example below); the setting survives a reboot."),
   CODE('_GEN_OUT_SET OUT=PREVIEW\n'
        'GEN_CABLE_TIES COUNT=8 OUT=PREVIEW    (this run only)'),
   H2('5.1 Range — print a section of an existing file'),
   P("Re-print a broken section, test the critical middle of a long print, or make a part from a few layers. "
     "Pre-Print > Range/Stop: From/To (capped to the real layer count), Floor, Top, Brim + their shapes and fills, "
-    "Create. The watcher builds Vnn_name_Lfrom-to.gcode and the file AUTO-SELECTS itself. Start AS LEGACY "
+    "Create. The output uses a range marker and does not replace the held selection; select it explicitly. Start AS LEGACY "
     "(recommended) or AS SLICED (source temps 1:1)."),
   *B('layer FROM prints as the FIRST layer at Z 0.2 on the bed (global shift, original spacing kept)',
      'PRINT_START header means the NORMAL start flow: dialog, mesh, purge, first-layer rules',
@@ -1687,7 +1687,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "at every tooth, cut to remove) and LOOP (a frame loop with an open slot plus beads along the strap — catches "
     "at every bead, lifts back out: adjustable and reusable). Settings: Count 1-24, Len 50-300 mm, Width 2-12 mm, "
     "Layers 3-6 (strap thickness), LH 0.12-0.32 (finer layers = smoother teeth), Closure, Brim, Vers. Create "
-    "(beeps) builds the file in the background (~1-3 s, niced), it appears in Generated as Vxx_Ties_lenxwid_CLA|LOO.gcode "
+    "(beeps) builds the file in the background (~1-3 s, niced), it appears in Generated with its dimensions and a Ties marker "
     "and the ready-message lists everything that was auto-adapted. Every tie is an exclude object (TIE_1..n)."),
   CENT(d_tie_anatomy()),CAP("Anatomy of a generated tie: top view with teeth and chamfered tip, the head "
     "cross-section (channel, pawl strip at the entry), the two closures CLASSIC vs LOOP — and how width 2/8/12 auto-scales the head"),
@@ -1713,7 +1713,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "auto-reduces if the leg is too short; in FLAT mode both halves share the SAME pattern. Countersink ON "
     "adds a two-step cone so flat-head screws sit flush. Stiffener: None / Gusset rib (triangle over the "
     "corner) / Stepped rib (gusset + smaller one on top — strongest). Create (press 2x) -> "
-    "Vxx_Angle_90deg_60x60.gcode or Vxx_Flat_80x25.gcode, available in Generated, each plate an exclude object."),
+    "a descriptive name with an Angle marker, available in Generated, each plate an exclude object."),
   CENT(d_angle_anatomy()),CAP("The auto hole layout (corner zone shaded, holes on the centerline, clamped "
     "diameter), the countersink cross-section (flat-head screw flush), and what Angle 45/135 + Flat splice look like"),
   TBL(['Setting','Range','Meaning'],[
@@ -1740,6 +1740,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
   P('Tools &gt; Gift packages: choose box or handbag style and one of three presets, then width, depth and height. The last edited dimension has priority when fitting to the configured bed including tab and adhesion reserves. Queue the file and select it explicitly in SD Card &gt; Generated.'),
   P('Choose one to three layers, optional brim or skirt and ironing. Default feature speed is 30 mm/s. The first layer connects the net; upper layers leave thinner fold bands. Slots, flaps and handle locks depend on nozzle and material. Check the preview and test the fit and fold durability; physical closure and strength are not yet established.'),
   P('Lithophane, image stamps and ColorPic stage direct outputs privately and verify the image revision before publishing without overwriting. Stamp and separate handle publication rolls back on handled errors, but is not atomic across a power loss.'),
+  P('Bridge, printed and plotted resonance diagrams, and plot calibration are staged privately before no-overwrite publication. They use Bridge, Resonance, ResonancePlot and Plot markers with B on collision. Errors are reported without a partial output; hidden temporary files may remain after power loss. These legacy requests are not newly durable queue jobs.'),
   H2('5.6 Lithophanes — photos that glow (+ spray stencils)'),
   P("Turn any picture into a back-lit relief print: dark areas print thick, light areas thin — held against a "
     "lamp or window the photo appears. No slicer, no modeling, no manual image editing: upload a .png/.jpg into "

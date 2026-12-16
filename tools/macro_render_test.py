@@ -3867,7 +3867,7 @@ _files64, _info64 = _pp.make_resonance(axes=['x', 'y'], mode='print', out_dir=_g
                                        bed=(0, -1, 244, 238), csv_dirs=[_d64])
 _g = open(_files64[0]).read()
 tests.append(('R64 resonance print: file name + info per axis',
-    _os64.path.basename(_files64[0]) == 'V01_Resonance_XY.gcode'
+    _os64.path.basename(_files64[0]) == 'XY-Resonance.gcode'
     and set(_info64['axes']) == {'x', 'y'} and 'best_txt' in _info64['axes']['x'], ''))
 tests.append(('R64 resonance print: EXCLUDE_OBJECT_DEFINE before PRINT_START',
     _g.index('EXCLUDE_OBJECT_DEFINE NAME=RESONANCE_X') < _g.index('PRINT_START')
@@ -3886,12 +3886,12 @@ _files64p, _info64p = _pp.make_resonance(axes=['x', 'y'], mode='plot', out_dir=_
                                          bed=(0, -1, 244, 238), csv_dirs=[_d64])
 _gp = open(_files64p[0]).read()
 tests.append(('R64 resonance plot: R2-PLOT header, own file, no PRINT_START',
-    'R2-PLOT' in _gp[:200] and _os64.path.basename(_files64p[0]) == 'V02_Resonance_XY_plot.gcode'
+    'R2-PLOT' in _gp[:200] and _os64.path.basename(_files64p[0]) == 'XY-ResonancePlot.gcode'
     and 'PRINT_START' not in _gp and '_PLOT_START EXTRUDE=0' in _gp, ''))
 tests.append(('R64 process() skips R2-PLOT files (no print tags)',
     _pp.process(_files64p[0])['skipped'] is True, ''))
 tests.append(('R64 single axis + missing axis -> one plate, no crash',
-    (lambda _f, _i: _os64.path.basename(_f[0]) == 'V03_Resonance_X_plot.gcode')(*_pp.make_resonance(
+    (lambda _f, _i: _os64.path.basename(_f[0]) == 'X-ResonancePlot.gcode')(*_pp.make_resonance(
         axes=['x'], mode='plot', out_dir=_g64, bed=(0, -1, 244, 238), csv_dirs=[_d64])), ''))
 try:
     _pp.make_resonance(axes=['z'], mode='print', out_dir=_g64, csv_dirs=[_d64])

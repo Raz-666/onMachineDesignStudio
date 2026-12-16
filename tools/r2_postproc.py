@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.65'
+POSTPROC_RELEASE = 'R2-2026-12-12.66'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -9592,16 +9592,14 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
             for pl in polys:
                 lays.append([(bx + (px / RESO_PLATE_W) * pw * sx,
                               oy + (py / RESO_PLATE_H) * ph * sy) for px, py in pl])
-        fname = 'V%02d_Resonance_%s_plot.gcode' % (
-            _next_gen_version(out_dir), suffix)
-        fname = _dedupe_gen_fname(out_dir, fname)
-        out = os.path.join(out_dir, fname)
         notes = ['; R2-RESONANCE diagram (pen plot) from %s'
                  % ', '.join(data[ax]['file'] for ax in axes),
                  '; shaper table + response curves - pick one, then Vibration Cal > Apply %s'
                  % '/'.join(a.upper() for a in axes)]
-        _plot_write(out, lays, notes, var_path,
-                    extrude=int(_vf('plot_extrude', 0)) == 1)
+        out, fname, _ = _publish_generated_callback(
+            out_dir, suffix, 'ResonancePlot',
+            lambda path: _plot_write(path, lays, notes, var_path,
+                                     extrude=int(_vf('plot_extrude', 0)) == 1))
         files.append(out)
         info['file'] = fname
         return files, info
@@ -9728,16 +9726,11 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
     a('M107')
     a('PRINT_END')
 
-    fname = 'V%02d_Resonance_%s.gcode' % (
-        _next_gen_version(out_dir), suffix)
-    fname = _dedupe_gen_fname(out_dir, fname)
-    out = os.path.join(out_dir, fname)
-    with open(out, 'w') as f:
-        f.write('\n'.join(L) + '\n')
-    try:
-        process(out)
-    except Exception as e:                                  # noqa: BLE001
-        print('[reso] WARNING: post-process failed for %s: %r' % (fname, e), flush=True)
+    def write_resonance(path):
+        with open(path, 'w', encoding='utf-8', newline='\n') as stream:
+            stream.write('\n'.join(L) + '\n')
+        process(path)
+    out, fname, _ = _publish_generated_callback(out_dir, suffix, 'Resonance', write_resonance)
     files.append(out)
     info['file'] = fname
     info['layers'] = total_layers
@@ -11126,6 +11119,7 @@ def _is_new_gen_path(rel):
         'Litho': r'(?:Litho|Stamp|Handle)B*',
         'ColorPic': r'ColorPicB*',
         'Plot': r'PlotB*',
+        'Towers': r'(?:Bridge|Resonance(?:Plot)?)B*',
         'StringArt': r'StringArtB*',
         'Giftbox': r'Giftbox(?:P[123])?B*',
         'Shapes': r'ShapeB*', 'Gaskets': r'SealB*',
@@ -11292,6 +11286,32 @@ def _write_named_generator(out_dir, base, operation, lines, tick=None):
             try: os.unlink(output.path + '.nsx')
             except FileNotFoundError: pass
     return published, os.path.basename(published)
+
+
+def _publish_generated_callback(out_dir, base, operation, writer):
+    """Complete a generator in a private directory, then publish without clobber.
+
+    The callback can run postprocessing or plot generation on the private path.
+    Any exception leaves no visible result, including postprocessing failures.
+    """
+    import tempfile
+    from r2_output_group import publish_group
+    from r2_output_names import component, b_suffix
+    directory = os.path.abspath(os.fspath(out_dir))
+    stem = component(base)[:100].rstrip('.-') or 'Model'
+    name = stem + '-' + operation + '.gcode'
+    with tempfile.TemporaryDirectory(prefix='.r2generator-build-', dir=directory) as private:
+        staged = os.path.join(private, name)
+        result = writer(staged)
+        with open(staged, 'rb') as stream:
+            import stat
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                raise ValueError('generator returned non-regular output')
+            os.fsync(stream.fileno())
+        out = publish_group([(staged, os.path.join(directory, name))],
+            collision=lambda path: os.path.join(directory, b_suffix(os.path.basename(path))),
+            tick=_job_tick)[0]
+    return out, os.path.basename(out), result
 
 
 def _atomic_image_output(generator):
@@ -12108,16 +12128,12 @@ def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1
                     L[index] = re.sub(r' F[0-9]+', ' F%d' % safe_feed, line, count=1)
         previous_xy = xy
 
-    fname = 'V%02d_Bridge_%dmm_%dpct.gcode' % (
-        _next_gen_version(out_dir), round(length), short_pct)
-    fname = _dedupe_gen_fname(out_dir, fname)
-    out = os.path.join(out_dir, fname)
-    with open(out, 'w') as f:
-        f.write('\n'.join(L) + '\n')
-    try:
-        process(out)
-    except Exception as e:                                  # noqa: BLE001
-        print('[bridge] WARNING: post-process failed for %s: %r' % (fname, e), flush=True)
+    def write_bridge(path):
+        with open(path, 'w', encoding='utf-8', newline='\n') as stream:
+            stream.write('\n'.join(L) + '\n')
+        process(path)
+    out, fname, _ = _publish_generated_callback(
+        out_dir, '%dmm%dpct' % (round(length), short_pct), 'Bridge', write_bridge)
     info = {'file': fname, 'length': round(length, 1), 'short_len': round(slen, 1),
             'short_pct': short_pct, 'h_long': round(h_long, 1), 'h_short': round(h_short, 1),
             'tower': tower, 'layers': total_layers, 'bridge_layers': bridge_layers,
@@ -20468,11 +20484,9 @@ def make_plot_cal(out_dir='.', version=1, var_path=None):
                ' wobble on the circles = pen play or speed too high',
              '; pen Z / speed / mode come from the Plotter menu settings'
                ' (live: speed %, babystepping = pen pressure)']
-    fname = 'V%02d_PlotCal.gcode' % (
-        _next_gen_version(out_dir),)
-    fname = _dedupe_gen_fname(out_dir, fname)
-    out = os.path.join(out_dir, fname)
-    n = _plot_write(out, polys, notes, var_path=var_path)
+    out, fname, n = _publish_generated_callback(
+        out_dir, 'Calibration', 'Plot',
+        lambda path: _plot_write(path, polys, notes, var_path=var_path))
     info = {'file': fname, 'kind': 'plotcal', 'dots': n_dots,
             'strokes': len(polys) - n_dots, 'area': (W, H), 'lines': n}
     return out, info

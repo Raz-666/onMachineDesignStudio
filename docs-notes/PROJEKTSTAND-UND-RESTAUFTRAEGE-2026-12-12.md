@@ -138,3 +138,13 @@ SHA-256 `a3b650769a9c4692237bba474614737f9aa7a9143701d94ff996597cd7fff76f`,
 kompakter SHA-256
 `54425e2e4505e4a1343d47fa21402050447d36f1ba0308e476263a431d836195`.
 Der Grenzwert und die Release-/Review-Gates wurden nicht aufgeweicht.
+
+## Fortschritt .66: direkte Kalibrierdateien
+
+Bridge, Resonanzdiagramm (Druck/Plot) und Plot-Kalibrierung publizieren erst
+nach vollständiger Erzeugung und ggf. Nachbearbeitung ohne Überschreiben.
+Die kurzen Marker sind im Dateibrowser und für Modifier-Historien registriert.
+Kollisionen, parallele Aufrufe, fehlerhafte Nachbearbeitung und defekte Symlinks
+wurden offline geprüft. Die alten synchronen Anfragen sind dadurch keine
+dauerhaften Queuejobs; Resonanz-CSV-Dateien werden hier nicht eingefroren.
+Andere Alt-Writer und der Primärquellen-Einzelabgleich bleiben offen.

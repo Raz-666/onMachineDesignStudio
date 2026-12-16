@@ -114,6 +114,17 @@ Stromausfall kann einen Teilsatz oder versteckte Arbeitsdateien hinterlassen.
 Die dauerhafte Queue nutzt weiterhin ihre individuellen Platten und Belege.
 Private Alt-Helfer sind nicht als öffentliche Namensmigration abgeschlossen.
 
+### Kalibrierdateien direkt (.66)
+
+Bridge, Resonanzdiagramme für Druck und Plot und Plot-Kalibrierung verwenden
+`160mm30pct-Bridge`, `X-Resonance`, `X-ResonancePlot` und
+`Calibration-Plot`. Kollisionen ergänzen `B` am Marker; spätere Modifier
+behalten ihn. Dateien entstehen privat und werden nach der Nachbearbeitung
+ohne Überschreiben veröffentlicht. Fehler melden sich statt eine halbfertige
+Datei auszugeben. Versteckte Arbeitsdateien nach Stromausfall sind möglich.
+Die bestehenden direkten Anfragen wurden nicht in eine dauerhafte Queue
+umgebaut; Resonanz-CSV-Eingaben werden hier nicht revisionsgebunden eingefroren.
+
 ## Offene Abarbeitung (Fein-Reinigung, gleiche Regel)
 
 - Verbleibende direkte Generator-Alt-Stellen (`V%02d_…` + `_next_gen_version`):
