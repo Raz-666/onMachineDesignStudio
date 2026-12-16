@@ -235,6 +235,8 @@ def build_zip(version,ref='HEAD',output_dir=None):
     if (re.search(rb'(?m)^\s*\[r2_queue_intake\]\s*$', state) and
             not {'tools/r2_queue_intake.py', 'tools/r2_install_sd_guard.py'} <= selected):
         raise ValueError('Committed queue intake configuration requires extra and installer')
+    if re.search(rb'(?m)^\s*\[r2_queue_intake\]\s*$', state) and 'tools/r2_botanical_catalog_data.json' not in selected:
+        raise ValueError('Committed queue intake requires the botanical draft catalogue')
     fd,temp=tempfile.mkstemp(prefix='.release-',suffix='.zip',dir=root);os.close(fd)
     try:
         # Stream git archive to avoid a second RAM-sized copy of audio/assets.

@@ -71,3 +71,22 @@ class BricksPlateJobs(unittest.TestCase):
             self.assertEqual([],db.queued())
 
 if __name__=='__main__': unittest.main()
+
+class DurablePlateReplay(unittest.TestCase):
+    def test_power_loss_after_link_reuses_frozen_output_without_slicing(self):
+        from unittest.mock import patch
+        import r2_durable_output as durable
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes'; batch='b'*32; folder=root/'BricksPractical'/('Batch-'+batch);folder.mkdir(parents=True)
+            payload={'settings':dict(bed=[0,0,220,220],nozzle=.4,layer_h=.2,material='PLA',max_z=220,
+                       max_velocity=120.,max_accel=1500.,filament=1.75,orientation='ORIGINAL',support_mode='MODEL',color_mode='OFF'),
+                     'plate_name':'Plate-001-Color-4','batch':batch,'number':1,'total':1,'instances':[]}
+            source=Path(data)/'source.stl';source.write_text('source')
+            def wrap(raw,stage,settings,instances):stage.write_text('G1 X1 Y1 E1\n');return {}
+            real=durable.publish
+            def crash(*args,**kwargs):real(*args,**kwargs);raise OSError('power loss after link')
+            with patch.object(practical,'checked_engine',return_value=Path(data)),patch.object(practical,'run_slicer'),patch.object(practical,'wrap_gcode',side_effect=wrap),patch.object(durable,'publish',side_effect=crash):
+                with self.assertRaises(OSError):practical.build_plate(source,payload,root,durable_id='a'*32)
+            with patch.object(practical,'checked_engine',side_effect=AssertionError('replayed plate must not slice')):
+                paths,info=practical.build_plate(source,payload,root,durable_id='a'*32)
+            self.assertTrue(info['recovered']);self.assertEqual('G1 X1 Y1 E1\n',Path(paths[0]).read_text())

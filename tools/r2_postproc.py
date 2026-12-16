@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.39'
+POSTPROC_RELEASE = 'R2-2026-12-12.40'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -31828,6 +31828,15 @@ def _intake_payload(kind, snapshot, directory):
         if mode == 'PARTS':
             from r2_bricks_gcode import parse_request
             payload['values']['botanical_request'] = parse_request(repr(values.get('botanical_request')))
+            frozen=values.get('botanical_bom_json')
+            if frozen is not None:
+                frozen=json.loads(frozen)
+                if (not isinstance(frozen,dict) or frozen.get('schema')!='r2-botanical-bom-snapshot/1' or
+                    frozen.get('plant')!=plant or frozen.get('posture')!=posture or frozen.get('quantity')!=quantity or
+                    not re.fullmatch(r'[0-9a-f]{64}',str(frozen.get('catalogue_sha256',''))) or
+                    not isinstance(frozen.get('rows'),list) or not frozen['rows']):
+                    raise ValueError('invalid frozen botanical inventory')
+                payload['values']['botanical_bom']=frozen
     elif kind == 'labels':
         texts = [t for t in (x.strip() for x in str(values.get('label_texts', '')).split('|')) if t]
         if not texts:
@@ -34009,7 +34018,7 @@ def watch(directory, interval=5.0, once=False):
         _job_report('RESPOND MSG="Bricks Streng: %d fertige Platten einzeln gespeichert"' % len(records))
         return [os.path.join(folder,'manifest.json')]
 
-    def _submit_large_strict_plan(rows, settings, tick, mode='strict', ram_mb=256):
+    def _submit_large_strict_plan(rows, settings, tick, mode='strict', ram_mb=256, origin=None):
         """Store a large list once, then feed small per-part plate batches."""
         import uuid, hashlib, shutil
         from r2_catalog import atomic
@@ -34043,6 +34052,7 @@ def watch(directory, interval=5.0, once=False):
             document=dict(schema='r2-strict-source-plates/1',status='PLANNED',complete_requested_bom=False,
                           requested_instances=total,available=[],missing_parts=[],pending_parts=pending,plates=[],
                           notice='Einzelplatten werden schrittweise automatisch eingeplant.')
+            if origin is not None:document['origin']=origin
             manifest=os.path.join(folder,'manifest.json')
             atomic(manifest,(json.dumps(document,ensure_ascii=True,indent=2)+'\n').encode())
             atomic(os.path.join(folder,'README.md'),('Bricks: %d Teile. Platten werden schrittweise automatisch eingeplant.\n'%total).encode())
@@ -34482,7 +34492,9 @@ def watch(directory, interval=5.0, once=False):
                         outputs=[target]
             elif kind == 'bricksplate':
                 from r2_practical import build_plate
-                outputs, info = build_plate(src, payload, directory, tick=_job_tick)
+                outputs, info = build_plate(src, payload, directory, tick=_job_tick,
+                                            durable_id=job_id, finalize=_finalize_publication)
+                if job_id:_JOB_REPORT_CONTEXT.output_finalized=True
                 if payload.get('job_id'):
                     try:
                         from r2_queue_intake import mark_catalog_plate
@@ -34552,32 +34564,32 @@ def watch(directory, interval=5.0, once=False):
             elif kind == 'botanicals':
                 values = dict(payload['values'])
                 if values['botanical_export_mode'] == 'PARTS':
-                    from r2_botanical_reference import reference_audit
-                    from r2_catalog import HTTP, Store
-                    from r2_practical import build
-                    audit=reference_audit(values['botanical_plant'],values['botanical_posture'],values['botanical_quantity'])
-                    # Rebrickable color IDs approximating the catalogue's
-                    # descriptive German names. Preserve labels in provenance.
-                    colors={'Schwarz':0,'Blau':1,'Grün':2,'Rot':4,'Gelb':14,'Weiß':15,
-                            'Beige':19,'Orange':25,'Dunkelbraun':308,'Violett':24,
-                            'Rosa':13,'Hellrosa':105}
-                    rows=[]
-                    for part in audit['catalogue_bom']:
-                        label=part['color']
-                        if label not in colors:raise ValueError('Botanicals: unknown catalogue color '+label)
-                        ident=str(part['part_id'])
-                        rows.append(dict(id=ident,color=str(colors[label]),quantity=part['count'],
-                                         data=dict(part_num=ident,catalogue_color_name=label)))
-                    store=Store()
-                    try:
-                        def submit_botanical(planned, config, selected, tick, **kwargs):
-                            return _submit_brick_plates(planned,config,selected,tick,
-                                ram_mb=values.get('botanical_ram',256),**kwargs)
-                        outputs=build(HTTP(store.root,tick=_job_tick),rows,directory,
-                                      submit_plates=submit_botanical,defer_remote=True,tick=_job_tick,
-                                      **values['botanical_request'])
-                    finally:store.close()
-                    _job_report('RESPOND MSG="Botanicals: verfuegbare Teile als Plattenjobs und fehlende im Bericht"')
+                    frozen=values.get('botanical_bom')
+                    if frozen is not None:
+                        rows=frozen['rows']
+                        origin={k:frozen[k] for k in ('schema','plant','posture','quantity','catalogue_sha256','provenance')}
+                    else:
+                        # Backward compatibility for jobs accepted before the
+                        # inventory snapshot was introduced.
+                        from r2_botanical_reference import reference_audit
+                        audit=reference_audit(values['botanical_plant'],values['botanical_posture'],values['botanical_quantity'])
+                        colors={'Schwarz':0,'Blau':1,'Grün':2,'Rot':4,'Gelb':14,'Weiß':15,
+                                'Beige':19,'Orange':25,'Dunkelbraun':308,'Violett':24,'Rosa':13,'Hellrosa':105}
+                        rows=[]
+                        for part in audit['catalogue_bom']:
+                            label=part['color']
+                            if label not in colors:raise ValueError('Botanicals: unknown catalogue color '+label)
+                            ident=str(part['part_id'])
+                            rows.append(dict(id=ident,color=str(colors[label]),quantity=part['count'],
+                                             data=dict(part_num=ident,catalogue_color_name=label)))
+                        origin=dict(schema='r2-botanical-legacy/1',plant=values['botanical_plant'],
+                                    posture=values['botanical_posture'],quantity=values['botanical_quantity'],
+                                    provenance=audit['source'])
+                    # Isolate every source before doing expensive mesh work.
+                    # A large or defective model cannot reject the rest of a bouquet.
+                    outputs=_submit_large_strict_plan(rows,values['botanical_request'],_job_tick,
+                                  mode='practical',ram_mb=values.get('botanical_ram',256),origin=origin)
+                    _job_report('RESPOND MSG="Botanicals: Teile werden einzeln als Plattenjobs vorbereitet"')
                 else:
                     from r2_extra_generators import run_export
                     cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')

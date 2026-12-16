@@ -593,6 +593,37 @@ def persist(root, kind, values, request_id):
             raise
 
 
+def _freeze_botanical_bom(values):
+    """Freeze the selected catalogue-draft inventory in Klipper's stdlib worker."""
+    path=os.path.join(os.path.dirname(os.path.realpath(__file__)),'r2_botanical_catalog_data.json')
+    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+    with os.fdopen(fd,'rb') as stream:
+        st=os.fstat(stream.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_size>2*1024*1024:raise ValueError('unsafe botanical catalogue')
+        raw=stream.read(2*1024*1024+1)
+    if len(raw)>2*1024*1024:raise ValueError('botanical catalogue too large')
+    doc=json.loads(raw)
+    if doc.get('schema')!='r2-botanical-draft-bom/1':raise ValueError('invalid botanical catalogue')
+    plant=str(values.get('botanical_plant','rose')).lower()
+    posture=str(values.get('botanical_posture','gerade')).lower()
+    quantity=int(values.get('botanical_quantity',1))
+    if not 1<=quantity<=12:raise ValueError('invalid botanical quantity')
+    original=doc.get('variants',{}).get(plant+'/'+posture)
+    if not isinstance(original,list) or not original:raise ValueError('unknown botanical variant')
+    rows=[]
+    for item in original:
+        if (not isinstance(item,dict) or not re.fullmatch(r'[A-Za-z0-9_-]+',str(item.get('id',''))) or
+            not re.fullmatch(r'[0-9]{1,6}',str(item.get('color',''))) or
+            type(item.get('quantity')) is not int or item['quantity']<1 or
+            not isinstance(item.get('data'),dict) or item['data'].get('part_num')!=item['id']):
+            raise ValueError('invalid botanical part')
+        row=dict(item);row['quantity']*=quantity;rows.append(row)
+    if sum(x['quantity'] for x in rows)>100000:raise ValueError('botanical quantity budget')
+    frozen=dict(schema='r2-botanical-bom-snapshot/1',plant=plant,posture=posture,quantity=quantity,
+                catalogue_sha256=hashlib.sha256(raw).hexdigest(),provenance=doc.get('provenance'),rows=rows)
+    return json.dumps(frozen,ensure_ascii=True,sort_keys=True,separators=(',',':'),allow_nan=False)
+
+
 def _persist_locked(root, kind, values, request_id):
     """Write exactly one request; a returned id was committed with FULL sync.
 
@@ -604,6 +635,22 @@ def _persist_locked(root, kind, values, request_id):
         raise ValueError('invalid request')
     if len(request_id) != 32 or any(c not in '0123456789abcdef' for c in request_id):
         raise ValueError('invalid request id')
+    if kind=='botanicals' and str(values.get('botanical_export_mode','AUDIT')).upper()=='PARTS':
+        values=dict(values)
+        # An acknowledgement may be lost while the installed catalogue is
+        # updated. Reuse the committed snapshot only for the identical request.
+        dbpath=os.path.join(os.path.dirname(os.path.abspath(root).rstrip('/')),'.r2-generator-queue.sqlite3')
+        saved=None
+        if os.path.isfile(dbpath) and not os.path.islink(dbpath):
+            db=sqlite3.connect('file:'+dbpath+'?mode=ro',uri=True,timeout=5)
+            try:
+                row=db.execute('SELECT kind,payload FROM jobs WHERE id=?',(request_id,)).fetchone()
+                if row and row[0]=='intake:botanicals':
+                    prior=json.loads(row[1])['data']['values'];saved=prior.get('botanical_bom_json')
+                    if {k:v for k,v in prior.items() if k!='botanical_bom_json'} != {k:v for k,v in values.items() if k!='botanical_bom_json'}:
+                        raise ValueError('request id already used')
+            finally:db.close()
+        values['botanical_bom_json']=saved if saved is not None else _freeze_botanical_bom(values)
     source_key = {'range': 'range_src', 'blocks': 'blocks_src', 'texture': 'texture_file',
                   'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src', 'stringart': 'stringart_src', 'giftbox': 'giftbox_src', 'shape': 'shape_src', 'seal': 'seal_src', 'ties': 'tie_src', 'angles': 'angle_src', 'moldblank': 'mold_blank_src', 'frame': 'frame_src', 'bricks': 'brick_src', 'figures': 'figures_src', 'brickkit': 'brickkit_src', 'labels': 'label_src', 'botanicals': 'botanical_src', 'filefix': 'filefix_src', 'obj': 'obj_src', 'optimized': 'opt_src'}[kind]
     source = str(values.get(source_key) or '')

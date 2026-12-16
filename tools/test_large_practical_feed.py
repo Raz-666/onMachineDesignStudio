@@ -61,7 +61,7 @@ class LargePracticalFeed(unittest.TestCase):
             doc=json.loads(plan.read_text());self.assertEqual('WAITING',doc['pending_parts'][0]['status'])
             self.assertEqual('PLANNED',doc['pending_parts'][1]['status']);self.assertEqual([],doc['missing_parts'])
             self.assertEqual(1,db.retry_waiting())
-            def emit(src,payload,directory,tick):
+            def emit(src,payload,directory,tick,**kwargs):
                 dest=root/'BricksPractical'/('Batch-'+payload['batch'])/(payload['plate_name']+'.gcode')
                 dest.write_text('G90\nM83\nG1 X1 Y1 E0.1\n');return [str(dest)],{}
             with patch.object(practical,'build_plate',side_effect=emit):

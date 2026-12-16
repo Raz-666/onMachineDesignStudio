@@ -110,3 +110,16 @@ class CatalogHistoryRecovery(unittest.TestCase):
             pointer.unlink();(root/'Bricks'/new/'manifest.json').unlink()
             history=[0,False,0];pp._catalog_history_tick(db,state,history,now=400)
             self.assertFalse(pointer.exists())
+
+class BotanicalPointerRecovery(unittest.TestCase):
+    def test_completed_botanical_plan_restores_current_pointer(self):
+        import r2_postproc as pp
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';plan=root/'Bricks'/('Teileplan-'+'a'*32);plan.mkdir(parents=True)
+            (plan/'manifest.json').write_text(json.dumps({'plates':[],'missing_parts':[]}))
+            db=DurableQueue(data);self.addCleanup(db.close)
+            with db._connect() as sql:
+                sql.execute("INSERT INTO jobs VALUES(?,?,?,'completed',0,0,'')",('a'*32,'botanicals',json.dumps({'schema':1,'data':{'values':{'botanical_export_mode':'PARTS'}}})))
+                sql.execute('INSERT INTO plate_batches(parent_id,created,receipt) VALUES(?,?,?)',('a'*32,1,'gcodes/Bricks/'+plan.name+'/manifest.json'))
+            pp._catalog_history_tick(db,{},[0,False,0],now=10)
+            self.assertEqual('Bricks/'+plan.name+'/manifest.json',json.loads((Path(data)/'.r2-catalog-current.json').read_text())['plan'])

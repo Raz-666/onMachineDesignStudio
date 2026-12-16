@@ -429,17 +429,18 @@ class DurableQueue:
             rows=list(db.execute(
                 "SELECT j.rowid,j.id,j.kind,j.payload,j.state,j.detail,coalesce(b.receipt,''),coalesce(b.created,0) "
                 "FROM jobs j LEFT JOIN plate_batches b ON b.parent_id=j.id "
-                "WHERE j.rowid>? AND j.kind IN ('catalogplan','strictsource','bricksplate') "
+                "WHERE j.rowid>? AND j.kind IN ('catalogplan','botanicals','strictsource','bricksplate') "
                 "AND j.state IN ('completed','failed','cancelled') "
                 "ORDER BY j.rowid LIMIT ?", (cursor,limit)))
         if not rows:return cursor, True
         completed=[]; terminals={}; base=os.path.dirname(self.path)
         from r2_queue_intake import complete_pending_part
         for rowid,jid,kind,text,state,detail,rel,batch_created in rows:
-            if state=='completed' and kind=='catalogplan' and rel:
+            if state=='completed' and kind in ('catalogplan','botanicals') and rel:
                 try:
                     payload=json.loads(text)['data']
-                    if payload.get('action') in ('gcode','practical','minifig') and not payload.get('progress_parent'):
+                    botanical=kind=='botanicals' and payload.get('values',{}).get('botanical_export_mode')=='PARTS'
+                    if (botanical or (kind=='catalogplan' and payload.get('action') in ('gcode','practical','minifig'))) and not payload.get('progress_parent'):
                         candidate=(batch_created,rowid,rel)
                         if self._catalog_history_latest is None or candidate[:2]>self._catalog_history_latest[:2]:
                             self._catalog_history_latest=candidate
@@ -447,7 +448,7 @@ class DurableQueue:
             record=(jid,kind,text)
             if state == 'completed':
                 if kind in ('strictsource','bricksplate'):completed.append(record)
-                elif rel:
+                elif kind=='catalogplan' and rel:
                     try:
                         payload=json.loads(text)['data'];parent=payload.get('progress_parent')
                         parts=rel.split(os.sep)

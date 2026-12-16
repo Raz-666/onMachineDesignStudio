@@ -45,31 +45,31 @@ class PartialBricksTests(unittest.TestCase):
 class BotanicalQueueTests(unittest.TestCase):
     def test_botanical_intake_and_partial_queue(self):
         import r2_queue_intake as intake
-        import r2_catalog
-        with tempfile.TemporaryDirectory() as d, patch.dict('os.environ',{'R2_CATALOG_HOME':str(Path(d)/'catalog')}):
+        from test_queue_lifecycle_block import StopWorker
+        with tempfile.TemporaryDirectory() as d:
             root=Path(d)/'gcodes';root.mkdir()
             values={'botanical_plant':'rose','botanical_posture':'gerade','botanical_quantity':1,
                     'botanical_export_mode':'PARTS','botanical_request':SETTINGS}
             intake.persist(str(root),'botanicals',values,'e'*32)
             db=DurableQueue(d);self.addCleanup(db.close)
             state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
-            nodes=[copy.deepcopy(FUNCTIONS[n]) for n in ('_submit_brick_plates','_durable_job')]
+            nodes=[copy.deepcopy(FUNCTIONS[n]) for n in ('_submit_large_strict_plan','_feed_large_strict','_submit_brick_plates','_durable_job')]
             exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<botanical watcher>','exec'),env)
-            jid,kind,snap=db.queued()[0]; payload=env['_intake_payload'](kind.split(':',1)[1],snap,str(root))
-            db.upgrade_intake(jid,'botanicals',payload)
-            env['_spawn_job']('Botanicals','b',env['_durable_job']('botanicals',payload),replay_id=jid)
-            rid=state['job_ids']['b']
+            jid,kind,snap=db.queued()[0];payload=env['_intake_payload']('botanicals',snap,str(root));db.upgrade_intake(jid,'botanicals',payload)
+            def run(record):
+                jid,kind,payload=record;env['_spawn_job']('Botanicals',jid,env['_durable_job'](kind,payload),replay_id=jid);rid=state['job_ids'][jid]
+                with self.assertRaises(StopWorker):env['_job_worker']()
+                return reg.get(rid)
+            parent=run((jid,'botanicals',payload));self.assertEqual('succeeded',parent['state'],parent)
+            manifest=Path(parent['outputs'][0]);self.assertEqual('succeeded',run(db.queued()[0])['state'])
             def source(http,row,tick):
-                if row['id'] != '30374': raise CatalogSourceMissing('nicht vorhanden')
+                if row['id'] != '30374':raise CatalogSourceMissing('nicht vorhanden')
                 return mesh(),{'kind':'fixture'}
-            from test_queue_lifecycle_block import StopWorker
             with patch.object(practical,'checked_engine',return_value=Path(d)),patch.object(practical,'source_mesh',side_effect=source):
-                with self.assertRaises(StopWorker): env['_job_worker']()
-            self.assertEqual('succeeded',reg.get(rid)['state'],reg.get(rid))
-            children=db.queued();self.assertGreater(len(children),0)
-            manifest=next((root/'BricksPractical').rglob('manifest.json'))
+                for record in [x for x in db.queued() if x[1]=='catalogplan']:run(record)
             doc=json.loads(manifest.read_text());self.assertGreater(len(doc['missing_parts']),0)
             self.assertFalse(doc['complete_requested_bom'])
+            self.assertTrue(any(x[1]=='bricksplate' for x in db.queued()))
 
     def test_all_missing_still_produces_readable_report(self):
         with tempfile.TemporaryDirectory() as d:

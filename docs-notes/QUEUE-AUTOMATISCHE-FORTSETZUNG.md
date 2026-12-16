@@ -146,3 +146,8 @@ Druckraum- und andere Verarbeitungsgrenzen erscheinen stattdessen unter
 Vorübergehende Netzwerkfehler bleiben automatisch wiederholbare Nachholjobs.
 Für Praxis-Alternativen wird ein bestätigtes Fehlen vorausgesetzt; ein
 Netzwerk- oder Geometriefehler löst keinen stillen Wechsel der Formnummer aus.
+
+### Botanicals und Praxisplatten (R2-2026-12-12.40)
+Bei Botanicals PARTS wird die ausgewählte Entwurfsstückliste samt Herkunft und Kataloghash bereits bei der Annahme gespeichert. Ihre Positionen werden einzeln über den dauerhaften Praxis-Feeder vorbereitet: verfügbare Teile laufen weiter, vorübergehend nicht erreichbare werden separat erneut versucht, tatsächlich fehlende Teile mit Nummer und Menge aufgeführt. Die mitgelieferte Liste ist ein **Entwurf**, keine verifizierte Originalset-Stückliste. Ältere bereits angenommene Jobs ohne Snapshot verwenden ihren bisherigen Katalog-Fallback.
+
+Praxisplatten werden vor der Veröffentlichung pro Queue-ID mit einem dauerhaften Ausgabebeleg gesichert. Nach einem Stromausfall zwischen Veröffentlichung und Queue-Abschluss kann derselbe Beleg die Ausgabe wiederherstellen, ohne sie erneut zu slicen. Fortschrittsberichte und die zuletzt angezeigte Teileliste werden aus der Queue erneut abgeglichen. Keine Aussage über einen tatsächlichen Hardware-Druck oder Originaltreue.

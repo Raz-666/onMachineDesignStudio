@@ -81,7 +81,7 @@ class PartialRemote(unittest.TestCase):
             self.assertEqual([],doc['missing_parts']);self.assertEqual(1,db.retry_waiting())
             self.assertEqual('bricksplate',db.queued()[0][1])
             # Slicing the available plate does not wait for the remote row.
-            def emit(src,payload,directory,tick):
+            def emit(src,payload,directory,tick,**kwargs):
                 dest=root/'BricksPractical'/('Batch-'+payload['batch'])/(payload['plate_name']+'.gcode')
                 dest.write_text('G90\nM83\nG1 X1 Y1 E0.1\n');return [str(dest)],{}
             jid,kind,payload=db.queued()[0];env['_spawn_job']('part','a',env['_durable_job'](kind,payload),replay_id=jid);rid=state['job_ids']['a']
@@ -187,21 +187,24 @@ class PartialRemote(unittest.TestCase):
             values={'botanical_plant':'rose','botanical_posture':'gerade','botanical_quantity':1,
                     'botanical_export_mode':'PARTS','botanical_request':SETTINGS}
             intake.persist(str(root),'botanicals',values,'e'*32)
-            state,reg,msg,env=self.env(root,db,('_submit_brick_plates','_durable_job'))
-            jid,kind,snap=db.queued()[0];payload=env['_intake_payload']('botanicals',snap,str(root))
-            db.upgrade_intake(jid,'botanicals',payload)
-            env['_spawn_job']('Botanical','b',env['_durable_job']('botanicals',payload),replay_id=jid);rid=state['job_ids']['b']
+            state,reg,msg,env=self.env(root,db,('_submit_large_strict_plan','_feed_large_strict','_submit_brick_plates','_durable_job'))
+            jid,kind,snap=db.queued()[0];payload=env['_intake_payload']('botanicals',snap,str(root));db.upgrade_intake(jid,'botanicals',payload)
+            def run(record):
+                jid,kind,payload=record;env['_spawn_job']('Botanical',jid,env['_durable_job'](kind,payload),replay_id=jid);rid=state['job_ids'][jid]
+                with self.assertRaises(StopWorker):env['_job_worker']()
+                return reg.get(rid)
+            parent=run((jid,'botanicals',payload));self.assertEqual('succeeded',parent['state'],parent)
+            manifest=Path(parent['outputs'][0]);self.assertEqual('succeeded',run(db.queued()[0])['state'])
             def load(http,row,tick):
                 if row['id']=='15068':raise CatalogError('Catalogue network failed - old cache retained')
                 if row['id']!='30374':raise CatalogSourceMissing('not available')
                 return mesh(),{'kind':'fixture'}
             with patch.object(practical,'checked_engine',return_value=Path(data)),patch.object(practical,'source_mesh',side_effect=load):
-                with self.assertRaises(StopWorker):env['_job_worker']()
-            self.assertEqual('succeeded',reg.get(rid)['state'],reg.get(rid))
-            doc=json.loads(Path(reg.get(rid)['outputs'][0]).read_text())
-            self.assertEqual('15068',doc['pending_parts'][0]['part']);self.assertEqual(4,doc['pending_parts'][0]['quantity'])
-            self.assertEqual(1,len(doc['plates']));self.assertEqual(2,len(doc['missing_parts']))
-            self.assertEqual(1,db.retry_waiting());self.assertEqual('bricksplate',db.queued()[0][1])
+                for record in [x for x in db.queued() if x[1]=='catalogplan']:run(record)
+            doc=json.loads(manifest.read_text());pending={x['part']:x for x in doc['pending_parts']}
+            self.assertEqual('WAITING',pending['15068']['status']);self.assertEqual(4,pending['15068']['quantity'])
+            self.assertEqual('PLANNED',pending['30374']['status']);self.assertEqual(2,len(doc['missing_parts']))
+            self.assertEqual(1,db.retry_waiting());self.assertTrue(any(x[1]=='bricksplate' for x in db.queued()))
 
     def test_cancel_and_failure_projection_survives_restart(self):
         import r2_postproc as pp

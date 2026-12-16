@@ -550,7 +550,7 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
         if target.exists():shutil.rmtree(target)
 
 
-def build_plate(source, payload, directory, tick=lambda:None):
+def build_plate(source, payload, directory, tick=lambda:None, durable_id=None, finalize=None):
     """Slice one frozen plate and publish it without touching siblings."""
     from r2_bricks_gcode import validate_settings
     from r2_output_group import publish_group
@@ -562,6 +562,10 @@ def build_plate(source, payload, directory, tick=lambda:None):
     if parent.is_symlink() or folder.is_symlink() or not folder.is_dir():
         raise CatalogError('Praxis: Auftragsordner fehlt')
     target=folder/(name+'.gcode')
+    if durable_id:
+        from r2_durable_output import recover
+        resumed=recover(str(root),durable_id,tick=tick)
+        if resumed is not None:return resumed, {'recovered':True}
     if target.exists() and not target.is_symlink():
         # Each batch folder and plate name belongs to this one queued job. A
         # complete file may already have been linked before an unexpected stop.
@@ -578,7 +582,13 @@ def build_plate(source, payload, directory, tick=lambda:None):
         raw=Path(temp)/'plate.raw';stage=Path(temp)/(name+'.gcode')
         run_slicer(engine,Path(source),raw,settings,tick)
         proof=wrap_gcode(raw,stage,settings,payload['instances'])
-        tick();outputs=publish_group([(str(stage),str(folder/(name+'.gcode')))],tick=tick)
+        tick()
+        if durable_id:
+            from r2_durable_output import publish
+            if finalize:finalize([str(stage)],tick)
+            outputs=publish(str(root),durable_id,[(str(stage),str(target))],tick=tick)
+        else:
+            outputs=publish_group([(str(stage),str(target))],tick=tick)
     try:
         atomic(folder/(name+'.json'),(json.dumps(dict(status='GENERATED',batch=batch,
                plate=payload['number'],total=payload['total'],file=name+'.gcode',

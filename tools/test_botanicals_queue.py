@@ -34,3 +34,21 @@ class BotanicalsQueueTests(unittest.TestCase):
             self.assertTrue(all(Path(p).is_file() for r in results for p in r['outputs']))
 
 if __name__=='__main__':unittest.main()
+
+class FrozenBotanicalIntake(unittest.TestCase):
+    def test_repeated_acceptance_retains_original_bom_after_catalogue_update(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import r2_queue_intake as intake
+        from r2_durable_queue import DurableQueue
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir()
+            values={'botanical_plant':'rose','botanical_posture':'gerade','botanical_quantity':1,'botanical_export_mode':'PARTS'}
+            ident='f'*32
+            intake.persist(str(root),'botanicals',values,ident)
+            with patch.object(intake,'_freeze_botanical_bom',side_effect=AssertionError('catalogue must not be read again')):
+                self.assertEqual(ident,intake.persist(str(root),'botanicals',values,ident))
+                with self.assertRaises(ValueError):intake.persist(str(root),'botanicals',dict(values,botanical_quantity=2),ident)
+            db=DurableQueue(d);self.addCleanup(db.close)
+            self.assertIn('botanical_bom_json',db.queued()[0][2]['values'])
