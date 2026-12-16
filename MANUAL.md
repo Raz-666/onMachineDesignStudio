@@ -3745,30 +3745,27 @@ Bricks (catalog, kit, figures) · Plotter · String art, each with its own sub-m
 happens to every generated file, see 5.0),
 Maintenance, System. Klipper's own stock menus OctoPrint, Temperature and
 Setup are hidden — everything they do exists in the R2 menus; **SD Card**
-is Klipper's own list again (the G-Codes root, no subfolders, stock
-Start/Resume/Pause/Cancel), **Control** and **Tune** stay. Start dialog and
+includes Klipper's root list, the on-demand folder browser and stock
+Start/Resume/Pause/Cancel; **Control** and **Tune** stay. Start dialog and
 live tuning sit right at the top. Every line fits the 16 characters
 of the 12864 display — the value you edit is always visible (test-enforced).
 
-**SD Card = Klipper's flat list, with bounded folder aliases.** The folder
-browser stays PARKED: it could block Klipper's Reactor at print start. The
-post-processor exposes eligible files from subfolders as links in the gcodes
-root, but this is **not complete library coverage**: at most 200 managed links,
-three levels deep, subject to filesystem errors and name restrictions. It logs
-when discovered files or deeper folders are omitted. A real root file always
-wins; `.stl.gcode` exports are excluded. Klipper opens the link directly and
-M23 routes the pick into the start dialog. Nothing is copied or moved.
-Link selection has offline tests against the pinned Klipper reference, not a
-field validation of the installed firmware. Additionally, the two
-folders a print actually comes from are one press away as submenus of SD
-Card:
-**Optimized** (the tuned library, 40 slots) and **Generated** (every
-generator output, newest first, 20 slots). Nested folders, deleting and
-paging = Mainsail; the generators themselves do not care where the display
-looks — they write the same folders as before. Everything the browser
-needed is still in the code base, switched off in ONE place (the switch
-SD_BROWSER_ON in tools/r2_postproc.py plus the enable: {False} rows in
-menus/lcd_menues.cfg), so it can come back without a rewrite.
+**SD Card > Dateien Ordner:** press **Start / Aktualisieren**, open a
+folder, and use **Naechste Seite** / **Vorige Seite** for eight entries at a
+time. Pressing a file explicitly selects it using the usual start dialog;
+merely loading a page never changes the held selection. This also reaches
+deeply nested individual Bricks plates and files older than the 24-entry
+Generated shortcut. Each button requests one folder page asynchronously; no
+continuous tree watcher is reactivated during a held print. Pages may change
+when files are added or removed; refresh if needed.
+
+The browser shows ordinary folders and printable files with lowercase `.gcode`,
+`.gco` or `.g` extensions and safe ASCII names; hidden entries, symbolic links,
+OBJ/STL exports and unsupported characters are omitted. Paths are limited to
+512 characters and an individual folder to 100,000 entries, with an explicit
+error if the folder limit is exceeded. Klipper's flat root list and its managed
+aliases still exist separately and remain bounded to 200 links and three folder
+levels. The on-demand browser has offline tests, not a physical LCD test.
 
 #### The links in the root — how they work, what to watch
 
@@ -3790,8 +3787,9 @@ What follows from that:
 - **Deleting the link does NOT delete the print.** It disappears from the
   root list and comes back on the next pass of the watcher (the links are
   rebuilt every scan). To really delete, delete the file in its folder —
-  on the LCD: the SD Card submenu (**Optimized** / **Generated**), or in
-  Mainsail under **Dateien → folder**.
+  on the LCD: the generated-file deletion menu for recognized results, or in
+  Mainsail under **Dateien → folder**. The on-demand folder browser selects
+  files; it does not delete them.
 - **Deleting the file makes the link dead.** The watcher removes a stale link
   only when its ownership manifest still records the same target and the scan
   was complete. Older unmarked links and user links are deliberately left

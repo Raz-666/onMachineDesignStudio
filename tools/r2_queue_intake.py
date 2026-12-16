@@ -993,6 +993,81 @@ def load_catalog_rows(root, descriptor, job_id, tick=None):
     return basket['parts']
 
 
+
+# On-demand, per-folder LCD browsing. No full-tree mirror, filesystem watcher
+# or root alias is required; each request enumerates only the current folder.
+_BROWSE_CHARS = frozenset('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-.()[]+')
+_BROWSE_LIMIT = 100000
+
+
+def _browse_component(name):
+    return (isinstance(name,str) and 0 < len(name) <= 255 and not name.startswith('.')
+            and all(c in _BROWSE_CHARS for c in name))
+
+
+def _browse_path(path):
+    if not isinstance(path,str) or len(path)>512 or path.startswith('/'):
+        raise ValueError('invalid browser path')
+    if path and not all(_browse_component(p) for p in path.split('/')):
+        raise ValueError('invalid browser path')
+    return path
+
+
+def output_browser_page(root, path='', cursor='', direction='next'):
+    """Read at most eight file/folder rows, without following symlinks.
+
+    Keyset navigation bounds memory even for large folders. Concurrent changes
+    can move rows between pages, but a displayed row always names its actual
+    path. Files are not opened or selected by this reader.
+    """
+    import heapq
+    path = _browse_path(path)
+    if direction not in ('next','prev'):
+        raise ValueError('invalid browser direction')
+    if cursor:
+        if len(cursor)<3 or cursor[:2] not in ('D:','F:') or not _browse_component(cursor[2:]):
+            raise ValueError('invalid browser cursor')
+    elif direction=='prev':
+        raise ValueError('missing browser cursor')
+    def key(kind,name):return (0 if kind=='D' else 1,name.casefold(),name)
+    bound=key(cursor[0],cursor[2:]) if cursor else None
+    folder=os.path.abspath(root)
+    for part in path.split('/') if path else ():
+        folder=os.path.join(folder,part)
+        if not stat.S_ISDIR(os.lstat(folder).st_mode):
+            raise ValueError('browser folder is not a real directory')
+    lowest=highest=None
+    count=0
+    def candidates():
+        nonlocal count,lowest,highest
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                count+=1
+                if count>_BROWSE_LIMIT:raise ValueError('browser folder entry limit exceeded')
+                name=entry.name
+                if not _browse_component(name) or len(path)+len(name)+1>512:
+                    continue
+                try:
+                    if entry.is_dir(follow_symlinks=False):
+                        kind='D'
+                    elif (entry.is_file(follow_symlinks=False) and name.endswith(('.gcode','.gco','.g'))
+                          and not name.lower().endswith(('.obj.gcode','.stl.gcode'))):
+                        kind='F'
+                    else:continue
+                except FileNotFoundError:
+                    continue
+                k=key(kind,name)
+                lowest=k if lowest is None or k<lowest else lowest
+                highest=k if highest is None or k>highest else highest
+                if bound is None or (k>bound if direction=='next' else k<bound):
+                    yield (k,kind,name)
+    selected=(heapq.nsmallest(8,candidates()) if direction=='next' else
+              sorted(heapq.nlargest(8,candidates())))
+    rows=[[kind,name] for _,kind,name in selected]
+    has_prev=bool(selected and lowest is not None and lowest<selected[0][0])
+    has_next=bool(selected and highest is not None and highest>selected[-1][0])
+    return rows,has_prev,has_next
+
 def catalog_page(root, key, kind, offset):
     """Read one small, sanitized page from the currently displayed plan.
 
@@ -1098,6 +1173,7 @@ class QueueIntake:
         self.gcode.register_command('_GEN_QUEUE_INTAKE', self.cmd_submit)
         self.gcode.register_command('_GEN_QUEUE_BARRIER', self.cmd_barrier)
         self.gcode.register_command('_GEN_CATALOG_PAGE', self.cmd_catalog_page)
+        self.gcode.register_command('_GEN_BROWSE_PAGE', self.cmd_browse_page)
         threading.Thread(target=self.worker, name='r2-intake', daemon=True).start()
 
     def connect(self):
@@ -1305,6 +1381,22 @@ class QueueIntake:
             return
         gcmd.respond_info('[Teileliste] Seite wird geladen')
 
+    def cmd_browse_page(self,gcmd):
+        path=gcmd.get('PATH','');cursor=gcmd.get('CURSOR','')
+        direction=gcmd.get('DIR','next').lower()
+        rev=gcmd.get_int('REV',0,minval=0,maxval=2147483647)
+        try:
+            _browse_path(path)
+            if direction not in ('next','prev') or (cursor and (cursor[:2] not in ('D:','F:') or not _browse_component(cursor[2:]))):
+                raise ValueError('invalid page cursor')
+            if not self.root:raise ValueError('browser unavailable')
+            self.pending.put_nowait((self.root,'browse_page',dict(path=path,cursor=cursor,direction=direction,revision=rev),uuid.uuid4().hex))
+        except (ValueError,queue.Full):
+            self.gcode.run_script_from_command('_GEN_BROWSE_ERROR REV=%d'%rev)
+            gcmd.respond_info('[Dateien] Seite nicht geladen - erneut waehlen')
+            return
+        gcmd.respond_info('[Dateien] Seite wird geladen')
+
     def worker(self):
         try:
             os.nice(10)
@@ -1313,7 +1405,17 @@ class QueueIntake:
         while True:
             root, kind, values, jid = self.pending.get()
             try:
-                if kind == 'catalog_page':
+                if kind == 'browse_page':
+                    import shlex
+                    rows,prev,nxt=output_browser_page(root,values['path'],values['cursor'],values['direction'])
+                    script=('_GEN_BROWSE_APPLY REV=%d PATH=%s PREV=%d NEXT=%d ROWS=%s' %
+                            (values['revision'],shlex.quote(values['path']),prev,nxt,
+                             shlex.quote(json.dumps(rows,ensure_ascii=True,separators=(',',':')))))
+                    def apply_browser(eventtime,script=script):
+                        try:self.gcode.run_script(script)
+                        except Exception:logging.exception('browser page callback failed')
+                    self.reactor.register_async_callback(apply_browser)
+                elif kind == 'catalog_page':
                     import shlex
                     offset,total,rows=catalog_page(root,values['key'],values['kind'],values['offset'])
                     script=('CATALOG_PAGE_APPLY KEY=%s REV=%d KIND=%s OFFSET=%d TOTAL=%d ROWS=%s' %
@@ -1346,12 +1448,17 @@ class QueueIntake:
                     else:
                         message = ('[queue] Cake: 2 independent halves saved - wait for safe idle' if kind == 'cake' and str(values.get('part','')).upper() == 'BOTH' else '[queue] %s %s saved - waits for safe idle' % (kind, jid))
                         self.reactor.register_async_callback(lambda eventtime, msg=message: self.gcode.respond_info(msg))
-            except Exception:
+            except Exception as exc:
                 logging.exception('R2 queue intake operation failed for %s', jid)
-                message = ('[Teileliste] Seite nicht geladen - erneut waehlen' if kind=='catalog_page' else
+                message = (('[Dateien] Ordner hat mehr als 100000 Eintraege' if str(exc) == 'browser folder entry limit exceeded' else
+                            '[Dateien] Ordner nicht lesbar oder nicht mehr vorhanden') if kind=='browse_page' else
+                           '[Teileliste] Seite nicht geladen - erneut waehlen' if kind=='catalog_page' else
                            '[queue] %s %s NOT confirmed - inspect queue before retry' % (kind, jid))
                 try:
-                    def failed(eventtime,msg=message,request_kind=kind):
+                    def failed(eventtime,msg=message,request_kind=kind,request_values=values):
+                        if request_kind == 'browse_page':
+                            try:self.gcode.run_script('_GEN_BROWSE_ERROR REV=%d'%request_values['revision'])
+                            except Exception:logging.exception('browser error callback failed')
                         if request_kind == 'catalogplan':
                             try:self.gcode.run_script('SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending VALUE=False')
                             except Exception:logging.exception('could not clear catalog pending')

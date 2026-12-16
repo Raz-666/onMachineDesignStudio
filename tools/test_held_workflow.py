@@ -75,6 +75,16 @@ class HeldWorkflow(unittest.TestCase):
             self.assertIsNone(r.sd.work_timer)
             self.assertEqual([], r.moves)
 
+    def test_held_switch_accepts_standard_gcode_extensions(self):
+        for extension in ('.g', '.gco'):
+            with self.subTest(extension=extension), tempfile.TemporaryDirectory() as d:
+                r=self.rig(d); (Path(d)/'Scale'/('short'+extension)).write_text('G1 X1\n')
+                r.cmd('SDCARD_PRINT_FILE FILENAME="Scale/short%s"'%extension)
+                self.assertEqual('short'+extension,Path(r.sd.current_file.name).name)
+                self.assertEqual(0,r.sd.file_position)
+                self.assertEqual('waiting',r.p['gcode_macro _STATE']['mode'])
+                self.assertEqual([],r.moves)
+
     def test_refuses_advanced_active_decided_or_busy_reader(self):
         for scenario in ('position', 'decision', 'active', 'busy'):
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as d:
