@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.47'
+POSTPROC_RELEASE = 'R2-2026-12-12.48'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -30438,18 +30438,6 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
         if not (0.25 <= _fv <= 3.0):
             raise ValueError('scale %.0f%% out of range (25..300%% per '
                              'axis)' % (_fv * 100))
-    # R216: a 100%%/100%% BASE with taper factors is a real taper - only
-    # reject when bottom AND top are all 100%%
-    _tt216 = ((sxt is None or abs(sxt - 1.0) < 1e-9)
-              and (syt is None or abs(syt - 1.0) < 1e-9))
-    _mid_changes = ((scale_xy_mid_x > 1e-9
-                    and abs(scale_xy_mid_x - 1.0) > 1e-9)
-                   or (scale_xy_mid_y > 1e-9
-                       and abs(scale_xy_mid_y - 1.0) > 1e-9))
-    if abs(sx - 1.0) < 1e-9 and abs(sy - 1.0) < 1e-9 and _tt216 \
-            and not _mid_changes:
-        raise ValueError('100%%/100%% changes nothing - pick at least one '
-                         'axis (or a top/middle factor for a taper)')
     if not os.path.isfile(src):
         raise ValueError('source file not found: %s' % src)
     base = os.path.basename(src)
@@ -30528,7 +30516,9 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     # R216 taper: top factors given and different -> interpolate in Z
     sxt = sx if sxt is None else sxt
     syt = sy if syt is None else syt
-    taper = (abs(sxt - sx) > 1e-9 or abs(syt - sy) > 1e-9)
+    taper = (abs(sxt - sx) > 1e-9 or abs(syt - sy) > 1e-9
+             or (scale_xy_mid_x > 1e-9 and abs(scale_xy_mid_x - sx) > 1e-9)
+             or (scale_xy_mid_y > 1e-9 and abs(scale_xy_mid_y - sy) > 1e-9))
     zspan = (zmax - zmin) if zmax > zmin else 0.0
 
     def _fac176(z):
@@ -30544,6 +30534,10 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
             if mid is None or mid <= 1e-9:
                 return bot + (top - bot) * t
             pos = scale_xy_mid_pos / 100.0
+            if pos <= 0.0:
+                return mid + (top - mid) * _ease(t)
+            if pos >= 1.0:
+                return bot + (mid - bot) * _ease(t)
             if t <= pos:
                 e = _ease(t / pos) if pos > 0.0 else 0.0
                 return bot + (mid - bot) * e
@@ -30603,6 +30597,8 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     cur_z = None
     n_moves = 0
     n_arcs = 0
+    from r2_transform_safety import RetractionBalance
+    retract_balance = RetractionBalance()
 
     def _fmt_move(cmd, x, y, z, e_val, f_val, fx=None, fy=None):
         fx = sx if fx is None else fx
@@ -30683,7 +30679,7 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                     f176 = (_f176(px, py, x if x is not None else px, ay, mfx, mfy)
                             if delta > 0 and px is not None and py is not None
                             and (x is not None or y is not None) else 1.0)
-                    scaled_delta = delta * f176
+                    scaled_delta = retract_balance.scale(delta, f176)
                     last_e += delta
                     if e_rel:
                         e_val = round(scaled_delta, 5)
@@ -30727,9 +30723,15 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                         else:
                             d_total = None
                         from r2_transform_safety import arc_extrusion
-                        weights = [(ln / tot) * _f176(ax, ayv, bx, byv, afx, afy)
-                                   for (ax, ayv), (bx, byv), ln in zip(chain, chain[1:], lens)]
-                        values, next_e = arc_extrusion(d_total, weights, relative=e_rel, output_e=new_e)
+                        # Split source extrusion by chord before accounting for
+                        # an outstanding explicit retract. Recovery is not ink.
+                        if d_total is None:
+                            values, next_e = [None] * len(lens), new_e
+                        else:
+                            amounts = [retract_balance.scale(d_total * ln / tot,
+                                       _f176(ax, ayv, bx, byv, afx, afy))
+                                       for (ax, ayv), (bx, byv), ln in zip(chain, chain[1:], lens)]
+                            values, next_e = arc_extrusion(1.0, amounts, relative=e_rel, output_e=new_e)
                         for i, ((bx, byv), e_i) in enumerate(zip(chain[1:], values)):
                             comment = (' ;' + ls.split(';', 1)[1]) if i == len(values)-1 and ';' in ls else ''
                             fo.write(_fmt_move('G1', bx, byv, ga[3], e_i, ga[8], afx, afy) + comment + '\n')
@@ -38062,7 +38064,7 @@ def watch(directory, interval=5.0, once=False):
                 # R285: MIDDLE factors (0 = off, percent -> factor)
                 _smx176 = float(rv.get('scale_xy_mid_x', 0) or 0) / 100.0
                 _smy176 = float(rv.get('scale_xy_mid_y', 0) or 0) / 100.0
-                _smpos176 = float(rv.get('scale_xy_mid_pos', 50) or 50)
+                _smpos176 = float(rv.get('scale_xy_mid_pos', 50))
                 _smcurve176 = str(rv.get('scale_xy_mid_curve', 'bezier')
                                   or 'bezier')
                 if not (0.25 <= _smx176 <= 3.0):

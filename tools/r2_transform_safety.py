@@ -278,6 +278,24 @@ def run_transaction(src, out_dir, kind, runner, *, arc_points, obj=None, tick=No
         raise FileExistsError(kind + ': output variants exhausted')
 
 
+class RetractionBalance:
+    """Preserve explicit retract/prime filament before scaling deposited material.
+
+    G92 changes the coordinate, not the physical retract balance. Firmware
+    retracts are opaque and are intentionally not inferred here.
+    """
+    def __init__(self):
+        self.debt = 0.0
+
+    def scale(self, delta, factor, depositing=True):
+        if delta <= 0:
+            self.debt -= delta
+            return delta
+        recovery = min(self.debt, delta)
+        self.debt = max(0.0, self.debt - recovery)
+        return recovery + (delta - recovery) * (factor if depositing else 1.0)
+
+
 def arc_extrusion(delta, weights, *, relative, output_e):
     """Cumulative-round a positive arc extrusion; keep relative E total stable."""
     if delta is None:

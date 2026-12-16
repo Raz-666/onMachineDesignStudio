@@ -45,7 +45,7 @@ class Transforms(unittest.TestCase):
         self.assertEqual(info['old_size'], (10., 10.))
         self.assertIn('G1 X100.000 Y115.000 E2.00000 F1200 ;wall', text)
         self.assertIn('G1 E1.50000 F1800', text)
-        self.assertIn('G1 X120.000 Y115.000 E3.50000 F900', text)
+        self.assertIn('G1 X120.000 Y115.000 E3.00000 F900', text)
 
     def test_anisotropic_diagonal_uses_area_not_skewed_normal_length(self):
         self.source('G90\nM83\nG1 X0 Y0 Z0.2\nG1 X10 Y10 E1 F900\n')

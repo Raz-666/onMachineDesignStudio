@@ -884,7 +884,9 @@ def output_stem(source, steps, selected_first=None):
             sx, sy = p['x']/100., p['y']/100.
             tx = (p.get('top_x') or p['x'])/100.
             ty = (p.get('top_y') or p['y'])/100.
-            taper = tx != sx or ty != sy
+            taper = (tx != sx or ty != sy or
+                     (p.get('mid_x') and p['mid_x'] != p['x']) or
+                     (p.get('mid_y') and p['mid_y'] != p['y']))
             mk = scale_marker(sx, sy, tx if taper else None, ty if taper else None,
                               (p.get('mid_x') or 0)/100., (p.get('mid_y') or 0)/100., p.get('mid_pos', 50))
         elif tool == 'texture':

@@ -670,6 +670,23 @@ alter Auswahl-/Recovery-Tests, weiterer historischer Unterschiede, des PDFs
 und der reale Druckertest sind noch offen; dies ist noch kein neuer
 installationsfertiger Kandidat.
 
+### Scale X/Y: Mittelprofil, Wiederholung und Rückförderung (R2-2026-12-12.48)
+
+Scale kann auch mit 100/100 als eigener Schritt und erneut in Werkzeugketten
+laufen; es zentriert dabei weiterhin alle transformierten XY-Fahrten. Ein
+Mittelprofil ohne abweichenden Topwert trägt nun auch das obere Ende im
+Dateinamen, z. B. `S100165100`, einzeln wie in der Kette. Bei Mittelposition
+0 bzw. 100 Prozent ersetzt der Mittelwert den jeweiligen Endpunkt. Die
+LCD-Werte für Top/Middle springen zwischen 0 (aus) und 25 Prozent statt einen
+ungültigen Zwischenwert zu speichern.
+
+Explizite E-Rückzüge und deren anschließende Rückförderung werden vor der
+Skalierung bilanziert; nur der danach verbleibende positive Anteil auf
+XY-Segmenten erhält den Flächenfaktor X*Y. Das gilt auch für Bogensehnen,
+relative und absolute E-Werte sowie E-Resets. Nicht aus explizitem E erkennbare
+Firmware-Retracts sind nicht Teil dieser Bilanz. Die aktualisierte `SCALE.pdf`
+beschreibt Bedienung und Grenzen; das Verfahren ersetzt keinen neuen Slice.
+
 ### Geschenkverpackung: Falz- und Steckspiel (R2-2026-12-12.47)
 
 Die vier Varianten besitzen jetzt einstellbare Falzzonenbreite (0 = automatisch)
