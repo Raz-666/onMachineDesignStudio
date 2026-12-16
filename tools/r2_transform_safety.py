@@ -245,6 +245,101 @@ def _digest(path, tick):
                 tick()
 
 
+def normalize_relative_xyz(src, work, kind, tick=None):
+    """Privately convert known relative XYZ moves to absolute coordinates.
+
+    G91 also makes E relative in Klipper even with M82. Emit M83 while in
+    that mode and restore the requested E mode on G90. I/J remain relative
+    center offsets. Unknown axis positions are never guessed. The original
+    file is untouched, and the caller verifies its revision after building.
+    """
+    with open(src, encoding='utf-8', errors='strict') as source:
+        has_relative = False
+        for number, raw in enumerate(source, 1):
+            if tick and number % 2048 == 0: tick()
+            if raw.split(';', 1)[0].strip() == 'G91':
+                has_relative = True
+                break
+    if not has_relative:
+        return src
+    from decimal import Decimal, InvalidOperation
+    from pathlib import Path
+    target_dir = Path(work) / '.input'
+    target_dir.mkdir()
+    target = target_dir / Path(src).name
+    position = {'X': None, 'Y': None, 'Z': None}
+    # Klipper's initial modal defaults are absolute XYZ and absolute E.
+    # A print-start macro below invalidates these defaults.
+    absolute = True
+    e_absolute = True
+    with open(src, encoding='utf-8', errors='strict') as source, target.open('w', encoding='utf-8') as out:
+        for number, raw in enumerate(source, 1):
+            if tick and number % 2048 == 0: tick()
+            code, sep, comment = raw.partition(';')
+            parts = code.strip().split()
+            cmd = parts[0] if parts else ''
+            if cmd in ('G90', 'G91') and len(parts) == 1:
+                was_absolute = absolute
+                absolute = cmd == 'G90'
+                out.write('G90' + (' ;' + comment.rstrip('\r\n') if sep else '') + '\n')
+                if e_absolute is not None and (not absolute or was_absolute is False):
+                    out.write(('M82' if absolute and e_absolute else 'M83') + '\n')
+                continue
+            if cmd in ('M82', 'M83') and len(parts) == 1:
+                e_absolute = cmd == 'M82'
+                actual = 'M83' if absolute is False else cmd
+                out.write(actual + (' ;' + comment.rstrip('\r\n') if sep else '') + '\n')
+                continue
+            if cmd in ('PRINT_START', 'START_PRINT'):
+                position = dict.fromkeys(position)
+                absolute = e_absolute = None
+            elif cmd == 'G28':
+                position = dict.fromkeys(position)
+            # Custom macros can inspect the current Klipper modes. Preserve
+            # those modes while the macro runs, then return to canonical XYZ.
+            # Macro side effects on position remain outside this parser's model.
+            if (absolute is False and cmd and cmd[0].isalpha()
+                    and not re.match(r'^[GM]\d', cmd)
+                    and not cmd.startswith('EXCLUDE_OBJECT_')):
+                out.write('G91\n')
+                if e_absolute is not None:
+                    out.write(('M82' if e_absolute else 'M83') + '\n')
+                out.write(raw)
+                if not raw.endswith('\n'): out.write('\n')
+                out.write('G90\nM83\n')
+                continue
+            if cmd in ('G0', 'G1', 'G2', 'G3'):
+                words = parts[1:]
+                matches = [_WORD.fullmatch(word) for word in words]
+                # Let the existing preflight reject unsupported syntax.
+                if all(matches) and len({m[1] for m in matches}) == len(matches):
+                    replacement = list(words)
+                    for index, match in enumerate(matches):
+                        axis = match[1]
+                        if axis not in position:
+                            continue
+                        try:
+                            value = Decimal(match[2])
+                        except InvalidOperation:
+                            raise ValueError('%s: invalid coordinate at line %d' % (kind, number)) from None
+                        if absolute is False:
+                            if position[axis] is None:
+                                raise ValueError('%s: relative %s at line %d has unknown starting position; no output published' % (kind, axis, number))
+                            value += position[axis]
+                            replacement[index] = axis + format(value, 'f')
+                        position[axis] = value
+                    if absolute is False:
+                        code = cmd + (' ' + ' '.join(replacement) if replacement else '')
+                        raw = code + (' ;' + comment.rstrip('\r\n') if sep else '') + '\n'
+            out.write(raw)
+        # Preserve the source's final modal state for following host commands.
+        if absolute is False:
+            out.write('\nG91\n')
+            if e_absolute is not None:
+                out.write(('M82' if e_absolute else 'M83') + '\n')
+    return str(target)
+
+
 def run_transaction(src, out_dir, kind, runner, *, arc_points, obj=None, tick=None):
     """Build privately, recheck input and publish the result without clobbering."""
     directory = os.path.abspath(out_dir or os.path.dirname(os.path.abspath(src)))
@@ -252,9 +347,10 @@ def run_transaction(src, out_dir, kind, runner, *, arc_points, obj=None, tick=No
     digest = _digest(src, tick)
     if source_revision(src) != revision:
         raise ValueError(kind + ': source changed; no output published')
-    preflight(src, kind, arc_points, obj=obj, tick=tick)
     with tempfile.TemporaryDirectory(prefix='.r2-transform-', dir=directory) as work:
-        built, info = runner(work)
+        converted = normalize_relative_xyz(src, work, kind, tick=tick)
+        preflight(converted, kind, arc_points, obj=obj, tick=tick)
+        built, info = runner(work, converted)
         if not os.path.isfile(built) or os.path.dirname(os.path.realpath(built)) != os.path.realpath(work):
             raise ValueError(kind + ': invalid temporary output')
         if source_revision(src) != revision or _digest(src, tick) != digest or source_revision(src) != revision:

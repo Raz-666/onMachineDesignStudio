@@ -470,6 +470,7 @@ def build_pdf(out_pdf):
             'zerlegt jeden Bogen im Original-Drehsinn in feine G1-Sehnen und spiegelt deren '
             'Stützpunkte einzeln.'
         )
+        st += P('Relative XYZ-Wege mit bekannten Startachsen werden intern umgerechnet. Unbekannte Startachsen und manche Koordinatenzustände werden abgewiesen.')
         st += H2('KAMP-Adaptive-Mesh & die R239-Leerzeichen-Regel', '3.2')
         st += P(
             'Würde man nur G0/G1 spiegeln, läge das im Header hinterlegte '

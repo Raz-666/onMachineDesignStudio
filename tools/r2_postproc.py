@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.51'
+POSTPROC_RELEASE = 'R2-2026-12-12.52'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -31319,7 +31319,7 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     from r2_transform_safety import run_transaction
     from r2_texture import _arc_points
     return run_transaction(src, out_dir, 'scale',
-        lambda work: _apply_scale_unchecked(src, sx=sx, sy=sy, out_dir=work, bed=bed,
+        lambda work, normalized: _apply_scale_unchecked(normalized, sx=sx, sy=sy, out_dir=work, bed=bed,
             sxt=sxt, syt=syt, scale_xy_mid_x=scale_xy_mid_x,
             scale_xy_mid_y=scale_xy_mid_y, scale_xy_mid_pos=scale_xy_mid_pos,
             scale_xy_curve=scale_xy_curve), arc_points=_arc_points, tick=lambda: _job_tick(step=25))
@@ -31329,7 +31329,7 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
     from r2_transform_safety import run_transaction
     from r2_texture import _arc_points
     return run_transaction(src, out_dir, 'twist',
-        lambda work: _apply_twist_unchecked(src, deg=deg, out_dir=work, bed=bed),
+        lambda work, normalized: _apply_twist_unchecked(normalized, deg=deg, out_dir=work, bed=bed),
         arc_points=_arc_points, tick=lambda: _job_tick(step=25))
 
 
@@ -31337,7 +31337,7 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
     from r2_transform_safety import run_transaction
     from r2_texture import _arc_points
     return run_transaction(src, out_dir, 'mirror',
-        lambda work: _apply_mirror_unchecked(src, axis=axis, out_dir=work, bed=bed, obj=obj),
+        lambda work, normalized: _apply_mirror_unchecked(normalized, axis=axis, out_dir=work, bed=bed, obj=obj),
         arc_points=_arc_points, obj=obj, tick=lambda: _job_tick(step=25))
 
 

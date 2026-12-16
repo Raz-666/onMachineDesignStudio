@@ -670,7 +670,7 @@ alter Auswahl-/Recovery-Tests, weiterer historischer Unterschiede, des PDFs
 und der reale Druckertest sind noch offen; dies ist noch kein neuer
 installationsfertiger Kandidat.
 
-### Scale, Twist und Mirror: modale und helikale Bögen (R2-2026-12-12.51)
+### Scale, Twist und Mirror: modale und helikale Bögen (R2-2026-12-12.52)
 
 Die drei Modifikatoren verarbeiten G2/G3 mit nur einer Zielachse und I/J-
 Vollkreise bei bekannter Position, auch mit steigendem oder fallendem Z.
@@ -778,3 +778,15 @@ neustartfeste Annahme der ursprünglichen Online-Katalogplanung samt vollständi
 eingefrorenen externen Quellen bleiben offen; das ist nicht als generell fertig
 zu bezeichnen. Ein unterbrochener laufender Job wird weiterhin zur Prüfung
 markiert, nicht still wiederholt.
+
+
+### Relative XYZ-Bewegungen (.52)
+Scale, Twist, Mirror und Texture können G91-Wege mit bekannten Startachsen
+verarbeiten. Intern wird eine private absolute Fassung verwendet; die Quelle
+bleibt unverändert. E-Modus, G92-E, Bogenoffsets und Objektmarkierungen bleiben
+erhalten. Unbekannte Startachsen und nicht unterstützte Koordinatenzustände
+werden vor Veröffentlichung gemeldet. Makros innerhalb relativer Abschnitte
+und Dateien, die im relativen Modus enden, können weiterhin durch die
+Sicherheitsprüfung abgelehnt werden. Startmakros dürfen für die Berechnung
+nicht als bekannte Position angenommen werden. Queue und Werkzeugkette nutzen
+dieselbe Verarbeitung.

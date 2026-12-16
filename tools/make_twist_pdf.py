@@ -470,6 +470,7 @@ def build_pdf(out_pdf):
             'helikalen Bögen bleibt E nach der Twist-Konvention unverändert; die '
             'dadurch mögliche Längenänderung wird nicht automatisch ausgeglichen.'
         )
+        st += P('Relative XYZ-Wege mit bekannten Startachsen werden intern umgerechnet. Unbekannte Startachsen und manche Koordinatenzustände werden abgewiesen.')
         st += H2('Umkreis-Bettwächter & G2/G3-Bogensehnen', '2.2')
         st += P(
             'Ein achsparalleles Rechteck der Kantenlängen W × D passt unverdreht auf ein '

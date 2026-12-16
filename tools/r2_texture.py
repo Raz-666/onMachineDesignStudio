@@ -2423,7 +2423,7 @@ def _texture_motion_preflight(path, mode, tick=None):
 
 
 
-def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
+def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                   fuzzy_density=100.0, bump_pattern='RIDGES', bump_scale=10.0,
                   bump_amp=0.35, direction='OUT', bed=None, version=1,  # version: retired (R158, folder-global auto)
                   seed=91, zsize=None, map_file=None,
@@ -3805,6 +3805,52 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
         info['file'] = os.path.basename(out)
         return out, info
 
+
+
+def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
+                  fuzzy_density=100.0, bump_pattern='RIDGES', bump_scale=10.0,
+                  bump_amp=0.35, direction='OUT', bed=None, version=1,
+                  seed=91, zsize=None, map_file=None,
+                  map_mode='TILE', map_pos='CENTER', tilt=False, progress=None,
+                  blur=0.0, tick=None, name_hint=None):
+    """Texture a stable source, privately normalizing known relative XYZ."""
+    import tempfile
+    from r2_transform_safety import normalize_relative_xyz, source_revision, _digest
+    from r2_output_names import Output
+    directory = os.path.abspath(out_dir or os.path.dirname(os.path.abspath(src)))
+    if not os.path.isfile(src):
+        raise ValueError('source file not found: %s' % src)
+    kwargs = dict(mode=mode, fuzzy_thick=fuzzy_thick, fuzzy_density=fuzzy_density,
+                  bump_pattern=bump_pattern, bump_scale=bump_scale, bump_amp=bump_amp,
+                  direction=direction, bed=bed, version=version, seed=seed,
+                  zsize=zsize, map_file=map_file, map_mode=map_mode, map_pos=map_pos,
+                  tilt=tilt, progress=progress, blur=blur, tick=tick, name_hint=name_hint)
+    revision = source_revision(src)
+    digest = _digest(src, tick)
+    if source_revision(src) != revision:
+        raise ValueError('texture: source changed while reading; no output published')
+    with tempfile.TemporaryDirectory(prefix='.r2-texture-', dir=directory) as work:
+        normalized = normalize_relative_xyz(src, work, 'texture', tick=tick)
+        if normalized == src:
+            return _apply_texture_impl(src, out_dir=directory, **kwargs)
+        if map_file and not os.path.isabs(map_file):
+            kwargs['map_file'] = os.path.join(os.path.dirname(os.path.abspath(src)), map_file)
+        built, info = _apply_texture_impl(normalized, out_dir=work, **kwargs)
+        if source_revision(src) != revision or _digest(src, tick) != digest or source_revision(src) != revision:
+            raise ValueError('texture: source changed while processing; no output published')
+        with Output(directory, os.path.basename(built)) as output:
+            with open(built, 'rb') as src_file, open(output.path, 'wb') as dest:
+                while True:
+                    chunk = src_file.read(1024 * 1024)
+                    if not chunk: break
+                    dest.write(chunk)
+                    if tick: tick()
+            if source_revision(src) != revision or _digest(src, tick) != digest or source_revision(src) != revision:
+                raise ValueError('texture: source changed before publication; no output published')
+            if tick: tick()
+            result = output.publish()
+        info['file'] = os.path.basename(result)
+        return result, info
 
 # ==============================================================================================
 #  R287: HORIZONTALSTREIFEN-DIAGNOSE (banding diagnostics)
