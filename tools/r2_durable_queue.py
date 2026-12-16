@@ -256,7 +256,8 @@ class DurableQueue:
     def queued(self):
         with self._connect() as db:
             rows = db.execute("SELECT j.id,j.kind,j.payload FROM jobs j LEFT JOIN job_retries r ON r.job_id=j.id "
-                              "WHERE j.state='queued' AND (r.due IS NULL OR r.due<=?) ORDER BY j.rowid", (time.time(),)).fetchall()
+                              "WHERE j.state='queued' AND (r.due IS NULL OR r.due<=?) "
+                              "ORDER BY coalesce(r.due,j.created), j.rowid", (time.time(),)).fetchall()
         result = []
         for jid, kind, text in rows:
             payload = json.loads(text)
@@ -329,6 +330,60 @@ class DurableQueue:
         if target in ('completed', 'failed', 'cancelled'):
             self._discard_snapshot(jid)
             self._discard_output_stage(jid)
+
+    def claim_for_worker(self, jid, uncertain=False):
+        """Claim a queued job; recover an unacknowledged previous claim.
+
+        The caller owns the single worker and must pass uncertain only after
+        that worker's own claim raised before any generator was launched.
+        """
+        if uncertain:
+            with self._connect() as db:
+                row=db.execute('SELECT state FROM jobs WHERE id=?',(jid,)).fetchone()
+            if row is None:raise ValueError('claimed job disappeared')
+            if row[0]=='running':return True
+            if row[0] in ('cancelled','completed','failed'):return False
+            if row[0]!='queued':raise ValueError('unexpected claim state '+str(row[0]))
+        self.transition(jid,'queued','running')
+        return True
+
+    def settle_finished(self, jid, outcome, detail=''):
+        """Idempotently finish a worker whose journal commit was uncertain.
+
+        An exception may occur either before or after the transaction commits.
+        A retry must never change an already terminal job or re-create an
+        explicitly cancelled retry. Public output receipts remain owned until
+        the durable state is known.
+        """
+        if outcome not in ('completed','failed','cancelled','retry'):
+            raise ValueError('invalid finished job outcome')
+        with self._connect() as db:
+            row=db.execute('SELECT state,kind,payload,detail FROM jobs WHERE id=?',(jid,)).fetchone()
+        if row is None:raise ValueError('finished job disappeared from queue')
+        state=row[0]
+        if state=='running':
+            if outcome=='retry':
+                state,_=self.defer(jid,detail)
+                return 'queued' if state=='retry' else state
+            self.transition(jid,'running',outcome,detail)
+            return outcome
+        if state=='queued' and outcome=='retry':
+            return state  # defer committed before the response failed
+        if state=='queued' and outcome=='cancelled':
+            self.transition(jid,'queued','cancelled',detail)
+            return 'cancelled'
+        if state in ('completed','failed','cancelled'):
+            # A later explicit cancellation wins over an already deferred retry.
+            if state != outcome and not (outcome=='retry' and state in ('completed','cancelled')) and not (outcome=='cancelled' and state=='completed'):
+                raise ValueError('finished job has a different terminal state')
+            record=(jid,row[1],row[2])
+            if state=='cancelled':self._sync_cancelled_report(record,row[3] or 'cancelled')
+            if state in ('failed','cancelled'):self._sync_catalog_terminal([record],state.upper(),row[3] or state)
+            if state=='completed':self._sync_catalog_completed([record])
+            self._discard_snapshot(jid)
+            self._discard_output_stage(jid)
+            return state
+        raise ValueError('finished job is in unexpected state '+str(state))
 
     def reconcile_catalog_history(self, cursor=0, limit=128):
         """Reconcile older receipts in small batches while the machine is idle.

@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.33'
+POSTPROC_RELEASE = 'R2-2026-12-12.34'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -10149,8 +10149,11 @@ def _job_finish_key_locked(state, key, final_state, error):
     durable = state.get('durable_jobs', {}).get(key)
     if durable and final_state in ('cancelled', 'failed'):
         try:
-            state['durable_journal'].transition(durable['id'], durable['state'],
-                                                final_state, error or '')
+            if durable.get('claim_uncertain') and final_state == 'cancelled':
+                state['durable_journal'].settle_finished(durable['id'],'cancelled',error or '')
+            else:
+                state['durable_journal'].transition(durable['id'], durable['state'],
+                                                    final_state, error or '')
             state['durable_jobs'].pop(key, None)
         except Exception as exc:
             # Keep a volatile cancellation intent: until it can be recorded,
@@ -10190,6 +10193,13 @@ def _job_drop_pending_locked(state, cutoff=None):
         except Exception as exc:
             uncertain = True
             print('[queue] cancellation boundary unavailable: %r' % exc, flush=True)
+    # A failed attempt that could not yet be saved is logically waiting for
+    # retry. CLEAR must cancel it too, without undoing a completed output.
+    for jid,finished in state.get('durable_finalization_pending',{}).items():
+        if (finished.get('outcome')=='retry' and
+                (cutoff is None or (not uncertain and jid in eligible))):
+            finished['outcome']='cancelled'
+            finished['detail']='removed from queue by operator'
     kept, count = [], 0
     for item in pending:
         durable = state.get('durable_jobs', {}).get(item[1])
@@ -10258,16 +10268,41 @@ def _genbusy_selfheal():
         pass
 
 
+def _retry_durable_finalizations(state):
+    """Finish uncertain journal writes without restarting or rerunning jobs."""
+    completed=0
+    with state['lock']:
+        pending=state.setdefault('durable_finalization_pending',{})
+        journal=state.get('durable_journal')
+        if journal is None:return 0
+        for jid,item in list(pending.items()):
+            try:
+                result=journal.settle_finished(jid,item['outcome'],item['detail'])
+                if result=='queued':
+                    state.setdefault('durable_retry_forget',set()).add(jid)
+                state.get('durable_jobs',{}).pop(item['key'],None)
+                state['durable_retry_waiting']=journal.retry_waiting()
+                state['catalog_progress_restored']=False
+                del pending[jid]
+                completed+=1
+            except Exception as exc:
+                print('[queue] finished job %s still waiting for storage: %r'%(jid,exc),flush=True)
+    return completed
+
+
 def _genq_push():
     """Publish count and a bounded volatile view of the actual FIFO."""
     _genbusy_selfheal()
     with _JOB_STATE['lock']:
         waiting_retry = max(0,int(_JOB_STATE.get('durable_retry_waiting',0)))
-        n = len(_JOB_STATE['queue']) + waiting_retry
+        finishing = len(_JOB_STATE.get('durable_finalization_pending',{}))
+        n = len(_JOB_STATE['queue']) + waiting_retry + finishing
         labels = [re.sub(r'[^A-Za-z0-9 .:/+-]', '_', str(item[0]))[:36]
                   for item in _JOB_STATE['queue'][:8]]
         if waiting_retry and len(labels)<8:
             labels.append('Wiederholung: %d' % waiting_retry)
+        if finishing and len(labels)<8:
+            labels.append('Abschluss speichern: %d' % finishing)
     labels += ['--'] * (8 - len(labels))
     if _GENQ_PUSHED[0] != n:
         try:
@@ -33175,9 +33210,26 @@ def watch(directory, interval=5.0, once=False):
             _durable = _JOB_STATE.get('durable_jobs', {}).get(key)
             if _durable:
                 try:
-                    _JOB_STATE['durable_journal'].transition(_durable['id'], 'queued', 'running')
+                    _claimed = _JOB_STATE['durable_journal'].claim_for_worker(
+                        _durable['id'], uncertain=_durable.get('claim_uncertain',False))
+                    if not _claimed:
+                        with _JOB_STATE['lock']:
+                            _JOB_STATE['durable_jobs'].pop(key,None)
+                            _JOB_STATE['keys'].discard(key)
+                            _old_id=_JOB_STATE.get('job_ids',{}).pop(key,None)
+                            _registry=_JOB_STATE.get('registry')
+                            if _registry and _old_id:
+                                try:_registry.transition(_old_id,'cancelled',error='already cancelled or finished')
+                                except (KeyError,ValueError):pass
+                            _JOB_STATE['busy']=False
+                            _JOB_YIELD['on']=False
+                        _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=0',retries=1)
+                        _genq_push()
+                        continue
                     _durable['state'] = 'running'
+                    _durable.pop('claim_uncertain',None)
                 except Exception as exc:
+                    _durable['claim_uncertain']=True
                     print('[queue] durable claim failed; job deferred: %r' % exc, flush=True)
                     with _JOB_STATE['lock']:
                         _JOB_STATE['queue'].insert(0, item)
@@ -33523,8 +33575,16 @@ def watch(directory, interval=5.0, once=False):
                         elif _durable_result == 'failed':
                             _moonraker_gcode('RESPOND MSG="[queue] Generator failed or output invalid - inspect watcher log"\nM117 Generator error', retries=1)
                     except Exception as exc:
-                        # The saved job is reconciled and resumed on restart.
-                        print('[queue] durable completion not saved: %r' % exc, flush=True)
+                        # It may have committed before the exception. Retain
+                        # the exact outcome and retry idempotently, rather than
+                        # leaving a running record until the next reboot.
+                        with _JOB_STATE['lock']:
+                            _JOB_STATE.setdefault('durable_finalization_pending',{})[_durable['id']] = {
+                                'key':key, 'outcome':_durable_result, 'detail':_durable_detail}
+                        print('[queue] finished job will retry saving: %r' % exc, flush=True)
+                        try:
+                            _moonraker_gcode('RESPOND MSG="[queue] Abschluss wird automatisch erneut gespeichert"\nM117 Speichern wartet',retries=1)
+                        except Exception:pass
                 # Keep the queue marked busy through finalization and the
                 # release notification; STOP must not target a future job.
                 _job_led_done()     # R240: job ended
@@ -35088,6 +35148,15 @@ def watch(directory, interval=5.0, once=False):
                     journal = DurableQueue(os.path.dirname(os.path.abspath(directory).rstrip('/')), output_root=directory)
                     _JOB_STATE['durable_journal'] = journal
                     atexit.register(journal.close)
+                with _JOB_STATE['lock']:
+                    if _JOB_STATE.get('cancel_unclaimed_pending'):
+                        cutoff = _JOB_STATE.get('pending_cancel_cutoff')
+                        removed = _job_drop_pending_locked(_JOB_STATE, cutoff)
+                        if _JOB_STATE.get('cancel_unclaimed_pending'):
+                            raise RuntimeError('persistent cancellation still pending')
+                        print('[queue] deferred cancellation saved (%d removed)' % removed, flush=True)
+                if _retry_durable_finalizations(_JOB_STATE):
+                    _genq_push()
                 if not busy and not _JOB_STATE.get('busy') and not _catalog_history[1]:
                     try:
                         _catalog_history[:]=journal.reconcile_catalog_history(_catalog_history[0])
@@ -35097,13 +35166,6 @@ def watch(directory, interval=5.0, once=False):
                         print('[queue] older receipt repair deferred: %r' % exc, flush=True)
                 if not _JOB_STATE.get('catalog_progress_restored'):
                     _JOB_STATE['catalog_progress_restored']=_restore_catalog_progress(directory)
-                with _JOB_STATE['lock']:
-                    if _JOB_STATE.get('cancel_unclaimed_pending'):
-                        cutoff = _JOB_STATE.get('pending_cancel_cutoff')
-                        removed = _job_drop_pending_locked(_JOB_STATE, cutoff)
-                        if _JOB_STATE.get('cancel_unclaimed_pending'):
-                            raise RuntimeError('persistent cancellation still pending')
-                        print('[queue] deferred cancellation saved (%d removed)' % removed, flush=True)
                 records = journal.queued()
                 restored = 0
                 with _JOB_STATE['lock']:

@@ -1166,6 +1166,8 @@ def sync_catalog_terminal(root, records, state, reason):
     for (folder, plan), updates in groups.items():
         path=os.path.join(root,folder,plan)
         try:
+            if not os.path.lexists(path):
+                continue  # a user may remove an older plan intentionally
             if any(os.path.islink(p) or not os.path.isdir(p) for p in (os.path.join(root,folder),path)):
                 raise ValueError('unsafe catalog report directory')
             fd=os.open(os.path.join(path,'.report.lock'),os.O_CREAT|os.O_RDWR|getattr(os,'O_NOFOLLOW',0),0o600)
@@ -1240,6 +1242,8 @@ def sync_catalog_completed(root, records):
     for (folder,plan),items in groups.items():
         path=os.path.join(root,folder,plan)
         try:
+            if not os.path.lexists(path):
+                continue  # a user may remove an older plan intentionally
             if any(os.path.islink(p) or not os.path.isdir(p) for p in (os.path.join(root,folder),path)):
                 raise ValueError('unsafe catalog report directory')
             fd=os.open(os.path.join(path,'.report.lock'),os.O_CREAT|os.O_RDWR|getattr(os,'O_NOFOLLOW',0),0o600)

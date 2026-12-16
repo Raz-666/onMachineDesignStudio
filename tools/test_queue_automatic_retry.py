@@ -106,3 +106,144 @@ class AutomaticRetry(unittest.TestCase):
                 with self.assertRaises(StopWorker):env['_job_worker']()
                 self.assertEqual('cancelled' if kill else 'retrying',reg.get(rid)['state'])
                 self.assertEqual(0 if kill else 1,q.retry_waiting())
+
+class FinalizationRetry(unittest.TestCase):
+    def test_finished_output_is_committed_after_storage_returns_without_rebuilding(self):
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir()
+            q=DurableQueue(data);self.addCleanup(q.close)
+            jid=q.enqueue('shape',{})
+            state,reg,msg,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=q,durable_jobs={},durable_ready=True)
+            calls=[]
+            def make():
+                calls.append(1);p=root/'result.gcode';p.write_text('G90\nG1 X1\n');return [str(p)]
+            env['_spawn_job']('part','one',make,replay_id=jid)
+            def other():
+                p=root/'other.gcode';p.write_text('G90\nG1 X2\n');return [str(p)]
+            env['_spawn_job']('other','two',other)
+            real=q.transition
+            def failing(jid_,source,target,detail=''):
+                if target=='completed':raise OSError('temporary journal failure')
+                return real(jid_,source,target,detail)
+            with patch.object(q,'transition',side_effect=failing):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual([1],calls)
+            self.assertTrue((root/'other.gcode').is_file())
+            self.assertEqual('completed',state['durable_finalization_pending'][jid]['outcome'])
+            with q._connect() as sql:self.assertEqual('running',sql.execute('SELECT state FROM jobs WHERE id=?',(jid,)).fetchone()[0])
+            self.assertEqual(1,pp._retry_durable_finalizations(state))
+            self.assertEqual({},state['durable_finalization_pending'])
+            with q._connect() as sql:self.assertEqual('completed',sql.execute('SELECT state FROM jobs WHERE id=?',(jid,)).fetchone()[0])
+            self.assertEqual([1],calls)
+
+    def test_committed_but_unacknowledged_completion_and_cancel_are_idempotent(self):
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();q=DurableQueue(data);self.addCleanup(q.close)
+            jid=q.enqueue('shape',{});q.transition(jid,'queued','running')
+            q.transition(jid,'running','completed')
+            self.assertEqual('completed',q.settle_finished(jid,'completed','done'))
+            jid=q.enqueue('shape',{});q.transition(jid,'queued','running')
+            q.defer(jid,'offline')
+            self.assertEqual(1,intake.cancel_saved(str(root))[0])
+            self.assertEqual('cancelled',q.settle_finished(jid,'retry','offline'))
+            self.assertEqual([],q.queued())
+
+    def test_completion_commit_then_error_does_not_duplicate_output(self):
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();q=DurableQueue(data);self.addCleanup(q.close)
+            jid=q.enqueue('shape',{});state,reg,msg,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=q,durable_jobs={},durable_ready=True)
+            calls=[]
+            def produce():
+                calls.append(1);p=root/'result.gcode';p.write_text('G90\nG1 X1\n');return [str(p)]
+            env['_spawn_job']('part','one',produce,replay_id=jid)
+            original=q.transition
+            def committed_then_error(job,source,target,detail=''):
+                original(job,source,target,detail)
+                if target=='completed':raise OSError('lost acknowledgement')
+            with patch.object(q,'transition',side_effect=committed_then_error):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual(1,pp._retry_durable_finalizations(state))
+            self.assertEqual([1],calls)
+            self.assertEqual([],q.queued())
+            self.assertEqual(1,len(list(root.glob('*.gcode'))))
+
+    def test_failed_retry_persistence_is_retried_without_a_restart(self):
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();q=DurableQueue(data);self.addCleanup(q.close)
+            jid=q.enqueue('shape',{})
+            state,reg,msg,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=q,durable_jobs={},durable_ready=True)
+            def unavailable():raise OSError('temporary source error')
+            env['_spawn_job']('part','one',unavailable,replay_id=jid)
+            with patch.object(q,'defer',side_effect=OSError('journal unavailable')):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('retry',state['durable_finalization_pending'][jid]['outcome'])
+            self.assertEqual(1,pp._retry_durable_finalizations(state))
+            self.assertEqual(1,q.retry_waiting())
+            self.assertIn(jid,state['durable_retry_forget'])
+
+    def test_clear_cancels_retry_even_if_retry_commit_was_uncertain(self):
+        for committed in (False,True):
+            with self.subTest(committed=committed), tempfile.TemporaryDirectory() as data:
+                root=Path(data)/'gcodes';root.mkdir();q=DurableQueue(data);self.addCleanup(q.close)
+                jid=q.enqueue('shape',{});q.transition(jid,'queued','running')
+                if committed:q.defer(jid,'network')
+                state,reg,msg,env=QueueLifecycle().make_queue(root)
+                state.update(durable_journal=q,durable_jobs={'one':{'id':jid,'state':'running'}},
+                             durable_finalization_pending={jid:{'key':'one','outcome':'retry','detail':'network'}})
+                with state['lock']:pp._job_drop_pending_locked(state)
+                self.assertEqual('cancelled',state['durable_finalization_pending'][jid]['outcome'])
+                self.assertEqual(1,pp._retry_durable_finalizations(state))
+                with q._connect() as sql:
+                    self.assertEqual('cancelled',sql.execute('SELECT state FROM jobs WHERE id=?',(jid,)).fetchone()[0])
+                self.assertEqual([],q.queued())
+
+    def test_uncertain_claim_recovers_without_reboot_or_duplicate(self):
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();q=DurableQueue(data);self.addCleanup(q.close)
+            jid=q.enqueue('shape',{});state,reg,msg,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=q,durable_jobs={},durable_ready=True)
+            calls=[]
+            def produce():
+                calls.append(1);p=root/'part.gcode';p.write_text('G90\nG1 X1\n');return [str(p)]
+            env['_spawn_job']('part','one',produce,replay_id=jid)
+            original=q.transition
+            def commit_but_lose_ack(job,source,target,detail=''):
+                original(job,source,target,detail)
+                if target=='running':raise OSError('claim acknowledgement lost')
+            with patch.object(q,'transition',side_effect=commit_but_lose_ack):
+                with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual([],calls)
+            self.assertTrue(state['durable_jobs']['one']['claim_uncertain'])
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual([1],calls)
+            with q._connect() as sql:
+                self.assertEqual('completed',sql.execute('SELECT state FROM jobs WHERE id=?',(jid,)).fetchone()[0])
+
+    def test_clear_after_unacknowledged_claim_cancels_without_running(self):
+        for committed in (False, True):
+            with self.subTest(committed=committed), tempfile.TemporaryDirectory() as data:
+                root=Path(data)/'gcodes';root.mkdir();q=DurableQueue(data);self.addCleanup(q.close)
+                jid=q.enqueue('shape',{})
+                if committed:q.transition(jid,'queued','running')
+                state,reg,msg,env=QueueLifecycle().make_queue(root)
+                state.update(durable_journal=q,durable_jobs={'one':{'id':jid,'state':'queued','claim_uncertain':True}},
+                             queue=[('part','one',lambda:[],None,0,0,0,0)],keys={'one'})
+                with state['lock']:self.assertEqual(1,pp._job_drop_pending_locked(state))
+                self.assertFalse(state['queue'])
+                with q._connect() as sql:
+                    self.assertEqual('cancelled',sql.execute('SELECT state FROM jobs WHERE id=?',(jid,)).fetchone()[0])
+
+    def test_recent_retry_cannot_permanently_jump_a_new_ready_job(self):
+        with tempfile.TemporaryDirectory() as data:
+            q=DurableQueue(data);self.addCleanup(q.close)
+            older=q.enqueue('shape',{});q.transition(older,'queued','running')
+            later=q.enqueue('shape',{})
+            q.defer(older,'temporary')
+            with q._connect() as sql:
+                created=sql.execute('SELECT created FROM jobs WHERE id=?',(later,)).fetchone()[0]
+                sql.execute('UPDATE jobs SET created=? WHERE id=?',(created-100,later))
+                sql.execute('UPDATE job_retries SET due=? WHERE job_id=?',(created-10,older))
+            self.assertEqual([later,older],[row[0] for row in q.queued()])

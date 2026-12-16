@@ -1,8 +1,10 @@
 # Automatische Fortsetzung gespeicherter Generatoraufträge
 
 Nach einem Watcher- oder Rechnerneustart werden gespeicherte laufende und
-früher als `interrupted` markierte Generatorjobs wieder in FIFO-Reihenfolge in
-die Warteschlange aufgenommen. Die eingefrorenen Eingangsdaten bleiben dabei
+früher als `interrupted` markierte Generatorjobs wieder in die
+Warteschlange aufgenommen. Bereite Aufträge laufen nach ihrer Wartezeit;
+Wiederholungen werden nach ihrer Fälligkeit eingeordnet, damit ältere
+Netzwerkfehler später bereite Aufträge nicht dauerhaft verdrängen. Die eingefrorenen Eingangsdaten bleiben dabei
 erhalten. Explizit vom Bediener abgebrochene Aufträge werden nicht neu gestartet.
 Dies betrifft die Erzeugung von Dateien, nicht das automatische Wiederanheizen
 oder Fortsetzen eines bereits begonnenen physischen Drucks.
@@ -87,3 +89,11 @@ Aktualisierungen. Nachholmeldungen eines anderen Teileplans verändern nicht die
 aktuelle Anzeige. „Bereit“ bezeichnet erzeugte Teile-Dateien, nicht bereits
 physisch gedruckte Teile. Die Fehlpositionen nennen jeweils Teilenummer, Farbe
 und Stückzahl.
+
+Wenn die Speicherung eines Jobstarts oder -abschlusses vorübergehend
+fehlschlägt oder ihre Bestätigung ausbleibt, prüft die Queue den tatsächlichen
+Datenbankzustand und versucht den Vorgang automatisch erneut. Bereits erzeugte
+Dateien werden dabei nicht nochmals erzeugt. Andere Aufträge können während
+eines wartenden Abschlusses weiterlaufen. Der Queue-Zähler zeigt den noch zu
+speichernden Abschluss; ausdrücklich abgebrochene Wiederholungen bleiben
+abgebrochen. Ein Neustart nutzt weiterhin die dauerhaften Ausgabequittungen.

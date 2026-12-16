@@ -777,7 +777,7 @@ class IntakeTests(unittest.TestCase):
             calls=[]
             env=dict(vars(pp), directory=str(root), journal=q, busy=False,
                      _JOB_STATE={'durable_journal':q,'durable_ready':True,'durable_jobs':{},'lock':threading.Lock()},
-                     _durable_seen=set(),_durable_try=[-1e9],
+                     _durable_seen=set(),_durable_try=[-1e9],_catalog_history=[0,True],
                      _durable_job=lambda kind,payload:(lambda:None),
                      _spawn_job=lambda name,key,fn,**kw: calls.append((name,key,kw['replay_id'])) or True,
                      _moonraker_gcode=lambda *a,**kw:True)
@@ -803,7 +803,7 @@ class IntakeTests(unittest.TestCase):
             sent=[]
             env=dict(vars(pp),directory=str(root),busy=False,
                      _JOB_STATE={'durable_journal':journal,'durable_ready':True,'durable_jobs':{},'lock':threading.Lock()},
-                     _durable_seen=set(),_durable_try=[-1e9],
+                     _durable_seen=set(),_durable_try=[-1e9],_catalog_history=[0,True],
                      _durable_job=lambda *a:None,_spawn_job=lambda *a,**kw:self.fail('invalid job ran'),
                      _moonraker_gcode=lambda msg,**kw:sent.append(msg) or True)
             exec(code,env)
