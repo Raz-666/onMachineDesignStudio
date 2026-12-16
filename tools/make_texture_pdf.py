@@ -744,15 +744,13 @@ def main():
         'Objekten zählt das erste Zentrum; ein drastisch '
         'asymmetrisches Teil verschiebt die Musterphase, aber nie die '
         'Naht-freiheit (k bleibt ganz).'))
-    flow.extend(H2('6.4 Bögen: 0,35-mm-Sehnen mit exaktem E'))
-    A(P('Slicer-Dateien mit <b>Bogenanpassung</b> (G2/G3 - Vasen, '
-        'Zylinder) tragen die Außenwand als wenige Bögen statt vieler '
-        'G1-Punkte. Das Werkzeug zerlegt Außenwand-Bögen in 0,35-mm-'
-        'Sehnen - dieselbe Abflachung wie das Cut-&amp;-Split- und das '
-        'Scale-Werkzeug - und verteilt die Extrusion des Bogens exakt '
-        'nach Sehnenlänge (relative E) bzw. interpoliert vom letzten '
-        'Wert (absolute E). Die Textur umläuft danach den GANZEN Körper '
-        '(Feldlog .74: vorher „nur die Ecken").'))
+    flow.extend(H2('6.4 Bögen und Extrusion'))
+    A(P('Bögen werden in kurze G1-Sehnen zerlegt. Bei FUZZY, BUMPS und '
+        'DISPLACE folgt die Materialmenge dem Verhältnis der ausgegebenen zur '
+        'ursprünglichen XY-Sehnenlänge. Explizite Rückzüge und ihre '
+        'Rückförderung bleiben unverändert; Firmware-Retracts sind nicht aus '
+        'E-Werten ableitbar. Absolute E-Werte bleiben über nachfolgende '
+        'Bewegungen und G92 E hinweg konsistent.'))
     A(P('<b>Sicherheitsgrenzen:</b> Relative XYZ-Bewegungen, Koordinaten-'
         'Resets ausser G92 E, Units-/Offset-/Toolwechsel, Bögen ohne explizites '
         'X und Y sowie einachsige Extrusion auf texturierten Wänden werden '
@@ -760,7 +758,7 @@ def main():
         'Dateistand wird vor Veröffentlichung anhand Identität und SHA-256 '
         'geprüft, aber andere Schreiber werden nicht gesperrt. Konturseite, '
         'Wandstärke und Kanalabstand sind Schätzungen, keine Kollisions- oder '
-        'Druckgarantie. Deep-Relief kann die gesamte Extrusion ändern. Ausgabe '
+        'Druckgarantie. Die Extrusion kann in allen Texturmodi verändert werden. Ausgabe '
         'im Viewer prüfen; keine Hardwarevalidierung durch Offline-Tests.'))
     flow.extend(H2('6.5 Dialekte: Vase, Cura, Prusa (R152)'))
     A(P('Orca/Elegoo schreiben im Normalmodus „;TYPE:Outer wall", im '
@@ -770,7 +768,7 @@ def main():
         'Spiral-Vase bekommt ihre Textur dadurch durchgehend entlang '
         'der Spiralwand, nicht nur in den Rest-Ebenen.'))
     flow.extend(H2('6.6 Ohne jede Markierung: der Lithophan-Fallback'))
-    A(P('Dateien ganz ohne Wand-Marker (Lithophane, rohe '
+    A(P('Dateien ohne erkannte extrudierende Außenwand (z. B. Lithophane, rohe '
         'Extrusions-Kunst) laufen im R175-Fallback: <b>jeder Pfad ist '
         'die Geometrie</b> - Umfang, Höhe und Zentrum werden über ALLE '
         'Extrusionsbewegungen gemessen, und die Textur prägt jeden '

@@ -670,6 +670,20 @@ alter Auswahl-/Recovery-Tests, weiterer historischer Unterschiede, des PDFs
 und der reale Druckertest sind noch offen; dies ist noch kein neuer
 installationsfertiger Kandidat.
 
+### Textur: Flow und kurze Ausgangsgeometrien (R2-2026-12-12.49)
+
+FUZZY, BUMPS und DISPLACE führen die Extrusion anhand des Verhältnisses der
+jeweiligen geschriebenen zur ursprünglichen XY-Sehne nach. Explizite
+E-Rückzüge und ihre Rückförderung bleiben unverändert; G10/G11 sind nicht aus
+E-Werten ableitbar. Bei absolutem E wird die Differenz auch für nachfolgende,
+nicht texturierte Bewegungen fortgeschrieben und bei G92 E zurückgesetzt.
+Bogenextrusion nutzt das tatsächliche E-Delta statt der absoluten Endposition.
+Kleine Geometrien müssen nicht mehr acht Außenwandzüge besitzen; fehlt eine
+extrudierende Außenwand, dienen andere extrudierende XY-Züge als Fallback.
+Ein Job ohne solche Züge und derzeit nicht unterstützte G-Code-Dialekte werden
+weiterhin mit konkretem Fehler abgewiesen. Die Geometrie- und Flownäherung ist
+kein neuer Slice und garantiert weder Wandstärke noch mechanische Stabilität.
+
 ### Scale X/Y: Mittelprofil, Wiederholung und Rückförderung (R2-2026-12-12.48)
 
 Scale kann auch mit 100/100 als eigener Schritt und erneut in Werkzeugketten

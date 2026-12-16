@@ -32,13 +32,10 @@ anchored to the absolute angle at the loop start:
   the wall pair moves as one - a reversed inner loop's own s runs mirrored
   and would shear the walls through each other.
 
-R266 DEEP RELIEF (amp above 1.0mm, BUMPS only): the same displacement
-engine, but honest about extrusion - a displaced chord has a REAL length,
-and on relative-E files each chord's E rides it (E_new = E_old * L_new /
-L_old, so total extrusion can change). Steep flanks are
-subdivided to ~0.4mm height steps so the relief resolves; the wall stays
-closed (continuous displacement, inner walls follow per R224). On
-absolute-E files E stays slicer-true and the header says so.
+FLOW: FUZZY, BUMPS and DISPLACE apply the written/original XY chord
+length ratio to deposited extrusion, while preserving explicit retract
+recovery. The E frame is tracked through absolute/relative modes and G92.
+Deep relief refines subdivisions; geometry and printability are estimates.
 
 Modes
 - FUZZY: random displacement of every OUTER WALL vertex within +- thick
@@ -106,9 +103,7 @@ Patterns (all seamless, all seeded where random)
 
 What it never touches
 - ;TYPE: tags, LAYER_MARK / APPLY_TYPE, EXCLUDE_OBJECT_*, temps, fans,
-  retracts, speeds, Z values - the feature system stays intact. E stays
-  untouched too, EXCEPT deep relief/displacement: chord E follows the
-  displaced length on relative AND absolute E (26.37 flow convention)
+  explicit retracts, speeds and Z values. Deposited E follows displaced length.
 - the source file: the result is a NEW file Vnn_name_TX.gcode (one
   folder-global running number, never reused) - never an overwrite, no
   auto-start (viewer hint instead)
@@ -2196,6 +2191,37 @@ class _TextureExtrusionState:
         return None
 
 
+class _ExtrusionOffsetWriter:
+    """Translate absolute E to the modified extrusion coordinate frame.
+
+    Relative commands keep their delta. G92 E establishes a common new origin.
+    The caller records the difference after each compensated source move.
+    """
+    _motion = re.compile(r'^(?:G0|G1|G2|G3)(?:\s|$)')
+    _e = re.compile(r'(?<![A-Z])E(-?(?:\d+(?:\.\d*)?|\.\d+))')
+    _reset = re.compile(r'^G92\s+E-?(?:\d+(?:\.\d*)?|\.\d+)(?:\s|;|$)')
+
+    def __init__(self, wrapped, relative):
+        self.wrapped, self.relative = wrapped, relative
+        self.offset = 0.0
+
+    def write(self, text):
+        code = text.split(';', 1)[0]
+        if self._reset.match(text):
+            self.offset = 0.0
+        elif not self.relative() and self._motion.match(code) and self.offset:
+            head, sep, comment = text.partition(';')
+            head = self._e.sub(lambda m: 'E%.5f' % (float(m[1]) + self.offset), head, count=1)
+            text = head + (sep + comment if sep else '')
+        self.wrapped.write(text)
+
+    def record(self, original, changed):
+        self.offset += round(changed, 5) - original
+
+    def flush(self):
+        self.wrapped.flush()
+
+
 class _TextureMergeWriter:
     """Merge only demonstrably equivalent collinear moves.
 
@@ -2407,15 +2433,8 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                          % (float(bump_amp),
                             '25.0 - DELTA displacement' if _displace273
                             else '4.0'))
-    # R266 DEEP RELIEF: above 1.0mm the displaced path gets LONGER (and
-    # shorter) in places - leaving E untouched would thin the lines on
-    # stretched flanks. In deep mode (BUMPS only) every chord's E rides
-    # its real length (relative E only - on absolute-E files we stay
-    # slicer-true and SAY so in the header), the subdivision refines by
-    # field steepness so the structure resolves before the nozzle
-    # smooths it, and the wall stays CLOSED: displacement is continuous
-    # and inner walls keep following (R224). Steep flanks print as
-    # overhangs - that is physics, not a hole.
+    # Deep relief refines subdivision for detail. All modes compensate E
+    # for the actual displaced chord length during the write pass.
     _deep = (mode == 'BUMPS' and
              (float(bump_amp) > 1.0 or _displace273))
     if not os.path.isfile(src):
@@ -2630,16 +2649,16 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                         chord += math.hypot(x - px2, y - py2)
                 px2, py2 = x, y
     all_is_wall = False
-    if cnt < 8 and not any_outer and acnt >= 8:
-        # no wall marker ANYWHERE (lithophanes, raw extrusion art): the
-        # whole extrusion body becomes the texture surface
+    if cnt == 0 and acnt > 0:
+        # No detectable outer-wall path: allow other extruded paths too.
+        # The user can apply this modifier to any object/source type.
         all_is_wall = True
         sx, sy, cnt = ax, ay, acnt
         chord = achord
         layers_seen = alayers
         minz, maxz = aminz, amaxz
-    if cnt < 8:
-        raise ValueError('no outer wall found in %s - the texture only '
+    if cnt == 0:
+        raise ValueError('no extruding XY path found in %s - the texture only '
                          'works on files with outer walls (or files without '
                          'any type markers at all)' % base)
     if centers:
@@ -3206,6 +3225,8 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
     _xyz_abs = True
     _extruder_abs = True
     last_e = 0.0
+    from r2_transform_safety import RetractionBalance
+    retract_balance = RetractionBalance()
     # R266 deep relief: _sh_out = the position the LAST _shift_txt call
     # actually WROTE (rounded, clamped); _wr = the last position written
     # to the file at all (shifted wall moves and untouched travels both
@@ -3343,7 +3364,8 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
     with Output(out_dir, fname) as _output:
         out = _output.path
         with open(src, errors='replace') as fi, open(out, 'w') as _fo_raw:
-            fo = _TextureMergeWriter(_fo_raw, lambda: e_rel, stats) if mode == 'BUMPS' else _fo_raw
+            merge = _TextureMergeWriter(_fo_raw, lambda: e_rel, stats) if mode == 'BUMPS' else _fo_raw
+            fo = _ExtrusionOffsetWriter(merge, lambda: e_rel)
             fo.write('; %s applied to %s: mode %s%s\n' % (
                 TAG, base, mode,
                 ' thick %.2f density %.0f%%' % (float(fuzzy_thick),
@@ -3359,13 +3381,8 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
             fo.write('; center from %s at %.1f,%.1f - object height %.1fmm, '
                      'mean circumference %.1fmm, seed %d\n'
                      % (src_center, cx, cy, height, circum, int(seed)))
-            if _deep and e_rel:
-                fo.write('; fuzzy scatters / bumps displace ONLY outer-wall '
-                         'vertices - tags, features, Z stay untouched; R266: '
-                         'chord E follows the displaced length (total E can change)\n')
-            else:
-                fo.write('; fuzzy scatters / bumps displace ONLY outer-wall '
-                         'vertices - tags, features, E and Z stay untouched\n')
+            fo.write('; displaced paths: E follows written XY chord lengths; '
+                     'explicit retract recovery is unchanged\n')
             fo.write('; R95: G2/G3 outer-wall arcs are flattened into textured '
                      'chords (arc-fitted files get a seamless all-around texture)\n')
             fo.write('; R231 arc-anchored: %d wall loop(s) measured - every '
@@ -3376,8 +3393,8 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 fo.write('; R2 contour normals: %d classified loops; %d ambiguous/open paths use path-relative fallback; inspect preview\n'
                          % (len(_normal_spans), _normal_ambiguous))
             if all_is_wall:
-                fo.write('; R175 fallback: no wall markers in this file - the '
-                         'texture runs on ALL extrusion paths (lithophane mode)\n')
+                fo.write('; R175 fallback: no printable outer-wall path detected - '
+                         'texture runs on ALL extrusion paths\n')
             if _deep:
                 fo.write('; R266/26.37 DEEP RELIEF: depth %.2fmm - every '
                          'chord E rides its real length (relative AND '
@@ -3385,7 +3402,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                          'steep flanks subdivided%s\n'
                          % (float(bump_amp),
                             '; DISPLACE: Z-coherent vertical relief (layer '
-                            'on layer, always supported)' if (_displace273
+                            'on layer; check printability)' if (_displace273
                             and bump_pattern != 'MAP') else ''))
             _led240 = [0, 0]                # R240: [bytes seen, lines seen]
             _led240_sz = max(1, os.path.getsize(src))
@@ -3517,7 +3534,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                     _e0 = last_e
                     _edelta = (g[4] if e_rel else g[4] - _e0)
                     _acc_e = 0.0
-                    _tgt_e = 0.0 if _deep else g[4]
+                    _tgt_e = 0.0
                     _feed = _tok(ls.split(';', 1)[0], 'F')
                     for _part in range(1, _parts + 1):
                         _f = _part / float(_parts)
@@ -3529,9 +3546,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                         _sar231 = _s231(_qx, _qy, _zz_sub, _seglen)
                         if cur_outer:
                             _sout_put231(_zz_sub, _qx, _qy, _sar231)
-                        # R266: displace FIRST, then let E ride the written
-                        # chord length (relative E + deep mode only - every
-                        # other file keeps the exact legacy numbers)
+                        # E follows each written chord, after explicit retract recovery.
                         if _part == _parts:
                             _outtxt = _shift_txt(ls, _qx, _qy, _qz,
                                 inner=(cur_inner and not cur_outer
@@ -3551,29 +3566,23 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                                 inner=(cur_inner and not cur_outer
                                        and mode == 'BUMPS'), s_arc=_sar231)
                         _f266 = 1.0
-                        if _deep:
-                            _lnew266 = (
-                                math.hypot(_sh_out[0] - _wr[0],
-                                           _sh_out[1] - _wr[1])
-                                if _wr[0] is not None else _seglen)
-                            _f266 = (max(0.1, min(8.0, _lnew266 / _seglen))
-                                     if _seglen > 1e-9 else 1.0)
-                            if _f266 > 1.8 or _f266 < 0.45:
-                                stats['steep'] = stats.get('steep', 0) + 1
-                            _tgt_e += _edelta * _f266 / _parts
-                            stats['e_riden'] += 1
+                        _lnew266 = (
+                            math.hypot(_sh_out[0] - _wr[0],
+                                       _sh_out[1] - _wr[1])
+                            if _wr[0] is not None else _seglen)
+                        _f266 = ((_lnew266 / _seglen)
+                                 if _seglen > 1e-9 else 1.0)
+                        if _f266 > 1.8 or _f266 < 0.45:
+                            stats['steep'] = stats.get('steep', 0) + 1
+                        _tgt_e += retract_balance.scale(_edelta / _parts, _f266)
+                        stats['e_riden'] += 1
                         _wr[0], _wr[1] = _sh_out[0], _sh_out[1]
                         if e_rel:
-                            if _part == _parts:
-                                _qe = max(0.0, round(_tgt_e, 5) - _acc_e)
-                            else:
-                                _qe = round(_edelta * _f266 / _parts, 5)
-                                if not _deep:
-                                    _qe = min(_qe, max(0.0, round(_tgt_e, 5) - _acc_e))
-                                _acc_e += _qe
+                            _qe = max(0.0, round(_tgt_e, 5) - _acc_e)
+                            _acc_e += _qe
                             _outtxt = re.sub(r'(?<![A-Z])E-?[\d.]+',
                                              'E%.5f' % _qe, _outtxt, count=1)
-                        elif _deep:
+                        else:
                             # 26.37 FLOW-KONVENTION: absolute-E reitet mit -
                             # jede Sehne bekommt _edelta * _f266, kumuliert
                             # (der Original-Tracker last_e bleibt im alten
@@ -3581,16 +3590,12 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                             _qe = _e0 + _tgt_e
                             _outtxt = re.sub(r'(?<![A-Z])E-?[\d.]+',
                                              'E%.5f' % _qe, _outtxt, count=1)
-                        else:
-                            _qe = g[4] if _part == _parts else _e0 + _edelta * _f
-                            if _part != _parts:
-                                _outtxt = re.sub(r'(?<![A-Z])E-?[\d.]+',
-                                                 'E%.5f' % _qe, _outtxt, count=1)
                         fo.write(_outtxt + '\n')
                         _st231['arc'] += _seglen
                     _st231['ang'] += _da231
                     stats['subdivisions'] = stats.get('subdivisions', 0) + _parts - 1
                     px, py = x, y
+                    fo.record(_edelta, _tgt_e)
                     last_e = last_e + g[4] if e_rel else g[4]
                     continue
                 # ---- R95: outer-wall G2/G3 arcs -> short G1 chords, textured ---
@@ -3610,25 +3615,19 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                         stats['arcs'] += 1
                         e_arc = ga[7]
                         _e_arc_start = last_e
+                        _arc_delta = e_arc if e_rel else e_arc - _e_arc_start
                         _arc_fraction = 0.0
                         _all = [(px, py)] + pts[:-1]
                         arc_len = sum(math.hypot(b[0] - a[0], b[1] - a[1])
                                       for a, b in zip(_all, pts))
                         f_txt = (' F%g' % ga[8]) if ga[8] else ''
                         _accA266 = 0.0
-                        _tgtA266 = 0.0 if _deep else e_arc
+                        _tgtA266 = 0.0
                         for _arc_i, ((ax, ay), (qx, qy)) in enumerate(zip(_all, pts)):
                             cl = math.hypot(qx - ax, qy - ay)
                             frac = (cl / arc_len) if arc_len > 1e-9 else 0.0
                             _arc_fraction += frac
-                            if e_rel:
-                                ec = e_arc * frac
-                                if not _deep:
-                                    remaining = max(0.0, round(e_arc, 5) - _accA266)
-                                    ec = remaining if _arc_i == len(pts) - 1 else min(remaining, round(ec, 5))
-                                    _accA266 += ec
-                            else:
-                                ec = _e_arc_start + (e_arc - _e_arc_start) * _arc_fraction
+                            ec = 0.0  # placeholder, replaced with compensated E below
                             _arc_z = (None if z1 is None else
                                       (_prev_z_e if _prev_z_e is not None else z1) +
                                       (z1 - (_prev_z_e if _prev_z_e is not None else z1)) * _arc_fraction)
@@ -3643,29 +3642,29 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                                 inner=(cur_inner and not cur_outer
                                        and mode == 'BUMPS'),
                                 s_arc=_sar231)
-                            if _deep:
-                                # R266: arc chord, same rule as straight moves
-                                _lA266 = (
-                                    math.hypot(_sh_out[0] - _wr[0],
-                                               _sh_out[1] - _wr[1])
-                                    if _wr[0] is not None else cl)
-                                _fA266 = (max(0.1, min(8.0, _lA266 / cl))
-                                          if cl > 1e-9 else 1.0)
-                                if _fA266 > 1.8 or _fA266 < 0.45:
-                                    stats['steep'] = stats.get('steep', 0) + 1
-                                _tgtA266 += e_arc * frac * _fA266
-                                stats['e_riden'] += 1
-                                if e_rel:
-                                    ec = max(0.0, round(_tgtA266, 5) - _accA266)
-                                    _accA266 += ec
-                                else:
-                                    ec = _e_arc_start + _tgtA266
-                                _outA266 = re.sub(r'(?<![A-Z])E-?[\d.]+',
-                                                  'E%.5f' % ec, _outA266, count=1)
+                            # R266: arc chord, same rule as straight moves
+                            _lA266 = (
+                                math.hypot(_sh_out[0] - _wr[0],
+                                           _sh_out[1] - _wr[1])
+                                if _wr[0] is not None else cl)
+                            _fA266 = ((_lA266 / cl)
+                                      if cl > 1e-9 else 1.0)
+                            if _fA266 > 1.8 or _fA266 < 0.45:
+                                stats['steep'] = stats.get('steep', 0) + 1
+                            _tgtA266 += retract_balance.scale(_arc_delta * frac, _fA266)
+                            stats['e_riden'] += 1
+                            if e_rel:
+                                ec = max(0.0, round(_tgtA266, 5) - _accA266)
+                                _accA266 += ec
+                            else:
+                                ec = _e_arc_start + _tgtA266
+                            _outA266 = re.sub(r'(?<![A-Z])E-?[\d.]+',
+                                              'E%.5f' % ec, _outA266, count=1)
                             _wr[0], _wr[1] = _sh_out[0], _sh_out[1]
                             fo.write(_outA266 + '\n')
                             _st231['arc'] += cl
                         px, py = x1, y1
+                        fo.record(_arc_delta, _tgtA266)
                         last_e = _e_arc_start + e_arc if e_rel else e_arc
                         continue
                     # unresolvable arc geometry -> untouched passthrough (below)
@@ -3683,9 +3682,13 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 # relative-E sections, so a positive absolute coordinate is not
                 # mistaken for positive extrusion.
                 if gm and gm[4] is not None:
-                    last_e = last_e + gm[4] if e_rel else gm[4]
+                    delta = gm[4] if e_rel else gm[4] - last_e
+                    retract_balance.scale(delta, 1.0)
+                    last_e = last_e + delta
                 elif ga and ga[7] is not None:
-                    last_e = last_e + ga[7] if e_rel else ga[7]
+                    delta = ga[7] if e_rel else ga[7] - last_e
+                    retract_balance.scale(delta, 1.0)
+                    last_e = last_e + delta
                 fo.write(ls + '\n')
             fo.flush()
 
@@ -3710,6 +3713,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 'deep': bool(_deep),
                 'displace': bool(_displace273),
                 'z_coh': bool(_displace273 and bump_pattern != 'MAP'),
+                'e_compensated': bool(stats['e_riden'] > 0),
                 'deep_e_compensated': bool(_deep and stats['e_riden'] > 0),
                 'deep_e_chords': stats['e_riden'],
                 'deep_step_mm': (0.4 if _deep else 0.0),
