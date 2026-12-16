@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.46'
+POSTPROC_RELEASE = 'R2-2026-12-12.47'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -16818,7 +16818,7 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
 def make_giftbox(width=30, depth=30, height=30, variant='BOX', layers=2,
                  adhesion='OFF', ironing=False, speed=30.0, material='PLA',
                  priority=('width','depth','height'), bed=None, bed_margin=6.0,
-                 nozzle=0.6, out_dir='.', tick=None):
+                 nozzle=0.6, out_dir='.', tick=None, fold_width=0.0, clearance=0.5):
     """Generate a thin, one-piece folding blank with slots and fold bands.
 
     Closure/hinge/handle fit is experimental and depends on printed material.
@@ -16830,6 +16830,9 @@ def make_giftbox(width=30, depth=30, height=30, variant='BOX', layers=2,
     adhesion = str(adhesion).upper()
     material = str(material or 'PLA').upper()
     speed, nozzle = float(speed), float(nozzle)
+    fold_width, clearance = float(fold_width), float(clearance)
+    if not math.isfinite(fold_width) or not 0 <= fold_width <= 4 or not math.isfinite(clearance) or not 0 <= clearance <= 2:
+        raise ValueError('invalid giftbox fold width or clearance')
     layers = int(layers)
     if variant not in VARIANTS or adhesion not in ('OFF','BRIM','SKIRT'):
         raise ValueError('unknown giftbox variant or adhesion')
@@ -16845,8 +16848,9 @@ def make_giftbox(width=30, depth=30, height=30, variant='BOX', layers=2,
     reserve = max(4.0, 5.0*pitch) if adhesion != 'OFF' else 0.0
     fit=fit_dimensions(width,depth,height,bed,variant=variant,margin=bed_margin+pitch,
                        brim=reserve,priority=tuple(priority))
+    actual_fold = max(pitch, min(4.0, fold_width if fold_width else 2*pitch))
     geo=blank_mask(fit['width'],fit['depth'],fit['height'],variant,pitch=pitch,
-                   fold_width=max(pitch, min(4.0,2*pitch)))
+                   fold_width=actual_fold, clearance=clearance, tick=tick)
     mask=geo['mask'];folds=geo['folds']
     if fit['rotated']:
         mask=[list(row) for row in zip(*mask[::-1])]
@@ -16861,6 +16865,7 @@ def make_giftbox(width=30, depth=30, height=30, variant='BOX', layers=2,
     a('; R2 GIFTBOX - EXPERIMENTAL one-piece flat folding net; check fit and flexibility')
     a('; Nominal assembled W%.1f D%.1f H%.1f mm, %s, layers %d; cutouts and thin fold bands'
       % (fit['width'],fit['depth'],fit['height'],variant,layers))
+    a('; Fold band %.2f mm, slot clearance %.2f mm; one-layer hinges' % (actual_fold, clearance))
     a('; Dimensions may be reduced to fit bed. Test closures with actual filament.')
     types=['WALL-OUTER','SURFACE-BOTTOM','INFILL-SOLID','SURFACE-TOP']
     if adhesion != 'OFF': types.insert(0,adhesion)
@@ -16943,7 +16948,8 @@ def make_giftbox(width=30, depth=30, height=30, variant='BOX', layers=2,
     with open(output,'x',encoding='utf8') as f:f.write('\n'.join(lines)+'\n')
     _gen_normalize_speeds(output,print_f=speed*60,travel_f=7200,first_fraction=1.0)
     return output, {'kind':'giftbox','fit':fit,'variant':variant,'layers':layers,
-                    'grid':(cols,rows),'footprint':(W,H),'experimental':True}
+                    'grid':(cols,rows),'footprint':(W,H),'fold_width':actual_fold,
+                    'clearance':clearance,'experimental':True}
 
 
 def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
@@ -31952,6 +31958,7 @@ def _intake_payload(kind, snapshot, directory):
         payload['args']=dict(width=number('width',30,10,400),depth=number('depth',30,10,400),
             height=number('height',30,10,400),variant=variant,layers=int(raw_layers),
             adhesion=adhesion,ironing=bool(ironing),speed=number('speed',30,10,100),
+            fold_width=number('fold_width',0,0,4),clearance=number('clearance',.5,0,2),
             priority=priority,material=str(values.get('material','PLA') or 'PLA'),
             preset=int(preset))
     elif kind == 'stringart':
@@ -34687,6 +34694,8 @@ def watch(directory, interval=5.0, once=False):
                     target=os.path.join(output_dir,stem+'-Giftbox'+('P%d'%preset if preset else '')+'.gcode')
                     outputs=_publish_final([(output,target)],collision=lambda p:os.path.join(
                         output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
+                    _job_report('RESPOND MSG="Giftbox: W%.1f D%.1f H%.1f mm, fold %.2f mm, slot add %.2f mm. Test fit."' %
+                        (fit['width'],fit['depth'],fit['height'],info['fold_width'],info['clearance']))
                     if fit['adjusted']:
                         _job_report('RESPOND MSG="Giftbox adjusted to bed: W%.1f D%.1f H%.1f mm"' %
                             (fit['width'],fit['depth'],fit['height']))

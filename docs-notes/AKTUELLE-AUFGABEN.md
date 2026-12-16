@@ -670,6 +670,22 @@ alter Auswahl-/Recovery-Tests, weiterer historischer Unterschiede, des PDFs
 und der reale Druckertest sind noch offen; dies ist noch kein neuer
 installationsfertiger Kandidat.
 
+### Geschenkverpackung: Falz- und Steckspiel (R2-2026-12-12.47)
+
+Die vier Varianten besitzen jetzt einstellbare Falzzonenbreite (0 = automatisch)
+und Schlitz-Zugabe. Eine Falzzone bleibt eine Schicht dick; eine Einstellung
+kleiner als die Düse wird auf die Düsenbreite angehoben. Die Schlitz-Zugabe
+ändert die passenden Seiten-, Deckel- und Griffschlitze. Das Display zeigt
+beim Anpassen die bedabhängigen Achsgrenzen; ein zuletzt vergrößertes Maß darf
+andere Maße entsprechend der Priorität verkleinern. Effektive Maße und Werte
+werden beim Abschluss gemeldet und pro Queuejob eingefroren. Die geometrische
+Maskenerzeugung kann während der Berechnung abgebrochen werden. `GIFTBOX.pdf`
+beschreibt Bedienung und einen beispielhaften Zuschnitt.
+
+Die Verbindung ist ein konstruktiver Entwurf, keine nachgewiesene mechanische
+Passung oder Wiederholfestigkeit. Material, Düsendurchmesser und Druckqualität
+beeinflussen Falz und Steckverbindung; eine kleine Probe ist sinnvoll.
+
 ### Bricks-Integration für den Druckertest
 Der Praxis-Slicer wird beim normalen Update/Setup vorbereitet; der sichere
 Updater bleibt offline und der Kandidat nennt den separaten Setup-Schritt.
