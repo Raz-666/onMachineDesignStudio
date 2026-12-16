@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.34'
+POSTPROC_RELEASE = 'R2-2026-12-12.35'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -6697,10 +6697,11 @@ def _catalog_missing_script(items):
         rows.append('%sx %s C%s'%(quantity,part,color))
     text=json.dumps(rows,ensure_ascii=True,separators=(',',':'))
     return ("SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=missing_rows VALUE='%s'\n"
+            'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=missing_offset VALUE=0\n'
             'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=missing_total VALUE=%d')%(text,len(items or []))
 
 
-def _catalog_pending_script(items, plan=None, total=0):
+def _catalog_pending_script(items, plan=None, total=0, refresh_revision=True):
     """Compact, job-keyed LCD list of positions being fetched again."""
     rows=[]
     for item in (items or [])[:256]:
@@ -6713,7 +6714,9 @@ def _catalog_pending_script(items, plan=None, total=0):
         prefix='Abbr ' if state=='CANCELLED' else ('Fehl ' if state=='FAILED' or item.get('failed_plates') else '')
         rows.append([jid,'%s%sx %s C%s'%(prefix,quantity,part,color)])
     text=json.dumps(rows,ensure_ascii=True,separators=(',',':'))
-    script=("\nSET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending_parts VALUE='%s'\n"
+    script=(('\nCATALOG_PAGE_REVISION' if refresh_revision else '')+
+            "\nSET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending_parts VALUE='%s'\n"
+            'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending_parts_offset VALUE=0\n'
             'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending_parts_total VALUE=%d')%(text,len(items or []))
     if plan and re.fullmatch(r'(?:Teileplan|Batch)-[0-9a-f]{32}',str(plan)):
         script += ("\nCATALOG_PROGRESS_PLAN KEY=%s\n"
@@ -6746,8 +6749,14 @@ def _restore_catalog_progress(directory):
         parts=rel.split('/');plan=os.path.join(directory,*parts)
         if any(os.path.islink(os.path.join(directory,*parts[:i])) for i in range(1,len(parts)+1)):
             raise ValueError('catalog progress symlink')
-        if os.path.getsize(plan)>16*1024*1024:raise ValueError('catalog progress too large')
-        with open(plan,encoding='utf8') as stream:doc=json.load(stream)
+        from r2_queue_intake import MAX_CATALOG_REPORT_BYTES
+        fd=os.open(plan,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+        with os.fdopen(fd,encoding='utf8') as stream:
+            import stat
+            st=os.fstat(stream.fileno())
+            if not stat.S_ISREG(st.st_mode) or st.st_size>MAX_CATALOG_REPORT_BYTES:
+                raise ValueError('catalog progress too large or unsafe')
+            doc=json.load(stream)
         pending=[item for item in doc.get('pending_parts',[]) if item.get('status') in ('WAITING','FAILED','CANCELLED') or item.get('failed_plates')]
         for plate in doc.get('plates',[]):
             if plate.get('status') in ('FAILED','CANCELLED'):
@@ -6755,7 +6764,8 @@ def _restore_catalog_progress(directory):
         ready=sum(int(p.get('finished_quantity',1)) for p in doc.get('plates',[]) if p.get('status')=='DONE')
         ready+=sum(int(p.get('quantity',0)) for item in doc.get('pending_parts',[]) for p in item.get('finished_plates',[]))
         total=int(doc.get('requested_instances',0));key=parts[1]
-        script=_catalog_missing_script(doc.get('missing_parts',[]))+_catalog_pending_script(pending,key,total)
+        script=('CATALOG_PAGE_REVISION\nCATALOG_PRESERVE_WINDOW KEY=%s KIND=missing\nCATALOG_PRESERVE_WINDOW KEY=%s KIND=pending\n'%(key,key)
+                +_catalog_missing_script(doc.get('missing_parts',[]))+_catalog_pending_script(pending,key,total,refresh_revision=False))
         script+='\nCATALOG_PROGRESS KEY=%s READY=%d TOTAL=%d'%(key,ready,total)
         return bool(_moonraker_gcode(script,retries=1))
     except (OSError,ValueError,TypeError,KeyError) as error:

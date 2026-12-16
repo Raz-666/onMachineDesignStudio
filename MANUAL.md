@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.34`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.35`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -5788,9 +5788,9 @@ fertige Platten nicht. Bis zu acht wartende Einträge werden namentlich
 angezeigt, der Zähler zählt alle. Abhängig von Quelle und Algorithmus kann
 die Planung rechenintensiv sein. Streng-GCode berechnet und prüft seine
 Platten bereits während der Vorbereitung; die nachfolgenden Einzeljobs
-veröffentlichen die geprüften, unveränderten Dateien. Bei einer laufenden
-Vorbereitung bedeutet ein Neustart „unterbrochen“; vor erneutem Auftrag die
-Queue und vorhandene Dateien prüfen. Verzweigte Toolchains legen nach ihrem
+veröffentlichen die geprüften, unveränderten Dateien. Gespeicherte laufende
+Vorbereitungen werden nach einem Neustart automatisch wieder aufgenommen;
+bereits angelegte Plattenjobs werden nicht erneut eingeplant. Verzweigte Toolchains legen nach ihrem
 gemeinsamen Vorlauf ebenfalls einzelne Fortsetzungsjobs an; nicht alle anderen
 Mehrfachausgaben sind allgemein aufgeteilt.
 
@@ -5812,17 +5812,20 @@ Für Praxis-G-Code muss die Praxis-Werkzeugkette installiert sein.
 Unter Pre-Print → Blocks kann bei Ausgabe zwischen Druck-G-Code und STL-Modell
 gewählt werden. STL ist ein Modell für einen Slicer, keine Druckdatei. Strenge
 Bricks-Aufträge legen für jedes Exemplar einen eigenen, abbrechbaren Plattenjob
-an, sofern die Warteschlange genügend freie Plätze hat. Fehlende Positionen
-stehen im Teileplan. Bei sehr großen Listen wird ein gestaffelter Gesamtplan
-verwendet. Unter Live → Retraction können einzelne LIVE-Prioritäten oder alle
+an. Große Listen werden abschnittsweise automatisch eingeplant. Verfügbare
+Positionen laufen weiter; vorübergehend nicht erreichbare werden einzeln
+nachgeholt. Fehlende Positionen mit Anzahl und Farbnummer stehen im Teileplan.
+Unter Live → Retraction können einzelne LIVE-Prioritäten oder alle
 zusammen wieder freigegeben werden.
 
 
 ### Fehlteile und RAM am Display
 
 Unter Bricks → Fehlteile anzeigen (auch innerhalb Botanicals) stehen Menge,
-Teilenummer und Farbnummer für bis zu 256 fehlende Positionen. Mit Vorherige
-und Nächste blättern; der Bericht im Ergebnisordner enthält die vollständige
+Teilenummer und Farbnummer. Mit Vorherige und Nächste blättern; weitere Seiten
+werden bei Bedarf im Hintergrund geladen. „Wart/Fehl“ zeigt wartende und
+fehlgeschlagene Positionen; „Bereit“ zählt erzeugte Teile, nicht bereits
+physisch gedruckte. Der Bericht im Ergebnisordner enthält die vollständige
 Liste und Gründe. Unter Bricks → Katalog → Jobs lässt sich die benötigte freie
 RAM-Reserve für den Praxis-Slicer einstellen. Standard: 256 MB; bei Speicher-
 problemen erhöhen. Neue Plattenjobs behalten die gewählte Einstellung. Wenn der

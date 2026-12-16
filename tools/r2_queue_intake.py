@@ -24,6 +24,7 @@ import uuid
 
 MAX_PENDING = 1000
 MAX_PAYLOAD = 65536
+MAX_CATALOG_REPORT_BYTES = 48 * 1024 * 1024
 PLOT_SETTING_KEYS = ('plot_algorithm', 'plot_autocontrast', 'plot_bed_max_x', 'plot_bed_max_y',
     'plot_bed_min_x', 'plot_bed_min_y', 'plot_dot_gap', 'plot_extrude', 'plot_fil_z',
     'plot_invert', 'plot_mode', 'plot_off_x', 'plot_off_y', 'plot_off_z', 'plot_scale_x',
@@ -674,7 +675,7 @@ def update_strict_reports(root, updates):
         rfd = os.open(report, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
         with os.fdopen(rfd, 'r', encoding='utf8') as stream:
             st = os.fstat(stream.fileno())
-            if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size > 16*1024*1024:
+            if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size > MAX_CATALOG_REPORT_BYTES:
                 raise ValueError('unsafe strict report')
             document = json.load(stream)
         plates = document.get('plates')
@@ -799,6 +800,68 @@ def cancel_saved(root):
         db.close()
 
 
+def catalog_page(root, key, kind, offset):
+    """Read one small, sanitized page from the currently displayed plan.
+
+    This runs on the intake worker, never in Klipper's reactor. The report is
+    data, and neither paths nor strings in it become executable G-code.
+    """
+    if (kind not in ('missing','pending') or type(offset) is not int or offset < 0 or
+        not re.fullmatch(r'(?:Teileplan|Batch)-[0-9a-f]{32}',str(key))):
+        raise ValueError('invalid catalog page request')
+    root=os.path.abspath(root)
+    pointer=os.path.join(os.path.dirname(root.rstrip('/')),'.r2-catalog-current.json')
+    fd=os.open(pointer,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+    with os.fdopen(fd,'r',encoding='utf8') as stream:
+        pointer_st=os.fstat(stream.fileno())
+        if not stat.S_ISREG(pointer_st.st_mode) or pointer_st.st_size>4096:raise ValueError('unsafe catalog pointer')
+        current=json.load(stream)
+    rel=current.get('plan','')
+    if (current.get('root')!=os.path.basename(root) or
+        not re.fullmatch(r'(?:Bricks/Teileplan|BricksPractical/Batch)-[0-9a-f]{32}/manifest\.json',str(rel)) or
+        rel.split('/')[1]!=key):raise ValueError('catalog plan is no longer selected')
+    parts=rel.split('/')
+    for i in range(1,len(parts)):
+        path=os.path.join(root,*parts[:i])
+        if os.path.islink(path) or not os.path.isdir(path):raise ValueError('unsafe catalog directory')
+    path=os.path.join(root,*parts)
+    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+    with os.fdopen(fd,'r',encoding='utf8') as stream:
+        st=os.fstat(stream.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_size>MAX_CATALOG_REPORT_BYTES:
+            raise ValueError('unsafe or oversized catalog report')
+        doc=json.load(stream)
+    def entries():
+        if kind=='missing':
+            yield from doc.get('missing_parts',[])
+        else:
+            for item in doc.get('pending_parts',[]):
+                if item.get('status') in ('WAITING','FAILED','CANCELLED') or item.get('failed_plates'):
+                    yield item
+            for plate in doc.get('plates',[]):
+                if plate.get('status') in ('FAILED','CANCELLED'):
+                    yield dict(job_id=plate.get('job_id'),part='Platte'+str(plate.get('number','')),
+                               color='0',quantity=len(plate.get('instances',[])) or 1,status=plate['status'])
+    total=sum(1 for _ in entries())
+    offset=min((offset//8)*8,((max(0,total-1))//8)*8)
+    rows=[]
+    for index,item in enumerate(entries()):
+        if index<offset:continue
+        if index>=offset+8:break
+        part=re.sub(r'[^A-Za-z0-9._-]','',str(item.get('part','')))[:24] or 'Teil'
+        color=re.sub(r'[^0-9]','',str(item.get('color','')))[:6] or '0'
+        qty=max(0,min(int(item.get('quantity',0)),100000))
+        if kind=='missing':rows.append('%sx %s C%s'%(qty,part,color))
+        else:
+            jid=str(item.get('job_id',''))
+            if not re.fullmatch(r'[0-9a-f]{32}',jid):
+                rows.append(['','Ungültiger Eintrag']);continue
+            status=item.get('status','WAITING')
+            prefix='Abbr ' if status=='CANCELLED' else ('Fehl ' if status=='FAILED' or item.get('failed_plates') else '')
+            rows.append([jid,'%s%sx %s C%s'%(prefix,qty,part,color)])
+    return offset,total,rows
+
+
 class QueueIntake:
     def __init__(self, config):
         self.printer = config.get_printer()
@@ -809,6 +872,7 @@ class QueueIntake:
         self.printer.register_event_handler('klippy:connect', self.connect)
         self.gcode.register_command('_GEN_QUEUE_INTAKE', self.cmd_submit)
         self.gcode.register_command('_GEN_QUEUE_BARRIER', self.cmd_barrier)
+        self.gcode.register_command('_GEN_CATALOG_PAGE', self.cmd_catalog_page)
         threading.Thread(target=self.worker, name='r2-intake', daemon=True).start()
 
     def connect(self):
@@ -995,6 +1059,19 @@ class QueueIntake:
             raise gcmd.error('R2 intake full - cancellation NOT saved')
         gcmd.respond_info('[queue] %s requested - waiting for storage' % mode)
 
+    def cmd_catalog_page(self,gcmd):
+        key=gcmd.get('KEY','')
+        kind=gcmd.get('KIND','').lower()
+        offset=gcmd.get_int('OFFSET',0,minval=0,maxval=1000000)
+        revision=gcmd.get_int('REV',0,minval=0,maxval=2147483647)
+        if not self.root or kind not in ('missing','pending') or not re.fullmatch(r'(?:Teileplan|Batch)-[0-9a-f]{32}',key):
+            raise gcmd.error('Teileliste nicht verfuegbar')
+        try:self.pending.put_nowait((self.root,'catalog_page',dict(key=key,kind=kind,offset=offset,revision=revision),uuid.uuid4().hex))
+        except queue.Full:
+            gcmd.respond_info('[Teileliste] Beschaeftigt - Seite erneut waehlen')
+            return
+        gcmd.respond_info('[Teileliste] Seite wird geladen')
+
     def worker(self):
         try:
             os.nice(10)
@@ -1003,7 +1080,17 @@ class QueueIntake:
         while True:
             root, kind, values, jid = self.pending.get()
             try:
-                if kind == 'barrier':
+                if kind == 'catalog_page':
+                    import shlex
+                    offset,total,rows=catalog_page(root,values['key'],values['kind'],values['offset'])
+                    script=('CATALOG_PAGE_APPLY KEY=%s REV=%d KIND=%s OFFSET=%d TOTAL=%d ROWS=%s' %
+                            (values['key'],values['revision'],values['kind'],offset,total,
+                             shlex.quote(json.dumps(rows,ensure_ascii=True,separators=(',',':')))))
+                    def apply_page(eventtime,script=script):
+                        try:self.gcode.run_script(script)
+                        except Exception:logging.exception('catalog page callback failed')
+                    self.reactor.register_async_callback(apply_page)
+                elif kind == 'barrier':
                     count, cutoff = cancel_saved(root)
                     def finish(eventtime, mode=values, count=count, cutoff=cutoff):
                         try:
@@ -1028,7 +1115,8 @@ class QueueIntake:
                         self.reactor.register_async_callback(lambda eventtime, msg=message: self.gcode.respond_info(msg))
             except Exception:
                 logging.exception('R2 queue intake operation failed for %s', jid)
-                message = '[queue] %s %s NOT confirmed - inspect queue before retry' % (kind, jid)
+                message = ('[Teileliste] Seite nicht geladen - erneut waehlen' if kind=='catalog_page' else
+                           '[queue] %s %s NOT confirmed - inspect queue before retry' % (kind, jid))
                 try:
                     def failed(eventtime,msg=message,request_kind=kind):
                         if request_kind == 'catalogplan':

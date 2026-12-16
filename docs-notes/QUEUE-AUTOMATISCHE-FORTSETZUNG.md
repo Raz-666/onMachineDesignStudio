@@ -97,3 +97,14 @@ Dateien werden dabei nicht nochmals erzeugt. Andere Aufträge können während
 eines wartenden Abschlusses weiterlaufen. Der Queue-Zähler zeigt den noch zu
 speichernden Abschluss; ausdrücklich abgebrochene Wiederholungen bleiben
 abgebrochen. Ein Neustart nutzt weiterhin die dauerhaften Ausgabequittungen.
+
+Die Listen am Display sind jetzt auch über die ersten 256 Einträge hinaus
+blätterbar. Beim Weiter- oder Zurückblättern wird jeweils nur eine kleine
+Seite aus dem aktuellen Manifest nachgeladen; Nummer, Menge und Farbe bleiben
+sichtbar. Die Ladeanfrage läuft im Hintergrund. Wird inzwischen ein anderer
+Plan angezeigt oder der Fortschritt aktualisiert, verwirft das System veraltete
+Antworten. Nach einem Fortschrittswechsel wird eine zuvor gewählte spätere
+Seite erneut geladen, soweit sie noch existiert.
+Die Lesegrenze für einen einzelnen Teileplan liegt bei 48 MiB; größere oder
+beschädigte Berichte werden nicht ungeprüft geladen und bleiben als Datei im
+Ergebnisordner erhalten.
