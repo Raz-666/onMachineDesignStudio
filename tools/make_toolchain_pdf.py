@@ -538,6 +538,9 @@ def build_pdf(out_pdf):
             'Grundkörper. Texture unterstützt alle Engine-Muster sowie FUZZY, BUMPS '
             'und DISPLACE. Bei MAP bindet die Queue das gewählte Bild separat und '
             'kopiert es für jeden Zweig; das Preset enthält keinen Dateinamen. '
+            'Das MAP-Bild darf höchstens 16 MiB groß sein. Wird die Quelle, '
+            'das Bild oder das Preset während der Queue-Annahme verändert, '
+            'wird der Auftrag nicht gespeichert: Datei neu auswählen und starten. '
             'Die Enddatei trägt die Werkzeugmarker neuester zuerst; bei sehr langer '
             'Historie ersetzt Hist mit Kurzhash die ältesten Marker.'
             % (len(tcs.SYSTEM_TOOLS), ', '.join(tcs.SYSTEM_TOOLS)),

@@ -191,10 +191,14 @@ def _stable_snapshot_digest(path):
     return digest.digest()
 
 
-def _copy_snapshot(root, relative, request_id, role, source_root=None):
+def _copy_snapshot(root, relative, request_id, role, source_root=None, expected_revision=None, max_bytes=None):
     """Copy a stable source before acknowledgment; never hard-link user data."""
     origin = source_root if source_root is not None else root
     before = _revision(origin, relative)
+    if expected_revision is not None and before != expected_revision:
+        raise ValueError('source changed during queue acceptance')
+    if max_bytes is not None and before[4] > max_bytes:
+        raise ValueError('source exceeds queue size limit')
     original = before[1]
     name = os.path.basename(original)
     ref = '/'.join((request_id, role, name))
@@ -294,12 +298,34 @@ def _persist_cake_pair(root, values, request_id):
     path = os.path.join(data_dir, '.r2-generator-queue.sqlite3')
     created = []
     with snapshot_lock(data_dir):
+        # Both halves are committed in one transaction. If the acknowledgement
+        # was lost, return the existing pair without requiring the old source.
+        if os.path.lexists(path):
+            if os.path.islink(path):raise OSError('unsafe queue database symlink')
+            if not os.path.isfile(path) or os.stat(path).st_nlink!=1:raise ValueError('unsafe queue database')
+            from pathlib import Path
+            db=sqlite3.connect(Path(path).as_uri()+'?mode=ro',uri=True,timeout=5)
+            try:
+                table=db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='jobs'").fetchone()
+                rows=[db.execute('SELECT kind,payload FROM jobs WHERE id=?',(jid,)).fetchone() for jid in ids] if table else [None,None]
+            finally:db.close()
+            if any(rows):
+                if not all(row and row[0]=='intake:cake' for row in rows):
+                    raise ValueError('request id already used or pair no longer in intake')
+                for row,part in zip(rows,('UPPER','LOWER')):
+                    old=json.loads(row[1])['data']['values']
+                    desired=dict(values,part=part)
+                    if json.dumps(old,sort_keys=True,allow_nan=False)!=json.dumps(desired,sort_keys=True,allow_nan=False):
+                        raise ValueError('request id already used')
+                return request_id
         try:
             sources=[]
+            source_name=str(values.get('cake_file') or '')
+            source_revision=_revision(root,source_name)
             for jid, part in zip(ids, ('UPPER', 'LOWER')):
                 existed=os.path.lexists(os.path.join(_snapshot_base(root),jid))
-                ref,revision,_=_copy_snapshot(root,str(values.get('cake_file') or ''),jid,'source')
                 if not existed: created.append(jid)
+                ref,revision,_=_copy_snapshot(root,source_name,jid,'source',expected_revision=source_revision)
                 local=resolve_snapshot(root,ref)
                 digest=_stable_snapshot_digest(local)
                 item=dict(values,part=part)
@@ -764,7 +790,8 @@ def _freeze_resonance(root, values, request_id):
         folder,name=os.path.split(source)
         before=_revision(folder,name)
         if before[4]>RESONANCE_MAX_BYTES: raise ValueError('resonance CSV exceeds 8 MiB')
-        ref,rev,_=_copy_snapshot(root,name,request_id,'source',source_root=folder)
+        ref,rev,_=_copy_snapshot(root,name,request_id,'source',source_root=folder,
+                                 expected_revision=before,max_bytes=RESONANCE_MAX_BYTES)
         found[ax]={'ref':ref,'revision':rev}
     if not found: raise ValueError('no '+axis+' resonance CSV - run CALIBRATE_SHAPER or DUMP_RESONANCES first')
     return json.dumps({'axes':found,'missing':missing},sort_keys=True,separators=(',',':'))
@@ -781,6 +808,30 @@ def _persist_locked(root, kind, values, request_id):
         raise ValueError('invalid request')
     if len(request_id) != 32 or any(c not in '0123456789abcdef' for c in request_id):
         raise ValueError('invalid request id')
+    # Acknowledgement can be lost after SQLite commits. An exact retry of an
+    # unconverted intake must refer to its existing immutable copies, not
+    # reopen a source that may have changed or disappeared in the meantime.
+    dbpath=os.path.join(os.path.dirname(os.path.abspath(root).rstrip('/')),'.r2-generator-queue.sqlite3')
+    if os.path.lexists(dbpath):
+        if os.path.islink(dbpath):
+            raise OSError('unsafe queue database symlink')
+        if not os.path.isfile(dbpath) or os.stat(dbpath).st_nlink != 1:
+            raise ValueError('unsafe queue database')
+        from pathlib import Path
+        db=sqlite3.connect(Path(dbpath).as_uri()+'?mode=ro',uri=True,timeout=5)
+        try:
+            exists=db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='jobs'").fetchone()
+            row=db.execute('SELECT kind,payload FROM jobs WHERE id=?',(request_id,)).fetchone() if exists else None
+        finally:db.close()
+        if row and row[0].startswith('intake:'):
+            if row[0]!='intake:'+kind:raise ValueError('request id already used')
+            prior=json.loads(row[1])['data']['values']
+            derived={'botanicals':('botanical_bom_json',), 'framelist':('framelist_jobs',),
+                     'resonance':('reso_sources_json',)}.get(kind,())
+            prior={k:v for k,v in prior.items() if k not in derived or k in values}
+            canonical=lambda obj:json.dumps(obj,ensure_ascii=True,sort_keys=True,allow_nan=False,separators=(',',':'))
+            if canonical(prior)!=canonical(values):raise ValueError('request id already used')
+            return request_id
     if kind=='botanicals' and str(values.get('botanical_export_mode','AUDIT')).upper()=='PARTS':
         values=dict(values)
         # An acknowledgement may be lost while the installed catalogue is
@@ -908,6 +959,8 @@ def _persist_locked(root, kind, values, request_id):
     map_revision = None
     if kind == 'texture' and str(values.get('texture_mode', '')).upper() in ('BUMPS', 'DISPLACE') and str(values.get('texture_pattern', '')).upper() == 'MAP':
         map_revision = _revision(root, str(values.get('texture_map') or ''))
+        if map_revision[4] > 16 * 1024 * 1024:
+            raise ValueError('Texture MAP image exceeds 16 MiB')
     preset_revision = None
     if kind == 'toolchain' and values.get('toolchain_preset'):
         preset = str(values['toolchain_preset'])
@@ -920,11 +973,12 @@ def _persist_locked(root, kind, values, request_id):
     had_snapshot = os.path.lexists(os.path.join(_snapshot_base(root), request_id))
     try:
         if not is_spiral:
-            source_copy, revision, _ = _copy_snapshot(root, source, request_id, 'source')
+            limit = 16 * 1024 * 1024 if kind in ('stencil','litho','colorpic','plot') or (kind == 'stringart' and not is_spiral) else None
+            source_copy, revision, _ = _copy_snapshot(root, source, request_id, 'source', expected_revision=revision, max_bytes=limit)
         if map_revision:
-            map_copy, map_revision, _ = _copy_snapshot(root, str(values.get('texture_map') or ''), request_id, 'map')
+            map_copy, map_revision, _ = _copy_snapshot(root, str(values.get('texture_map') or ''), request_id, 'map', expected_revision=map_revision, max_bytes=16*1024*1024)
         if preset_revision:
-            preset_copy, preset_revision, _ = _copy_snapshot(root, str(values['toolchain_preset']), request_id, 'preset')
+            preset_copy, preset_revision, _ = _copy_snapshot(root, str(values['toolchain_preset']), request_id, 'preset', expected_revision=preset_revision, max_bytes=MAX_PAYLOAD)
         if kind=='toolchain':
             # Presets contain settings, never filenames. Bind the selected MAP
             # image separately, from the exact saved chain or preset copy.
@@ -945,7 +999,7 @@ def _persist_locked(root, kind, values, request_id):
                 if not name:raise ValueError('Toolchain MAP: Bild im Dateimenue auswaehlen')
                 before=_revision(root,name)
                 if before[4]>16*1024*1024:raise ValueError('Toolchain MAP image exceeds 16 MiB')
-                map_copy,map_revision,_=_copy_snapshot(root,name,request_id,'map')
+                map_copy,map_revision,_=_copy_snapshot(root,name,request_id,'map',expected_revision=before,max_bytes=16*1024*1024)
     except BaseException:
         if not had_snapshot:
             try: discard_snapshot(os.path.dirname(os.path.abspath(root).rstrip('/')), request_id)

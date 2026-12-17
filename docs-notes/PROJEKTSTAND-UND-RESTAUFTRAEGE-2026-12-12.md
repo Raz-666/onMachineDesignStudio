@@ -462,3 +462,17 @@ Ein Offline-Vergleich nutzt das gepinnte Klipper-Original; installierte Firmware
 Makros und Maschinenbewegungen sind damit nicht nachgewiesen. Nicht betroffene
 Modifier verwenden weiterhin ihren eigenen konservativen Parser. Quellenabgleich,
 weitere Generatoren und die bewusst zurückgestellten Bricks-Aufgaben bleiben offen.
+
+
+## .95 – Quellenannahme und verlorene Bestätigung
+
+Die bei der Vorprüfung geprüfte Revision wird bis zum Öffnen der privaten
+Kopie verbindlich geprüft – für G-Code, Bild, Texture-MAP, Kettenpreset und
+Resonanz-CSV. Auch Cake BOTH kopiert beide Hälften aus derselben Revision;
+misslungene erste Kopien werden bei nachgewiesen fehlendem Auftrag bereinigt.
+Textur-MAP ist wie die übrigen Bildquellen auf 16 MiB begrenzt. Ein exakter
+Retry derselben noch nicht umgewandelten Intake-ID verwendet bei gewöhnlichen
+Einzeljobs und Cake BOTH den bereits gespeicherten Auftrag statt die originale
+Quelle erneut zu öffnen. Nach Intake-Umwandlung ist dies kein allgemeiner
+Idempotenznachweis. Dateirevisionen sind keine exklusive Sperre gegen fremde
+Schreiber; ein vollständiger Familien-/Crash-Matrixnachweis bleibt offen.

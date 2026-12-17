@@ -466,6 +466,7 @@ def main():
     flow.extend(H2('B · Eigenes Bild als Relief (MAP)'))
     flow.extend(B('1. Ein Bild im SD-Bildbrowser auswählen. Die Auswahl wird für das Werkzeug bereitgestellt; ein bereits eingetragenes Img kann durch Drücken zunächst gelöscht und danach die neue Auswahl übernommen werden.',
         '2. Wieder Texture öffnen, Mode <b>Displacement (Delta)</b> oder <b>Bumps</b> wählen und bei Pat <b>MAP</b> einstellen. Unter Img die gewählte Datei übernehmen.',
+        'Das MAP-Bild darf höchstens 16 MiB groß sein. Die Queue kopiert es beim Speichern. Wird es dabei geändert, erscheint ein Fehler und der Auftrag wird nicht gespeichert; Bild neu auswählen und erneut starten.',
         '3. <b>Map: TILE</b> wiederholt und spiegelt das Bild über Umfang und Höhe. <b>Map: ONCE</b> legt es einmal um den Umfang; mit <b>Pos</b> oben, mittig oder unten platzieren.',
         '4. Bei DISPLACE Delta, bei BUMPS Depth einstellen; Richtung kontrollieren. Apply zweimal bestätigen und das erzeugte Ergebnis betrachten.'))
     A(P('Das Bild wird in Graustufen umgerechnet; Transparenz wird auf weißem '

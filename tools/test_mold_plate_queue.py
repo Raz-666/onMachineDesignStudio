@@ -5,6 +5,7 @@ from unittest.mock import patch
 import r2_postproc as pp
 import r2_queue_intake as intake
 from r2_durable_queue import DurableQueue
+from r2_preview_data import is_preview
 from r270_mold_check import write_shape
 from test_queue_lifecycle_block import QueueLifecycle,StopWorker,FUNCTIONS
 
@@ -65,7 +66,12 @@ class MoldPublicationRecovery(unittest.TestCase):
                 return actual(jid,source,target,detail)
             with patch.object(journal,'transition',side_effect=lose_commit):
                 with self.assertRaises(StopWorker):env['_job_worker']()
-            files=list((root/'Molds').glob('*.gcode'));self.assertEqual(1,len(files));first=files[0]
+            files=list((root/'Molds').glob('*.gcode'))
+            mains=[p for p in files if not is_preview(p)]
+            previews=[p for p in files if is_preview(p)]
+            self.assertEqual(1,len(mains));first=mains[0]
+            self.assertEqual([Path(str(first)+'.png.gcode')],previews)
+            preview_bytes=previews[0].read_bytes()
             self.assertTrue((root/'.r2-output-jobs'/child/'receipt.json').is_file())
             journal.close();journal=DurableQueue(data);self.addCleanup(journal.close)
             state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
@@ -75,5 +81,7 @@ class MoldPublicationRecovery(unittest.TestCase):
             env['_spawn_job']('Mold','child',env['_durable_job'](found[1],found[2]),replay_id=child);rid=state['job_ids']['child']
             with self.assertRaises(StopWorker):env['_job_worker']()
             self.assertEqual('succeeded',reg.get(rid)['state'],reg.get(rid))
-            self.assertEqual([first],list((root/'Molds').glob('*.gcode')))
+            recovered=list((root/'Molds').glob('*.gcode'))
+            self.assertEqual({first,previews[0]},set(recovered))
+            self.assertEqual(preview_bytes,previews[0].read_bytes())
             self.assertFalse((root/'.r2-output-jobs'/child).exists())
