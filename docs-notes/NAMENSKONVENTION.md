@@ -179,6 +179,16 @@ eigene dauerhafte Jobs. Direkte Geschenkverpackungen verwenden nach
 Normalisierung beschreibende Namen wie `Box30x30x30-Giftbox` und bei
 Kollision `B`. Die mechanische Falt- und Verschlusspassung ist experimentell.
 
+### Eingebaute Bausteine und Figuren direkt (.72)
+
+Direkte parametrische Bausteine und Figuren nutzen beschreibende Marker
+`Bricks` bzw. `Figures` mit Plattennummer. Alle angeforderten Platten werden
+privat gebaut und ohne Überschreiben veröffentlicht; eine Kollision ergänzt
+dieselbe B-Generation für den direkten Satz. Behandelte Fehler rollen eigene
+Links bestmöglich zurück, Stromausfall kann Teilsätze und versteckte
+Arbeitsdateien hinterlassen. Dauerhafte Queueplatten bleiben unabhängig.
+Dies beweist weder Originalgeometrie noch mechanische Passung.
+
 ## Offene Abarbeitung (Fein-Reinigung, gleiche Regel)
 
 - Verbleibende direkte Generator-Alt-Stellen (`V%02d_…` + `_next_gen_version`):

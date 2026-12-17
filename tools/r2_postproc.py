@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.71'
+POSTPROC_RELEASE = 'R2-2026-12-12.72'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -20942,6 +20942,63 @@ def _brick_studs(kind, w, l, x, y, bw, bl, pitch):
     return grid
 
 
+def _atomic_parts_output(kind):
+    """Stage directly generated brick/figure plate sets before publishing."""
+    import functools
+    import inspect
+    import tempfile
+    from r2_output_group import publish_group
+    from r2_output_names import b_suffix, component
+
+    def decorate(generator):
+        signature = inspect.signature(generator)
+        @functools.wraps(generator)
+        def run(*args, **kwargs):
+            bound = signature.bind(*args, **kwargs)
+            bound.apply_defaults()
+            if kind == 'bricks' and bound.arguments['jobs'] is not None:
+                # Keep a stable request for naming even if a caller supplies an iterator.
+                bound.arguments['jobs'] = list(bound.arguments['jobs'])
+            directory = os.path.abspath(os.fspath(bound.arguments['out_dir']))
+            with tempfile.TemporaryDirectory(prefix='.r2parts-build-', dir=directory) as private:
+                bound.arguments['out_dir'] = private
+                output, info = generator(*bound.args, **bound.kwargs)
+                filenames = info.get('plate_files')
+                if (not isinstance(filenames, list) or not filenames or len(filenames) != len(set(filenames)) or
+                        any(not isinstance(name, str) or os.path.basename(name) != name for name in filenames) or
+                        os.path.dirname(os.path.abspath(output)) != os.path.abspath(private) or
+                        os.path.basename(output) != filenames[0]):
+                    raise ValueError('%s returned invalid plate paths' % kind)
+                if kind == 'bricks':
+                    code, count = bound.arguments['jobs'][0]
+                    base = component('%s%d%s' % (code, int(count), 'More' if len(bound.arguments['jobs']) > 1 else ''))
+                    marker = 'Bricks'
+                else:
+                    base = 'Figure%d' % round(info['scale'])
+                    marker = 'Figures'
+                selected = bound.arguments['plate_index']
+                pairs = []
+                for i, name in enumerate(filenames):
+                    path = os.path.join(private, name)
+                    with open(path, 'rb') as stream:
+                        import stat
+                        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                            raise ValueError('%s plate is not a regular file' % kind)
+                        os.fsync(stream.fileno())
+                    number = (str(selected + 1) if selected is not None else
+                              str(i + 1) if len(filenames) > 1 else '')
+                    pairs.append((path, os.path.join(directory, base + '-' + marker + number + '.gcode')))
+                outputs = publish_group(pairs, collision=lambda path: os.path.join(
+                    directory, b_suffix(os.path.basename(path))),
+                    tick=bound.arguments['tick'] or _job_tick, coherent=True)
+                info['file'] = os.path.basename(outputs[0])
+                info['plate_files'] = [os.path.basename(path) for path in outputs]
+                return outputs[0], info
+        return run
+    return decorate
+
+
+@_atomic_parts_output('bricks')
 def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                 nozzle=0.6, out_dir='.', version=1, brim=2, colors=1,
                 mode='BY_LAYER', scale=100, tick=None, plate_index=None):
@@ -22668,6 +22725,7 @@ def _rings126(pen, cx, cy, r_out, r_in, e, feed, wid):
         _emit_loop(pen, _circle(cx, cy, max(r, wid / 2.0), 16), e, feed)
 
 
+@_atomic_parts_output('figures')
 def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
                  bed=None, bed_margin=6.0, nozzle=0.6, out_dir='.', version=1,
                  brim=2, mode='PARTS', colors=1, colormode='BY_LAYER', tick=None, plate_index=None):

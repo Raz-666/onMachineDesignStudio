@@ -217,3 +217,16 @@ erst nach Normalisierung unter beschreibenden Namen ohne Überschreiben; ihre
 mechanische Passung bleibt experimentell. 213 gezielte Tests einschließlich
 Queue, Bilddecoder, Fehler-, Kollisions- und Abbruchfällen bestanden. Weitere
 Alt-Writer und der Primärquellen-Einzelabgleich sind offen.
+
+## Fortschritt .72: direkte eingebaute Bausteine und Figuren
+
+Die parametrischen eingebauten Bricks-/Figuren-Generatoren schreiben direkte
+Platten privat und publizieren fertige Sätze mit kurzen Markern ohne
+Überschreiben. Kollisionen erhalten eine gemeinsame B-Generation,
+aufgefangene Fehler rollen eigene Links bestmöglich zurück. Queueplatten
+bleiben eigenständige dauerhafte Jobs. Bei Stromausfall sind Teilsätze oder
+verborgene Arbeitsdateien möglich. 246 gezielte Tests zu Queue, Wiederanlauf,
+Katalog, Werkzeugen und Platten bestanden; zusätzlich fünf direkte
+Ausgabetests nach einer Kompatibilitätskorrektur für Iterator-Eingaben.
+Dies ist kein Abschluss von Bricks/Botanicals: Originaldaten, Quellen- und
+Passungsfragen bleiben wie oben dokumentiert offen.

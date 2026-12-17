@@ -1845,17 +1845,18 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "shelf, groove with photo + plate + nubs, back band) and the two closures: BACK = snap-in plate "
     "(press in - 4 wall nubs click over it), SIDE = slide-in slot in the left wall"),
 
-  H2('5.10 Building bricks — the exact system geometry'),
-  P("The printer becomes a brick factory: bricks, plates and tiles with the EXACT geometry of the "
-    "building-block system - printed parts clamp to each other AND to original bricks. The three "
-    "numbers that matter: body = n*8-0.2mm (the 0.2mm play IS the clamp), stud = O4.8x1.8mm hollow "
+  H2('5.10 Building bricks — parametric parts'),
+  P('Direct built-in brick and figure sets stage privately before no-overwrite publication; a collision adds B to every member of a direct set. Queued plates remain independent durable jobs. A power loss can leave a partial direct set.'),
+  P("The built-in generator makes parametric bricks, plates and tiles based on nominal dimensions of a "
+    "building-block system. Original fidelity and physical compatibility are not established. Nominal "
+    "numbers that matter: body = n*8-0.2mm (nominal clearance; the active fit profile may adjust it), stud = O4.8x1.8mm hollow "
     "(1.2mm wall - prints without a solid blob), underside tube = O6.31 at every inner grid crossing "
-    "(the tubes spread over the stud below - the clutch comes out right). Brick 9.6 / plate 3.2mm, "
+    "(intended to engage the stud; clutch requires a printed fit test). Brick 9.6 / plate 3.2mm, "
     "tiles = smooth plates; layer heights that do not divide evenly snap to whole layers (noted in "
     "the header). Layer 1 prints solid + brim, the tubes open from layer 2 up. Catalog: 45 codes - "
     "B=brick, P=plate, T=tile, each 1x1..8x8 (width x length in studs). LCD: Tools > Bricks > "
     "Catalog bumps the count per code (same codes merge, max 120 parts), CREATE builds "
-    "V01_Bricks.gcode - one color, every part its own exclude object. Console: "
+    "a descriptive Bricks output - each part is an exclude object; multiple colors may create separate plates. Console: "
     "GEN_BRICKS CODES=\"B2x4:3|P2x2:2\"."),
   H2('5.11 Brick kit — a sliced file becomes a building kit'),
   P("The kit generator reads ANY sliced print file and rebuilds it as a stylized brick kit: the "
@@ -1874,8 +1875,8 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
   P("Stylized figures in the classic caliper proportions mapped onto the building system: 5 parts "
     "per figure - legs, torso, two arms, head. Assembly without glue: the torso presses onto the "
     "hip tenon, the arms slide onto the shoulder pins (they swing), the head presses onto the neck "
-    "post (it turns). 100% = original size AND system-true: the hands grip O4.8 studs and axes, "
-    "hats sit on the head stud, the feet click onto studs (anti-studs underneath). Other scales "
+    "post (intended to turn). At 100%, hands and feet target nominal stud dimensions; actual fit and movement require a print test. "
+    "Hats and feet use nominal mating features. Other scales "
     "(25-300%) are display figures. Count 1-24, one color, every part its own exclude object, "
     "~39mm tall at 100%. Historical console-only figures (LCD branch inactive from .40). Console: "
     "GEN_FIGURES SCALE=100 COUNT=2."),

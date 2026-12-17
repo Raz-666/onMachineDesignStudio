@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.71`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.72`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -2502,20 +2502,19 @@ the LCD). The result beeps when done (`r2_done`) and shows a console
 summary; on error the alarm sounds and the LCD says what to fix.
 
 
-### 5.10 Building bricks — the exact system geometry
+### 5.10 Building bricks — parametrically generated parts
 
-The printer becomes a brick factory: bricks, plates and tiles with the
-**exact geometry of the building-block system** — printed parts clamp to
-each other AND to original bricks. No modeling, no slicer: pick parts from
-the catalog, CREATE, print.
+The built-in generator makes parametrically defined bricks, plates and tiles.
+They are not verified original-part geometry; fit and clutch depend on the
+printer and material. Pick available codes from the catalog and test the fit.
 
-**Why the parts fit (the three numbers that matter)**
+**Nominal dimensions (actual fit requires a printed test)**
 
 | Element | Measure | Effect |
 |---|---|---|
-| body | n·8 − 0.2 mm | the 0.2 mm play is the clamp: two parts side by side grip each other, printed next to original parts they clamp the same |
-| stud | Ø4.8 × 1.8 mm, hollow (1.2 mm wall) | stacks like the original, prints without a solid blob on top |
-| underside tube | Ø6.31 at every inner grid crossing | the tube walls spread over the stud below — the clutch comes out exactly right |
+| body | n·8 − 0.2 mm | nominal clearance; the active fit profile may adjust the dimensions |
+| stud | Ø4.8 × 1.8 mm, hollow (1.2 mm wall) | nominal hollow stud; actual mating fit depends on the print |
+| underside tube | Ø6.31 at every inner grid crossing | nominal underside tube; clutch is not established by these dimensions |
 | brick / plate / tile | 9.6 / 3.2 mm heights, tile = smooth plate | layer heights that do not divide evenly snap to whole layers (noted in the file header) |
 | underside | **open from layer 1** | wall ring + tube rings start on the bed — the parts really stack. 1xN parts keep a hollow core (studs clamp between the long walls); round parts keep a hollow core up to the cap. Brim anchors the outline |
 | technic holes | Ø4.9 through BOTH long sides | the channel walls run segmented between the hole cutouts, the bridge layer above closes the roof — an axle passes clean through |
@@ -2545,7 +2544,7 @@ the back row), inverted slopes `I`, arches `A1x3..A1x6`, technic bricks
 2. **Settings** — Layer (0.08–0.32) and Vers, shared with the other
    generators.
 3. **CREATE** — the watcher builds the file in its background thread
-   (beeps + result in Generated): `V01_Bricks.gcode`.
+   (beeps + result in Generated), for example `B2x43-Bricks.gcode`.
 
 One file = **one color**, every part its own **exclude object** — a failed
 brick can be skipped live and reprinted later. Console/Mainsail:
@@ -2597,14 +2596,12 @@ two arms, head. Assembly without glue: the torso presses onto the hip tenon,
 the arms slide onto the shoulder pins (**they swing**), the head presses
 onto the neck post (**it turns**).
 
-**100 % = original size AND system-true:** the hands grip Ø4.8 studs and
-axes, hats sit on the head stud, the feet click onto studs (anti-studs
-underneath). Other scales (25–300 %) are display figures — only 100 %
-mates with the system. Count 1–24, one color, every part its own exclude
-object, ~39 mm tall at 100 %.
+At 100 % the nominal design targets the system dimensions; actual grip,
+rotation and compatibility need a printed fit test. Other scales (25–300 %)
+are display figures. Count 1–24; each part is an exclude object.
 
 **The workflow (LCD: `Tools > Bricks > Figures`)** — Scale (25–300 %,
-5 % steps), Count, CREATE → `V01_Figures_s100.gcode`. Console:
+5 % steps), Count, CREATE → for example `Figure100-Figures.gcode`. Console:
 `GEN_FIGURES SCALE=100 COUNT=2`.
 
 ### 5.13 ColorPic — photos in full color, no backlight
@@ -3972,7 +3969,7 @@ while plotting (ch. C.3).
 | Info | queue + settings + geometry summary |
 | Catalog | all 45 codes (B/P/T × 1x1…8x8) — press bumps the count, same codes merge, max 120 parts |
 | Settings | Layer 0.08–0.32 |
-| Create | builds `V01_Bricks.gcode` from the queue (beeps + selects) |
+| Create | builds the requested parts from the queue; select a finished plate explicitly |
 | Kit from file | Source: the file SELECTED in the file list (or SRC=/INDEX= via Mainsail; nothing selected = clear error) · Detail: AUTO/MICRO 4.8/SMALL 9.6/BIG 3.2 · Mode: By plate (1 color/plate, zero M600) / By object (M600 at color boundaries) · Colors 1–8 · CREATE kit |
 | Figures | Scale 25–300 % (5 % steps) · Count 1–24 · CREATE figure |
 
@@ -5930,3 +5927,12 @@ use a descriptive `Giftbox` marker without overwriting. Queued plates remain
 separate durable jobs. Handled group failures roll back where possible; power
 loss can leave a partial stencil set or hidden work files. Gift-package fold
 and closure fit still depend on the printed material.
+
+## Direct built-in bricks and figures (.72)
+
+Direct built-in brick and figure plates are built privately and published
+without overwriting; multi-plate direct sets use the same `B` collision
+generation. Queued plates remain separate durable jobs with individual
+receipts. A power loss may leave a partial direct set or hidden work files.
+This output protection does not establish original geometry, availability of
+external parts, or physical fit.
