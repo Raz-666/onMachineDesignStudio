@@ -4,7 +4,7 @@ request, .136m round): how the wall displacement works, the EXACT mapping
 of every setting, the patterns with previews sampled from the REAL
 pattern functions (tools/r2_texture.py _build_patterns - not redrawn,
 the images ARE the code output), and the current library presets listed per
-pattern (26.35: 113 patterns, 226 library presets, all seamless).
+pattern (the counts and presets are read from the active code/config).
 
 Content basis: tools/r2_texture.py (_build_patterns, apply_texture,
 pattern() cylinder mapping, fuzzy disc), macros/17_generator.cfg
@@ -113,7 +113,7 @@ class Doc(BaseDocTemplate):
 import r2_texture
 from r2_version import VERSION as _R2VER
 
-# the library presets (26.35: 226), read from the ONE truth (macros/17_generator.cfg)
+# the library presets, read from the ONE truth (macros/17_generator.cfg)
 _here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _cfg = open(os.path.join(_here, 'macros', '17_generator.cfg'),
             encoding='utf-8').read()
@@ -146,7 +146,7 @@ def _map_img():
         dr.text((70, 100), 'R2', fill=240)
     return im
 
-def render_pattern(name, preset):
+def render_pattern(name, preset, width=220):
     """sample the REAL _build_patterns function of this preset into a
     shaded preview (light from top-left, dark = deep, bright = raised)"""
     k, n = k_n_for(preset)
@@ -154,11 +154,12 @@ def render_pattern(name, preset):
     # the preview image is the unwrapped cylinder: 330px ~ circumference,
     # 220px ~ height - pass the pixel aspect so form-true patterns
     # (parquet slats, laminate boards) keep their REAL shape (R265.2)
+    W = int(width)
+    H = round(W * 2 / 3)
     pats = r2_texture._build_patterns(k, n, int(preset['texture_seed']), img,
-                                      ar=(220.0 / max(1, n))
-                                         / (330.0 / max(1, k)))
+                                      ar=(H / max(1, n))
+                                         / (W / max(1, k)))
     fn = pats[name]
-    W, H = 330, 220
     hm = [[0.0] * W for _ in range(H)]
     for py in range(H):
         t = 1.0 - py / float(H - 1)          # image top = pattern top
@@ -177,9 +178,9 @@ def render_pattern(name, preset):
             px_[x, y] = max(0, min(255, int(g * 255.0)))
     return im
 
-def pat_img(name, preset, width_mm=118):
+def pat_img(name, preset, width_mm=118, pixels=220):
     import io
-    im = render_pattern(name, preset)
+    im = render_pattern(name, preset, width=pixels)
     buf = io.BytesIO()
     im.save(buf, format='PNG')
     buf.seek(0)
@@ -409,7 +410,7 @@ def main():
         'Mapping jedes Parameters, alle %d Muster mit Vorschaubildern - '
         'die Bilder sind direkt aus den echten Musterfunktionen gesampelt, '
         'nicht neu gezeichnet - und %d materialgebundene Vorlagen (je Muster '
-        'eine). Die Vorschaubilder sind Algorithmus-Simulationen, keine '
+        'mehrere pro Muster). Die Vorschaubilder sind Algorithmus-Simulationen, keine '
         'Fotos und keine Zusage eines bestimmten Druckergebnisses.'
         % (len(PAT_ORDER), len(LIB))))
     A(Spacer(1, 3*mm))
@@ -425,16 +426,15 @@ def main():
          'Schuppen, Kanneluren sowie weitere textile, geometrische, '
          'Rausch- und Bildmuster.'],
         ['%d Vorlagen' % len(LIB), 'Fertige Looks unter Vorlagen im Texture-Menü - '
-         'genau ein Look je Muster, mit passender Größe, Z-Teilung, Tiefe '
+         'mehrere Looks pro Muster, mit Größe, Z-Teilung, Tiefe '
          'und Seed; die separate FUZZY-Presetreihe bleibt bestehen.'],
     ], [30*mm, 126*mm]))
     A(Spacer(1, 4*mm))
     A(P('<b>Wo:</b> LCD Pre-Print &gt; Mods &gt; Texture (und der Web-LCD '
-        'Spiegel). <b>Wann:</b> vor dem Slicen bzw. auf der fertigen, '
+        'Spiegel). <b>Wann:</b> nach dem Slicen auf der fertigen, '
         'ungetaggten oder getaggten G-Code-Datei - das Werkzeug schreibt '
-        'eine eigene Datei mit dem Zusatz des Musters und bleibt '
-        'idempotent (erneutes Anwenden mit anderen Werten ersetzt die '
-        'vorherige Prägung dieser Quelle).'))
+        'eine eigene Datei mit dem Zusatz des Musters. Eine erneute Anwendung '
+        'erzeugt eine weitere Variante; bereits erzeugte Dateien bleiben erhalten.'))
 
     # ------------------------------------------------- how it works ------
     flow.extend(H1('1 · Wie die Prägung arbeitet'))
@@ -516,7 +516,8 @@ def main():
         'Werkzeugs erzeugt - Beispielobjekt Zylinder Ø 60 × 60 mm '
         '(Umfang %.1f mm), die Parameter des jeweils ERSTEN gelisteten '
         'Vorlagen-Presets, Schräglicht von links oben (hell = erhaben, '
-        'dunkel = vertieft). Was das Bild zeigt, druckt das Werkzeug.'
+        'dunkel = vertieft). Es ist eine normierte Funktionsvorschau, keine Simulation '
+        'der Schichtbreite, Objektgeometrie oder des realen Druckergebnisses.'
         % CIRC))
     A(Spacer(1, 2*mm))
     _nopreset = []
@@ -588,6 +589,26 @@ def main():
                      str(d['texture_seed'])])
     A(TBL(['Vorlage', 'Modus', 'Muster', 'SIZE', 'ZSIZE', 'DEPTH', 'SEED'],
           rows, [46*mm, 18*mm, 30*mm, 17*mm, 17*mm, 17*mm, 15*mm]))
+
+    # Every saved library look gets its own code-sampled image, not merely
+    # the first look of each pattern. No imaginary preview for random modes.
+    A(PageBreak())
+    flow.extend(H1('4a · Alle Vorlagen einzeln ansehen'))
+    A(P('Jede Abbildung zeigt die reale Musterfunktion mit den SIZE-, ZSIZE- und Seed-Werten '
+        'der benannten Vorlage auf demselben Beispielzylinder. Die Helligkeit ist normiert; '
+        'DEPTH und Richtung stehen im Text und bestimmen die reale Verschiebung. '
+        'Es sind algorithmische Ansichten, keine fertigen Druckfotos.'))
+    for nm in sorted(LIB):
+        d=LIB[nm]
+        if d['texture_mode'] != 'BUMPS':
+            A(P('%s: %s – keine deterministische Musteransicht.' % (nm, d['texture_mode'])))
+            continue
+        pattern=d['texture_pattern']
+        block=H2(nm+' · '+pattern)
+        block.append(pat_img(pattern,d,width_mm=90,pixels=140))
+        block.append(CAP('SIZE %.1f mm · ZSIZE %.1f mm · DEPTH %.2f mm · Richtung %s · Seed %s' %
+                         (d['texture_scale'],d['texture_zsize'],d['texture_amp'],d.get('texture_dir','OUT'),d['texture_seed'])))
+        A(KeepTogether(block))
 
     # ---------------------------------------------------------- fuzzy ----
     flow.extend(H1('5 · Die FUZZY-Modi (Zufallstextur)'))

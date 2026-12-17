@@ -30184,7 +30184,7 @@ def _meta_finalize(p, src=None, force=False):
         if p.replace('\\', '/').lower().endswith(('.stl.gcode', '.obj.gcode')) \
                 or '/stl/' in p.replace('\\', '/').lower():
             return 'foreign'
-        st = gcode_meta.finalize(p, src=src)
+        st = gcode_meta.finalize(p, src=src, force_generated=force)
         if st == 'meta':
             print('[meta] %s: thumbnail + time + filament added'
                   % os.path.basename(p), flush=True)
@@ -35039,6 +35039,11 @@ def watch(directory, interval=5.0, once=False):
                         if (fixed or renamed) and after:_patch_info_kv(staged,'MOVERATE','%.0f'%after)
                         if fixed or renamed:
                             _job_report('RESPOND MSG="[queue] AUTO segment fix - %d moves merged, %.0f to %.0f/s"'%(fixed,before,after))
+                    # Statistics edits change the body/signature. Regenerate
+                    # metadata before the durable output is sealed and hashed.
+                    meta_status=_meta_finalize(staged,force=True)
+                    if meta_status not in ('meta','same','own','skip'):
+                        raise RuntimeError('Metadata not ready for generated output (%s)' % meta_status)
             def _publish_final(pairs,collision=None,tick=None,coherent=False):
                 if output_job:
                     pairs=list(pairs);_finalize_publication([p for p,_ in pairs],tick)
