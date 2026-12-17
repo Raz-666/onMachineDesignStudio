@@ -4,7 +4,9 @@ Publication is left to the durable output receipt. Each PNG is generated from
 its own staged file, never a neighbouring filename or a copied source image.
 """
 import os
-from r2_path_preview import gcode_segments, obj_segments, render_png, SegmentSpool
+from r2_path_preview import (gcode_segments, obj_segments, render_png, SegmentSpool,
+                             plot_pen_height, pen_segments)
+from r2_preview_data import is_preview
 
 
 def prepare(pairs, tmpdir, tick=None, allow_gcode=True, max_entries=512, embed_metadata=True):
@@ -18,7 +20,7 @@ def prepare(pairs, tmpdir, tick=None, allow_gcode=True, max_entries=512, embed_m
         low=str(destination).lower()
         is_obj=low.endswith('.obj.gcode')
         if not is_obj and (not allow_gcode or not low.endswith(('.gcode','.gco','.g'))
-                           or low.endswith(('.stl.gcode','.png.gcode'))):
+                           or low.endswith('.stl.gcode') or is_preview(source)):
             continue
         if len(originals)+len(extra)>=max_entries:
             messages.append(('omitted',destination,'preview receipt is full'))
@@ -30,15 +32,20 @@ def prepare(pairs, tmpdir, tick=None, allow_gcode=True, max_entries=512, embed_m
         try:
             if tick: tick()
             with SegmentSpool(tmpdir) as segments:
+                draw_z=None
                 if is_obj:
                     obj_segments(source,tick=tick,segments=segments,spool_dir=tmpdir); warnings=[]
                 else:
-                    _,warnings=gcode_segments(source,tick=tick,segments=segments)
+                    draw_z=plot_pen_height(source)
+                    if draw_z is None:
+                        _,warnings=gcode_segments(source,tick=tick,segments=segments)
+                    else:
+                        _,warnings=pen_segments(source,draw_z,tick=tick,segments=segments)
                 if not segments:
                     messages.append(('omitted',destination,'no known extruded paths'))
                     continue
                 image=render_png(segments,tick=tick,incomplete=bool(warnings))
-                if not is_obj and embed_metadata:
+                if not is_obj and draw_z is None and embed_metadata:
                     # Prefer the same output-derived perspective for Mainsail.
                     from gcode_meta import replace_own_thumbnail, THUMB_SIZE
                     try:

@@ -24,6 +24,24 @@ class PathPreview(unittest.TestCase):
         self.assertEqual(seg[0][0],(10.0,0.0,0.2))
         self.assertEqual(seg[-1][1],(0.0,10.0,1.2))
         self.assertEqual(w,[])
+    def test_real_pen_plot_uses_draw_height_and_keeps_taps(self):
+        import r2_postproc as pp
+        from r2_path_preview import plot_pen_height,pen_segments
+        pp._plot_write(str(self.file),[[(10,10),(20,20)],[(30,30)]],['; pen'],values={})
+        z=plot_pen_height(self.file);self.assertEqual(0,z)
+        segments,warnings=pen_segments(self.file,z)
+        self.assertIn(((10.,10.,0.),(20.,20.,0.)),segments)
+        self.assertIn(((30.,30.,0.),(30.,30.,0.)),segments)
+        self.assertFalse(any(a[:2]==(20.,20.) and b[:2]==(30.,30.) for a,b in segments))
+        self.assertTrue(warnings)
+    def test_filament_and_foreign_plot_never_use_pen_mode(self):
+        import r2_postproc as pp
+        from r2_path_preview import plot_pen_height
+        pp._plot_write(str(self.file),[[(1,1),(2,2)]],['; filament'],values={},extrude=True)
+        self.assertIsNone(plot_pen_height(self.file))
+        self.file.write_text('; mode: PEN | draw Z 0.00 | travel capped 80mm/s\n_PLOT_START EXTRUDE=0\n')
+        self.assertIsNone(plot_pen_height(self.file))
+
     def test_limit(self):
         self.file.write_text('v 0 0 0\nv 1 0 0\nl 1 2\n')
         with self.assertRaises(ValueError):obj_segments(self.file,max_segments=0)

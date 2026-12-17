@@ -32,6 +32,9 @@ class PlotSafety(unittest.TestCase):
         pp.plot_convert(str(svg),out=str(self.src))
         freeze_plot(self.src,self.out,{'x':1,'y':1},(0,0,250,250))
         self.assertIn('_PLOT_END',self.out.read_text())
+        from r2_path_preview import plot_pen_height,pen_segments
+        z=plot_pen_height(self.out);self.assertIsNotNone(z)
+        self.assertTrue(pen_segments(self.out,z)[0])
         txt=self.root/'input.txt';txt.write_text('Hello')
         pp.text_convert(str(txt),out=str(self.src))
         freeze_plot(self.src,self.out,{},(0,0,250,250));self.assertIn('_PLOT_END',self.out.read_text())

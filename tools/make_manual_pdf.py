@@ -3092,6 +3092,17 @@ chapter('R','Current release: offline corrections',
   P('Shutdown evidence: the temperature-logging watchdog no longer issues independent firmware restarts. The separate MCU recovery ladder can restart eligible faults when enabled; SET_RECOVERY MODE=off disables that ladder. Old installations may still have the independent restart. Temperature logs do not prove electrical safety.'),
   P('The SD listing guard retries a vanished entry without deleting files or links. Other I/O errors refuse selection. update.sh installs the guard link before restart; manual extraction requires python3 tools/r2_install_sd_guard.py first. Offline tests do not replace physical validation.'),
   P('Shutdown snapshots have a raw log and a comment-only .log.gcode download copy. Do not select diagnostic files for printing. A .gcode suffix is not a print lock. The watcher needs disk space and write access. The generated LCD list is rechecked after Klipper restarts when idle.'),
+  H2('Perspektivische Bahn- und Stiftvorschau (.85)'),
+  P('Nach einem Generator- oder Pre-Print-Auftrag liegt das Bild nach Möglichkeit neben dem Ergebnis: '
+    'zu Teil.gcode gehört Teil.gcode.png.gcode. In Mainsail herunterladen und nur die letzte Endung '
+    '.gcode entfernen; das Bild lässt sich dann als PNG öffnen. Das Bild ist keine Druckdatei und '
+    'wird aus dem internen Browser und der LCD-Druckdateiliste ausgeblendet. OBJ-Bilder zeigen '
+    'die Kanten des exportierten Netzes.'),
+  P('Die Ansicht zeigt erkannte Extrusionsbahnen in Perspektive, ohne künstliche Glättung. '
+    'Bei R2-Stiftplots zeigt sie Zeichenlinien und Punkte statt Filament; angehobene Fahrten fehlen. '
+    'Eine orange Leiste weist auf unbekannte Maschinenzustände oder veränderbare Stifteinstellungen hin. '
+    'Große Bahndaten und OBJ-Punkte werden vorübergehend auf Datenträger ausgelagert. '
+    'Mehr Beispiele, Namensregeln und Fehlersuche stehen in VORSCHAU.pdf.'),
   H2('File preview and start context'),
   P('Preview cards now replace missing values instead of keeping another file\'s values. Deferred selection previews '
     'are checked against the current dialog, file revision and held reader before they are applied. If a selection '
@@ -3146,7 +3157,7 @@ chapter('R','Current release: offline corrections',
     'Pilot only: other generators, Cake, previews and Toolchain final names remain legacy. '
     'No existing files or user presets renamed; register task 20 is NOT fully closed.'),
   H2('Texture library'),
-  P('113 patterns, 226 fixed presets: every original preset plus a gentler sanft variant. '
+  P('113 patterns, 216 fixed presets: many include a gentler sanft variant. '
     'Variants change scale and amplitude, not merely a random seed. See TEXTURING.pdf for '
     'actual preset tables and rendered pattern previews.'),
   H2('Audio and live tuning'),

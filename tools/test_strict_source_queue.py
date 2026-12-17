@@ -181,7 +181,11 @@ class OwnedStrictRecovery(unittest.TestCase):
                 with self.assertRaises(StopWorker):env['_job_worker']()
             files=print_files(root);self.assertEqual(1,len(files));first=files[0]
             from r2_preview_data import is_preview
-            self.assertTrue(is_preview(str(first)+'.png.gcode'))
+            image=Path(str(first)+'.png.gcode');self.assertTrue(is_preview(image))
+            from r2_strict_plate_recovery import recover
+            image_bytes=image.read_bytes();image.write_bytes(image_bytes+b'tampered')
+            with self.assertRaisesRegex(ValueError,'preview differs'):recover(str(root),payload)
+            image.write_bytes(image_bytes)
             self.assertTrue(payload['owned_output']);self.assertTrue(first.is_file())
             db.close();db=DurableQueue(d);self.addCleanup(db.close)
             with db._connect() as sql:sql.execute('UPDATE job_retries SET due=0')

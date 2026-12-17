@@ -20,7 +20,10 @@ class PlotPublication(unittest.TestCase):
             old=src.read_bytes()
             first,_,_=pp.text_convert(str(src));self.assertEqual('note.txt-Plot.gcode',Path(first).name)
             contents=Path(first).read_bytes()
+            from r2_preview_data import is_preview
+            self.assertTrue(is_preview(first+'.png.gcode'))
             second,_,_=pp.text_convert(str(src));self.assertEqual('note.txt-PlotB.gcode',Path(second).name)
+            self.assertTrue(is_preview(second+'.png.gcode'))
             self.assertEqual(contents,Path(first).read_bytes());self.assertEqual(old,src.read_bytes())
             explicit,_,_=pp.text_convert(str(src),out=str(src))
             self.assertNotEqual(explicit,str(src));self.assertEqual(old,src.read_bytes())
@@ -69,6 +72,10 @@ class PlotPublication(unittest.TestCase):
             record=reg.get(rid);self.assertEqual('succeeded',record['state'],record)
             self.assertEqual('x-Plot.gcode',Path(record['outputs'][0]).name)
             self.assertIn('_PLOT_END',Path(record['outputs'][0]).read_text())
+            from r2_preview_data import is_preview
+            image=Path(record['outputs'][0]+'.png.gcode')
+            self.assertTrue(is_preview(image));self.assertEqual(1,len(record['outputs']))
+            self.assertFalse(any('.png.gcode' in message and '_SELECT_FILE' in message for message in messages))
 
     def test_old_wrapped_svg_is_copied_and_decodable(self):
         with tempfile.TemporaryDirectory() as data:

@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.84'
+POSTPROC_RELEASE = 'R2-2026-12-12.85'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -4650,6 +4650,9 @@ def plot_convert(path, var_path=None, out=None, values=None, source_revision=Non
         L.append('M117 Plot: pen ' + str(pi + 1) + '/' + str(len(pens)))
         if pi:
             L.append('M0    # pen change pause (resume = go on)')
+            # User pause macros can alter modes; re-establish the coordinate
+            # convention used by the generated strokes after each pen change.
+            L.extend(['G21','G90'])
         L.append(f'G0 Z{z_up:g} F600')
         if extrude and mode == 0 and mode_txt != 'ADAPTIVE CONTOUR':
             # ---- DRAW + filament: merge nearby runs into continuous strokes ----
@@ -10060,8 +10063,18 @@ def _publish_plot_body(source, revision, out, writer, collision):
             os.fsync(stream.fileno())
         if _image_revision(source) != revision:
             raise ValueError('plot source changed during generation')
-        next_name = (lambda path: os.path.join(directory, b_suffix(os.path.basename(path)))) if collision else None
-        return publish_group([(staged, destination)], collision=next_name)[0]
+        from r2_preview_publish import prepare as prepare_preview
+        pairs,notes=prepare_preview([(staged,destination)],private,embed_metadata=False)
+        for status,path,reason in notes:
+            print('[preview] %s: %s (%s)'%(os.path.basename(path),status,reason),flush=True)
+        def next_name(path):
+            suffix='.png.gcode'
+            if path.endswith(suffix):
+                owner=path[:-len(suffix)]
+                return os.path.join(directory,b_suffix(os.path.basename(owner)))+suffix
+            return os.path.join(directory,b_suffix(os.path.basename(path)))
+        paths=publish_group(pairs, collision=next_name if collision else None,coherent=len(pairs)>1)
+        return paths[0]
 
 
 def _save_legacy_plot_request(directory, source, values, as_text=False):
@@ -35042,17 +35055,45 @@ def watch(directory, interval=5.0, once=False):
                     from r2_preview_publish import prepare as _prepare_previews
                     from r2_preview_data import is_preview
                     with tempfile.TemporaryDirectory(prefix='.r2-preview-',dir=directory) as tmp:
-                        pairs,notes=_prepare_previews(pairs,tmp,tick=tick,
-                            allow_gcode=(kind not in ('plot',)))
+                        pairs,notes=_prepare_previews(pairs,tmp,tick=tick)
                         _announce_preview_notes(notes)
                         result=publish(directory,output_job,pairs,tick=tick)
                     result=[path for path in result if not is_preview(path)]
                     _JOB_REPORT_CONTEXT.output_finalized=True
                     return result
                 from r2_output_group import publish_group
-                return publish_group(pairs,collision=collision,tick=tick,coherent=coherent)
+                # Legacy immediate callers do not have a journal, but their
+                # images still follow the same collision generation as owner.
+                from r2_preview_publish import prepare as _prepare_previews
+                from r2_preview_data import is_preview
+                import tempfile
+                with tempfile.TemporaryDirectory(prefix='.r2-preview-',dir=directory) as tmp:
+                    original=list(pairs)
+                    combined,notes=_prepare_previews(original,tmp,tick=tick)
+                    _announce_preview_notes(notes)
+                    owners={os.path.abspath(p) for _,p in original}
+                    def next_name(path):
+                        suffix='.png.gcode'
+                        if path.endswith(suffix) and os.path.abspath(path[:-len(suffix)]) in owners:
+                            owner=path[:-len(suffix)];new=collision(owner)
+                            owners.add(os.path.abspath(new))
+                            return new+suffix
+                        result=collision(path)
+                        if os.path.abspath(path) in owners:owners.add(os.path.abspath(result))
+                        return result
+                    result=publish_group(combined,collision=next_name if collision else None,
+                                         tick=tick,coherent=coherent or len(combined)>len(original))
+                    return [p for p in result if not is_preview(p)]
             def _publish_tree(builder):
-                if not tree_job:return builder(directory)
+                if not tree_job:
+                    paths,message=builder(directory)
+                    from r2_preview_publish import ensure_sibling
+                    from r2_preview_data import is_preview
+                    for path in paths:
+                        low=str(path).lower()
+                        if low.endswith(('.gcode','.gco','.g')) and not low.endswith('.stl.gcode') and not is_preview(path):
+                            _announce_preview_notes(ensure_sibling(path,path,tick=_job_tick))
+                    return paths,message
                 from r2_durable_tree import prepare, commit
                 work=prepare(directory,tree_job,tree_kind)
                 paths,message=builder(work)

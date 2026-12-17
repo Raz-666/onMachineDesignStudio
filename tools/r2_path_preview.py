@@ -180,6 +180,58 @@ def gcode_segments(path, max_segments=None, tick=None, segments=None):
     return segments, sorted(warnings)
 
 
+def plot_pen_height(path):
+    """Identify our generated pen plots using both header and start command.
+
+    The numerical drawing height is a generator setting, not a guess based on
+    the lowest encountered Z. Foreign files and filament plots are excluded.
+    """
+    import re
+    with open(path,'r',encoding='utf-8',errors='replace') as stream:
+        head=stream.read(262144)
+    if not re.search(r'(?m)^; R2-PLOT\b',head):return None
+    match=re.search(r'(?im)^; mode:\s*PEN\s*\|\s*draw Z\s+([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*\|',head)
+    starts=re.findall(r'(?im)^_PLOT_START\b([^;\n]*)',head)
+    if not match or len(starts)!=1:return None
+    words=starts[0].upper().split()
+    extrude=[word for word in words if word.startswith('EXTRUDE=')]
+    if extrude!=['EXTRUDE=0']:return None
+    z=float(match.group(1))
+    return z if math.isfinite(z) else None
+
+
+def pen_segments(path, draw_z, tick=None, segments=None):
+    """Render known R2 pen-down movements and tap dots, not travel moves."""
+    state=Shadow(assume_klipper_defaults=True,enable_arcs=True,
+                 klipper_passive=True,verified_r2_passive=True)
+    segments=[] if segments is None else segments
+    warnings={'Stiftposition kann durch Start-/Live-Einstellungen abweichen'}
+    with open(path,'r',encoding='utf-8',errors='replace') as stream:
+        for number,line in enumerate(stream,1):
+            if tick and number%2048==0:tick()
+            rec=state.process(line,number);kind=rec['kind']
+            if kind in ('unknown','tool'):
+                state.units_mm=1.0
+                warnings.add('Nicht unterstützter Befehl: Position/Zustand unbekannt')
+                continue
+            if kind not in ('move','arc'):continue
+            start,end=rec['start_mm'],rec['end_mm']
+            if any(end[axis] is None for axis in 'XYZ'):continue
+            b=tuple(end[axis] for axis in 'XYZ')
+            command=rec.get('command','')
+            if command != 'G1' or abs(b[2]-draw_z)>=1e-6:continue
+            params=rec.get('parameters',{})
+            # The writer emits an explicit G1 Z at each stroke/dot position,
+            # including when a prior G0 already moved Z down.
+            if 'Z' in params and not any(axis in params for axis in ('X','Y')):
+                segments.append((b,b))
+            if any(start[axis] is None for axis in 'XYZ'):continue
+            a=tuple(start[axis] for axis in 'XYZ')
+            if abs(a[2]-draw_z)<1e-6 and a[:2]!=b[:2]:
+                segments.append((a,b))
+    return segments,sorted(warnings)
+
+
 def obj_segments(path, max_segments=None, max_vertices=None, tick=None,
                  segments=None, spool_dir=None):
     segments=[] if segments is None else segments
@@ -217,7 +269,8 @@ def render_png(segments, size=512, tick=None, incomplete=False):
     if not segments: return None
     if not 32 <= size <= 1024: raise ValueError('invalid preview size')
     lo=[float('inf')]*3;hi=[float('-inf')]*3
-    for edge in segments:
+    for index,edge in enumerate(segments):
+        if tick and index % 2048 == 0:tick()
         for point in edge:
             for i in range(3):
                 lo[i]=min(lo[i],point[i]);hi[i]=max(hi[i],point[i])

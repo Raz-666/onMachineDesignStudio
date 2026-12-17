@@ -33,6 +33,12 @@ class PreviewPublication(unittest.TestCase):
         other=self.root/'other';other.write_bytes(b'user content')
         first=str(self.root/'out.gcode');pairs,notes=prepare([(str(self.src),first),(str(other),first+'.png.gcode')],str(self.root))
         self.assertEqual(2,len(pairs));self.assertTrue(any(n[0]=='omitted' for n in notes));self.assertEqual(b'user content',other.read_bytes())
+    def test_unmarked_png_gcode_filename_is_not_a_preview_filter(self):
+        target=str(self.root/'foreign.png.gcode')
+        pairs,notes=prepare([(str(self.src),target)],str(self.root))
+        self.assertEqual(target+'.png.gcode',pairs[1][1])
+        self.assertTrue(is_preview(pairs[1][0]))
+
     def test_sealed_sibling_replay_and_foreign_collision(self):
         from r2_preview_publish import ensure_sibling
         source_before=self.src.read_bytes();target=str(self.src)

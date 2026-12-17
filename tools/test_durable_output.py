@@ -14,6 +14,21 @@ class Interrupted(BaseException): pass
 
 
 class DurableOutput(unittest.TestCase):
+    def test_large_group_recovers_more_than_old_256_entries(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);source=root/'source.tmp';source.write_text('bytes')
+            pairs=[(str(source),str(root/('part-%03d.gcode'%i))) for i in range(260)]
+            real=os.link;calls=[]
+            def stop(src,dst,**kw):
+                calls.append(dst)
+                if len(calls)==140:raise Interrupted()
+                return real(src,dst,**kw)
+            with patch.object(output.os,'link',side_effect=stop):
+                with self.assertRaises(Interrupted):output.publish(str(root),'f'*32,pairs)
+            source.unlink();paths=output.recover(str(root),'f'*32)
+            self.assertEqual([target for _,target in pairs],paths)
+            self.assertTrue(all(Path(path).read_text()=='bytes' for path in paths))
+
     def test_partial_publication_recovers_same_group(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)/'gcodes';root.mkdir();dest=root/'Molds';dest.mkdir()

@@ -5,7 +5,8 @@
 Bei den üblichen dauerhaften Generator- und Pre-Print-Aufträgen erzeugt das
 System nach Möglichkeit ein perspektivisches PNG neben dem Ergebnis. Für
 G-Code zeichnet es die aus der Datei erkennbaren extrudierenden Bahnen. Für
-OBJ zeigt es die Kanten des tatsächlich exportierten Netzes. Die Anzeige ist
+OBJ zeigt es die Kanten des tatsächlich exportierten Netzes. Eigene R2-Stiftplots
+zeigen stattdessen die erkennbaren Stiftlinien und Punkte. Die Anzeige ist
 keine Simulation von Temperaturen, Beschleunigung, Materialverhalten oder
 Firmware. Es werden keine Flächen künstlich aufgefüllt oder geglättet.
 
@@ -50,8 +51,10 @@ Speicherplatz und Bearbeitungszeit hängen weiterhin von der Datei ab.
 
 Praktische und strikte Bausteinplatten erhalten ebenfalls eine Vorschau, sofern
 aus ihren Druckbahnen eine darstellbare Ansicht entsteht. Strikte Originaldateien
-bleiben unverändert; ihr Bild liegt daneben. Stiftplotter besitzen keine
-extrudierenden Bahnen und erhalten mit diesem Verfahren noch keine Stiftvorschau.
+bleiben unverändert; ihr Bild liegt daneben. Stiftplots zeigen die vom Generator gespeicherte Zeichenhöhe, Linien und
+Tipp-Punkte; Fahrten mit angehobenem Stift sind nicht eingezeichnet. Start- und
+Live-Einstellungen können die tatsächliche Stiftposition verändern, daher trägt
+diese Ansicht eine orange Leiste. Filamentplots werden wie Druckbahnen gerendert.
 Bei OBJ gilt die Vorschau dem exportierten Netz, das selbst gegenüber dem
 ursprünglichen G-Code vereinfacht sein kann.
 
