@@ -65,3 +65,50 @@ class TopRelief(unittest.TestCase):
             self.make(higher, top_surface=True)
         with self.assertRaisesRegex(ValueError, 'ordinary procedural'):
             self.make(top_surface=True, tilt=True)
+
+    def test_small_source_zhop_still_lifts_before_travel(self):
+        source=SOURCE.replace('G0 X45 Y46 F3000', 'G0 Z1.02 F300\nG0 X45 Y46 F3000\nG0 Z1 F300')
+        text,_=self.make(source,top_surface=True)
+        between=text.split('G0 Z1.02 F300',1)[1].split('G0 X45 Y46 F3000',1)[0]
+        self.assertIn('R2-TEXTURE top clearance',between)
+
+    def test_missing_top_marker_fails_without_published_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(d)/'part.gcode'
+            source.write_text(SOURCE.replace(';TYPE:Top surface',';TYPE:Sparse infill'))
+            with self.assertRaisesRegex(ValueError,'no supported top surface'):
+                tx.apply_texture(str(source),out_dir=d,mode='BUMPS',top_surface=True)
+            self.assertEqual([source],list(Path(d).iterdir()))
+
+    def test_durable_queue_snapshot_preserves_top_and_runs(self):
+        from test_queue_intake import IntakeTests
+        from r2_durable_queue import DurableQueue
+        import r2_queue_intake as intake
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir()
+            (root/'part.gcode').write_text(SOURCE)
+            rig,queue=IntakeTests().rig(root)
+            rig.p['save_variables']['variables']['preview_file']='part.gcode'
+            rig.cmd('TEXTURE_APPLY MODE=BUMPS PATTERN=GRID TOP=1')
+            request=queue.pending.get_nowait();self.assertEqual(1,request[2]['texture_top'])
+            intake.persist(*request)
+            db=DurableQueue(d);self.addCleanup(db.close)
+            jid,kind,snapshot=db.queued()[0]
+            payload=pp._intake_payload('texture',snapshot,str(root))
+            self.assertTrue(payload['args']['top_surface'])
+            self.assertEqual('intake:texture',kind)
+            frozen=intake.resolve_snapshot(str(root),payload['source_copy'])
+            out,info=tx.apply_texture(frozen,out_dir=str(root),**payload['args'])
+            self.assertEqual(2,info['top_moves']);self.assertTrue(Path(out).is_file())
+
+    def test_toolchain_preserves_top_and_generates_relief(self):
+        import toolchain,toolchain_steps
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(d)/'part.gcode';source.write_text(SOURCE)
+            params=toolchain.params_from_vars('texture',{'texture_top':1,'texture_mode':'BUMPS','texture_pattern':'GRID','texture_scale':10,'texture_zsize':10,'texture_amp':.35})
+            self.assertEqual(1,params['top_surface'])
+            preset=toolchain.preset_from_jobs([{'tool':'texture','params':params}],'test')
+            ok,errors=toolchain.validate_preset(preset);self.assertTrue(ok,errors)
+            dest=Path(d)/'result.gcode'
+            toolchain_steps.system_step_runner('texture',params)({},str(source),str(dest))
+            self.assertIn('R2-TEXTURE top start',dest.read_text())

@@ -420,7 +420,7 @@ def main():
         'als Top surface markierten Extrusionsbahnen erhalten ein räumliches, '
         'mit der Wand geteiltes Materialfeld und bis zu 0,12 mm Z-Relief. '
         'Nicht mit FUZZY, DISPLACE, MAP, Nahtmustern, Tilt oder Blur kombinieren. '
-        'Fehlende Slicer-Markierungen ergeben keine Oberseitenprägung. Höhere '
+        'Fehlende oder nicht unterstützte Slicer-Markierungen führen zu einer Fehlermeldung ohne Ergebnisdatei. Höhere '
         'Folgeextrusion und bestimmte kombinierte XYZ-Reisen werden abgelehnt. '
         'Druckbett, Bauteilhöhe, benachbarte Bauteile, Reisen, Düsenfreiheit und '
         'Firmware-Retract sind damit nicht allgemein kollisionsgeprüft. '

@@ -3727,7 +3727,11 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                             fo.write('G1 F%g ; R2-TEXTURE restore feed\n'%_modal_feed)
                         _top_written_z=None
                     if _source_z is not None:
-                        _top_written_z=None
+                        # A source Z-only hop changes the physical nozzle
+                        # height, not the fact that relief lies below it.
+                        # Keep tracking it so the next XY travel is raised
+                        # when the original hop was too small.
+                        _top_written_z=_source_z
                 if (g and g[0] == 'G1' and (cur_outer or (cur['all_is_wall'] if _active_obj_name[0] is not None else all_is_wall)
                                             or (cur_inner and mode == 'BUMPS'))
                         and g[4] is not None and (g[4] if e_rel else g[4] - last_e) > _MIN_E
@@ -3917,6 +3921,8 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                     retract_balance.scale(delta, 1.0)
                     last_e = last_e + delta
                 fo.write(ls + '\n')
+            if top_surface and not stats.get('top_moves', 0):
+                raise ValueError('texture top: no supported top surface extrusion found; no output published')
             fo.flush()
 
         info = {'normal_loops': len(_normal_spans), 'normal_ambiguous': _normal_ambiguous,
