@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.92`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.93`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -3540,7 +3540,12 @@ diagonally across the bed with the long bridge on top, plus one additional
 SHORT span at SHORT % hanging clearly BELOW the long bridge on its own lower
 tower — inspect both sags from the side. Normal start procedure, every tower
 + bridge is an exclude object. All bridging parameters are live: Live Tuning >
-Features > BRIDGE (speed %), fan, flow.
+Features > BRIDGE (speed %), fan, flow. Each request saves its own material,
+machine and bridge settings in the durable queue; wait for saved confirmation.
+It resumes after restart, and the result and path preview appear in Towers. Fan
+0 remains off. Heights are layer-aligned and adjusted to retain a planned 10 mm
+separation; extreme low height requests raise the long tower. Actual sag can
+still touch the lower bridge.
 
 ### 10.11 Ironing card (Maintenance > Ironing Cal.)
 
@@ -5933,7 +5938,7 @@ verwenden den bisherigen Konfigurationsweg.
 
 ## Calibration generator outputs (.66)
 
-Bridge and the older legacy nonce paths stage direct files privately. Normal
+Older legacy nonce paths stage direct files privately. Normal bridge,
 resonance and plot calibration requests are durable queue jobs; each resonance
 axis owns its CSV snapshot and its output. Names include `-Bridge`, `-Resonance`,
 `-ResonancePlot` or `-Plot`; collisions append `B`. Generated previews accompany

@@ -438,3 +438,16 @@ hinterlegt und bei vorübergehend fehlender Klipper-Verbindung automatisch
 wiederholbar, auch wenn die Veröffentlichung bereits abgeschlossen war.
 Direkte alte Aufrufe überlagern zwei Druckplatten bei kleinem Bett nicht mehr.
 Alte Nonce-Aufrufe bleiben synchron.
+
+## Fortschritt .93: dauerhafter Brückentest und Speicherbedarf
+
+BRIDGE_TEST speichert jeden Auftrag mit unabhängigen Maschinen-, Material- und
+Testparametern in der Queue; Ergebnis und Pfadvorschau werden gemeinsam
+wiederherstellbar veröffentlicht. Lüfterwert 0 bleibt 0 statt auf 255 zu
+springen. Bei sehr kleinen Höhen wird die lange Seite so angehoben, dass die
+geplanten Höhen mindestens 10 mm auseinanderliegen. Das ist keine Zusage
+über tatsächlichen Durchhang. Die G-Code-Erzeugung nutzt nun eine private
+Datei statt einer vollständigen Zeilenliste im RAM; die bisherige Begrenzung
+kurzer Fahrbewegungen bleibt erhalten. Für ein Referenzmodell war der erzeugte
+G-Code gegenüber .92 zeilengleich. PLOT_TEXT kann während eines laufenden
+Drucks zur Queue angemeldet werden. Alte Bridge-Nonce-Aufrufe bleiben synchron.

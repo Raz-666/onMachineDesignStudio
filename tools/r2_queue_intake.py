@@ -772,7 +772,7 @@ def _persist_locked(root, kind, values, request_id):
     whose commit outcome is uncertain must be inspected rather than retried
     with another id. Source revision is captured at acceptance time.
     """
-    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized', 'statusplot', 'plotcal', 'resonance') or not isinstance(values, dict):
+    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized', 'statusplot', 'plotcal', 'resonance', 'bridge') or not isinstance(values, dict):
         raise ValueError('invalid request')
     if len(request_id) != 32 or any(c not in '0123456789abcdef' for c in request_id):
         raise ValueError('invalid request id')
@@ -832,7 +832,7 @@ def _persist_locked(root, kind, values, request_id):
             finally: db.close()
         values['reso_sources_json']=saved if saved is not None else _freeze_resonance(root,values,request_id)
     source_key = {'range': 'range_src', 'blocks': 'blocks_src', 'texture': 'texture_file',
-                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src', 'stringart': 'stringart_src', 'giftbox': 'giftbox_src', 'shape': 'shape_src', 'seal': 'seal_src', 'ties': 'tie_src', 'angles': 'angle_src', 'moldblank': 'mold_blank_src', 'frame': 'frame_src', 'framelist': 'framelist_src', 'bricks': 'brick_src', 'figures': 'figures_src', 'brickkit': 'brickkit_src', 'labels': 'label_src', 'botanicals': 'botanical_src', 'filefix': 'filefix_src', 'obj': 'obj_src', 'optimized': 'opt_src', 'statusplot': 'statusplot_src', 'plotcal': 'plotcal_src', 'resonance': 'reso_src'}[kind]
+                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src', 'stringart': 'stringart_src', 'giftbox': 'giftbox_src', 'shape': 'shape_src', 'seal': 'seal_src', 'ties': 'tie_src', 'angles': 'angle_src', 'moldblank': 'mold_blank_src', 'frame': 'frame_src', 'framelist': 'framelist_src', 'bricks': 'brick_src', 'figures': 'figures_src', 'brickkit': 'brickkit_src', 'labels': 'label_src', 'botanicals': 'botanical_src', 'filefix': 'filefix_src', 'obj': 'obj_src', 'optimized': 'opt_src', 'statusplot': 'statusplot_src', 'plotcal': 'plotcal_src', 'resonance': 'reso_src', 'bridge': 'bridge_src'}[kind]
     source = str(values.get(source_key) or '')
     if kind == 'brickkit' and not source:
         # INDEX is resolved once by the asynchronous intake, before SAVED.
@@ -867,7 +867,7 @@ def _persist_locked(root, kind, values, request_id):
                 or any(part in ('', '.', '..') for part in source.split('/'))
                 or any(ord(c) < 32 or ord(c) == 127 or c in '\\";#' for c in source)):
             raise ValueError('invalid brick kit source')
-    is_spiral = kind in ('resonance', 'plotcal', 'statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
+    is_spiral = kind in ('bridge', 'resonance', 'plotcal', 'statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     if is_spiral:
         source = ''
     if kind == 'plot' and (not source or source != source.strip() or source.startswith('/')
@@ -1401,7 +1401,7 @@ class QueueIntake:
 
     def cmd_submit(self, gcmd):
         kind = gcmd.get('KIND', '').lower()
-        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized', 'catalogplan', 'statusplot', 'plotcal', 'resonance') or not self.root:
+        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized', 'catalogplan', 'statusplot', 'plotcal', 'resonance', 'bridge') or not self.root:
             raise gcmd.error('R2 queue unavailable or unsupported request')
         # Copy only bounded primitives, never hold Klipper status objects in the
         # worker. SAVE_VARIABLE commands before this call have already executed.
@@ -1419,10 +1419,12 @@ class QueueIntake:
             gcmd.respond_info('[queue] Praxis preparation pending storage - source not yet accepted')
             return
         prefix = {'range': 'range_', 'blocks': 'blocks_', 'texture': 'texture_',
-                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_', 'stringart': 'stringart_', 'giftbox': 'giftbox_', 'shape': 'shape_', 'seal': 'seal_', 'ties': 'tie_', 'angles': 'angle_', 'moldblank': 'mold_', 'frame': 'frame_', 'framelist': 'framelist_', 'bricks': 'brick_', 'figures': 'figures_', 'brickkit': 'brickkit_', 'labels': 'label_', 'botanicals': 'botanical_', 'filefix': 'filefix_', 'obj': 'obj_', 'optimized': 'opt_', 'statusplot': 'statusplot_', 'plotcal': 'plotcal_', 'resonance': 'reso_'}[kind]
+                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_', 'stringart': 'stringart_', 'giftbox': 'giftbox_', 'shape': 'shape_', 'seal': 'seal_', 'ties': 'tie_', 'angles': 'angle_', 'moldblank': 'mold_', 'frame': 'frame_', 'framelist': 'framelist_', 'bricks': 'brick_', 'figures': 'figures_', 'brickkit': 'brickkit_', 'labels': 'label_', 'botanicals': 'botanical_', 'filefix': 'filefix_', 'obj': 'obj_', 'optimized': 'opt_', 'statusplot': 'statusplot_', 'plotcal': 'plotcal_', 'resonance': 'reso_', 'bridge': 'bridge_'}[kind]
         values = {str(k): v for k, v in variables.items()
                   if str(k).startswith(prefix) or k in ('material', 'gen_version')}
-        if kind == 'resonance':
+        if kind == 'bridge':
+            values={str(k):v for k,v in variables.items() if str(k).startswith('bridge_') or k=='material'}
+        elif kind == 'resonance':
             axis=gcmd.get('AXIS','BOTH').upper();mode=gcmd.get('MODE','PRINT').upper()
             if axis not in ('X','Y') or mode not in ('PRINT','PLOT'):
                 raise gcmd.error('invalid resonance axis or mode')
@@ -1582,6 +1584,8 @@ class QueueIntake:
                       'texture_dir': gcmd.get('DIR', 'OUT'),
                       'gen_version': gcmd.get_int('VERSION', 1, minval=1, maxval=99)}
         machine=snapshot_machine(self.printer,self.reactor.monotonic())
+        if kind == 'bridge' and machine is None:
+            raise gcmd.error('Bridge NOT saved - bed/nozzle settings unavailable')
         if kind == 'resonance' and machine is None:
             raise gcmd.error('Resonance NOT saved - bed/nozzle settings unavailable')
         if kind == 'framelist' and machine is None:

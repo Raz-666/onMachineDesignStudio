@@ -368,7 +368,7 @@ def _render_fig2(p_brg, info_brg, out_png):
             fill=(179, 38, 30), font=font(18, bold=True))
 
     dr.text((pb[0] + 24, pb[3] - 72),
-            'Auch durchhängende Fäden der langen Brücke berühren nie die kurze Brücke!',
+            'Geplanter Abstand mindestens 10 mm; Durchhang am Druck beobachten.',
             fill=(45, 55, 68), font=font(16, bold=True))
     dr.text((pb[0] + 24, pb[3] - 40),
             '5 Einzelobjekte: TOWER_A · TOWER_B · TOWER_C · BRIDGE_SHORT · BRIDGE_LONG',
@@ -430,7 +430,7 @@ def build_pdf(out_pdf):
             ['Kenngröße', 'Wert im R2-D2-System (Code-Wahrheit aus r2_postproc.py)'],
             [
                 ['LCD-Menüpfade', 'Tools &gt; Geometry (GEN_SHAPE)  ·  Maintenance &gt; Bridging (BRIDGE_TEST)'],
-                ['Ausgabeordner', 'gcodes/Shapes/Vnn_Shape_...gcode  ·  gcodes/Towers/Vnn_Bridge_...gcode'],
+                ['Ausgabeordner', 'gcodes/Shapes/…  ·  gcodes/Towers/160mm30pct-Bridge.gcode' ],
                 ['4 Grundkörper-Familien', 'TRIANGLE · SQUARE (Quadrat / Rechteck) · POLY (3..12 Ecken) · CYLINDER (rund=48 / 3..64 Seg.)'],
                 ['Spiralvasen-Automatik', 'Walls = 1 aktiviert echte 3D-Helix (stetiger Z-Anstieg, 0 Layer-Sprünge, 0 Deckel)'],
                 ['Wanddicken-Vorrang', 'Wall t &gt; 0 mm berechnet walls = round(wall_thick / wid) automatisch'],
@@ -500,14 +500,24 @@ def build_pdf(out_pdf):
             '45°-Bettdiagonalen <b>d = (1/√2, 1/√2)</b>:'
         )
         st += FORMULA(
-            'Maximale Diagonal-Spannweite:  L_max = min(u_w - tower,  u_h - tower) · √2<br/>'
+            'Konservative maximale Spannweite: L_max = min(u_w, u_h) · √2 - 2 · (tower + 2 · brim)<br/>'
             'Turmpositionen:  A = C_Bett - (L/2)·d,   B = C_Bett + (L/2)·d,   C = A + (L · short_pct/100)·d<br/>'
             'Garantierter Höhenabstand:     n_short &lt;= n_long - ceil(10,0 mm / LH)   =&gt;   ΔZ &gt;= 10,0 mm!<br/>'
             'Strang-Auflager im Turm:       Ankertiefe = 0,8 mm in die Turmwand,  n_Stränge = floor(tower / wid)',
             'Wählt der Benutzer z. B. H long = 26 mm und H short = 22 mm, kürzt make_bridge() '
-            'Turm C automatisch auf 16,1 mm herunter, damit zwischen beiden Brücken mindestens '
-            '10 mm freie Luft verbleiben: Selbst wenn die lange Brücke stark durchhängt, bleibt '
-            'die kurze Referenzbrücke darunter völlig unberührt und auswertbar!'
+            'Turm C automatisch auf etwa 16,1 mm herunter. Die geplanten Brückenhöhen unterscheiden '
+            'sich dadurch um mindestens 10 mm. Bei sehr niedrigem H long wird dieser Wert auf die '
+            'kleinste passende Schichthöhe angehoben. Starker realer Durchhang kann trotzdem berühren.'
+        )
+        st += P(
+            '<b>Bedienablauf:</b> Unter Maintenance &gt; Bridging Spannweite, Kurzanteil, Turmhöhen, '
+            'Turm und Brückenlagen sowie Tempo und Lüfter einstellen. Create file startet noch keinen '
+            'Druck: Jeder Auftrag speichert Material, Maschinen- und Testwerte einzeln. Auf die '
+            'Speicherbestätigung warten; nach Neustart setzt die Queue fort. Das Ergebnis und seine '
+            'Bahnenvorschau liegen in Towers. Bei belegtem Namen entsteht ein weiterer B-Name. '
+            'Danach die Datei ausdrücklich auswählen und starten. 0 Prozent Lüfter bleibt 0. '
+            'Die angepassten Höhen stehen im Dateikopf; während des Drucks sind Lüfter, Flow '
+            'und Brückentempo über Live Tuning erreichbar.'
         )
         st += B(
             '<b>Fünf Einzelobjekte &amp; R96-Freiluftsperre:</b> Jeder Stützturm und jede '

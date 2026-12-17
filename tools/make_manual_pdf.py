@@ -1741,7 +1741,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
   P('Tools &gt; Gift packages: choose box or handbag style and one of three presets, then width, depth and height. The last edited dimension has priority when fitting to the configured bed including tab and adhesion reserves. Queue the file and select it explicitly in SD Card &gt; Generated.'),
   P('Choose one to three layers, optional brim or skirt and ironing. Default feature speed is 30 mm/s. The first layer connects the net; upper layers leave thinner fold bands. Slots, flaps and handle locks depend on nozzle and material. Check the preview and test the fit and fold durability; physical closure and strength are not yet established.'),
   P('Lithophane, image stamps and ColorPic stage direct outputs privately and verify the image revision before publishing without overwriting. Stamp and separate handle publication rolls back on handled errors, but is not atomic across a power loss.'),
-  P('RESONANCE_DIAGRAM MODE=PRINT or MODE=PLOT: X and Y are independent saved jobs. Each copies its newest usable measurement CSV before saved confirmation, freezes plot and machine settings, and resumes after restart. If one CSV is absent, that axis reports the failure while the other can still run. Each result and preview is published in Towers with a Resonance or ResonancePlot marker and B on collision. After reading the table use Vibration Cal > Apply result or SHAPER_RESULT. Stored recommendations are retried if Klipper is temporarily unreachable. CSVs are limited to 8 MiB and 20000 rows. The older nonce path and Bridge remain synchronous.'),
+  P('RESONANCE_DIAGRAM MODE=PRINT or MODE=PLOT: X and Y are independent saved jobs. Each copies its newest usable measurement CSV before saved confirmation, freezes plot and machine settings, and resumes after restart. If one CSV is absent, that axis reports the failure while the other can still run. Each result and preview is published in Towers with a Resonance or ResonancePlot marker and B on collision. After reading the table use Vibration Cal > Apply result or SHAPER_RESULT. Stored recommendations are retried if Klipper is temporarily unreachable. CSVs are limited to 8 MiB and 20000 rows. The older nonce paths remain synchronous.'),
   H2('5.6 Lithophanes — photos that glow (+ spray stencils)'),
   P("Turn any picture into a back-lit relief print: dark areas print thick, light areas thin — held against a "
     "lamp or window the photo appears. No slicer, no modeling, no manual image editing: upload a .png/.jpg into "
@@ -2415,7 +2415,10 @@ chapter('10','Calibration — the ladder to good prints',
   H2('10.10 Bridging (Maintenance > Bridging)'),
   P("GENERATED test: LEN (default 160 mm) + a SHORT span at 10–50 percent of it hanging clearly BELOW the long "
     "bridge on its own lower tower — inspect both sags from the side. Every parameter live: Live Tuning > "
-    "Features > BRIDGE (speed percent), fan, flow. Every tower and bridge is an exclude object."),
+    "Features > BRIDGE (speed percent), fan, flow. Every tower and bridge is an exclude object. "
+    "Each request freezes machine, material and bridge settings in the durable queue. Wait for saved confirmation; "
+    "after restart it resumes and publishes the result and path preview in Towers. Zero fan remains zero. "
+    "Heights are aligned to layers and adjusted for at least 10 mm planned separation; actual sag can still touch."),
   H2('10.11 Ironing card (Maintenance > Ironing Cal.)'),
   P("SD erstellen twice, then separately SD Start twice. Frozen shared FIFO, no autostart. "
     "CARDS 1–6, dense bases printed layer-major, contacting 2mm brim, L1 half base feed, fresh mesh. "

@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.92'
+POSTPROC_RELEASE = 'R2-2026-12-12.93'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -12220,10 +12220,45 @@ def make_status_plot(out=None, var_path=None, host='127.0.0.1', port=7125, snaps
 #  purge line, temperatures) because it is a regular R2 print file.
 # ======================================================================================
 
+class _BridgeLineSpool:
+    """Write bridge G-code incrementally while preserving the move-rate cap."""
+    _move = re.compile(r'^G[01] X([-0-9.]+) Y([-0-9.]+).*? F([0-9]+)')
+    def __init__(self, stream):
+        self.stream=stream
+        self.previous_xy=None
+    def append(self, line):
+        point=self._move.match(line)
+        if point:
+            xy=(float(point[1]),float(point[2]))
+            if self.previous_xy is not None:
+                distance=math.hypot(xy[0]-self.previous_xy[0],xy[1]-self.previous_xy[1])
+                if distance>0:
+                    safe_feed=max(1,int(distance*60*300))
+                    if int(point[3])>safe_feed:
+                        line=re.sub(r' F[0-9]+',' F%d'%safe_feed,line,count=1)
+            self.previous_xy=xy
+        self.stream.write(line+'\n')
+
+
+def _bridge_spooled(generator):
+    """A private, automatically closed file replaces the in-memory line list."""
+    import functools,inspect,tempfile
+    signature=inspect.signature(generator)
+    @functools.wraps(generator)
+    def wrapper(*args,**kwargs):
+        bound=signature.bind(*args,**kwargs);bound.apply_defaults()
+        with tempfile.TemporaryFile(mode='w+t',encoding='utf-8',newline='\n',
+                                    dir=bound.arguments['out_dir']) as spool:
+            bound.arguments['_bridge_spool']=spool
+            return generator(*bound.args,**bound.kwargs)
+    return wrapper
+
+
+@_bridge_spooled
 def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1,
                 tower=10.0, bridge_layers=1, speed=20.0, fan=255,
                 layer_h=0.2, first_h=0.28, material='PLA', bed=None,
-                bed_margin=8.0, nozzle=0.6, out_dir='.'):
+                bed_margin=8.0, nozzle=0.6, out_dir='.', preview=True, _bridge_spool=None):
     """R64: generate the bridging test file. Returns (path, info)."""
     length = float(length)
     short_pct = int(short_pct)
@@ -12260,7 +12295,8 @@ def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1
     speed = max(5.0, min(speed, 80.0))
     fan = max(0, min(fan, 255))
     # layer-aligned tower heights
-    nl = max(8, int(round((h_long - first_h) / layer_h)) + 1)
+    nl = max(6 + int(math.ceil(10.0 / layer_h)),
+             int(round((h_long - first_h) / layer_h)) + 1)
     h_long = first_h + (nl - 1) * layer_h
     ns = int(round((h_short - first_h) / layer_h)) + 1
     # the short bridge must hang CLEARLY below the long one (>= 10mm air, so a
@@ -12300,7 +12336,7 @@ def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1
                (c1[0] - p[0] * tower / 2.0, c1[1] - p[1] * tower / 2.0)]
         return '[' + ','.join('[%.1f,%.1f]' % (x, y) for x, y in pts) + ']'
 
-    L = []
+    L = _BridgeLineSpool(_bridge_spool)
     a = L.append
     a(_core_stamp())      # R186: the R166 stamp for the normalize-bypassers
     a('; R2-BRIDGE generated bridging test (R64) - start it like any other file')
@@ -12393,6 +12429,7 @@ def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1
         L.append('EXCLUDE_OBJECT_END NAME=%s' % name)
 
     for li in range(1, total_layers + 1):
+        _job_tick()
         z = round(first_h + (li - 1) * layer_h, 3)
         L.append(';LAYER_CHANGE')
         L.append(';Z:%.3f' % z)
@@ -12423,29 +12460,13 @@ def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1
     a('RESPOND MSG="[bridge] done - inspect sag + stringing - better bridges: higher speed, more fan, less flow"')
     a('PRINT_END')
 
-    # Local serialized-geometry rate cap: rotated fill starts can create
-    # 0.07mm positioning hops. Keep them, but never emit a 1000+ moves/s
-    # micro-travel. Use the ACTUAL rounded coordinates, not ideal vertices.
-    previous_xy = None
-    for index, line in enumerate(L):
-        point = re.match(r'^G[01] X([-0-9.]+) Y([-0-9.]+).*? F([0-9]+)', line)
-        if not point:
-            continue
-        xy = (float(point[1]), float(point[2]))
-        if previous_xy is not None:
-            distance = math.hypot(xy[0]-previous_xy[0], xy[1]-previous_xy[1])
-            if distance > 0:
-                safe_feed = max(1, int(distance * 60 * 300))
-                if int(point[3]) > safe_feed:
-                    L[index] = re.sub(r' F[0-9]+', ' F%d' % safe_feed, line, count=1)
-        previous_xy = xy
-
     def write_bridge(path):
+        _bridge_spool.flush(); _bridge_spool.seek(0)
         with open(path, 'w', encoding='utf-8', newline='\n') as stream:
-            stream.write('\n'.join(L) + '\n')
+            shutil.copyfileobj(_bridge_spool, stream, 1024 * 1024)
         process(path)
     out, fname, _ = _publish_generated_callback(
-        out_dir, '%dmm%dpct' % (round(length), short_pct), 'Bridge', write_bridge)
+        out_dir, '%dmm%dpct' % (round(length), short_pct), 'Bridge', write_bridge, preview=preview)
     info = {'file': fname, 'length': round(length, 1), 'short_len': round(slen, 1),
             'short_pct': short_pct, 'h_long': round(h_long, 1), 'h_short': round(h_short, 1),
             'tower': tower, 'layers': total_layers, 'bridge_layers': bridge_layers,
@@ -32620,7 +32641,7 @@ def _texture_watch_params(rv, map_path, bed):
 def _intake_payload(kind, snapshot, directory):
     """Convert the saved Klipper snapshot without refreshing its revisions."""
     values = dict(snapshot['values'])
-    no_source = kind in ('resonance', 'plotcal', 'statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
+    no_source = kind in ('bridge', 'resonance', 'plotcal', 'statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     revision = tuple(snapshot.get('revision') or ())
     if no_source:
         if snapshot.get('source') or revision:
@@ -32655,7 +32676,24 @@ def _intake_payload(kind, snapshot, directory):
     def frozen_nozzle():return payload['machine']['nozzle'] if 'machine' in payload else _gen_nozzle(directory)
     if snapshot.get('source_copy'):
         payload['source_copy'] = snapshot['source_copy']
-    if kind == 'resonance':
+    if kind == 'bridge':
+        if 'machine' not in payload: raise ValueError('bridge machine settings unavailable')
+        def number(key, default, low, high, integer=False):
+            try:value=float(values.get(key,default))
+            except (ValueError,TypeError): raise ValueError('invalid bridge setting '+key)
+            if not math.isfinite(value) or not low <= value <= high or (integer and value != int(value)):
+                raise ValueError('invalid bridge setting '+key)
+            return int(value) if integer else value
+        material=str(values.get('material','PLA') or 'PLA').upper()
+        if not re.fullmatch(r'[A-Z0-9][A-Z0-9.+-]{0,19}',material):raise ValueError('invalid bridge material')
+        payload['args']=dict(length=number('bridge_len',160,40,400),
+            short_pct=number('bridge_pct',30,10,60,True),
+            h_long=number('bridge_h_long',35,1,300),h_short=number('bridge_h_short',18,1,300),
+            tower=number('bridge_tower',10,6,20),bridge_layers=number('bridge_layers',1,1,3,True),
+            speed=number('bridge_speed',20,5,80),fan=number('bridge_fan',255,0,255,True),
+            layer_h=number('bridge_layer_h',.2,.06,.34),first_h=number('bridge_first_h',.28,.08,.42),
+            material=material)
+    elif kind == 'resonance':
         from r2_queue_intake import resolve_snapshot, PLOT_SETTING_KEYS
         axis=str(values.get('reso_axis','')).lower();mode=str(values.get('reso_mode','')).lower()
         if axis not in ('x','y') or mode not in ('print','plot') or 'machine' not in payload:
@@ -35157,14 +35195,14 @@ def watch(directory, interval=5.0, once=False):
     def _durable_job(kind, payload):
         # Journal records are data, not executable Python. Constrain the source
         # again after reboot and refuse ordinary file replacement/edits.
-        no_source = kind in ('resonance', 'plotcal', 'statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals', 'catalogplan') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
+        no_source = kind in ('bridge', 'resonance', 'plotcal', 'statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals', 'catalogplan') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
         revision = tuple(payload.get('revision') or ())
         def run():
             # Final publication receipts belong to the durable id, not the
             # transient worker thread. Finish them before running a generator
             # again after power loss.
             receipt_kinds=('filefix','labels','shape','seal','ties','angles','moldblank','frame','framelist',
-                           'bricks','figures','brickkit','giftbox','stringart','plot','statusplot','plotcal','resonance','litho',
+                           'bricks','figures','brickkit','giftbox','stringart','plot','statusplot','plotcal','resonance','bridge','litho',
                            'colorpic','stencil','toolchain','mold','range','scale','twist','mirror',
                            'cake','texture','optimized','obj')
             job_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None)
@@ -35885,6 +35923,18 @@ def watch(directory, interval=5.0, once=False):
                     target = os.path.join(output_dir, stem + '-StringArt.gcode')
                     outputs = _publish_final([(output, target)], collision=lambda p: os.path.join(
                         output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
+            elif kind == 'bridge':
+                import tempfile
+                output_dir = _gensub(directory, 'towers')
+                with tempfile.TemporaryDirectory(prefix='.r2bridge-',dir=output_dir) as private:
+                    staged, info = make_bridge(out_dir=private,bed=job_bed(),nozzle=job_nozzle(),
+                                               preview=False,**payload['args'])
+                    if os.path.dirname(os.path.abspath(staged))!=os.path.abspath(private):
+                        raise ValueError('invalid bridge output')
+                    outputs=_publish_final([(staged,os.path.join(output_dir,info['file']))],
+                                           collision=_preview_group_collision,tick=_job_tick)
+                    _job_report('RESPOND MSG="Bridge: %.0fmm long, %.0fmm short, height gap %.1fmm"' %
+                                (info['length'],info['short_len'],info['h_long']-info['h_short']))
             elif kind == 'resonance':
                 import tempfile
                 from r2_queue_intake import resolve_snapshot
