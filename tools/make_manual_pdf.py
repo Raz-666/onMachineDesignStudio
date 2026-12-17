@@ -2045,6 +2045,7 @@ chapter('5.21','Toolchain &amp; Casting molds (R259 / R270–R273)',
     "oversized blocks, dowel/wall clashes (Pin D + 1.5 mm > Wall) or sector bridges > 25 mm refuse cleanly "
     "without writing half a file. Surface modes: STANDARD (60 mm/s), FINE (parting face ironed at 15% flow + "
     "20 mm/s), FUZZY (deterministic inward-only cavity jitter <= 0.12 mm for a matte cast)."),
+  P('Direct source and blank molds stage privately and publish finished plates without overwriting; multi-plate collisions use a shared B suffix. Blank molds create their own temporary parametric body and remove it afterward. Queue plates remain independent jobs; a power loss can leave a partial direct set.'),
   P("<b>Parametric blank molds (R273):</b> Tools > Casting molds > Blank molds builds MEDALLION, PLAQUE or "
     "tapered BAR molds without any source file — including a vertical-walled boss (Seat depth > 0) that casts "
     "a flush relief pocket into the top face for Lithophane, ColorPic or StringArt inlays (full equations and "

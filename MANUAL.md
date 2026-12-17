@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.69`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.70`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -2935,6 +2935,11 @@ side-split mold first** — the professional figure mold:
   mold — a side split needs a standing body (≥ 6 mm in X).
 
 **Parametric blank molds & relief seat (R273 — LCD: `Tools > Casting molds > Blank molds`)**
+
+The generator creates its own parametric blank silhouette as a private
+intermediate, then removes it; only the finished mold plate files remain.
+Direct mold files use a `Mold` marker (with plate numbers when needed) and
+`B` on collision. Queue plates remain independent jobs.
 
 No source file needed: pick MEDALLION (`Diameter` 15–100 mm × `Thickness`
 4–25 mm), PLAQUE (`Plaque W` × `Plaque H` 20–150 mm, `Corner R` 0–12 mm), or
@@ -5905,3 +5910,13 @@ files in a direct set; handled errors roll back the set where possible. A
 power loss can leave a partial visible set or hidden work files. Queued split
 plates remain independent durable jobs with their own receipts and collision
 names. Existing files are not renamed.
+
+## Direct mold publication (.70)
+
+Direct source-based and parametric blank molds build privately and publish
+finished plates without overwriting. Source-based results preserve existing
+operation markers and verify the source revision before publishing. A direct
+multi-plate set shares its collision suffix; handled failures roll it back
+where possible. A power loss can leave a partial set or hidden work files.
+Blank molds always create their own parametric silhouette; that intermediate
+is removed after use and is not a selectable output.

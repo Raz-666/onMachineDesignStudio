@@ -157,6 +157,17 @@ einen Teilsatz oder versteckte Arbeitsdateien hinterlassen. Queueplatten
 bleiben eigenständige dauerhafte Jobs. Der Hinweis am Ende einer direkt
 erzeugten Platte nennt kein vorab geratenes Kollisionsziel mehr.
 
+### Gussformen direkt (.70)
+
+Direkte Formen behalten den Basisnamen und vorhandene Werkzeugmarker, z. B.
+`Modell-Mold1-S110-Shape`; Blank Mold erzeugt seinen eigenen parametrischen
+Grundkörper privat und verwendet z. B. `Medallion-Mold1`. Ein temporärer
+Kontur-Grundkörper ist kein sichtbares Druckergebnis und wird entfernt; das
+Metadatum `blank.file` ist deshalb `None`. Mehrere direkt erzeugte Platten
+bekommen bei Kollision gemeinsam `B`, behandelte Fehler werden bestmöglich
+zurückgerollt. Stromausfall ist nicht gruppenatomar. In der Queue bleiben die
+Platten getrennte dauerhafte Jobs; alte Dateien werden nicht umbenannt.
+
 ## Offene Abarbeitung (Fein-Reinigung, gleiche Regel)
 
 - Verbleibende direkte Generator-Alt-Stellen (`V%02d_…` + `_next_gen_version`):

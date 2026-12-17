@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.69'
+POSTPROC_RELEASE = 'R2-2026-12-12.70'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -17332,6 +17332,77 @@ def make_giftbox(width=30, depth=30, height=30, variant='BOX', layers=2,
                     'clearance':clearance,'experimental':True}
 
 
+def _atomic_mold_generation(blank=False):
+    """Stage complete mold plates and publish without overwriting existing files.
+
+    A blank creates its own private silhouette; it is not a printable result.
+    Source-based molds bind publication to the accepted source revision.
+    """
+    import functools
+    import inspect
+    import tempfile
+    from r2_output_group import publish_group
+    from r2_output_names import b_suffix, insert_marker
+
+    def decorate(generator):
+        signature = inspect.signature(generator)
+        @functools.wraps(generator)
+        def run(*args, **kwargs):
+            bound = signature.bind(*args, **kwargs)
+            bound.apply_defaults()
+            directory = os.path.abspath(os.fspath(bound.arguments['out_dir']))
+            source = None if blank else os.fspath(bound.arguments['src'])
+            revision = None if blank else _preview_key('', source)
+            if not blank and revision is None:
+                raise ValueError('mold source missing or not a regular file')
+            with tempfile.TemporaryDirectory(prefix='.r2mold-build-', dir=directory) as private:
+                bound.arguments['out_dir'] = private
+                output, info = generator(*bound.args, **bound.kwargs)
+                if not blank and _preview_key('', source) != revision:
+                    raise ValueError('mold source changed during generation')
+                if blank and info.get('blank'):
+                    # The reference was deliberately private and is removed
+                    # with the build directory, not a selectable print file.
+                    info['blank']['file'] = None
+                    info['blank']['reference'] = 'temporary parametric silhouette'
+                    if 'source' in info:
+                        info['source'] = 'parametric blank'
+                if bound.arguments['plan_only']:
+                    return output, info
+                names = info.get('files')
+                if (not isinstance(names, list) or not names or len(set(names)) != len(names) or
+                        any(not isinstance(name, str) or os.path.basename(name) != name for name in names) or
+                        os.path.dirname(os.path.abspath(output)) != os.path.abspath(private) or
+                        os.path.basename(output) != names[0]):
+                    raise ValueError('mold returned invalid output paths')
+                index = bound.arguments['plate_index']
+                pairs = []
+                for i, name in enumerate(names):
+                    staged = os.path.join(private, name)
+                    with open(staged, 'rb') as stream:
+                        import stat
+                        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                            raise ValueError('mold output is not a regular file')
+                        os.fsync(stream.fileno())
+                    number = (str(index + 1) if index is not None else
+                              str(i + 1) if len(names) > 1 else '')
+                    marker = 'Mold' + number
+                    if blank:
+                        stem = str(info['blank']['shape']).title() + '-' + marker
+                    else:
+                        stem = insert_marker(os.path.basename(source), marker)
+                    pairs.append((staged, os.path.join(directory, stem + '.gcode')))
+                tick = bound.arguments.get('tick') or _job_tick
+                outputs = publish_group(pairs, collision=lambda path: os.path.join(
+                    directory, b_suffix(os.path.basename(path))), tick=tick, coherent=True)
+                info['file'] = os.path.basename(outputs[0])
+                info['files'] = [os.path.basename(path) for path in outputs]
+                return outputs[0], info
+        return run
+    return decorate
+
+
+@_atomic_mold_generation()
 def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
               funnel='CONICAL', vent_d=2.5, pin_d=3.0, draft=0.0,
               surface='STANDARD', part='BOTH', plane='AUTO', z_off=0.0,
@@ -19936,6 +20007,7 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
     return os.path.join(out_dir, files[0]), info
 
 
+@_atomic_mold_generation(blank=True)
 def make_mold_blank(shape='MEDALLION', dia=40.0, thick=8.0,
                     pocket_d=0.0, pocket_t=2.0,
                     width=60.0, height=40.0, corner=4.0,
@@ -19975,7 +20047,7 @@ def make_mold_blank(shape='MEDALLION', dia=40.0, thick=8.0,
     must fit the top cavity (make_mold's 2-cell clearance check), the
     pocket needs a floor under it (2 spare layers) and a rim around
     it (>= 4mm). Returns (first_path, info); info['blank'] carries the
-    shape parameters and the reference file name.
+    shape parameters. The private reference is removed after generation.
     """
     shape = str(shape or 'MEDALLION').upper()
     if shape not in ('MEDALLION', 'PLAQUE', 'BAR'):

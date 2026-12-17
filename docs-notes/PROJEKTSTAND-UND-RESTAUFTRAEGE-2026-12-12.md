@@ -189,3 +189,18 @@ ist die Satzpublikation nicht atomar. Getrennte Queueplatten behalten ihre
 eigenen Auftragsdaten und Belege. 262 gezielte Tests einschließlich Queue,
 Mehrplatten, Kollisionen, Abbruch, Nachbearbeitungsfehler und Ketten bestanden.
 Mechanische Passung und vollständiger Abgleich der Primärquellen bleiben offen.
+
+## Fortschritt .70: Gussformen und Blank-Grundkörper
+
+Direkte quellbasierte und parametrische Gussformen schreiben zunächst privat
+und veröffentlichen fertige Platten ohne Überschreiben. Ein direkt erzeugter
+Mehrplattensatz erhält bei Kollision dieselbe B-Generation. Quellbasierte
+Formen prüfen die Dateirevision vor Veröffentlichung und bewahren ältere
+Werkzeugmarker. Blank Mold erzeugt weiterhin ausdrücklich seinen eigenen
+parametrischen Grundkörper; die interne Konturdatei wird anschließend entfernt
+und `blank.file` ist `None`, statt ein unsichtbares Druckergebnis vorzutäuschen.
+Queueplatten bleiben unabhängig und dauerhaft. Stromausfall kann einen
+Teilsatz oder verborgene Arbeitsdateien hinterlassen; die Revision ist kein
+exklusiver Schutz vor beliebigen Fremdschreibern. 168 gezielte Tests zu
+Formen, Wiederanlauf, Werkzeugketten und Ausgabe bestanden; die reale
+mechanische Passung und der Primärquellen-Einzelabgleich bleiben offen.
