@@ -209,7 +209,7 @@ Prüfungen sind keine exklusive Sperre für Fremdprogramme.
 ## Offene Abarbeitung (Fein-Reinigung, gleiche Regel)
 
 - Verbleibende direkte Generator-Alt-Stellen (`V%02d_…` + `_next_gen_version`):
-  z. B. Statusplot und weitere einzeln auf die Konvention umstellen
+  verbliebene Stellen einzeln auf die Konvention umstellen; Statusplot ist seit .74 umgestellt
   (keine V-Nummern, keine `_`, Marker-Kette). **Die Regel gilt ab
   jetzt auch für sie** – Schritt-folgt-Schritt, wie besprochen.
 - Toolchain-Zwischennamen (`V%02d_`-Job-Arbeitsstände) sind intern
@@ -232,14 +232,16 @@ E/Flow je betroffenem Segment neu berechnen und sein Modell dokumentieren.
 | Werkzeug | Flow-Modell | Status |
 |---|---|---|
 | Scale X/Y | E × sx·sy (Flächenfaktor = exaktes Volumen unter affiner Abbildung; Taper/Middle: lokaler Faktor) | vorhanden |
-| Twist | E × 1.0 – Starrrotation je Schicht, Längen bleiben (verifiziert) | korrekt so |
+| Twist | Positive Materialextrusion folgt der Veränderung der XY-Pfadlänge; horizontale Starrrotation erhält die Länge, höhenveränderliche Pfade werden segmentiert | umgesetzt für unterstützte Bewegungen |
 | Mirror | E × 1.0 (starr) | ok |
 | Range/Cake | E × 1.0 (Zuschnitt, Längen bleiben) | ok |
-| Texture BUMPS/FUZZY | sub-mm, E bleibt (vernachlässigbar) | ok |
+| Texture BUMPS/FUZZY | Modell je nach Methode und Bewegung; keine pauschale Aussage über alle Texturpfade | siehe aktuelle Texturtests |
 | **Texture DISPLACE** | **E × new_len/old_len je Sehne – relativ UND absolut (26.37)** | **umgesetzt** |
 | Kette | jeder Schritt wendet sein Modell auf die Eingabe an | Konvention |
 
 Physik: E = Länge × Breite × Höhe. Bleiben Breite/Höhe (Düse/Schicht),
-folgt E der Länge; bei Skalierung wächst die Breite mit → Flächenfaktor.
+folgt E der Länge; ScaleXY verwendet das dokumentierte lokale Flächenmodell.
+Explizite Retracts und deren Wiederauffüllung werden separat bilanziert;
+Firmware-Retracts lassen sich nicht aus E-Werten ableiten.
 Kein Global-Override – pro Modifikator, in dessen Verantwortung.
 Details + Quellen: `docs-notes/RESEARCH-DISPLACEMENT-TIEFENMAPS-KONTUREN.md` §8.

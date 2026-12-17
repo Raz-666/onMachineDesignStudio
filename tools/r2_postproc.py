@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.76'
+POSTPROC_RELEASE = 'R2-2026-12-12.77'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -11214,7 +11214,7 @@ def _is_new_gen_path(rel):
     if rel.lower().endswith(('.stl.gcode', '.obj.gcode')):
         return False
     # Exact catalogue layouts, including independently generated strict jobs.
-    if re.fullmatch(r'(?:Bricks/(?:OriginalGcode-V[0-9]+|Teileplan-[0-9a-f]{32}/Platte-[0-9]{5,}/Bricks/OriginalGcode-V[0-9]+)/V[0-9]+_Bricks_C[0-9]+_P[0-9]+|BricksPractical/(?:Praxis-V[0-9]+|Batch-[0-9a-f]{32})/Plate-[0-9]+-Color-[0-9]+)\.gcode', rel):
+    if re.fullmatch(r'(?:Bricks/(?:OriginalGcode-V[0-9]+|Teileplan-[0-9a-f]{32}/Platte-[0-9]{5,}/Bricks/OriginalGcode-V[0-9]+)/V[0-9]+_Bricks_C[0-9]+_P[0-9]+|BricksPractical/(?:Praxis-V[0-9]+|Batch-[0-9a-f]{32})/Plate-[0-9]+-Color-[0-9]+B*)\.gcode', rel):
         return True
     if rel.count('/') != 1:
         return False

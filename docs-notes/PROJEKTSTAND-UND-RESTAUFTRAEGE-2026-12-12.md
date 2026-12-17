@@ -287,3 +287,24 @@ vertrauen nur ihrem geprüften Plattenbeleg statt unbestätigten Planpfaden.
 239 gezielte Queue-/Bricks-/Botanicals-Tests bestanden, nach finalem fsync
 85 relevante Tests erneut bestanden. Das löst nicht die weiterhin offenen
 Originalquellen, Originaltreue oder mechanische Passung der Teile.
+
+## Fortschritt .77: zusammengefasste größere Arbeitsblöcke
+
+1. Direkte Gruppenausgaben: doppelte Zielpfade erkannt, Abbruch bei jeder
+   Verknüpfung beachtet und unvollständiges Rollback ausdrücklich gemeldet.
+2. Strict-Queueplatten: Ausgabebeleg begrenzt/revisionsgeprüft, Duplikate
+   abgewiesen, Dateien beim begrenzten Hashen auf Änderungen geprüft.
+3. Praxisplatten: B-Kollisionsvarianten im Ergebnisindex; Fortschrittsbelege
+   dürfen nur zum betreffenden Batch gehörende reguläre Platten benennen.
+4. Katalogberichte: begrenztes Lesen, Symlink-Zwischenpfade für Nachholpläne
+   abgewiesen, Verzeichnissynchronisation auch beim idempotenten Retry.
+5. Temporäre HTTP-408-/425- und DNS-EAI_AGAIN-Fehler: als Einzelposition
+   nachholbar statt als bleibender Teilefehler, Cache nur mit Kennzeichnung.
+6. Alte Modifier-/Flow-Dokumentation auf Kettenverzweigung, 100-%-Skalierung
+   und höhenabhängiges Twist-Verhalten abgeglichen.
+
+Drei parallele gezielte Läufe: 81 + 216 + 198 bestandene Testausführungen,
+mit gemeinsamen importierten Fixtures. Nach abschließender Anpassung der
+Strict-Beleglesung weitere 37 Tests bestanden. Offline kein Nachweis von
+Hardwarepassung, lückenloser Fremdwriter-Exklusivität oder Crash-Atomarität
+direkter Mehrdateisätze.

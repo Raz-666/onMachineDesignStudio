@@ -223,3 +223,17 @@ Nebeninformation überschreibt keine vorhandene Datei. Eigene Strict-Platten
 vertrauen bei der Wiederaufnahme ihrem eigenen geprüften Ausgabebeleg, nicht
 nur einer im Plan als fertig benannten Datei. Ältere nichtdauerhafte
 Kompatibilitätsaufrufe behalten ihren bisherigen Wiederaufnahmepfad.
+
+## .77: Ausgabenindex, Quell-Retry und Fortschrittsbelege
+
+Praxisplatten mit B-Kollisionssuffix erscheinen im Ergebnisindex.
+Fortschrittsbelege für Praxisplatten akzeptieren nur reguläre Dateien im
+zugehörigen Batch; Nachholberichte dürfen auf den jeweiligen Kind-Batch
+verweisen. Strikte Plattenbelege werden begrenzt und revisionsgeprüft
+eingelesen; doppelte Ausgabeeinträge sind ungültig. Änderungen während des
+Hashens werden erkannt. Katalogberichte sind größenbegrenzt und ihre
+Verzeichnisänderungen werden vor Erfolgsbestätigung synchronisiert, auch
+wenn ein Retry die bereits geschriebene Fassung vorfindet. HTTP 408/425 und
+vorübergehende DNS-Fehler gelten als vorübergehender Quellfehler; bestätigte
+fehlende Geometrie bleibt davon getrennt. Diese Prüfungen sind keine
+exklusive Fremdwriter-Sperre.

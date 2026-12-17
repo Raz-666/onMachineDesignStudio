@@ -34,6 +34,8 @@ class UnknownMapping(unittest.TestCase):
 
     def test_unavailable_mapping_and_missing_same_id_are_deferred_not_missing(self):
         for message in ('Catalogue network failed - old cache retained',
+                        'Catalogue HTTP 408 - old cache retained',
+                        'Catalogue HTTP 425 - old cache retained',
                         'Catalogue HTTP 429 - old cache retained',
                         'Catalogue HTTP 503 - old cache retained'):
             for mode in ('practical','strict'):

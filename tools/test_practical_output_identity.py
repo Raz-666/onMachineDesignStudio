@@ -37,6 +37,17 @@ class PracticalIdentity(unittest.TestCase):
                 again,info=practical.build_plate(source,payload,root,durable_id='b'*32)
             self.assertEqual(paths,again);self.assertTrue(info['recovered'])
 
+    def test_collision_variants_appear_in_held_generated_index(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);folder=root/'BricksPractical'/('Batch-'+'a'*32);folder.mkdir(parents=True)
+            names=['Plate-001-Color-4B.gcode','Plate-001-Color-4BB.gcode']
+            for name in names:(folder/name).write_text('G90\n')
+            rels={str((folder/name).relative_to(root)) for name in names}
+            self.assertTrue(all(pp._is_new_gen_path(rel) for rel in rels))
+            self.assertTrue(rels.issubset(set(pp._waiting_generated_files(d))))
+            for rel in rels:self.assertTrue(Path(pp._generated_delete_path(d,rel)).is_file())
+            self.assertFalse(pp._is_new_gen_path('BricksPractical/Batch-'+'a'*32+'/Plate-001-Color-4BX.gcode'))
+
     def test_actual_plate_name_recorded_for_own_and_parent_plans(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);own='Batch-'+'a'*32;parent='Batch-'+'b'*32;plate='c'*32;pending='d'*32
@@ -55,6 +66,12 @@ class PracticalIdentity(unittest.TestCase):
             self.assertEqual(1,len(json.loads(parent_file.read_text())['pending_parts'][0]['finished_plates']))
             with self.assertRaisesRegex(ValueError,'outside gcodes'):
                 intake.mark_catalog_plate(str(root),{'folder':'BricksPractical','plan':own},plate,2,outputs=['/outside.gcode'])
+            other=root/'BricksPractical'/parent/'Plate-001-Color-4.gcode';other.write_text('G90\n')
+            with self.assertRaisesRegex(ValueError,'does not belong'):
+                intake.mark_catalog_plate(str(root),{'folder':'BricksPractical','plan':own},plate,2,outputs=[str(other)])
+            alias=root/'BricksPractical'/own/'Plate-001-Color-4BB.gcode';alias.symlink_to(actual)
+            with self.assertRaisesRegex(ValueError,'unsafe catalog output'):
+                intake.mark_catalog_plate(str(root),{'folder':'BricksPractical','plan':own},plate,2,outputs=[str(alias)])
 
     def test_report_failure_retries_and_retains_output_receipt(self):
         with tempfile.TemporaryDirectory() as d:

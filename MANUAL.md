@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.76`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.77`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -5977,3 +5977,18 @@ the report rather than reporting completion with a wrong filename. Owned
 strict-source plates are recovered using their own output receipt, not an
 unverified filename from a plan. Older non-durable compatibility callers
 retain their legacy recovery path.
+
+## Queue, Bricks reports and direct groups (.77)
+
+- Practical Bricks plate names with collision suffixes appear in the generated
+  results index. Batch reports record only files belonging to the plate batch.
+- Owned strict plates are rechecked against bounded saved receipts and their
+  hashes, including ordinary changes during reading.
+- Interrupted catalog report updates sync their directory before completion;
+  a retry also syncs an already-written report. Reports have bounded reads.
+- HTTP 408/425 and temporary DNS failures are treated as temporary source
+  failures, so affected parts can be retried separately. Confirmed 404 source
+  absence is still distinct; cached data is labelled when used.
+- Direct multi-file publication rejects duplicate targets, checks for
+  cancellation between links and explicitly reports an incomplete rollback.
+  It remains best effort, not a power-loss-atomic transaction.

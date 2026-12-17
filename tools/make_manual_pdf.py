@@ -1851,6 +1851,8 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
 
   P('Durable practical Bricks plates use their own output receipt. Colliding files remain untouched and the actual B-suffixed name is saved in the batch report. If progress cannot be saved, the job retries using its receipt. Owned strict-source plates require their own verified output receipt.'),
 
+  P('Bricks collision variants appear in the generated index and their real paths are recorded. Owned strict plates are checked against saved hashes. Catalog reports have bounded reads and restart-safe directory sync; timeout and temporary DNS errors can retry separately. Direct output sets still cannot be atomic across power loss.'),
+
   H2('5.10 Building bricks — parametric parts'),
   P('Direct built-in brick and figure sets stage privately before no-overwrite publication; a collision adds B to every member of a direct set. Queued plates remain independent durable jobs. A power loss can leave a partial direct set.'),
   P("The built-in generator makes parametric bricks, plates and tiles based on nominal dimensions of a "

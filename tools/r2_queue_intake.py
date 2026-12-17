@@ -812,6 +812,29 @@ def _persist_locked(root, kind, values, request_id):
     return request_id
 
 
+def _catalog_fsync_dir(path):
+    fd=os.open(path,os.O_RDONLY|getattr(os,'O_DIRECTORY',0))
+    try:os.fsync(fd)
+    finally:os.close(fd)
+
+
+def _read_catalog_report(path):
+    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+    with os.fdopen(fd,'rb') as stream:
+        st=os.fstat(stream.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1 or st.st_size>MAX_CATALOG_REPORT_BYTES:
+            raise ValueError('unsafe catalog report')
+        raw=stream.read(MAX_CATALOG_REPORT_BYTES+1)
+        end=os.fstat(stream.fileno())
+        identity=lambda x:(x.st_dev,x.st_ino,x.st_size,x.st_mtime_ns,x.st_ctime_ns)
+        if (len(raw)>MAX_CATALOG_REPORT_BYTES or len(raw)!=st.st_size or
+                identity(st)!=identity(end) or identity(os.stat(path,follow_symlinks=False))!=identity(st)):
+            raise ValueError('catalog report changed while reading')
+    doc=json.loads(raw)
+    if not isinstance(doc,dict):raise ValueError('invalid catalog report')
+    return doc
+
+
 def update_strict_reports(root, updates):
     """Update one plan's plate receipts under a cross-process lock."""
     if not updates: return
@@ -871,13 +894,16 @@ def update_strict_reports(root, updates):
                 p.get('status') in ('FAILED','CANCELLED','INTERRUPTED') for p in plates)
             if document.get('complete_requested_bom') != complete:
                 document['complete_requested_bom'] = complete; changed = True
-        if not changed: return
+        if not changed:
+            _catalog_fsync_dir(folder)
+            return
         raw = (json.dumps(document, ensure_ascii=True, indent=2) + '\n').encode()
         tmpfd, tmp = tempfile.mkstemp(prefix='.report-', dir=folder)
         try:
             with os.fdopen(tmpfd, 'wb') as stream:
                 stream.write(raw); stream.flush(); os.fsync(stream.fileno())
             os.replace(tmp, report)
+            _catalog_fsync_dir(folder)
         finally:
             if os.path.exists(tmp): os.unlink(tmp)
     finally:
@@ -1496,8 +1522,13 @@ def complete_pending_part(root, parent, outputs):
         if os.path.islink(path) or not os.path.isdir(path):raise ValueError('unsafe deferred receipt folder')
     if len(outputs)!=1:raise ValueError('invalid deferred plan output')
     child=os.path.abspath(outputs[0]);base=os.path.abspath(root)
-    if os.path.commonpath((base,child))!=base or os.path.islink(child):raise ValueError('invalid deferred plan path')
-    with open(child,encoding='utf8') as stream:child_doc=json.load(stream)
+    if os.path.commonpath((base,child))!=base or child==base:raise ValueError('invalid deferred plan path')
+    rel=os.path.relpath(child,base)
+    check=base
+    for part in rel.split(os.sep):
+        check=os.path.join(check,part)
+        if os.path.islink(check):raise ValueError('unsafe deferred plan path')
+    child_doc=_read_catalog_report(child)
     child_missing=child_doc.get('missing_parts') or []
     child_plates=child_doc.get('plates') or []
     child_failed=child_doc.get('failed_parts') or [x for x in child_doc.get('pending_parts',[]) if x.get('status')=='FAILED']
@@ -1507,11 +1538,12 @@ def complete_pending_part(root, parent, outputs):
         if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:raise ValueError('unsafe receipt lock')
         fcntl.flock(fd,fcntl.LOCK_EX)
         path=os.path.join(folder,'manifest.json')
-        rfd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
-        with os.fdopen(rfd,encoding='utf8') as stream:doc=json.load(stream)
+        doc=_read_catalog_report(path)
         pending=next((x for x in doc.get('pending_parts',[]) if x.get('job_id')==jid),None)
         if not pending:raise ValueError('deferred part not in plan')
-        if pending.get('status')!='WAITING':return pending.get('status')
+        if pending.get('status')!='WAITING':
+            _catalog_fsync_dir(folder)
+            return pending.get('status')
         pending['status']='FAILED' if child_failed else ('MISSING' if child_missing and not child_plates else 'PLANNED')
         if child_failed:pending['reason']=str(child_failed[0].get('reason','Verarbeitung fehlgeschlagen'))[:500]
         pending['result']=os.path.relpath(child,root).replace(os.sep,'/')
@@ -1525,6 +1557,7 @@ def complete_pending_part(root, parent, outputs):
         try:
             with os.fdopen(tmpfd,'wb') as stream:stream.write(raw);stream.flush();os.fsync(stream.fileno())
             os.replace(tmp,path)
+            _catalog_fsync_dir(folder)
         finally:
             if os.path.exists(tmp):os.unlink(tmp)
         return pending['status']
@@ -1550,6 +1583,18 @@ def mark_catalog_plate(root, plan_info, plate_id, quantity, outputs=None):
             rel=os.path.relpath(absolute,root_abs).replace(os.sep,'/')
             if any(part in ('','.','..') for part in rel.split('/')) or not rel.lower().endswith('.gcode'):
                 raise ValueError('invalid catalog output path')
+            parts=rel.split('/')
+            if (folder!='BricksPractical' or len(parts)!=3 or parts[0]!='BricksPractical' or
+                    not re.fullmatch(r'Batch-[0-9a-f]{32}',parts[1]) or
+                    not re.fullmatch(r'Plate-[0-9]+-Color-[0-9]+B*\.gcode',parts[2]) or
+                    (not parent_id and parts[1]!=plan)):
+                raise ValueError('catalog output does not belong to batch')
+            current=root_abs
+            for index,part in enumerate(parts):
+                current=os.path.join(current,part)
+                mode=os.lstat(current).st_mode
+                if (not stat.S_ISREG(mode) if index==len(parts)-1 else not stat.S_ISDIR(mode)):
+                    raise ValueError('unsafe catalog output path')
             output_refs.append(rel)
     path=os.path.join(root,folder,plan)
     for part in (os.path.join(root,folder),path):
@@ -1559,8 +1604,7 @@ def mark_catalog_plate(root, plan_info, plate_id, quantity, outputs=None):
         st=os.fstat(fd)
         if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:raise ValueError('unsafe catalog plan lock')
         fcntl.flock(fd,fcntl.LOCK_EX)
-        manifest=os.path.join(path,'manifest.json');rfd=os.open(manifest,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
-        with os.fdopen(rfd,encoding='utf8') as stream:doc=json.load(stream)
+        manifest=os.path.join(path,'manifest.json');doc=_read_catalog_report(manifest)
         if parent_id:
             item=next((p for p in doc.get('pending_parts',[]) if p.get('job_id')==parent_id),None)
             if item is None:raise ValueError('missing deferred position')
@@ -1586,9 +1630,7 @@ def mark_catalog_plate(root, plan_info, plate_id, quantity, outputs=None):
         try:
             with os.fdopen(tmpfd,'wb') as stream:stream.write(raw);stream.flush();os.fsync(stream.fileno())
             os.replace(tmp,manifest)
-            dirfd=os.open(path,os.O_RDONLY|getattr(os,'O_DIRECTORY',0))
-            try:os.fsync(dirfd)
-            finally:os.close(dirfd)
+            _catalog_fsync_dir(path)
         finally:
             if os.path.exists(tmp):os.unlink(tmp)
         return ready,total
@@ -1641,8 +1683,7 @@ def sync_catalog_terminal(root, records, state, reason):
                 if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:raise ValueError('unsafe catalog report lock')
                 fcntl.flock(fd,fcntl.LOCK_EX)
                 report=os.path.join(path,'manifest.json')
-                rfd=os.open(report,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
-                with os.fdopen(rfd,encoding='utf8') as stream:doc=json.load(stream)
+                doc=_read_catalog_report(report)
                 changed=False
                 for ref,(kind,jid) in updates:
                     if kind=='feed':
@@ -1673,6 +1714,7 @@ def sync_catalog_terminal(root, records, state, reason):
                     try:
                         with os.fdopen(tmpfd,'wb') as stream:stream.write(raw);stream.flush();os.fsync(stream.fileno())
                         os.replace(tmp,report)
+                        _catalog_fsync_dir(path)
                     finally:
                         if os.path.exists(tmp):os.unlink(tmp)
                 if any(target[0]=='feed' for _,target in updates):
@@ -1716,8 +1758,7 @@ def sync_catalog_completed(root, records):
                 st=os.fstat(fd)
                 if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1:raise ValueError('unsafe catalog lock')
                 fcntl.flock(fd,fcntl.LOCK_EX)
-                report=os.path.join(path,'manifest.json');rfd=os.open(report,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
-                with os.fdopen(rfd,encoding='utf8') as stream:doc=json.load(stream)
+                report=os.path.join(path,'manifest.json');doc=_read_catalog_report(report)
                 plates={x.get('job_id'):x for x in doc.get('plates',[])}
                 pending={x.get('job_id'):x for x in doc.get('pending_parts',[])};changed=False
                 for jid,parent,quantity in items:
@@ -1738,6 +1779,7 @@ def sync_catalog_completed(root, records):
                     try:
                         with os.fdopen(tmpfd,'wb') as stream:stream.write(raw);stream.flush();os.fsync(stream.fileno())
                         os.replace(tmp,report)
+                        _catalog_fsync_dir(path)
                     finally:
                         if os.path.exists(tmp):os.unlink(tmp)
             finally:os.close(fd)

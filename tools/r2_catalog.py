@@ -139,7 +139,7 @@ class HTTP:
         except urllib.error.HTTPError as exc:
             if missing and exc.code == 404:
                 return None  # a verified 404 must not be disguised as a cached hit
-            if exc.code==429 or 500<=exc.code<=599:
+            if exc.code in (408,425,429) or 500<=exc.code<=599:
                 old=offline_copy()
                 if old is not None:return old
             raise CatalogError('Catalogue HTTP %d - old cache retained' % exc.code) from None
