@@ -372,8 +372,8 @@ PAT_TXT = {
    'neben STRICKMASCHE offen machen). Alles gerundet, Stagger gerade '
    'gezogen, Inhalt fern der Zeilengrenze.',
  'MAP': 'Bildprägung: automatische Hintergrundklassifikation (Otsu + Rand-Voting) - '
-   'die automatische Maske wird weich gefiltert. Der aktuelle Bildwert 0 '
-   'ergibt im Bildbereich Musterwert -1 und nicht Nullversatz. '
+   'die Hintergrundmaske ergibt Nullversatz; ein weicher Übergang '
+   'federt das Motiv zum Hintergrund aus. '
    'TILE = endlose gespiegelte '
    'Wiederholung, ONCE = einmal komplett herum, seitenverhältnis-echt, '
    'Position oben/mittig/unten.',
@@ -475,13 +475,10 @@ def main():
         'behandelt. Daher bedeutet „weiß“ nicht allgemein „erhaben“: das '
         'Ergebnis hängt vom erkannten Hintergrund und von IN/OUT ab. Ein '
         'kontrastreiches Motiv mit ruhigem Rand ist leichter vorhersagbar.'))
-    A(P('<b>Wichtige aktuelle Einschränkung:</b> Der vorbereitete Hintergrund '
-        'hat Bildwert 0, die MAP-Funktion rechnet diesen im Bildbereich aber '
-        'auf den Musterwert −1 um. Er ist damit derzeit nicht zuverlässig '
-        'ein unveränderter Nullversatz; außerhalb eines ONCE-Bildbereichs '
-        'wird 0 zurückgegeben. Die Ränder und der Übergang können dadurch '
-        'unerwartet ausfallen. ONCE garantiert auch bei unterschiedlichen '
-        'Bildrändern keine unsichtbare Umfangsnaht.'))
+    A(P('Der vorbereitete Hintergrund ergibt Nullversatz. An Motivkanten '
+        'entsteht durch die weiche Filterung bewusst eine schmale '
+        'Übergangszone. Bei ONCE können unterschiedliche Bildränder an '
+        'der Umfangsnaht sichtbar werden; ein ruhiger Rand hilft.'))
     A(P('Bei ONCE bestimmt das Bildseitenverhältnis zusammen mit dem '
         'geschätzten Umfang die Bildhöhe; sie wird auf die Objekthöhe '
         'begrenzt. Bei TILE wird gespiegelt wiederholt. Projektion, Wandseite '

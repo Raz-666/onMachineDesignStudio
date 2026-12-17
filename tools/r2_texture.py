@@ -1714,7 +1714,10 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
             lum = img.getpixel((px, py))
             if isinstance(lum, tuple):
                 lum = (lum[0] * 299 + lum[1] * 587 + lum[2] * 114) / 1000.0
-            return (lum / 255.0) * 2.0 - 1.0
+            # _map_prepare encodes untouched background as zero.  Mapping
+            # it to -1 would shift the entire background by one amplitude;
+            # preserve zero and use positive coverage for the foreground.
+            return max(0.0, min(1.0, lum / 255.0))
         pats['MAP'] = _map
 
 
