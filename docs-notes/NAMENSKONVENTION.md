@@ -168,6 +168,17 @@ bekommen bei Kollision gemeinsam `B`, behandelte Fehler werden bestmöglich
 zurückgerollt. Stromausfall ist nicht gruppenatomar. In der Queue bleiben die
 Platten getrennte dauerhafte Jobs; alte Dateien werden nicht umbenannt.
 
+### Schablonen, Collagen und Geschenkverpackungen direkt (.71)
+
+Spray- und Collageplatten werden an die Bildrevision gebunden und nach
+privater Fertigstellung als zusammenhängender Satz veröffentlicht: Kollision
+an einer Platte ergänzt dieselbe B-Generation an allen Markern. Gefangene
+Fehler rollen eigene Links bestmöglich zurück; bei Stromausfall können
+Teilsätze oder versteckte Arbeitsdateien bleiben. Queueplatten behalten
+eigene dauerhafte Jobs. Direkte Geschenkverpackungen verwenden nach
+Normalisierung beschreibende Namen wie `Box30x30x30-Giftbox` und bei
+Kollision `B`. Die mechanische Falt- und Verschlusspassung ist experimentell.
+
 ## Offene Abarbeitung (Fein-Reinigung, gleiche Regel)
 
 - Verbleibende direkte Generator-Alt-Stellen (`V%02d_…` + `_next_gen_version`):

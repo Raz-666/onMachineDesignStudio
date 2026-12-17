@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.70'
+POSTPROC_RELEASE = 'R2-2026-12-12.71'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -16699,15 +16699,16 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     mode = str(mode or 'SPRAY').upper()
     if mode not in ('SPRAY', 'COLLAGE'):
         raise ValueError('stencil mode must be SPRAY or COLLAGE')
-    if source_revision is not None and _image_revision(src) != tuple(source_revision):
+    current_revision = _image_revision(src)
+    if source_revision is not None and current_revision != tuple(source_revision):
         raise ValueError('image changed since request - select it again')
+    source_revision = current_revision
     if not _collage_staged and not plan_only:
-        # Build all spray/collage layers privately; caught errors and
-        # cancellation remove staged files before publication. Publication is individually no-clobber, not
-        # a filesystem-atomic transaction across multiple filenames.
+        # Build all layers privately and publish with one collision generation.
+        # Each link is atomic; the complete set is not power-loss atomic.
         import tempfile
+        from r2_output_group import publish_group
         from r2_output_names import b_suffix
-        published = []
         with tempfile.TemporaryDirectory(prefix='.r2stencil-', dir=out_dir) as tmp:
             _, info = make_stencil(src, steps=steps, size_mm=size_mm, layer_h=layer_h,
                 thick=thick, frame_w=frame_w, hole_d=hole_d, negative=negative,
@@ -16715,33 +16716,28 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
                 nozzle=nozzle, out_dir=tmp, version=version, source_revision=source_revision,
                 algorithm=algorithm, mode=mode, speckle_area_mm2=speckle_area_mm2,
                 _collage_staged=True, plate_index=plate_index)
-            staged = [os.path.join(tmp, name) for name in info['files']]
+            names = info['files']
+            if (not names or len(set(names)) != len(names) or
+                    any(not isinstance(name, str) or os.path.basename(name) != name for name in names)):
+                raise ValueError('stencil returned invalid output names')
+            staged = [os.path.join(tmp, name) for name in names]
             _finalize_before_ready(staged)
-            try:
-                for source in staged:
-                    _job_tick()
-                    name = os.path.basename(source)
-                    for _ in range(10000):
-                        target = os.path.join(out_dir, name)
-                        try:
-                            os.link(source, target)
-                            published.append((target, os.stat(source).st_ino))
-                            break
-                        except FileExistsError:
-                            name = b_suffix(name)
-                    else:
-                        raise FileExistsError('10,000 collage name variants occupied')
-            except BaseException:
-                for target, ino in published:
-                    try:
-                        if os.stat(target, follow_symlinks=False).st_ino == ino:
-                            os.unlink(target)
-                    except FileNotFoundError:
-                        pass
-                raise
-        info['files'] = [os.path.basename(path) for path, _ in published]
+            for path in staged:
+                with open(path, 'rb') as stream:
+                    import stat
+                    if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                        raise ValueError('stencil output is not a regular file')
+                    os.fsync(stream.fileno())
+            if _image_revision(src) != source_revision:
+                raise ValueError('image changed during generation - select it again')
+            directory = os.path.abspath(os.fspath(out_dir))
+            published = publish_group([(path, os.path.join(directory, name))
+                                       for path, name in zip(staged, names)],
+                collision=lambda path: os.path.join(directory, b_suffix(os.path.basename(path))),
+                tick=_job_tick, coherent=True)
+        info['files'] = [os.path.basename(path) for path in published]
         info['file'] = info['files'][0]
-        return published[0][0], info
+        return published[0], info
     single_stencil = mode == 'SPRAY' and int(steps or 3) == 1
     S = max(2, min(int(steps or 3), 4))
     size_mm = max(40.0, min(float(size_mm or 100.0), 220.0))
@@ -17041,6 +17037,8 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
             ([(1, 'SchabloneMotiv')] if single_stencil else
              [(k, 'Schablone%d' % (k + 1)) for k in range(S)]))
     if plan_only:
+        if _image_revision(src) != source_revision:
+            raise ValueError('image changed during planning - select it again')
         return None, {'plate_count': len(jobs), 'bands': _cnt267, 'steps': S}
     if plate_index is not None:
         if not isinstance(plate_index,int) or not 0 <= plate_index < len(jobs):
@@ -17324,10 +17322,15 @@ def make_giftbox(width=30, depth=30, height=30, variant='BOX', layers=2,
                     pen.travel(*p);pen.extrude(q[0],q[1],math.dist(p,q)*ew*.1,speed*60)
         a('EXCLUDE_OBJECT_END NAME=GIFTBOX')
     a('M107');a('PRINT_END')
-    os.makedirs(out_dir,exist_ok=True);output=os.path.join(out_dir,'giftbox.gcode')
-    with open(output,'x',encoding='utf8') as f:f.write('\n'.join(lines)+'\n')
-    _gen_normalize_speeds(output,print_f=speed*60,travel_f=7200,first_fraction=1.0)
-    return output, {'kind':'giftbox','fit':fit,'variant':variant,'layers':layers,
+    os.makedirs(out_dir, exist_ok=True)
+    base = '%s%dx%dx%d' % (variant.title(), round(fit['width']), round(fit['depth']), round(fit['height']))
+    def write_giftbox(path):
+        with open(path, 'w', encoding='utf8', newline='\n') as stream:
+            stream.write('\n'.join(lines) + '\n')
+        _gen_normalize_speeds(path, print_f=speed*60, travel_f=7200, first_fraction=1.0)
+        if tick: tick()
+    output, fname, _ = _publish_generated_callback(out_dir, base, 'Giftbox', write_giftbox)
+    return output, {'file':fname,'kind':'giftbox','fit':fit,'variant':variant,'layers':layers,
                     'grid':(cols,rows),'footprint':(W,H),'fold_width':actual_fold,
                     'clearance':clearance,'experimental':True}
 

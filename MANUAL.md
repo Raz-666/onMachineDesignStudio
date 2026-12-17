@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.70`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.71`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -5920,3 +5920,13 @@ multi-plate set shares its collision suffix; handled failures roll it back
 where possible. A power loss can leave a partial set or hidden work files.
 Blank molds always create their own parametric silhouette; that intermediate
 is removed after use and is not a selectable output.
+
+## Direct stencil, collage and gift package outputs (.71)
+
+Direct spray-stencil and collage sets bind image reading and publication to
+the checked image revision. The completed set uses a shared `B` generation on
+collision. Direct gift packages also publish only after normalization and
+use a descriptive `Giftbox` marker without overwriting. Queued plates remain
+separate durable jobs. Handled group failures roll back where possible; power
+loss can leave a partial stencil set or hidden work files. Gift-package fold
+and closure fit still depend on the printed material.

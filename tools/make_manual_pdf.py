@@ -1737,6 +1737,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
   H2('Generator queue: geometry and functional parts'),
   P('Geometry, gaskets, cable ties, angle plates, blank molds, picture frames, building bricks, figures and G-code brick kits save independent requests in the persistent queue. Interrupted generator jobs are reconciled and automatically resumed after restart, not physical prints. New jobs retain their accepted bed and nozzle settings; older jobs without snapshots use their compatibility path. Geometry, gaskets, ties and angle plates use descriptive version-free names for direct and queued generation. Existing files are never overwritten; multi-part publication is not atomic across a crash or power loss.'),
   H2('Gift packages — one-piece folding blanks (experimental)'),
+  P('Direct gift packages are staged and normalized before publication using a descriptive Giftbox name and B on collision. Fold and closure fit remain material-dependent and experimentally unverified.'),
   P('Tools &gt; Gift packages: choose box or handbag style and one of three presets, then width, depth and height. The last edited dimension has priority when fitting to the configured bed including tab and adhesion reserves. Queue the file and select it explicitly in SD Card &gt; Generated.'),
   P('Choose one to three layers, optional brim or skirt and ironing. Default feature speed is 30 mm/s. The first layer connects the net; upper layers leave thinner fold bands. Slots, flaps and handle locks depend on nozzle and material. Check the preview and test the fit and fold durability; physical closure and strength are not yet established.'),
   P('Lithophane, image stamps and ColorPic stage direct outputs privately and verify the image revision before publishing without overwriting. Stamp and separate handle publication rolls back on handled errors, but is not atomic across a power loss.'),
@@ -1776,15 +1777,16 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "over air, the nozzle never dives, the probe never catches. The classic sketch "
     "recipe: white background image + Levels 3 + Color swap LAST = white body with "
     "black lines. File: name-Litho.gcode (stamp: name-Stamp.gcode)."),
+  P('Direct stencil and collage builds verify the image revision before publishing their private staged plates. A collision adds the same B generation to the set; power loss can still leave a partial set. Queue plates remain independent jobs.'),
   P("SPRAY STENCILS (R267) — the same images, cut into tone bands (menu Tools > Stencil, it reuses the "
     "lithophane image list): the picture is quantized into 2-4 tone bands (Bands setting) and EVERY band "
     "becomes its own flat stencil plate — the cutouts are exactly that tone, so you spray lightest first, "
     "darkest last, stacking the plates on pins. Bridges are automatic at 3x nozzle (floating plate pieces "
     "— the center of an O — stay attached, thin enough to hardly show), every plate is a rectangle with 4 "
     "registration holes D4.2 mm at the SAME position (stack on M4 pins, same corner orientation), and "
-    "Negative ON adds one extra plate where the motif stands and the background sprays through (the "
-    "two-color companion). A band under 2% of the area is not worth its own plate: the generator then "
-    "honestly makes fewer, healthy plates and says so in the answer. Settings: Bands 2-4, Edge 40-220 mm "
+    "Negative ON reverses material and cutout for each requested spray plate without adding a plate (the "
+    "same number of plates). A band under 2% of the area is reported; the generator "
+    "keeps the requested plate count. Settings: Bands 1-4, Edge 40-220 mm "
     "(the longer picture edge; aspect follows), Thick 0.4-2 mm, Negative. Console: STENCIL_CREATE INDEX=0."),
   H2('5.7 Gaskets — the built-in seal maker'),
   P("Sealing rings straight from the LCD (menu Tools > Gaskets): outer/inner diameter and height, flat face "

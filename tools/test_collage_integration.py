@@ -119,11 +119,11 @@ class CollageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             src=self.image(d); output=Path(d)/'Collage'; output.mkdir()
             real_link=os.link; count=[0]
-            def link(a,b):
+            def link(a,b,*args,**kwargs):
                 if str(Path(b).parent)==str(output):
                     count[0]+=1
                     if count[0]==2: raise OSError('simulated failure')
-                return real_link(a,b)
+                return real_link(a,b,*args,**kwargs)
             with patch('os.link',side_effect=link):
                 with self.assertRaisesRegex(OSError,'simulated'):
                     pp.make_stencil(src,mode='COLLAGE',size_mm=40,out_dir=str(output))

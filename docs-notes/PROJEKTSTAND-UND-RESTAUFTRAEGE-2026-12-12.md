@@ -204,3 +204,16 @@ Teilsatz oder verborgene Arbeitsdateien hinterlassen; die Revision ist kein
 exklusiver Schutz vor beliebigen Fremdschreibern. 168 gezielte Tests zu
 Formen, Wiederanlauf, Werkzeugketten und Ausgabe bestanden; die reale
 mechanische Passung und der Primärquellen-Einzelabgleich bleiben offen.
+
+## Fortschritt .71: Schablonensätze und Geschenkverpackung
+
+Direkte Spray- und Collageplatten prüfen die Bildrevision bei Lese- und
+Veröffentlichungsablauf sowie beim Planen und nutzen bei Kollision eine
+einheitliche B-Generation für den Satz. Behandelte Fehler rollen eigene Links
+bestmöglich zurück; Crash-Atomarität und Schutz vor beliebigen fremden
+Schreibern werden nicht behauptet. Die Queue verarbeitet Platten weiterhin
+als unabhängige dauerhafte Jobs. Direkte Geschenkverpackungen veröffentlichen
+erst nach Normalisierung unter beschreibenden Namen ohne Überschreiben; ihre
+mechanische Passung bleibt experimentell. 213 gezielte Tests einschließlich
+Queue, Bilddecoder, Fehler-, Kollisions- und Abbruchfällen bestanden. Weitere
+Alt-Writer und der Primärquellen-Einzelabgleich sind offen.
