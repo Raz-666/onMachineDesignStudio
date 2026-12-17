@@ -29527,19 +29527,27 @@ def _peek_file_info(path):
         ls = l.strip()
         if ls.startswith(';LAYER_CHANGE') or _stripped(ls) == 'LAYER_MARK':
             first_layer = False
-        m = re.match(r'M(104|109|140|190)\s+S(\d+(?:\.\d+)?)', ls)
+        # Accept normal Klipper/Marlin word order (e.g. M109 T0 S210),
+        # but never interpret comments or another tool/fan as this printer's
+        # primary heater. Only explicit numeric values are shown as file data.
+        code = ls.split(';', 1)[0].strip().upper()
+        m = re.match(r'^M(104|109|140|190)(?=\s|[STR]|$)', code)
         if m:
-            v = float(m.group(2))
-            if v >= 40:
+            words = dict((k, float(v)) for k, v in re.findall(
+                r'([STR])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))', code[m.end():]))
+            v = words.get('S', words.get('R', 0))
+            if 40 <= v <= 500:
                 if m.group(1) in ('104', '109'):
-                    if first_layer and hot == 0:
+                    if words.get('T', 0) == 0 and first_layer and hot == 0:
                         hot = v
-                else:
-                    if bed == 0:
-                        bed = v
-        m = re.match(r'M106\s+S(\d+)', ls)
+                elif bed == 0:
+                    bed = v
+        m = re.match(r'^M106(?=\s|[SP]|$)', code)
         if m:
-            fan = max(fan, int(m.group(1)) * 100 // 255)
+            words = dict((k, float(v)) for k, v in re.findall(
+                r'([SP])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))', code[m.end():]))
+            if words.get('P', 0) == 0 and 0 <= words.get('S', -1) <= 255:
+                fan = max(fan, int(words['S'] * 100 // 255))
     # files sliced with the R2 script heat via PRINT_START parameters instead of M104
     for l in head.split('\n'):
         if l.startswith('PRINT_START'):
@@ -30670,6 +30678,16 @@ def _preview_request(root, path, label, nonce, filename=''):
                 'nonce': str(nonce), 'revision': revision, 'epoch': epoch}
     except Exception:  # fail closed if status, paths or revision are unavailable
         return None
+
+
+def _preview_held_after_restart(root, values):
+    """Recover only a currently held selection; never replay generator jobs."""
+    nonce=values.get('preview_nonce', '')
+    name=str(values.get('preview_file', '') or '').strip()
+    if not nonce or not name:
+        return None
+    request=_preview_request(root, os.path.join(root,name.lstrip('/')), 'select', nonce, name)
+    return request if request is not None and _preview_request_current(request) else None
 
 
 def _preview_guard_line(request):
@@ -33451,9 +33469,21 @@ def watch(directory, interval=5.0, once=False):
             print('[preview:%s] %s: motion; deferred' %
                   (request['label'], request['name']), flush=True)
             return
+        def retry_unconfirmed():
+            # No command was sent. A newer pending selection always wins.
+            attempts=request.get('_admission_retries', 0)
+            if (request['label']=='select' and attempts < 5 and not PENDING_PREVIEW
+                    and _preview_key(request['name'],request['path'])==request['revision']):
+                PENDING_PREVIEW.append(dict(request, _admission_retries=attempts+1))
+                print('[preview:select] %s: unconfirmed; retry %d/5' %
+                      (request['name'], attempts+1), flush=True)
+            else:
+                print('[preview:%s] %s: stale or unconfirmed; dropped' %
+                      (request['label'], request['name']), flush=True)
         if not _preview_request_current(request):
-            print('[preview:%s] %s: stale or unconfirmed; dropped' %
-                  (request['label'], request['name']), flush=True)
+            # A temporary reader/status transition must not permanently
+            # consume the selection nonce. Every retry repeats all fences.
+            retry_unconfirmed()
             return
         try:
             name, path = request['name'], request['path']
@@ -33506,8 +33536,9 @@ def watch(directory, interval=5.0, once=False):
             # Both file revision and selection/status are re-read after the
             # potentially slow file scan; do not reuse the earlier snapshot.
             if _printer_moving() or not _preview_request_current(request):
-                print('[preview:%s] %s: changed during scan; dropped' %
-                      (request['label'], name), flush=True)
+                # Still unsent: motion or a short status gap may resolve. The
+                # full context fence is checked again before any later send.
+                retry_unconfirmed()
                 return
             # A timeout may still mean Klipper applied it: never replay the
             # same preview/profile script automatically on transport failure.
@@ -34055,6 +34086,7 @@ def watch(directory, interval=5.0, once=False):
         pass
     last_nonce = None
     last_preview_nonce = None
+    _preview_capture_retry = {'nonce':None, 'count':0}
     last_label_nonce = None
     last_cable_tie_nonce = None
     last_angle_nonce = None
@@ -36884,6 +36916,12 @@ def watch(directory, interval=5.0, once=False):
                 # subset, or a restart mid-print re-fires everything.
                 _np = _prime_nonces(rv)
                 last_preview_nonce = _np['preview_nonce']
+                # Priming still prevents all old jobs from replaying. The
+                # held selection is read-only and may need its card restored
+                # after a watcher restart; confirm reader/epoch/nonce first.
+                _held_preview = _preview_held_after_restart(directory, rv)
+                if _held_preview is not None:
+                    push_preview(_held_preview)
                 last_nonce = _np['range_nonce']
                 last_label_nonce = _np['label_gen_nonce']
                 last_cable_tie_nonce = _np.get('cable_tie_nonce')
@@ -37015,15 +37053,25 @@ def watch(directory, interval=5.0, once=False):
             # via moonraker so Pre-Print > File shows them BEFORE the print.
             pn = rv.get('preview_nonce', '')
             if pn and pn != last_preview_nonce:
-                last_preview_nonce = pn
                 pfn = str(rv.get('preview_file', '')).strip()
                 # Capture the actual target/revision and nonce now. A later
                 # A->B->A selection is a different request even for same path.
                 ppath = os.path.join(directory, pfn.lstrip('/'))
+                if _preview_capture_retry['nonce'] != pn:
+                    _preview_capture_retry.update(nonce=pn, count=0)
                 request = _preview_request(directory, ppath, 'select', pn, pfn)
-                # A new selection supersedes older deferred upload/selection.
-                PENDING_PREVIEW[:] = []
-                push_preview(request)
+                if request is not None:
+                    last_preview_nonce = pn
+                    # A new selection supersedes older deferred requests.
+                    PENDING_PREVIEW[:] = []
+                    push_preview(request)
+                else:
+                    _preview_capture_retry['count'] += 1
+                    if _preview_capture_retry['count'] >= 5:
+                        last_preview_nonce = pn
+                        print('[preview:select] %s: could not capture context after 5 attempts' % pfn, flush=True)
+                # Do not consume a briefly unavailable context; after five
+                # failed captures stop retrying until a new selection nonce.
 
             # ---- R169: optimized copy request (the rate-print YES answer) --------
             try:

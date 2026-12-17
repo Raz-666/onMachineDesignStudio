@@ -213,6 +213,35 @@ class PreviewLifecycle(unittest.TestCase):
         r.cmd('\n'.join(lines))
         self.assertEqual(('?', '?', False), (s['file_slicer'], s['file_firmware'], s['file_volumetric']))
 
+    def test_transient_unavailable_status_retries_without_sending_stale_data(self):
+        request=self.request()
+        self.st={}
+        self.push(request)
+        self.assertEqual([],self.events);self.assertEqual(1,len(self.pending))
+        pending=self.pending.pop();self.assertEqual(1,pending['_admission_retries'])
+        self.st=status(self.root)
+        self.push(pending)
+        self.assertEqual(1,len(self.events))
+        self.assertTrue(self.events[0][0].startswith('_PREVIEW_CONTEXT_GUARD'))
+
+    def test_retry_bounded_and_never_overwrites_newer_pending(self):
+        old=self.request();self.st={}
+        for n in range(5):
+            self.push(old);self.assertEqual(1,len(self.pending));old=self.pending.pop()
+        self.push(old);self.assertEqual([],self.pending);self.assertEqual([],self.events)
+        newer=dict(old,name='b.gcode');self.pending.append(newer)
+        self.push(dict(old,_admission_retries=0))
+        self.assertEqual([newer],self.pending)
+
+    def test_restart_recovers_only_confirmed_held_selection(self):
+        values={'preview_nonce':1,'preview_file':'a.gcode'}
+        found=pp._preview_held_after_restart(str(self.root),values)
+        self.assertEqual('a.gcode',found['name'])
+        self.st=status(self.root,'b.gcode',nonce=2,epoch=2)
+        self.assertIsNone(pp._preview_held_after_restart(str(self.root),values))
+        self.st=status(self.root,'a.gcode',1,1,'upload')
+        self.assertIsNone(pp._preview_held_after_restart(str(self.root),values))
+
     def test_motion_probe_treats_incomplete_status_as_moving(self):
         class Reply:
             def __init__(self, st): self.st = st

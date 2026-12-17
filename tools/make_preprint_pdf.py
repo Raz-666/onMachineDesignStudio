@@ -287,12 +287,24 @@ def build(toc_seiten=None):
 
     kb.story += H2('4.1  File info - was die Datei selbst sagt')
     kb.story += P(
-        'Der Zweig zeigt die Werte aus <font face="DVSM">_FILE_INFO</font>, '
-        'also das, was der Slicer in die Datei geschrieben hat: Material, '
-        'Schichthöhe, Linienbreite, Flow, Düse, Temperaturen, PA, '
-        'Retraction, Lüfter, Volumenstrom. Dazu die Erkennung: '
+        'Der Zweig zeigt verfügbare Werte aus <font face="DVSM">_FILE_INFO</font> '
+        'und erkannte Heiz-/Lüfterbefehle im Dateianfang: je nach Datei '
+        'Material, Schichthöhe, Linienbreite, Flow, Düse, Temperaturen, PA, '
+        'Retraction, Lüfter und Volumenstrom. Fehlende Werte sind unbekannt, '
+        'nicht automatisch null. Einige Generatoren überlassen Temperaturen '
+        'dem Material-Preset; dieses wird als Preset und nicht als Dateiinhalt '
+        'gekennzeichnet. Dazu die Erkennung: '
         '<b>MARKED</b> (R2-getaggt), <b>OPTIMIZED</b> (optimierte Kopie), '
         '<b>CUSTOM?</b> (unbekannter Slicer) und <b>STL: shell</b>.')
+    kb.story += P(
+        '<b>Vor dem Start:</b> Datei wählen, im wartenden Startmenü '
+        '<b>File info</b> öffnen und auf das Laden warten. Temperaturwerte '
+        'stammen nur aus erkannten Startbefehlen bzw. expliziten PRINT_START-'
+        'Parametern; spätere Schichtwerte können abweichen. Geschwindigkeiten '
+        'sind je nach Beschriftung gemessene Featurewerte oder Dateikonfiguration '
+        'bzw. L1. Bei fehlender Information Datei erneut wählen und den '
+        'Watcher-/Klipper-Status prüfen; es wird keine Vollständigkeit für '
+        'beliebige fremde Dateien behauptet.')
     kb.story += P(
         'Diese Anzeige ist kein Selbstzweck: sie ist der Grund, warum man '
         'vor dem Setzen eines Overrides sieht, was man überschreibt. Ein '
