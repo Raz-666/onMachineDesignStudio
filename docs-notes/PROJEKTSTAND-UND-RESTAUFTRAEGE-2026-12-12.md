@@ -319,3 +319,23 @@ Wiederholungsversuch und zwischen den beiden Cake-Hälften lesen begrenzt und
 prüfen die Dateirevision. 123 gezielte Queue- und Generator-Testausführungen
 bestanden. Diese Änderung ersetzt nicht die noch offenen Aufgaben der
 Projektübersicht oder die Erprobung auf dem Drucker.
+
+## Fortschritt .79: Katalogzugang und weitere Einordnung
+
+Die normale Setup-/Update-Routine bietet bei interaktiver Ausfuehrung fuer den
+ermittelten r2-postproc-Dienstbenutzer das Behalten, Aendern oder explizite
+Online-Testen eines vorhandenen Rebrickable-API-Schluessels an. Der Test
+umgeht den Cache und unterscheidet Ablehnung von Nichterreichbarkeit. Eine
+Eingabe ist optional, bleibt verborgen und wird ausschliesslich lokal in der
+privaten Einstellungsdatei gespeichert. Fuer oeffentliche Katalogendpunkte ist
+kein Kontopasswort im Drucker erforderlich. Sonderkonfigurationen der
+systemd-Umgebung (HOME, R2_CATALOG_CONFIG, REBRICKABLE_API_KEY) muessen dort
+separat gepflegt werden; ein Umgebungsschluessel hat Vorrang. --check und
+unbeaufsichtigte Aufrufe fragen nicht und testen nicht online.
+
+Die im Arbeitsbaum vorhandenen Diagnose-Zusammenfassungen nennen keinen
+belegten erfolgreichen Rebrickable-API-Zugriff. Ein funktionierender
+Schluessel auf dem konkreten Drucker ist hier nicht nachgewiesen; die Umgebung
+hat keinen Zugriff auf Rebrickable. Bricks-Originaltreue bleibt geparkt. Die
+obige Quellenlandkarte bleibt ein thematischer Abgleich, keine abgeschlossene
+Einzelabnahme aller historischen Anforderungen.

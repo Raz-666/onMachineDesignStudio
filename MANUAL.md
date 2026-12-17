@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.78`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.79`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -5664,7 +5664,13 @@ assembly/support/clutch proof remain open. Full metadata is paginated into SQLit
 not cut off after 25 candidates. Larger-than-budget geometry fails explicitly.
 
 Optional private Rebrickable key setup: `python3 tools/r2_catalog_cli.py setup`.
-setup.sh/update.sh guide interactively, unattended/check mode never prompts.
+setup.sh/update.sh use the configured r2-postproc service user and offer to keep,
+change or explicitly test an existing key; unattended/check mode never prompts or
+contacts Rebrickable. The test bypasses the cache and distinguishes rejected
+credentials from an unreachable service. Public catalogue data uses the API key,
+not a Rebrickable password on the printer. If the service has a custom HOME,
+R2_CATALOG_CONFIG or REBRICKABLE_API_KEY environment, configure that service
+explicitly: the environment key takes precedence over the settings file.
 No key in chat/Git; private JSON 0600, cache outside package. System > Kataloge:
 manual refresh (2x), force, opt-in daily-or-longer interval, opt-in restart refresh.
 Both automation options default OFF. Restart does not replay old model requests.

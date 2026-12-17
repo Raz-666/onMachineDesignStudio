@@ -663,12 +663,24 @@ else
     echo "        sudo systemctl restart moonraker"
 fi
 
-# .40 optional source key wizard; never prompt during unattended/check runs.
+# Catalogue credentials must belong to the running watcher, not the invoking
+# root/admin account. Never transfer an API key via argv, logs or sudo env.
 if [ -f "${DIR}/tools/r2_catalog_cli.py" ]; then
-    if [ "${CHECK_ONLY:-0}" -eq 1 ] || [ ! -t 0 ] || [ ! -t 1 ]; then
-        python3 "${DIR}/tools/r2_catalog_cli.py" setup --check || echo "[!] catalogue setup check failed"
+    _r2_user="$(systemctl show r2-postproc.service -p User --value 2>/dev/null || true)"
+    [ -n "${_r2_user}" ] || _r2_user="${SUDO_USER:-$(id -un)}"
+    _r2_check=""
+    if [ "${CHECK_ONLY:-0}" -eq 1 ] || [ ! -t 0 ] || [ ! -t 1 ]; then _r2_check="--check"; fi
+    echo "[i] Rebrickable-Einstellungen fuer r2-postproc-Benutzer: ${_r2_user}"
+    if [ "${_r2_user}" = "$(id -un)" ]; then
+        python3 "${DIR}/tools/r2_catalog_cli.py" setup ${_r2_check} || echo "[!] Katalogeinrichtung fehlgeschlagen; bisherige Daten bleiben erhalten"
+    elif command -v sudo >/dev/null 2>&1; then
+        if [ -n "${_r2_check}" ]; then
+            sudo -n -H -u "${_r2_user}" python3 "${DIR}/tools/r2_catalog_cli.py" setup --check || echo "[!] Katalogstatus fuer Dienstbenutzer nicht lesbar"
+        else
+            sudo -H -u "${_r2_user}" python3 "${DIR}/tools/r2_catalog_cli.py" setup || echo "[!] Katalogeinrichtung fuer Dienstbenutzer fehlgeschlagen; bisherige Daten bleiben erhalten"
+        fi
     else
-        python3 "${DIR}/tools/r2_catalog_cli.py" setup || echo "[!] catalogue setup skipped/failed; old local data retained"
+        echo "[!] Katalogeinrichtung nicht ausgefuehrt: kein Wechsel zu ${_r2_user} moeglich."
     fi
 fi
 
