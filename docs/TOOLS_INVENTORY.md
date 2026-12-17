@@ -3,7 +3,7 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-12-12.85 (R285). Auto-checked against reality by
+*Stand: R2-2026-12-12.86 (R285). Auto-checked against reality by
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -101,11 +101,12 @@ thread's reactor.
 | File | Produces |
 |---|---|
 | `tools/make_manual_pdf.py` | `MANUAL.pdf` (127 pages, R2-2026-11-26.34) — the illustrated handbook (incl. §5.17–5.22 Twist/Geometry/STL/Mirror/Toolchain/Casting molds + updated §25 index). |
-| `tools/make_texture_pdf.py` | `TEXTURING.pdf` (64 pages) — the full pattern catalog, every pattern sampled from the real pattern functions, plus the preset mapping. |
+| `tools/make_texture_pdf.py` | `TEXTURING.pdf` — illustrated catalog of 113 implemented patterns and 216 library presets, plus seam patterns and usage. |
 | `tools/make_feature_pdf.py` | `FEATURE_TAGGING.pdf` (14 pages) — the `;TYPE:`/layer-marker system in depth. |
 | `tools/make_displays_pdf.py` | `DISPLAYS_WEB_UI.pdf` (11 pages) — behaviour with other displays / Mainsail / web UI. |
 | `tools/make_cakesplit_pdf.py` | `CUTSPLIT.pdf` (7 pages) — the cut & split methodology. |
-| `tools/make_scale_pdf.py` | `SCALE.pdf` (7 pages, R2-2026-11-26.34) — Pre-Print modifier **Scale X/Y & Z-Taper** mathematics & blind operation (D4/D6): anisotropic XY affine map, extruding-span Z-taper (`ezmin..ezmax`), directional extrusion factor `k_E(θ, z) = (L'/L)·(w'/w)`, G2/G3 chord flattening, 6 live LCD rows, rotary-click & mental-math guide, and 2 figures + 5 benchmark runs from real `apply_scale()` calls. |
+| `tools/make_scale_pdf.py`, `tools/make_scale_quickguide.py` | `SCALE.pdf` — current Scale X/Y guide, all height controls, workflow, naming, area-based extrusion and four images generated from actual `apply_scale()` output. |
+| `tools/make_giftbox_pdf.py` | `GIFTBOX.pdf` — all four implemented package styles and their presets, actual layout schematics and folding workflow. |
 | `tools/make_twist_pdf.py` | `TWIST.pdf` (6 pages, R2-2026-11-26.34) — Pre-Print modifier **Twist** mathematics & blind operation (D4/D6): `SO(2)` helical Z-rotation, Euclidean isometry proof (`det R = +1 -> E verbatim`), circumscribed-circle bed guard `2·R_circ`, overhang shift nomogram `|DEG|_max ≈ 63·H/r`, 3 live LCD rows, and 2 figures + 5 benchmark runs (`ΔE = 0.00000`) from real `apply_twist()` calls. |
 | `tools/make_mirror_pdf.py` | `MIRROR.pdf` (5 pages, R2-2026-11-26.34) — Pre-Print modifier **Mirror** mathematics & blind operation (D4/D6): in-place reflection `2·c - p`, bbox self-invariance proof, `det M = -1` arc chirality reversal, R239 compact KAMP `POLYGON=` mirroring, R224 selective `OBJ=<name>` multi-object flip, 3 live LCD rows, and 2 figures + 5 benchmark runs from real `apply_mirror()` calls. |
 | `tools/make_range_pdf.py` | `RANGE.pdf` (6 pages, R2-2026-11-26.34) — Pre-Print modifier **Range / Stop** mathematics & blind operation (D4/D6): runtime `Stop@` vs. `make_range()` excerpt, global `dz` bed-anchoring, R224 seamless in-window replacement (`inside=1`), `FOOTPRINT` convex hull vs. `OUTLINE` flood-filled mask + bossed holes, `O(1 Layer)` streaming, 15 live LCD rows, caliper-to-layer mental math, and 2 figures + 5 benchmark runs from real `make_range()` calls. |
