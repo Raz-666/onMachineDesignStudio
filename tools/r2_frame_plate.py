@@ -36,15 +36,8 @@ def snapshot(values,nozzle):
 
 
 def load(root):
-    path=Path(root)/'.r2-frame-jobs.json'
-    if path.is_symlink():raise ValueError('Unsafe frame list path')
-    if not path.exists():return []
-    raw=path.read_bytes()
-    if len(raw)>65536:raise ValueError('Frame list too large')
-    data=json.loads(raw)
-    if data.get('schema')!='r2-frame-jobs/1' or not isinstance(data.get('jobs'),list) or len(data['jobs'])>MAX_JOBS:
-        raise ValueError('Invalid frame job list')
-    return data['jobs']
+    from r2_queue_intake import load_frame_list
+    return load_frame_list(root)
 
 
 def xy_bounds(text):

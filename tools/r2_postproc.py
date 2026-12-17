@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.80'
+POSTPROC_RELEASE = 'R2-2026-12-12.81'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -32429,7 +32429,7 @@ def _texture_watch_params(rv, map_path, bed):
 def _intake_payload(kind, snapshot, directory):
     """Convert the saved Klipper snapshot without refreshing its revisions."""
     values = dict(snapshot['values'])
-    no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
+    no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     revision = tuple(snapshot.get('revision') or ())
     if no_source:
         if snapshot.get('source') or revision:
@@ -32464,7 +32464,14 @@ def _intake_payload(kind, snapshot, directory):
     def frozen_nozzle():return payload['machine']['nozzle'] if 'machine' in payload else _gen_nozzle(directory)
     if snapshot.get('source_copy'):
         payload['source_copy'] = snapshot['source_copy']
-    if kind == 'optimized':
+    if kind == 'framelist':
+        from r2_frame_plate import MAX_JOBS
+        jobs=json.loads(values.get('framelist_jobs','[]'))
+        if (not isinstance(jobs,list) or not 1<=len(jobs)<=MAX_JOBS or
+                any(not isinstance(job,dict) for job in jobs) or 'machine' not in payload):
+            raise ValueError('invalid frozen frame plate settings')
+        payload['jobs']=jobs
+    elif kind == 'optimized':
         if not rel.lower().endswith(('.gcode', '.gco', '.g')) or rel.lower().endswith(('.stl.gcode', '.obj.gcode')):
             raise ValueError('optimized copy requires a G-code input')
         snap = json.loads(values.get('opt_snap_json', '{}'))
@@ -34915,13 +34922,13 @@ def watch(directory, interval=5.0, once=False):
     def _durable_job(kind, payload):
         # Journal records are data, not executable Python. Constrain the source
         # again after reboot and refuse ordinary file replacement/edits.
-        no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'labels', 'botanicals', 'catalogplan') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
+        no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals', 'catalogplan') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
         revision = tuple(payload.get('revision') or ())
         def run():
             # Final publication receipts belong to the durable id, not the
             # transient worker thread. Finish them before running a generator
             # again after power loss.
-            receipt_kinds=('filefix','labels','shape','seal','ties','angles','moldblank','frame',
+            receipt_kinds=('filefix','labels','shape','seal','ties','angles','moldblank','frame','framelist',
                            'bricks','figures','brickkit','giftbox','stringart','plot','litho',
                            'colorpic','stencil','toolchain','mold','range','scale','twist','mirror',
                            'cake','texture','optimized','obj')
@@ -35058,7 +35065,17 @@ def watch(directory, interval=5.0, once=False):
                 return tuple(machine['bed']) if 'bed' in machine else _bed_limits(cfg)
             def job_nozzle():
                 return machine['nozzle'] if 'nozzle' in machine else _gen_nozzle(directory)
-            if kind == 'catalogplan':
+            if kind == 'framelist':
+                import tempfile
+                from r2_frame_plate import build as build_frame_list
+                from r2_output_names import b_suffix
+                output_dir=_gensub(directory,'frames')
+                with tempfile.TemporaryDirectory(prefix='.r2framelist-',dir=output_dir) as private:
+                    staged=build_frame_list(payload['jobs'],job_bed(),private,tick=_job_tick)
+                    if len(staged)!=1:raise ValueError('invalid frame plate output')
+                    target=os.path.join(output_dir,os.path.basename(staged[0]))
+                    outputs=_publish_final([(staged[0],target)],collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
+            elif kind == 'catalogplan':
                 from r2_practical import build, minifig_rows
                 from r2_catalog import Store, HTTP
                 from r2_bricks_gcode import parse_request
@@ -35910,8 +35927,8 @@ def watch(directory, interval=5.0, once=False):
                 raise ValueError('unknown durable generator')
             if not no_source and plate_recovered is None and _preview_key('', src) != revision:
                 raise ValueError('Source changed during generation; inspect output and retry')
-            if kind in ('stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit'):
-                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt', 'giftbox': 'Giftbox', 'shape': 'Shape', 'seal': 'Seal', 'ties': 'Ties', 'angles': 'Angles', 'moldblank': 'Blank mold', 'frame': 'Frame', 'bricks': 'Bricks', 'figures': 'Figures', 'brickkit': 'Brick kit'}[kind]
+            if kind in ('stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit'):
+                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt', 'giftbox': 'Giftbox', 'shape': 'Shape', 'seal': 'Seal', 'ties': 'Ties', 'angles': 'Angles', 'moldblank': 'Blank mold', 'frame': 'Frame', 'framelist': 'Frame plate', 'bricks': 'Bricks', 'figures': 'Figures', 'brickkit': 'Brick kit'}[kind]
                 _job_report('RESPOND MSG="%s: %d file(s) ready - select in file list"\n'
                             'M117 %s ready\n_SOUND_LIB NAME=r2_done' % (label, len(outputs), label))
             # Durable modifiers can rely solely on the broad
@@ -36160,7 +36177,7 @@ def watch(directory, interval=5.0, once=False):
                                  ('%s %d/%d' % (kind.title(),payload['plate_number'],payload['plate_total'])) if payload.get('plate_total')
                                  else kind.title())
                     if _spawn_job(job_label, 'persist:' + jid, fn,
-                                  ram_min=max(160,min(1000,int(payload.get('ram_min_mb',256)))) if kind=='bricksplate' else (160 if kind=='catalogplan' or (kind=='botanicals' and payload.get('values',{}).get('botanical_export_mode')=='PARTS') else (110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'bricks', 'figures', 'brickkit', 'botanicals', 'filefix', 'obj', 'optimized', 'strictsource') else 60)),
+                                  ram_min=max(160,min(1000,int(payload.get('ram_min_mb',256)))) if kind=='bricksplate' else (160 if kind=='catalogplan' or (kind=='botanicals' and payload.get('values',{}).get('botanical_export_mode')=='PARTS') else (110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'framelist', 'bricks', 'figures', 'brickkit', 'botanicals', 'filefix', 'obj', 'optimized', 'strictsource') else 60)),
                                   replay_id=jid):
                         _durable_seen.add(jid)
                         restored += 1

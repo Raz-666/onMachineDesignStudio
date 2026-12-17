@@ -361,3 +361,20 @@ Einzelabnahme aller historischen Anforderungen.
   Ein breiter historischer Suite-Lauf hatte zuvor zwei Rahmenlistenfehler und
   eine veraltete Erwartung, Cake BOTH sei gesperrt; die beiden Rahmenfehler
   sind nach der Korrektur erneut bestanden, die alte Sperre bleibt verworfen.
+
+## Fortschritt .81: Rahmenliste als dauerhafter Plattenjob
+
+`FRAME_LIST ACTION=build` verwendet jetzt die bestaetigte persistente Queue.
+Die ausgewaehlte Rahmenliste wird bei der Annahme begrenzt und revisionsgeprueft
+in den SQLite-Auftrag kopiert, Maschinenbett/Duese werden beim Startdialog
+festgehalten. Spaetere Listenaenderungen oder Loeschung des Listenfiles aendern
+den gespeicherten Plattenauftrag nicht. Nach Neustart wird er automatisch
+fortgesetzt; bereits publizierte Ergebnisse werden anhand des dauerhaften
+Belegs wiedergefunden statt erneut erzeugt. Kollisionen erhalten B-Suffix;
+Queue-CLEAR kann den wartenden Auftrag entfernen. Die Bearbeitung und Anzeige
+von Listenpositionen selbst bleiben die separaten Listenoperationen.
+
+157 gezielte Tests bestanden, danach fuenf zusaetzliche Rahmentests inklusive
+Kollision zweier Auftraege, Queue-CLEAR und Beleg-Wiederaufnahme. Der A38-06-
+Einzelfall der kombinierten Rahmenplatte ist damit umgesetzt; dies ist keine
+vollstaendige Abnahme aller alten Queue- oder Projekteintraege.

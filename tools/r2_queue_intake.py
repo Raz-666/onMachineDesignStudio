@@ -636,6 +636,25 @@ def _freeze_botanical_bom(values):
     return json.dumps(frozen,ensure_ascii=True,sort_keys=True,separators=(',',':'),allow_nan=False)
 
 
+def load_frame_list(root):
+    """Read a bounded, stable list without imports outside Klipper's stdlib."""
+    path=os.path.join(root,'.r2-frame-jobs.json')
+    try:fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+    except FileNotFoundError:return []
+    with os.fdopen(fd,'rb') as stream:
+        before=os.fstat(stream.fileno())
+        if not stat.S_ISREG(before.st_mode) or before.st_size>65536:
+            raise ValueError('Unsafe or oversized frame list')
+        raw=stream.read(65537);after=os.fstat(stream.fileno())
+        identity=lambda s:(s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns)
+        if len(raw)>65536 or identity(before)!=identity(after) or identity(os.stat(path,follow_symlinks=False))!=identity(before):
+            raise ValueError('Frame list changed while reading')
+    data=json.loads(raw)
+    if not isinstance(data,dict) or data.get('schema')!='r2-frame-jobs/1' or not isinstance(data.get('jobs'),list) or len(data['jobs'])>8 or any(not isinstance(j,dict) for j in data['jobs']):
+        raise ValueError('Invalid frame job list')
+    return data['jobs']
+
+
 def _persist_locked(root, kind, values, request_id):
     """Write exactly one request; a returned id was committed with FULL sync.
 
@@ -643,7 +662,7 @@ def _persist_locked(root, kind, values, request_id):
     whose commit outcome is uncertain must be inspected rather than retried
     with another id. Source revision is captured at acceptance time.
     """
-    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized') or not isinstance(values, dict):
+    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized') or not isinstance(values, dict):
         raise ValueError('invalid request')
     if len(request_id) != 32 or any(c not in '0123456789abcdef' for c in request_id):
         raise ValueError('invalid request id')
@@ -664,8 +683,28 @@ def _persist_locked(root, kind, values, request_id):
                         raise ValueError('request id already used')
             finally:db.close()
         values['botanical_bom_json']=saved if saved is not None else _freeze_botanical_bom(values)
+    if kind == 'framelist':
+        values=dict(values)
+        dbpath=os.path.join(os.path.dirname(os.path.abspath(root).rstrip('/')),'.r2-generator-queue.sqlite3')
+        saved=None
+        if os.path.isfile(dbpath) and not os.path.islink(dbpath):
+            from pathlib import Path
+            db=sqlite3.connect(Path(dbpath).as_uri()+'?mode=ro',uri=True,timeout=5)
+            try:
+                row=db.execute('SELECT kind,payload FROM jobs WHERE id=?',(request_id,)).fetchone()
+                if row and row[0]=='intake:framelist':
+                    old=json.loads(row[1])['data']['values']
+                    if {k:v for k,v in old.items() if k!='framelist_jobs'} != values:
+                        raise ValueError('request id already used')
+                    saved=old['framelist_jobs']
+            finally:db.close()
+        if saved is None:
+            jobs=load_frame_list(root)
+            if not jobs:raise ValueError('Frame list is empty')
+            saved=json.dumps(jobs,ensure_ascii=True,sort_keys=True,separators=(',',':'),allow_nan=False)
+        values['framelist_jobs']=saved
     source_key = {'range': 'range_src', 'blocks': 'blocks_src', 'texture': 'texture_file',
-                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src', 'stringart': 'stringart_src', 'giftbox': 'giftbox_src', 'shape': 'shape_src', 'seal': 'seal_src', 'ties': 'tie_src', 'angles': 'angle_src', 'moldblank': 'mold_blank_src', 'frame': 'frame_src', 'bricks': 'brick_src', 'figures': 'figures_src', 'brickkit': 'brickkit_src', 'labels': 'label_src', 'botanicals': 'botanical_src', 'filefix': 'filefix_src', 'obj': 'obj_src', 'optimized': 'opt_src'}[kind]
+                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src', 'stringart': 'stringart_src', 'giftbox': 'giftbox_src', 'shape': 'shape_src', 'seal': 'seal_src', 'ties': 'tie_src', 'angles': 'angle_src', 'moldblank': 'mold_blank_src', 'frame': 'frame_src', 'framelist': 'framelist_src', 'bricks': 'brick_src', 'figures': 'figures_src', 'brickkit': 'brickkit_src', 'labels': 'label_src', 'botanicals': 'botanical_src', 'filefix': 'filefix_src', 'obj': 'obj_src', 'optimized': 'opt_src'}[kind]
     source = str(values.get(source_key) or '')
     if kind == 'brickkit' and not source:
         # INDEX is resolved once by the asynchronous intake, before SAVED.
@@ -700,7 +739,7 @@ def _persist_locked(root, kind, values, request_id):
                 or any(part in ('', '.', '..') for part in source.split('/'))
                 or any(ord(c) < 32 or ord(c) == 127 or c in '\\";#' for c in source)):
             raise ValueError('invalid brick kit source')
-    is_spiral = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
+    is_spiral = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     if is_spiral:
         source = ''
     if kind == 'plot' and (not source or source != source.strip() or source.startswith('/')
@@ -1233,7 +1272,7 @@ class QueueIntake:
 
     def cmd_submit(self, gcmd):
         kind = gcmd.get('KIND', '').lower()
-        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized', 'catalogplan') or not self.root:
+        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized', 'catalogplan') or not self.root:
             raise gcmd.error('R2 queue unavailable or unsupported request')
         # Copy only bounded primitives, never hold Klipper status objects in the
         # worker. SAVE_VARIABLE commands before this call have already executed.
@@ -1251,7 +1290,7 @@ class QueueIntake:
             gcmd.respond_info('[queue] Praxis preparation pending storage - source not yet accepted')
             return
         prefix = {'range': 'range_', 'blocks': 'blocks_', 'texture': 'texture_',
-                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_', 'stringart': 'stringart_', 'giftbox': 'giftbox_', 'shape': 'shape_', 'seal': 'seal_', 'ties': 'tie_', 'angles': 'angle_', 'moldblank': 'mold_', 'frame': 'frame_', 'bricks': 'brick_', 'figures': 'figures_', 'brickkit': 'brickkit_', 'labels': 'label_', 'botanicals': 'botanical_', 'filefix': 'filefix_', 'obj': 'obj_', 'optimized': 'opt_'}[kind]
+                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_', 'stringart': 'stringart_', 'giftbox': 'giftbox_', 'shape': 'shape_', 'seal': 'seal_', 'ties': 'tie_', 'angles': 'angle_', 'moldblank': 'mold_', 'frame': 'frame_', 'framelist': 'framelist_', 'bricks': 'brick_', 'figures': 'figures_', 'brickkit': 'brickkit_', 'labels': 'label_', 'botanicals': 'botanical_', 'filefix': 'filefix_', 'obj': 'obj_', 'optimized': 'opt_'}[kind]
         values = {str(k): v for k, v in variables.items()
                   if str(k).startswith(prefix) or k in ('material', 'gen_version')}
         if kind == 'range':
@@ -1294,6 +1333,8 @@ class QueueIntake:
         elif kind in ('shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'labels'):
             values = {str(k): v for k, v in variables.items()
                       if str(k).startswith(prefix) or k in ('material', 'gen_version')}
+        elif kind == 'framelist':
+            values = {}
         elif kind == 'optimized':
             snap = variables.get('opt_snap')
             if not isinstance(snap, dict):
@@ -1395,6 +1436,8 @@ class QueueIntake:
                       'texture_dir': gcmd.get('DIR', 'OUT'),
                       'gen_version': gcmd.get_int('VERSION', 1, minval=1, maxval=99)}
         machine=snapshot_machine(self.printer,self.reactor.monotonic())
+        if kind == 'framelist' and machine is None:
+            raise gcmd.error('Frame plate NOT saved - machine bed/nozzle settings unavailable')
         if machine is not None:values['r2_machine_snapshot']=machine
         if any(not isinstance(v, (str, int, float, bool, type(None))) for v in values.values()):
             raise gcmd.error('R2 queue request contains unsupported value')
@@ -1405,6 +1448,8 @@ class QueueIntake:
             self.pending.put_nowait((self.root, kind, values, jid))
         except queue.Full:
             raise gcmd.error('R2 intake full - request NOT saved')
+        if kind == 'framelist':
+            self.gcode.run_script_from_command('SET_GCODE_VARIABLE MACRO=_FRAME_PLATE_UI VARIABLE=pending VALUE=True')
         gcmd.respond_info('[queue] %s %s pending storage - wait for saved confirmation' % (kind, jid))
 
     def cmd_barrier(self, gcmd):
@@ -1494,6 +1539,12 @@ class QueueIntake:
                                      '[queue] Bricks preparation saved; remote source is not frozen until plate jobs are accepted')
                             self.gcode.respond_info(message)
                         self.reactor.register_async_callback(prepared)
+                    elif kind == 'framelist':
+                        def frame_saved(eventtime):
+                            try:self.gcode.run_script('SET_GCODE_VARIABLE MACRO=_FRAME_PLATE_UI VARIABLE=pending VALUE=False')
+                            except Exception:logging.exception('could not clear frame pending')
+                            self.gcode.respond_info('[queue] Frame plate saved with frozen list - waits for safe idle')
+                        self.reactor.register_async_callback(frame_saved)
                     else:
                         message = ('[queue] Cake: 2 independent halves saved - wait for safe idle' if kind == 'cake' and str(values.get('part','')).upper() == 'BOTH' else '[queue] %s %s saved - waits for safe idle' % (kind, jid))
                         self.reactor.register_async_callback(lambda eventtime, msg=message: self.gcode.respond_info(msg))
@@ -1508,6 +1559,9 @@ class QueueIntake:
                         if request_kind == 'browse_page':
                             try:self.gcode.run_script('_GEN_BROWSE_ERROR REV=%d'%request_values['revision'])
                             except Exception:logging.exception('browser error callback failed')
+                        if request_kind == 'framelist':
+                            try:self.gcode.run_script('SET_GCODE_VARIABLE MACRO=_FRAME_PLATE_UI VARIABLE=pending VALUE=False')
+                            except Exception:logging.exception('could not clear frame pending')
                         if request_kind == 'catalogplan':
                             try:self.gcode.run_script('SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending VALUE=False')
                             except Exception:logging.exception('could not clear catalog pending')
