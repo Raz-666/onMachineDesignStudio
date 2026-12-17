@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.83`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.84`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -3909,18 +3909,30 @@ The old hold setter remains a compatibility interface to fixed output.
 | Texture | Processes the selected G-code into a separate output. Modes: OFF, Fuzzy, Bumps and Displacement (Delta). Select a pattern, direction and appropriate depth; MAP uses a selected image and TILE/ONCE placement. The built-in material and seam libraries load BUMPS settings; My presets are separate. Apply twice to submit, or add to a Toolchain. Detailed steps, all current patterns, images, presets and limits are in TEXTURING.pdf. |
 
 
-**OBJ preview in the queue.** After an OBJ export, the same output folder also
-contains a perspective wireframe PNG of the exported OBJ geometry. Its name
-is the OBJ filename followed by `.png.gcode`; download it and remove the final
-`.gcode` to open it as a PNG. The object itself is also downloaded with its
-last `.gcode` suffix removed. A marked preview is hidden from the LCD and the
-internal file browser and is not offered as a print input. Other image uploads
-are not classified by filename alone. If the mesh is empty, exceeds the bounded
-preview budget or cannot be read, the OBJ can still finish and a preview error
-is reported. The OBJ exporter itself represents a simplified object shell, not
-a full simulation of the printer or all source moves. Moonraker/Mainsail may
-independently list or examine files ending in `.gcode`. Automatic perspective
-preview for general G-code remains separate from this OBJ feature.
+**Perspective previews in the queue.** For normal durable G-code output
+and queued OBJ export, the tool attempts to generate a PNG alongside each
+result. A G-code preview shows the modelled extruding moves in perspective;
+an OBJ preview shows the exported mesh edges. Download the file whose name is
+the output filename plus `.png.gcode`, then remove the last `.gcode` to open
+the PNG. The OBJ itself is downloaded in the same way, with its last `.gcode`
+suffix removed. Where our own metadata block exists, its thumbnail is refreshed
+from the same perspective of the resulting G-code.
+
+An **orange strip** at the top of a G-code preview means that some commands or
+states could not be fully modelled. Start macros, firmware retraction, optional
+Z-hop, live changes and machine state are not a complete physical simulation;
+unknown paths may be omitted. XY I/J arcs are represented with short chords.
+If no extrusion can be modelled, the segment budget is exceeded, or an image
+cannot be created, the job reports that the preview was not made; the main
+output is not replaced or discarded. Some specialised strict/practical plate
+pipelines and non-queue paths do not yet use this preview publication.
+
+Marked previews are hidden from the LCD and internal browser and are not used
+as print input. Other image uploads are not classified by filename alone.
+Moonraker/Mainsail can independently list or examine files ending in `.gcode`.
+The old `_PIC.gcode` top/side renderer and its automatic cleanup are disabled;
+existing files are not deleted. OBJ shows the actual exported (potentially
+simplified) mesh, not every move of the source file.
 
 **Labels** (in Tools)
 

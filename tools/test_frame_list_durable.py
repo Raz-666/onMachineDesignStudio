@@ -77,6 +77,15 @@ class DurableFrameList(unittest.TestCase):
             paths=[Path(x['outputs'][0]) for x in results]
             self.assertEqual(2,len(set(paths)));self.assertTrue(all(p.is_file() for p in paths))
             self.assertIn('B.gcode',paths[1].name)
+            from r2_preview_data import is_preview
+            for path in paths:
+                image=Path(str(path)+'.png.gcode')
+                self.assertTrue(image.exists(),image);self.assertTrue(is_preview(image))
+                self.assertIn('; thumbnail begin 128x128',path.read_text())
+                from gcode_meta import finalize
+                self.assertEqual('same',finalize(str(path),force_generated=True))
+            self.assertTrue(all(len(x['outputs'])==1 for x in results))
+            self.assertFalse(any('.png.gcode' in message and '_SELECT_FILE' in message for message in msg))
 
     def test_clearing_queue_cancels_saved_frame_plate(self):
         with tempfile.TemporaryDirectory() as data:

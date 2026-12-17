@@ -1,0 +1,64 @@
+# 3D-Vorschauen – Bedienung
+
+## Was die Bilder zeigen
+
+Bei den üblichen dauerhaften Generator- und Pre-Print-Aufträgen erzeugt das
+System nach Möglichkeit ein perspektivisches PNG neben dem Ergebnis. Für
+G-Code zeichnet es die aus der Datei erkennbaren extrudierenden Bahnen. Für
+OBJ zeigt es die Kanten des tatsächlich exportierten Netzes. Die Anzeige ist
+keine Simulation von Temperaturen, Beschleunigung, Materialverhalten oder
+Firmware. Es werden keine Flächen künstlich aufgefüllt oder geglättet.
+
+## Am Drucker und in Mainsail
+
+1. Quelle am Drucker auswählen, Generator oder Pre-Print-Werkzeug einstellen
+   und den Auftrag starten. Das Bild entsteht erst, wenn das Ergebnis fertig ist.
+2. In Mainsail den Ausgabeordner öffnen. Zu `Teil.gcode` gehört beispielsweise
+   `Teil.gcode.png.gcode`; beim OBJ-Export gehört zu `Teil.obj.gcode` das Bild
+   `Teil.obj.gcode.png.gcode`.
+3. Die Bilddatei herunterladen und nur das **letzte** `.gcode` entfernen,
+   sodass der Name auf `.png` endet. Das OBJ ebenfalls ohne sein letztes
+   `.gcode` speichern, damit ein OBJ-Programm es öffnen kann.
+4. Das tatsächliche Druckergebnis ist weiterhin die normale G-Code-Datei.
+   Die markierte Bilddatei wird vom internen Dateibrowser und Klippers
+   LCD-Druckdateiliste ausgeblendet und nicht als Druckdatei verarbeitet.
+   Moonraker/Mainsail kann Dateien mit `.gcode` unabhängig davon selbst
+   auflisten oder untersuchen.
+
+Eine Kollision mit einer vorhandenen Datei überschreibt diese nicht. Beim
+Queue-Ergebnis bekommen Hauptdatei und Bild die gleiche passende B-Variante.
+Bei einem Neustart nach begonnener Veröffentlichung kann der gespeicherte
+Auftrag die zugehörigen Dateien wiederherstellen. Fremde `.png.gcode`-Uploads
+werden nicht allein wegen ihres Namens als R2-Vorschau behandelt.
+
+## Orange Leiste und fehlende Vorschau
+
+Eine orange Leiste am oberen Bildrand bedeutet: Es sind Bahnen oder Zustände
+nicht vollständig erkennbar. Makros werden nicht ausgeführt; insbesondere
+Druckstart, benutzerdefinierte Befehle und Firmware-Retracts einschließlich
+Z-Hop können vom tatsächlichen Maschinenzustand abhängen. Nicht bestimmbare
+Bahnen werden ausgelassen. Auch eine Vorschau ohne Leiste ist keine Messung der
+realen Maschine. G17-XY-I/J-Bögen werden als kurze Sehnen dargestellt; nicht
+unterstützte Bogentypen oder unbekannte Achsen erzeugen keine erfundene Bahn.
+
+Wenn das Programm keine darstellbaren Bahnen findet, die Segmentgrenze erreicht
+oder ein Bild nicht erzeugen kann, meldet es dies. Das eigentliche Ergebnis
+kann trotzdem erfolgreich gespeichert werden. Details stehen im Protokoll. Die
+Vorschau ist derzeit auf 150.000 Bildsegmente begrenzt; die Begrenzung schützt
+Speicher und Laufzeit. Plotteraufträge und einige Spezialpfade, etwa strikte und
+praktische Bausteinplatten, laufen nicht über dieselbe Vorschau-Publikation.
+Bei OBJ gilt die Vorschau dem exportierten Netz, das selbst gegenüber dem
+ursprünglichen G-Code vereinfacht sein kann.
+
+## Metadaten und ältere Bilder
+
+Wenn die erzeugte Druckdatei einen eigenen R2-Metadatenblock besitzt, wird deren
+Mainsail-Thumbnail nach Möglichkeit aus derselben perspektivischen Bahnansicht
+aktualisiert. Zeit und Filament sind Schätzwerte und berücksichtigen nicht alle
+Firmware- oder Maschinenzustände. Fremde Slicerdateien werden für diese
+Vorschau nicht überschrieben.
+
+Die frühere automatische `_PIC.gcode`-Ansicht aus Draufsicht/Seitenansicht und
+deren automatische Bereinigung sind abgeschaltet. Bereits vorhandene Dateien
+werden dadurch nicht gelöscht. Die PNG-Begleitdateien stehen erst nach der
+Veröffentlichung im Ergebnisordner; Queue-Zwischenprodukte bleiben privat.

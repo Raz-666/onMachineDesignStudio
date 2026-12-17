@@ -15,19 +15,53 @@ PNG = b'\x89PNG\r\n\x1a\n'
 MAX_SEGMENTS = 150_000
 
 
-def gcode_segments(path, max_segments=MAX_SEGMENTS):
+def gcode_segments(path, max_segments=MAX_SEGMENTS, tick=None):
     state = Shadow(assume_klipper_defaults=True, enable_arcs=True,
                    klipper_passive=True, verified_r2_passive=True)
     segments, warnings = [], set()
     # Explicit E retraction debt; firmware retracts and macros remain unknown.
     debt = 0.0
+    retract_base = None
+    retract_active = False
+    retract_z_commanded = False
     with open(path, 'r', encoding='utf-8', errors='replace') as stream:
         for number, line in enumerate(stream, 1):
+            if tick and number % 2048 == 0: tick()
+            # The shipped R2 G10/G11 can add an optional Z-hop.  They do
+            # not change XY or modal state; Z is unknown while retracted.
+            # Only recover it if the command explicitly returned to the base,
+            # or the matching G11 undoes a hop with no intervening Z command.
+            code=line.split(';',1)[0].strip().upper()
+            if code == 'G10':
+                warnings.add('Firmware-Retract/Z-Hop nur eingeschränkt modelliert')
+                if not retract_active:
+                    retract_base=state.position['Z'] if state.xyz_absolute is True else None
+                    retract_active=True
+                    retract_z_commanded=False
+                state.invalidate_axes(('Z',))
+                continue
+            if code == 'G11':
+                warnings.add('Firmware-Retract/Z-Hop nur eingeschränkt modelliert')
+                if retract_active and retract_base is not None and (
+                        not retract_z_commanded or state.position['Z'] == retract_base):
+                    state.position['Z']=retract_base
+                else:
+                    state.invalidate_axes(('Z',))
+                retract_active=False
+                retract_base=None
+                continue
             rec = state.process(line, number)
             kind = rec['kind']
-            if kind == 'unknown':
+            if retract_active and kind in ('move','arc') and 'Z' in rec.get('parameters',{}):
+                retract_z_commanded=True
+            if kind in ('unknown','tool'):
                 warnings.add('Nicht unterstützter Befehl: Position/Zustand unbekannt')
                 debt = 0.0
+                retract_active = False
+                retract_base = None
+                # Klipper rejects inch mode.  Position and both modes remain
+                # unknown until the file explicitly re-establishes them.
+                state.units_mm = 1.0
                 continue
             if kind not in ('move', 'arc'):
                 continue
@@ -71,10 +105,11 @@ def gcode_segments(path, max_segments=MAX_SEGMENTS):
     return segments, sorted(warnings)
 
 
-def obj_segments(path, max_segments=MAX_SEGMENTS, max_vertices=300_000):
+def obj_segments(path, max_segments=MAX_SEGMENTS, max_vertices=300_000, tick=None):
     vertices, segments = [], []
     with open(path, 'r', encoding='utf-8', errors='strict') as stream:
-        for line in stream:
+        for number,line in enumerate(stream, 1):
+            if tick and number % 2048 == 0: tick()
             words = line.split('#',1)[0].split()
             if not words:
                 continue
@@ -101,12 +136,14 @@ def _chunk(tag, data):
     return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data)&0xffffffff)
 
 
-def render_png(segments, size=512):
+def render_png(segments, size=512, tick=None, incomplete=False):
     if not segments: return None
     if not 32 <= size <= 1024: raise ValueError('invalid preview size')
-    points = [p for edge in segments for p in edge]
-    lo = [min(p[i] for p in points) for i in range(3)]
-    hi = [max(p[i] for p in points) for i in range(3)]
+    lo=[float('inf')]*3;hi=[float('-inf')]*3
+    for edge in segments:
+        for point in edge:
+            for i in range(3):
+                lo[i]=min(lo[i],point[i]);hi[i]=max(hi[i],point[i])
     center = [(a+b)/2 for a,b in zip(lo,hi)]
     span = max(max(b-a for a,b in zip(lo,hi)),1e-6)
     # Camera looks toward origin from (1,-1,.9); perspective, not isometric.
@@ -118,14 +155,19 @@ def render_png(segments, size=512):
         depth=sum(q[i]*forward[i] for i in range(3))
         return (sum(q[i]*right[i] for i in range(3))/depth,
                 sum(q[i]*up[i] for i in range(3))/depth,depth)
-    projected=[(project(a),project(b)) for a,b in segments]
-    xy=[p for e in projected for p in e]
-    extent=max(max(abs(p[0]) for p in xy),max(abs(p[1]) for p in xy),1e-9)
+    extent=1e-9
+    for index,edge in enumerate(segments):
+        if tick and index % 2048 == 0: tick()
+        for point in edge:
+            projected=project(point)
+            extent=max(extent,abs(projected[0]),abs(projected[1]))
     scale=(size*.45)/extent
     pixels=bytearray(bytes((12,19,30))*size*size)
     depthbuf=[float('inf')]*(size*size)
     # Straight segments only: no invented infill or smoothing.
-    for (a,b) in projected:
+    for index,(start,end) in enumerate(segments):
+        if tick and index % 1024 == 0: tick()
+        a,b=project(start),project(end)
         x0,y0=size/2+a[0]*scale,size/2-a[1]*scale
         x1,y1=size/2+b[0]*scale,size/2-b[1]*scale
         n=max(1,int(max(abs(x1-x0),abs(y1-y0))))
@@ -135,6 +177,10 @@ def render_png(segments, size=512):
                 depth=a[2]+(b[2]-a[2])*t; pos=y*size+x
                 if depth<depthbuf[pos]:
                     depthbuf[pos]=depth; pixels[pos*3:pos*3+3]=b'\x60\xc8\xf0'
+    if incomplete:
+        # Orange bar is part of the image, so partial status survives download.
+        for y in range(max(3,size//80)):
+            pixels[y*size*3:(y+1)*size*3] = bytes((235,145,30))*size
     rows=b''.join(b'\0'+pixels[y*size*3:(y+1)*size*3] for y in range(size))
     from r2_preview_data import mark_png
     return mark_png(PNG+_chunk(b'IHDR',struct.pack('>IIBBBBB',size,size,8,2,0,0,0))+_chunk(b'IDAT',zlib.compress(rows,6))+_chunk(b'IEND',b''))

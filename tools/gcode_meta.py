@@ -240,6 +240,40 @@ def _thumb_block(png):
     return lines
 
 
+def replace_own_thumbnail(path, png):
+    """Atomically replace only our marked metadata thumbnail on a private file.
+
+    The signature covers the G-code body, not our metadata, and therefore stays
+    valid.  Foreign slicer thumbnails are never modified by this function.
+    """
+    import tempfile
+    if (not png.startswith(b'\x89PNG\r\n\x1a\n') or len(png) < 24 or
+            struct.unpack('>II', png[16:24]) != (THUMB_SIZE, THUMB_SIZE)):
+        raise ValueError('thumbnail dimensions must match metadata header')
+    with open(path,'r',encoding='utf-8',errors='strict') as stream:
+        original=stream.read()
+    start=original.find(MARK_OURS)
+    if start < 0: return False
+    sig=original.find('\n; R2-META sig =',start)
+    if sig < 0: return False
+    block=original[start:sig]
+    pattern=r'(?ms)^; thumbnail begin[^\n]*\n.*?^; thumbnail end[^\n]*'
+    changed,count=re.subn(pattern,lambda match:'\n'.join(_thumb_block(png)),block,count=1)
+    if count != 1: return False
+    updated=original[:start]+changed+original[sig:]
+    if updated == original: return True
+    folder=os.path.dirname(os.path.abspath(path))
+    fd,tmp=tempfile.mkstemp(prefix='.r2-thumb-',dir=folder)
+    try:
+        os.fchmod(fd,os.stat(path,follow_symlinks=False).st_mode & 0o777)
+        with os.fdopen(fd,'w',encoding='utf-8',newline='') as stream:
+            stream.write(updated);stream.flush();os.fsync(stream.fileno())
+        os.replace(tmp,path)
+    finally:
+        if os.path.exists(tmp):os.unlink(tmp)
+    return True
+
+
 def _has_foreign_thumbnail(head):
     return ('; thumbnail begin' in head and MARK_OURS not in head)
 

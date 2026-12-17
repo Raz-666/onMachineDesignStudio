@@ -49,7 +49,7 @@ class FrozenSourceTests(unittest.TestCase):
                 with self.assertRaises(StopWorker):env['_job_worker']()
             records=[reg.get(jid) for jid in ids]
             self.assertTrue(all(x['state']=='succeeded' for x in records),records)
-            self.assertEqual(['a-S110100.gcode','b-S120100.gcode','a-Chain.gcode'],[Path(x['outputs'][0]).name for x in records])
+            self.assertEqual(['a-S110100.gcode','b-S120100.gcode','a-T15-S110100.gcode'],[Path(x['outputs'][0]).name for x in records])
             self.assertEqual(['scale','twist'],[c[0] for c in calls])
             self.assertEqual(3,sum('_SELECT_FILE FILE=' in m for m in msg))
             self.assertTrue(all(not p.exists() for p in snapshots))
@@ -88,6 +88,11 @@ class FrozenSourceTests(unittest.TestCase):
             with self.assertRaises(StopWorker):env['_job_worker']()
             record=reg.get(rid);self.assertEqual('succeeded',record['state'],record)
             self.assertTrue(Path(record['outputs'][0]).is_file());self.assertTrue(any('_SELECT_FILE' in m for m in msg))
+            from r2_preview_data import is_preview
+            for path in record['outputs']:
+                if path.endswith('.gcode'):
+                    self.assertTrue(is_preview(path+'.png.gcode'))
+            self.assertFalse(any('.png.gcode' in m and '_SELECT_FILE' in m for m in msg))
 
     def test_range_intermediate_skips_metadata_but_final_is_processed(self):
         import toolchain,toolchain_steps
@@ -112,7 +117,7 @@ class FrozenSourceTests(unittest.TestCase):
     def test_failed_copy_is_not_acknowledged_and_is_cleaned(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)/'gcodes';root.mkdir();(root/'part.gcode').write_text('source')
-            with patch('r2_queue_intake.shutil.copyfileobj',side_effect=OSError('disk full')):
+            with patch('r2_queue_intake._snapshot_chunks',side_effect=OSError('disk full')):
                 with self.assertRaisesRegex(OSError,'disk full'):
                     intake.persist(str(root),'twist',{'twist_file':'part.gcode','deg':15},'d'*32)
             self.assertFalse((Path(d)/'.r2-queue-inputs'/('d'*32)).exists())

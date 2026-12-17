@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.83'
+POSTPROC_RELEASE = 'R2-2026-12-12.84'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -33410,20 +33410,6 @@ def watch(directory, interval=5.0, once=False):
             _busyck281[0] = _nw281
             return _printer_busy(allow_offline=once)
 
-        def _import_pic_render():
-            try:
-                import importlib.util as _ilu
-                _pp = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                   'r287_pic_render.py')
-                if not os.path.isfile(_pp):
-                    return None
-                _spec = _ilu.spec_from_file_location('r287_pic_render', _pp)
-                _mod = _ilu.module_from_spec(_spec)
-                _spec.loader.exec_module(_mod)
-                return _mod
-            except Exception:                             # noqa: BLE001
-                return None
-
         def _work_file281_inline(p, fn, key):
             # R281: EVERY per-file rewrite (center-exclude upgrade, meta
             # finalize, the tagging pass - which now also VERIFIES the
@@ -33533,15 +33519,6 @@ def watch(directory, interval=5.0, once=False):
                 else:
                     stats['processed'] += 1
                     NEW_PREVIEW.append(p)
-                    try:
-                        _pic_mod = _import_pic_render()
-                        if _pic_mod is not None:
-                            _pic_mod.render(p, os.path.join(
-                                os.path.dirname(p),
-                                _pic_mod.pic_name(fn)))
-                    except Exception as _e287pic:        # noqa: BLE001
-                        print('[pic] %s: render skipped (%r)' % (fn, _e287pic),
-                              flush=True)
                     print(f'[ok] {fn}: +{s["marks_added"]} LAYER_MARK ({s["method"]}), '
                           f'+{s["types"]} APPLY_TYPE, _FILE_INFO layers={s["layers"]}, '
                           f'by_object={s["by_object"]}'
@@ -35045,31 +35022,28 @@ def watch(directory, interval=5.0, once=False):
                     meta_status=_meta_finalize(staged,force=True)
                     if meta_status not in ('meta','same','own','skip'):
                         raise RuntimeError('Metadata not ready for generated output (%s)' % meta_status)
+            def _announce_preview_notes(notes):
+                for status,filename,reason in notes:
+                    print('[preview] %s: %s (%s)'%(os.path.basename(filename),status,reason),flush=True)
+                if any(status=='partial' for status,_,_ in notes):
+                    _job_report('RESPOND MSG="Vorschau teilweise: orange Leiste bedeutet unbekannte Befehle"')
+                if any(status=='omitted' for status,_,_ in notes):
+                    _job_report('RESPOND MSG="Vorschau nicht erstellt: Details im Log"')
             def _publish_final(pairs,collision=None,tick=None,coherent=False):
                 if output_job:
                     pairs=list(pairs);_finalize_publication([p for p,_ in pairs],tick)
                     from r2_durable_output import publish
-                    # An OBJ preview is generated from the actual staged mesh,
-                    # then sealed in the same durable receipt.  A collision
-                    # advances both names together, never replacing user data.
-                    if kind == 'obj' and len(pairs) == 1:
-                        import tempfile
-                        from r2_path_preview import obj_segments, render_png
-                        from r2_preview_data import is_preview
-                        with tempfile.TemporaryDirectory(prefix='.r2-preview-',dir=directory) as tmp:
-                            try:
-                                png=render_png(obj_segments(pairs[0][0]))
-                                if png is None: raise ValueError('empty OBJ')
-                                image=os.path.join(tmp,'preview.png.gcode')
-                                with open(image,'xb') as stream: stream.write(png)
-                                pairs.append((image,pairs[0][1]+'.png.gcode'))
-                            except (OSError, ValueError, OverflowError, MemoryError) as exc:
-                                print('[preview] OBJ image unavailable: %s'%exc,flush=True)
-                                _job_report('RESPOND MSG="OBJ Vorschau konnte nicht erstellt werden"')
-                            result=publish(directory,output_job,pairs,tick=tick)
-                        result=[path for path in result if not is_preview(path)]
-                    else:
+                    # Derive images from completed private output, and seal
+                    # them in the same recovery receipt as their owners.
+                    import tempfile
+                    from r2_preview_publish import prepare as _prepare_previews
+                    from r2_preview_data import is_preview
+                    with tempfile.TemporaryDirectory(prefix='.r2-preview-',dir=directory) as tmp:
+                        pairs,notes=_prepare_previews(pairs,tmp,tick=tick,
+                            allow_gcode=(kind not in ('plot',)))
+                        _announce_preview_notes(notes)
                         result=publish(directory,output_job,pairs,tick=tick)
+                    result=[path for path in result if not is_preview(path)]
                     _JOB_REPORT_CONTEXT.output_finalized=True
                     return result
                 from r2_output_group import publish_group
@@ -35082,6 +35056,16 @@ def watch(directory, interval=5.0, once=False):
                 if not no_source and _preview_key('',src)!=revision:
                     raise ValueError('Source changed during generation; inspect output and retry')
                 _finalize_publication(paths,_job_tick)
+                # The whole work tree is renamed atomically by commit();
+                # previews become sealed assets, not printable job results.
+                import tempfile
+                from r2_preview_publish import prepare as _prepare_previews
+                with tempfile.TemporaryDirectory(prefix='.r2-preview-',dir=directory) as tmp:
+                    paired,notes=_prepare_previews([(p,p) for p in paths],tmp,tick=_job_tick,max_entries=20000)
+                    for staged,target in paired[len(paths):]:
+                        try:os.link(staged,target,follow_symlinks=False)
+                        except FileExistsError:notes.append(('omitted',target,'existing tree asset'))
+                    _announce_preview_notes(notes)
                 result=commit(directory,tree_job,tree_kind,paths,tick=_job_tick)
                 _JOB_REPORT_CONTEXT.output_finalized=True
                 return result,message
@@ -40703,17 +40687,6 @@ def watch(directory, interval=5.0, once=False):
             # starts later (cron / rc.local / manual) never writes the
             # lock. Cheap /proc scan, catches ANY r2_postproc duplicate.
             _watch_duplicate_sweep()
-            try:
-                import importlib.util as _ilu287
-                _pp287 = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                      'r287_pic_render.py')
-                if os.path.isfile(_pp287):
-                    _sp287 = _ilu287.spec_from_file_location('r287_pic_render', _pp287)
-                    _md287 = _ilu287.module_from_spec(_sp287)
-                    _sp287.loader.exec_module(_md287)
-                    _md287.cleanup(directory, recursive=True)
-            except Exception:                            # noqa: BLE001
-                pass
             last_dup_sweep = time.time()
         # R148: spin self-check - every 5 minutes, idle (no job, no print).
         # More than 55% of a core while idle is a spin: dump EVERY thread
