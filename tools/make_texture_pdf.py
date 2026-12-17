@@ -150,7 +150,7 @@ def render_pattern(name, preset, width=220):
     """sample the REAL _build_patterns function of this preset into a
     shaded preview (light from top-left, dark = deep, bright = raised)"""
     k, n = k_n_for(preset)
-    img = _map_img() if name == 'MAP' else None
+    img = r2_texture._map_prepare(_map_img()) if name == 'MAP' else None
     # the preview image is the unwrapped cylinder: 330px ~ circumference,
     # 220px ~ height - pass the pixel aspect so form-true patterns
     # (parquet slats, laminate boards) keep their REAL shape (R265.2)
@@ -371,9 +371,10 @@ PAT_TXT = {
    'TIEFE Maschenaugen dazwischen (die Garnaussparungen, die Häkeln '
    'neben STRICKMASCHE offen machen). Alles gerundet, Stagger gerade '
    'gezogen, Inhalt fern der Zeilengrenze.',
- 'MAP': 'Bildprägung (R238): Hintergrund-Erkennung (Otsu + Rand-Voting) - '
-   'der Hintergrund wird wie Alpha behandelt: GAR KEINE Verformung dort, '
-   'Kanten weich gefedert (Haftung bleibt). TILE = endlose gespiegelte '
+ 'MAP': 'Bildprägung: automatische Hintergrundklassifikation (Otsu + Rand-Voting) - '
+   'die automatische Maske wird weich gefiltert. Der aktuelle Bildwert 0 '
+   'ergibt im Bildbereich Musterwert -1 und nicht Nullversatz. '
+   'TILE = endlose gespiegelte '
    'Wiederholung, ONCE = einmal komplett herum, seitenverhältnis-echt, '
    'Position oben/mittig/unten.',
 }
@@ -418,6 +419,7 @@ def main():
         ['Modus FUZZY', 'Zufällige Wandverformung (Fuzzy-Skin): jeder '
          'Außenwand-Vertex wandert mit Wahrscheinlichkeit Dichte um bis zu '
          'Dicke in eine Zufallsrichtung. Kein Muster, reines Rauschen.'],
+        ['Modus DISPLACE', 'Tiefer Wandversatz mit Delta bis 25 mm; Musterwahl wie bei BUMPS, Bildprägung über MAP. Siehe nächstes Kapitel.'],
         ['Modus BUMPS', 'Deterministische Musterfunktion verschiebt die '
          'Außenwand radial - %d Muster, gesteuert durch SIZE/ZSIZE/DEPTH/DIR/SEED.'
          % len(PAT_ORDER)],
@@ -430,11 +432,80 @@ def main():
          'und Seed; die separate FUZZY-Presetreihe bleibt bestehen.'],
     ], [30*mm, 126*mm]))
     A(Spacer(1, 4*mm))
-    A(P('<b>Wo:</b> LCD Pre-Print &gt; Mods &gt; Texture (und der Web-LCD '
+    A(P('<b>Wo:</b> LCD Pre-Print &gt; Tools &gt; Texture (und der Web-LCD '
         'Spiegel). <b>Wann:</b> nach dem Slicen auf der fertigen, '
         'ungetaggten oder getaggten G-Code-Datei - das Werkzeug schreibt '
         'eine eigene Datei mit dem Zusatz des Musters. Eine erneute Anwendung '
         'erzeugt eine weitere Variante; bereits erzeugte Dateien bleiben erhalten.'))
+
+    # This chapter intentionally precedes the large catalogue: it explains
+    # the distinction between a displacement mode and a picture map.
+    flow.extend(H1('Displacement und Bild-Mapping · Schritt für Schritt'))
+    A(P('<b>Ja: DISPLACE ist ein vorhandener Modus des Texture-Werkzeugs.</b> '
+        'MAP ist dagegen ein auswählbares Muster, das ein Bild benötigt. '
+        'DISPLACE kann mit einem prozeduralen Muster wie BARK oder mit MAP '
+        'verwendet werden; MAP funktioniert auch im Modus BUMPS. Es wird '
+        'eine neue G-Code-Datei erzeugt, nicht das ursprüngliche 3D-Modell neu geslict.'))
+    flow.extend(H2('A · Tiefes Relief aus einem Muster'))
+    flow.extend(B('1. Quelldatei im Dateibrowser auswählen. Dann <b>Pre-Print &gt; Tools &gt; Texture</b> öffnen.',
+        '2. Unter <b>Mode</b> „Displacement (Delta)“ auswählen; unter <b>Pat</b> ein Muster auswählen.',
+        '3. <b>Delta</b> einstellen: am Drehknopf 0,5–25 mm in 0,5-mm-Schritten; ohne vorherigen Wert 2 mm. Zum Kennenlernen klein anfangen.',
+        '4. Richtung IN/OUT und Seed bei Bedarf wählen. Mit <b>Apply</b> und erneuter Bestätigung in die Queue geben. Eine Toolchain kann den Schritt über <b>+ Add to chain</b> übernehmen.',
+        '5. Auf die Queue-Fertigmeldung warten und die neu erzeugte Datei im Ausgabeordner prüfen; der ursprüngliche G-Code bleibt erhalten.'))
+    A(P('Die Engine wertet ein Muster auf der Wand aus und verschiebt die XY-Bahn '
+        'entlang einer geschätzten Wandnormalen. Die Größe Delta ist die '
+        'Amplitude, nicht eine garantierte fertige Tiefe am Bauteil. '
+        'Bei prozeduralen Mustern wird die Höhenphase im DISPLACE-Modus auf '
+        'Z=0 festgehalten: derselbe Musterschnitt wird über die Höhe fortgesetzt. '
+        'Das Bildmuster MAP ist davon ausgenommen und verwendet die Bildhöhe.'))
+    A(P('Die Materialmenge wird für abgelegte XY-Züge anhand der geschriebenen '
+        'und ursprünglichen Sehnenlänge angepasst. Explizite Rückzüge und '
+        'Rückförderung werden gesondert behandelt; Firmware-Retracts und '
+        'Makrobewegungen sind daraus nicht vollständig bestimmbar. Eine neue '
+        'Wandzahl, Stütze oder ein neues Infill werden nicht geslict.'))
+    flow.extend(H2('B · Eigenes Bild als Relief (MAP)'))
+    flow.extend(B('1. Ein Bild im SD-Bildbrowser auswählen. Die Auswahl wird für das Werkzeug bereitgestellt; ein bereits eingetragenes Img kann durch Drücken zunächst gelöscht und danach die neue Auswahl übernommen werden.',
+        '2. Wieder Texture öffnen, Mode <b>Displacement (Delta)</b> oder <b>Bumps</b> wählen und bei Pat <b>MAP</b> einstellen. Unter Img die gewählte Datei übernehmen.',
+        '3. <b>Map: TILE</b> wiederholt und spiegelt das Bild über Umfang und Höhe. <b>Map: ONCE</b> legt es einmal um den Umfang; mit <b>Pos</b> oben, mittig oder unten platzieren.',
+        '4. Bei DISPLACE Delta, bei BUMPS Depth einstellen; Richtung kontrollieren. Apply zweimal bestätigen und das erzeugte Ergebnis betrachten.'))
+    A(P('Das Bild wird in Graustufen umgerechnet; Transparenz wird auf weißem '
+        'Hintergrund zusammengesetzt. Ein Otsu-Schwellwert und die Helligkeit '
+        'am Bildrand bestimmen automatisch die Hintergrundklasse. Die '
+        'Vordergrundwerte werden gewichtet und mit einem weichen Filter '
+        'behandelt. Daher bedeutet „weiß“ nicht allgemein „erhaben“: das '
+        'Ergebnis hängt vom erkannten Hintergrund und von IN/OUT ab. Ein '
+        'kontrastreiches Motiv mit ruhigem Rand ist leichter vorhersagbar.'))
+    A(P('<b>Wichtige aktuelle Einschränkung:</b> Der vorbereitete Hintergrund '
+        'hat Bildwert 0, die MAP-Funktion rechnet diesen im Bildbereich aber '
+        'auf den Musterwert −1 um. Er ist damit derzeit nicht zuverlässig '
+        'ein unveränderter Nullversatz; außerhalb eines ONCE-Bildbereichs '
+        'wird 0 zurückgegeben. Die Ränder und der Übergang können dadurch '
+        'unerwartet ausfallen. ONCE garantiert auch bei unterschiedlichen '
+        'Bildrändern keine unsichtbare Umfangsnaht.'))
+    A(P('Bei ONCE bestimmt das Bildseitenverhältnis zusammen mit dem '
+        'geschätzten Umfang die Bildhöhe; sie wird auf die Objekthöhe '
+        'begrenzt. Bei TILE wird gespiegelt wiederholt. Projektion, Wandseite '
+        'und ggf. Clamp an der Bettgrenze sind Schätzungen. Ein komplexes, '
+        'konkaves oder mehrteiliges Objekt kann das Motiv verzerren.'))
+    flow.extend(H2('C · Welche Vorlagen gibt es wirklich?'))
+    A(P('Die integrierte Vorlagen-Bibliothek und die separat aufgeführten '
+        'Z-Naht-Vorlagen sind BUMPS-Vorlagen, keine fertige DISPLACE- oder '
+        'Bildsammlung. Beim Laden setzen sie den Modus auf BUMPS. Man kann '
+        'eine Vorlage laden, anschließend DISPLACE erneut auswählen und '
+        'Delta einstellen; das ist eine eigene Kombination, kein mitgeliefertes '
+        'DISPLACE-Preset. Nachprüfen, welches Muster dabei aktiv ist.'))
+    A(P('Unter <b>My presets</b> lässt sich die aktuelle Einstellung speichern '
+        'und später laden. Gespeichert werden Modus, Muster, Delta, Richtung, '
+        'Seed und die aufgeführten Grundwerte, aber derzeit <b>nicht</b> '
+        'Bilddatei, TILE/ONCE, Bildposition, Blur oder Tilt. Diese Einstellungen '
+        'nach dem Laden ausdrücklich prüfen und gegebenenfalls erneut wählen.'))
+    A(P('Im DISPLACE-Modus sind Around, Height, Blur und Tilt im aktuellen '
+        'LCD-Menü nicht eingeblendet. Bereits gespeicherte Werte können '
+        'dennoch in die Berechnung eingehen; deshalb für reproduzierbare '
+        'Ergebnisse diese Werte vor dem Umschalten in BUMPS kontrollieren. '
+        'Größere Deltas können Bettgrenzen, Wandkontakt oder Überhänge '
+        'problematisch machen; das Werkzeug führt keine vollständige '
+        'Kollisions- oder Druckbarkeitssimulation durch.'))
 
     # ------------------------------------------------- how it works ------
     flow.extend(H1('1 · Wie die Prägung arbeitet'))
@@ -447,16 +518,17 @@ def main():
         'Muster wird in <b>Zylinderkoordinaten um das Objekt</b> '
         'ausgewertet:'))
     A(CODE('s = atan2(y - cy, x - cx) / 2pi      (Umfang 0..1)\n'
-           't = (z - minz) · n / hoehe           (Hoehe 0..1)\n'
+           't = (z - minz) / hoehe               (Hoehe 0..1)\n'
            'pattern(s, t)  ->  -1 .. +1'))
     A(P('(cx, cy) ist das Ausschluss-Objektzentrum (exclude-object center) '
         'oder der Wand-Schwerpunkt. Weil s und t normiert sind und die '
-        'Musterfunktionen periodisch in beiden Achsen sind, ist die Prägung '
-        '<b>nahtlos am Umfang</b> und <b>bündig an der Oberkante</b>.'))
-    A(P('Verschoben werden NUR Außenwand-Züge (Outer wall und alle Aliase - '
-        'Perimeter, External perimeter, Wall-outer). Innenwände, Infill und '
-        'Flächen bleiben unberührt: die Textur ist eine reine Prägung der '
-        'sichtbaren Wand. Der Bettbereich klemmt alle verschobenen Punkte '
+        'viele Musterfunktionen periodisch sind, können sie am Umfang '
+        'und an der Oberkante geschlossen laufen. Bei MAP ONCE hängt '
+        'die Naht vom Bild ab.'))
+    A(P('Verschoben werden Außenwand-Züge (Outer wall und alle Aliase - '
+        'Perimeter, External perimeter, Wall-outer). Bei BUMPS und DISPLACE '
+        'können erkannte Innenwände dem Relief folgen. Ohne erkennbare Außenwand '
+        'greift gegebenenfalls der Fallback für extrudierende Bahnen. Der Bettbereich klemmt alle verschobenen Punkte '
         '(clamped, wird gezählt und gemeldet).'))
     A(P('In FUZZY entscheidet ein geseedeter Zufallsgenerator pro Vertex: '
         'mit Wahrscheinlichkeit Dichte (% ) wandert der Punkt um bis zu '
@@ -467,9 +539,9 @@ def main():
 
     # ------------------------------------------------------- mapping -----
     flow.extend(H1('2 · Das exakte Mapping der Einstellungen'))
-    A(P('Umfang und Höhe des OBJEKTS werden gemessen: Umfang = mittlere '
-        'Sehnenlänge der Außenwand-Züge (Summe der Sehnen geteilt durch die '
-        'Zug-Zahl; Fallback 2·pi·8 mm wenn nichts Messbares da ist), Höhe = '
+    A(P('Umfang und Höhe des OBJEKTS werden geschätzt: Umfang aus gemessenen '
+        'Wandschleifen, ersatzweise aus der gesamten Wandweglänge pro Schicht '
+        '(Fallback 2·pi·8 mm), Höhe = '
         'Z-Spanne. Daraus und aus den vier Muster-Parametern folgen die '
         'Gittergrößen:'))
     A(CODE('k = clamp(round(Umfang / SIZE),     1, 240)   Rippen am Umfang\n'
@@ -481,12 +553,12 @@ def main():
         'effektiven Größen im Abschlussbericht.'))
     A(Spacer(1, 2*mm))
     A(TBL(['Parameter (LCD)', 'Bereich', 'Wirkung'], [
-        ['Modus', 'FUZZY / BUMPS', 'Zufallstextur oder Musterfunktion (Kap. 3/4)'],
+        ['Modus', 'FUZZY / BUMPS / DISPLACE', 'Zufall, Muster oder tiefer Wandversatz'],
         ['Dicke (FUZZY)', '0.1-1.0 mm', 'Maximaler Zufallsversatz pro Vertex'],
         ['Dichte (FUZZY)', '10-100 %', 'Anteil der verschobenen Vertices'],
         ['Muster (BUMPS)', '%d Muster' % len(PAT_ORDER), 'Die Musterfunktion (Kapitel 3)'],
         ['Tilt', 'OFF / ON', 'Standard OFF (0°); ON aktiviert den expliziten Winkel des gewählten Musters, nahtsicher und bündig am Z-Ende'],
-        ['Abtastung (BUMPS)', 'max. 1.5 mm', 'Lange lineare Wandzüge werden vor dem Versatz unterteilt; E-Gesamtextrusion bleibt erhalten'],
+        ['Abtastung (BUMPS)', 'max. 1.5 mm', 'Lange lineare Wandzüge werden unterteilt; die Materialmenge wird an die neue Weglänge angepasst'],
 
         ['Around (SIZE)', '3-80 mm', 'Richtwert Umfang -> k Rippen (ganz)'],
         ['Height (ZSIZE)', '0.5-200 mm', 'Richtwert Höhe -> n Wiederholungen (ganz, oben bündig)'],
@@ -495,7 +567,7 @@ def main():
          '(E folgt der echten Pfadlaenge, Steilflanken werden feiner zerlegt)'],
         ['Richtung (DIR)', 'IN / OUT', 'Vorzeichen: erhaben nach außen oder eingezogen'],
         ['Seed', '1-999', 'Zufallsbasis: Noise-Muster, Fugen-Versatz (Planks/Bricks), Glitch-Bänder. Gleicher Seed = gleiches Bild'],
-        ['Bild (MAP)', 'Auswahl', 'Quellfoto für die Bildprägung (hell = erhaben)'],
+        ['Bild (MAP)', 'Auswahl', 'Bildprägung mit automatischer Hintergrunderkennung; Details im Displacement-Kapitel'],
     ], [34*mm, 24*mm, 98*mm]))
     A(Spacer(1, 2*mm))
     A(P('<b>Tilt:</b> standardmäßig AUS (0°). Optionales Einschalten wendet '
@@ -503,7 +575,7 @@ def main():
         'Helix-Umläufen an; Umfangsnaht und Oberkante bleiben geschlossen. '
         '<b>Abtastung:</b> BUMPS teilt lange lineare Außenwandsegmente auf '
         'maximal 1.5 mm, damit ein grobes Vase-Mesh mehrere Texturwerte je '
-        'Zug erhält. Das erhöht die G-Code-Zeilen und bewahrt den E-Betrag.'))
+        'Zug erhält. Das erhöht die G-Code-Zeilen; die Extrusion folgt der veränderten Weglänge.'))
     A(P('<b>Depth in der Praxis:</b> 0.15-0.30 mm für feine Struktur, '
         '0.35-0.50 mm für markante Optik, darüber wird die Wand bei '
         'kleinen Radien wellig. Die erste Lage bleibt unberührt '
