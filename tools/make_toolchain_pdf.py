@@ -541,6 +541,7 @@ def build_pdf(out_pdf):
             'Das MAP-Bild darf höchstens 16 MiB groß sein. Wird die Quelle, '
             'das Bild oder das Preset während der Queue-Annahme verändert, '
             'wird der Auftrag nicht gespeichert: Datei neu auswählen und starten. '
+            'Scale übernimmt bis zu drei zusätzliche aktivierte Höhenpunkte mit X/Y und eigener Eingangskurve sowie die obere Endkurve in den Kettenschritt. '
             'Die Enddatei trägt die Werkzeugmarker neuester zuerst; bei sehr langer '
             'Historie ersetzt Hist mit Kurzhash die ältesten Marker.'
             % (len(tcs.SYSTEM_TOOLS), ', '.join(tcs.SYSTEM_TOOLS)),

@@ -52,7 +52,7 @@ def build():
         story=[Paragraph('Scale X/Y',title),P('Bedienung, Höhenprofil und Wirkung auf die Druckbahnen'),
           H('1 · Schnellstart'),
           P('Im Dateimenü die gewünschte G-Code-Datei auswählen. Pre-Print → Tools → Scale X/Y öffnen. X und Y stehen für die Faktoren am unteren Ende; 100 % entspricht der ursprünglichen Größe auf der jeweiligen Achse.'),
-          P('X und Y am Drehknopf einstellen. Optional Top X/Y für die Oberseite und Middle X/Y mit Position und Kurve für einen dritten Kontrollpunkt wählen. &gt; Apply drücken und die angezeigte Bestätigung ausführen. Die Queue friert Quelle und Einstellungen ein; das Ergebnis liegt im Ordner Scale. Die Ausgangsdatei bleibt erhalten.'),
+          P('X und Y am Drehknopf einstellen. Optional Top X/Y und Middle X/Y wählen. Zusätzlich können Punkt 2, 3 und 4 einzeln aktiviert und mit X, Y, Höhe und Kurve eingestellt werden. &gt; Apply drücken und die angezeigte Bestätigung ausführen. Die Queue friert Quelle und Einstellungen ein; das Ergebnis liegt im Ordner Scale. Die Ausgangsdatei bleibt erhalten.'),
           P('Beispiel: Ein 40 × 40 mm großer Querschnitt wird bei X 125 und Y 100 rechnerisch 50 × 40 mm groß. Die Z-Höhe bleibt unverändert. Auch 100/100 erzeugt eine eigene, auf dem Bett zentrierte Kopie und kann wiederholt oder verkettet werden.'),
           H('2 · Alle Regler'),
         ]
@@ -61,6 +61,8 @@ def build():
               ('Middle X / Middle Y','0 = auf dieser Achse aus; sonst 25–300 % am Kontrollpunkt.'),
               ('Middle pos','0–100 % der extrudierten Höhe, Schritt 5; Standard 50 %.'),
               ('Middle curve','linear: geradliniger Übergang; bezier: weich auslaufender smoothstep-Übergang.'),
+              ('Punkt 2 / 3 / 4','Einzeln AN/AUS; X und Y 25–300 %, Höhe 1–99 % und Eingang Linear oder Bezier.'),
+              ('Oben','Linear oder Bezier für das letzte Teilstück, wenn zusätzliche Punkte aktiv sind.'),
               ('+ Add to chain','Einstellungen als Schritt zur Werkzeugkette hinzufügen; spätere Schritte verwenden das vorherige Ergebnis.')]
         table=Table([[Paragraph(a,small),Paragraph(b,small)] for a,b in rows],colWidths=[41*mm,130*mm],hAlign='LEFT',repeatRows=1)
         table.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#dcebf5')),('GRID',(0,0),(-1,-1),.35,colors.grey),('VALIGN',(0,0),(-1,-1),'TOP'),('TOPPADDING',(0,0),(-1,-1),6),('BOTTOMPADDING',(0,0),(-1,-1),6)]))
@@ -77,12 +79,13 @@ def build():
         story.extend([PageBreak(),H('4 · Höhenprofil praktisch einstellen'),
           P('<b>Gerade Vergrößerung:</b> X 120, Y 120, Top und Middle jeweils 0. Alle Höhen erhalten denselben XY-Faktor. <b>Konisch:</b> X und Y 100, Top X und Top Y 60, Middle 0. Der Faktor nimmt über die erkannte Druckhöhe linear ab.'),
           P('<b>Bauchform:</b> X und Y 100, Top 0, Middle X und Y 165, Middle pos 50 und Middle curve bezier. Der Faktor steigt zur Mitte auf 165 % und geht zum oberen Ende auf 100 % zurück. Für eckigere Übergänge linear wählen. Änderungen an X und Y lassen sich unabhängig kombinieren.'),
-          P('Der Höhenbereich stammt aus Bewegungen mit positiver Extrusion; reine Z-Hops außerhalb dieser Grenzen verändern den Verlauf nicht. Ohne bestimmbaren Höhenbereich kann kein sinnvoller Höhenverlauf entstehen. Das Bett wird gegen die größten eingestellten Faktoren geprüft.'),
+          P('Der Höhenbereich stammt aus Bewegungen mit positiver Extrusion; reine Z-Hops außerhalb dieser Grenzen verändern den Verlauf nicht. Ohne bestimmbaren Höhenbereich kann kein sinnvoller Höhenverlauf entstehen. Das Bett wird gegen alle größten eingestellten Faktoren geprüft. Linear verläuft gerade zwischen zwei Punkten, Bezier verwendet eine weich an den Enden auslaufende kubische Kurve; frei verschiebbare Tangentengriffe gibt es nicht.'),
+          P('<b>Weitere Formpunkte:</b> Punkt 2 auf AN, X 130, Y 110, Höhe 25 und Eingang Linear; Punkt 3 auf AN, X 80, Y 130, Höhe 70 und Eingang Bezier. Das System sortiert die Punkte nach Höhe. Die Eingangskurve bestimmt den Übergang vom vorherigen Punkt zum gewählten Punkt; Oben bestimmt den letzten Übergang. Zwei Punkte dürfen nicht auf derselben Höhe liegen. Middle bleibt unabhängig verfügbar; falls bei Middle nur eine Achse eingestellt ist, wird die andere an dieser Höhe aus dem linearen Grundprofil ergänzt. Bei aktiven Zusatzpunkten muss Middle zwischen 1 und 99 % liegen.'),
           H('5 · Was mathematisch passiert'),
           P('XY-Koordinaten werden um die gemeinsame Quellmitte verändert und das Ergebnis auf dem konfigurierten Bett zentriert. Auch Fahrten werden mitverändert. Abgelegte Extrusion wird näherungsweise mit dem lokalen Flächenfaktor X × Y angepasst; Schichthöhe bleibt unverändert. Bei 120/120 ergibt das näherungsweise 1,2 × 1,2 = 1,44-fache Extrusion für betroffene abgelegte Züge.'),
           P('Explizite Rückzüge und ihre zugehörige Rückförderung bleiben unskaliert. Bögen mit bekannten Zuständen, einschließlich Vollkreisen und Z-Spiralen, werden in gerade G1-Sehnen zerlegt. Höhenabhängige Faktoren werden entlang eines Zuges ausgewertet. Firmware-Retracts G10/G11 sind nicht aus E-Werten ableitbar.'),
           H('6 · Ergebnis finden und prüfen'),
-          P('Der Name trägt einen Scale-Marker, beispielsweise Vase-S100165100.gcode für unten/oben 100 und Mitte 165. Der neueste Marker steht vor älteren; bei Namenskollision wird B ergänzt. Ein Bild namens Ergebnis.gcode.png.gcode kann in Mainsail heruntergeladen werden: dort das letzte .gcode entfernen. Die orange Leiste markiert unvollständig erkennbare Zustände; siehe VORSCHAU.pdf.'),
+          P('Der Name trägt einen Scale-Marker, beispielsweise Vase-S100165100.gcode für unten/oben 100 und Mitte 165. Der neueste Marker steht vor älteren; bei Namenskollision wird B ergänzt. Die zusätzlichen Punkte und Kurven stehen im Kopf der Ergebnisdatei, nicht vollständig im kurzen Dateinamen. Ein Bild namens Ergebnis.gcode.png.gcode kann in Mainsail heruntergeladen werden: dort das letzte .gcode entfernen. Die orange Leiste markiert unvollständig erkennbare Zustände; siehe VORSCHAU.pdf.'),
           P('Scale ersetzt keinen neuen Slicer-Lauf: Düsenbreite, Wandzahl, Überhänge und Haftung werden nicht neu berechnet. Zusätzliche XY-Reisewege bei Höhenwechseln prüfen keine Hindernisse. Unbekannte Startachsen und manche Koordinatenzustände werden abgewiesen. Bei größeren Änderungen empfiehlt sich ein kleines Prüfteil.')])
         SimpleDocTemplate(str(ROOT/'SCALE.pdf'),pagesize=A4,leftMargin=19*mm,rightMargin=19*mm,topMargin=17*mm,bottomMargin=17*mm,title='Scale X/Y – Bedienung und Wirkung').build(story)
 

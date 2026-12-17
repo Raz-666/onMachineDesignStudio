@@ -31194,7 +31194,8 @@ def _mem_available_mb():
 def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                 sxt=None, syt=None, scale_xy_mid_x=0.0,
                 scale_xy_mid_y=0.0, scale_xy_mid_pos=50.0,
-                scale_xy_curve='bezier'):
+                scale_xy_curve='bezier', scale_xy_points=None,
+                scale_xy_top_curve='linear'):
     """R176 (.130 wish list): scale a file in X/Y with estimated extrusion.
 
     Extrusion on deposited XY moves follows the local XY area factor
@@ -31337,9 +31338,16 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     # R216 taper: top factors given and different -> interpolate in Z
     sxt = sx if sxt is None else sxt
     syt = sy if syt is None else syt
+    from r2_scale_profile import normalize_points, evaluate as _profile_evaluate
+    profile_points = normalize_points(scale_xy_points or [])
+    if profile_points and (scale_xy_mid_x > 1e-9 or scale_xy_mid_y > 1e-9):
+        raise ValueError('use either the legacy middle point or the multi-point profile')
+    if scale_xy_top_curve not in ('linear','bezier'):
+        raise ValueError('invalid final scale profile curve')
     taper = (abs(sxt - sx) > 1e-9 or abs(syt - sy) > 1e-9
              or (scale_xy_mid_x > 1e-9 and abs(scale_xy_mid_x - sx) > 1e-9)
-             or (scale_xy_mid_y > 1e-9 and abs(scale_xy_mid_y - sy) > 1e-9))
+             or (scale_xy_mid_y > 1e-9 and abs(scale_xy_mid_y - sy) > 1e-9)
+             or any(abs(p['x']-sx)>1e-9 or abs(p['y']-sy)>1e-9 for p in profile_points))
     zspan = (zmax - zmin) if zmax > zmin else 0.0
 
     def _fac176(z):
@@ -31347,6 +31355,8 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
         if z is None or zspan <= 0.0:
             return sx, sy
         t = max(0.0, min(1.0, (z - zmin) / zspan))
+        if profile_points:
+            return _profile_evaluate(profile_points,(sx,sy),(sxt,syt),t,scale_xy_top_curve)
         def _ease(u):
             if scale_xy_curve == 'linear':
                 return u
@@ -31371,6 +31381,9 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     # R285: the bed fit must also cover an active MIDDLE factor.
     _fxm = max(sx, sxt, scale_xy_mid_x) if (taper or scale_xy_mid_x > 1e-9) else sx
     _fym = max(sy, syt, scale_xy_mid_y) if (taper or scale_xy_mid_y > 1e-9) else sy
+    if profile_points:
+        _fxm=max([_fxm]+[p['x'] for p in profile_points])
+        _fym=max([_fym]+[p['y'] for p in profile_points])
     w1, h1 = w0 * sx, h0 * sy
     if w0 * _fxm > (bx1 - bx0) + 0.5 or h0 * _fym > (by1 - by0) + 0.5:
         raise ValueError('%.0f%%/%.0f%% needs %.0f x %.0f mm - the bed has '
@@ -31446,6 +31459,8 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
         mid_enabled = scale_xy_mid_x > 1e-9 or scale_xy_mid_y > 1e-9
         middle=zmin+zspan*(scale_xy_mid_pos/100.0)
         if mid_enabled and zmin < middle < zmax: knots.append(middle)
+        knots.extend(zmin+zspan*p['pos']/100.0 for p in profile_points)
+        knots=sorted(set(knots))
         boundaries=sorted(set([0.0,1.0]+[(k-z0)/(z1-z0) for k in knots if 0 < (k-z0)/(z1-z0) < 1]))
         result=[0.0]
         for left,right in zip(boundaries,boundaries[1:]):
@@ -31454,7 +31469,9 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                 n=1
             else:
                 region=zspan
-                if mid_enabled and zmin < middle < zmax:
+                if profile_points:
+                    region=next(b-a for a,b in zip(knots,knots[1:]) if a <= center <= b)
+                elif mid_enabled and zmin < middle < zmax:
                     region=(middle-zmin) if center <= middle else (zmax-middle)
                 n=max(1,int(_m176.ceil(abs(zr-zl)/region*40)),
                       int(_m176.ceil(distance*(right-left)/2)))
@@ -31475,6 +31492,11 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                  'arcs flattened\n' % (w0, h0, w1, h1))
         fo.write('; the 100%% flow baseline is THIS file now - live flow % '
                  'tuning starts fresh from it\n')
+        if profile_points:
+            for point in profile_points:
+                fo.write('; R2-SCALE point Z%.2f%% X%.2f%% Y%.2f%% incoming %s\n' %
+                         (point['pos'],point['x']*100,point['y']*100,point['curve']))
+            fo.write('; R2-SCALE final curve %s\n' % scale_xy_top_curve)
         for _line_no, line in enumerate(fi):
             if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.rstrip('\n')
@@ -31484,6 +31506,8 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                 from r2_transform_safety import metadata, envelope
                 fx_values = [sx, sxt] + ([scale_xy_mid_x] if scale_xy_mid_x > 0 else [])
                 fy_values = [sy, syt] + ([scale_xy_mid_y] if scale_xy_mid_y > 0 else [])
+                fx_values.extend(p['x'] for p in profile_points)
+                fy_values.extend(p['y'] for p in profile_points)
                 variable = max(fx_values) - min(fx_values) > 1e-9 or max(fy_values) - min(fy_values) > 1e-9
                 def _map_center(ex, ey):
                     fx, fy = _fac176((zmin + zmax) / 2.0)
@@ -31605,7 +31629,7 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
             fo.write(ls + '\n')
     info = {'file': fname, 'src': base, 'sx': sx, 'sy': sy,
             'sxt': sxt if taper else None, 'syt': syt if taper else None,
-            'taper': taper,
+            'taper': taper, 'profile_points':profile_points, 'profile_top_curve':scale_xy_top_curve,
             'mid_x': (scale_xy_mid_x if scale_xy_mid_x > 1e-9 else None),
             'mid_y': (scale_xy_mid_y if scale_xy_mid_y > 1e-9 else None),
             'mid_pos': (scale_xy_mid_pos
@@ -32255,14 +32279,16 @@ def _apply_mirror_unchecked(src, axis='x', out_dir=None, bed=None, obj=None):
 def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                 sxt=None, syt=None, scale_xy_mid_x=0.0,
                 scale_xy_mid_y=0.0, scale_xy_mid_pos=50.0,
-                scale_xy_curve='bezier'):
+                scale_xy_curve='bezier', scale_xy_points=None,
+                scale_xy_top_curve='linear'):
     from r2_transform_safety import run_transaction
     from r2_texture import _arc_points
     return run_transaction(src, out_dir, 'scale',
         lambda work, normalized: _apply_scale_unchecked(normalized, sx=sx, sy=sy, out_dir=work, bed=bed,
             sxt=sxt, syt=syt, scale_xy_mid_x=scale_xy_mid_x,
             scale_xy_mid_y=scale_xy_mid_y, scale_xy_mid_pos=scale_xy_mid_pos,
-            scale_xy_curve=scale_xy_curve), arc_points=_arc_points, tick=lambda: _job_tick(step=25))
+            scale_xy_curve=scale_xy_curve, scale_xy_points=scale_xy_points,
+            scale_xy_top_curve=scale_xy_top_curve), arc_points=_arc_points, tick=lambda: _job_tick(step=25))
 
 
 def apply_twist(src, deg=30.0, out_dir=None, bed=None):
@@ -32867,6 +32893,27 @@ def _intake_payload(kind, snapshot, directory):
                                scale_xy_mid_x=factor('mid_x', True) or 0.0,
                                scale_xy_mid_y=factor('mid_y', True) or 0.0,
                                scale_xy_mid_pos=mid_pos, scale_xy_curve=curve)
+        extras=[]
+        for i in (2,3,4):
+            enabled=str(values.get('point%d_on'%i,0)).lower() in ('1','true','on','yes')
+            if enabled:
+                extras.append(dict(pos=float(values['point%d_pos'%i]),
+                    x=factor('point%d_x'%i),y=factor('point%d_y'%i),
+                    curve=str(values['point%d_curve'%i]).lower()))
+        if extras:
+            from r2_scale_profile import normalize_points
+            args=payload['args'];legacy_x=args['scale_xy_mid_x'];legacy_y=args['scale_xy_mid_y']
+            if legacy_x or legacy_y:
+                t=mid_pos/100.0
+                baseline_x=args['sx']+((args['sxt'] or args['sx'])-args['sx'])*t
+                baseline_y=args['sy']+((args['syt'] or args['sy'])-args['sy'])*t
+                extras.append(dict(pos=mid_pos,x=legacy_x or baseline_x,
+                                   y=legacy_y or baseline_y,curve=curve))
+            args['scale_xy_points']=normalize_points(extras)
+            args['scale_xy_mid_x']=args['scale_xy_mid_y']=0.0
+            args['scale_xy_top_curve']=str(values.get('top_curve','linear')).lower()
+            if args['scale_xy_top_curve'] not in ('linear','bezier'):
+                raise ValueError('invalid final scale profile curve')
     elif kind == 'twist':
         deg = float(values['deg'])
         if not math.isfinite(deg) or not -720 <= deg <= 720:

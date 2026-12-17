@@ -60,7 +60,7 @@ SCHEMA = 'r2-toolchain/1'
 PLAN_SCHEMA = 'r2-toolchain-plan/1'
 RUN_SCHEMA = 'r2-toolchain-run/1'
 MAX_STEPS = 16
-MAX_PARAMS_PER_STEP = 16
+MAX_PARAMS_PER_STEP = 32
 MAX_DESCRIPTION = 200
 OUTPUT_MODES = ('save', 'preview', 'queue')   # §21
 JOB_STATES = ('queued', 'running', 'success', 'failed', 'cancelled')  # §22.1
@@ -411,6 +411,19 @@ TOOL_REGISTRY.update({
 # ---------------------------------------------------------------------------
 # Menü-Daten laden und Registry ableiten
 # ---------------------------------------------------------------------------
+
+# Additional Scale profile points are carried through presets and LCD chains.
+for _i in (2,3,4):
+    _prefix='p%d_'%_i
+    TOOL_REGISTRY['scale']['params'].update({
+        _prefix+'on': {'type':'int','min':0,'max':1,'required':False,'default':0},
+        _prefix+'x': {'type':'int','min':25,'max':300,'required':False,'default':100},
+        _prefix+'y': {'type':'int','min':25,'max':300,'required':False,'default':100},
+        _prefix+'pos': {'type':'int','min':1,'max':99,'required':False,'default':{2:25,3:50,4:75}[_i]},
+        _prefix+'curve': {'type':'enum','values':('linear','bezier'),'required':False,'default':'bezier'},
+    })
+TOOL_REGISTRY['scale']['params']['top_curve']={'type':'enum','values':('linear','bezier'),'required':False,'default':'linear'}
+
 
 def load_menu_data(path=None):
     """Laedt den Menü-Export (web/menu_structure.json — Quelle der Wahrheit,
@@ -1123,6 +1136,11 @@ TOOL_VAR_MAP = {
     'mirror': {'axis': 'mirror_axis'},
 }
 
+for _i in (2,3,4):
+    for _field in ('on','x','y','pos','curve'):
+        TOOL_VAR_MAP['scale']['p%d_%s'%(_i,_field)]='scale_xy_point%d_%s'%(_i,_field)
+TOOL_VAR_MAP['scale']['top_curve']='scale_xy_top_curve'
+
 TOOL_VAR_MAP.update({
     'filefix':{'what':'filefix_kind','cap':'flowcap_limit','speed':'travel_speed','accel':'travelaccel_value'},
     'blocks':{a:'blocks_'+a for a in 'xyz'},
@@ -1153,6 +1171,10 @@ def params_from_vars(tool, rv, registry=None):
             continue
         pspec = spec[name]
         raw = rv.get(var)
+        # Preserve compact legacy presets when the additional controls have
+        # never been used. Engine defaults supply the missing optional fields.
+        if tool == 'scale' and (name.startswith(('p2_','p3_','p4_')) or name == 'top_curve') and raw is None:
+            continue
         if raw is None or (isinstance(raw, str) and raw.strip() == ''):
             if 'default' in pspec:
                 params[name] = pspec['default']

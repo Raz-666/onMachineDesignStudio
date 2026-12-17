@@ -51,3 +51,18 @@ Display; sorgfältige sichtbare Deduplizierung ungeeigneter oder repetitiver
 Presets inklusive Kompatibilität gespeicherter Favoriten, sinnvolle zusätzliche
 organisch-plastische Muster, neu gerenderte Anleitung. Kein Anspruch auf
 nahtlose Allflächenlösung allein aus den vorhandenen Seitenwandkoordinaten.
+
+## Neue Anforderung: Scale X/Y
+
+Zusätzlich zum bisherigen Middle-Punkt sind Punkt 2, 3 und 4 gewünscht, jeder
+mit Höhe, X/Y und individueller linearer bzw. weicher Kurve. Bearbeitung im
+laufenden Arbeitsstand: Profilinterpolation, optionaler Queue-/Display- und
+Toolchain-Pfad sind implementiert und erste Queue-/Kettentests bestanden;
+vollständige Abnahme, weitere Regressionen und Release stehen noch aus. Das erledigt weder Range-Löcher noch Deckentextur oder Presetauswahl.
+
+Die neue Bezier-Option ist ein kubischer Smoothstep ohne frei einstellbare
+Tangenten; jeder Punkt bestimmt den eingehenden Abschnitt, „Oben“ den letzten.
+Der Bestand von fünf Geometrie-/Integrationsproben und die separaten
+Toolchain- und Handbuchtests sind kein Nachweis aller möglichen Dateien oder
+Maschinenzustände. Die 2-Euro-Auslegung sagt keine Passung für dickere
+kleinere Münzen mit je 1 mm Spiel zu.

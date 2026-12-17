@@ -120,15 +120,30 @@ def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False, plate_ind
                               default=0) or 0) / 100.0
             syt = float(_pick(params, 'top_y', 'scale_top_y',
                               default=0) or 0) / 100.0
+            extra=[]
+            for i in (2,3,4):
+                if int(params.get('p%d_on'%i,0)):
+                    extra.append(dict(pos=float(params.get('p%d_pos'%i,{2:25,3:50,4:75}[i])),
+                         x=float(params.get('p%d_x'%i,100))/100., y=float(params.get('p%d_y'%i,100))/100.,
+                         curve=str(params.get('p%d_curve'%i,'bezier'))))
+            mx=float(_pick(params,'mid_x','scale_xy_mid_x',default=0) or 0)/100.
+            my=float(_pick(params,'mid_y','scale_xy_mid_y',default=0) or 0)/100.
+            mp=float(_pick(params,'mid_pos','scale_xy_mid_pos',default=50))
+            mc=str(_pick(params,'mid_curve','scale_xy_mid_curve',default='bezier') or 'bezier')
+            if extra and (mx or my):
+                t=mp/100.
+                extra.append(dict(pos=mp,x=mx or (sx+((sxt or sx)-sx)*t),
+                                  y=my or (sy+((syt or sy)-sy)*t),curve=mc))
+                mx=my=0.
+            if extra:
+                from r2_scale_profile import normalize_points
+                extra=normalize_points(extra)
             out, _info = pp.apply_scale(
                 in_path, sx=sx, sy=sy,
+                scale_xy_points=extra or None,
+                scale_xy_top_curve=str(params.get('top_curve','linear')),
                 sxt=sxt if sxt else None, syt=syt if syt else None,
-                scale_xy_mid_x=float(_pick(params, 'mid_x',
-                                           'scale_xy_mid_x',
-                                           default=0) or 0) / 100.0,
-                scale_xy_mid_y=float(_pick(params, 'mid_y',
-                                           'scale_xy_mid_y',
-                                           default=0) or 0) / 100.0,
+                scale_xy_mid_x=mx, scale_xy_mid_y=my,
                 scale_xy_mid_pos=float(_pick(params, 'mid_pos',
                                              'scale_xy_mid_pos',
                                              default=50)),

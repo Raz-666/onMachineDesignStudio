@@ -5936,6 +5936,17 @@ Auftragseinstellungen gespeichert. Spätere Änderungen gelten für danach
 angenommene Aufträge. Alte Warteschlangeneinträge ohne Maschinensnapshot
 verwenden den bisherigen Konfigurationsweg.
 
+### Scale X/Y: zusätzliche Höhenpunkte
+
+Neben den Faktoren unten, oben und Middle können Punkt 2, 3 und 4 im Scale-Menü
+jeweils aktiviert werden. Für jeden Punkt X und Y sowie Höhe in Prozent der
+Druckhöhe und die Eingangskurve Linear oder Bezier einstellen. Die Punkte
+werden nach Höhe sortiert; doppelte Höhen sind nicht zulässig. „Oben“ stellt
+bei aktiven Zusatzpunkten die Kurve zum oberen Ende ein. Bezier ist hier eine
+weich ein- und auslaufende kubische Kurve, kein frei editierbarer Tangentengriff.
+Quelle und Werte werden pro Queueauftrag gespeichert; auch Werkzeugketten
+übernehmen die Punkte. Details und Beispiele stehen in SCALE.pdf.
+
 ### Quelldateien beim Einreihen
 
 1. Datei auswählen, Werkzeug und Einstellungen festlegen und den Auftrag
