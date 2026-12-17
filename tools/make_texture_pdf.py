@@ -119,6 +119,8 @@ _cfg = open(os.path.join(_here, 'macros', '17_generator.cfg'),
             encoding='utf-8').read()
 _m = re.search(r'^variable_texture_lib: (.+)$', _cfg, re.M)
 LIB = ast.literal_eval(_m.group(1))
+SEAM_LIB = ast.literal_eval(re.search(r'^variable_texture_lib_seam: (.+)$', _cfg, re.M).group(1))
+LIB.update(SEAM_LIB)
 
 EXAMPLE_R = 30.0      # preview object: cylinder radius 30mm ...
 EXAMPLE_H = 60.0      # ... and 60mm tall (stated in every caption)
@@ -410,8 +412,7 @@ def main():
         'Mods &gt; Texture): wie die Wandverschiebung arbeitet, das EXAKTE '
         'Mapping jedes Parameters, alle %d Muster mit Vorschaubildern - '
         'die Bilder sind direkt aus den echten Musterfunktionen gesampelt, '
-        'nicht neu gezeichnet - und %d materialgebundene Vorlagen (je Muster '
-        'mehrere pro Muster). Die Vorschaubilder sind Algorithmus-Simulationen, keine '
+        'nicht neu gezeichnet - und %d fertige Vorlagen einschließlich der separat angebotenen Z-Naht-Vorlagen. Die Vorschaubilder sind Algorithmus-Simulationen, keine '
         'Fotos und keine Zusage eines bestimmten Druckergebnisses.'
         % (len(PAT_ORDER), len(LIB))))
     A(Spacer(1, 3*mm))
@@ -428,7 +429,7 @@ def main():
          'Schuppen, Kanneluren sowie weitere textile, geometrische, '
          'Rausch- und Bildmuster.'],
         ['%d Vorlagen' % len(LIB), 'Fertige Looks unter Vorlagen im Texture-Menü - '
-         'mehrere Looks pro Muster, mit Größe, Z-Teilung, Tiefe '
+         'die Z-Naht-Vorlagen stehen im eigenen Menü, mit Größe, Z-Teilung, Tiefe '
          'und Seed; die separate FUZZY-Presetreihe bleibt bestehen.'],
     ], [30*mm, 126*mm]))
     A(Spacer(1, 4*mm))
@@ -627,7 +628,7 @@ def main():
     # --------------------------------------------------------- presets ---
     A(PageBreak())
     flow.extend(H1('4 · Die Vorlagen-Bibliothek (%d Looks)' % len(LIB)))
-    A(P('Texture-Menü &gt; Vorlagen: %d fertige Looks, benannt nach dem ' % len(LIB) +
+    A(P('Texture-Menü &gt; Vorlagen und Z-Naht Vorlagen: %d fertige Looks, benannt nach dem ' % len(LIB) +
         '<b>optischen Erscheinungsbild</b> (der Name sagt, was man sieht - '
         '„Rattan", nicht „BASKET 6/6"). Vorlagen sind schreibgeschützt: '
         'Laden geht, Löschen nicht; speichert man unter einem '
@@ -682,14 +683,10 @@ def main():
 
     # ---------------------------------------------------------- fuzzy ----
     flow.extend(H1('5 · Die FUZZY-Modi (Zufallstextur)'))
-    A(P('Zwei Vorlagen arbeiten im FUZZY-Modus ohne Musterfunktion: '
-        '<b>„Pfirsichhaut"</b> (Dicke 0.15 mm, Dichte 60 %) für eine feine, '
-        'seidige Außenhaut und <b>„Filz grob"</b> (Dicke 0.35 mm, Dichte '
-        '100 %) für eine grob-raue Filz-Optik. Die Dichte bestimmt, wie '
-        'viele Wandpunkte wandern - niedrige Dichte wirkt wie punktueller '
-        'Griff, hohe Dichte wie geschlossener Filz. Der Zufallsgenerator '
-        'ist nicht geseedet pro Punkt - jede Anwendung erzeugt ein neues '
-        'Bild (das ist bei Fuzzy gewollt).'))
+    A(P('FUZZY verschiebt Wandpunkte zufällig innerhalb der eingestellten Dicke. '
+        'Dichte bestimmt, wie viele Punkte verändert werden. Der Seed legt den '
+        'Zufallsgenerator fest; gleicher Eingang und gleicher Seed sind reproduzierbar. '
+        'Für eine feine Oberfläche mit geringer Dicke und Dichte beginnen.'))
 
     # ------------------------------------------- 6 complex geometry (R224) --
     flow.extend(H1('6 · Komplexe Geometrie'))

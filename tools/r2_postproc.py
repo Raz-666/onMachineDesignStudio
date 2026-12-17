@@ -1693,6 +1693,7 @@ class _GenE:
         self.px = None            # R87.2: pen position (travel retract logic)
         self.py = None
         self.hole = None          # (cx, cy, r) - travels crossing it retract
+        self.hole_keepout = None  # compensated polygon for all extrusion links
         self.ret_mm = 0.6         # R87.2: retract over open holes (direct drive)
         self.ret_feed = 2400
         self.g11_pending = False  # R231: write G11 before the first ink line
@@ -1973,7 +1974,8 @@ def _range_hole_prep(hole_d, bbox, wid, notes, what, poly=None, grid=None, res=0
     """Prepare a nominal clear opening, including toolpath-width compensation."""
     from r2_range_openings import opening, offset
     kind=str(kind).upper()
-    if kind not in ('ROUND','POLYGON','COIN'):raise ValueError('invalid %s hole type'%what)
+    if kind not in ('OFF','ROUND','POLYGON','COIN'):raise ValueError('invalid %s hole type'%what)
+    if kind == 'OFF':return None
     d=float(hole_d or 0)
     if not math.isfinite(d) or d<0:raise ValueError('invalid %s hole size'%what)
     if kind!='COIN' and d<=0.05:return None
@@ -1995,30 +1997,53 @@ def _range_hole_prep(hole_d, bbox, wid, notes, what, poly=None, grid=None, res=0
                     raise ValueError('%s opening and rim do not fit the outline'%what)
             if poly is None and grid is None and not (x0<x<x1 and y0<y<y1):
                 raise ValueError('%s opening and rim do not fit the section'%what)
+    # Boundary sampling alone misses an internal void or an island inside the
+    # opening's clearance polygon. Check the entire selected outline mask,
+    # not just the perimeter, before placing loops and bridges into it.
+    if grid is not None:
+        rows,gx,gy,nx,ny=grid
+        lo_x=max(0,int(math.floor((min(x for x,y in clearance)-gx)/res)))
+        hi_x=min(nx-1,int(math.floor((max(x for x,y in clearance)-gx)/res)))
+        lo_y=max(0,int(math.floor((min(y for x,y in clearance)-gy)/res)))
+        hi_y=min(ny-1,int(math.floor((max(y for x,y in clearance)-gy)/res)))
+        for iy in range(lo_y,hi_y+1):
+            for ix in range(lo_x,hi_x+1):
+                if not rows[iy][ix] and _pt_in_poly((gx+(ix+.5)*res,gy+(iy+.5)*res),clearance):
+                    raise ValueError('%s opening and rim do not fit the outline'%what)
     radius=max(math.hypot(x-cx,y-cy) for x,y in boundary)
     return {'cx':cx,'cy':cy,'r':radius,'rim':rim,'r_out':radius+rim*wid,
             'boundary':boundary,'diameter':d,'kind':kind,'sides':sides}
 
 
-def _range_opening_band(g, hole, wid, ep, feed, segments, bridge=False):
-    """Print compensated convex hole perimeters and clip fill outside the rim."""
+def _range_opening_band(g, hole, wid, ep, feed, segments, bridge=False, bridge_ep=None):
+    """Lay hole rim and clipped hatch, with anchored straight first-cap spans.
+
+    Bridge spans begin at their outside hatch endpoint and finish at the
+    compensated opening edge, so they are not started in mid-air beside it.
+    Subsequent rim loops overlap those spans and the ordinary hatch. Physical
+    anchoring still depends on the underlying model and span length.
+    """
     from r2_range_openings import offset, outside_segment
     boundary=hole['boundary']; rim=hole['rim']
+    g.hole_keepout=offset(boundary,wid/2.0+0.001)
     if bridge:
-        # Short outward bridges start at the first perimeter centreline, never
-        # inside the requested void. They differ naturally for slot/polygon
-        # because they follow the straight edges, rather than a circular net.
-        inner=offset(boundary,wid/2.0)
-        outer=offset(boundary,wid*(rim+1.5))
-        for i,(a,b,c,d) in enumerate(zip(inner,inner[1:]+inner[:1],outer,outer[1:]+outer[:1])):
-            length=math.dist(a,b);n=max(1,int(math.ceil(length/3.0)))
-            for k in range(n):
-                t=(k+.5)/n
-                p=(c[0]+t*(d[0]-c[0]),c[1]+t*(d[1]-c[1]))
-                q=(a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]))
-                g.move(*p,4800);g.line(*p,*q,ep,1300)
+        # Unlike the former short radial strokes, each first-layer span reaches
+        # the outline of the fill region. Clip at the *inner* compensated rim
+        # so the later perimeter rings overlap the supporting straight spans.
+        safe=offset(boundary,wid/2.0+0.001)
+        cx,cy=hole['cx'],hole['cy']
+        for p,q in segments:
+            for a,b in outside_segment(p,q,safe):
+                if math.dist(a,b)<.15:
+                    continue
+                if math.hypot(a[0]-cx,a[1]-cy)<math.hypot(b[0]-cx,b[1]-cy):
+                    a,b=b,a
+                g.move(*a,4800)
+                g.line(*a,*b,ep if bridge_ep is None else bridge_ep,1300)
     for n in range(rim):
-        g.loop(offset(boundary,wid*(n+.5)),ep,feed)
+        g.loop(offset(boundary,wid*(n+.5)+0.001),ep,feed)
+    if bridge:
+        return []
     keepout=offset(boundary,wid*rim)
     return [s for p,q in segments for s in outside_segment(p,q,keepout)]
 
@@ -2712,9 +2737,16 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     top_shape = 'outline' if str(top_shape).lower().startswith('out') else 'hull'
     floor_fill = 'solid' if str(floor_fill).lower().startswith('sol') else 'grid'
     top_fill = 'solid' if str(top_fill).lower().startswith('sol') else 'grid'
-    # R86.2: centered floor/cap holes, 0 = off (diameter mm)
-    floor_hole = max(0.0, min(float(floor_hole or 0.0), 90.0))
-    top_hole = max(0.0, min(float(top_hole or 0.0), 90.0))
+    # Never silently change a requested clear opening. Validate even when
+    # its layers are disabled so queued and direct requests have equal rules.
+    floor_hole = float(floor_hole or 0.0)
+    top_hole = float(top_hole or 0.0)
+    for side, size, kind, sides in (('floor',floor_hole,floor_hole_kind,floor_hole_sides),
+                                    ('top',top_hole,top_hole_kind,top_hole_sides)):
+        if (not math.isfinite(size) or not 0 <= size <= 90 or
+                str(kind).upper() not in ('OFF','ROUND','POLYGON','COIN') or
+                int(sides) != float(sides) or not 3 <= int(sides) <= 64):
+            raise ValueError('invalid %s opening settings' % side)
     a = a_idx                 # first line of layer <start> (its LAYER_MARK)
     b = marks[end] if end < total else n_stream   # exclusive end
     # the cap anchor: layer 'end' complete (falls back to the file's last
@@ -2810,7 +2842,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         f_shape = _shape_ok(floor_shape, anchor, mask1) if floor > 0 else None
         # R86.2: centered floor hole (cable feed / E14-E27 lampholder)
         fh = None
-        if (floor_hole > 0 or str(floor_hole_kind).upper() == 'COIN') and floor > 0:
+        if (str(floor_hole_kind).upper() != 'OFF' and (floor_hole > 0 or str(floor_hole_kind).upper() == 'COIN')) and floor > 0:
             bb = _anchor_bbox(anchor, mask1, res)
             if bb:
                 fh = _range_hole_prep(floor_hole, bb, wid, notes, 'floor',
@@ -2820,7 +2852,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                 if fh:
                     gen.append('; R2-RANGE floor opening: %s %s, rim %d loops' %
                                (fh['kind'], '27.75x4.20mm' if fh['kind']=='COIN' else 'D%.2fmm'%fh['diameter'], fh['rim']))
-        elif floor_hole > 0 or str(floor_hole_kind).upper()=='COIN':
+        elif str(floor_hole_kind).upper() != 'OFF' and (floor_hole > 0 or str(floor_hole_kind).upper()=='COIN'):
             notes.append('floor hole ignored - no FLOOR layers set')
         g = _GenE(gen, e_rel)
         if fh:
@@ -2889,7 +2921,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     t_shape = _shape_ok(top_shape, hull_n, mask_n) if top else None
     # R86.2: centered cap hole (bridge-first, see docstring)
     th = None
-    if top_hole > 0 or str(top_hole_kind).upper() == 'COIN':
+    if str(top_hole_kind).upper() != 'OFF' and (top_hole > 0 or str(top_hole_kind).upper() == 'COIN'):
         if top <= 0 or t_shape is None:
             notes.append('cap hole ignored - no TOP layers (or no cap anchor)')
         else:
@@ -2926,7 +2958,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
             z = round((z_end if z_end is not None else base_z) + (i + 1) * lh, 3)
             gen_top.append('LAYER_MARK   ; R2-RANGE cap layer %d' % (i + 1))
             gen_top.append('G0 Z%.3f F600' % z)
-            ang = 45.0 if i % 2 == 0 else 135.0
+            ang = (90.0 if i == 0 and th and th['kind'] == 'COIN'
+                   else (45.0 if i % 2 == 0 else 135.0))
             spacing = wid * 0.92 if top_fill == 'solid' else 2.0 * wid
             ep = lh * wid / FIL_AREA
             eph = ep * min(1.0, spacing / wid)   # R77: solid overlap E-compensated
@@ -2947,7 +2980,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                 gt.hole=(th['cx'],th['cy'],th['r'])
                 if i==0:
                     gen_top.append(_apply_type_lines('BRIDGE','   ; opening edge support'))
-                segs=_range_opening_band(gt,th,wid,ep,_RANGE_FLOOR_F,segs,bridge=(i==0))
+                segs=_range_opening_band(gt,th,wid,ep,_RANGE_FLOOR_F,segs,bridge=(i==0),bridge_ep=eph)
                 if i==0:
                     gen_top.append(_apply_type_lines('INFILL-SOLID','   ; cap fill'))
             _serp_g(gt, segs, eph, _RANGE_FLOOR_F, spacing)
@@ -6663,6 +6696,10 @@ def _serp_g(g, segs, e_per_mm, feed, spacing):
             _ok117 = not (g.hole is not None and
                           _seg_hits_circle((g.px, g.py), p,
                                            g.hole[0], g.hole[1], g.hole[2]))
+            if g.hole_keepout is not None:
+                from r2_range_openings import outside_segment
+                pieces = outside_segment((g.px, g.py), p, g.hole_keepout)
+                _ok117 = _ok117 and len(pieces) == 1 and pieces[0] == ((g.px, g.py), p)
             if 0.15 <= d <= min(5.0, spacing * 2.5) and _ok117:
                 g.line(g.px, g.py, p[0], p[1], e_per_mm, feed)
             else:
@@ -32856,7 +32893,7 @@ def _intake_payload(kind, snapshot, directory):
                       top_hole_sides=int(values.get('range_top_hole_sides',6)), version=1))
         for side in ('floor','top'):
             h=payload['args'];kind=h[side+'_hole_kind'];size=h[side+'_hole'];n=h[side+'_hole_sides']
-            if kind not in ('ROUND','POLYGON','COIN') or not math.isfinite(size) or not 0<=size<=90 or not 3<=n<=64:
+            if kind not in ('OFF','ROUND','POLYGON','COIN') or not math.isfinite(size) or not 0<=size<=90 or not 3<=n<=64:
                 raise ValueError('invalid '+side+' opening settings')
         if payload['start'] < 1 or payload['end'] < payload['start']:
             raise ValueError('invalid layer interval')
@@ -37335,7 +37372,11 @@ def watch(directory, interval=5.0, once=False):
                     args = dict(floor=int(float(rflo)), top=int(float(rtop)),
                                 brim=int(float(rbrim)), floor_shape=rfs,
                                 floor_fill=rff, top_shape=rts, top_fill=rtf,
-                                floor_hole=rfh, top_hole=rth, version=1)
+                                floor_hole=rfh, top_hole=rth,
+                                floor_hole_kind=str(rv.get('range_floor_hole_kind','ROUND') or 'ROUND').upper(),
+                                top_hole_kind=str(rv.get('range_top_hole_kind','ROUND') or 'ROUND').upper(),
+                                floor_hole_sides=int(float(rv.get('range_floor_hole_sides',6) or 6)),
+                                top_hole_sides=int(float(rv.get('range_top_hole_sides',6) or 6)), version=1)
                     payload = {'source': rel, 'revision': list(revision),
                                'start': int(float(rs)), 'end': int(float(re_)), 'args': args}
                     fn = _durable_job('range', payload)

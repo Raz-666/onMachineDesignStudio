@@ -72,3 +72,9 @@ kleinere Münzen mit je 1 mm Spiel zu.
 Range-Öffnungen für Boden und Deckel sind durch Engine, Queue, Makro, LCD und Toolchain verbunden. ROUND/POLYGON mit Größe 0 sind aus; COIN ist ein fester 27,75 × 4,20-mm-Schlitz und bleibt bei Größe 0 aktiv. Formfolgende kurze gerade Stützbahnen ersetzen kein vollständiges Brückennetz. Gezielte Geometrie- und Übergabetests laufen, jedoch sind vollständige Pfad-/Druckbarkeitsprüfungen und Releaseprüfung noch offen.
 
 Die normale Texturvorlagenliste wurde auf 102 kuratierte Einträge reduziert; Mustercodes und die gesonderte Nahtbibliothek bleiben erhalten. TEXTURING.pdf wurde neu gerendert. Echte optionale Oberflächentexturierung und nahtloses Flächenmapping sind noch nicht implementiert; die Texturvielfalt und der Quellen-Einzelabgleich bleiben offen. Dieser Stand ist ein Arbeitsstand, kein installierbares Update.
+
+## Ergänzung: Range-Nacharbeit und Nahttextur
+
+AUS ist jetzt eine eigene Auswahl, ohne alte gespeicherte Durchmesser löschen zu müssen. Für den ersten Deckel werden Füllungssegmente von äußeren Begrenzungen bis an die kompensierte Öffnung gerade gedruckt, beim Coin senkrecht zur langen Schlitzseite. Eine sichere Verankerung hängt von der tatsächlichen darunterliegenden Geometrie und der Spannweite ab. Verbindungsbahnen berücksichtigen den Öffnungsfreiraum einschließlich halber Strangbreite; interne Fehlstellen in Outline-Masken werden ebenfalls auf Platz geprüft.
+
+Die fünf Nahtmuster verwenden bei erkannten Wand-Loops deren Anfang als Umfangsphase statt eines periodischen Höhenbands; bei nicht erkannten/offenen Loops bleibt die Winkelfallback-Grenze. Die LCD-Musterbeschreibungen wurden ausgerichtet, die gesonderten Nahtvorlagen in TEXTURING.pdf mitgerendert. Oberflächen-Mapping und die übrigen zuvor genannten Gesamtaufgaben sind weiterhin offen.

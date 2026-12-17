@@ -181,6 +181,8 @@ def build_zip(version,ref='HEAD',output_dir=None):
     needs_durable_output = False
     needs_strict_recovery = False
     needs_durable_tree = False
+    needs_range_openings = False
+    needs_scale_profile = False
     for rel,pattern in [('macros/01_state.cfg',r"variable_version:\s*'([^']+)'"),
                         ('tools/r2_postproc.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'"),
                         ('tools/r2_postproc_next.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'"),
@@ -196,6 +198,8 @@ def build_zip(version,ref='HEAD',output_dir=None):
             needs_durable_output |= 'from r2_durable_output import' in raw
             needs_strict_recovery |= 'from r2_strict_plate_recovery import' in raw
             needs_durable_tree |= 'from r2_durable_tree import' in raw
+            needs_range_openings |= 'from r2_range_openings import' in raw
+            needs_scale_profile |= 'from r2_scale_profile import' in raw
             needs_root_links |= 'from r2_root_links import' in raw
             needs_transform_safety |= 'from r2_transform_safety import' in raw
             needs_imaging |= bool(re.search(r'(?m)^\s*(?:import r2_imaging\b|from r2_imaging\s+import\b)', raw))
@@ -216,6 +220,10 @@ def build_zip(version,ref='HEAD',output_dir=None):
         if product_path(rel):modes[rel]=int(header.split()[0],8)
     selected=set(modes)
     if not selected:raise ValueError('No product files in committed reference')
+    if needs_range_openings and 'tools/r2_range_openings.py' not in selected:
+        raise ValueError('Committed postprocessor requires range opening geometry')
+    if needs_scale_profile and 'tools/r2_scale_profile.py' not in selected:
+        raise ValueError('Committed postprocessor requires scale profile interpolation')
     if needs_path_preview and not {'tools/r2_path_preview.py','tools/r2_preview_publish.py','tools/r2_preview_data.py','tools/r2_shadow.py','tools/gcode_meta.py'} <= selected:
         raise ValueError('Committed postprocessor requires perspective preview modules')
     if needs_root_links and 'tools/r2_root_links.py' not in selected:

@@ -1515,7 +1515,7 @@ class QueueIntake:
                       'range_top_hole_kind': gcmd.get('TOP_HOLE_KIND','ROUND').upper(),
                       'range_floor_hole_sides': gcmd.get_int('FLOOR_HOLE_SIDES',6,minval=3,maxval=64),
                       'range_top_hole_sides': gcmd.get_int('TOP_HOLE_SIDES',6,minval=3,maxval=64)}
-            if any(values[k] not in ('ROUND','POLYGON','COIN') for k in ('range_floor_hole_kind','range_top_hole_kind')):
+            if any(values[k] not in ('OFF','ROUND','POLYGON','COIN') for k in ('range_floor_hole_kind','range_top_hole_kind')):
                 raise gcmd.error('invalid Range hole type')
             if values['range_end'] < values['range_start']:
                 raise gcmd.error('R2 range end precedes start')

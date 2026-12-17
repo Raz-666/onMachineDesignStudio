@@ -2098,52 +2098,40 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         lambda s, t: math.sin(two_pi * s * k * 4.0)
                      * (0.7 + 0.3 * math.sin(two_pi * t * n)))
 
-    # ---- R286: Z-NAHT-TEXTUREN (z-Seam) - kaschieren die Z-Naht ----
-    # The Z-seam is the layer-change line (t = 0 mod 1/n). A narrow band
-    # around t=0 overlays the seam with a fitting pattern that either
-    # fades into the background (organic bark fold) or directly covers
-    # the seam (rivets, suture, zipper). At the band edge the value
-    # drops cleanly to 0 -> a clean transition to the normal geometry.
-    # GEOMETRY IMPACT: only inside the seam band; outside, no change.
-    def _seam_band(t):
-        # narrow band centered on the layer-change line (t = 0 mod 1/n)
-        seam = 0.5 + 0.5 * math.cos(two_pi * t * n)
-        return max(0.0, min(1.0, seam * 3.0 - 0.8))
+    # Seam profiles use s as distance around the current loop and t as
+    # height. Emission makes s=0 the start of that loop; height-band masks
+    # would instead create stripes around the entire object.
+    def _seam_coord(s):
+        return ((s + .5) % 1.0 - .5) * max(1, k)
 
-    # SEAM_BARK - bark fold over the seam (organic, recedes)
+    def _seam_band(s):
+        return 1.0 - _smoothstep(.18, .65, abs(_seam_coord(s)))
+
     def _seam_bark(s, t):
-        b = _seam_band(t)
-        return b * math.sin(two_pi * s * k * 4.0 + two_pi * t * n)
+        u=_seam_coord(s)
+        return _seam_band(s) * math.sin(two_pi * (u * 1.4 + .20 * math.sin(two_pi*t*n)))
     pats['SEAM_BARK'] = _seam_bark
 
-    # SEAM_RIDGE - ridge pattern over the seam
     def _seam_ridge(s, t):
-        b = _seam_band(t)
-        return b * math.sin(two_pi * s * k * 6.0)
+        return _seam_band(s) * math.cos(math.pi * _seam_coord(s))
     pats['SEAM_RIDGE'] = _seam_ridge
 
-    # SEAM_NIET - rivets on the seam (covers it directly)
     def _seam_nieten(s, t):
-        b = _seam_band(t)
-        xu = (s * k) % 1.0 - 0.5
-        yu = (t * n * 4.0) % 1.0 - 0.5   # rivets only in the seam height
-        d = math.hypot(xu, yu * 4.0)     # stretched in t (band is narrow)
-        return b * (_smoothstep(0.30, 0.46, d) * 2 - 1)
+        u=_seam_coord(s)
+        v=(t*n*4.0 + .5) % 1.0 - .5
+        d=math.hypot(u, v)
+        return _seam_band(s) * (1.0 - _smoothstep(.15,.42,d))
     pats['SEAM_NIET'] = _seam_nieten
 
-    # SEAM_SUTURE - medical suture (the seam reads as sewn)
     def _seam_suture(s, t):
-        b = _seam_band(t)
-        d1 = math.sin(two_pi * (s * k + t * n * 2.0))
-        d2 = math.sin(two_pi * (s * k - t * n * 2.0))
-        cross = abs(d1) + abs(d2)
-        return b * 0.66 * (cross - 0.5)
+        u=_seam_coord(s)
+        cross=math.sin(two_pi*(u+t*n*2.0))*math.sin(two_pi*(u-t*n*2.0))
+        return _seam_band(s) * cross
     pats['SEAM_SUTURE'] = _seam_suture
 
-    # SEAM_ZIP - zipper (the seam reads as zipped shut)
     def _seam_zip(s, t):
-        b = _seam_band(t)
-        return b * math.sin(two_pi * s * k * 2.0)
+        u=_seam_coord(s)
+        return _seam_band(s) * math.sin(two_pi*(t*n*4.0 + (0.25 if u >= 0 else -0.25)))
     pats['SEAM_ZIP'] = _seam_zip
 
     return pats
@@ -3378,7 +3366,12 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
         if _L231 is None or _st231['anchor'] is None:
             _st231['fb'] += 1
             return None
-        return (_st231['anchor'] + (_st231['arc'] + ln) / _L231) % 1.0
+        # Seam textures are positioned at the actual loop start, not the
+        # global cylinder angle (and not at a repeating Z height).
+        phase = (_st231['arc'] + ln) / _L231
+        if bump_pattern.startswith('SEAM_'):
+            return phase % 1.0
+        return (_st231['anchor'] + phase) % 1.0
 
     def _shift_txt(txt, x, y, z, inner=False, s_arc=None):
         """R91 displacement on ONE move line -> possibly shifted text.

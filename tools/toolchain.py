@@ -414,7 +414,7 @@ TOOL_REGISTRY.update({
 
 # Range openings belong to each saved chain step, independently for floor/top.
 for _side in ('floor','top'):
-    TOOL_REGISTRY['range']['params'][_side+'_hole_kind']={'type':'enum','values':('ROUND','POLYGON','COIN'),'required':False,'default':'ROUND'}
+    TOOL_REGISTRY['range']['params'][_side+'_hole_kind']={'type':'enum','values':('OFF','ROUND','POLYGON','COIN'),'required':False,'default':'ROUND'}
     TOOL_REGISTRY['range']['params'][_side+'_hole_sides']={'type':'int','min':3,'max':64,'required':False,'default':6}
     TOOL_REGISTRY['range']['params'][_side+'_shape']={'type':'int','min':0,'max':1,'required':False,'default':0}
     TOOL_REGISTRY['range']['params'][_side+'_fill']={'type':'int','min':0,'max':1,'required':False,'default':1 if _side=='top' else 0}
