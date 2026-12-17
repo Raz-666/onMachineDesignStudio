@@ -62,7 +62,7 @@ vollständige Abnahme, weitere Regressionen und Release stehen noch aus. Das erl
 
 Die neue Bezier-Option ist ein kubischer Smoothstep ohne frei einstellbare
 Tangenten; jeder Punkt bestimmt den eingehenden Abschnitt, „Oben“ den letzten.
-Der Bestand von fünf Geometrie-/Integrationsproben und die separaten
+Die gezielten Geometrie-/Integrationsproben und die separaten
 Toolchain- und Handbuchtests sind kein Nachweis aller möglichen Dateien oder
 Maschinenzustände. Die 2-Euro-Auslegung sagt keine Passung für dickere
 kleinere Münzen mit je 1 mm Spiel zu.
