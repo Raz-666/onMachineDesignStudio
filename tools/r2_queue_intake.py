@@ -1540,7 +1540,7 @@ class QueueIntake:
             for i in (2,3,4):
                 for suffix,default in (('on',0),('x',100),('y',100),('pos',{2:25,3:50,4:75}[i]),('curve','bezier')):
                     values['point%d_%s'%(i,suffix)] = variables.get('scale_xy_point%d_%s'%(i,suffix),default)
-            values['top_curve']=variables.get('scale_xy_top_curve','linear')
+            values['top_curve']=variables.get('scale_xy_top_curve')
         elif kind == 'twist':
             values = {'twist_file': gcmd.get('SOURCE'), 'deg': gcmd.get_float('DEG', minval=-720., maxval=720.)}
         elif kind == 'mirror':

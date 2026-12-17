@@ -61,6 +61,18 @@ class RangeOpenings(unittest.TestCase):
             self.assertNotIn('R2-RANGE floor opening:',text)
             self.assertNotIn('R2-RANGE top opening:',text)
 
+    def test_coin_short_travel_retracts_only_when_it_crosses_the_slot(self):
+        from r2_range_openings import offset
+        h=pp._range_hole_prep(0,(-30,-30,30,30),.4,[],'top',kind='COIN')
+        g=pp._GenE([],True);g.hole=(h['cx'],h['cy'],h['r'])
+        g.hole_keepout=offset(h['boundary'],.201)
+        g.px,g.py=(0,5)
+        g.move(1,5,4800) # inside the old bounding circle, but outside the slot
+        self.assertFalse(any(line.startswith('G1 E-') for line in g.out))
+        g.out.clear();g.px,g.py=(0,-2.5)
+        g.move(0,2.5,4800)
+        self.assertTrue(any(line.startswith('G1 E-') for line in g.out))
+
     def test_outline_internal_void_is_not_accepted(self):
         res=.5;size=120
         grid=[bytearray([1]*size) for _ in range(size)]
@@ -73,6 +85,15 @@ class RangeOpenings(unittest.TestCase):
         for kind in ('ROUND','POLYGON','COIN'):
             with self.subTest(kind=kind),self.assertRaisesRegex(ValueError,'do not fit'):
                 pp._range_hole_prep(20,(-10,-10,10,10),.4,[],'top',kind=kind,sides=6)
+
+    def test_small_round_and_high_sided_openings_keep_inner_perimeter(self):
+        for kind,sides in (('ROUND',6),('POLYGON',64)):
+            with self.subTest(kind=kind):
+                h=pp._range_hole_prep(.5,(-20,-20,20,20),.4,[],'floor',kind=kind,sides=sides)
+                g=pp._GenE([],True)
+                pp._range_opening_band(g,h,.4,.03,2400,[])
+                extrusions=[line for line in g.out if line.startswith('G1 X')]
+                self.assertGreaterEqual(len(extrusions),len(h['boundary']))
 
     def test_invalid_size_is_rejected_not_clamped(self):
         with tempfile.TemporaryDirectory() as d:
@@ -88,6 +109,33 @@ class RangeOpenings(unittest.TestCase):
                 floor_hole_kind='POLYGON',floor_hole_sides=5,top_hole_kind='COIN',out_dir=d)
             self.assertEqual(20,n);self.assertTrue(Path(out).is_file())
             self.assertIn('opening edge support',Path(out).read_text())
+
+    def test_complete_generated_layers_keep_the_actual_bead_outside(self):
+        from r2_range_openings import opening,offset,outside_segment
+        # Scan written motion, including serpentine links and first-cap bridges.
+        # The fixture's nominal center is fixed by its generated 80 mm square.
+        with tempfile.TemporaryDirectory() as d:
+            src,_=pp.make_shape(shape='SQUARE',size_x=80,size_y=80,height=5,walls=2,out_dir=d)
+            for kind in ('ROUND','POLYGON','COIN'):
+                with self.subTest(kind=kind):
+                    out,_=pp.make_range(src,1,20,floor=3,top=3,
+                        floor_hole=12,top_hole=12,floor_hole_kind=kind,top_hole_kind=kind,
+                        floor_hole_sides=5,top_hole_sides=5,out_dir=d)
+                    # 0.65-mm LINE_WIDTH in the generated shape; allow 2 µm
+                    # for the machine coordinates' three-decimal rounding.
+                    keepout=offset(opening(110,107,kind,12,5),.325-.002)
+                    state=pp._FeatureExtrusionState();active=False;checked=0
+                    for line in Path(out).read_text().splitlines():
+                        if line.startswith('LAYER_MARK'):
+                            active=('R2-RANGE raft layer' in line or 'R2-RANGE cap layer' in line)
+                        old=(state.x,state.y);delta=state.feed(line)
+                        if active and delta is not None and delta>1e-7 and state.xy_moved and None not in (*old,state.x,state.y):
+                            end=(state.x,state.y);length=math.dist(old,end)
+                            pieces=outside_segment(old,end,keepout)
+                            covered=sum(math.dist(a,b) for a,b in pieces)
+                            self.assertGreaterEqual(covered+.002,length,(kind,line,old,end))
+                            checked+=1
+                    self.assertGreater(checked,100)
 
     def test_macro_handoff_carries_independent_types(self):
         from test_range_texture_handoff import Handoff

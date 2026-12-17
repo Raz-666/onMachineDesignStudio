@@ -1680,6 +1680,13 @@ def _mask_contours(mask, x0, y0, nx, ny, res, tol=0.25):
     return polys
 
 
+def _range_segment_hits_polygon(p, q, polygon):
+    """True if any positive-length part of a travel enters a convex keepout."""
+    from r2_range_openings import outside_segment
+    parts = outside_segment(p,q,polygon)
+    return not (len(parts)==1 and parts[0]==(p,q))
+
+
 class _GenE:
     """emits generated geometry (raft/brim/cap) in the file's E mode.
 
@@ -1721,9 +1728,12 @@ class _GenE:
     def move(self, x, y, feed):
         # R87.2: a travel over the OPEN hole retracts first - unretracted
         # crossings dragged strings across the hole (field log .71)
-        crosses = (self.hole is not None and self.px is not None
-                   and _seg_hits_circle((self.px, self.py), (x, y),
-                                        self.hole[0], self.hole[1], self.hole[2]))
+        crosses = False
+        if self.px is not None:
+            if self.hole_keepout is not None:
+                crosses = _range_segment_hits_polygon((self.px,self.py),(x,y),self.hole_keepout)
+            elif self.hole is not None:
+                crosses = _seg_hits_circle((self.px,self.py),(x,y),*self.hole)
         # R231 (.136ab field log, 'the range macro leaves threads across
         # the fresh surface'): a LONG travel (> 3mm - loop-to-loop, layer-
         # to-layer) sweeps over freshly printed raft/cap surface and drags
@@ -1742,7 +1752,11 @@ class _GenE:
 
     def line(self, x0, y0, x1, y1, e_per_mm, feed):
         d = math.hypot(x1 - x0, y1 - y0)
-        if d < 0.05:
+        # Polygonal opening rings can have short edges (for example a
+        # small 64-gon or the 96-sided round approximation). Dropping each
+        # edge under 0.05 mm silently removed the entire inner perimeter.
+        # Only discard edges below the output coordinate resolution.
+        if d < 0.001:
             return
         e = d * e_per_mm
         if self.g11_pending:
@@ -6693,13 +6707,11 @@ def _serp_g(g, segs, e_per_mm, feed, spacing):
             g.move(p[0], p[1], 4800)
         else:
             d = math.hypot(p[0] - g.px, p[1] - g.py)
-            _ok117 = not (g.hole is not None and
-                          _seg_hits_circle((g.px, g.py), p,
-                                           g.hole[0], g.hole[1], g.hole[2]))
             if g.hole_keepout is not None:
-                from r2_range_openings import outside_segment
-                pieces = outside_segment((g.px, g.py), p, g.hole_keepout)
-                _ok117 = _ok117 and len(pieces) == 1 and pieces[0] == ((g.px, g.py), p)
+                _ok117 = not _range_segment_hits_polygon((g.px,g.py),p,g.hole_keepout)
+            else:
+                _ok117 = not (g.hole is not None and
+                              _seg_hits_circle((g.px,g.py),p,*g.hole))
             if 0.15 <= d <= min(5.0, spacing * 2.5) and _ok117:
                 g.line(g.px, g.py, p[0], p[1], e_per_mm, feed)
             else:
@@ -31209,7 +31221,7 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                 sxt=None, syt=None, scale_xy_mid_x=0.0,
                 scale_xy_mid_y=0.0, scale_xy_mid_pos=50.0,
                 scale_xy_curve='bezier', scale_xy_points=None,
-                scale_xy_top_curve='linear'):
+                scale_xy_top_curve=None):
     """R176 (.130 wish list): scale a file in X/Y with estimated extrusion.
 
     Extrusion on deposited XY moves follows the local XY area factor
@@ -31356,7 +31368,7 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     profile_points = normalize_points(scale_xy_points or [])
     if profile_points and (scale_xy_mid_x > 1e-9 or scale_xy_mid_y > 1e-9):
         raise ValueError('use either the legacy middle point or the multi-point profile')
-    if scale_xy_top_curve not in ('linear','bezier'):
+    if scale_xy_top_curve not in (None,'linear','bezier'):
         raise ValueError('invalid final scale profile curve')
     taper = (abs(sxt - sx) > 1e-9 or abs(syt - sy) > 1e-9
              or (scale_xy_mid_x > 1e-9 and abs(scale_xy_mid_x - sx) > 1e-9)
@@ -31370,23 +31382,28 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
             return sx, sy
         t = max(0.0, min(1.0, (z - zmin) / zspan))
         if profile_points:
-            return _profile_evaluate(profile_points,(sx,sy),(sxt,syt),t,scale_xy_top_curve)
+            return _profile_evaluate(profile_points,(sx,sy),(sxt,syt),t,scale_xy_top_curve or 'linear')
         def _ease(u):
             if scale_xy_curve == 'linear':
                 return u
             return u * u * (3.0 - 2.0 * u)
+        def _final_ease(u):
+            if scale_xy_top_curve is None:
+                return _ease(u)       # old saved middle settings retain behavior
+            return u if scale_xy_top_curve == 'linear' else u*u*(3.0-2.0*u)
         def _axis(bot, mid, top):
             if mid is None or mid <= 1e-9:
-                return bot + (top - bot) * t
+                u = t if scale_xy_top_curve is None else _final_ease(t)
+                return bot + (top - bot) * u
             pos = scale_xy_mid_pos / 100.0
             if pos <= 0.0:
-                return mid + (top - mid) * _ease(t)
+                return mid + (top - mid) * _final_ease(t)
             if pos >= 1.0:
                 return bot + (mid - bot) * _ease(t)
             if t <= pos:
                 e = _ease(t / pos) if pos > 0.0 else 0.0
                 return bot + (mid - bot) * e
-            e = _ease((t - pos) / (1.0 - pos)) if pos < 1.0 else 0.0
+            e = _final_ease((t - pos) / (1.0 - pos)) if pos < 1.0 else 0.0
             return mid + (top - mid) * e
         mx = scale_xy_mid_x if scale_xy_mid_x > 1e-9 else None
         my = scale_xy_mid_y if scale_xy_mid_y > 1e-9 else None
@@ -31510,7 +31527,8 @@ def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
             for point in profile_points:
                 fo.write('; R2-SCALE point Z%.2f%% X%.2f%% Y%.2f%% incoming %s\n' %
                          (point['pos'],point['x']*100,point['y']*100,point['curve']))
-            fo.write('; R2-SCALE final curve %s\n' % scale_xy_top_curve)
+        if profile_points or scale_xy_top_curve is not None:
+            fo.write('; R2-SCALE final curve %s\n' % (scale_xy_top_curve or 'linear'))
         for _line_no, line in enumerate(fi):
             if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.rstrip('\n')
@@ -32294,7 +32312,7 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                 sxt=None, syt=None, scale_xy_mid_x=0.0,
                 scale_xy_mid_y=0.0, scale_xy_mid_pos=50.0,
                 scale_xy_curve='bezier', scale_xy_points=None,
-                scale_xy_top_curve='linear'):
+                scale_xy_top_curve=None):
     from r2_transform_safety import run_transaction
     from r2_texture import _arc_points
     return run_transaction(src, out_dir, 'scale',
@@ -32678,6 +32696,35 @@ def _texture_watch_params(rv, map_path, bed):
             rv.get('gen_version', 1) or 1)), 99)))
 
 
+def _legacy_scale_profile(values, sx, sy, sxt, syt, mx, my, pos, curve):
+    """Carry newer saved profile fields through the older nonce entry point."""
+    args = dict(scale_xy_mid_x=mx, scale_xy_mid_y=my,
+                scale_xy_mid_pos=pos, scale_xy_curve=curve)
+    extras=[]
+    for i in (2,3,4):
+        prefix='scale_xy_point%d_'%i
+        if str(values.get(prefix+'on',0)).lower() in ('1','true','on','yes'):
+            extras.append(dict(pos=float(values.get(prefix+'pos',{2:25,3:50,4:75}[i])),
+                x=float(values.get(prefix+'x',100))/100.0,
+                y=float(values.get(prefix+'y',100))/100.0,
+                curve=str(values.get(prefix+'curve','bezier')).lower()))
+    if extras:
+        from r2_scale_profile import normalize_points
+        if mx or my:
+            t=pos/100.0
+            extras.append(dict(pos=pos,x=mx or sx+((sxt or sx)-sx)*t,
+                               y=my or sy+((syt or sy)-sy)*t,curve=curve))
+        args['scale_xy_points']=normalize_points(extras)
+        args['scale_xy_mid_x']=args['scale_xy_mid_y']=0.0
+    top=values.get('scale_xy_top_curve')
+    if top not in (None,''):
+        top=str(top).lower()
+        if top not in ('linear','bezier'):
+            raise ValueError('invalid final scale profile curve')
+        args['scale_xy_top_curve']=top
+    return args
+
+
 def _intake_payload(kind, snapshot, directory):
     """Convert the saved Klipper snapshot without refreshing its revisions."""
     values = dict(snapshot['values'])
@@ -32933,9 +32980,12 @@ def _intake_payload(kind, snapshot, directory):
                                    y=legacy_y or baseline_y,curve=curve))
             args['scale_xy_points']=normalize_points(extras)
             args['scale_xy_mid_x']=args['scale_xy_mid_y']=0.0
-            args['scale_xy_top_curve']=str(values.get('top_curve','linear')).lower()
-            if args['scale_xy_top_curve'] not in ('linear','bezier'):
+        final_curve=values.get('top_curve')
+        if final_curve not in (None,''):
+            final_curve=str(final_curve).lower()
+            if final_curve not in ('linear','bezier'):
                 raise ValueError('invalid final scale profile curve')
+            payload['args']['scale_xy_top_curve']=final_curve
     elif kind == 'twist':
         deg = float(values['deg'])
         if not math.isfinite(deg) or not -720 <= deg <= 720:
@@ -39395,18 +39445,16 @@ def watch(directory, interval=5.0, once=False):
                         'first (Pre-Print > File)\"\nM117 Scale: no file'
                         '\n_SOUND_LIB NAME=r2_notice')
                 else:
+                    _profile176 = _legacy_scale_profile(rv,_sx176,_sy176,
+                        _sxt176 or None,_syt176 or None,_smx176,_smy176,
+                        _smpos176,_smcurve176)
                     def _scale_job176(rel=_srel176, sx=_sx176, sy=_sy176,
-                                      sxt=_sxt176 or None,
-                                      syt=_syt176 or None,
-                                      mx=_smx176, my=_smy176,
-                                      mpos=_smpos176, mcurve=_smcurve176,
-                                      bed=_sbed176, rvq=rv):
+                                      sxt=_sxt176 or None, syt=_syt176 or None,
+                                      profile=_profile176, bed=_sbed176, rvq=rv):
                         out_s, info_s = apply_scale(
                             os.path.join(directory, rel),
                             sx=sx, sy=sy, sxt=sxt, syt=syt,
-                            scale_xy_mid_x=mx, scale_xy_mid_y=my,
-                            scale_xy_mid_pos=mpos, scale_xy_curve=mcurve,
-                            out_dir=_gensub(directory, 'scale'), bed=bed)
+                            out_dir=_gensub(directory, 'scale'), bed=bed, **profile)
                         _tap216 = ('' if not info_s.get('taper') else
                                    ', TAPER to %.0f%%/%.0f%% at the top'
                                    % (info_s['sxt'] * 100, info_s['syt'] * 100))

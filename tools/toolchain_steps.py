@@ -151,7 +151,7 @@ def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False, plate_ind
             out, _info = pp.apply_scale(
                 in_path, sx=sx, sy=sy,
                 scale_xy_points=extra or None,
-                scale_xy_top_curve=str(params.get('top_curve','linear')),
+                scale_xy_top_curve=(str(params['top_curve']) if params.get('top_curve') is not None else None),
                 sxt=sxt if sxt else None, syt=syt if syt else None,
                 scale_xy_mid_x=mx, scale_xy_mid_y=my,
                 scale_xy_mid_pos=float(_pick(params, 'mid_pos',

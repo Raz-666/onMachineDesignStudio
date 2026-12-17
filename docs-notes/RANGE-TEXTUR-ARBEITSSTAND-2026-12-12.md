@@ -78,3 +78,11 @@ Die normale Texturvorlagenliste wurde auf 102 kuratierte Einträge reduziert; Mu
 AUS ist jetzt eine eigene Auswahl, ohne alte gespeicherte Durchmesser löschen zu müssen. Für den ersten Deckel werden Füllungssegmente von äußeren Begrenzungen bis an die kompensierte Öffnung gerade gedruckt, beim Coin senkrecht zur langen Schlitzseite. Eine sichere Verankerung hängt von der tatsächlichen darunterliegenden Geometrie und der Spannweite ab. Verbindungsbahnen berücksichtigen den Öffnungsfreiraum einschließlich halber Strangbreite; interne Fehlstellen in Outline-Masken werden ebenfalls auf Platz geprüft.
 
 Die fünf Nahtmuster verwenden bei erkannten Wand-Loops deren Anfang als Umfangsphase statt eines periodischen Höhenbands; bei nicht erkannten/offenen Loops bleibt die Winkelfallback-Grenze. Die LCD-Musterbeschreibungen wurden ausgerichtet, die gesonderten Nahtvorlagen in TEXTURING.pdf mitgerendert. Oberflächen-Mapping und die übrigen zuvor genannten Gesamtaufgaben sind weiterhin offen.
+
+## Ergänzung: Kontinuität, Range und Scale
+
+Mehrere zuvor an Umfangs- oder Höhenwicklungen springende prozedurale Texturfelder wurden geglättet, darunter Korb, Schuppen, Laminat, Carbon, Mosaik und Naht-Reißverschluss. Für fünf verschiedene Periodenkombinationen wurden einseitige Randwerte geprüft; das ist kein allgemeiner Beweis für alle Parameter oder physische Druckbarkeit. Das PDF wurde mit den aktiven Funktionen neu gerendert.
+
+Range druckt kurze Polygonkanten wieder statt sie wegen einer 0,05-mm-Schwelle zu verlieren; Schlitz-Reisewege verwenden das tatsächliche Polygon statt seines großen Umkreises. Die erzeugten Floor- und Cap-Pfade wurden für drei Öffnungsformen einschließlich Strangbreite geprüft.
+
+Scale reicht die getrennte Schlusskurve nun auch ohne Zusatzpunkte durch Queue und Toolchain an die tatsächlich erzeugte Bahn weiter. Alte Einstellungen ohne diese Auswahl behalten die bisherigen Kurven. Oberseiten-Texturierung und flächenübergreifendes Mapping bleiben offen.

@@ -515,22 +515,18 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         # along its own direction (rounded spine), arches over the
         # crossing and dips into the shoulders of the strip passing
         # under - the classic over/under weave cue.
-        i = s * k
-        j = t * n
-        col = int(math.floor(i))
-        row = int(math.floor(j))
-        fx, fy = i - col, j - row
-        # rounded strip cross-profiles (0 at the borders, 1 on the spine)
-        H = _smoothstep(0.04, 0.32, fy) * (1.0 - _smoothstep(0.68, 0.96, fy))
-        V = _smoothstep(0.04, 0.32, fx) * (1.0 - _smoothstep(0.68, 0.96, fx))
-        if (col + row) % 2:
-            # vertical strip on top: its rounded back crosses OVER the
-            # horizontal spine (0.9*V), the horizontal strip's shoulders
-            # carve in from the sides
-            v = 0.90 * V - 0.55 * (1.0 - H)
-        else:
-            v = 0.90 * H - 0.55 * (1.0 - V)
-        return max(-1.0, min(1.0, v))
+        # Even counts close the weave parity on both wraps. Blend the
+        # over/under transition continuously instead of switching abruptly
+        # at each cell boundary.
+        ke=max(2,k+(k & 1)); ne=max(2,n+(n & 1))
+        i,j=s*ke,t*ne
+        fx,fy=i%1.0,j%1.0
+        H=_smoothstep(.04,.32,fy)*(1.0-_smoothstep(.68,.96,fy))
+        V=_smoothstep(.04,.32,fx)*(1.0-_smoothstep(.68,.96,fx))
+        mix=.5+.5*math.cos(math.pi*i)*math.cos(math.pi*j)
+        a=.90*V-.55*(1.0-H)
+        b=.90*H-.55*(1.0-V)
+        return max(-1.0,min(1.0,mix*a+(1.0-mix)*b))
     pats['BASKET'] = _basket
 
     def _rope(s, t):
@@ -616,18 +612,18 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
     pats['BARK'] = _bark
 
     def _scales(s, t):
-        # REPTILE SCALES: staggered domed shingles (imbricate roof tiles)
-        ke = k + (k & 1)
-        i = s * ke
-        col = int(math.floor(i))
-        fx = i - col
-        j = t * n
-        row = int(math.floor(j))
-        fy = j - row
-        fx2 = (fx + (0.5 if row % 2 else 0.0)) % 1.0
-        d = math.hypot((fx2 - 0.5) * 1.15, (fy - 0.72) * 0.9)
-        return max(-1.0, min(1.0,
-                             1.5 * (1.0 - _smoothstep(0.18, 0.55, d)) - 0.5))
+        # Wrapped staggered domes: sample neighbouring rows as well so
+        # each scale fades continuously through row and tile boundaries.
+        ke=max(2,k+(k & 1)); rows=max(2,n+(n & 1))
+        x,y=s*ke,t*rows
+        row0=int(math.floor(y)); best=0.0
+        for row in (row0-1,row0,row0+1):
+            xphase=(x+(0.5 if row & 1 else 0.0))%1.0
+            dx=xphase-.5
+            dy=y-(row+.72)
+            d=math.hypot(dx*1.15,dy*.9)
+            best=max(best,1.0-_smoothstep(.18,.55,d))
+        return max(-1.0,min(1.0,1.5*best-.5))
     pats['SCALES'] = _scales
 
     def _facets(s, t):
@@ -1077,8 +1073,8 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
                 M = m
         zc = max(1, n // M)
         i = s * ke
-        col = int(math.floor(i))
-        fx = i - col
+        col = int(math.floor(i)) % ke
+        fx = i - math.floor(i)
         stagger = row_rnd[min(col, ke - 1 - col) % len(row_rnd)]
         z = (t * zc + stagger * 0.5) % 1.0
         bevel = _smoothstep(0.02, 0.16, min(fx, 1.0 - fx))
@@ -1089,8 +1085,8 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         grain *= bevel * (1.0 - 0.8 * end_joint)
         face = 0.40 + (tone - 0.5) * 0.28
         return max(-1.0, min(1.0,
-            face * (0.35 + 0.65 * bevel) + grain
-            - 0.55 * (1.0 - bevel) - 0.70 * end_joint))
+            0.40 * (0.35 + 0.65 * bevel) + (face - 0.40) * bevel + grain
+            - 0.55 * (1.0 - bevel) - 0.70 * end_joint * bevel))
     pats['LAMINATE'] = _laminate
 
     def _maze(s, t):
@@ -1171,8 +1167,8 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         j = t * rc
         ci, cj = int(math.floor(i)), int(math.floor(j))
         fx, fy = i - ci, j - cj
-        band = ((ci + cj) // 2) % 2        # 2-over-2-under diagonal
-        gloss = 0.42 if band == 0 else -0.18
+        # Continuous twill phase: no 0.6-mm-equivalent jump at cell edges.
+        gloss = 0.12 + 0.30 * math.cos(math.pi * (i + j) / 2.0)
         seam = (1.0 - _smoothstep(0.00, 0.16, min(fx, 1.0 - fx))) \
             + (1.0 - _smoothstep(0.00, 0.16, min(fy, 1.0 - fy)))
         # fine thread relief ALONG the diagonal (period 1/4 cell)
@@ -1217,7 +1213,8 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         d_oct = max(dx, dy, (dx + dy) * 0.70710678)   # octagon norm
         tone = noise(math.floor(i) / float(kp),
                      row / float(rows), kp, rows)
-        face = 0.36 + (tone - 0.5) * 0.12
+        border = min(fx,1.0-fx,fy,1.0-fy)
+        face = 0.36 + (tone - 0.5) * 0.12 * _smoothstep(0.0,0.12,border)
         oct_r = 0.40 - (tone - 0.5) * 0.05             # size jitter
         oct_face = _smoothstep(oct_r - 0.07, oct_r, d_oct)
         # corner squares: one step below the octagon face
@@ -1248,8 +1245,8 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         w1 *= 0.55 + 0.45 * math.cos(math.pi * min(1.0, d1 / 0.16))
         w2 *= 0.55 + 0.45 * math.cos(math.pi * min(1.0, d2 / 0.16))
         # weave parity: which family rides on top in this diamond
-        cell = math.floor(k * s + F * t) + math.floor(k * s - F * t)
-        top1 = 0.95 if (int(cell) % 2 == 0) else 0.60
+        parity = math.cos(math.pi*(k*s+F*t))*math.cos(math.pi*(k*s-F*t))
+        top1 = 0.775 + 0.175*parity
         top2 = 1.05 - top1
         return max(-1.0, min(1.0,
             -0.55 + 0.85 * (w1 * top1 + w2 * top2)))
@@ -1275,8 +1272,9 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         vs *= 0.55 + 0.45 * math.cos(math.pi * min(1.0, ds / 0.14))
         hs *= 0.55 + 0.45 * math.cos(math.pi * min(1.0, dt / 0.14))
         # knot: a little dome at the crossing, alternating with parity
-        knot = ((ci + cj) % 2) * 0.22 * vs * hs
-        weave = 0.7 if (ci + cj) % 2 == 0 else 1.0
+        parity = math.cos(math.pi*i)*math.cos(math.pi*j)
+        knot = (1.0-parity)*0.11*vs*hs
+        weave = 0.85-0.15*parity
         return max(-1.0, min(1.0,
             -0.62 + 0.80 * vs * weave + 0.80 * hs * (2.0 - weave)
             + 0.35 * knot))
@@ -1293,7 +1291,7 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
     # signature of real growth rings) and groove widths jitter per ring.
     # Period n in the ring index: boundary n == boundary 0, the t-wrap
     # closes exactly.
-    _rg_n = max(2, n)
+    _rg_n = max(1, n)
     _rg_off = [(rng.random() - 0.5) * 0.55 for _ in range(_rg_n)]
     _rg_w0 = [rng.random() for _ in range(_rg_n)]
 
@@ -1403,7 +1401,9 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         ix, iy = int(math.floor(x)), int(math.floor(y))
         f1 = f2 = 1e18
         tone = 0.5
-        for dj in (-1, 0, 1):
+        # Anisotropic distance can make the second-closest site two rows
+        # away; a 3-row window changes f2 at a wrapped cell boundary.
+        for dj in (-2, -1, 0, 1, 2):
             for di in (-1, 0, 1):
                 cx, cy = ix + di, iy + dj
                 jx, jy = _ob_sites[cx % _ob_gx][cy % _ob_gy]
@@ -1422,7 +1422,7 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         cross = noise(s, t, max(2, _ob_gx * 3), max(2, _ob_gy * 3))
         cross_brk = max(0.0, cross - 0.82) * 3.0
         return max(-1.0, min(1.0,
-            0.34 + 0.46 * plate + (tone - 0.5) * 0.30
+            0.34 + 0.46 * plate + (tone - 0.5) * 0.30 * _smoothstep(0.0,0.20,d2-d1)
             - 0.95 * furrow - 0.40 * cross_brk))
     pats['OLDBARK'] = _oldbark
 
@@ -1745,6 +1745,7 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
     def _hex_v2(s, t):
         cols = max(2, int(round(k * 1.5)))
         rows = max(2, int(round(2.0 * max(1, n) / math.sqrt(3.0))))
+        rows += rows & 1  # stagger parity closes at the Z wrap
         dy = math.sqrt(3.0) / 2.0
         x, y = s * cols, t * rows * dy
         r0 = int(round(y / dy))
@@ -1762,9 +1763,9 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
     pats['HEX_V2'] = _hex_v2
     # BARK_V2: gröbere Rinde (mehr Tiefe, längere Streiche).
     pats['BARK_V2'] = (
-        lambda s, t: (math.sin(two_pi * s * k * 0.6) * 0.7
-                      + math.sin(two_pi * s * k * 2.4) * 0.3)
-        * (0.5 + 0.5 * math.sin(two_pi * t * n * 0.5)))
+        lambda s, t: (math.sin(two_pi * s * max(1,round(k*.6))) * 0.7
+                      + math.sin(two_pi * s * max(1,round(k*2.4))) * 0.3)
+        * (0.5 + 0.5 * math.sin(two_pi * t * max(1,round(n*.5)))))
     # LEATHER_V2: tiefes, rautiges Gewebe (Kreuz-Kombination).
     pats['LEATHER_V2'] = (
         lambda s, t: (math.sin(two_pi * s * k) * math.sin(two_pi * t * n)
@@ -1885,12 +1886,14 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
 
     # MOSAIC - mosaik-Fugen
     def _mosaic(s, t):
-        gs, gt = int(s * k * 4.0), int(t * n * 4.0)
-        offset = (gt & 1) * 0.5
-        x = (s * k * 4.0) - gs - offset
-        y = (t * n * 4.0) - gt
-        d = max(abs(x), abs(y))
-        return math.cos(two_pi * (d / 0.4))
+        # Staggered, eased tiles with real grout rather than discontinuous
+        # modulo resets. Fourfold row count preserves the wrap parity.
+        rows=max(4,n*4); cols=max(4,k*4)
+        y=t*rows; row=math.floor(y)
+        fy=y-row
+        fx=(s*cols-.5*(int(row)&1))%1.0
+        edge=min(fx,1.0-fx,fy,1.0-fy)
+        return -0.75+1.45*_smoothstep(.02,.14,edge)
     pats['MOSAIC'] = _mosaic
 
     # PEARL - perlen-Punkte
@@ -1998,9 +2001,8 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
     # rivets, zipper, suture (user: mehr organische Texturen, Stoffe
     # längs/quer, Zellmuster, Stein, Asphalt, Nieten, Reißverschluss,
     # Operationsnaht). All seamless (integer k/n periods). Each pattern is
-    # scaled so its max stays < 1.0 WITHOUT clamping - a clamp would break
-    # the seamless wrap at the period boundary (the boundary value would
-    # clip on one side and not on the other).
+    # generally scaled near [-1,1]; the emitter also bounds the field before
+    # multiplying by DEPTH so no preset exceeds the selected displacement.
     _cell_p = max(2, int(round(k * 2)))
     _cell_q = max(2, int(round(n * 2)))
     def noise2(s, t):
@@ -2131,7 +2133,7 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
 
     def _seam_zip(s, t):
         u=_seam_coord(s)
-        return _seam_band(s) * math.sin(two_pi*(t*n*4.0 + (0.25 if u >= 0 else -0.25)))
+        return _seam_band(s) * math.cos(two_pi*t*n*4.0) * math.tanh(8.0*u)
     pats['SEAM_ZIP'] = _seam_zip
 
     return pats
@@ -3265,7 +3267,10 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                     _wacc += _w
             if _wacc > 0.0:
                 v = _acc / _wacc
-        return v
+        # DEPTH is a bound on requested displacement, even for a pattern
+        # whose raw analytic combination exceeds its nominal [-1, 1] range.
+        # Clipping is continuous and therefore does not introduce a seam.
+        return max(-1.0, min(1.0, v))
 
     if _displace273 and bump_pattern != 'MAP':
         # 26.37 DISPLACE: Z-kohaerent - dasselbe Muster in jeder Schicht
