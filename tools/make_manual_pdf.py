@@ -1851,6 +1851,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
 
   P('Durable practical Bricks plates use their own output receipt. Colliding files remain untouched and the actual B-suffixed name is saved in the batch report. If progress cannot be saved, the job retries using its receipt. Owned strict-source plates require their own verified output receipt.'),
 
+  P('Plot chains check supported absolute pen moves, including compact syntax, against bed bounds and freeze start overrides. They do not simulate printer offsets or custom macro motion. Combined frame lists now tolerate older saved internal fields; their nonce workflow is separate from durable frame plate jobs.'),
   P('The setup and update catalogue wizard offers to keep, change or explicitly test a Rebrickable API key for the watcher user. A live check bypasses cache; network failures do not mean a bad key. A service environment key overrides the private settings file; no account password is entered on the printer.'),
   P('Bricks collision variants appear in the generated index and their real paths are recorded. Owned strict plates are checked against saved hashes. Catalog reports have bounded reads and restart-safe directory sync; timeout and temporary DNS errors can retry separately. Direct output sets still cannot be atomic across power loss.'),
 

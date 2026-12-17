@@ -23,7 +23,7 @@ def snapshot(values,nozzle):
     import r2_postproc as pp
     params={}
     for key,p in inspect.signature(pp.make_frame).parameters.items():
-        if key in ('out_dir','version','bed','nozzle','bed_margin'):continue
+        if key in ('out_dir','version','bed','nozzle','bed_margin','tick','plan_only','plate_index'):continue
         raw=values.get('material' if key=='material' else 'frame_'+ALIASES.get(key,key),p.default)
         if isinstance(p.default,bool):raw=str(raw).lower() in ('1','true','yes','on')
         elif isinstance(p.default,(float,int)):raw=float(raw)
@@ -69,7 +69,11 @@ def render_jobs(jobs,bed,tick=lambda:None):
     rendered=[];sizes=[]
     with tempfile.TemporaryDirectory(prefix='r2-frame-preflight-') as work:
         for job in jobs:
-            tick();_,info=pp.make_frame(**job,bed=bed,out_dir=work)
+            tick()
+            # Older stored lists may contain serialized internal defaults from
+            # an expanded make_frame signature; these are not user settings.
+            actual={k:v for k,v in job.items() if k not in ('tick','plan_only','plate_index')}
+            _,info=pp.make_frame(**actual,bed=bed,out_dir=work,tick=tick)
             if info['kit'] or info['multi'] or len(info['plates'])!=1:
                 raise ValueError('Frame job needs split plates: use standalone Create instead')
             text=Path(info['all_files'][0]).read_text()

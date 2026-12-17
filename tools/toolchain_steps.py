@@ -187,7 +187,7 @@ def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False, plate_ind
 
         elif tool == 'plot':
             from r2_plot_chain import freeze_plot
-            freeze_plot(in_path,out_path,params,limits)
+            freeze_plot(in_path,out_path,params,limits,tick=pp._job_tick)
 
         elif tool == 'mold':
             # Multi-output calls are handled by the branch-capable runner.

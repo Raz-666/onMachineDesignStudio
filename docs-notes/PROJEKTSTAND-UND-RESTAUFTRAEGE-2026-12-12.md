@@ -339,3 +339,25 @@ Schluessel auf dem konkreten Drucker ist hier nicht nachgewiesen; die Umgebung
 hat keinen Zugriff auf Rebrickable. Bricks-Originaltreue bleibt geparkt. Die
 obige Quellenlandkarte bleibt ein thematischer Abgleich, keine abgeschlossene
 Einzelabnahme aller historischen Anforderungen.
+
+## Fortschritt .80: Plot-Ketten und Rahmenliste
+
+- Plot-Ketten pruefen absolute lineare Pen-Bewegungen nun auch bei kompakten
+  und kleingeschriebenen G-Code-Woertern; Extrusion, Moduswechsel, Boegen,
+  doppelte oder ungueltige Koordinaten und verschobene XY-Ziele ausserhalb des
+  Bettbereichs werden erkannt. Eingefrorene Startwerte werden ohne grobe
+  `%g`-Rundung geschrieben; Kommentare am Plotstart bleiben erhalten.
+  Abbruch kann auch waehrend der Kettenpruefung greifen. Fremdmakros und
+  bereits bestehende Maschinen-Offsets werden dabei nicht physisch simuliert.
+- In der kombinierten Rahmenliste wurden versehentlich als Zeichenkette
+  gespeicherte interne Generatorparameter entfernt. Bereits vorhandene alte
+  Listen werden beim Rendern ebenfalls bereinigt. Der Abbruch wird an den
+  echten Rahmengenerator durchgereicht. Das betrifft die kombinierte Liste;
+  die unabhaengigen dauerhaften Einzel-/Mehrplattenjobs bleiben davon getrennt.
+  Der alte nonce-basierte Rahmenlisten-Workflow ist damit noch nicht als
+  dauerhaft eingefrorener Queuejob nach einem Neustart nachgewiesen.
+- 208 gezielte Testausfuehrungen bestanden, einschliesslich echter SVG-/Text-
+  Plots, Rahmenlistenerzeugung, einzelner Rahmenplatten und Kettenverzweigung.
+  Ein breiter historischer Suite-Lauf hatte zuvor zwei Rahmenlistenfehler und
+  eine veraltete Erwartung, Cake BOTH sei gesperrt; die beiden Rahmenfehler
+  sind nach der Korrektur erneut bestanden, die alte Sperre bleibt verworfen.
