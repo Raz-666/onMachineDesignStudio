@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.73'
+POSTPROC_RELEASE = 'R2-2026-12-12.74'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -9372,7 +9372,15 @@ def _resonance_axis_data(axis, dirs, scv=5.0):
         raise ValueError('no resonance CSV for axis %s (looked in %s) - run '
                          'CALIBRATE_SHAPER or DUMP_RESONANCES first'
                          % (axis.upper(), ', '.join(dirs)))
+    # Detect ordinary replacement or modification while the CSV is read.
+    # This is not an exclusive lock on external writers.
+    import stat
+    before = os.stat(p)
+    if not stat.S_ISREG(before.st_mode):
+        raise ValueError('resonance CSV is not a regular file')
     d = _parse_resonance_csv(p)
+    if _image_stat_identity(os.stat(p)) != _image_stat_identity(before):
+        raise ValueError('resonance CSV changed while reading: %s' % os.path.basename(p))
     freqs, psd = d['freqs'], d['psd']
     if not d['normalized']:
         psd = _normalize_psd(freqs, psd)
@@ -11224,7 +11232,7 @@ def _is_new_gen_path(rel):
         'optimized': r'OptB*',
         'Litho': r'(?:Litho|Stamp|Handle)B*',
         'ColorPic': r'ColorPicB*',
-        'Plot': r'PlotB*',
+        'Plot': r'(?:Plot|StatusPlot)B*',
         'Towers': r'(?:Bridge|Resonance(?:Plot)?)B*',
         'StringArt': r'StringArtB*',
         'Giftbox': r'Giftbox(?:P[123])?B*',
@@ -11370,7 +11378,7 @@ def _dedupe_gen_fname(out_dir, fname):
             return _cand
     raise FileExistsError('No free generated filename for %s' % fname)
 
-def _write_named_generator(out_dir, base, operation, lines, tick=None):
+def _write_named_generator(out_dir, base, operation, lines, tick=None, validate=None):
     """Write a complete source-free generator result and publish without clobber.
 
     The temporary is hidden until speed normalization succeeds.  Hard-link
@@ -11385,6 +11393,7 @@ def _write_named_generator(out_dir, base, operation, lines, tick=None):
                 stream.write('\n'.join(lines) + '\n')
             _gen_normalize_speeds(output.path)
             if tick: tick()
+            if validate: validate()
             published = output.publish()
         finally:
             # The normalizer uses a sibling scratch file.  It may remain if
@@ -11993,16 +12002,26 @@ def make_status_plot(out=None, var_path=None, host='127.0.0.1', port=7125):
     polys = _text_page_polys(cols, page_w, page_h, size, font,
                              solid=extrude, line_w=0.65)
     polys = [[(px + bmin_x + 4.0, py + bmin_y + 4.0) for (px, py) in pl] for pl in polys]
-    # R160 (.120): new name scheme (V leads, no 00_). FIXED V01 on purpose -
-    # a status snapshot is transient, regenerating overwrites it (the .98
-    # never-overwrite rule is for part generators, not reports).
-    out = out or 'V01_R2_Status.gcode'
+    # Status snapshots are normal visible outputs and must not overwrite.
+    out = out or 'R2-StatusPlot.gcode'
     n_lines = sum(len(c) for c in cols)
     notes = ['; status plot: SHOW_STATUS (%d line(s) in %d column(s), %.1fmm caps)'
              % (n_lines, len(cols), size),
              '; generated ' + time.strftime('%Y-%m-%d %H:%M:%S')]
-    _plot_write(out, polys, notes, var_path, extrude=extrude)
-    return out, n_lines, size
+    import tempfile
+    from r2_output_group import publish_group
+    from r2_output_names import b_suffix
+    destination = os.path.abspath(os.fspath(out))
+    directory = os.path.dirname(destination)
+    with tempfile.TemporaryDirectory(prefix='.r2status-build-', dir=directory) as private:
+        staged = os.path.join(private, 'status.gcode')
+        _plot_write(staged, polys, notes, var_path, extrude=extrude)
+        with open(staged, 'rb') as stream:
+            os.fsync(stream.fileno())
+        published = publish_group([(staged, destination)],
+            collision=lambda path: os.path.join(directory, b_suffix(os.path.basename(path))),
+            tick=_job_tick)[0]
+    return published, n_lines, size
 
 
 # ======================================================================================
@@ -12653,6 +12672,7 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
     pattern = str(pattern or 'PHOTO').strip().upper()
     wid = float(line_w or 0.0) or max(0.42, min(0.5, float(nozzle or 0.6) * 0.9))
     stem = None
+    image_revision = None
     if pattern == 'PHOTO':
         if not src:
             raise ValueError('PHOTO string art needs an image first - '
@@ -12664,7 +12684,10 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
                              '(got %r)' % ext)
         if not os.path.isfile(src):
             raise ValueError('image not found: %s' % src)
-        data = _read_image_bytes(src, expected_revision=source_revision)
+        image_revision = _image_revision(src)
+        if source_revision is not None and image_revision != tuple(source_revision):
+            raise ValueError('image changed since request - select it again')
+        data = _read_image_bytes(src, expected_revision=image_revision)
         # R232: the cap dropped 512 -> 288 - the planner grid is <=220x220
         # cells, anything above ~256px of source is invisible to the thread
         # plan. Combined with the row-wise luma handoff this roughly
@@ -12909,7 +12932,11 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
     base = _image_output_stem(os.path.splitext(os.path.basename(str(src)))[0]) if src else 'Spiral'
     if shape == 'RECT':
         base += '%dx%d' % (round(size_w), round(size_h))
-    out, fname = _write_named_generator(out_dir, base, 'StringArt', outl, tick)
+    def verify_source():
+        if image_revision is not None and _image_revision(src) != image_revision:
+            raise ValueError('image changed during string art generation')
+    out, fname = _write_named_generator(out_dir, base, 'StringArt', outl, tick,
+                                        validate=verify_source)
     info = {'file': fname, 'kind': 'string-art', 'pattern': pattern,
             'shape': shape,
             'source': os.path.basename(str(src)) if src else None,
@@ -40135,16 +40162,16 @@ def watch(directory, interval=5.0, once=False):
                 last_plotstatus_nonce = psn
                 try:
                     out_s, nlines, size = make_status_plot(
-                        out=os.path.join(directory, 'V01_R2_Status.gcode'), var_path=VAR_PATH)
+                        out=os.path.join(_gensub(directory, 'plotcal'), 'R2-StatusPlot.gcode'), var_path=VAR_PATH)
+                    relative_s = os.path.relpath(out_s, directory)
                     try:
                         _moonraker_gcode(
-                            'RESPOND MSG="Status plot: V01_R2_Status.gcode - %d line(s), %.1fmm - '
+                            ('RESPOND MSG="Status plot: %s - %d line(s), %.1fmm - '
                             'start it (pen mode)"\nM117 Status ready\n_SOUND_LIB NAME=r2_done'
-                            + _sel_line(rv, 'V01_R2_Status.gcode')
-                            % (nlines, size))
+                            % (relative_s, nlines, size)) + _sel_line(rv, relative_s))
                     except Exception as me:                  # noqa: BLE001
                         print(f'[plotstatus] moonraker unreachable ({me.__class__.__name__})', flush=True)
-                    print(f'[plotstatus] V01_R2_Status.gcode: {nlines} line(s) at {size:g}mm', flush=True)
+                    print(f'[plotstatus] {relative_s}: {nlines} line(s) at {size:g}mm', flush=True)
                 except Exception as e:                      # noqa: BLE001
                     print(f'[plotstatus] error: {e}', flush=True)
                     try:

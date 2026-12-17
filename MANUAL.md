@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.73`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.74`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -5943,3 +5943,15 @@ generation. Queued plates remain separate durable jobs with individual
 receipts. A power loss may leave a partial direct set or hidden work files.
 This output protection does not establish original geometry, availability of
 external parts, or physical fit.
+
+## Status plot, StringArt and resonance data (.74)
+
+- Status plots are staged privately in the Plot folder and published as
+  `R2-StatusPlot.gcode`, adding `B` on a collision. The selected result is
+  the actual published file; existing status plots are not overwritten.
+- Direct PHOTO StringArt checks the image revision before publication.
+  Queued StringArt continues to use its frozen input. A revision check is not
+  an exclusive lock against another process modifying the source.
+- Resonance diagrams detect ordinary changes to a CSV while it is being read.
+  They use the parsed data afterwards; this is not a persistent queue job or
+  an exclusive lock on the measurement files.

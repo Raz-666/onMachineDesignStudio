@@ -1845,6 +1845,8 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "shelf, groove with photo + plate + nubs, back band) and the two closures: BACK = snap-in plate "
     "(press in - 4 wall nubs click over it), SIDE = slide-in slot in the left wall"),
 
+  P('Status plots are privately staged and published in Plot with StatusPlot and B collision markers, without overwriting. Direct photo StringArt checks its image revision before publication. Resonance diagrams check for ordinary CSV changes during the read. These checks are not exclusive source locks.'),
+
   H2('5.10 Building bricks — parametric parts'),
   P('Direct built-in brick and figure sets stage privately before no-overwrite publication; a collision adds B to every member of a direct set. Queued plates remain independent durable jobs. A power loss can leave a partial direct set.'),
   P("The built-in generator makes parametric bricks, plates and tiles based on nominal dimensions of a "

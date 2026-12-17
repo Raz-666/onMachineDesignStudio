@@ -198,6 +198,14 @@ Quellen und bleiben unabhängig. Die Revisionsprüfung ist keine exklusive
 Quellsperre; bei Stromausfall sind Teilsätze und versteckte Arbeitsdateien
 möglich.
 
+### Statusplot und Quellenprüfung (.74)
+
+Statusplots liegen unter `Plot/R2-StatusPlot.gcode` und erhalten bei
+Kollision B; die tatsächlich veröffentlichte Datei wird ausgewählt.
+Direktes PHOTO-StringArt prüft die Bildrevision vor Veröffentlichung,
+Resonanzdiagramme prüfen die CSV-Revision während des Einlesens. Diese
+Prüfungen sind keine exklusive Sperre für Fremdprogramme.
+
 ## Offene Abarbeitung (Fein-Reinigung, gleiche Regel)
 
 - Verbleibende direkte Generator-Alt-Stellen (`V%02d_…` + `_next_gen_version`):

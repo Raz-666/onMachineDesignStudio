@@ -244,3 +244,19 @@ Betten mehrere Platten, statt einen passenden Teilauftrag abzulehnen.
 216 gezielte Tests und sechs direkte Ausgabetests bestanden. Dies ist kein
 Abschluss von Bricks/Botanicals, insbesondere nicht der Originalquellen oder
 mechanischen Passung.
+
+## Fortschritt .74: zusammengefasste Aufgabenblöcke
+
+- Statusplot: private Erstellung, `StatusPlot`-Marker und kollisionssichere
+  B-Ausgabe im Plot-Ordner; Meldung/Dateiauswahl verweisen auf das Ergebnis.
+- PHOTO-StringArt: Bildrevision wird bei direkter Erzeugung bis unmittelbar
+  vor der Veröffentlichung kontrolliert, Queuequellen bleiben eingefroren.
+- Resonanz: gewöhnliche Änderungen der CSV während des Einlesens werden
+  erkannt; anschließend verarbeitet der Generator die eingelesenen Daten.
+  Weder Bild- noch CSV-Revisionsprüfung ist eine exklusive Fremdwriter-Sperre.
+- Historische Blank-Mold-Geometrieprüfung auf die absichtlich private
+  parametrische Referenz und aktuelle Namen aktualisiert: 22/22 Prüfungen.
+
+158 gezielte Queue-, Generator-, Bild-, Plot- und Namenstests bestanden.
+Status- und Resonanzplot bleiben synchrone Aufgaben, keine dauerhaften Jobs;
+physische Druck- und Messvalidierung ist dadurch nicht ersetzt.
