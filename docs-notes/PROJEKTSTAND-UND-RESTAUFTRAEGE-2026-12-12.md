@@ -395,3 +395,14 @@ Extrusion. TWIST.pdf erläutert die Überhangformel ausdrücklich als Modell,
 nicht als Druckgarantie; TOOLCHAIN.pdf wurde entsprechend abgeglichen.
 Der dokumentierte Abgleich ist ein bearbeiteter Einzelblock, keine Abnahme
 aller historischen Aufgabenquellen.
+
+## Fortschritt .88: progressive JPEGs in Bildaufträgen
+
+Bild- und Plotgeneratoren akzeptieren zusätzlich 8-Bit-progressive JPEGs mit
+einer oder drei Komponenten. Die Dekodierung nutzt Pillow in der Python des
+Watchers, wobei dieselben Datei-, Seiten- und Pixelgrenzen vor der Dekodierung
+gelten. Der bisherige Baseline-Decoder und sein Pixelverhalten bleiben erhalten.
+Das normale Update-Setup versucht die benötigte Systemabhängigkeit python3-pil
+bereits zu installieren; bei Fehlschlag wird die fehlende Abhängigkeit konkret
+angezeigt. Die Quelldatei wird wie andere Bildjobs eingefroren, inklusive
+Neustart ohne Original; der Ergebnisplot erhält sein Vorschau-PNG.

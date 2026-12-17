@@ -48,12 +48,63 @@ class ImageSafety(unittest.TestCase):
         for data in cases:
             with self.subTest(length=len(data)), self.assertRaises(ValueError): pp._png_to_rgb(data,24)
 
-    def test_jpeg_rejects_truncation_progressive_and_large_headers(self):
+    def test_jpeg_rejects_truncation_and_large_headers(self):
         data=jpeg(); sof=data.index(b'\xff\xc0'); huge=bytearray(data)
         huge[sof+5:sof+9]=struct.pack('>HH',60000,60000)
-        cases=[data[:-2],data[:50],data[:-20]+b'\xff\xd9',jpeg(progressive=True),bytes(huge),b'\xff\xd8\xff']
+        cases=[data[:-2],data[:50],data[:-20]+b'\xff\xd9',bytes(huge),b'\xff\xd8\xff']
         for bad in cases:
             with self.subTest(size=len(bad)),self.assertRaises(ValueError): pp._jpeg_to_rgb(bad,24)
+
+    def test_progressive_rgb_and_grayscale_sample_exact_pixels(self):
+        for mode in ('RGB','L'):
+            with self.subTest(mode=mode):
+                source=Image.new(mode,(41,33));draw=ImageDraw.Draw(source)
+                draw.rectangle((3,4,20,22),fill=220 if mode=='L' else (210,40,90))
+                b=io.BytesIO();source.save(b,'JPEG',progressive=True,quality=85)
+                data=b.getvalue();w,h,rows=pp._jpeg_to_rgb(data,24)
+                with Image.open(io.BytesIO(data)) as im:
+                    reference=im.convert('RGB');pix=reference.load()
+                    self.assertEqual((21,17),(w,h))
+                    self.assertEqual([[pix[x,y] for x in range(0,41,2)] for y in range(0,33,2)],rows)
+                lum=pp._img_luma(data,'jpg',24)
+                self.assertEqual((w,h),lum[:2])
+
+    def test_progressive_rejects_oversized_and_damaged_inputs(self):
+        data=jpeg(size=(41,33),progressive=True);sof=data.index(b'\xff\xc2')
+        huge=bytearray(data);huge[sof+5:sof+9]=struct.pack('>HH',60000,60000)
+        for bad in (data[:-2],data[:sof+8],data[:-15],bytes(huge)):
+            with self.subTest(length=len(bad)),self.assertRaises(ValueError):pp._jpeg_to_rgb(bad,24)
+        from PIL import ImageFile
+        with mock.patch.object(ImageFile,'LOAD_TRUNCATED_IMAGES',True):
+            with self.assertRaisesRegex(ValueError,'strict'):pp._jpeg_to_rgb(data,24)
+
+    def test_progressive_dependency_and_cancellation_are_reported(self):
+        import builtins
+        data=jpeg(size=(41,33),progressive=True);real_import=builtins.__import__
+        def missing(name,*args,**kwargs):
+            if name=='PIL':raise ImportError('simulated missing Pillow')
+            return real_import(name,*args,**kwargs)
+        with mock.patch('builtins.__import__',side_effect=missing):
+            with self.assertRaisesRegex(ValueError,'python3-pil'):pp._jpeg_to_rgb(data,24)
+        with mock.patch.object(pp,'_job_tick',side_effect=RuntimeError('cancelled')):
+            with self.assertRaisesRegex(RuntimeError,'cancelled'):pp._jpeg_to_rgb(data,24)
+
+    def test_progressive_supported_by_real_image_generators(self):
+        configs=[(pp.make_string_art,dict(anchors=30,lines=30,grid=24,n_cand=20,diameter=60)),
+                 (pp.make_stencil,dict(steps=1,size_mm=40)),
+                 (pp.make_lithophane,dict(height_mm=30,orient='FLAT')),
+                 (pp.make_colorpic,dict(width_mm=40,bands=2))]
+        for fn,kwargs in configs:
+            with self.subTest(generator=fn.__name__),tempfile.TemporaryDirectory() as d:
+                src=Path(d,'photo.jpg');im=Image.new('RGB',(16,16),'white')
+                ImageDraw.Draw(im).rectangle((3,3,12,12),fill=(30,60,100));im.save(src,'JPEG',progressive=True)
+                self.assertTrue(fn(str(src),out_dir=d,source_revision=pp._image_revision(src),**kwargs))
+                self.assertTrue(list(Path(d).glob('*.gcode')))
+        with tempfile.TemporaryDirectory() as d:
+            src=Path(d,'photo.jpg');im=Image.new('RGB',(32,32),'white')
+            ImageDraw.Draw(im).rectangle((6,6,25,25),fill='black');im.save(src,'JPEG',progressive=True)
+            dest=Path(d,'plot.gcode');pp.plot_convert(str(src),out=str(dest))
+            self.assertTrue(dest.is_file())
 
     def test_file_cap_symlink_fifo_copy_and_growth(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(pp,'IMAGE_MAX_FILE_BYTES',8):

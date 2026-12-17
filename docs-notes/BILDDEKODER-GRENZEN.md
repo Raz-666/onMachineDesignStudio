@@ -1,3 +1,10 @@
+> Ergänzung .88: Der produktive Bildpfad unterstützt zusätzlich progressive
+> 8-Bit-JPEGs mit einer oder drei Komponenten über Pillow. Es gelten dieselben
+> Datei-, Seiten- und Pixelgrenzen. Der Update-Setup-Schritt versucht
+> `python3-pil` für die System-Python des Watchers zu installieren. Bei
+> fehlender Abhängigkeit oder ungültigem Bild wird der Auftrag konkret gemeldet.
+> Die nachfolgenden .107f-Angaben sind historisch.
+
 # Bildverarbeitung: Grenzen und Fehlerpfade (.107f)
 
 Abgedeckt: Lithophane (beide Modi), Stencil, ColorPic, StringArt PHOTO,

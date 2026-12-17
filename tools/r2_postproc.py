@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.87'
+POSTPROC_RELEASE = 'R2-2026-12-12.88'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -3862,6 +3862,40 @@ def _jpeg_to_rgb(data, max_dim=0):
         raise ValueError('invalid or truncated JPEG') from exc
 
 
+def _jpeg_progressive_to_rgb(data, max_dim=0):
+    """Decode a bounded progressive JPEG using the watcher's Pillow codec.
+
+    Keep the same sampling convention and resource ceilings as baseline JPEG.
+    The image and codec objects are private to this call; do not alter Pillow's
+    process-wide truncated-image or decompression-bomb settings.
+    """
+    import io
+    try:
+        from PIL import Image, ImageFile
+    except ImportError as exc:
+        raise ValueError('progressive JPEG needs python3-pil in watcher Python') from exc
+    if ImageFile.LOAD_TRUNCATED_IMAGES:
+        raise ValueError('progressive JPEG requires strict truncated-image checking')
+    try:
+        with Image.open(io.BytesIO(data),formats=('JPEG',)) as image:
+            if not image.info.get('progressive') and not image.info.get('progression'):
+                raise ValueError('not a progressive JPEG')
+            w,h=image.size
+            step=_image_dimensions_checked(w,h,max_dim)
+            if b'\xff\xd9' not in data:
+                raise ValueError('JPEG end marker missing')
+            image.load()
+            with image.convert('RGB') as rgb:
+                pixels=rgb.load()
+                rows=[]
+                for y in range(0,h,step):
+                    if y%max(step,step*64)==0:_job_tick(step=25)
+                    rows.append([pixels[x,y] for x in range(0,w,step)])
+            return (w+step-1)//step,(h+step-1)//step,rows
+    except (OSError, SyntaxError, IndexError, OverflowError) as exc:
+        raise ValueError('invalid or truncated progressive JPEG') from exc
+
+
 def _jpeg_to_rgb_impl(data, max_dim=0):
     """Minimal baseline JPEG decoder -> (w, h, rows[[(r,g,b)..]..]).
     R223: max_dim caps the output resolution (step subsampling) - a 12MP
@@ -3915,7 +3949,13 @@ def _jpeg_to_rgb_impl(data, max_dim=0):
                 i += 64 if pq == 0 else 128
         elif m in (0xC0, 0xC1, 0xC2):      # SOF
             if m == 0xC2:
-                raise ValueError('progressive JPEG not supported - save/export the image as PNG (e.g. screenshot or convert)')
+                if sof is not None or len(seg) < 6:
+                    raise ValueError('invalid JPEG frame header')
+                prec, h, w, nc = seg[0], (seg[1] << 8) | seg[2], (seg[3] << 8) | seg[4], seg[5]
+                _image_dimensions_checked(w,h,max_dim)
+                if prec != 8 or nc not in (1,3) or len(seg) != 6+3*nc:
+                    raise ValueError('unsupported progressive JPEG frame')
+                return _jpeg_progressive_to_rgb(data,max_dim)
             if sof is not None or len(seg) < 6:
                 raise ValueError('invalid JPEG frame header')
             prec, h, w, nc = seg[0], (seg[1] << 8) | seg[2], (seg[3] << 8) | seg[4], seg[5]
@@ -4384,7 +4424,7 @@ def plot_convert(path, var_path=None, out=None, values=None, source_revision=Non
     if kind == 'png':
         raster = _png_to_rgb(data, max_dim=raster_limit)
     elif kind in ('jpg', 'jpeg'):
-        raster = _jpeg_to_rgb(data, max_dim=raster_limit)  # progressive JPEG raises
+        raster = _jpeg_to_rgb(data, max_dim=raster_limit)
     if raster is not None:
         w, h, rows = raster
         # --- R64 polarity: dark background (digital writing boards etc.) -> the
@@ -15841,7 +15881,7 @@ def _img_luma(data, kind, max_dim=0):
     if kind == 'png':
         w, h, px = _png_to_rgb(data, max_dim)
     elif kind in ('jpg', 'jpeg'):
-        w, h, px = _jpeg_to_rgb(data, max_dim)   # raises a clear message on progressive
+        w, h, px = _jpeg_to_rgb(data, max_dim)
     else:
         raise ValueError('unsupported image type %r (png/jpg/jpeg only)' % kind)
     if w < 8 or h < 8:

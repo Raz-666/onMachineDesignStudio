@@ -461,7 +461,7 @@ def build_pdf(out_pdf):
                 ['Menüpfad am Display', 'Tools > Plotter  (163 Menü-Sektionen inkl. Live-Stiftjustage & Textname)'],
                 ['G-Code-Makros / Engine', '_PLOT_START/_END · PLT_FRAME · PLOT_CAL · PLOT_TEXT · PLOT_STATUS'],
                 ['Zwei Werkzeugmodi', 'PEN (kalt auf Papier, Babystep = Druck) · FILAMENT (0,20-mm-Spur auf Bett)'],
-                ['Unterstützte Quelldateien', 'PNG · Baseline-JPEG · Vektor-SVG (Pfade/Bezier) · Vektor-PDF · Plain-TXT'],
+                ['Unterstützte Quelldateien', 'PNG · 8-Bit JPEG (Baseline / progressiv mit Pillow) · Vektor-SVG · Vektor-PDF · TXT'],
                 ['Bild-Intelligenz (R62/R64)', 'Rand-Polaritätserkennung (dunkles Board -> Invert) + Otsu-Weißschwelle'],
                 ['Zwei Zeichenstile', 'Mode 0 = Boustrophedon-Schraffurlinien · Mode 1 = Stipple-Punktraster'],
                 ['Reise- & Mesh-Schutz', 'Reisekappe 80 mm/s · Nahzug <= 2,2 mm ohne Hop · R2PLOT-Objektkapsel'],

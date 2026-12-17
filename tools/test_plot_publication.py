@@ -77,6 +77,29 @@ class PlotPublication(unittest.TestCase):
             self.assertTrue(is_preview(image));self.assertEqual(1,len(record['outputs']))
             self.assertFalse(any('.png.gcode' in message and '_SELECT_FILE' in message for message in messages))
 
+    def test_progressive_jpeg_survives_queue_restart_and_original_deletion(self):
+        from r2_preview_data import is_preview
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();src=root/'photo.jpg'
+            img=Image.new('RGB',(32,32),'white');ImageDraw.Draw(img).rectangle((5,5,26,26),fill='black')
+            img.save(src,'JPEG',progressive=True)
+            state,reg,msg,env=QueueLifecycle().make_queue(root)
+            env.update(rv={'plot_nonce':1,'plot_src':'photo.jpg'},last_plot_nonce=None)
+            exec(watcher_handler('plot_nonce'),env)
+            db=DurableQueue(data);jid,kind,snap=db.queued()[0]
+            payload=pp._intake_payload('plot',snap,str(root));db.upgrade_intake(jid,'plot',payload)
+            db.close();src.unlink();db=DurableQueue(data);self.addCleanup(db.close)
+            state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            node=copy.deepcopy(FUNCTIONS['_durable_job'])
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<progressive plot>','exec'),env)
+            jid,kind,payload=db.queued()[0]
+            env['_spawn_job']('plot',jid,env['_durable_job'](kind,payload),replay_id=jid)
+            rid=state['job_ids'][jid]
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            result=reg.get(rid);self.assertEqual('succeeded',result['state'],result)
+            self.assertTrue(is_preview(result['outputs'][0]+'.png.gcode'))
+            self.assertEqual([],db.queued())
+
     def test_old_wrapped_svg_is_copied_and_decodable(self):
         with tempfile.TemporaryDirectory() as data:
             root=Path(data)/'gcodes';root.mkdir();src=root/'old.svg.gcode'

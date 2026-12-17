@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.87`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.88`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -1652,7 +1652,7 @@ vector graphics or text — no slicer involved.
 | Select in the file list | What the watcher generates |
 |---|---|
 | `photo.png` | PNG → `photo-Plot.gcode` (pen lines) |
-| `foto.jpg` | JPEG (baseline; progressive photos refuse — export as PNG) |
+| `foto.jpg` | JPEG (baseline or progressive; progressive uses Pillow) |
 | `drawing.svg` | SVG vector graphics |
 | `plan.pdf` | vector PDF |
 | `notes.txt` | text → auto-wrapping, auto-shrinking page |
@@ -1952,9 +1952,10 @@ palette uses 1, 2, 4 or 8 bits; RGB and alpha use 8 or 16 bits per channel.
 Image generators reduce 16-bit samples to 8-bit RGB before further processing,
 so additional tonal precision is not retained. Transparent pixels are
 composited on white, including partially transparent edges and palette
-transparency. Texture MAP uses the same white background. JPEG must be 8-bit
-baseline/sequential (not progressive), with a separate coefficient-plane limit. Resize or export to a smaller supported
-image if refused. Texture MAP uses Pillow with the same file/side/source
+transparency. Texture MAP uses the same white background. JPEG must be 8-bit and have one or three components. Baseline/sequential uses
+the built-in decoder with a coefficient-plane limit; progressive JPEG uses
+Pillow, installed by the normal update dependency setup when available. Resize
+or export to a smaller supported image if refused. Texture MAP uses Pillow with the same file/side/source
 limits and, without subsampling, the 1,000,000-pixel output limit. These are
 resource ceilings, not a promise of performance or a complete security check.
 An image can still be replaced under the same name between selection and use;
