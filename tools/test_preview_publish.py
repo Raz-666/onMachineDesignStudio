@@ -58,3 +58,51 @@ class PreviewPublication(unittest.TestCase):
     def test_matched_retract_can_recover_known_layer(self):
         self.src.write_text('G90\nM83\nG1 X0 Y0 Z1\nG10\nG1 Z2\nG1 Z1\nG11\nG1 X10 E1\n')
         seg,w=gcode_segments(self.src);self.assertEqual(1,len(seg));self.assertEqual((0,0,1),seg[0][0]);self.assertTrue(w)
+
+class PreviewRevision(unittest.TestCase):
+    def test_mutation_during_render_never_publishes_stale_sibling(self):
+        import os
+        from unittest.mock import patch
+        import r2_preview_publish as preview
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(d)/'part.gcode';source.write_text('G90\nM83\nG1 X0 Y0 Z1\nG1 X10 E1\n')
+            real=preview.prepare
+            def edit_after_render(*args,**kwargs):
+                result=real(*args,**kwargs)
+                other=Path(d)/'replacement';other.write_text('G90\nM83\nG1 X0 Y0 Z1\nG1 X20 E1\n')
+                os.replace(other,source)
+                return result
+            with patch.object(preview,'prepare',side_effect=edit_after_render):
+                notes=preview.ensure_sibling(str(source),str(source))
+            self.assertTrue(any('source changed' in n[2] for n in notes))
+            self.assertFalse(Path(str(source)+'.png.gcode').exists())
+            self.assertIn('X20',source.read_text())
+
+    def test_changed_source_does_not_overwrite_existing_sibling(self):
+        from unittest.mock import patch
+        import r2_preview_publish as preview
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(d)/'part.gcode';source.write_text('G90\nM83\nG1 X0 Y0 Z1\nG1 X10 E1\n')
+            side=Path(str(source)+'.png.gcode');side.write_bytes(b'user data')
+            real=preview.prepare
+            def modify(*args,**kwargs):
+                result=real(*args,**kwargs)
+                with source.open('a') as f:f.write('G1 X20 E1\n')
+                return result
+            with patch.object(preview,'prepare',side_effect=modify):
+                notes=preview.ensure_sibling(str(source),str(source))
+            self.assertTrue(any('source changed' in n[2] for n in notes))
+            self.assertEqual(b'user data',side.read_bytes())
+
+    def test_source_removed_after_render_omits_sidecar(self):
+        from unittest.mock import patch
+        import r2_preview_publish as preview
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(d)/'part.gcode';source.write_text('G90\nM83\nG1 X0 Y0 Z1\nG1 X10 E1\n')
+            real=preview.prepare
+            def delete(*args,**kwargs):
+                result=real(*args,**kwargs);source.unlink();return result
+            with patch.object(preview,'prepare',side_effect=delete):
+                notes=preview.ensure_sibling(str(source),str(source))
+            self.assertTrue(any('source changed' in n[2] for n in notes))
+            self.assertFalse(Path(str(source)+'.png.gcode').exists())

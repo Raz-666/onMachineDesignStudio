@@ -82,9 +82,28 @@ def ensure_sibling(source, target, tick=None):
                 if tick:tick()
                 h.update(block)
         return h.digest()
+    from r2_transform_safety import source_revision
+    try:
+        revision=source_revision(source)
+        original_digest=digest(source)
+        stable=source_revision(source)==revision
+    except FileNotFoundError:
+        stable=False
+    if not stable:
+        return [('omitted',target,'source changed before preview rendering')]
     with tempfile.TemporaryDirectory(prefix='.r2-preview-',dir=os.path.dirname(os.path.abspath(target))) as temp:
         pairs,notes=prepare([(source,target)],temp,tick=tick,embed_metadata=False)
         if len(pairs)<2:return notes
+        # A sidecar is only truthful for the exact file rendered. A durable
+        # receipt does not prevent an external writer replacing or editing its
+        # published path while this expensive scan is in progress.
+        try:
+            stable=(source_revision(source)==revision and digest(source)==original_digest
+                    and source_revision(source)==revision)
+        except FileNotFoundError:
+            stable=False
+        if not stable:
+            return notes+[('omitted',target,'source changed during preview rendering')]
         src,dst=pairs[1]
         try:
             os.link(src,dst,follow_symlinks=False)

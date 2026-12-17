@@ -112,3 +112,14 @@ class TopRelief(unittest.TestCase):
             dest=Path(d)/'result.gcode'
             toolchain_steps.system_step_runner('texture',params)({},str(source),str(dest))
             self.assertIn('R2-TEXTURE top start',dest.read_text())
+
+    def test_perspective_renderer_uses_actual_nonplanar_output(self):
+        from r2_path_preview import gcode_segments, render_png, PNG
+        with tempfile.TemporaryDirectory() as d:
+            src=Path(d)/'part.gcode';src.write_text(SOURCE)
+            out,info=tx.apply_texture(str(src),out_dir=d,mode='BUMPS',bump_pattern='GRID',top_surface=True)
+            segments,warnings=gcode_segments(out)
+            heights={round(point[2],3) for a,b in segments for point in (a,b) if 1.001<point[2]<=1.12}
+            self.assertGreater(len(heights),2)
+            self.assertTrue(render_png(segments,128,incomplete=bool(warnings)).startswith(PNG))
+            self.assertEqual(2,info['top_moves'])
