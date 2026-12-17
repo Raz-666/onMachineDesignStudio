@@ -110,6 +110,16 @@ def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False, plate_ind
                 floor=int(_pick(params, 'floor', 'range_floor', default=0) or 0),
                 top=int(_pick(params, 'top', 'range_top', default=0) or 0),
                 brim=int(_pick(params, 'brim', 'range_brim', default=0) or 0),
+                floor_hole=float(_pick(params,'floor_hole','range_floor_hole',default=0) or 0),
+                top_hole=float(_pick(params,'top_hole','range_top_hole',default=0) or 0),
+                floor_hole_kind=str(_pick(params,'floor_hole_kind','range_floor_hole_kind',default='ROUND')),
+                top_hole_kind=str(_pick(params,'top_hole_kind','range_top_hole_kind',default='ROUND')),
+                floor_hole_sides=int(_pick(params,'floor_hole_sides','range_floor_hole_sides',default=6)),
+                top_hole_sides=int(_pick(params,'top_hole_sides','range_top_hole_sides',default=6)),
+                floor_shape='outline' if int(_pick(params,'floor_shape','range_floor_shape',default=0)) else 'hull',
+                top_shape='outline' if int(_pick(params,'top_shape','range_top_shape',default=0)) else 'hull',
+                floor_fill='solid' if int(_pick(params,'floor_fill','range_floor_fill',default=0)) else 'grid',
+                top_fill='solid' if int(_pick(params,'top_fill','range_top_fill',default=1)) else 'grid',
                 out_dir=workspace, finalize=False)
             _relocate(out, out_path)
 

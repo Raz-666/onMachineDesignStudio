@@ -66,3 +66,9 @@ Die gezielten Geometrie-/Integrationsproben und die separaten
 Toolchain- und Handbuchtests sind kein Nachweis aller möglichen Dateien oder
 Maschinenzustände. Die 2-Euro-Auslegung sagt keine Passung für dickere
 kleinere Münzen mit je 1 mm Spiel zu.
+
+## Ergänzung: lokaler Integrationsstand
+
+Range-Öffnungen für Boden und Deckel sind durch Engine, Queue, Makro, LCD und Toolchain verbunden. ROUND/POLYGON mit Größe 0 sind aus; COIN ist ein fester 27,75 × 4,20-mm-Schlitz und bleibt bei Größe 0 aktiv. Formfolgende kurze gerade Stützbahnen ersetzen kein vollständiges Brückennetz. Gezielte Geometrie- und Übergabetests laufen, jedoch sind vollständige Pfad-/Druckbarkeitsprüfungen und Releaseprüfung noch offen.
+
+Die normale Texturvorlagenliste wurde auf 102 kuratierte Einträge reduziert; Mustercodes und die gesonderte Nahtbibliothek bleiben erhalten. TEXTURING.pdf wurde neu gerendert. Echte optionale Oberflächentexturierung und nahtloses Flächenmapping sind noch nicht implementiert; die Texturvielfalt und der Quellen-Einzelabgleich bleiben offen. Dieser Stand ist ein Arbeitsstand, kein installierbares Update.

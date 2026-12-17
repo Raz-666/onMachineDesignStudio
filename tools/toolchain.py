@@ -412,6 +412,13 @@ TOOL_REGISTRY.update({
 # Menü-Daten laden und Registry ableiten
 # ---------------------------------------------------------------------------
 
+# Range openings belong to each saved chain step, independently for floor/top.
+for _side in ('floor','top'):
+    TOOL_REGISTRY['range']['params'][_side+'_hole_kind']={'type':'enum','values':('ROUND','POLYGON','COIN'),'required':False,'default':'ROUND'}
+    TOOL_REGISTRY['range']['params'][_side+'_hole_sides']={'type':'int','min':3,'max':64,'required':False,'default':6}
+    TOOL_REGISTRY['range']['params'][_side+'_shape']={'type':'int','min':0,'max':1,'required':False,'default':0}
+    TOOL_REGISTRY['range']['params'][_side+'_fill']={'type':'int','min':0,'max':1,'required':False,'default':1 if _side=='top' else 0}
+
 # Additional Scale profile points are carried through presets and LCD chains.
 for _i in (2,3,4):
     _prefix='p%d_'%_i
@@ -1136,6 +1143,9 @@ TOOL_VAR_MAP = {
     'mirror': {'axis': 'mirror_axis'},
 }
 
+for _side in ('floor','top'):
+    for _field in ('hole_kind','hole_sides','shape','fill'):
+        TOOL_VAR_MAP['range'][_side+'_'+_field]='range_'+_side+'_'+_field
 for _i in (2,3,4):
     for _field in ('on','x','y','pos','curve'):
         TOOL_VAR_MAP['scale']['p%d_%s'%(_i,_field)]='scale_xy_point%d_%s'%(_i,_field)

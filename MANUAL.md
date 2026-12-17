@@ -5626,9 +5626,7 @@ and survive every update.
 
 ### 26.35 texture variants and optional intro
 
-The fixed texture library contains **226 presets / 113 patterns**. Every old
-preset remains, plus a `sanft` variant with finer scale and lower relief; this is
-a parameter change, not just a seed/name alias. Custom saved presets are untouched.
+The texture menu presents a curated selection of 102 normal presets, with seam presets in their own menu. Repetitive `sanft` variants and several stripe or glitch looks are no longer shown as library entries; their underlying pattern codes remain available. User-saved presets are untouched. See TEXTURING.pdf for illustrated examples.
 
 The original space fanfare is included and remains **OFF by default**. Enable
 with `SET_SOUND_THEME ENABLE=1` or System > Audio > Space intro; disable with

@@ -366,7 +366,7 @@ def build_pdf(out_pdf):
                 ['Schichtfenster (From .. To)', 'From: 2 .. (N-1),  To: 3 .. N  (automatisch auf N geklemmt)'],
                 ['In-Window-Modus (R224 Default)', 'inside=1: Floor/Top ERSETZEN Rand-Schichten -> exakt (To-From+1) L'],
                 ['Plattenformen & Füllung', 'FOOTPRINT (konvexe Hülle) | OUTLINE (Konturmaske) · GRID | SOLID'],
-                ['Zentrierte Bohrungen & Brim', 'Fl.hole / Top hole: 0..80 mm (0,5-mm-Schritt), Brim: 0..10 Schlaufen'],
+                ['Zentrierte Öffnungen & Brim', 'Boden und Deckel unabhängig: rund, Polygon oder Coin; Brim: 0..10 Schlaufen'],
                 ['Ausgabeordner & Streaming', 'Range/<Stamm>_L<From>-<To>.gcode  (O(1 Layer) RAM-Streaming)'],
             ],
             [58 * mm, 104 * mm],
@@ -471,11 +471,17 @@ def build_pdf(out_pdf):
             '<b>Füllung GRID vs. SOLID:</b> <b>GRID</b> legt ein kreuzweises Stützgitter '
             '(leicht ablösbar / spart Material), <b>SOLID</b> schließt die Fläche mit '
             'überlappenden 45°/135°-Bahnen blickdicht ab.',
-            '<b>Zentrierte Durchgangslöcher (Fl.hole / Top hole, 0..80 mm):</b> Stanzt '
-            'ein zentriertes Kreisloch für Gewindestangen, Kabel oder Holzdübel samt '
-            'verstärktem Nabenring aus. Die eingestellte Top-Zahl bleibt erhalten. '
-            'Bei einer oder zwei Schichten '
-            'Brücke und Randfestigkeit besonders sorgfältig prüfen.',
+            '<b>Öffnungen unabhängig für Boden und Deckel:</b> Im Range-Menü '
+            'Fl.hole beziehungsweise Top hole auf den gewünschten lichten Durchmesser stellen '
+            'und den jeweiligen Typ ROUND oder POLYGON wählen. Beim Polygon zusätzlich '
+            'die Eckenzahl (3–64) einstellen; der Durchmesser ist der Inkreisdurchmesser. '
+            'Größe 0 schaltet ROUND und POLYGON aus. COIN erzeugt unabhängig von der '
+            'Lochgröße einen festen Schlitz von 27,75 × 4,20 mm für eine 2-Euro-Münze '
+            'mit 1 mm Zugabe je Seite. Zum Abschalten bei COIN erst ROUND und Größe 0 '
+            'wählen. Die Öffnung erhält einen verstärkten Rand; passt sie samt Rand nicht '
+            'in die Fläche, wird der Auftrag mit Fehlermeldung abgelehnt statt verkleinert. '
+            'Deckel erhalten kurze formfolgende Brücken am Rand. Bei dünnen Deckeln '
+            'Brücken und Randfestigkeit besonders sorgfältig prüfen.',
             '<b>Modaler Schnitt-Zustand & O(1)-RAM-Streaming (R73 / R81 / R94 / R231):</b> '
             'Zwei Dateiströme halten immer nur <i>eine</i> Ankerschicht im Speicher (selbst '
             '35-MB-Dateien laufen auf dem Pi Zero 2 W ohne Swap!). Am Schnittpunkt werden '
