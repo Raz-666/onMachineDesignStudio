@@ -39,8 +39,17 @@ nicht vollständig erkennbar. Makros werden nicht ausgeführt; insbesondere
 Druckstart, benutzerdefinierte Befehle und Firmware-Retracts einschließlich
 Z-Hop können vom tatsächlichen Maschinenzustand abhängen. Nicht bestimmbare
 Bahnen werden ausgelassen. Auch eine Vorschau ohne Leiste ist keine Messung der
-realen Maschine. G17-XY-I/J-Bögen werden als kurze Sehnen dargestellt; nicht
-unterstützte Bogentypen oder unbekannte Achsen erzeugen keine erfundene Bahn.
+realen Maschine. Klipper-Bögen in G17 (XY, I/J), G18 (XZ, I/K) und G19
+(YZ, J/K), einschließlich Schraubenbahnen, werden als einzelne gerade
+Klipper-Sehnen dargestellt. Bei neuen Queueaufträgen wird die konfigurierte
+`[gcode_arcs]`-Auflösung zusammen mit den Maschineneinstellungen eingefroren,
+sofern sie verfügbar ist. Fehlt sie (etwa bei älteren Aufträgen oder anderen
+Veröffentlichungswegen), wird der Klipper-Standard von 1 mm angenommen und
+die orange Leiste angezeigt. Die tatsächliche Firmware-Konfiguration kann sich
+zwischen Erstellung und Druck ändern. Klipper unterstützt hier keine R-Bögen
+und keine Bögen bei relativen XYZ-Koordinaten; solche Befehle oder unbekannte
+Achsen erzeugen keine erfundene Bahn. Stiftbögen werden nur auf Zeichenhöhe
+abgebildet.
 
 Wenn das Programm keine darstellbaren Bahnen findet oder ein Bild nicht
 erzeugen kann, meldet es dies. Das eigentliche Ergebnis kann trotzdem

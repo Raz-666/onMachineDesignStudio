@@ -12,3 +12,5 @@
 - Seit .86 zusaetzlich `firmware_retraction.py` aus e6c3e65fd583f2759f60dbec20a559e45d08fbd3, SHA256 `87d9ad3fe69bf5e563b5e1a68fad6d9346b4e128d3eb08b233347d757e4d4010`. Originaler GPLv3-Header erhalten. Offline-Test bindet echte SET_RETRACTION/G10/G11-Handler an gepinnten Dispatcher, nur Konfigurations-/Geraetetransport simuliert. Kein Import in den Runtime-/Druckpfad, kein Beweis der installierten Firmware. Provenienz: `docs-notes/verification-26.86/upstream-source.json`.
 
 - `manual_probe.py`: unveraenderter Upstream-Stand `9ef7a5b018ce7e5c35ea1a5f25ffe332d9bf9247`, `klippy/extras/manual_probe.py`, SHA-256 `d8952593e9b921513413d6876ac211758a77bad866689e7c909a9e4da631371d`, GPLv3-Header erhalten. Nur Offline-Tests, kein Nachweis der installierten Version.
+
+- `gcode_arcs.py`: unveränderter Klipper-Stand `9ef7a5b018ce7e5c35ea1a5f25ffe332d9bf9247`, SHA-256 `bcb9fcd2833031991a4e4a8c9d4454b0ad8eeea7f0ee75f8b9435a68c5af2fbe`. Offline-Orakel für Bogenebenen, Richtungen und Segmentierung; GPLv3-Header erhalten. Keine Aussage über die tatsächlich installierte Firmware.

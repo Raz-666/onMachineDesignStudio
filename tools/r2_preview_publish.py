@@ -9,7 +9,7 @@ from r2_path_preview import (gcode_segments, obj_segments, render_png, SegmentSp
 from r2_preview_data import is_preview
 
 
-def prepare(pairs, tmpdir, tick=None, allow_gcode=True, max_entries=512, embed_metadata=True):
+def prepare(pairs, tmpdir, tick=None, allow_gcode=True, max_entries=512, embed_metadata=True, arc_resolution=None):
     originals=list(pairs)
     if len(originals)>max_entries:
         raise ValueError('durable group exceeds publication limit')
@@ -39,9 +39,11 @@ def prepare(pairs, tmpdir, tick=None, allow_gcode=True, max_entries=512, embed_m
                     draw_z=plot_pen_height(source)
                     if draw_z is None:
                         _,warnings=gcode_segments(source,tick=tick,segments=segments,
-                                                  plot_filament_z=plot_filament_height(source))
+                                                  plot_filament_z=plot_filament_height(source),
+                                                  arc_resolution=arc_resolution)
                     else:
-                        _,warnings=pen_segments(source,draw_z,tick=tick,segments=segments)
+                        _,warnings=pen_segments(source,draw_z,tick=tick,segments=segments,
+                                                arc_resolution=arc_resolution)
                 if not segments:
                     messages.append(('omitted',destination,'no known extruded paths'))
                     continue

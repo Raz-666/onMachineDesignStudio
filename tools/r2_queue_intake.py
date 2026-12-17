@@ -109,7 +109,12 @@ def snapshot_machine(printer, now):
              float(hw.get('bed_max_x',220)),float(hw.get('bed_max_y',217))]
         if not math.isfinite(nozzle) or not .2<=nozzle<=1.2 or any(not math.isfinite(v) for v in bed):return None
         if bed[2]<=bed[0] or bed[3]<=bed[1]:return None
-        return json.dumps({'nozzle':nozzle,'bed':bed},sort_keys=True,separators=(',',':'),allow_nan=False)
+        snapshot={'nozzle':nozzle,'bed':bed}
+        # Freeze Klipper's actual arc chord resolution when the module exists.
+        if isinstance(config.get('gcode_arcs'),dict):
+            resolution=float(config['gcode_arcs'].get('resolution',1.0))
+            if math.isfinite(resolution) and resolution>0:snapshot['arc_resolution']=resolution
+        return json.dumps(snapshot,sort_keys=True,separators=(',',':'),allow_nan=False)
     except (AttributeError,KeyError,TypeError,ValueError,OverflowError):
         return None
 

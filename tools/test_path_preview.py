@@ -19,11 +19,54 @@ class PathPreview(unittest.TestCase):
         seg=obj_segments(self.file);self.assertEqual(len(seg),3);self.assertTrue(render_png(seg,64).startswith(PNG))
     def test_helical_arc_uses_extruded_chords(self):
         self.file.write_text("G90\nM83\nG1 X10 Y0 Z0.2\nG3 X0 Y10 Z1.2 I-10 J0 E2\n")
-        seg,w=gcode_segments(self.file)
+        seg,w=gcode_segments(self.file,arc_resolution=1.0)
         self.assertGreater(len(seg),10)
         self.assertEqual(seg[0][0],(10.0,0.0,0.2))
         self.assertEqual(seg[-1][1],(0.0,10.0,1.2))
         self.assertEqual(w,[])
+    def test_klipper_vertical_plane_helical_arcs(self):
+        # Klipper uses (X,Z) with Y helical for G18, (Y,Z) with X helical for G19.
+        cases=[('G18','G1 X10 Y5 Z0','G3 X0 Y7 Z10 I-10 K0 E2',
+                 (10,5,0),(0,7,10),(2**.5*5,6,2**.5*5)),
+               ('G19','G1 X5 Y10 Z0','G3 X7 Y0 Z10 J-10 K0 E2',
+                 (5,10,0),(7,0,10),(6,2**.5*5,2**.5*5))]
+        for plane,begin,arc,start,end,mid in cases:
+            with self.subTest(plane=plane):
+                self.file.write_text('G90\nM83\n'+plane+'\n'+begin+'\n'+arc+'\n')
+                segments,w=gcode_segments(self.file,arc_resolution=.5)
+                self.assertEqual([],w);self.assertGreater(len(segments),20)
+                self.assertEqual(start,segments[0][0]);self.assertEqual(end,segments[-1][1])
+                nearest=min((point for segment in segments for point in segment),
+                            key=lambda p:sum((p[i]-mid[i])**2 for i in range(3)))
+                for actual,expected in zip(nearest,mid):self.assertAlmostEqual(expected,actual,delta=.3)
+                self.assertTrue(render_png(segments,64).startswith(PNG))
+
+    def test_klipper_full_circle_and_radius_mismatch(self):
+        self.file.write_text('G90\nM83\nG18\nG1 X10 Y0 Z0\nG3 X10 Z0 I-10 K0 E1\n')
+        seg,w=gcode_segments(self.file,arc_resolution=.5);self.assertEqual([],w)
+        self.assertGreater(len(seg),100);self.assertEqual(seg[0][0],seg[-1][1])
+        self.assertLess(min(point[0] for pair in seg for point in pair),-9.9)
+        # Klipper follows start radius until the last move, not an invented
+        # interpolated radius, even when target radius differs.
+        self.file.write_text('G90\nM83\nG17\nG1 X10 Y0 Z1\nG3 X0 Y11 I-10 J0 E1\n')
+        seg,w=gcode_segments(self.file,arc_resolution=.5);self.assertEqual([],w)
+        self.assertAlmostEqual(10.,max(point[1] for pair in seg[:-1] for point in pair),delta=.03)
+        self.assertEqual((0,11,1),seg[-1][1])
+
+    def test_klipper_rejects_radius_form_and_relative_arc(self):
+        for arc in ('G2 X10 Y10 R10 E1','G91\nG2 X10 Y10 I0 J10 E1'):
+            with self.subTest(arc=arc):
+                self.file.write_text('G90\nM83\nG1 X0 Y0 Z1\n'+arc+'\n')
+                seg,w=gcode_segments(self.file);self.assertEqual([],seg);self.assertTrue(w)
+
+    def test_helical_arc_retract_debt_only_shows_deposited_part(self):
+        self.file.write_text('G90\nM83\nG18\nG1 X10 Y0 Z0\nG1 E-1\nG3 X0 Y2 Z10 I-10 K0 E2\n')
+        seg,w=gcode_segments(self.file,arc_resolution=.5);self.assertEqual([],w);self.assertTrue(seg)
+        self.assertAlmostEqual(2**.5*5,seg[0][0][0],delta=.15)
+        self.assertAlmostEqual(1,seg[0][0][1],delta=.05)
+        self.assertAlmostEqual(2**.5*5,seg[0][0][2],delta=.15)
+        self.assertEqual((0,2,10),seg[-1][1])
+
     def test_real_pen_plot_uses_draw_height_and_keeps_taps(self):
         import r2_postproc as pp
         from r2_path_preview import plot_pen_height,pen_segments

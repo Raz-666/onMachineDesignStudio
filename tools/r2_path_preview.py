@@ -3,13 +3,13 @@
 
 Read-only preview core; callers decide how and where to publish the bytes.
 No start macros or firmware are executed. Unknown state is not guessed.
-XY I/J arcs are represented by chords at 0.5 mm resolution.
+Klipper XY, XZ and YZ arcs are represented by short perspective chords.
 """
 import math
 import struct
 import zlib
 
-from r2_shadow import Shadow
+from r2_shadow import Shadow, COMMAND, parameters
 
 PNG = b'\x89PNG\r\n\x1a\n'
 # Production preview spools paths to disk instead of discarding large models.
@@ -63,21 +63,96 @@ class VertexSpool:
     def __exit__(self,*args):self.close()
 
 
-def _arc_points(record, resolution_mm=0.5, tick=None):
-    """Stream the commanded XY arc as short chords, without a segment cap."""
+class _PreviewShadow(Shadow):
+    """Preview-only Klipper arc handling; does not change modifier analysis.
+
+    Klipper's gcode_arcs supports XY/XZ/YZ IJK arcs in absolute XYZ mode,
+    rejects R arcs, and holds the start radius until the final endpoint. Its
+    machine-specific segment resolution is not encoded in ordinary G-code.
+    """
+    _planes={'XY':('X','Y','Z','I','J'),
+             'XZ':('X','Z','Y','I','K'),
+             'YZ':('Y','Z','X','J','K')}
+
+    def process(self, raw, line_number):
+        code=raw.split(';',1)[0]
+        match=COMMAND.match(code)
+        if not match or not self.enable_arcs:
+            return super().process(raw,line_number)
+        command=match.group(1).upper()
+        if command not in ('G17','G18','G19','G2','G3'):
+            return super().process(raw,line_number)
+        try:
+            params=parameters(code[match.end():])
+        except ValueError:
+            return super().process(raw,line_number)
+        if command in ('G17','G18','G19'):
+            if params:return super().process(raw,line_number)
+            self.arc_plane={'G17':'XY','G18':'XZ','G19':'YZ'}[command]
+            return {'line':line_number,'raw':raw,'kind':'mode','command':command,
+                    'arc_plane':self.arc_plane}
+        rec={'line':line_number,'raw':raw,'kind':'unknown','command':command,
+             'parameters':params}
+        plane=self.arc_plane
+        allowed=set(('X','Y','Z','I','J','K','E','F'))
+        def invalid(reason):
+            self.invalidate();rec['reason']=reason+'; state invalidated';return rec
+        if (plane not in self._planes or not set(params)<=allowed or self.units_mm is None or
+                self.xyz_absolute is not True or any(self.position[a] is None for a in 'XYZ') or
+                ('E' in params and self._effective_e_absolute() is None) or
+                ('F' in params and params['F']<=0)):
+            return invalid('unsupported or incomplete Klipper arc')
+        u,v,w,iu,iv=self._planes[plane]
+        offu=params.get(iu,0.)*self.units_mm;offv=params.get(iv,0.)*self.units_mm
+        if not (offu or offv):return invalid('arc needs a nonzero plane offset')
+        start=self.position.copy();end=start.copy()
+        for axis in 'XYZ':
+            if axis in params:end[axis]=params[axis]*self.units_mm
+        cu=start[u]+offu;cv=start[v]+offv
+        ru=-offu;rv=-offv;tu=end[u]-cu;tv=end[v]-cv
+        radius=math.hypot(ru,rv)
+        angle=math.atan2(ru*tv-rv*tu,ru*tu+rv*tv)
+        if angle<0:angle+=2*math.pi
+        if command=='G2':angle-=2*math.pi
+        if angle==0 and start[u]==end[u] and start[v]==end[v]:angle=2*math.pi
+        length=radius*abs(angle)
+        delta_e,new_e=0.,self.e
+        if 'E' in params:
+            value=params['E']*self.units_mm
+            if self._effective_e_absolute():
+                delta_e=None if self.e is None else value-self.e;new_e=value
+            else:
+                delta_e=value;new_e=None if self.e is None else self.e+value
+        feed=params['F']*self.units_mm if 'F' in params else self.feed_mm_min
+        if any(x is not None and not math.isfinite(x) for x in
+               (*end.values(),cu,cv,radius,angle,length,delta_e,new_e,feed)):
+            return invalid('numeric overflow in arc')
+        self.position,self.e,self.feed_mm_min=end,new_e,feed
+        rec.update(kind='arc',plane=plane,clockwise=command=='G2',start_mm=start,end_mm=end,
+                   center_mm={u:cu,v:cv},radius_mm=radius,sweep_rad=angle,
+                   arc_length_mm=length,commanded_e_delta_mm=delta_e,feed_mm_min=feed)
+        return rec
+
+
+def _arc_points(record, resolution_mm=1.0, tick=None):
+    """Stream planar/helical Klipper arcs as chords without a segment cap."""
     start,end=record['start_mm'],record['end_mm']
-    sx,sy,sz=(start[a] for a in 'XYZ');ex,ey,ez=(end[a] for a in 'XYZ')
-    cx,cy=record['center_mm']['X'],record['center_mm']['Y']
-    sweep=record['sweep_rad'];length=record['arc_length_mm']
-    steps=max(1,int(math.ceil(length / resolution_mm)))
-    r0=math.hypot(sx-cx,sy-cy);r1=math.hypot(ex-cx,ey-cy)
-    angle=math.atan2(sy-cy,sx-cx)
-    yield (sx,sy,sz)
+    plane=record.get('plane','XY')
+    u,v,w=_PreviewShadow._planes[plane][:3]
+    cu,cv=record['center_mm'][u],record['center_mm'][v]
+    sweep=record['sweep_rad']
+    length=math.hypot(record['arc_length_mm'],end[w]-start[w])
+    steps=max(1,int(math.floor(length / resolution_mm)))
+    radius=math.hypot(start[u]-cu,start[v]-cv)
+    angle=math.atan2(start[v]-cv,start[u]-cu)
+    yield tuple(start[a] for a in 'XYZ')
     for k in range(1,steps):
         if tick and k%2048==0:tick()
-        t=k/float(steps);a=angle+sweep*t;r=r0+(r1-r0)*t
-        yield (cx+r*math.cos(a),cy+r*math.sin(a),sz+(ez-sz)*t)
-    yield (ex,ey,ez)
+        t=k/float(steps);a=angle+sweep*t
+        coords={u:cu+radius*math.cos(a),v:cv+radius*math.sin(a),
+                w:start[w]+(end[w]-start[w])*t}
+        yield tuple(coords[axis] for axis in 'XYZ')
+    yield tuple(end[a] for a in 'XYZ')
 
 
 def _pairs(points):
@@ -87,11 +162,13 @@ def _pairs(points):
         previous=point
 
 
-def gcode_segments(path, max_segments=None, tick=None, segments=None, plot_filament_z=None):
-    state = Shadow(assume_klipper_defaults=True, enable_arcs=True,
-                   klipper_passive=True, verified_r2_passive=True)
+def gcode_segments(path, max_segments=None, tick=None, segments=None, plot_filament_z=None, arc_resolution=None):
+    state = _PreviewShadow(assume_klipper_defaults=True, enable_arcs=True,
+                           klipper_passive=True, verified_r2_passive=True)
     segments = [] if segments is None else segments
     warnings = set()
+    if arc_resolution is not None and (not math.isfinite(arc_resolution) or arc_resolution <= 0):
+        raise ValueError('Ungültige Klipper-Bogenauflösung')
     # Explicit E retraction debt; firmware retracts and macros remain unknown.
     debt = 0.0
     retract_base = None
@@ -166,14 +243,19 @@ def gcode_segments(path, max_segments=None, tick=None, segments=None, plot_filam
                 warnings.add('Bewegung mit unbekannter Achse ausgelassen')
                 continue
             if kind == 'arc':
-                points = lambda: _arc_points(rec, tick=tick)
+                if arc_resolution is None:
+                    warnings.add('Bogenauflösung unbekannt: Klipper-Standard 1 mm angenommen')
+                points = lambda: _arc_points(rec, resolution_mm=arc_resolution or 1.0, tick=tick)
             else:
                 a=tuple(start[axis] for axis in 'XYZ');b=tuple(end[axis] for axis in 'XYZ')
                 points = lambda: iter((a,b))
             # A combined unretract/extrusion move deposits only the latter part.
             # Use two streaming passes rather than materialising long arcs.
             fraction = deposited / e
-            length_total=sum(math.dist(a,b) for a,b in _pairs(points()))
+            lengths=[0, 0.0]
+            for a,b in _pairs(points()):
+                lengths[0]+=1;lengths[1]+=math.dist(a,b)
+            count,length_total=lengths
             if (length_total <= 1e-12 and was_dot_down and kind == 'move' and
                     rec.get('command') == 'G1' and 'E' in rec.get('parameters', {}) and
                     not any(k in rec.get('parameters', {}) for k in ('X','Y','Z'))):
@@ -181,18 +263,18 @@ def gcode_segments(path, max_segments=None, tick=None, segments=None, plot_filam
                 if max_segments is not None and len(segments) >= max_segments:
                     raise ValueError('Vorschau überschreitet Segmentgrenze')
                 segments.append((point,point))
-            cut=length_total * (1.0-fraction)
+            # Klipper allocates E evenly per arc segment, not in proportion
+            # to chord length (the last chord can end at a different radius).
+            cut=count * (1.0-fraction)
             for a,b in _pairs(points()):
-                length=math.dist(a,b)
-                if length <= 1e-12:
-                    continue
-                if cut >= length:
-                    cut -= length
+                if cut >= 1.0:
+                    cut -= 1.0
                     continue
                 if cut > 0:
-                    t = cut / length
-                    a = tuple(x + t * (y-x) for x,y in zip(a,b))
+                    a = tuple(x + cut * (y-x) for x,y in zip(a,b))
                     cut = 0.0
+                if math.dist(a,b) <= 1e-12:
+                    continue
                 if max_segments is not None and len(segments) >= max_segments:
                     raise ValueError('Vorschau überschreitet Segmentgrenze')
                 segments.append((a,b))
@@ -225,12 +307,14 @@ def plot_filament_height(path):
     return _plot_mode_height(path, 'FILAMENT', 1)
 
 
-def pen_segments(path, draw_z, tick=None, segments=None):
+def pen_segments(path, draw_z, tick=None, segments=None, arc_resolution=None):
     """Render known R2 pen-down movements and tap dots, not travel moves."""
-    state=Shadow(assume_klipper_defaults=True,enable_arcs=True,
-                 klipper_passive=True,verified_r2_passive=True)
+    state=_PreviewShadow(assume_klipper_defaults=True,enable_arcs=True,
+                         klipper_passive=True,verified_r2_passive=True)
     segments=[] if segments is None else segments
     warnings={'Stiftposition kann durch Start-/Live-Einstellungen abweichen'}
+    if arc_resolution is not None and (not math.isfinite(arc_resolution) or arc_resolution <= 0):
+        raise ValueError('Ungültige Klipper-Bogenauflösung')
     with open(path,'r',encoding='utf-8',errors='replace') as stream:
         for number,line in enumerate(stream,1):
             if tick and number%2048==0:tick()
@@ -244,6 +328,14 @@ def pen_segments(path, draw_z, tick=None, segments=None):
             if any(end[axis] is None for axis in 'XYZ'):continue
             b=tuple(end[axis] for axis in 'XYZ')
             command=rec.get('command','')
+            if kind=='arc':
+                if arc_resolution is None:
+                    warnings.add('Bogenauflösung unbekannt: Klipper-Standard 1 mm angenommen')
+                # Only draw chords whose whole physical Z is at pen height.
+                for a,b in _pairs(_arc_points(rec,arc_resolution or 1.0,tick=tick)):
+                    if abs(a[2]-draw_z)<1e-6 and abs(b[2]-draw_z)<1e-6 and a[:2]!=b[:2]:
+                        segments.append((a,b))
+                continue
             if command != 'G1' or abs(b[2]-draw_z)>=1e-6:continue
             params=rec.get('parameters',{})
             # The writer emits an explicit G1 Z at each stroke/dot position,

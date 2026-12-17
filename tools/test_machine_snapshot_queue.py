@@ -28,6 +28,24 @@ class MachineSnapshotTests(unittest.TestCase):
         config['settings']['extruder']['nozzle_diameter']=.8;bed['bed_max_x']=100
         self.assertEqual({'bed':[0.,0.,200.,190.],'nozzle':.4},json.loads(values['r2_machine_snapshot']))
 
+    def test_arc_resolution_is_frozen_and_validated(self):
+        class Status:
+            def __init__(self,data):self.data=data
+            def get_status(self,now):return self.data
+        cfg={'settings':{'extruder':{'nozzle_diameter':.4},'gcode_arcs':{'resolution':.25}}}
+        bed={'bed_min_x':0,'bed_min_y':0,'bed_max_x':200,'bed_max_y':200}
+        objects={'configfile':Status(cfg),'gcode_macro _R2_CONFIG':Status(bed)}
+        class Printer:
+            def lookup_object(self,name,default=None):return objects.get(name,default)
+        frozen=snapshot_machine(Printer(),0)
+        cfg['settings']['gcode_arcs']['resolution']=2
+        with tempfile.TemporaryDirectory() as d:
+            snap={'values':{'r2_machine_snapshot':frozen,'shape_kind':'CYLINDER'},'source':'','revision':None}
+            self.assertEqual(.25,pp._intake_payload('shape',snap,d)['machine']['arc_resolution'])
+            data=json.loads(frozen);data['arc_resolution']=0
+            snap['values']['r2_machine_snapshot']=json.dumps(data)
+            with self.assertRaises(ValueError):pp._intake_payload('shape',snap,d)
+
     def test_machine_capture_and_shape_worker(self):
         class Status:
             def __init__(self,data):self.data=data

@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.93'
+POSTPROC_RELEASE = 'R2-2026-12-12.94'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -32671,6 +32671,11 @@ def _intake_payload(kind, snapshot, directory):
                 type(nozzle) not in (int,float) or not math.isfinite(nozzle) or not .2<=nozzle<=1.2):
             raise ValueError('invalid frozen machine settings')
         payload['machine']={'bed':bed,'nozzle':nozzle}
+        if 'arc_resolution' in machine:
+            res=machine['arc_resolution']
+            if type(res) not in (int,float) or not math.isfinite(res) or res<=0:
+                raise ValueError('invalid frozen arc resolution')
+            payload['machine']['arc_resolution']=res
     cfg_path=os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
     def frozen_bed():return tuple(payload['machine']['bed']) if 'machine' in payload else _bed_limits(cfg_path)
     def frozen_nozzle():return payload['machine']['nozzle'] if 'machine' in payload else _gen_nozzle(directory)
@@ -35341,7 +35346,8 @@ def watch(directory, interval=5.0, once=False):
                     from r2_preview_publish import prepare as _prepare_previews
                     from r2_preview_data import is_preview
                     with tempfile.TemporaryDirectory(prefix='.r2-preview-',dir=directory) as tmp:
-                        pairs,notes=_prepare_previews(pairs,tmp,tick=tick)
+                        pairs,notes=_prepare_previews(pairs,tmp,tick=tick,
+                                                      arc_resolution=(payload.get('machine') or {}).get('arc_resolution'))
                         _announce_preview_notes(notes)
                         result=publish(directory,output_job,pairs,tick=tick)
                     result=[path for path in result if not is_preview(path)]
@@ -35355,7 +35361,8 @@ def watch(directory, interval=5.0, once=False):
                 import tempfile
                 with tempfile.TemporaryDirectory(prefix='.r2-preview-',dir=directory) as tmp:
                     original=list(pairs)
-                    combined,notes=_prepare_previews(original,tmp,tick=tick)
+                    combined,notes=_prepare_previews(original,tmp,tick=tick,
+                                                      arc_resolution=(payload.get('machine') or {}).get('arc_resolution'))
                     _announce_preview_notes(notes)
                     owners={os.path.abspath(p) for _,p in original}
                     def next_name(path):
@@ -35391,7 +35398,8 @@ def watch(directory, interval=5.0, once=False):
                 import tempfile
                 from r2_preview_publish import prepare as _prepare_previews
                 with tempfile.TemporaryDirectory(prefix='.r2-preview-',dir=directory) as tmp:
-                    paired,notes=_prepare_previews([(p,p) for p in paths],tmp,tick=_job_tick,max_entries=20000)
+                    paired,notes=_prepare_previews([(p,p) for p in paths],tmp,tick=_job_tick,max_entries=20000,
+                                                   arc_resolution=(payload.get('machine') or {}).get('arc_resolution'))
                     for staged,target in paired[len(paths):]:
                         try:os.link(staged,target,follow_symlinks=False)
                         except FileExistsError:notes.append(('omitted',target,'existing tree asset'))
