@@ -260,3 +260,17 @@ mechanischen Passung.
 158 gezielte Queue-, Generator-, Bild-, Plot- und Namenstests bestanden.
 Status- und Resonanzplot bleiben synchrone Aufgaben, keine dauerhaften Jobs;
 physische Druck- und Messvalidierung ist dadurch nicht ersetzt.
+
+## Fortschritt .75: mehrere Queue- und Wiederanlaufblöcke
+
+- Dauerhafte Dateiausgaben: doppelte Zielpfade vor der Belegerstellung
+  abgewiesen, Stagingänderungen während begrenzter Kopie erkannt; ein
+  abgebrochener Versuch kann ohne defekten Beleg erneut anlaufen.
+- Dauerhafte Verzeichnisausgaben: Änderungen während des Hashens, fehlerhafte
+  und doppelte Belege sowie zu viele Zusatzdateien erkannt.
+- Neustartabgleich: unabhängige Aufräum- und Berichtsbereiche und einzelne
+  alte Arbeitsordner blockieren einander bei behandeltem Fehler nicht mehr.
+
+227 gezielte Queue-, Wiederaufnahme-, Bricks-/Botanicals- und Kettentests
+bestanden; nach abschließenden Anpassungen 43 Integritäts-/Recovery-Tests erneut bestanden. Keine
+exklusive Fremdwriter-Sperre oder Garantie gegen alle Stromausfall-Szenarien.

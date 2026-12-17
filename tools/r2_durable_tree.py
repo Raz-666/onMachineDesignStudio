@@ -86,10 +86,19 @@ def _relative(base,path):
 def _digest(path,tick):
     fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0));h=hashlib.sha256()
     with os.fdopen(fd,'rb') as stream:
-        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):raise ValueError('not a regular directory output')
-        for block in iter(lambda:stream.read(1024*1024),b''):
+        before=os.fstat(stream.fileno())
+        if not stat.S_ISREG(before.st_mode):raise ValueError('not a regular directory output')
+        remaining=before.st_size
+        while remaining:
+            block=stream.read(min(1024*1024,remaining))
+            if not block:break
             if tick:tick()
-            h.update(block)
+            h.update(block);remaining-=len(block)
+        after=os.fstat(stream.fileno())
+        identity=lambda st:(st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns)
+        if (remaining or identity(before)!=identity(after) or
+                identity(os.stat(path,follow_symlinks=False))!=identity(before)):
+            raise ValueError('directory output changed while hashing')
         os.fsync(stream.fileno())
     return h.hexdigest()
 
@@ -111,7 +120,9 @@ def commit(root,jid,kind,outputs,tick=None):
         for name in files:
             path=os.path.join(folder,name)
             rel=os.path.relpath(path,work).replace(os.sep,'/')
-            if rel not in seen:assets.append({'path':rel,'sha256':_digest(path,tick)})
+            if rel not in seen:
+                if len(assets)>=10000:raise ValueError('too many directory output assets')
+                assets.append({'path':rel,'sha256':_digest(path,tick)})
         _fsync(folder)
     receipt=os.path.join(work,'.r2-tree-result.json')
     if os.path.lexists(receipt):raise ValueError('tree receipt already exists')
@@ -138,16 +149,20 @@ def recover(root,jid,kind,tick=None):
     if os.path.islink(receipt) or not os.path.isfile(receipt) or os.path.getsize(receipt)>4*1024*1024:
         raise ValueError('invalid directory receipt')
     with open(receipt,encoding='utf8') as stream:doc=json.load(stream)
-    if doc.get('schema')!='r2-durable-tree/1' or doc.get('job_id')!=jid or doc.get('kind')!=kind:
+    if not isinstance(doc,dict) or doc.get('schema')!='r2-durable-tree/1' or doc.get('job_id')!=jid or doc.get('kind')!=kind:
         raise ValueError('directory output identity mismatch')
     records=doc.get('files')
     if not isinstance(records,list) or not 1<=len(records)<=10000:raise ValueError('invalid directory output list')
     assets=doc.get('assets',[])
     if not isinstance(assets,list) or len(assets)>10000:raise ValueError('invalid directory asset list')
+    seen=set()
     for item in records+assets:
+        if not isinstance(item,dict):raise ValueError('invalid directory output receipt')
         rel=item.get('path');sha=item.get('sha256')
         if not isinstance(rel,str) or not re.fullmatch(r'[0-9a-f]{64}',str(sha)):
             raise ValueError('invalid directory output receipt')
+        if rel in seen or rel=='.r2-tree-result.json':raise ValueError('duplicate directory output receipt')
+        seen.add(rel)
         path=os.path.join(candidate,*rel.split('/'))
         if _relative(candidate,path)!=rel or _digest(path,tick)!=sha:raise ValueError('directory output changed')
     if candidate!=dest:

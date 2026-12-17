@@ -81,12 +81,12 @@ def _read(root,jid):
     if not os.path.isdir(job) or os.path.islink(receipt) or os.path.getsize(receipt)>1024*1024:
         raise ValueError('unsafe output receipt')
     with open(receipt,encoding='utf8') as stream:doc=json.load(stream)
-    if doc.get('schema')!='r2-durable-output/1' or doc.get('job_id')!=jid:raise ValueError('invalid output receipt')
+    if not isinstance(doc,dict) or doc.get('schema')!='r2-durable-output/1' or doc.get('job_id')!=jid:raise ValueError('invalid output receipt')
     rows=doc.get('files')
     if not isinstance(rows,list) or not 1<=len(rows)<=256:raise ValueError('invalid output group')
     seen=set()
     for i,row in enumerate(rows):
-        if row.get('spool')!='%04d.dat'%i or not re.fullmatch(r'[0-9a-f]{64}',str(row.get('sha256'))):raise ValueError('invalid output spool record')
+        if not isinstance(row,dict) or row.get('spool')!='%04d.dat'%i or not re.fullmatch(r'[0-9a-f]{64}',str(row.get('sha256'))):raise ValueError('invalid output spool record')
         path=os.path.join(job,row['spool']);st=os.lstat(path)
         if not stat.S_ISREG(st.st_mode):raise ValueError('unsafe output spool file')
         target=_target(root,row.get('target'))
@@ -99,6 +99,17 @@ def publish(root,jid,pairs,tick=None):
     root,base,job=_paths(root,jid,create=True)
     existing=_read(root,jid)
     if existing is not None:return recover(root,jid,tick)
+    # Validate the whole proposed group before creating an immutable receipt.
+    # A duplicate target otherwise commits a receipt that can never replay.
+    from itertools import islice
+    pairs=list(islice(pairs,257))
+    if not 1<=len(pairs)<=256:raise ValueError('invalid output group size')
+    seen=set()
+    for src,target in pairs:
+        rel=os.path.relpath(os.path.abspath(target),root).replace(os.sep,'/')
+        canonical=_target(root,rel)
+        if canonical in seen:raise ValueError('duplicate output target')
+        seen.add(canonical)
     # A crash before the receipt was committed left no public links.
     for name in os.listdir(job):
         if name=='.r2-owned-output':continue
@@ -114,10 +125,19 @@ def publish(root,jid,pairs,tick=None):
         path=os.path.join(job,'%04d.dat'%i);h=hashlib.sha256()
         fd=os.open(src,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
         with os.fdopen(fd,'rb') as inp,open(path,'xb') as out:
-            if not stat.S_ISREG(os.fstat(inp.fileno()).st_mode):raise ValueError('invalid staged output')
-            for block in iter(lambda:inp.read(1024*1024),b''):
+            before=os.fstat(inp.fileno())
+            if not stat.S_ISREG(before.st_mode):raise ValueError('invalid staged output')
+            remaining=before.st_size
+            while remaining:
+                block=inp.read(min(1024*1024,remaining))
+                if not block:break
                 if tick:tick()
-                out.write(block);h.update(block)
+                out.write(block);h.update(block);remaining-=len(block)
+            after=os.fstat(inp.fileno())
+            identity=lambda st:(st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns)
+            if (remaining or identity(after)!=identity(before) or
+                    identity(os.stat(src,follow_symlinks=False))!=identity(before)):
+                raise ValueError('staged output changed while copying')
             out.flush();os.fsync(out.fileno())
         rows.append(dict(spool='%04d.dat'%i,target=rel,sha256=h.hexdigest()))
     if not rows:raise ValueError('empty output group')
@@ -134,10 +154,21 @@ def recover(root,jid,tick=None):
     # receipt is written, so even already-linked files must retain this hash.
     for row in doc['files']:
         source=os.path.join(job,row['spool']);h=hashlib.sha256()
-        with open(source,'rb') as stream:
-            for block in iter(lambda:stream.read(1024*1024),b''):
+        fd=os.open(source,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+        with os.fdopen(fd,'rb') as stream:
+            before=os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode):raise ValueError('unsafe output spool file')
+            remaining=before.st_size
+            while remaining:
+                block=stream.read(min(1024*1024,remaining))
+                if not block:break
                 if tick:tick()
-                h.update(block)
+                h.update(block);remaining-=len(block)
+            after=os.fstat(stream.fileno())
+            identity=lambda st:(st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns)
+            if (remaining or identity(before)!=identity(after) or
+                    identity(os.stat(source,follow_symlinks=False))!=identity(before)):
+                raise ValueError('saved output changed before publication')
         if h.hexdigest()!=row['sha256']:raise ValueError('saved output changed before publication')
     for _ in range(10000):
         collision=False

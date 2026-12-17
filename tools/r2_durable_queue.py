@@ -54,21 +54,21 @@ class DurableQueue:
                            "detail='automatically resumed after watcher restart' "
                            "WHERE state IN ('running','interrupted')", (time.time(),))
             os.chmod(self.path, 0o600)
-            try:
-                self.collect_snapshots()
-                self.collect_output_stages()
-                self.collect_tree_stages()
-            except (OSError, ValueError, sqlite3.Error) as exc:
-                # Never prevent queue recovery because optional cleanup failed.
-                print('[queue] snapshot reconciliation deferred: %s' % exc, flush=True)
-            try:
-                self._sync_strict_resumed(recovering)
-                self.reconcile_strict_reports()
-                self.reconcile_deferred_plans()
-                self.reconcile_catalog_terminal()
-                self.reconcile_catalog_completed()
-            except (OSError, ValueError, sqlite3.Error) as exc:
-                print('[queue] strict report reconciliation deferred: %s' % exc, flush=True)
+            # An inaccessible or damaged area must not prevent independent
+            # cleanup and progress reports from being reconciled on restart.
+            for label, operation in (
+                ('snapshot cleanup', self.collect_snapshots),
+                ('output cleanup', self.collect_output_stages),
+                ('tree cleanup', self.collect_tree_stages),
+                ('strict resumed', lambda: self._sync_strict_resumed(recovering)),
+                ('strict reports', self.reconcile_strict_reports),
+                ('deferred plans', self.reconcile_deferred_plans),
+                ('catalog terminal', self.reconcile_catalog_terminal),
+                ('catalog completed', self.reconcile_catalog_completed),
+            ):
+                try: operation()
+                except (OSError, ValueError, sqlite3.Error) as exc:
+                    print('[queue] %s reconciliation deferred: %s' % (label, exc), flush=True)
         except BaseException:
             os.close(self._fd)
             self._fd = None
@@ -123,8 +123,11 @@ class DurableQueue:
                         continue
                     state = states.get(entry.name)
                     if state is None or state in ('completed', 'failed', 'cancelled'):
-                        discard_snapshot(data_dir, entry.name)
-                        removed += 1
+                        try:
+                            discard_snapshot(data_dir, entry.name)
+                            removed += 1
+                        except (OSError, ValueError) as exc:
+                            print('[queue] snapshot cleanup deferred for %s: %s' % (entry.name,exc),flush=True)
                 return removed
         except BlockingIOError:
             return 0
@@ -142,7 +145,10 @@ class DurableQueue:
         for entry in os.scandir(base):
             if (re.fullmatch(r'[0-9a-f]{32}',entry.name) and entry.is_dir(follow_symlinks=False)
                     and states.get(entry.name) in ('completed','failed','cancelled')):
-                discard_output_stage(self.output_root,entry.name);count+=1
+                try:
+                    discard_output_stage(self.output_root,entry.name);count+=1
+                except (OSError,ValueError) as exc:
+                    print('[queue] output cleanup deferred for %s: %s' % (entry.name,exc),flush=True)
         return count
 
     def collect_tree_stages(self):
@@ -156,7 +162,10 @@ class DurableQueue:
         for entry in os.scandir(base):
             if (re.fullmatch(r'[0-9a-f]{32}',entry.name) and entry.is_dir(follow_symlinks=False)
                     and states.get(entry.name) in ('completed','failed','cancelled')):
-                discard_tree_stage(self.output_root,entry.name);count+=1
+                try:
+                    discard_tree_stage(self.output_root,entry.name);count+=1
+                except (OSError,ValueError) as exc:
+                    print('[queue] tree cleanup deferred for %s: %s' % (entry.name,exc),flush=True)
         return count
 
     def _discard_output_stage(self, jid):

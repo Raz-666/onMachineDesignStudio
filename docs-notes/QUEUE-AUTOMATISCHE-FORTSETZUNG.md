@@ -197,3 +197,15 @@ nachgewiesener Zuordnung und fehlender Originalquelle bleibt die bisherige
 Fehlteilmeldung erhalten. Dies ändert keine laufenden bereits abgeschlossenen
 Altjobs und beweist keine Originaltreue gleichnamiger Modelle. Geprüft mit
 Offlinequellen, Queue-Neustart und Fehlerfällen; kein Druckertest.
+
+## .75: unabhängiger Abgleich und Belegprüfung
+
+Durable Dateisätze werden vor dem unveränderlichen Beleg auf doppelte Ziele
+geprüft. Änderungen einer Stagingdatei während der begrenzten Kopie werden
+erkannt, ohne einen unbrauchbaren Beleg zu bestätigen. Verzeichnisjobs
+prüfen beim Hashen ebenfalls Größe und Identität, begrenzen Zusatzdateien und
+weisen doppelte oder ungültige Belege ab. Nach einem Neustart laufen
+Aufräum- und Berichtsschritte unabhängig weiter, auch wenn ein anderer Bereich
+oder ein einzelner alter Arbeitsordner fehlschlägt. Problematische Dateien
+werden nicht blind gelöscht; Fehler erscheinen im Log. Die Prüfungen sind
+keine exklusive Sperre gegen fremde Writer oder Hardwarefehler.
