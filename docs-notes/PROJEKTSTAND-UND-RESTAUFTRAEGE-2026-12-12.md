@@ -308,3 +308,14 @@ mit gemeinsamen importierten Fixtures. Nach abschließender Anpassung der
 Strict-Beleglesung weitere 37 Tests bestanden. Offline kein Nachweis von
 Hardwarepassung, lückenloser Fremdwriter-Exklusivität oder Crash-Atomarität
 direkter Mehrdateisätze.
+
+## Fortschritt .78: Queue-Quellkopien
+
+Bei der Annahme werden Quelldateien jetzt höchstens bis zu ihrer anfangs
+festgestellten Größe gelesen; ein gleichzeitig wachsender Eingang kann den
+Kopiervorgang damit nicht endlos verlängern. Verkürzte oder während der Kopie
+veränderte Dateien werden nicht bestätigt. Auch die Hashvergleiche bei einem
+Wiederholungsversuch und zwischen den beiden Cake-Hälften lesen begrenzt und
+prüfen die Dateirevision. 123 gezielte Queue- und Generator-Testausführungen
+bestanden. Diese Änderung ersetzt nicht die noch offenen Aufgaben der
+Projektübersicht oder die Erprobung auf dem Drucker.

@@ -116,6 +116,30 @@ def discard_snapshot(data_dir, request_id):
     if os.path.isdir(path): shutil.rmtree(path)
 
 
+def _snapshot_chunks(stream, size):
+    """Read no more than the initially observed revision of a source file."""
+    remaining=size
+    while remaining:
+        block=stream.read(min(1024*1024,remaining))
+        if not block:raise ValueError('source shortened during queue acceptance')
+        remaining-=len(block)
+        yield block
+
+
+def _stable_snapshot_digest(path):
+    digest=hashlib.sha256()
+    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+    with os.fdopen(fd,'rb') as stream:
+        before=os.fstat(stream.fileno())
+        if not stat.S_ISREG(before.st_mode):raise ValueError('invalid queue snapshot')
+        for block in _snapshot_chunks(stream,before.st_size):digest.update(block)
+        after=os.fstat(stream.fileno())
+        identity=lambda x:(x.st_dev,x.st_ino,x.st_size,x.st_mtime_ns,x.st_ctime_ns)
+        if identity(before)!=identity(after) or identity(os.stat(path,follow_symlinks=False))!=identity(before):
+            raise ValueError('file changed during queue retry')
+    return digest.digest()
+
+
 def _copy_snapshot(root, relative, request_id, role):
     """Copy a stable source before acknowledgment; never hard-link user data."""
     before = _revision(root, relative)
@@ -155,19 +179,8 @@ def _copy_snapshot(root, relative, request_id, role):
         # Check both files while the selected source remains at its revision.
         saved = resolve_snapshot(root, ref)
         st = os.stat(saved)
-        def digest(path):
-            h = hashlib.sha256()
-            fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
-            with os.fdopen(fd, 'rb') as f:
-                opened = os.fstat(f.fileno())
-                for block in iter(lambda: f.read(1024 * 1024), b''):
-                    h.update(block)
-                end = os.fstat(f.fileno())
-                identity = lambda x: (x.st_dev, x.st_ino, x.st_size, x.st_mtime_ns, x.st_ctime_ns)
-                if identity(opened) != identity(end):
-                    raise ValueError('file changed during queue retry')
-            return h.digest()
-        if st.st_size != before[4] or digest(saved) != digest(original) or _revision(root, relative) != before:
+        if (st.st_size != before[4] or _stable_snapshot_digest(saved) != _stable_snapshot_digest(original)
+                or _revision(root, relative) != before):
             raise ValueError('request id already has different source data')
         st = os.stat(resolve_snapshot(root, ref))
         return ref, ['', dest, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns], False
@@ -180,7 +193,8 @@ def _copy_snapshot(root, relative, request_id, role):
                 raise ValueError('source changed during queue acceptance')
             outfd, pending = tempfile.mkstemp(prefix='.pending-', dir=os.path.dirname(dest))
             with os.fdopen(outfd, 'wb') as out:
-                shutil.copyfileobj(inp, out, length=1024*1024)
+                for block in _snapshot_chunks(inp,opened.st_size):
+                    out.write(block)
                 out.flush(); os.fsync(out.fileno())
             end = os.fstat(inp.fileno())
             if ((end.st_dev, end.st_ino, end.st_size, end.st_mtime_ns, end.st_ctime_ns) != tuple(before[2:])
@@ -235,16 +249,14 @@ def _persist_cake_pair(root, values, request_id):
                 ref,revision,_=_copy_snapshot(root,str(values.get('cake_file') or ''),jid,'source')
                 if not existed: created.append(jid)
                 local=resolve_snapshot(root,ref)
-                digest=hashlib.sha256()
-                with open(local,'rb') as stream:
-                    for block in iter(lambda: stream.read(1024*1024),b''): digest.update(block)
+                digest=_stable_snapshot_digest(local)
                 item=dict(values,part=part)
                 body={'schema':1,'data':{'values':item,'source':str(values['cake_file']),
                       'revision':revision,'map_revision':None,'preset_revision':None,
                       'source_copy':ref,'map_copy':None,'preset_copy':None}}
                 text=json.dumps(body,ensure_ascii=True,sort_keys=True,allow_nan=False)
                 if len(text.encode())>MAX_PAYLOAD:raise ValueError('request too large')
-                sources.append((jid,text,digest.digest()))
+                sources.append((jid,text,digest))
             if sources[0][2] != sources[1][2]:
                 raise ValueError('source changed while accepting cake halves')
             fd=os.open(path,os.O_CREAT|os.O_RDWR|getattr(os,'O_NOFOLLOW',0),0o600)
