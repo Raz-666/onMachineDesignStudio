@@ -8,6 +8,36 @@ rollback may leave a partial set; callers must not promise transactions.
 import os
 
 
+def _rollback(links):
+    """Remove our known links; report inability to prove complete cleanup.
+
+    A replaced destination belongs to another writer and must not be removed,
+    but its replacement means the group can no longer be rolled back as an
+    intact set. In particular, do not retry a coherent suffix after that.
+    The stat/unlink pair is not a cross-process transaction.
+    """
+    clean = True
+    for temp, target in reversed(links):
+        try:
+            try:
+                target_stat = os.stat(target, follow_symlinks=False)
+            except FileNotFoundError:
+                continue
+            staged_stat = os.stat(temp, follow_symlinks=False)
+            if not os.path.samestat(staged_stat, target_stat):
+                clean = False
+                continue
+            os.unlink(target)
+        except FileNotFoundError:
+            # The private inode disappeared during inspection. If the
+            # destination is still present, its ownership is unprovable.
+            if os.path.lexists(target):
+                clean = False
+        except OSError:
+            clean = False
+    return clean
+
+
 def publish_group(pairs, collision=None, tick=None, coherent=False):
     """Publish (private temporary path, target path) pairs; return actual paths.
 
@@ -34,18 +64,7 @@ def publish_group(pairs, collision=None, tick=None, coherent=False):
                     linked.append((temp, target))
                 return [target for _, target in linked]
             except BaseException as exc:
-                rollback_failed = False
-                for temp, target in reversed(linked):
-                    try:
-                        if os.path.samestat(os.stat(temp, follow_symlinks=False),
-                                            os.stat(target, follow_symlinks=False)):
-                            os.unlink(target)
-                    except FileNotFoundError:
-                        # An already removed link needs no rollback.
-                        if os.path.lexists(target): rollback_failed = True
-                    except OSError:
-                        rollback_failed = True
-                if rollback_failed:
+                if not _rollback(linked):
                     raise OSError('group publication rollback incomplete; inspect outputs') from exc
                 if not isinstance(exc, FileExistsError):
                     raise
@@ -72,17 +91,6 @@ def publish_group(pairs, collision=None, tick=None, coherent=False):
                 raise FileExistsError('output variants exhausted')
         return [target for _, target in published]
     except BaseException as exc:
-        rollback_failed = False
-        for temp, target in reversed(published):
-            try:
-                # Never intentionally remove a file that replaced our link.
-                if os.path.samestat(os.stat(temp, follow_symlinks=False),
-                                    os.stat(target, follow_symlinks=False)):
-                    os.unlink(target)
-            except FileNotFoundError:
-                if os.path.lexists(target): rollback_failed = True
-            except OSError:
-                rollback_failed = True
-        if rollback_failed:
+        if not _rollback(published):
             raise OSError('group publication rollback incomplete; inspect outputs') from exc
         raise

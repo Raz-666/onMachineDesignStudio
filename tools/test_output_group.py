@@ -118,3 +118,37 @@ class GroupPublication(unittest.TestCase):
 
 
 if __name__ == '__main__': unittest.main()
+
+class GroupRollbackIdentity(unittest.TestCase):
+    def test_coherent_competitor_replacement_does_not_retry_suffix(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);a=root/'a.tmp';b=root/'b.tmp'
+            a.write_text('a');b.write_text('b')
+            first=root/'a.gcode';second=root/'b.gcode'
+            link=os.link;calls=[]
+            def race(src,dst,**kwargs):
+                calls.append(str(dst))
+                if str(dst)==str(second):
+                    first.unlink();first.write_text('other writer')
+                    raise FileExistsError('concurrent second file')
+                return link(src,dst,**kwargs)
+            with patch.object(r2_output_group.os,'link',side_effect=race):
+                with self.assertRaisesRegex(OSError,'rollback incomplete'):
+                    r2_output_group.publish_group([(str(a),str(first)),(str(b),str(second))],
+                                                  collision=lambda p:p+'B',coherent=True)
+            self.assertEqual('other writer',first.read_text())
+            self.assertEqual([str(first),str(second)],calls)
+            self.assertFalse(Path(str(first)+'B').exists())
+
+    def test_missing_private_file_with_surviving_link_reports_incomplete(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);a=root/'a.tmp';b=root/'b.tmp';a.write_text('a');b.write_text('b')
+            first=root/'a.gcode';second=root/'b.gcode';link=os.link
+            def race(src,dst,**kwargs):
+                if str(dst)==str(second):
+                    a.unlink();raise OSError(errno.ENOSPC,'disk full')
+                return link(src,dst,**kwargs)
+            with patch.object(r2_output_group.os,'link',side_effect=race):
+                with self.assertRaisesRegex(OSError,'rollback incomplete'):
+                    r2_output_group.publish_group([(str(a),str(first)),(str(b),str(second))])
+            self.assertEqual('a',first.read_text())

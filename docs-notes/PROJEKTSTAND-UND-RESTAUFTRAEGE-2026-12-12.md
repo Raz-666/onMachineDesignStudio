@@ -1,5 +1,7 @@
 # Projektstand und Restaufträge – Abgleich nach .63
 
+> Neuer Teilabgleich der Ausgabegruppen: [Ausgabepublikation 2026-12-12](AUSGABEPUBLIKATION-ABGLEICH-2026-12-12.md); ersetzt keine vollständige Abnahme.
+
 **Kurzantwort: Nein, ein vollständiger Abschluss aller jemals aufgeführten
 Aufgaben ist noch nicht belegt.** Es gibt viele implementierte Teilblöcke,
 überholte Altbefunde und auch noch echte Softwarearbeit. Eine sinnvolle Zahl
