@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.88'
+POSTPROC_RELEASE = 'R2-2026-12-12.89'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -9716,7 +9716,7 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
         out, fname, _ = _publish_generated_callback(
             out_dir, suffix, 'ResonancePlot',
             lambda path: _plot_write(path, lays, notes, var_path,
-                                     extrude=int(_vf('plot_extrude', 0)) == 1))
+                                     extrude=int(_vf('plot_extrude', 0)) == 1), preview=True)
         files.append(out)
         info['file'] = fname
         return files, info
@@ -9847,7 +9847,7 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
         with open(path, 'w', encoding='utf-8', newline='\n') as stream:
             stream.write('\n'.join(L) + '\n')
         process(path)
-    out, fname, _ = _publish_generated_callback(out_dir, suffix, 'Resonance', write_resonance)
+    out, fname, _ = _publish_generated_callback(out_dir, suffix, 'Resonance', write_resonance, preview=True)
     files.append(out)
     info['file'] = fname
     info['layers'] = total_layers
@@ -11457,7 +11457,26 @@ def _write_named_generator(out_dir, base, operation, lines, tick=None, validate=
     return published, os.path.basename(published)
 
 
-def _publish_generated_callback(out_dir, base, operation, writer):
+def _preview_group_collision(path):
+    """Move a G-code and its preview to the same next B variant."""
+    from r2_output_names import b_suffix
+    directory, name = os.path.split(path)
+    suffix = '.png.gcode'
+    if name.lower().endswith(suffix):
+        return os.path.join(directory, b_suffix(name[:-len(suffix)]) + suffix)
+    return os.path.join(directory, b_suffix(name))
+
+
+def _prepare_direct_preview(pairs, private):
+    """Stage path-derived previews with synchronous generator output."""
+    from r2_preview_publish import prepare
+    combined, notes = prepare(pairs, private, tick=_job_tick)
+    for kind, destination, reason in notes:
+        print('[preview] %s: %s: %s' % (kind, destination, reason), flush=True)
+    return combined
+
+
+def _publish_generated_callback(out_dir, base, operation, writer, preview=False):
     """Complete a generator in a private directory, then publish without clobber.
 
     The callback can run postprocessing or plot generation on the private path.
@@ -11477,9 +11496,11 @@ def _publish_generated_callback(out_dir, base, operation, writer):
             if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
                 raise ValueError('generator returned non-regular output')
             os.fsync(stream.fileno())
-        out = publish_group([(staged, os.path.join(directory, name))],
-            collision=lambda path: os.path.join(directory, b_suffix(os.path.basename(path))),
-            tick=_job_tick)[0]
+        pairs = [(staged, os.path.join(directory, name))]
+        if preview:
+            pairs = _prepare_direct_preview(pairs, private)
+        out = publish_group(pairs, collision=_preview_group_collision,
+                            tick=_job_tick, coherent=True)[0]
     return out, os.path.basename(out), result
 
 
@@ -12072,9 +12093,9 @@ def make_status_plot(out=None, var_path=None, host='127.0.0.1', port=7125):
         _plot_write(staged, polys, notes, var_path, extrude=extrude)
         with open(staged, 'rb') as stream:
             os.fsync(stream.fileno())
-        published = publish_group([(staged, destination)],
-            collision=lambda path: os.path.join(directory, b_suffix(os.path.basename(path))),
-            tick=_job_tick)[0]
+        pairs = _prepare_direct_preview([(staged, destination)], private)
+        published = publish_group(pairs, collision=_preview_group_collision,
+                                  tick=_job_tick, coherent=True)[0]
     return published, n_lines, size
 
 

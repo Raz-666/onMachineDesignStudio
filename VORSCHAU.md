@@ -70,3 +70,9 @@ Die frühere automatische `_PIC.gcode`-Ansicht aus Draufsicht/Seitenansicht und
 deren automatische Bereinigung sind abgeschaltet. Bereits vorhandene Dateien
 werden dadurch nicht gelöscht. Die PNG-Begleitdateien stehen erst nach der
 Veröffentlichung im Ergebnisordner; Queue-Zwischenprodukte bleiben privat.
+
+## Status- und Resonanzdiagramme
+
+Auch PLOT_STATUS sowie RESONANCE_DIAGRAM in den Betriebsarten PRINT und PLOT erzeugen neben dem Ergebnis eine herunterladbare Vorschau. Sie zeigt ausschließlich die erkannten Bahnen beziehungsweise Stiftwege. Bei unbekannten Maschinenbefehlen kennzeichnet der orange Rahmen die unvollständige Interpretation; Startposition und Live-Einstellungen können abweichen.
+
+Sind Ergebnisname oder Vorschauname bereits belegt, erhalten beide gemeinsam das nächste B im Ergebnisnamen. Vorhandene Dateien werden nicht überschrieben. Kann keine Vorschau erzeugt werden, steht der Grund im Host-Log; das Ergebnis selbst kann dennoch nutzbar sein. Diese beiden Generatoren arbeiten weiterhin synchron und sind keine nach Neustart fortgesetzten Queueaufträge.

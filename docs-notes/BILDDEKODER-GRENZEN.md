@@ -3,6 +3,9 @@
 > Datei-, Seiten- und Pixelgrenzen. Der Update-Setup-Schritt versucht
 > `python3-pil` für die System-Python des Watchers zu installieren. Bei
 > fehlender Abhängigkeit oder ungültigem Bild wird der Auftrag konkret gemeldet.
+> Pillow/libjpeg kann bei manipulierten Dateien auch einen Teil der progressiven
+> Scans als Bild akzeptieren, insbesondere wenn künstlich ein Endmarker angehängt
+> wird. Eine erfolgreiche Dekodierung beweist deshalb keine Vollständigkeit.
 > Die nachfolgenden .107f-Angaben sind historisch.
 
 # Bildverarbeitung: Grenzen und Fehlerpfade (.107f)

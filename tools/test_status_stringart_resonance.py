@@ -21,6 +21,25 @@ class CombinedOutputTests(unittest.TestCase):
             self.assertEqual(['T15',names.split_stem(paths[0])[1][0]],names.split_stem(names.insert_marker(Path(paths[0]).name,'T15'))[1])
             self.assertFalse(list(root.glob('.r2status-build-*')))
 
+    def test_status_preview_collision_moves_the_whole_pair(self):
+        from r2_preview_data import is_preview
+        with tempfile.TemporaryDirectory() as d, patch.object(pp,'_moonraker_status',return_value={}):
+            root=Path(d); target=root/'R2-StatusPlot.gcode'
+            occupied=root/'R2-StatusPlot.gcode.png.gcode'; occupied.write_bytes(b'user data')
+            path=Path(pp.make_status_plot(out=str(target))[0])
+            self.assertEqual('R2-StatusPlotB.gcode',path.name)
+            self.assertTrue(is_preview(str(path)+'.png.gcode'))
+            self.assertEqual(b'user data',occupied.read_bytes())
+            self.assertFalse(target.exists())
+
+    def test_resonance_print_and_plot_have_real_preview(self):
+        from r2_preview_data import is_preview
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); make_csv(root)
+            for mode in ('print','plot'):
+                paths,_=pp.make_resonance(axes=['x'],mode=mode,csv_dirs=[d],out_dir=d)
+                self.assertTrue(is_preview(paths[0]+'.png.gcode'))
+
     def test_status_failure_does_not_overwrite(self):
         with tempfile.TemporaryDirectory() as d, patch.object(pp,'_moonraker_status',return_value={}):
             root=Path(d);target=root/'R2-StatusPlot.gcode';target.write_bytes(b'original')
