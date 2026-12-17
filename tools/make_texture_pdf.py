@@ -415,6 +415,17 @@ def main():
         'nicht neu gezeichnet - und %d fertige Vorlagen einschließlich der separat angebotenen Z-Naht-Vorlagen. Die Vorschaubilder sind Algorithmus-Simulationen, keine '
         'Fotos und keine Zusage eines bestimmten Druckergebnisses.'
         % (len(PAT_ORDER), len(LIB))))
+    A(P('<b>Experiment Oberseite:</b> Im Texture-Menü Oberseite AN wählen und '
+        'BUMPS mit einem normalen prozeduralen Muster verwenden. Die tatsächlichen '
+        'als Top surface markierten Extrusionsbahnen erhalten ein räumliches, '
+        'mit der Wand geteiltes Materialfeld und bis zu 0,12 mm Z-Relief. '
+        'Nicht mit FUZZY, DISPLACE, MAP, Nahtmustern, Tilt oder Blur kombinieren. '
+        'Fehlende Slicer-Markierungen ergeben keine Oberseitenprägung. Höhere '
+        'Folgeextrusion und bestimmte kombinierte XYZ-Reisen werden abgelehnt. '
+        'Druckbett, Bauteilhöhe, benachbarte Bauteile, Reisen, Düsenfreiheit und '
+        'Firmware-Retract sind damit nicht allgemein kollisionsgeprüft. '
+        'Vorschau prüfen, zunächst nur unter Aufsicht auf einem Teststück drucken; '
+        'die physische Druckbarkeit ist nicht nachgewiesen.'))
     A(Spacer(1, 3*mm))
     A(TBL(['Ebene', 'Was'], [
         ['Modus FUZZY', 'Zufällige Wandverformung (Fuzzy-Skin): jeder '

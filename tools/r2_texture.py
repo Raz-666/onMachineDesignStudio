@@ -314,6 +314,16 @@ def _is_inner_wall(t):
     return t in _INNER_ALIASES
 
 
+_TOP_SURFACE_ALIASES = {
+    'top surface', 'top surface infill', 'top solid infill',
+    'top solid fill', 'surface top', 'top skin',
+}
+
+def _is_top_surface(t):
+    t = re.sub(r'[^a-z]+', ' ', (t or '').strip().lower()).strip()
+    return t in _TOP_SURFACE_ALIASES
+
+
 # =====================================================================================
 #  R175 PATTERN LIBRARY - every pattern is a function f(s, t, k, n, aux)
 #  with  s = theta/2pi in [0,1)   (seamless: integer k tiles around)
@@ -2423,7 +2433,7 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                   bump_amp=0.35, direction='OUT', bed=None, version=1,  # version: retired (R158, folder-global auto)
                   seed=91, zsize=None, map_file=None,
                   map_mode='TILE', map_pos='CENTER', tilt=False, progress=None,
-                  blur=0.0, tick=None, name_hint=None):
+                  blur=0.0, tick=None, name_hint=None, top_surface=False):
     """Returns (new_path, info). Raises ValueError on bad parameters.
 
     R175 parameter semantics (the LCD speaks these names):
@@ -2455,6 +2465,8 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
         raise ValueError('mode %r must be FUZZY, BUMPS or DISPLACE' % mode)
     if _displace273:
         mode = 'BUMPS'
+    if top_surface and (mode != 'BUMPS' or _displace273 or bump_pattern == 'MAP' or bump_pattern.startswith('SEAM_') or tilt or float(blur) != 0):
+        raise ValueError('top relief currently requires BUMPS with an ordinary procedural pattern, no tilt or blur')
     if direction not in ('OUT', 'IN'):
         raise ValueError('direction %r must be OUT or IN' % direction)
     if not (0.05 <= float(fuzzy_thick) <= 1.5):
@@ -3223,6 +3235,18 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
            'multi': len(obj_ctx) > 1, 'wall_thick': wall_thick,
            'pattern_fn': pattern_fn, 'all_is_wall': all_is_wall}
 
+    def spatial_field(x, y, z):
+        """Periodic three-plane material field, identical at shared XYZ points."""
+        f=cur['pattern_fn']
+        # Physical periods stay meaningful even on a very thin object; its
+        # measured height is not a usable wavelength for a planar top.
+        a=max(.1,float(bump_scale)*cur['k'])
+        b=max(.1,float(zsize)*cur['n'])
+        x-=cur['cx'];y-=cur['cy'];z-=cur['minz']
+        vals=(f((x/a)%1.0,(y/b)%1.0), f((y/a)%1.0,(z/b)%1.0),
+              f((z/a)%1.0,(x/b)%1.0))
+        return max(-1.0,min(1.0,sum(vals)/3.0))
+
     def pattern(x, y, z, s_arc=None):
         """R175: cylinder coordinates around the OBJECT -> seamless.
         R231: s_arc (if given) is the ARC-ANCHORED loop coordinate (see the
@@ -3231,6 +3255,8 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
         concave sections (vase notches) instead of stretching.
         R290: reads the ACTIVE object context `cur`, so each object is
         projected with its own center/height/circumference."""
+        if top_surface and not bump_pattern.startswith('SEAM_'):
+            return spatial_field(x,y,z)
         _cx = cur['cx']; _cy = cur['cy']; _minz = cur['minz']
         _height = cur['height']; _n = cur['n']; _k = cur['k']
         _m238 = cur['m238']
@@ -3272,7 +3298,7 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
         # Clipping is continuous and therefore does not introduce a seam.
         return max(-1.0, min(1.0, v))
 
-    if _displace273 and bump_pattern != 'MAP':
+    if _displace273 and bump_pattern != 'MAP' and not top_surface:
         # 26.37 DISPLACE: Z-kohaerent - dasselbe Muster in jeder Schicht
         # = vertikale Rippen/Rinnen, stehen immer auf der Schicht darunter
         # (keine schwebenden Pfade, keine Ueberhaenge, keine Luftluecken).
@@ -3286,6 +3312,7 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
              'merged_segments': 0}
     cur_type = ''
     cur_outer = False       # R152: alias-normalized outer-wall check
+    cur_top = False
     cur_inner = False       # R224 task 15: BUMPS lets inner walls follow
     t0 = time.time()
     # px/py = None until the first move is seen: a vertex with no known
@@ -3302,6 +3329,10 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
     _xyz_abs = True
     _extruder_abs = True
     last_e = 0.0
+    _top_written_z = None
+    _top_first_z = None
+    _modal_feed = None
+    _top_depth = min(0.12, max(0.01, float(bump_amp)*0.25))
     from r2_transform_safety import RetractionBalance
     retract_balance = RetractionBalance()
     # R266 deep relief: _sh_out = the position the LAST _shift_txt call
@@ -3486,6 +3517,8 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                             '; DISPLACE: Z-coherent vertical relief (layer '
                             'on layer; check printability)' if (_displace273
                             and bump_pattern != 'MAP') else ''))
+            if top_surface:
+                fo.write('; R2-TEXTURE top relief: nonplanar, max %.3fmm; verify clearance and later layers\n' % _top_depth)
             _led240 = [0, 0]                # R240: [bytes seen, lines seen]
             _led240_sz = max(1, os.path.getsize(src))
             for _source_line, line in enumerate(fi):
@@ -3551,6 +3584,7 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                     cur_type = m.group(1).strip().lower()
                     cur_outer = _is_outer_wall(cur_type)
                     cur_inner = _is_inner_wall(cur_type)
+                    cur_top = _is_top_surface(cur_type)
                     _loop_close231()      # R231: a type switch ends the loop
                     fo.write(ls + '\n')
                     continue
@@ -3559,6 +3593,7 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                     cur_type = _ma152.group(1).strip().lower()
                     cur_outer = _is_outer_wall(cur_type)
                     cur_inner = _is_inner_wall(cur_type)
+                    cur_top = _is_top_surface(cur_type)
                     _loop_close231()      # R231: a type switch ends the loop
                 if ls.startswith(';LAYER_CHANGE') or ls.strip() == 'LAYER_MARK':
                     if ls.startswith(';LAYER_CHANGE'):
@@ -3584,6 +3619,115 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 _prev_z_e = cur_z_e
                 if g is not None and g[3] is not None:
                     cur_z_e = g[3]           # R186: emission-pass Z tracking
+                # Optional non-planar top relief, using the same XYZ material
+                # field as the wall. Source Z remains tracked independently;
+                # travel moves are lifted before crossing the freshly raised
+                # paths and the source plane is restored before other extrusion.
+                ga_top = _parse_arc(ls) if top_surface else None
+                if top_surface and (g or ga_top):
+                    _original_feed = _tok(ls.split(';',1)[0], 'F')
+                    if _original_feed is not None:
+                        _modal_feed = _original_feed
+                _top_e = (g[4] if g else (ga_top[7] if ga_top else None))
+                _top_delta = (_top_e if e_rel else _top_e-last_e) if _top_e is not None else None
+                _top_candidate = (top_surface and cur_top and _top_delta is not None
+                                  and _top_delta > _MIN_E and px is not None and py is not None
+                                  and ((g and g[0]=='G1' and g[1] is not None and g[2] is not None)
+                                       or (ga_top and ga_top[1] is not None and ga_top[2] is not None)))
+                if top_surface and cur_top and _top_delta is not None and _top_delta > _MIN_E and (g or ga_top) and not _top_candidate:
+                    raise ValueError('texture top: extrusion without explicit XY or unsupported motion')
+                if top_surface and _top_first_z is not None and _top_delta is not None and _top_delta > _MIN_E and cur_z_e is not None and cur_z_e > _top_first_z + .001:
+                    raise ValueError('texture top: later higher extrusion may collide with relief; no output published')
+                if _top_candidate:
+                    if _modal_feed is None:
+                        raise ValueError('texture top: unknown modal feed rate')
+                    _base0 = _prev_z_e
+                    _target_z = g[3] if g else ga_top[3]
+                    if _base0 is None:
+                        raise ValueError('texture top: source Z is unknown; no output published')
+                    _base1 = _base0 if _target_z is None else _target_z
+                    if abs(_base1-_base0)>.001:
+                        raise ValueError('texture top: sloped source extrusion unsupported')
+                    if _top_first_z is None:
+                        _top_first_z = _base0
+                    _endx,_endy = (g[1],g[2]) if g else (ga_top[1],ga_top[2])
+                    if ga_top:
+                        _ends = _arc_points(px,py,_endx,_endy,ga_top[4],ga_top[5],ga_top[6],cw=ga_top[0]=='G2')
+                        if not _ends:
+                            raise ValueError('texture top: unresolved arc; no output published')
+                    else:
+                        _ends = [(_endx,_endy)]
+                    _poly=[(px,py)]+_ends
+                    _length=sum(math.dist(a,b) for a,b in zip(_poly,_poly[1:]))
+                    if _length < 1e-8:
+                        raise ValueError('texture top: zero-length extrusion; no output published')
+                    def _top_height(x,y,z):
+                        field=spatial_field(x,y,z)
+                        return z+_top_depth*(field*sign+1.0)*.5
+                    _start_h=_top_height(px,py,_base0)
+                    # A preceding displaced wall can end away from the source
+                    # point. Approach the unmodified hatch start at clearance,
+                    # never draw a diagonal extrusion from that shifted wall.
+                    if None not in _wr and math.hypot(_wr[0]-px,_wr[1]-py)>.001:
+                        fo.write('G0 Z%.3f F300 ; R2-TEXTURE top approach clearance\n'%(_base0+_top_depth+.20))
+                        fo.write('G0 X%.3f Y%.3f F%g ; R2-TEXTURE top approach\n'%(px,py,_modal_feed))
+                        _top_written_z=None
+                        _wr[0],_wr[1]=px,py
+                    if _top_written_z is None or abs(_top_written_z-_start_h)>.0005:
+                        fo.write('G0 Z%.3f F300 ; R2-TEXTURE top start\n'%_start_h)
+                        fo.write('G1 F%g ; R2-TEXTURE restore feed\n'%_modal_feed)
+                    _written=round(_start_h,3);_travel=0.0;_tot=0.0;_rounded=0.0
+                    _feed_txt=_tok(ls.split(';',1)[0],'F')
+                    _comment=ls.partition(';')[2]
+                    for _edge,(_a,_b) in enumerate(zip(_poly,_poly[1:])):
+                        _edge_len=math.dist(_a,_b)
+                        _steps=max(1,int(math.ceil(_edge_len/1.0)))
+                        if _steps > 4096:
+                            raise ValueError('texture top: path requires too many segments')
+                        for _j in range(1,_steps+1):
+                            _f=_j/float(_steps);_x=_a[0]+(_b[0]-_a[0])*_f;_y=_a[1]+(_b[1]-_a[1])*_f
+                            _progress=(_travel+_edge_len*_f)/_length
+                            _nomz=_base0+(_base1-_base0)*_progress
+                            _zout=round(_top_height(_x,_y,_nomz),3)
+                            _seg=_edge_len/_steps
+                            _ratio=math.hypot(_seg,_zout-_written)/_seg if _seg>1e-9 else 1.0
+                            _tot+=retract_balance.scale(_top_delta*(_seg/_length),_ratio)
+                            if e_rel:
+                                _e=round(_tot,5)-_rounded;_rounded+=_e
+                            else:
+                                _e=last_e+_tot
+                            _out='G1 X%.3f Y%.3f Z%.3f E%.5f'%(_x,_y,_zout,_e)
+                            if _feed_txt is not None:_out+=' F%g'%_feed_txt
+                            if _comment and _edge==len(_poly)-2 and _j==_steps:_out+=' ;'+_comment
+                            fo.write(_out+'\n');_written=_zout
+                        _travel+=_edge_len
+                    fo.record(_top_delta,_tot)
+                    last_e = last_e+_top_e if e_rel else _top_e
+                    px,py=_endx,_endy;_wr[0],_wr[1]=_endx,_endy
+                    cur_z_e=_base1;_top_written_z=_written
+                    stats['top_moves']=stats.get('top_moves',0)+1
+                    continue
+                if top_surface and _top_written_z is not None and (g or ga_top):
+                    _move=g or ga_top
+                    _source_z=_move[3]
+                    _xy=(_move[1] is not None or _move[2] is not None)
+                    # Before travel or retract, keep the nozzle above relief;
+                    # before ordinary extrusion restore the source's Z plane.
+                    if _xy and _source_z is not None and (_top_delta is None or _top_delta <= _MIN_E):
+                        raise ValueError('texture top: combined XYZ travel after relief unsupported')
+                    if _xy and (_top_delta is None or _top_delta <= _MIN_E):
+                        _safe=(_prev_z_e if _prev_z_e is not None else cur_z_e)+_top_depth+.20
+                        if _safe>_top_written_z+.0005:
+                            fo.write('G0 Z%.3f F300 ; R2-TEXTURE top clearance\n'%_safe)
+                            fo.write('G1 F%g ; R2-TEXTURE restore feed\n'%_modal_feed)
+                            _top_written_z=round(_safe,3)
+                    elif _top_delta is not None and _top_delta>_MIN_E:
+                        if _prev_z_e is not None:
+                            fo.write('G0 Z%.3f F300 ; R2-TEXTURE restore source plane\n'%_prev_z_e)
+                            fo.write('G1 F%g ; R2-TEXTURE restore feed\n'%_modal_feed)
+                        _top_written_z=None
+                    if _source_z is not None:
+                        _top_written_z=None
                 if (g and g[0] == 'G1' and (cur_outer or (cur['all_is_wall'] if _active_obj_name[0] is not None else all_is_wall)
                                             or (cur_inner and mode == 'BUMPS'))
                         and g[4] is not None and (g[4] if e_rel else g[4] - last_e) > _MIN_E
@@ -3793,6 +3937,8 @@ def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 'arc_loops': len(loops231), 'arc_fallback': _st231['fb'],
                 'subdivisions': stats.get('subdivisions', 0),
                 'sample_step_mm': 1.5,
+                'top_surface': bool(top_surface), 'top_moves': stats.get('top_moves',0),
+                'top_depth': _top_depth if top_surface else 0.0,
                 'deep': bool(_deep),
                 'displace': bool(_displace273),
                 'z_coh': bool(_displace273 and bump_pattern != 'MAP'),
@@ -3830,7 +3976,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                   bump_amp=0.35, direction='OUT', bed=None, version=1,
                   seed=91, zsize=None, map_file=None,
                   map_mode='TILE', map_pos='CENTER', tilt=False, progress=None,
-                  blur=0.0, tick=None, name_hint=None):
+                  blur=0.0, tick=None, name_hint=None, top_surface=False):
     """Texture a stable source, privately normalizing known relative XYZ."""
     import tempfile
     from r2_transform_safety import normalize_relative_xyz, source_revision, _digest
@@ -3842,7 +3988,8 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                   bump_pattern=bump_pattern, bump_scale=bump_scale, bump_amp=bump_amp,
                   direction=direction, bed=bed, version=version, seed=seed,
                   zsize=zsize, map_file=map_file, map_mode=map_mode, map_pos=map_pos,
-                  tilt=tilt, progress=progress, blur=blur, tick=tick, name_hint=name_hint)
+                  tilt=tilt, progress=progress, blur=blur, tick=tick, name_hint=name_hint,
+                  top_surface=top_surface)
     revision = source_revision(src)
     digest = _digest(src, tick)
     if source_revision(src) != revision:

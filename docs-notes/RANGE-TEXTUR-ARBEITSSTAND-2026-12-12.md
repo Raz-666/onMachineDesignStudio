@@ -86,3 +86,7 @@ Mehrere zuvor an Umfangs- oder Höhenwicklungen springende prozedurale Texturfel
 Range druckt kurze Polygonkanten wieder statt sie wegen einer 0,05-mm-Schwelle zu verlieren; Schlitz-Reisewege verwenden das tatsächliche Polygon statt seines großen Umkreises. Die erzeugten Floor- und Cap-Pfade wurden für drei Öffnungsformen einschließlich Strangbreite geprüft.
 
 Scale reicht die getrennte Schlusskurve nun auch ohne Zusatzpunkte durch Queue und Toolchain an die tatsächlich erzeugte Bahn weiter. Alte Einstellungen ohne diese Auswahl behalten die bisherigen Kurven. Oberseiten-Texturierung und flächenübergreifendes Mapping bleiben offen.
+
+## Experimentelle Oberseitenprägung
+
+BUMPS kann optional erkannte Top-Surface-Bahnen in tatsächliche XYZ/E-Teilstrecken mit maximal 0,12 mm Relief wandeln. Wand und Oberseite teilen ein räumliches Feld; LCD, Queue-Snapshot und Toolchain reichen die Option weiter. FUZZY, DISPLACE, MAP, Nahtmuster, Tilt und Blur sind in Kombination gesperrt. Höhere Folgeextrusion und kombinierte XYZ-Reisen nach Relief werden konservativ abgewiesen. Die Maßnahme ersetzt keine allgemeine Kollisionserkennung, insbesondere nicht gegen Nachbarobjekte oder bei Firmware-Retract; keine Hardwarefreigabe. Fehlende Top-Tags bleiben ungeprägt. Weitere Tests, Handbuch- und Release-Gesamtabnahme sowie der Quellen-Einzelabgleich sind offen. Dieser Stand ist kein installierbares Release.

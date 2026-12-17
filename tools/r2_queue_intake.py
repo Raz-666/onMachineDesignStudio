@@ -1650,6 +1650,7 @@ class QueueIntake:
                       'texture_map_pos': gcmd.get('MAPPOS', 'CENTER'),
                       'texture_tilt': gcmd.get_int('TILT', 0, minval=0, maxval=1),
                       'texture_blur': gcmd.get_float('BLUR', 0.),
+                      'texture_top': gcmd.get_int('TOP', 0, minval=0, maxval=1),
                       'texture_dir': gcmd.get('DIR', 'OUT'),
                       'gen_version': gcmd.get_int('VERSION', 1, minval=1, maxval=99)}
         machine=snapshot_machine(self.printer,self.reactor.monotonic())

@@ -353,6 +353,7 @@ def system_step_runner(tool, params, bed=None, nozzle=.4, multi=False, plate_ind
                 map_pos=str(_pick(params,'map_pos','texture_map_pos',default='CENTER')).upper(),
                 tilt=str(_pick(params,'tilt','texture_tilt',default='OFF')).upper() in ('ON','1','TRUE','YES'),
                 blur=float(_pick(params,'blur','texture_blur',default=0)),
+                top_surface=str(_pick(params,'top_surface','texture_top',default=0)).lower() in ('1','true','on','yes'),
                 bump_pattern=str(_pick(params, 'pattern', 'bump_pattern',
                                        default='GRID')).upper(),
                 bump_scale=float(_pick(params, 'scale_mm', 'texture_scale',

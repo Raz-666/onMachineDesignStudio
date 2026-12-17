@@ -32688,6 +32688,7 @@ def _texture_watch_params(rv, map_path, bed):
         # by the TEXTURE_APPLY BLUR param and the LCD __blur row,
         # passed through to apply_texture(blur=...).
         blur=float(rv.get('texture_blur', 0.0) or 0.0),
+        top_surface=str(rv.get('texture_top',0)).lower() in ('1','true','on','yes'),
         # 26.37 NAMING: the preset NAME becomes the file marker (Tex..)
         name_hint=str(rv.get('texture_preset_name', '') or '')
                   .strip("'\"") or None,
