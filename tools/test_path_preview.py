@@ -42,6 +42,23 @@ class PathPreview(unittest.TestCase):
         self.file.write_text('; mode: PEN | draw Z 0.00 | travel capped 80mm/s\n_PLOT_START EXTRUDE=0\n')
         self.assertIsNone(plot_pen_height(self.file))
 
+    def test_filament_calibration_shows_deposited_dots_not_travel(self):
+        import r2_postproc as pp
+        from r2_path_preview import plot_filament_height
+        out, _ = pp.make_plot_cal(out_dir=self.temp.name, values={'plot_extrude':1}, preview=False)
+        z=plot_filament_height(out); self.assertEqual(.2,z)
+        seg,w=gcode_segments(out,plot_filament_z=z)
+        dots=[a for a,b in seg if a==b]
+        self.assertEqual(63,len(dots)); self.assertEqual(63,len(set(dots)))
+        ordinary,_=gcode_segments(out)
+        self.assertFalse(any(a==b for a,b in ordinary))
+        self.assertGreater(len(seg),len(ordinary))
+
+    def test_filament_no_false_dot_for_retract_recovery(self):
+        self.file.write_text('G90\nM83\nG1 X3 Y4 Z0.2\nG1 E-1\nG1 Z0.2\nG1 E1\n')
+        seg,_=gcode_segments(self.file,plot_filament_z=.2)
+        self.assertEqual([],seg)
+
     def test_limit(self):
         self.file.write_text('v 0 0 0\nv 1 0 0\nl 1 2\n')
         with self.assertRaises(ValueError):obj_segments(self.file,max_segments=0)

@@ -708,7 +708,7 @@ def _persist_locked(root, kind, values, request_id):
     whose commit outcome is uncertain must be inspected rather than retried
     with another id. Source revision is captured at acceptance time.
     """
-    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized', 'statusplot') or not isinstance(values, dict):
+    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized', 'statusplot', 'plotcal') or not isinstance(values, dict):
         raise ValueError('invalid request')
     if len(request_id) != 32 or any(c not in '0123456789abcdef' for c in request_id):
         raise ValueError('invalid request id')
@@ -750,7 +750,7 @@ def _persist_locked(root, kind, values, request_id):
             saved=json.dumps(jobs,ensure_ascii=True,sort_keys=True,separators=(',',':'),allow_nan=False)
         values['framelist_jobs']=saved
     source_key = {'range': 'range_src', 'blocks': 'blocks_src', 'texture': 'texture_file',
-                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src', 'stringart': 'stringart_src', 'giftbox': 'giftbox_src', 'shape': 'shape_src', 'seal': 'seal_src', 'ties': 'tie_src', 'angles': 'angle_src', 'moldblank': 'mold_blank_src', 'frame': 'frame_src', 'framelist': 'framelist_src', 'bricks': 'brick_src', 'figures': 'figures_src', 'brickkit': 'brickkit_src', 'labels': 'label_src', 'botanicals': 'botanical_src', 'filefix': 'filefix_src', 'obj': 'obj_src', 'optimized': 'opt_src', 'statusplot': 'statusplot_src'}[kind]
+                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src', 'stringart': 'stringart_src', 'giftbox': 'giftbox_src', 'shape': 'shape_src', 'seal': 'seal_src', 'ties': 'tie_src', 'angles': 'angle_src', 'moldblank': 'mold_blank_src', 'frame': 'frame_src', 'framelist': 'framelist_src', 'bricks': 'brick_src', 'figures': 'figures_src', 'brickkit': 'brickkit_src', 'labels': 'label_src', 'botanicals': 'botanical_src', 'filefix': 'filefix_src', 'obj': 'obj_src', 'optimized': 'opt_src', 'statusplot': 'statusplot_src', 'plotcal': 'plotcal_src'}[kind]
     source = str(values.get(source_key) or '')
     if kind == 'brickkit' and not source:
         # INDEX is resolved once by the asynchronous intake, before SAVED.
@@ -785,7 +785,7 @@ def _persist_locked(root, kind, values, request_id):
                 or any(part in ('', '.', '..') for part in source.split('/'))
                 or any(ord(c) < 32 or ord(c) == 127 or c in '\\";#' for c in source)):
             raise ValueError('invalid brick kit source')
-    is_spiral = kind in ('statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
+    is_spiral = kind in ('plotcal', 'statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     if is_spiral:
         source = ''
     if kind == 'plot' and (not source or source != source.strip() or source.startswith('/')
@@ -1319,7 +1319,7 @@ class QueueIntake:
 
     def cmd_submit(self, gcmd):
         kind = gcmd.get('KIND', '').lower()
-        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized', 'catalogplan', 'statusplot') or not self.root:
+        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized', 'catalogplan', 'statusplot', 'plotcal') or not self.root:
             raise gcmd.error('R2 queue unavailable or unsupported request')
         # Copy only bounded primitives, never hold Klipper status objects in the
         # worker. SAVE_VARIABLE commands before this call have already executed.
@@ -1337,7 +1337,7 @@ class QueueIntake:
             gcmd.respond_info('[queue] Praxis preparation pending storage - source not yet accepted')
             return
         prefix = {'range': 'range_', 'blocks': 'blocks_', 'texture': 'texture_',
-                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_', 'stringart': 'stringart_', 'giftbox': 'giftbox_', 'shape': 'shape_', 'seal': 'seal_', 'ties': 'tie_', 'angles': 'angle_', 'moldblank': 'mold_', 'frame': 'frame_', 'framelist': 'framelist_', 'bricks': 'brick_', 'figures': 'figures_', 'brickkit': 'brickkit_', 'labels': 'label_', 'botanicals': 'botanical_', 'filefix': 'filefix_', 'obj': 'obj_', 'optimized': 'opt_', 'statusplot': 'statusplot_'}[kind]
+                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_', 'stringart': 'stringart_', 'giftbox': 'giftbox_', 'shape': 'shape_', 'seal': 'seal_', 'ties': 'tie_', 'angles': 'angle_', 'moldblank': 'mold_', 'frame': 'frame_', 'framelist': 'framelist_', 'bricks': 'brick_', 'figures': 'figures_', 'brickkit': 'brickkit_', 'labels': 'label_', 'botanicals': 'botanical_', 'filefix': 'filefix_', 'obj': 'obj_', 'optimized': 'opt_', 'statusplot': 'statusplot_', 'plotcal': 'plotcal_'}[kind]
         values = {str(k): v for k, v in variables.items()
                   if str(k).startswith(prefix) or k in ('material', 'gen_version')}
         if kind == 'statusplot':
@@ -1419,6 +1419,8 @@ class QueueIntake:
             values.update(stringart_pattern=gcmd.get_int('PATTERN', 0, minval=0, maxval=1),
                           stringart_src=gcmd.get('SOURCE', ''), stringart_src_rev=gcmd.get('SOURCE_REV', ''),
                           material=variables.get('material', 'PLA'))
+        elif kind == 'plotcal':
+            values = {key: variables[key] for key in PLOT_SETTING_KEYS if key in variables}
         elif kind == 'plot':
             values = {key: variables[key] for key in PLOT_SETTING_KEYS if key in variables}
             values['plot_src'] = gcmd.get('SOURCE')

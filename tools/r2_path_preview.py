@@ -87,7 +87,7 @@ def _pairs(points):
         previous=point
 
 
-def gcode_segments(path, max_segments=None, tick=None, segments=None):
+def gcode_segments(path, max_segments=None, tick=None, segments=None, plot_filament_z=None):
     state = Shadow(assume_klipper_defaults=True, enable_arcs=True,
                    klipper_passive=True, verified_r2_passive=True)
     segments = [] if segments is None else segments
@@ -97,6 +97,7 @@ def gcode_segments(path, max_segments=None, tick=None, segments=None):
     retract_base = None
     retract_active = False
     retract_z_commanded = False
+    previous_dot_down = False
     with open(path, 'r', encoding='utf-8', errors='replace') as stream:
         for number, line in enumerate(stream, 1):
             if tick and number % 2048 == 0: tick()
@@ -106,6 +107,7 @@ def gcode_segments(path, max_segments=None, tick=None, segments=None):
             # or the matching G11 undoes a hop with no intervening Z command.
             code=line.split(';',1)[0].strip().upper()
             if code == 'G10':
+                previous_dot_down = False
                 warnings.add('Firmware-Retract/Z-Hop nur eingeschränkt modelliert')
                 if not retract_active:
                     retract_base=state.position['Z'] if state.xyz_absolute is True else None
@@ -114,6 +116,7 @@ def gcode_segments(path, max_segments=None, tick=None, segments=None):
                 state.invalidate_axes(('Z',))
                 continue
             if code == 'G11':
+                previous_dot_down = False
                 warnings.add('Firmware-Retract/Z-Hop nur eingeschränkt modelliert')
                 if retract_active and retract_base is not None and (
                         not retract_z_commanded or state.position['Z'] == retract_base):
@@ -125,6 +128,15 @@ def gcode_segments(path, max_segments=None, tick=None, segments=None):
                 continue
             rec = state.process(line, number)
             kind = rec['kind']
+            was_dot_down = previous_dot_down
+            if kind in ('move', 'arc'):
+                p = rec.get('parameters', {})
+                end_z = rec['end_mm'].get('Z')
+                previous_dot_down = (plot_filament_z is not None and kind == 'move' and
+                    rec.get('command') == 'G1' and 'Z' in p and not any(k in p for k in ('X','Y','E')) and
+                    end_z is not None and abs(end_z - plot_filament_z) < 1e-6)
+            elif kind not in ('empty', 'comment'):
+                previous_dot_down = False
             if retract_active and kind in ('move','arc') and 'Z' in rec.get('parameters',{}):
                 retract_z_commanded=True
             if kind in ('unknown','tool'):
@@ -162,6 +174,13 @@ def gcode_segments(path, max_segments=None, tick=None, segments=None):
             # Use two streaming passes rather than materialising long arcs.
             fraction = deposited / e
             length_total=sum(math.dist(a,b) for a,b in _pairs(points()))
+            if (length_total <= 1e-12 and was_dot_down and kind == 'move' and
+                    rec.get('command') == 'G1' and 'E' in rec.get('parameters', {}) and
+                    not any(k in rec.get('parameters', {}) for k in ('X','Y','Z'))):
+                point=tuple(end[axis] for axis in 'XYZ')
+                if max_segments is not None and len(segments) >= max_segments:
+                    raise ValueError('Vorschau überschreitet Segmentgrenze')
+                segments.append((point,point))
             cut=length_total * (1.0-fraction)
             for a,b in _pairs(points()):
                 length=math.dist(a,b)
@@ -180,24 +199,30 @@ def gcode_segments(path, max_segments=None, tick=None, segments=None):
     return segments, sorted(warnings)
 
 
-def plot_pen_height(path):
-    """Identify our generated pen plots using both header and start command.
-
-    The numerical drawing height is a generator setting, not a guess based on
-    the lowest encountered Z. Foreign files and filament plots are excluded.
-    """
+def _plot_mode_height(path, mode, extrude):
+    """Identify only R2-generated plot files with matching mode and header."""
     import re
     with open(path,'r',encoding='utf-8',errors='replace') as stream:
         head=stream.read(262144)
     if not re.search(r'(?m)^; R2-PLOT\b',head):return None
-    match=re.search(r'(?im)^; mode:\s*PEN\s*\|\s*draw Z\s+([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*\|',head)
+    match=re.search(r'(?im)^; mode:\s*'+mode+r'\s*\|\s*draw Z\s+([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*\|',head)
     starts=re.findall(r'(?im)^_PLOT_START\b([^;\n]*)',head)
     if not match or len(starts)!=1:return None
     words=starts[0].upper().split()
-    extrude=[word for word in words if word.startswith('EXTRUDE=')]
-    if extrude!=['EXTRUDE=0']:return None
+    found=[word for word in words if word.startswith('EXTRUDE=')]
+    if found!=['EXTRUDE=%d'%extrude]:return None
     z=float(match.group(1))
     return z if math.isfinite(z) else None
+
+
+def plot_pen_height(path):
+    """Return the drawing height only for an identified R2 pen plot."""
+    return _plot_mode_height(path, 'PEN', 0)
+
+
+def plot_filament_height(path):
+    """Return the drawing height only for an identified R2 filament plot."""
+    return _plot_mode_height(path, 'FILAMENT', 1)
 
 
 def pen_segments(path, draw_z, tick=None, segments=None):

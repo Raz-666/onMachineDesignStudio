@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.90'
+POSTPROC_RELEASE = 'R2-2026-12-12.91'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -20767,7 +20767,7 @@ COLORPIC_DEFAULTS = {
 }
 
 
-def make_plot_cal(out_dir='.', version=1, var_path=None):
+def make_plot_cal(out_dir='.', version=1, var_path=None, values=None, preview=True):
     """R122: pen-plotter calibration test plot - offset, dot raster, lines.
 
     One page, three tests (pen OR filament mode - _plot_write decides):
@@ -20780,6 +20780,8 @@ def make_plot_cal(out_dir='.', version=1, var_path=None):
          pairs 0.5mm apart (line width / bleed) and concentric circles
          (curve smoothness - servo/pen lag shows as wobble).
     """
+    v = dict(values) if values is not None else (_read_vars(var_path) if var_path else {})
+    extrude = str(v.get('plot_extrude', 0)).strip().lower() in ('1', 'true', 'on', 'yes')
     W, H = 100.0, 140.0
     polys = []
     # ---- offset: border + corner ticks + center cross ----
@@ -20824,7 +20826,7 @@ def make_plot_cal(out_dir='.', version=1, var_path=None):
                ' (live: speed %, babystepping = pen pressure)']
     out, fname, n = _publish_generated_callback(
         out_dir, 'Calibration', 'Plot',
-        lambda path: _plot_write(path, polys, notes, var_path=var_path))
+        lambda path: _plot_write(path, polys, notes, values=v, extrude=extrude), preview=preview)
     info = {'file': fname, 'kind': 'plotcal', 'dots': n_dots,
             'strokes': len(polys) - n_dots, 'area': (W, H), 'lines': n}
     return out, info
@@ -32510,7 +32512,7 @@ def _texture_watch_params(rv, map_path, bed):
 def _intake_payload(kind, snapshot, directory):
     """Convert the saved Klipper snapshot without refreshing its revisions."""
     values = dict(snapshot['values'])
-    no_source = kind in ('statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
+    no_source = kind in ('plotcal', 'statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     revision = tuple(snapshot.get('revision') or ())
     if no_source:
         if snapshot.get('source') or revision:
@@ -32545,7 +32547,26 @@ def _intake_payload(kind, snapshot, directory):
     def frozen_nozzle():return payload['machine']['nozzle'] if 'machine' in payload else _gen_nozzle(directory)
     if snapshot.get('source_copy'):
         payload['source_copy'] = snapshot['source_copy']
-    if kind == 'statusplot':
+    if kind == 'plotcal':
+        from r2_queue_intake import PLOT_SETTING_KEYS
+        settings = {}
+        for key in PLOT_SETTING_KEYS:
+            if key not in values: continue
+            value = values[key]
+            if key in ('plot_algorithm', 'plot_text_font'):
+                if not isinstance(value, str) or len(value) > 80: raise ValueError('invalid plot setting ' + key)
+            else:
+                try:
+                    numeric = float(value)
+                except (TypeError, ValueError):
+                    if isinstance(value, str) and value.lower() in ('true', 'false'):
+                        numeric = 1.0 if value.lower() == 'true' else 0.0
+                        value = int(numeric)
+                    else: raise ValueError('invalid plot setting ' + key)
+                if not math.isfinite(numeric): raise ValueError('invalid plot setting ' + key)
+            settings[key] = value
+        payload['values'] = settings
+    elif kind == 'statusplot':
         from r2_queue_intake import STATUS_FIELDS, STATUS_VARIABLES, PLOT_SETTING_KEYS
         snap = json.loads(values.get('statusplot_snapshot', '{}'))
         if not isinstance(snap, dict) or set(snap) != {'status', 'values', 'timestamp', 'version'}:
@@ -34998,14 +35019,14 @@ def watch(directory, interval=5.0, once=False):
     def _durable_job(kind, payload):
         # Journal records are data, not executable Python. Constrain the source
         # again after reboot and refuse ordinary file replacement/edits.
-        no_source = kind in ('statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals', 'catalogplan') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
+        no_source = kind in ('plotcal', 'statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals', 'catalogplan') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
         revision = tuple(payload.get('revision') or ())
         def run():
             # Final publication receipts belong to the durable id, not the
             # transient worker thread. Finish them before running a generator
             # again after power loss.
             receipt_kinds=('filefix','labels','shape','seal','ties','angles','moldblank','frame','framelist',
-                           'bricks','figures','brickkit','giftbox','stringart','plot','statusplot','litho',
+                           'bricks','figures','brickkit','giftbox','stringart','plot','statusplot','plotcal','litho',
                            'colorpic','stencil','toolchain','mold','range','scale','twist','mirror',
                            'cake','texture','optimized','obj')
             job_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None)
@@ -35724,6 +35745,13 @@ def watch(directory, interval=5.0, once=False):
                     target = os.path.join(output_dir, stem + '-StringArt.gcode')
                     outputs = _publish_final([(output, target)], collision=lambda p: os.path.join(
                         output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
+            elif kind == 'plotcal':
+                import tempfile
+                output_dir = _gensub(directory, 'plotcal')
+                with tempfile.TemporaryDirectory(prefix='.r2plotcal-', dir=output_dir) as private:
+                    staged, info = make_plot_cal(out_dir=private, values=payload['values'], preview=False)
+                    outputs = _publish_final([(staged, os.path.join(output_dir, info['file']))],
+                                             collision=_preview_group_collision, tick=_job_tick)
             elif kind == 'statusplot':
                 import tempfile
                 output_dir = _gensub(directory, 'plotcal')

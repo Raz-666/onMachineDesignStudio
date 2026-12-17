@@ -416,3 +416,13 @@ fortgesetzt; Ausgabe und Pfadvorschau verwenden den dauerhaften Ausgabebeleg.
 Fehlende Messwerte erscheinen als Fragezeichen statt als erfundene Nullwerte.
 Der ältere Nonce-Aufruf bleibt aus Kompatibilitätsgründen synchron; der normale
 Makro-/LCD-Aufruf nutzt die Queue. Das Resonanzdiagramm bleibt bislang synchron.
+
+## Fortschritt .91: Plotterkalibrierung und Punktvorschau
+
+PLOT_CAL speichert jede Anforderung mit eigenen Plottereinstellungen in der
+Queue und setzt nach Neustart fort. Die bisher ignorierte Auswahl Filament
+wird im Kalibrierbogen tatsächlich als Extrusion ausgegeben. Ergebnis und
+Vorschau gehören zum dauerhaften Beleg. Erkannte R2-Filamentplots zeigen auch
+Punkte mit expliziter punktförmiger Extrusion; bloßes Zurücknehmen und
+Wiederherstellen von Filament wird dabei nicht als Punkt dargestellt.
+Historische Nonce-Anfragen bleiben aus Kompatibilitätsgründen synchron.

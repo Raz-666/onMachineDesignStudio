@@ -5,7 +5,7 @@ its own staged file, never a neighbouring filename or a copied source image.
 """
 import os
 from r2_path_preview import (gcode_segments, obj_segments, render_png, SegmentSpool,
-                             plot_pen_height, pen_segments)
+                             plot_pen_height, plot_filament_height, pen_segments)
 from r2_preview_data import is_preview
 
 
@@ -38,7 +38,8 @@ def prepare(pairs, tmpdir, tick=None, allow_gcode=True, max_entries=512, embed_m
                 else:
                     draw_z=plot_pen_height(source)
                     if draw_z is None:
-                        _,warnings=gcode_segments(source,tick=tick,segments=segments)
+                        _,warnings=gcode_segments(source,tick=tick,segments=segments,
+                                                  plot_filament_z=plot_filament_height(source))
                     else:
                         _,warnings=pen_segments(source,draw_z,tick=tick,segments=segments)
                 if not segments:

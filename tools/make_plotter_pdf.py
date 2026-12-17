@@ -543,7 +543,11 @@ def build_pdf(out_pdf):
             'rekursiver Bezier-Glättung sowie unkomprimierte/Flate-komprimierte PDF-Vektorströme.',
             '<b>Kalibrierbogen (PLOT_CAL) & Statusbericht (PLOT_STATUS):</b> <b>PLOT_CAL</b> '
             'erzeugt den einseitigen 100×140-mm-Prüfbogen (Offset-Rahmen, 0,5-mm-Auflösungstest, '
-            'Kreisrundheit, 63 Stipple-Punkte); <b>PLOT_STATUS</b> lässt den Drucker seinen '
+            'Kreisrundheit, 63 Stipple-Punkte). Stift oder Filament vorher im Plottermenü auswählen: '
+            'Filament erzeugt jetzt tatsächlich Extrusionsbahnen. PLOT_CAL friert Einstellungen ein, '
+            'wartet nach Speicherbestätigung in der Queue und setzt nach Neustart fort; Ergebnis und '
+            'Vorschau stehen in Plot. Vor dem Start des Ergebnisses das passende Werkzeug vorbereiten. '
+            '<b>PLOT_STATUS</b> lässt den Drucker seinen '
             'eigenen Gesundheits- und Versionsbericht aufs Papier schreiben. Beim Start werden die '
             'verfügbaren Werte und Plottereinstellungen eingefroren. Nach der Speicherbestätigung '
             'wartet der Auftrag in der Queue und läuft auch nach einem Neustart weiter. Fehlende Werte '
