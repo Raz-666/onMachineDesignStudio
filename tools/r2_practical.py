@@ -567,8 +567,8 @@ def build_plate(source, payload, directory, tick=lambda:None, durable_id=None, f
         from r2_durable_output import recover
         resumed=recover(str(root),durable_id,tick=tick)
         if resumed is not None:return resumed, {'recovered':True}
-    if target.exists() and not target.is_symlink():
-        # Each batch folder and plate name belongs to this one queued job. A
+    if not durable_id and target.exists() and not target.is_symlink():
+        # Legacy callers have no durable output receipt. Each batch folder and plate name belongs to this one queued job. A
         # complete file may already have been linked before an unexpected stop.
         from r2_job_service import validate_job_output
         plan=json.loads((folder/'manifest.json').read_text(encoding='utf8'))
@@ -591,9 +591,17 @@ def build_plate(source, payload, directory, tick=lambda:None, durable_id=None, f
         else:
             outputs=publish_group([(str(stage),str(target))],tick=tick)
     try:
-        atomic(folder/(name+'.json'),(json.dumps(dict(status='GENERATED',batch=batch,
-               plate=payload['number'],total=payload['total'],file=name+'.gcode',
-               source_sha256=sha(Path(source).read_bytes()),output=proof),indent=2)+'\n').encode())
+        # This descriptive sidecar is not the queue's recovery receipt. Never
+        # replace a pre-existing file, even if an external writer created it.
+        actual=Path(outputs[0]).name
+        document=(json.dumps(dict(status='GENERATED',batch=batch,
+               plate=payload['number'],total=payload['total'],file=actual,
+               source_sha256=sha(Path(source).read_bytes()),output=proof),indent=2)+'\n').encode()
+        with tempfile.TemporaryDirectory(prefix='.plate-info-',dir=folder) as private:
+            sidecar=Path(private)/'receipt.json'
+            with sidecar.open('wb') as stream:
+                stream.write(document);stream.flush();os.fsync(stream.fileno())
+            publish_group([(str(sidecar),str(folder/(actual[:-6]+'.json')))])
     except OSError as exc:
         # The validated plate is already published and must not be discarded.
         print('[Bricks] plate receipt could not be written: %r' % exc,flush=True)

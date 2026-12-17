@@ -274,3 +274,16 @@ physische Druck- und Messvalidierung ist dadurch nicht ersetzt.
 227 gezielte Queue-, Wiederaufnahme-, Bricks-/Botanicals- und Kettentests
 bestanden; nach abschließenden Anpassungen 43 Integritäts-/Recovery-Tests erneut bestanden. Keine
 exklusive Fremdwriter-Sperre oder Garantie gegen alle Stromausfall-Szenarien.
+
+## Fortschritt .76: Bricksplatten, Kollisionen und Wiederanlauf
+
+Dauerhafte praktische Platten übernehmen keine bloß zufällig vorhandene
+Datei ohne eigenen Ausgabebeleg; sie veröffentlichen bei Kollision eine
+B-Variante. Batch- und Nachholbericht tragen den tatsächlichen Ausgabepfad.
+Wenn dieser Bericht nicht gespeichert werden kann, bleibt der Ausgabebeleg
+für automatischen Retry erhalten; vorhandene Ergebnisse werden wiederverwendet.
+Nebenberichte überschreiben keine Fremddateien. Eigene Strict-Platten
+vertrauen nur ihrem geprüften Plattenbeleg statt unbestätigten Planpfaden.
+239 gezielte Queue-/Bricks-/Botanicals-Tests bestanden, nach finalem fsync
+85 relevante Tests erneut bestanden. Das löst nicht die weiterhin offenen
+Originalquellen, Originaltreue oder mechanische Passung der Teile.

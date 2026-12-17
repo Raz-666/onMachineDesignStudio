@@ -190,6 +190,24 @@ class OwnedStrictRecovery(unittest.TestCase):
             doc=json.loads(report.read_text());self.assertEqual('DONE',doc['plates'][0]['status'])
             self.assertEqual(1,doc['plates'][0]['finished_quantity'])
 
+    def test_owned_job_does_not_trust_unverified_plan_paths(self):
+        import r2_postproc as pp
+        import r2_bricks_gcode
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir();db=DurableQueue(d);self.addCleanup(db.close)
+            state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            nodes=[copy.deepcopy(FUNCTIONS[n]) for n in ('_submit_strict_source_plates','_durable_job')]
+            exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<owned strict proof>','exec'),env)
+            manifest=Path(env['_submit_strict_source_plates'](source(prism(box(0,0,8,8))),basket(1),settings(),lambda:None)[0])
+            jid,kind,payload=db.queued()[0]
+            unrelated,_=pp.make_shape(shape='SQUARE',size_x=20,size_y=20,height=2,out_dir=str(root))
+            doc=json.loads(manifest.read_text());doc['plates'][0]['status']='DONE';doc['plates'][0]['files']=[Path(unrelated).name]
+            manifest.write_text(json.dumps(doc))
+            with patch.object(r2_bricks_gcode,'build',side_effect=RuntimeError('actual builder reached')):
+                with self.assertRaisesRegex(RuntimeError,'actual builder reached'):
+                    env['_durable_job'](kind,payload)()
+            self.assertTrue(Path(unrelated).is_file())
+
     def test_recovery_rejects_changed_output(self):
         from r2_strict_plate_recovery import recover
         import hashlib

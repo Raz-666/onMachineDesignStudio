@@ -209,3 +209,17 @@ Aufräum- und Berichtsschritte unabhängig weiter, auch wenn ein anderer Bereich
 oder ein einzelner alter Arbeitsordner fehlschlägt. Problematische Dateien
 werden nicht blind gelöscht; Fehler erscheinen im Log. Die Prüfungen sind
 keine exklusive Sperre gegen fremde Writer oder Hardwarefehler.
+
+## .76: identifizierte Bricksplatten und Berichtsnamen
+
+Dauerhafte Praxisplatten übernehmen eine bestehende Datei nur anhand ihres
+eigenen Ausgabebelegs. Ohne solchen Beleg wird bei belegtem Namen die fertige
+neue Platte mit B veröffentlicht; das fremde Original bleibt unangetastet.
+Der konkrete Name und Pfad wird in den Batchbericht und gegebenenfalls in
+den ursprünglichen Nachholbericht geschrieben. Ein Fehler beim Speichern
+dieser Angaben hält den Beleg für einen automatischen Wiederholungsversuch;
+das bereits erzeugte G-Code wird nicht erneut gesliced. Die optionale
+Nebeninformation überschreibt keine vorhandene Datei. Eigene Strict-Platten
+vertrauen bei der Wiederaufnahme ihrem eigenen geprüften Ausgabebeleg, nicht
+nur einer im Plan als fertig benannten Datei. Ältere nichtdauerhafte
+Kompatibilitätsaufrufe behalten ihren bisherigen Wiederaufnahmepfad.

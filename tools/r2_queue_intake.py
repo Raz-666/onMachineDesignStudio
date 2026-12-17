@@ -1531,7 +1531,7 @@ def complete_pending_part(root, parent, outputs):
     finally:os.close(fd)
 
 
-def mark_catalog_plate(root, plan_info, plate_id, quantity):
+def mark_catalog_plate(root, plan_info, plate_id, quantity, outputs=None):
     """Idempotently count a finished plate on the original set's manifest."""
     folder=plan_info.get('folder');plan=plan_info.get('plan');parent_id=plan_info.get('job_id')
     if (folder not in ('Bricks','BricksPractical') or
@@ -1539,6 +1539,18 @@ def mark_catalog_plate(root, plan_info, plate_id, quantity):
         not re.fullmatch(r'[0-9a-f]{32}',str(plate_id)) or
         (parent_id and not re.fullmatch(r'[0-9a-f]{32}',str(parent_id))) or
         type(quantity) is not int or quantity<1):raise ValueError('invalid catalog plate receipt')
+    output_refs=[]
+    if outputs is not None:
+        if not isinstance(outputs,(list,tuple)) or not outputs:raise ValueError('invalid catalog output list')
+        root_abs=os.path.abspath(root)
+        for output in outputs:
+            absolute=os.path.abspath(os.fspath(output))
+            if os.path.commonpath((root_abs,absolute))!=root_abs or absolute==root_abs:
+                raise ValueError('catalog output outside gcodes')
+            rel=os.path.relpath(absolute,root_abs).replace(os.sep,'/')
+            if any(part in ('','.','..') for part in rel.split('/')) or not rel.lower().endswith('.gcode'):
+                raise ValueError('invalid catalog output path')
+            output_refs.append(rel)
     path=os.path.join(root,folder,plan)
     for part in (os.path.join(root,folder),path):
         if os.path.islink(part) or not os.path.isdir(part):raise ValueError('unsafe catalog plan directory')
@@ -1553,11 +1565,19 @@ def mark_catalog_plate(root, plan_info, plate_id, quantity):
             item=next((p for p in doc.get('pending_parts',[]) if p.get('job_id')==parent_id),None)
             if item is None:raise ValueError('missing deferred position')
             done=item.setdefault('finished_plates',[])
-            if not any(p.get('job_id')==plate_id for p in done):done.append(dict(job_id=plate_id,quantity=quantity))
+            finished=next((p for p in done if p.get('job_id')==plate_id),None)
+            if finished is None:
+                finished=dict(job_id=plate_id,quantity=quantity);done.append(finished)
+            if output_refs:finished['files']=output_refs
         else:
             item=next((p for p in doc.get('plates',[]) if p.get('job_id')==plate_id),None)
             if item is None:raise ValueError('missing plate in catalog plan')
             item['status']='DONE';item['finished_quantity']=quantity
+            if output_refs:
+                item['files']=output_refs
+                if folder=='BricksPractical' and len(output_refs)==1:
+                    # The output may have acquired a B collision marker.
+                    item['file']=os.path.basename(output_refs[0])
         ready=sum(int(p.get('finished_quantity',1)) for p in doc.get('plates',[]) if p.get('status')=='DONE')
         ready+=sum(int(p.get('quantity',0)) for x in doc.get('pending_parts',[]) for p in x.get('finished_plates',[]))
         total=int(doc.get('requested_instances',0))
@@ -1566,6 +1586,9 @@ def mark_catalog_plate(root, plan_info, plate_id, quantity):
         try:
             with os.fdopen(tmpfd,'wb') as stream:stream.write(raw);stream.flush();os.fsync(stream.fileno())
             os.replace(tmp,manifest)
+            dirfd=os.open(path,os.O_RDONLY|getattr(os,'O_DIRECTORY',0))
+            try:os.fsync(dirfd)
+            finally:os.close(dirfd)
         finally:
             if os.path.exists(tmp):os.unlink(tmp)
         return ready,total

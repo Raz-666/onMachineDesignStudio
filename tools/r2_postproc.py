@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.75'
+POSTPROC_RELEASE = 'R2-2026-12-12.76'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -35150,7 +35150,7 @@ def watch(directory, interval=5.0, once=False):
                 entry=document['plates'][payload['number']-1]
                 if entry.get('job_id') != payload.get('job_id',entry.get('job_id')):
                     raise ValueError('strict plate job does not match plan')
-                if recovered is None and entry.get('status') == 'DONE':
+                if recovered is None and not payload.get('owned_output') and entry.get('status') == 'DONE':
                     from r2_job_service import validate_job_output
                     names=entry.get('files') or []
                     if names and all(isinstance(p,str) and not os.path.isabs(p) and
@@ -35236,12 +35236,21 @@ def watch(directory, interval=5.0, once=False):
                 if payload.get('job_id'):
                     try:
                         from r2_queue_intake import mark_catalog_plate
-                        progress=payload.get('progress_parent') or dict(folder='BricksPractical',plan='Batch-'+payload['batch'])
-                        ready,total=mark_catalog_plate(directory,progress,payload['job_id'],len(payload['instances']))
+                        own_plan=dict(folder='BricksPractical',plan='Batch-'+payload['batch'])
+                        progress=payload.get('progress_parent') or own_plan
+                        # Record the actual collision-resolved name before the
+                        # durable output receipt can be cleaned on completion.
+                        own_ready,own_total=mark_catalog_plate(directory,own_plan,payload['job_id'],len(payload['instances']),outputs=outputs)
+                        if progress == own_plan:
+                            ready,total=own_ready,own_total
+                        else:
+                            ready,total=mark_catalog_plate(directory,progress,payload['job_id'],len(payload['instances']),outputs=outputs)
                         _job_report('CATALOG_PROGRESS KEY=%s READY=%d TOTAL=%d'%(progress['plan'],ready,total))
                     except (OSError,ValueError,TypeError,KeyError) as error:
-                        print('[Bricks] Fortschritt nicht gespeichert: %r'%error,flush=True)
                         _JOB_STATE['catalog_progress_restored']=False
+                        # Keep the receipt and retry the report automatically;
+                        # a successful count must name the real published file.
+                        raise OSError('Bricks plate report could not be saved: %s' % error) from error
                 _job_report('RESPOND MSG="Bricks Platte %d/%d fertig"' % (payload['number'],payload['total']))
             elif kind == 'optimized':
                 import tempfile
