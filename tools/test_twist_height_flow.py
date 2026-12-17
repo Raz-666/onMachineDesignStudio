@@ -18,6 +18,57 @@ class TwistHeightFlow(unittest.TestCase):
         out,info=pp.apply_twist(str(src),deg=deg,out_dir=str(root))
         return Path(out).read_text(),info,root,src
 
+    def test_zero_and_fractional_angles_are_real_reusable_results(self):
+        from r2_output_names import insert_marker
+        import toolchain_steps
+        text='G90\nM83\nG0 X10 Y20 Z1\nG1 X210 Y20 E1\nG1 X210 Y200 Z2 E1\n'
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);src=root/'wide.gcode';src.write_text(text)
+            # The rectangle fits but its diagonal exceeds this bed.
+            result,info=pp.apply_twist(str(src),deg=0,out_dir=d,bed=(0,0,220,220))
+            self.assertEqual('wide-T0.gcode',Path(result).name)
+            self.assertEqual(text,src.read_text())
+            second,_=pp.apply_twist(result,deg=0,out_dir=d,bed=(0,0,220,220))
+            self.assertEqual('wide-T0-T0.gcode',Path(second).name)
+            small=root/'small.gcode';small.write_text('G90\nM83\nG0 X40 Y40 Z1\nG1 X60 Y40 Z11 E10\n')
+            for deg,marker in ((.1,'T0p1'),(-.1,'Tm0p1'),(.5,'T0p5')):
+                out,_=pp.apply_twist(str(small),deg=deg,out_dir=d)
+                self.assertEqual('small-'+marker+'.gcode',Path(out).name)
+                self.assertEqual('small-Mx-'+marker,insert_marker(Path(out).stem,'Mx'))
+            final=root/'chain.gcode'
+            toolchain_steps.system_step_runner('twist',{'deg':0},bed=(0,0,220,220))({},str(small),str(final))
+            self.assertTrue(final.is_file())
+
+    def test_zero_angle_persists_through_real_macro_intake(self):
+        import r2_queue_intake as intake
+        from r2_durable_queue import DurableQueue
+        from test_queue_intake import IntakeTests
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir();src=root/'part.gcode'
+            src.write_text('G90\nM83\nG0 X40 Y40 Z1\nG1 X60 Y40 Z11 E10\n')
+            rig,q=IntakeTests().rig(root);rig.register('_PACE',lambda c:None,extended=True)
+            rig.p['save_variables']['variables']['preview_file']=src.name
+            rig.cmd('TWIST_APPLY DEG=0');intake.persist(*q.pending.get_nowait())
+            db=DurableQueue(d);self.addCleanup(db.close)
+            jid,_,snap=db.queued()[0];payload=pp._intake_payload('twist',snap,str(root))
+            self.assertEqual(0,payload['args']['deg'])
+            db.upgrade_intake(jid,'twist',payload);db.close();src.unlink()
+            db=DurableQueue(d);self.addCleanup(db.close)
+            import ast,copy
+            from test_queue_lifecycle_block import QueueLifecycle,StopWorker,FUNCTIONS
+            state,reg,msg,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            nodes=[copy.deepcopy(FUNCTIONS['_durable_job'])]
+            exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<twist zero restart>','exec'),env)
+            jid,kind,payload=db.queued()[0]
+            env['_spawn_job']('twist',jid,env['_durable_job'](kind,payload),replay_id=jid)
+            rid=state['job_ids'][jid]
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            result=reg.get(rid);self.assertEqual('succeeded',result['state'],result)
+            self.assertEqual('part-T0.gcode',Path(result['outputs'][0]).name)
+            from r2_preview_data import is_preview
+            self.assertTrue(is_preview(result['outputs'][0]+'.png.gcode'))
+
     def test_diagonal_height_changing_move_follows_curve_and_xy_flow(self):
         for deg in (90,-90,360):
             with self.subTest(deg=deg):

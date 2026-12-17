@@ -333,13 +333,13 @@ def _fig_overhang_nomogram(out_png):
                 fill='#eef4fb', width=1)
     d.text((lx + 10, ly + 12), 'Zonen (Spurbreite w = 0,44 mm):',
            font=font(13, bold=True), fill='#1c4e8c')
-    d.text((lx + 10, ly + 34), 'Grün  (<= 0,22 mm): <= 45° Überhang, blind sicher',
+    d.text((lx + 10, ly + 34), 'Grün: rechnerisch <= 0,22 mm Versatz',
            font=f_xs, fill='#1e7d32')
     d.text((lx + 10, ly + 56), 'Gelb  (0,22..0,33 mm): starke Bauteilkühlung nötig',
            font=f_xs, fill='#9c6500')
     d.text((lx + 10, ly + 78), 'Rot   (> 0,33 mm): Raupe hängt in der Luft!',
            font=f_xs, fill='#b3261e')
-    d.text((lx + 10, ly + 104), 'Kopfformel: |DEG|_sicher ≈ 63 · H / r',
+    d.text((lx + 10, ly + 104), 'Orientierung: |DEG| ≈ 63 · H / r',
            font=font(13, bold=True), fill='#1c4e8c')
 
     im.save(out_png)
@@ -387,7 +387,7 @@ def build_pdf(out_pdf):
             [
                 ['Menüpfad am Display', 'Pre-Print > Tools > Twist  (3 Zeilen)'],
                 ['G-Code-Makro / Engine', 'TWIST_APPLY  ->  r2_postproc.apply_twist()'],
-                ['Drehwinkel-Bereich (DEG)', '-720° .. +720° (Schritt 5° am Rad; Sperre |DEG| < 0,5°)'],
+                ['Drehwinkel-Bereich (DEG)', '-720° .. +720° (Schritt 5° am Rad; 0° ist erlaubt)'],
                 ['Vorzeichen-Konvention', '+DEG = gegen Uhrzeigersinn (CCW), -DEG = im Uhrzeigersinn (CW)'],
                 ['Extrusions-Behandlung', 'Gleiche Höhe: E gleich; Spiralwege: E nach XY-Weglänge'],
                 ['Bettwächter-Geometrie', 'Umkreis 2 · R_circ <= Bettbreite + 0,5 mm'],
@@ -399,17 +399,16 @@ def build_pdf(out_pdf):
         doc.add_cover(
             kicker='PRE-PRINT-GEOMETRIE-MODIFIKATOR · MATHEMATIK & BLINDBEDIENUNG (D4)',
             titel='Twist — Helikale Z-Rotation',
-            untertitel='Isometrische Schicht-für-Schicht-Verdrehung um die Bauteil-Hochachse, Umkreis-Bettwächter und Überhang-Grenzwinkel ohne Slicer',
+            untertitel='Höhenabhängige Verdrehung, Weglängen und Umkreis-Bettprüfung ohne Slicer',
             absaetze=[
                 'Twist verwandelt prismatische Körper, Vasen, Säulen, Zahnräder oder '
                 'Lampenschirme direkt am Drucker in kontinuierlich verdrillte Helices: '
                 'Schicht 1 startet unverdreht bei 0°, die oberste Druckschicht endet exakt '
                 'beim gewählten Winkel DEG (-720° bis +720°, bis zu zwei volle Umdrehungen).',
                 'Dieses Fachheft zeigt die SO(2)-Rotationsmathematik hinter apply_twist() '
-                '(R216), beweist die strenge Extrusions-Invarianz (det R = +1), erklärt den '
-                'Umkreis-Bettwächter beim Schwenken von Rechteck-Diagonalen und gibt dir '
-                'eine einfache Kopfrechenformel an die Hand, mit der du blind vor dem Drucker '
-                'entscheidest, wie viel Grad dein Bauteil ohne Stützstruktur verträgt.',
+                '(R216), erklärt die Isometrie auf gleicher Höhe und die Weglängenanpassung '
+                'bei Höhenänderungen sowie die konservative Umkreis-Bettprüfung. Die '
+                'Überhangrechnung ist eine Orientierung, kein Nachweis der Druckbarkeit.',
             ],
             tabelle=cover_tbl,
         )
@@ -426,10 +425,9 @@ def build_pdf(out_pdf):
             'der Bettmitte (t_x, t_y) im Ordner <b>Twist/</b> ab.'
         )
         st += B(
-            '<b>Schutz gegen Mikro-Splitterwinkel:</b> Winkel mit <b>|DEG| &lt; 0,5°</b> '
-            'werden sowohl im Makro <b>TWIST_APPLY</b> als auch in <b>apply_twist()</b> '
-            'abgelehnt (0° ändert nichts; 0,1°..0,4° erzeugt nur Rundungstreppen an geraden '
-            'Wänden ohne sichtbaren Effekt).',
+            '<b>Null und kleine Winkel:</b> 0° erzeugt einen eigenen, zentrierten '
+            'Kettenschritt ohne Verdrehung. Kleine Dezimalwinkel sind über die Konsole '
+            'möglich; ihre sichtbare Wirkung hängt auch von der Koordinatenrundung ab.',
             '<b>Z-Hop-Festigkeit:</b> Genau wie bei Scale/Taper normiert α(z) ausschließlich '
             'auf <b>[ezmin, ezmax]</b> (Züge mit E &gt; 0). Ein Park-Anheben am Druckende '
             'drückt den Kopfwinkel niemals unter den eingestellten Zielwert.',
@@ -511,11 +509,11 @@ def build_pdf(out_pdf):
         st += FORMULA(
             'Δs(r) = r · Δα = r · (π / 180°) · (|DEG| / H_obj) · h_layer<br/>'
             'tan(φ_Überhang) = Δs(r) / h_layer = r · (π / 180°) · (|DEG| / H_obj)<br/>'
-            'Sichere 50-%-Raupenauflage (Δs <= 0,5 · w_Spur):<br/>'
+            'Modellannahme 50-%-Raupenauflage (Δs <= 0,5 · w_Spur):<br/>'
             '|DEG|_max ≈ (180° / π) · (0,5 · w_Spur · H_obj) / (r · h_layer)',
             note='Für Standarddruck (0,4-mm-Düse, Spurbreite w_Spur ≈ 0,44 mm, Schichthöhe '
                  'h_layer = 0,20 mm) ist 0,5·w/h_layer = 1,10 (entspricht ~48° Überhang) -> '
-                 'Faustformel fürs Kopfrechnen:  |DEG|_sicher ≈ 63 · H_obj / r !'
+                 'Orientierungsformel:  |DEG| ≈ 63 · H_obj / r; keine Druckgarantie.'
         )
         st += P(
             '<b>Wichtig für eckige Bauteile:</b> Bei einem Quadrat der Kantenlänge W sitzen '
@@ -535,7 +533,7 @@ def build_pdf(out_pdf):
         st.append(IMG(fig2, width_mm=168))
         st += CAP(
             'Abb. 2 — Seitlicher Raupenversatz Δs pro 0,2-mm-Schicht bei H = 60 mm Bauteilhöhe: '
-            'Kleine Radien (grün, r=20 mm) erlauben fast 200° blind; große Radien (rot, r=70 mm) '
+            'Kleine Radien (grün, r=20 mm) erreichen den Modellwert später; große Radien (rot, r=70 mm) '
             'erreichen die 50-%-Auflagegrenze bereits knapp über 50°.'
         )
 
@@ -561,7 +559,7 @@ def build_pdf(out_pdf):
             'Vorzeichen). Klick speichert.',
             '<b>Zeile 3 — Zwei-Klick-Start:</b> Zwei Rasten runter auf <b>&gt; Apply</b>. '
             '1. Klick schärft scharf (<b>&gt; AGAIN = start</b>), 2. Klick startet den Job -> '
-            'Ergebnis liegt in <b>Twist/&lt;Stamm&gt;_TWR&lt;DEG&gt;.gcode</b>.',
+            'Ergebnis liegt in <b>Twist/&lt;Stamm&gt;-T&lt;Winkel&gt;.gcode</b>.',
         )
         st += SP(2)
         st.append(BOX(
@@ -572,7 +570,7 @@ def build_pdf(out_pdf):
                 'passt bei beliebigem Drehwinkel!',
                 '• <b>Hält die Wand ohne Stützen?</b> Merke dir <b>60 × Höhe / Radius</b>: '
                 'Ist dein Teil 80 mm hoch und hat 30 mm Radius (Ø 60 mm), sind '
-                '60 × 80 / 30 = <b>160°</b> völlig unkritisch druckbar.',
+                '60 × 80 / 30 = <b>160°</b> als grober Modellwert; das ist keine Druckgarantie.',
                 '• <b>Konsolen-Kurzform:</b> <b>TWIST_APPLY DEG=90</b> oder gezielt '
                 '<b>TWIST_APPLY DEG=-180 FILE=lampe.gcode</b>.',
             ],
@@ -611,7 +609,7 @@ def build_pdf(out_pdf):
             'Durchmesser <b>50 · √2 = 70,7 mm</b>! Gleichzeitig stimmt die Gesamt-Extrusion '
             '<b>ΣΔE\'</b> über sämtliche fünf Drehwinkel von -120° bis +360° bis auf die '
             'fünfte Nachkommastelle (Rundung der 5-stelligen E-Ausgabe) mit der Quelldatei '
-            'überein — der numerische Beweis der euklidischen Isometrie.'
+            'überein für diese Probe mit Extrusion auf gleicher Höhe. Bei Höhenänderung kann E abweichen.'
         )
 
         doc.render()

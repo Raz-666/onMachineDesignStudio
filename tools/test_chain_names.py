@@ -24,6 +24,8 @@ class ChainNames(unittest.TestCase):
         self.assertEqual('S100100165',scale_marker(1,1,mid_y=1.65))
         self.assertEqual('S100150200200',scale_marker(1,1,2,2,mid_y=2,mid_pos=50))
         self.assertEqual('Tm45',twist_marker(-45));self.assertEqual('T45',twist_marker(45))
+        self.assertEqual('T0p1',twist_marker(.1));self.assertEqual('Tm0p25',twist_marker(-.25))
+        self.assertEqual('vase-Mx-Tm0p25B',insert_marker(b_suffix('vase-Tm0p25.gcode'),'Mx'))
     def test_preset_tag_roundtrip_is_bounded_and_safe(self):
         p=toolchain.params_from_vars('texture',{'texture_pattern':'RIDGES','texture_scale':10,'texture_zsize':10,'texture_amp':.35,'texture_preset_name':'Naht-Rinde sanft'})
         self.assertEqual('NahtRindeSanft',p['preset_tag'])

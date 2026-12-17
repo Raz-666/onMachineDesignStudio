@@ -285,6 +285,16 @@ class SystemAdapterTests(unittest.TestCase):
         # Ausgabe ist ein echte Range-Extrakt: PRINT_END der Range-Engine.
         self.assertIn('R2-RANGE', body)
 
+    def test_zero_and_fractional_twist_work_as_repeated_chain_steps(self):
+        plan=self._plan([{'tool':'twist','params':{'deg':0}},
+                         {'tool':'twist','params':{'deg':.25}},
+                         {'tool':'twist','params':{'deg':0}}])
+        report=self._run(plan)
+        self.assertTrue(report['ok'],report['error'])
+        self.assertEqual(['success']*3,[step['state'] for step in report['steps']])
+        self.assertEqual(2,len(report['temp_deleted']))
+        self.assertIn('0.25 deg',open(report['final_output'],encoding='utf-8').read())
+
     def test_full_chain_range_scale_twist(self):
         plan = self._plan([
             {'tool': 'range', 'params': {'start': 2, 'end': 5}},

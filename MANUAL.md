@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.86`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.87`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -2479,7 +2479,7 @@ or obstacle clearance. Unclassified contours use a path-relative fallback.
 Inspect the actual output in a viewer before use.
 
 A preflight rejects unsupported coordinate states, including relative XYZ
-movement, coordinate resets other than `G92 E`, unit/offset or tool changes,
+with unknown starting axes, coordinate resets other than `G92 E`, unit/offset or tool changes,
 arcs without explicit X and Y, and textured single-axis extrusion. Some valid
 slicer files are therefore refused rather than partially textured. Single-axis
 infill remains supported when wall markers identify it as non-textured. The
@@ -2765,14 +2765,13 @@ Twist the SELECTED file around its own axis: **Deg** (−720…720, sign =
 direction) — 0° at the bottom, your angle at the top, everything in
 between rotates linearly in Z. Every layer rotates **around the
 object's own center** and the object lands **centered on the bed**;
-**Linear-move E stays unchanged**; G2/G3 arcs flatten to chords with
-rounded E shares. A single-layer rotation is isometric, but changing-Z
-moves are not subdivided into a continuous twist, so their path is an
-approximation. The bed guard checks the
-**circumscribed circle** (the diagonal), because a twisted corner
-sweeps wider than the object. Output: `name_TWR90.gcode` in the
-`Twist/` folder, numbered copies, never overwrites. LCD: Pre-Print >
-Tools > Twist — Deg input, `How? (E stays)`, `> Apply` (2×). Console:
+At constant Z the rotation preserves lengths and E; changing-Z paths
+are subdivided into chords and deposited E follows their XY length ratio.
+Explicit retracts and their recovery stay unscaled. The conservative bed
+guard checks the **circumscribed circle**, except at zero degrees where the
+unaltered rectangle is checked. Zero and small angles are valid repeatable
+steps. Output: `name-T90.gcode` in `Twist/`, with B on collision. LCD:
+Pre-Print > Tools > Twist — Deg input, `How? (E/flow)`, `> Apply` (2×). Console:
 `TWIST_APPLY DEG=90 FILE=myfile.gcode`. Scale/taper and twist can be
 chained, subject to the modal restrictions below; inspect the resulting
 path before printing.
@@ -5217,7 +5216,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **TOOLCHAIN_LOAD** | FILE=sv.toolchain_preset/default('' | Load a preset file into the toolchain job list: TOOLCHAIN_LOAD FILE=Toolchain/my-chain.json |
 | **TOOLCHAIN_OP** | OP='', IDX=0 | Edit the toolchain job list: TOOLCHAIN_OP OP=DEL/UP/DOWN/CLEAR/GOTO IDX=<0-based> - job 1 is protected, GOTO loads the job into its tool menu |
 | **TOOLCHAIN_SAVE** |  | Save the toolchain job list as your own preset: TOOLCHAIN_SAVE - a timestamped .json lands in the Toolchain folder (load it back by clicking it in the SD browser) |
-| **TWIST_APPLY** | DEG=90, FILE= | twist the selected file around Z (.136n): 0° at the bottom → DEG at the top, E verbatim, output in Twist/ |
+| **TWIST_APPLY** | DEG=90, FILE= | twist the selected file around Z (.136n): 0° at the bottom → DEG at the top; changing-Z flow follows path length; output in Twist/ |
 | _FRAME_PLATE_UI |  | — |
 | _GENERATORS |  | Part generator limits (cable ties + angle plates, internal) |
 | _GEN_ACQUIRE_HOLD |  | Acquire generator hold only while idle or at the untouched start dialog |

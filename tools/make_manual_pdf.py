@@ -2005,7 +2005,7 @@ chapter('5.15','Scale X/Y: resize with estimated flow',
    ['How? (E/flow)','—','prints the flow math'],
    ['> Apply','2 presses','arm, then start - output in Scale/'],
   ],[30*mm,34*mm,100*mm]),
-  P('Scale, Twist and Mirror require explicit G90 and M82/M83; absolute E also requires G92 E. '
+  P('Scale, Twist and Mirror normalize relative XYZ when the starting axes are known; motion and E modes must be established, and absolute E needs a known baseline. '
     'Unsupported coordinate modes or arcs are rejected. Selective Mirror requires XY travel '
     'at object transitions. Private no-clobber output and source-revision checks are not '
     'a lock, collision check or hardware safety proof. Inspect results before printing.'),
@@ -2031,10 +2031,11 @@ chapter('5.16','Cake cut: split a print with a plane',
 
 chapter('5.17','Twist, Mirror, Geometry &amp; STL export (.136n)',
   H2('5.17 Twist — rotate around the Z axis'),
-  P("Rotates every XY vertex around the object centroid linearly with Z: angle = DEG * (z - z0) / H, "
-    "preserving linear-move E values; arcs are flattened to chords. Long or changing-Z moves "
-    "are not subdivided to model the continuous twist and should be reviewed. "
-    "Output lands in Twist/ (LCD: Pre-Print > Tools > Twist)."),
+  P("Rotates XY paths around the object centre with angle changing linearly with Z. "
+    "On a constant-height move E stays unchanged; changing-Z moves are subdivided "
+    "and deposited E follows the XY path-length ratio. Arcs become chords; explicit "
+    "retraction and recovery stay unscaled. Zero degrees is a repeatable centred "
+    "copy, not a blocked action. Output lands in Twist/ (LCD: Pre-Print > Tools > Twist)."),
   H2('5.18 Geometry — parametric solids &amp; vases'),
   P("Builds standalone shapes (triangle, square/rect, polygon, circle/cylinder, star, vase/shell) directly "
     "into Shapes/ without a slicer (LCD: Tools > Geometry)."),

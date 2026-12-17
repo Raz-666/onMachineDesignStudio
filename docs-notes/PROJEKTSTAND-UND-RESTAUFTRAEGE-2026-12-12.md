@@ -378,3 +378,20 @@ von Listenpositionen selbst bleiben die separaten Listenoperationen.
 Kollision zweier Auftraege, Queue-CLEAR und Beleg-Wiederaufnahme. Der A38-06-
 Einzelfall der kombinierten Rahmenplatte ist damit umgesetzt; dies ist keine
 vollstaendige Abnahme aller alten Queue- oder Projekteintraege.
+
+## Fortschritt .87: Twist und wiederholbare Werkzeugketten
+
+Twist akzeptiert nun auch 0 Grad und kleine Winkel als eigene, wiederholbare
+Modifier- und Toolchain-Schritte. Die Nullgrad-Kopie wird wie bisher auf dem
+Bett zentriert; für sie wird das unveränderte Rechteck statt des unnötig großen
+Rotationsumkreises auf Bettpassung geprüft. Dezimalwinkel bleiben im Marker
+unterscheidbar, etwa `T0p25` oder `Tm0p1`; bestehende Ganzzahlmarker bleiben
+unverändert. Gespeicherte Nullgrad-Aufträge wurden nach Queue-Neustart samt
+Vorschaubild wiederhergestellt und ausgeführt.
+
+Display-Hilfe, Makrotexte und Handbücher unterscheiden nun zwischen starren
+Zügen auf gleicher Höhe und höhenveränderlichen Bahnen mit angepasster
+Extrusion. TWIST.pdf erläutert die Überhangformel ausdrücklich als Modell,
+nicht als Druckgarantie; TOOLCHAIN.pdf wurde entsprechend abgeglichen.
+Der dokumentierte Abgleich ist ein bearbeiteter Einzelblock, keine Abnahme
+aller historischen Aufgabenquellen.

@@ -48,7 +48,7 @@ import tempfile
 # One marker per applied operation. Shape-distinctive so the chain
 # parses right-to-left: stop at the first token that is NOT a marker.
 RE_S = re.compile(r'^S\d{3,}$')
-RE_T = re.compile(r'^Tm?\d{1,4}$')
+RE_T = re.compile(r'^Tm?\d{1,4}(?:p\d{1,12})?$')
 RE_M = re.compile(r'^M[xy]$')
 RE_R = re.compile(r'^R\d+to\d+(F\d+)?(K\d+)?$')
 RE_CUT = re.compile(r'^Cut[UL]$')
@@ -122,8 +122,9 @@ def scale_marker(sx=1.0, sy=None, sxt=None, syt=None,
 
 def twist_marker(deg):
     """Signed degrees without a filename separator inside the marker."""
-    value = round(float(deg))
-    return 'T' + ('m' if value < 0 else '') + str(abs(value))
+    value = float(deg)
+    text = ('%.12f' % abs(value)).rstrip('0').rstrip('.') or '0'
+    return 'T' + ('m' if value < 0 and text != '0' else '') + text.replace('.', 'p')
 
 
 def tex_marker(name):

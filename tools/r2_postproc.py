@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.86'
+POSTPROC_RELEASE = 'R2-2026-12-12.87'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -31440,8 +31440,8 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
         _parse_arc as _pa216t
 
     deg = float(deg)
-    if not math.isfinite(deg) or abs(deg) < 0.5 or abs(deg) > 720.0:
-        raise ValueError('twist %.1f deg out of range (0.5..720, sign = '
+    if not math.isfinite(deg) or abs(deg) > 720.0:
+        raise ValueError('twist %.1f deg out of range (0..720, sign = '
                          'direction)' % deg)
     if not os.path.isfile(src):
         raise ValueError('source file not found: %s' % src)
@@ -31538,11 +31538,14 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
     # bed fit: the worst case is the circumscribed circle of the object
     # (a layer may rotate its full diagonal toward an axis)
     r216 = _m216t.hypot(max(maxx - cx, cx - minx), max(maxy - cy, cy - miny))
-    if 2.0 * r216 > (bx1 - bx0) + 0.5 or 2.0 * r216 > (by1 - by0) + 0.5:
+    # Zero degrees is a real, repeatable modifier step. Its footprint is the
+    # original rectangle, not the much larger circle swept by a rotation.
+    required_x,required_y=((maxx-minx,maxy-miny) if deg == 0.0 else (2*r216,2*r216))
+    if required_x > (bx1 - bx0) + 0.5 or required_y > (by1 - by0) + 0.5:
         raise ValueError('twisting %.0fx%.0fmm needs up to %.0f x %.0f mm '
                          '(rotation swings the diagonal) - the bed has '
                          '%.0f x %.0f mm'
-                         % (maxx - minx, maxy - miny, 2 * r216, 2 * r216,
+                         % (maxx - minx, maxy - miny, required_x, required_y,
                             bx1 - bx0, by1 - by0))
 
     from r2_output_names import insert_marker, b_suffix
@@ -31605,8 +31608,8 @@ def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
 
     with _TextureExpandedSource(src, arcs_only=True) as fi, open(out, 'w') as fo:
         fo.write(_core_stamp() + '\n')
-        fo.write('; R216 twist: %.1f deg around the object Z axis (0 at the '
-                 'bottom, %.1f at the top), centered on the bed '
+        fo.write('; R216 twist: %.12g deg around the object Z axis (0 at the '
+                 'bottom, %.12g at the top), centered on the bed '
                  '(%.1f,%.1f)\n' % (deg, deg, tx, ty))
         fo.write('; same-height rotation preserves E; height-changing paths '
                  'use chord length flow, arcs flattened\n')
@@ -32580,7 +32583,7 @@ def _intake_payload(kind, snapshot, directory):
                                scale_xy_mid_pos=mid_pos, scale_xy_curve=curve)
     elif kind == 'twist':
         deg = float(values['deg'])
-        if not math.isfinite(deg) or not -720 <= deg <= 720 or abs(deg) < 0.5:
+        if not math.isfinite(deg) or not -720 <= deg <= 720:
             raise ValueError('invalid twist angle')
         payload['args'] = {'deg': deg}
     elif kind == 'mirror':
@@ -39049,7 +39052,7 @@ def watch(directory, interval=5.0, once=False):
                     if _twrel216.startswith('/'):
                         raise ValueError('source must be relative to SD root')
                     _twrel216, _ = _file_fix_target(directory, _twrel216)
-                _twdeg216 = float(rv.get('twist_deg', 30) or 30)
+                _twdeg216 = float(rv.get('twist_deg', 30))
                 _twbed216 = _bed_limits(os.path.join(
                     directory, _twrel216) if _twrel216 else directory)
                 if not _twrel216:
@@ -39065,8 +39068,8 @@ def watch(directory, interval=5.0, once=False):
                             out_dir=_gensub(directory, 'twist'), bed=bed)
                         _msg216t = ('Twist: %s -> %s (%.1f deg around the Z '
                                     'axis, 0 at the bottom -> %.1f at the '
-                                    'top, E verbatim - rotation is '
-                                    'isometric)'
+                                    'top, same-height E preserved; changing-Z flow follows '
+                                    'XY path length)'
                                     % (info_t['src'], info_t['file'],
                                        info_t['deg'], info_t['deg']))
                         try:

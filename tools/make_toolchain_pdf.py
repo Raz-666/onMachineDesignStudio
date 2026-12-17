@@ -375,7 +375,7 @@ def build_pdf(out_pdf):
         param_labels = [
             'From=10..40, Floor=2, Top=2',
             'X=125 %, Y=125 % (s²=1,5625)',
-            'DEG=+60° (E verbatim)',
+            'DEG=+60° (E höhenabhängig)',
             'AXIS=X (In-Place-Flip)',
         ]
 
@@ -424,7 +424,7 @@ def build_pdf(out_pdf):
                 ['G-Code-Makro / Engine', 'TOOLCHAIN_APPLY  ->  toolchain.py + toolchain_steps.py'],
                 ['Preset-Schema & Limit', 'r2-toolchain/1 (.json), 1..16 Schritte, strikt OHNE Dateinamen'],
                 ['Verfügbare Ketten-Werkzeuge', ', '.join(tcs.SYSTEM_TOOLS)],
-                ['Zwischenstands-Regel (§22.4)', 'V01 -> V02 -> ... -> Enddatei bleibt, Vorstufen atomar gelöscht'],
+                ['Zwischenstands-Regel', 'Jede Stufe nutzt die vorige Ausgabe; private Vorstufen werden entfernt'],
                 ['Ergänzung: Offset X/Y/Z', 'Pre-Print > Offset X/Y/Z (±5,00 mm Live-Kinematikversatz)'],
                 ['Ausgabeordner & Namensschema', 'Toolchain/<Basis>-<neuester Marker>-<ältere Marker>.gcode'],
             ],
@@ -504,9 +504,10 @@ def build_pdf(out_pdf):
             'um 90° gedreht (bleibt ein 40×40-mm-Quadrat) und <i>danach</i> in X auf 160 % '
             'und in Y auf 65 % gezogen -> sie misst wieder <b>64×26 mm</b>, während die '
             '45°-Mittelschicht zu einer Raute geschert wird!',
-            '<b>Multiplikation der Extrusionsfaktoren:</b> Da Twist und Mirror ΔE = 1:1 '
-            'durchreichen (k_E = 1), stammt die gesamte Flow-Anpassung ausschließlich aus '
-            'den Scale- und Texture-Schritten: <b>k_E^gesamt = ∏ k_E,i</b>.',
+            '<b>Extrusion bei Ketten:</b> Mirror und Twist erhalten die E-Menge bei '
+            'Bewegung auf gleicher Höhe. Bei Twist mit gleichzeitigem Höhenwechsel '
+            'wird die abgelegte Extrusion anhand der XY-Sehnenlängen angepasst; '
+            'Scale und Texture können E ebenfalls verändern.',
         )
         st += H2('Die kanonische Gold-Reihenfolge für mehrstufige Ketten', '2.2')
         st += FORMULA(
@@ -645,7 +646,7 @@ def build_pdf(out_pdf):
             '(1 gelöschte Datei bei 2er-Ketten, 3 gelöschte Dateien bei der 4er-Kette). '
             'Bei der Referenz-Jobliste <b>scale+twist</b> beträgt ΣΔE\' / ΣΔE exakt '
             '<b>1,10² = 1,210</b>, weil Schritt 1 mit 1,21 skaliert und Schritt 2 (Twist) '
-            'isometrisch mit Faktor 1,000 folgt.'
+            'in diesem Beispiel auf konstanter Höhe isometrisch folgt; bei höhenveränderlichen Extrusionszügen kann der Faktor abweichen.'
         )
 
         doc.render()
