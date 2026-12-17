@@ -1,0 +1,53 @@
+# Arbeitsstand: Range-Öffnungen und Textur
+
+Noch nicht in Druckpfad oder Display integriert: `tools/r2_range_openings.py`
+enthält nur erste geometrische Funktionen und Offline-Tests. Der letzte
+installierbare Stand bleibt .95. Neue Dateien sind kein fertig benutzbares
+Range-Werkzeug; kein installierbares .96 erzeugen, bevor Integration, Tests und
+Handbücher vollständig sind.
+
+## Range
+
+Gewünscht: separat für Boden und Deckel AUS/RUND/NECK/COIN, Durchmesser als
+freie Öffnung und für N-Eck Durchmesser des einbeschriebenen Kreises, wählbare
+Eckzahl. COIN nicht in der Größe verstellbar. Zwei-Euro-Nennmaß laut EZB:
+25,75 mm Durchmesser und 2,20 mm Dicke; mit 1 mm je Seite ergibt das die
+nominal rechteckige Öffnung 27,75 × 4,20 mm. Quelle:
+https://www.ecb.europa.eu/euro/coins/common/html/index.en.html
+Hinweis für die Weiterarbeit: Einige kleinere Euro-Münzen sind dicker (z. B.
+50 Cent 2,38 mm), deshalb deckt die exakt auf 2 Euro ausgelegte Schlitzbreite
+nicht automatisch die gleiche 1-mm-Randzugabe für alle anderen Münzen ab.
+
+Im bestehenden Pfad setzt `_spiral_ring` bereits eine halbe Linienbreite auf
+seinen inneren Radius. Aber polygonale Sehnen liegen innen gegenüber dem
+Radius, und die erste Deckelschicht nutzt eine nicht kompensierte Ringbahn und
+Brückenspitzen innerhalb des Radius. Dazu kommen bestehendes Clamping und
+mögliche Begrenzungen durch den darunterliegenden Körper. Umsetzung muss
+Bead-Halbreite und Kontur bei jedem Layer und jeder Fülllinie beachten; eine
+unpassende Form darf nicht unbemerkt verkleinert werden. Messbare geplante
+Öffnung ist keine Garantie für reale gedruckte Toleranz. Boden-/Deckellöcher
+allein erzeugen keinen Durchgang durch beliebiges dazwischenliegendes Modell.
+
+Offen: echte Integration in Range-Generator, geometrische Prüfung der Umgebung
+und überdeckender Körper, Durchgängigkeit und Warnungen, Kreis-/Polygon-/Coin-
+Ring und Hatch/Brücken, Persistenz, direkter und Queuepfad, Makro, Display,
+Toolchain, Menüexport, Nutzerhandbuch mit Bildern und Regressionen.
+
+## CNC Kitchen und Textur
+
+BumpMesh-Repository https://github.com/CNCKitchen/stlTexturizer, geprüfter
+Stand `fd50bdc466fddccbd2f64f92783e5634a6d0c990`, ist ein Mesh-basiertes
+Werkzeug mit Triplanar-, Box-, Zylinder- und Planarprojektion; dessen Top-/
+Seitenübergänge lassen sich nicht unbesehen auf bereits geslicten G-Code
+übertragen. README nennt AGPLv3 sowie gesonderte Quellenangaben für einzelne
+Textures (Hero Patterns CC BY 4.0, ambientCG/Poly Haven CC0, Filter Forge).
+Keine Bilder oder Code wurden bisher übernommen. Für Übernahme muss jede
+konkrete Textur samt Lizenz/Attribution einzeln geklärt und technisch in die
+Drucker-Bibliothek eingebunden werden.
+
+Offen: opt-in echte Deckelflächen-Texturierung, durchgängige Mappingstrategie
+mit Randkontinuität und sicherer G-Code-Geometrie, Ressourcen, Queue/Toolchain/
+Display; sorgfältige sichtbare Deduplizierung ungeeigneter oder repetitiver
+Presets inklusive Kompatibilität gespeicherter Favoriten, sinnvolle zusätzliche
+organisch-plastische Muster, neu gerenderte Anleitung. Kein Anspruch auf
+nahtlose Allflächenlösung allein aus den vorhandenen Seitenwandkoordinaten.
