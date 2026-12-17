@@ -166,6 +166,30 @@ def recover(root,jid,kind,tick=None):
         path=os.path.join(candidate,*rel.split('/'))
         if _relative(candidate,path)!=rel or _digest(path,tick)!=sha:raise ValueError('directory output changed')
     if candidate!=dest:
+        # The receipt describes the entire private tree, not just the files
+        # returned to the caller. A crash/restart or an external writer may
+        # have introduced extra files since the receipt was sealed. Never
+        # silently publish unreceipted content as part of this job. Once the
+        # directory is public, users may add their own files; do not treat
+        # those additions as private spool corruption on replay.
+        actual=set()
+        def _walk_error(error):
+            raise error
+        for folder, dirs, files in os.walk(candidate, topdown=True, followlinks=False, onerror=_walk_error):
+            for name in dirs + files:
+                path=os.path.join(folder,name)
+                st=os.lstat(path)
+                if stat.S_ISLNK(st.st_mode):
+                    raise ValueError('symlink in private directory output')
+                if name in dirs:
+                    if not stat.S_ISDIR(st.st_mode):
+                        raise ValueError('invalid private directory output')
+                else:
+                    if not stat.S_ISREG(st.st_mode):
+                        raise ValueError('invalid private directory output')
+                    actual.add(os.path.relpath(path,candidate).replace(os.sep,'/'))
+        if actual != seen | {'.r2-tree-result.json'}:
+            raise ValueError('private directory output differs from receipt')
         os.makedirs(parent,exist_ok=True)
         # Rename cannot replace an existing non-empty output folder; never
         # deliberately take ownership of any pre-existing directory.

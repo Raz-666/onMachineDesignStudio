@@ -33,3 +33,22 @@ Fälle, nicht alle Einstiege, Dateisysteme oder Fremdprozesse.
 - Nicht jeder verbleibende direkte Generator, jede Seiten-Datei und jeder
   Crash-/STOP-/Wiederanlauffall ist einzeln geprüft. Die offene
   Quellen-Einzelabnahme und finale Releaseprüfung bleiben bestehen.
+
+## Dauerhafte Verzeichnisjobs – Integritätsnacharbeit
+
+Bei Blocks-/Botanicals-Verzeichnisjobs wird das private Ausgabeverzeichnis
+vor seiner atomaren Veröffentlichung nach Neustart nun vollständig mit dem
+Receipt abgeglichen: nicht verzeichnete Dateien, nachträglich eingefügte
+Symlinks und nicht lesbare Verzeichnisse verhindern die Veröffentlichung.
+Fremde Inhalte werden dabei nicht gelöscht. Nach Entfernung eines zusätzlichen
+privaten Fremdinhalts kann der vorhandene Auftrag erneut aufgenommen werden.
+Bereits veröffentlichte Verzeichnisse bleiben Nutzereigentum: dort später vom
+Nutzer ergänzte Dateien werden beim Replay weder gelöscht noch als fremder
+Spool-Inhalt abgewiesen.
+
+Gezielte Tests decken den simulierten Stopp vor dem Umbenennen, zusätzliche
+Datei, Symlink, Lesefehler und spätere Nutzerergänzungen ab. Ein kombinierter
+Queue-/Mold-/Botanicals-/Receipt-/Neustartlauf bestand 204 Tests; danach kam
+noch der separat bestandene Lesefehler-Test hinzu. Das ist keine Garantie
+gegen einen unkooperativen Fremdprozess, der zwischen Prüfung und Umbenennung
+modifiziert, und keine vollständige Stromausfall- oder Hardwareabnahme.

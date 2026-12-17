@@ -44,3 +44,40 @@ class DurableTrees(unittest.TestCase):
             q.transition(jid,'running','completed');q.close()
             self.assertFalse((root/'.r2-tree-jobs'/jid).exists());self.assertTrue(Path(result[0]).exists())
             self.assertFalse((root/'Blocks'/('Auftrag-'+jid)/'.r2-tree-result.json').exists())
+
+class TreeReceiptInventory(unittest.TestCase):
+    def staged(self,root):
+        jid='e'*32;work=Path(tree.prepare(str(root),jid,'blocks'))
+        source=work/'result.json';source.write_text('{}')
+        class Stop(BaseException):pass
+        with patch.object(tree,'_rename_noreplace',side_effect=Stop):
+            with self.assertRaises(Stop):tree.commit(str(root),jid,'blocks',[str(source)])
+        return jid,work
+    def test_extra_file_before_restart_never_published_and_retry_is_possible(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);jid,work=self.staged(root);extra=work/'injected.gcode';extra.write_text('untracked')
+            with self.assertRaisesRegex(ValueError,'differs from receipt'):tree.recover(d,jid,'blocks')
+            self.assertFalse((root/'Blocks'/('Auftrag-'+jid)).exists())
+            self.assertEqual('untracked',extra.read_text())
+            extra.unlink();paths=tree.recover(d,jid,'blocks');self.assertEqual('{}',Path(paths[0]).read_text())
+    def test_private_tree_symlink_after_receipt_is_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);jid,work=self.staged(root);(work/'other').symlink_to(root,target_is_directory=True)
+            with self.assertRaisesRegex(ValueError,'symlink'):tree.recover(d,jid,'blocks')
+            self.assertFalse((root/'Blocks'/('Auftrag-'+jid)).exists())
+    def test_public_user_additions_remain_untouched_during_replay(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);jid,work=self.staged(root);paths=tree.recover(d,jid,'blocks')
+            extra=Path(paths[0]).parent/'personal.txt';extra.write_text('user')
+            self.assertEqual(paths,tree.recover(d,jid,'blocks'));self.assertEqual('user',extra.read_text())
+
+    def test_scan_error_is_not_treated_as_complete_inventory(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);jid,work=self.staged(root)
+            def failed_walk(path, *, topdown, followlinks, onerror):
+                onerror(PermissionError('cannot inspect tree'))
+                yield  # keep this a generator, like os.walk
+            with patch.object(tree.os,'walk',side_effect=failed_walk):
+                with self.assertRaisesRegex(PermissionError,'cannot inspect'):
+                    tree.recover(d,jid,'blocks')
+            self.assertFalse((root/'Blocks'/('Auftrag-'+jid)).exists())
