@@ -100,5 +100,23 @@ def recover(root, payload, tick=lambda:None):
                 raise ValueError('strict plate output changed during recovery')
         if digest.hexdigest()!=expected or not validate_job_output(path,root_dir=root)['ok']:
             raise ValueError('strict plate output differs from receipt')
+        preview=record.get('preview_file');preview_hash=record.get('preview_sha256')
+        if preview is not None or preview_hash is not None:
+            if preview != name+'.png.gcode' or not re.fullmatch(r'[0-9a-f]{64}',str(preview_hash)):
+                raise ValueError('invalid strict plate preview receipt')
+            preview_path=os.path.join(folder,preview)
+            from r2_preview_data import is_preview
+            if not is_preview(preview_path):raise ValueError('strict plate preview missing or unsafe')
+            pd=hashlib.sha256()
+            fd=os.open(preview_path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+            with os.fdopen(fd,'rb') as stream:
+                before=os.fstat(stream.fileno())
+                for block in iter(lambda:stream.read(1024*1024),b''):
+                    tick();pd.update(block)
+                after=os.fstat(stream.fileno())
+                identity=lambda st:(st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns)
+                if identity(before)!=identity(after) or identity(os.stat(preview_path,follow_symlinks=False))!=identity(before):
+                    raise ValueError('strict plate preview changed during recovery')
+            if pd.hexdigest()!=preview_hash:raise ValueError('strict plate preview differs from receipt')
         result.append(path)
     return result+[manifest]

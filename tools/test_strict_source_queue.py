@@ -161,6 +161,10 @@ class StrictSources(unittest.TestCase):
             self.assertEqual(original,restored)
             self.assertTrue(all(Path(path).is_file() for path in restored))
 
+def print_files(root):
+    from r2_preview_data import is_preview
+    return [path for path in root.rglob('*.gcode') if not is_preview(path)]
+
 class OwnedStrictRecovery(unittest.TestCase):
     def test_after_publication_report_failure_reuses_same_plate_after_restart(self):
         import r2_queue_intake as intake
@@ -175,7 +179,9 @@ class OwnedStrictRecovery(unittest.TestCase):
             env['_spawn_job']('strict','first',env['_durable_job'](kind,payload),replay_id=jid)
             with patch.object(intake,'update_strict_report',side_effect=OSError('simulated loss of receipt')):
                 with self.assertRaises(StopWorker):env['_job_worker']()
-            files=list(root.rglob('*.gcode'));self.assertEqual(1,len(files));first=files[0]
+            files=print_files(root);self.assertEqual(1,len(files));first=files[0]
+            from r2_preview_data import is_preview
+            self.assertTrue(is_preview(str(first)+'.png.gcode'))
             self.assertTrue(payload['owned_output']);self.assertTrue(first.is_file())
             db.close();db=DurableQueue(d);self.addCleanup(db.close)
             with db._connect() as sql:sql.execute('UPDATE job_retries SET due=0')
@@ -186,7 +192,7 @@ class OwnedStrictRecovery(unittest.TestCase):
             with patch.object(r2_bricks_gcode,'build',side_effect=AssertionError('must reuse existing output')):
                 with self.assertRaises(StopWorker):env['_job_worker']()
             self.assertEqual('succeeded',reg.get(rid)['state'],reg.get(rid))
-            self.assertEqual([first],list(root.rglob('*.gcode')))
+            self.assertEqual([first],print_files(root))
             doc=json.loads(report.read_text());self.assertEqual('DONE',doc['plates'][0]['status'])
             self.assertEqual(1,doc['plates'][0]['finished_quantity'])
 
@@ -233,7 +239,9 @@ class OwnedStrictRecovery(unittest.TestCase):
             env['_spawn_job']('strict','first',env['_durable_job'](kind,payload),replay_id=jid)
             with patch.object(intake,'update_strict_report',side_effect=OSError('temporary report error')):
                 with self.assertRaises(StopWorker):env['_job_worker']()
-            files=list(root.rglob('*.gcode'));self.assertEqual(1,len(files))
+            files=print_files(root);self.assertEqual(1,len(files))
+            from r2_preview_data import is_preview
+            self.assertTrue(is_preview(str(files[0])+'.png.gcode'))
             Path(resolve_snapshot(str(root),payload['source_copy'])).unlink()
             db.close();db=DurableQueue(d);self.addCleanup(db.close)
             with db._connect() as sql:sql.execute('UPDATE job_retries SET due=0')
@@ -244,5 +252,5 @@ class OwnedStrictRecovery(unittest.TestCase):
             with patch.object(r2_bricks_gcode,'build',side_effect=AssertionError('must not rebuild')):
                 with self.assertRaises(StopWorker):env['_job_worker']()
             self.assertEqual('succeeded',reg.get(rid)['state'],reg.get(rid))
-            self.assertEqual(files,list(root.rglob('*.gcode')))
+            self.assertEqual(files,print_files(root))
             self.assertEqual('DONE',json.loads(report.read_text())['plates'][0]['status'])

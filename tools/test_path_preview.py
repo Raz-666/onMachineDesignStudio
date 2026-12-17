@@ -27,3 +27,29 @@ class PathPreview(unittest.TestCase):
     def test_limit(self):
         self.file.write_text('v 0 0 0\nv 1 0 0\nl 1 2\n')
         with self.assertRaises(ValueError):obj_segments(self.file,max_segments=0)
+
+class LargePreview(unittest.TestCase):
+    def test_more_than_old_segment_limit_streams_and_renders(self):
+        from r2_path_preview import SegmentSpool
+        with tempfile.TemporaryDirectory() as d:
+            src=Path(d)/'many.gcode'
+            with src.open('w') as stream:
+                stream.write('G90\nM83\nG1 X0 Y0 Z1\n')
+                for i in range(150010):stream.write('G1 X%d E0.01\n'%(i%2))
+            with SegmentSpool(d) as segments:
+                actual,w=gcode_segments(src,segments=segments)
+                self.assertIs(actual,segments);self.assertGreater(len(segments),150000)
+                self.assertTrue(render_png(segments,size=32).startswith(PNG))
+                self.assertEqual(len(list(segments)),len(segments))
+    def test_obj_old_vertices_can_be_used_after_old_vertex_limit(self):
+        from r2_path_preview import SegmentSpool
+        with tempfile.TemporaryDirectory() as d:
+            src=Path(d)/'many.obj'
+            with src.open('w') as stream:
+                for i in range(300010):stream.write('v %d 0 0\n'%i)
+                stream.write('f 1 2 300010\n')
+            with SegmentSpool(d) as seg:
+                obj_segments(src,segments=seg,spool_dir=d)
+                self.assertEqual(3,len(seg));a=list(seg)
+                self.assertEqual((0.,0.,0.),a[0][0]);self.assertEqual((300009.,0.,0.),a[1][1])
+                self.assertTrue(render_png(seg,size=32).startswith(PNG))

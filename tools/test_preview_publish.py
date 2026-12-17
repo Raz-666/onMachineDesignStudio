@@ -33,6 +33,18 @@ class PreviewPublication(unittest.TestCase):
         other=self.root/'other';other.write_bytes(b'user content')
         first=str(self.root/'out.gcode');pairs,notes=prepare([(str(self.src),first),(str(other),first+'.png.gcode')],str(self.root))
         self.assertEqual(2,len(pairs));self.assertTrue(any(n[0]=='omitted' for n in notes));self.assertEqual(b'user content',other.read_bytes())
+    def test_sealed_sibling_replay_and_foreign_collision(self):
+        from r2_preview_publish import ensure_sibling
+        source_before=self.src.read_bytes();target=str(self.src)
+        self.assertEqual([],ensure_sibling(target,target))
+        sidecar=Path(target+'.png.gcode');self.assertTrue(is_preview(sidecar))
+        saved=sidecar.read_bytes();self.assertEqual([],ensure_sibling(target,target))
+        self.assertEqual(saved,sidecar.read_bytes());self.assertEqual(source_before,self.src.read_bytes())
+        sidecar.unlink();sidecar.write_text('user upload')
+        notes=ensure_sibling(target,target)
+        self.assertTrue(any(n[0]=='omitted' for n in notes));self.assertEqual('user upload',sidecar.read_text())
+        self.assertEqual(source_before,self.src.read_bytes())
+
     def test_zhop_never_invents_an_uncertain_layer(self):
         self.src.write_text('G90\nM83\nG1 X0 Y0 Z1\nG10\nG1 Z3\nG11\nG1 X10 E1\nG1 Z2\nG1 X20 E1\n')
         seg,w=gcode_segments(self.src);self.assertTrue(w)

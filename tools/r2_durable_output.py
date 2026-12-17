@@ -83,7 +83,7 @@ def _read(root,jid):
     with open(receipt,encoding='utf8') as stream:doc=json.load(stream)
     if not isinstance(doc,dict) or doc.get('schema')!='r2-durable-output/1' or doc.get('job_id')!=jid:raise ValueError('invalid output receipt')
     rows=doc.get('files')
-    if not isinstance(rows,list) or not 1<=len(rows)<=256:raise ValueError('invalid output group')
+    if not isinstance(rows,list) or not 1<=len(rows)<=512:raise ValueError('invalid output group')
     seen=set()
     for i,row in enumerate(rows):
         if not isinstance(row,dict) or row.get('spool')!='%04d.dat'%i or not re.fullmatch(r'[0-9a-f]{64}',str(row.get('sha256'))):raise ValueError('invalid output spool record')
@@ -102,8 +102,8 @@ def publish(root,jid,pairs,tick=None):
     # Validate the whole proposed group before creating an immutable receipt.
     # A duplicate target otherwise commits a receipt that can never replay.
     from itertools import islice
-    pairs=list(islice(pairs,257))
-    if not 1<=len(pairs)<=256:raise ValueError('invalid output group size')
+    pairs=list(islice(pairs,513))
+    if not 1<=len(pairs)<=512:raise ValueError('invalid output group size')
     seen=set()
     for src,target in pairs:
         rel=os.path.relpath(os.path.abspath(target),root).replace(os.sep,'/')
@@ -118,7 +118,7 @@ def publish(root,jid,pairs,tick=None):
         os.unlink(path)
     rows=[]
     for i,(src,target) in enumerate(pairs):
-        if i>=256:raise ValueError('output group too large')
+        if i>=512:raise ValueError('output group too large')
         if tick:tick()
         rel=os.path.relpath(os.path.abspath(target),root).replace(os.sep,'/')
         _target(root,rel)

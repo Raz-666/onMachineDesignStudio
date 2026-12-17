@@ -82,11 +82,13 @@ class DurablePlateReplay(unittest.TestCase):
                        max_velocity=120.,max_accel=1500.,filament=1.75,orientation='ORIGINAL',support_mode='MODEL',color_mode='OFF'),
                      'plate_name':'Plate-001-Color-4','batch':batch,'number':1,'total':1,'instances':[]}
             source=Path(data)/'source.stl';source.write_text('source')
-            def wrap(raw,stage,settings,instances):stage.write_text('G1 X1 Y1 E1\n');return {}
+            def wrap(raw,stage,settings,instances):stage.write_text('G90\nM83\nG1 X0 Y0 Z1\nG1 X1 Y1 E1\n');return {}
             real=durable.publish
             def crash(*args,**kwargs):real(*args,**kwargs);raise OSError('power loss after link')
             with patch.object(practical,'checked_engine',return_value=Path(data)),patch.object(practical,'run_slicer'),patch.object(practical,'wrap_gcode',side_effect=wrap),patch.object(durable,'publish',side_effect=crash):
                 with self.assertRaises(OSError):practical.build_plate(source,payload,root,durable_id='a'*32)
             with patch.object(practical,'checked_engine',side_effect=AssertionError('replayed plate must not slice')):
                 paths,info=practical.build_plate(source,payload,root,durable_id='a'*32)
-            self.assertTrue(info['recovered']);self.assertEqual('G1 X1 Y1 E1\n',Path(paths[0]).read_text())
+            self.assertTrue(info['recovered']);self.assertEqual('G90\nM83\nG1 X0 Y0 Z1\nG1 X1 Y1 E1\n',Path(paths[0]).read_text())
+            from r2_preview_data import is_preview
+            self.assertEqual(1,len(paths));self.assertTrue(is_preview(paths[0]+'.png.gcode'))

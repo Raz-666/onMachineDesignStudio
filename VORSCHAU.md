@@ -41,12 +41,17 @@ Bahnen werden ausgelassen. Auch eine Vorschau ohne Leiste ist keine Messung der
 realen Maschine. G17-XY-I/J-Bögen werden als kurze Sehnen dargestellt; nicht
 unterstützte Bogentypen oder unbekannte Achsen erzeugen keine erfundene Bahn.
 
-Wenn das Programm keine darstellbaren Bahnen findet, die Segmentgrenze erreicht
-oder ein Bild nicht erzeugen kann, meldet es dies. Das eigentliche Ergebnis
-kann trotzdem erfolgreich gespeichert werden. Details stehen im Protokoll. Die
-Vorschau ist derzeit auf 150.000 Bildsegmente begrenzt; die Begrenzung schützt
-Speicher und Laufzeit. Plotteraufträge und einige Spezialpfade, etwa strikte und
-praktische Bausteinplatten, laufen nicht über dieselbe Vorschau-Publikation.
+Wenn das Programm keine darstellbaren Bahnen findet oder ein Bild nicht
+erzeugen kann, meldet es dies. Das eigentliche Ergebnis kann trotzdem
+veröffentlicht werden. Details stehen im Protokoll. Bahnen und OBJ-Punkte
+werden für große Dateien vorübergehend auf Datenträger ausgelagert; die alten
+Grenzen von 150.000 Segmenten und 300.000 Punkten gelten dabei nicht mehr.
+Speicherplatz und Bearbeitungszeit hängen weiterhin von der Datei ab.
+
+Praktische und strikte Bausteinplatten erhalten ebenfalls eine Vorschau, sofern
+aus ihren Druckbahnen eine darstellbare Ansicht entsteht. Strikte Originaldateien
+bleiben unverändert; ihr Bild liegt daneben. Stiftplotter besitzen keine
+extrudierenden Bahnen und erhalten mit diesem Verfahren noch keine Stiftvorschau.
 Bei OBJ gilt die Vorschau dem exportierten Netz, das selbst gegenüber dem
 ursprünglichen G-Code vereinfacht sein kann.
 

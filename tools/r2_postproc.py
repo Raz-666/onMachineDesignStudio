@@ -34950,6 +34950,9 @@ def watch(directory, interval=5.0, once=False):
             if kind == 'bricksplate' and job_id:
                 from r2_durable_output import recover as recover_plate_output
                 plate_recovered = recover_plate_output(directory, job_id, tick=_job_tick)
+                if plate_recovered is not None:
+                    from r2_preview_data import is_preview
+                    plate_recovered=[p for p in plate_recovered if not is_preview(p)]
             elif kind == 'strictsource' and payload.get('owned_output'):
                 from r2_strict_plate_recovery import recover as recover_strict_plate
                 if job_id and payload.get('job_id') != job_id:
@@ -35205,6 +35208,17 @@ def watch(directory, interval=5.0, once=False):
                 # Strict outputs are already published with their own hashes.
                 _JOB_REPORT_CONTEXT.output_finalized=True
                 save_plate('DONE',result=outputs)
+                # Strict images are written before the directory is sealed.
+                # Read only our own receipt and surface partial/missing images.
+                for report in outputs:
+                    if str(report).endswith('/manifest.json'):
+                        try:
+                            with open(report,encoding='utf-8') as stream:details=json.load(stream)
+                            states={p.get('preview_status') for p in details.get('plates',[])}
+                            if 'partial' in states:_job_report('RESPOND MSG="Vorschau teilweise: orange Leiste bedeutet unbekannte Befehle"')
+                            if 'omitted' in states:_job_report('RESPOND MSG="Vorschau nicht erstellt: Details im Log"')
+                        except (OSError,ValueError,TypeError,AttributeError) as exc:
+                            print('[preview] strict receipt read failed: %r'%exc,flush=True)
                 try:
                     from r2_queue_intake import mark_catalog_plate
                     progress=payload.get('progress_parent') or dict(folder='Bricks',plan=plan)
@@ -35251,6 +35265,11 @@ def watch(directory, interval=5.0, once=False):
                                 raise ValueError('existing strict plate differs from saved job')
                             outputs=[target]
                 # Never mutate a precomputed plate after its SHA has been fixed.
+                # A sibling image may be added without changing the receipt hash.
+                from r2_preview_publish import ensure_sibling
+                for output in outputs:
+                    if str(output).lower().endswith('.gcode'):
+                        _announce_preview_notes(ensure_sibling(output,output,tick=_job_tick))
                 _JOB_REPORT_CONTEXT.output_finalized=True
             elif kind == 'bricksplate':
                 from r2_practical import build_plate
@@ -35258,7 +35277,8 @@ def watch(directory, interval=5.0, once=False):
                     outputs, info = plate_recovered, {'recovered': True}
                 else:
                     outputs, info = build_plate(src, payload, directory, tick=_job_tick,
-                                                durable_id=job_id, finalize=_finalize_publication)
+                                                durable_id=job_id, finalize=_finalize_publication,
+                                                preview_report=_announce_preview_notes)
                 if job_id:_JOB_REPORT_CONTEXT.output_finalized=True
                 if payload.get('job_id'):
                     try:

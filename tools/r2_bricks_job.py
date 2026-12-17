@@ -287,6 +287,21 @@ def _build_complete(http,basket,output,batch_builder,settings,tick=lambda:None,m
                 tick();old=target/record['file'];name='V%04d_Bricks_C%s_P%04d.gcode'%(version,record['requested_color'],number)
                 old.rename(target/name);record['file']=name
                 if file_sha256(target/name)!=record['gcode_sha256']:raise CatalogError('Bricks: Enddateihash stimmt nicht')
+                # The plate bytes and independent geometry proof are sealed.
+                # Render a sibling without rewriting the already hashed G-code;
+                # the private directory is renamed as one durable unit.
+                from r2_preview_publish import prepare as prepare_previews
+                with tempfile.TemporaryDirectory(prefix='.r2-preview-',dir=target) as preview_dir:
+                    pairs,notes=prepare_previews([(str(target/name),str(target/name))],preview_dir,
+                                                 tick=tick,embed_metadata=False)
+                    if len(pairs)>1:
+                        os.link(pairs[1][0],pairs[1][1],follow_symlinks=False)
+                        record['preview_file']=name+'.png.gcode'
+                        record['preview_sha256']=file_sha256(target/record['preview_file'])
+                    record['preview_status']=('omitted' if len(pairs)==1 else
+                                              'partial' if any(x[0]=='partial' for x in notes) else 'complete')
+                    for status,_,reason in notes:
+                        print('[preview] %s: %s (%s)'%(name,status,reason),flush=True)
                 files.append(name)
             # Auditable per-row exact BOM and explicit manual per-plate color plan.
             stream=io.StringIO(newline='');writer=csv.writer(stream)

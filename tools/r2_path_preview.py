@@ -9,16 +9,89 @@ import math
 import struct
 import zlib
 
-from r2_shadow import Shadow, sample_arc_points
+from r2_shadow import Shadow
 
 PNG = b'\x89PNG\r\n\x1a\n'
-MAX_SEGMENTS = 150_000
+# Production preview spools paths to disk instead of discarding large models.
+# Iteration is repeatable, so bounds and both PNG sizes use the same full paths.
+import os
+import tempfile
+
+class SegmentSpool:
+    _record=struct.Struct('<6d')
+    def __init__(self, directory=None):
+        self.file=tempfile.TemporaryFile(mode='w+b',dir=directory)
+        self.count=0
+    def append(self, edge):
+        self.file.write(self._record.pack(*(edge[0]+edge[1])))
+        self.count+=1
+    def __len__(self):return self.count
+    def __iter__(self):
+        self.file.seek(0)
+        size=self._record.size
+        while True:
+            chunk=self.file.read(size*2048)
+            if not chunk:break
+            if len(chunk)%size:raise OSError('incomplete preview segment spool')
+            for values in self._record.iter_unpack(chunk):
+                yield (values[:3],values[3:])
+    def close(self):self.file.close()
+    def __enter__(self):return self
+    def __exit__(self,*args):self.close()
+
+class VertexSpool:
+    _record=struct.Struct('<3d')
+    _cache_size=8192
+    def __init__(self, directory=None):
+        self.file=tempfile.TemporaryFile(mode='w+b',dir=directory)
+        self.count=0
+        self.cache=[None]*self._cache_size
+    def append(self, vertex):
+        self.file.write(self._record.pack(*vertex))
+        self.cache[self.count % self._cache_size]=vertex
+        self.count+=1
+    def __len__(self):return self.count
+    def __getitem__(self, index):
+        if not 0<=index<self.count:raise IndexError(index)
+        if index>=self.count-self._cache_size:return self.cache[index%self._cache_size]
+        self.file.flush()
+        raw=os.pread(self.file.fileno(),self._record.size,index*self._record.size)
+        if len(raw)!=self._record.size:raise OSError('incomplete preview vertex spool')
+        return self._record.unpack(raw)
+    def close(self):self.file.close()
+    def __enter__(self):return self
+    def __exit__(self,*args):self.close()
 
 
-def gcode_segments(path, max_segments=MAX_SEGMENTS, tick=None):
+def _arc_points(record, resolution_mm=0.5, tick=None):
+    """Stream the commanded XY arc as short chords, without a segment cap."""
+    start,end=record['start_mm'],record['end_mm']
+    sx,sy,sz=(start[a] for a in 'XYZ');ex,ey,ez=(end[a] for a in 'XYZ')
+    cx,cy=record['center_mm']['X'],record['center_mm']['Y']
+    sweep=record['sweep_rad'];length=record['arc_length_mm']
+    steps=max(1,int(math.ceil(length / resolution_mm)))
+    r0=math.hypot(sx-cx,sy-cy);r1=math.hypot(ex-cx,ey-cy)
+    angle=math.atan2(sy-cy,sx-cx)
+    yield (sx,sy,sz)
+    for k in range(1,steps):
+        if tick and k%2048==0:tick()
+        t=k/float(steps);a=angle+sweep*t;r=r0+(r1-r0)*t
+        yield (cx+r*math.cos(a),cy+r*math.sin(a),sz+(ez-sz)*t)
+    yield (ex,ey,ez)
+
+
+def _pairs(points):
+    previous=next(points,None)
+    for point in points:
+        yield previous,point
+        previous=point
+
+
+def gcode_segments(path, max_segments=None, tick=None, segments=None):
     state = Shadow(assume_klipper_defaults=True, enable_arcs=True,
                    klipper_passive=True, verified_r2_passive=True)
-    segments, warnings = [], set()
+    segments = [] if segments is None else segments
+    warnings = set()
     # Explicit E retraction debt; firmware retracts and macros remain unknown.
     debt = 0.0
     retract_base = None
@@ -81,15 +154,17 @@ def gcode_segments(path, max_segments=MAX_SEGMENTS, tick=None):
                 warnings.add('Bewegung mit unbekannter Achse ausgelassen')
                 continue
             if kind == 'arc':
-                points = sample_arc_points(rec, resolution_mm=0.5)
+                points = lambda: _arc_points(rec, tick=tick)
             else:
-                points = [tuple(start[a] for a in 'XYZ'), tuple(end[a] for a in 'XYZ')]
+                a=tuple(start[axis] for axis in 'XYZ');b=tuple(end[axis] for axis in 'XYZ')
+                points = lambda: iter((a,b))
             # A combined unretract/extrusion move deposits only the latter part.
-            # Clipping is done along the modelled polyline, without smoothing.
+            # Use two streaming passes rather than materialising long arcs.
             fraction = deposited / e
-            lengths = [math.dist(a, b) for a, b in zip(points, points[1:])]
-            cut = sum(lengths) * (1.0 - fraction)
-            for a, b, length in zip(points, points[1:], lengths):
+            length_total=sum(math.dist(a,b) for a,b in _pairs(points()))
+            cut=length_total * (1.0-fraction)
+            for a,b in _pairs(points()):
+                length=math.dist(a,b)
                 if length <= 1e-12:
                     continue
                 if cut >= length:
@@ -99,36 +174,38 @@ def gcode_segments(path, max_segments=MAX_SEGMENTS, tick=None):
                     t = cut / length
                     a = tuple(x + t * (y-x) for x,y in zip(a,b))
                     cut = 0.0
-                if len(segments) >= max_segments:
+                if max_segments is not None and len(segments) >= max_segments:
                     raise ValueError('Vorschau überschreitet Segmentgrenze')
                 segments.append((a,b))
     return segments, sorted(warnings)
 
 
-def obj_segments(path, max_segments=MAX_SEGMENTS, max_vertices=300_000, tick=None):
-    vertices, segments = [], []
-    with open(path, 'r', encoding='utf-8', errors='strict') as stream:
+def obj_segments(path, max_segments=None, max_vertices=None, tick=None,
+                 segments=None, spool_dir=None):
+    segments=[] if segments is None else segments
+    with VertexSpool(spool_dir) as vertices, open(path, 'r', encoding='utf-8', errors='strict') as stream:
         for number,line in enumerate(stream, 1):
             if tick and number % 2048 == 0: tick()
-            words = line.split('#',1)[0].split()
-            if not words:
-                continue
-            if words[0] == 'v' and len(words) >= 4:
-                v = tuple(float(x) for x in words[1:4])
-                if not all(math.isfinite(x) for x in v):
-                    raise ValueError('Nicht endlicher OBJ-Punkt')
+            words=line.split('#',1)[0].split()
+            if not words: continue
+            if words[0]=='v' and len(words)>=4:
+                v=tuple(float(x) for x in words[1:4])
+                if not all(math.isfinite(x) for x in v):raise ValueError('Nicht endlicher OBJ-Punkt')
+                if max_vertices is not None and len(vertices)>=max_vertices:raise ValueError('OBJ-Punktgrenze')
                 vertices.append(v)
-                if len(vertices) > max_vertices: raise ValueError('OBJ-Punktgrenze')
-            elif words[0] in ('f', 'l') and len(words) >= 3:
-                ids = []
+            elif words[0] in ('f','l') and len(words)>=3:
+                first=previous=None
                 for value in words[1:]:
-                    i = int(value.split('/')[0]); i = i-1 if i > 0 else len(vertices)+i
-                    if i < 0 or i >= len(vertices): raise ValueError('Ungültiger OBJ-Index')
-                    ids.append(i)
-                if words[0] == 'f': ids.append(ids[0])
-                for a,b in zip(ids,ids[1:]):
-                    if len(segments) >= max_segments: raise ValueError('OBJ-Segmentgrenze')
-                    segments.append((vertices[a], vertices[b]))
+                    i=int(value.split('/')[0]);i=i-1 if i>0 else len(vertices)+i
+                    if i<0 or i>=len(vertices):raise ValueError('Ungültiger OBJ-Index')
+                    if first is None:first=i
+                    if previous is not None:
+                        if max_segments is not None and len(segments)>=max_segments:raise ValueError('OBJ-Segmentgrenze')
+                        segments.append((vertices[previous],vertices[i]))
+                    previous=i
+                if words[0]=='f':
+                    if max_segments is not None and len(segments)>=max_segments:raise ValueError('OBJ-Segmentgrenze')
+                    segments.append((vertices[previous],vertices[first]))
     return segments
 
 

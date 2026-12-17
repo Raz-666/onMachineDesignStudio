@@ -551,7 +551,7 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
         if target.exists():shutil.rmtree(target)
 
 
-def build_plate(source, payload, directory, tick=lambda:None, durable_id=None, finalize=None):
+def build_plate(source, payload, directory, tick=lambda:None, durable_id=None, finalize=None, preview_report=None):
     """Slice one frozen plate and publish it without touching siblings."""
     from r2_bricks_gcode import validate_settings
     from r2_output_group import publish_group
@@ -566,7 +566,9 @@ def build_plate(source, payload, directory, tick=lambda:None, durable_id=None, f
     if durable_id:
         from r2_durable_output import recover
         resumed=recover(str(root),durable_id,tick=tick)
-        if resumed is not None:return resumed, {'recovered':True}
+        if resumed is not None:
+            from r2_preview_data import is_preview
+            return [p for p in resumed if not is_preview(p)], {'recovered':True}
     if not durable_id and target.exists() and not target.is_symlink():
         # Legacy callers have no durable output receipt. Each batch folder and plate name belongs to this one queued job. A
         # complete file may already have been linked before an unexpected stop.
@@ -576,6 +578,9 @@ def build_plate(source, payload, directory, tick=lambda:None, durable_id=None, f
         if (plan.get('batch')==batch and plate and plate.get('file')==name+'.gcode' and
                 plate.get('instances')==payload['instances'] and
                 validate_job_output(str(target),root_dir=str(root))['ok']):
+            from r2_preview_publish import ensure_sibling
+            notes=ensure_sibling(str(target),str(target),tick=tick)
+            if preview_report:preview_report(notes)
             return [str(target)], {'recovered':True}
         raise CatalogError('Praxis: vorhandene Platte passt nicht zum gespeicherten Auftrag')
     engine=checked_engine()
@@ -587,9 +592,19 @@ def build_plate(source, payload, directory, tick=lambda:None, durable_id=None, f
         if durable_id:
             from r2_durable_output import publish
             if finalize:finalize([str(stage)],tick)
-            outputs=publish(str(root),durable_id,[(str(stage),str(target))],tick=tick)
+            from r2_preview_publish import prepare
+            from r2_preview_data import is_preview
+            pairs,notes=prepare([(str(stage),str(target))],temp,tick=tick)
+            if preview_report:preview_report(notes)
+            else:
+                for status,path,reason in notes:print('[preview] %s: %s (%s)'%(path,status,reason),flush=True)
+            outputs=publish(str(root),durable_id,pairs,tick=tick)
+            outputs=[p for p in outputs if not is_preview(p)]
         else:
             outputs=publish_group([(str(stage),str(target))],tick=tick)
+            from r2_preview_publish import ensure_sibling
+            notes=ensure_sibling(outputs[0],outputs[0],tick=tick)
+            if preview_report:preview_report(notes)
     try:
         # This descriptive sidecar is not the queue's recovery receipt. Never
         # replace a pre-existing file, even if an external writer created it.
