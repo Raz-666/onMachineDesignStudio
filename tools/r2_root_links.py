@@ -109,6 +109,9 @@ def _sync_locked(root, cap, max_depth, quiet):
                     or '\\' in name or ';' in name or any(ord(c) < 32 for c in name)):
                 continue
             source = folder / name
+            from r2_preview_data import is_preview
+            if is_preview(source):
+                continue
             try:
                 if source.is_symlink() or not source.is_file():
                     continue

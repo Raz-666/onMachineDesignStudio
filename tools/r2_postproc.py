@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.82'
+POSTPROC_RELEASE = 'R2-2026-12-12.83'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -10998,7 +10998,8 @@ def _is_data_file(path):
     grew 27 MB -> 44 MB, the triangle count sat at a garbage offset and no
     viewer could open it). Every text path must ask this first."""
     q = str(path).replace('\\', '/').lower()
-    return q.endswith(('.stl.gcode', '.obj.gcode')) or '/stl/' in q
+    from r2_preview_data import is_preview
+    return q.endswith(('.stl.gcode', '.obj.gcode')) or '/stl/' in q or is_preview(path)
 
 
 def _is_flow_sd(path):
@@ -30181,8 +30182,7 @@ def _meta_finalize(p, src=None, force=False):
             return 'foreign'           # not one of ours - hands off
         # R238: STL exports are binary data despite the .gcode tail -
         # the Mainsail download trick. Never parse them as g-code.
-        if p.replace('\\', '/').lower().endswith(('.stl.gcode', '.obj.gcode')) \
-                or '/stl/' in p.replace('\\', '/').lower():
+        if _is_data_file(p):
             return 'foreign'
         st = gcode_meta.finalize(p, src=src, force_generated=force)
         if st == 'meta':
@@ -33584,8 +33584,7 @@ def watch(directory, interval=5.0, once=False):
                 # FRONT of the binary header, so the triangle count sat at
                 # the wrong offset and NO viewer could open it ('one showed
                 # only a sphere'). Data is data: never tag, never list.
-                if fn.lower().endswith(('.stl.gcode', '.obj.gcode')) \
-                        or '/stl/' in p.replace('\\', '/').lower():
+                if _is_data_file(p):
                     continue
                 # R249: a root LINK is a pointer to an output that is scanned
                 # in its own folder. Processing it here would re-tag the file
@@ -34955,6 +34954,8 @@ def watch(directory, interval=5.0, once=False):
                     from r2_durable_output import recover as recover_output
                     resumed=recover_output(directory,output_job,tick=_job_tick)
                 if resumed is not None:
+                    from r2_preview_data import is_preview
+                    resumed = [path for path in resumed if not is_preview(path)]
                     if kind=='optimized':
                         _register_optimized_profile(resumed[0])
                     for output in resumed[-12:]:
@@ -35048,7 +35049,27 @@ def watch(directory, interval=5.0, once=False):
                 if output_job:
                     pairs=list(pairs);_finalize_publication([p for p,_ in pairs],tick)
                     from r2_durable_output import publish
-                    result=publish(directory,output_job,pairs,tick=tick)
+                    # An OBJ preview is generated from the actual staged mesh,
+                    # then sealed in the same durable receipt.  A collision
+                    # advances both names together, never replacing user data.
+                    if kind == 'obj' and len(pairs) == 1:
+                        import tempfile
+                        from r2_path_preview import obj_segments, render_png
+                        from r2_preview_data import is_preview
+                        with tempfile.TemporaryDirectory(prefix='.r2-preview-',dir=directory) as tmp:
+                            try:
+                                png=render_png(obj_segments(pairs[0][0]))
+                                if png is None: raise ValueError('empty OBJ')
+                                image=os.path.join(tmp,'preview.png.gcode')
+                                with open(image,'xb') as stream: stream.write(png)
+                                pairs.append((image,pairs[0][1]+'.png.gcode'))
+                            except (OSError, ValueError, OverflowError, MemoryError) as exc:
+                                print('[preview] OBJ image unavailable: %s'%exc,flush=True)
+                                _job_report('RESPOND MSG="OBJ Vorschau konnte nicht erstellt werden"')
+                            result=publish(directory,output_job,pairs,tick=tick)
+                        result=[path for path in result if not is_preview(path)]
+                    else:
+                        result=publish(directory,output_job,pairs,tick=tick)
                     _JOB_REPORT_CONTEXT.output_finalized=True
                     return result
                 from r2_output_group import publish_group

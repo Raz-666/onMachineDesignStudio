@@ -83,8 +83,12 @@ class Install(unittest.TestCase):
             root=Path(d);pkg=root/'pkg'; (pkg/'tools').mkdir(parents=True)
             (pkg/'tools/r2_sd_file_guard.py').write_text('# guard')
             (pkg/'tools/r2_queue_intake.py').write_text('# intake')
+            helper=pkg/'tools/r2_preview_data.py'
             extras=root/'klipper/klippy/extras';extras.mkdir(parents=True)
             (extras/'virtual_sdcard.py').write_text('# ref')
+            with self.assertRaisesRegex(ValueError,'preview data helper'):installer.install(pkg,root/'klipper')
+            self.assertFalse((extras/'r2_sd_file_guard.py').exists())
+            helper.write_text('# preview helper')
             dest=installer.install(pkg,root/'klipper');self.assertTrue(dest.is_symlink())
             self.assertTrue((extras/'r2_queue_intake.py').is_symlink())
             self.assertEqual(dest,installer.install(pkg,root/'klipper'))

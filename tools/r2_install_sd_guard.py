@@ -8,6 +8,9 @@ import sys
 def install(package, klipper):
     package = Path(package).resolve(strict=True)
     source = package / 'tools' / 'r2_sd_file_guard.py'
+    helper = package / 'tools' / 'r2_preview_data.py'
+    if not helper.is_file() or helper.is_symlink():
+        raise ValueError('R2 preview data helper is missing or is a symlink')
     if not source.is_file() or source.is_symlink():
         raise ValueError('R2 SD guard source is missing or is a symlink')
     extras = Path(klipper).resolve(strict=True) / 'klippy' / 'extras'

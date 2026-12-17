@@ -176,6 +176,7 @@ def build_zip(version,ref='HEAD',output_dir=None):
     needs_root_links = False
     needs_transform_safety = False
     needs_imaging = False
+    needs_path_preview = False
     needs_giftbox = False
     needs_durable_output = False
     needs_strict_recovery = False
@@ -190,6 +191,7 @@ def build_zip(version,ref='HEAD',output_dir=None):
             if not (rel == 'tools/r2_postproc_next.py' and not marker and is_postproc_shim(raw)):
                 raise ValueError('Committed version does not match filename: '+rel)
         if rel in ('tools/r2_postproc.py', 'tools/r2_postproc_next.py'):
+            needs_path_preview |= 'from r2_path_preview import' in raw
             needs_giftbox |= 'from r2_giftbox_geometry import' in raw
             needs_durable_output |= 'from r2_durable_output import' in raw
             needs_strict_recovery |= 'from r2_strict_plate_recovery import' in raw
@@ -214,6 +216,8 @@ def build_zip(version,ref='HEAD',output_dir=None):
         if product_path(rel):modes[rel]=int(header.split()[0],8)
     selected=set(modes)
     if not selected:raise ValueError('No product files in committed reference')
+    if needs_path_preview and not {'tools/r2_path_preview.py','tools/r2_preview_data.py','tools/r2_shadow.py'} <= selected:
+        raise ValueError('Committed postprocessor requires perspective preview modules')
     if needs_root_links and 'tools/r2_root_links.py' not in selected:
         raise ValueError('Committed postprocessor requires missing tools/r2_root_links.py')
     if needs_transform_safety and 'tools/r2_transform_safety.py' not in selected:
@@ -237,6 +241,10 @@ def build_zip(version,ref='HEAD',output_dir=None):
         raise ValueError('Committed queue intake configuration requires extra and installer')
     if re.search(rb'(?m)^\s*\[r2_queue_intake\]\s*$', state) and 'tools/r2_botanical_catalog_data.json' not in selected:
         raise ValueError('Committed queue intake requires the botanical draft catalogue')
+    if ((re.search(rb'(?m)^\s*\[r2_sd_file_guard\]\s*$', state) or
+         re.search(rb'(?m)^\s*\[r2_queue_intake\]\s*$', state)) and
+            'tools/r2_preview_data.py' not in selected):
+        raise ValueError('Committed SD guard/intake require preview data helper')
     fd,temp=tempfile.mkstemp(prefix='.release-',suffix='.zip',dir=root);os.close(fd)
     try:
         # Stream git archive to avoid a second RAM-sized copy of audio/assets.

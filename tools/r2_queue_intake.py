@@ -12,6 +12,11 @@ from contextlib import contextmanager
 import logging
 import math
 import os
+import importlib.util as _preview_import
+_preview_spec = _preview_import.spec_from_file_location(
+    '_r2_preview_data', os.path.join(os.path.dirname(os.path.realpath(__file__)), 'r2_preview_data.py'))
+_preview_data = _preview_import.module_from_spec(_preview_spec)
+_preview_spec.loader.exec_module(_preview_data)
 import queue
 import re
 import sqlite3
@@ -79,6 +84,8 @@ def _revision(root, relative):
     path = os.path.realpath(os.path.join(root, relative))
     if os.path.commonpath((root, path)) != root or path == root:
         raise ValueError('source outside gcodes')
+    if _preview_data.is_preview(path):
+        raise ValueError('generated preview is not a print source')
     st = os.stat(path)
     if not stat.S_ISREG(st.st_mode):
         raise ValueError('source is not a regular file')
@@ -1136,7 +1143,8 @@ def output_browser_page(root, path='', cursor='', direction='next'):
                     if entry.is_dir(follow_symlinks=False):
                         kind='D'
                     elif (entry.is_file(follow_symlinks=False) and name.endswith(('.gcode','.gco','.g'))
-                          and not name.lower().endswith(('.obj.gcode','.stl.gcode'))):
+                          and not name.lower().endswith(('.obj.gcode','.stl.gcode'))
+                          and not _preview_data.is_preview_at(name, dir_fd=folder_fd)):
                         kind='F'
                     else:continue
                 except FileNotFoundError:

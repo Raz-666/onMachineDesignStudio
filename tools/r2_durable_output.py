@@ -145,6 +145,40 @@ def publish(root,jid,pairs,tick=None):
     return recover(root,jid,tick)
 
 
+def _next_group_targets(root, rows):
+    """Advance a whole collision group, keeping PNG sidecars beside their owner.
+
+    The sidecar is recognised only when its exact owner is in this receipt and
+    its private spool carries our PNG marker. An unrelated .png.gcode output is
+    treated as an ordinary G-code filename, never adopted by name alone.
+    """
+    from r2_output_names import b_suffix
+    targets = {row['target'] for row in rows}
+    def bump(target):
+        name = os.path.basename(target)
+        if name.lower().endswith('.obj.gcode'):
+            name = name[:-len('.obj.gcode')] + 'B.obj.gcode'
+        elif name.lower().endswith('.gcode'):
+            name = b_suffix(name)
+        else:
+            raise ValueError('unsupported durable output suffix')
+        return os.path.join(os.path.dirname(target), name).replace(os.sep, '/')
+    # is_preview_at checks a suffix, so inspect the receipt's original target
+    # while reading the owned spool's bytes without trusting a user filename.
+    from r2_preview_data import PNG_SIGNATURE, png_marker
+    for row in rows:
+        target = row['target']
+        owner = target[:-len('.png.gcode')] if target.lower().endswith('.png.gcode') else ''
+        is_sidecar = False
+        if owner in targets:
+            spool = os.path.join(root, row['spool'])
+            with open(spool,'rb') as stream: head=stream.read(33 + len(png_marker()))
+            is_sidecar = head.startswith(PNG_SIGNATURE) and head[12:16] == b'IHDR' and head[33:] == png_marker()
+        row['target'] = bump(owner) + '.png.gcode' if is_sidecar else bump(target)
+    if len({row['target'] for row in rows}) != len(rows):
+        raise ValueError('duplicate collision targets')
+
+
 def recover(root,jid,tick=None):
     record=_read(root,jid)
     if record is None:return None
@@ -190,15 +224,6 @@ def recover(root,jid,tick=None):
             try:
                 if os.path.samestat(os.stat(source,follow_symlinks=False),os.stat(target,follow_symlinks=False)):os.unlink(target)
             except FileNotFoundError:pass
-        for row in doc['files']:
-            target=_target(root,row['target']);name=os.path.basename(target)
-            if name.lower().endswith('.obj.gcode'):
-                name=name[:-len('.obj.gcode')]+'B.obj.gcode'
-            elif name.lower().endswith('.gcode'):
-                name=b_suffix(name)
-            else:
-                raise ValueError('unsupported durable output suffix')
-            new=os.path.join(os.path.dirname(target),name)
-            row['target']=os.path.relpath(new,root).replace(os.sep,'/')
+        _next_group_targets(job, doc['files'])
         _save(job,doc)
     raise FileExistsError('output variants exhausted')

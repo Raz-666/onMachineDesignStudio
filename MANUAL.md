@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.82`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.83`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -3906,7 +3906,21 @@ The old hold setter remains a compatibility interface to fixed output.
 | File fixes (in File menu) | **Ret:** verdict line (FIX!/can/fixed/fw) · RetFix ON/OFF — auto-treats every NEW upload's clean retract pairs into G10/G11 (old Bowden-era files) · RetFix file + Vol->mm fix + Fix flow cap (Cap value) + Fix travel accel (TAcc value) — queue a private copy and produce a separate file in FileFix/. Wait for SAVED, then select the result explicitly; completion does not start or reselect it. |
 | OBJ: object only | **G-code → OBJ** of the selected file: every extrusion move becomes a ribbon of measured width + layer height — a mesh of the PURE OBJECT. Supports, skirt, brim, prime tower, custom helper blocks and the ironing pass are skipped (the summary names what went out). Result: an OBJ object-shell export — view it, re-slice it, share it. Idle only (the watcher reads the whole source). Console: `OBJ_EXPORT FILE=…` |
 | Plotter | only when a plot file is selected: PEN FILE · pen speed % · Pen Z · Shift X/Y · Reset overrides — at the very END of Pre-Print |
-| Texture | acts on the SELECTED file: File (shows the target) · Mode OFF/Fuzzy/Bumps · Fuz thick · Fuz dens · Pattern (**library of 21 + MAP**, 3 pages, seamless snap) · Around · Height · Depth · Seed · Img (MAP source) · **Fixed presets** (Orca/Hide/Subtle/Grip) · **Vorlagen** (.136m: the LIBRARY, 27 looks since R253 — appearance names like Rattan/Sandstein/Seil; one press loads ALL settings and the answer names them: pattern, size, depth, direction; delete refuses, your own save under such a name numbers itself; own page counter) + **My presets** · > Apply (2×) · How it works — writes a NEW `_TX` file (ch. 5.9), never auto-starts |
+| Texture | Processes the selected G-code into a separate output. Modes: OFF, Fuzzy, Bumps and Displacement (Delta). Select a pattern, direction and appropriate depth; MAP uses a selected image and TILE/ONCE placement. The built-in material and seam libraries load BUMPS settings; My presets are separate. Apply twice to submit, or add to a Toolchain. Detailed steps, all current patterns, images, presets and limits are in TEXTURING.pdf. |
+
+
+**OBJ preview in the queue.** After an OBJ export, the same output folder also
+contains a perspective wireframe PNG of the exported OBJ geometry. Its name
+is the OBJ filename followed by `.png.gcode`; download it and remove the final
+`.gcode` to open it as a PNG. The object itself is also downloaded with its
+last `.gcode` suffix removed. A marked preview is hidden from the LCD and the
+internal file browser and is not offered as a print input. Other image uploads
+are not classified by filename alone. If the mesh is empty, exceeds the bounded
+preview budget or cannot be read, the OBJ can still finish and a preview error
+is reported. The OBJ exporter itself represents a simplified object shell, not
+a full simulation of the printer or all source moves. Moonraker/Mainsail may
+independently list or examine files ending in `.gcode`. Automatic perspective
+preview for general G-code remains separate from this OBJ feature.
 
 **Labels** (in Tools)
 

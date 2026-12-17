@@ -29,6 +29,11 @@ class ObjQueueTests(unittest.TestCase):
             records=[reg.get(jid) for jid in ids]
             self.assertTrue(all(x['state']=='succeeded' for x in records),records)
             self.assertEqual(['part-Obj.obj.gcode','part-ObjB.obj.gcode'],[Path(x['outputs'][0]).name for x in records])
+            from r2_preview_data import is_preview
+            for record in records:
+                obj=Path(record['outputs'][0]);image=Path(str(obj)+'.png.gcode')
+                self.assertTrue(image.is_file(),image);self.assertTrue(is_preview(image))
+                self.assertEqual(1,len(record['outputs']))
             self.assertFalse(any('_SELECT_FILE FILE=' in m for m in msg))
             self.assertFalse(list(root.rglob('.r2obj-*')))
 

@@ -7,6 +7,11 @@ No source files or symlinks are removed or modified.
 """
 import logging
 import os
+import importlib.util as _preview_import
+_preview_spec = _preview_import.spec_from_file_location(
+    '_r2_preview_data', os.path.join(os.path.dirname(os.path.realpath(__file__)), 'r2_preview_data.py'))
+_preview_data = _preview_import.module_from_spec(_preview_spec)
+_preview_spec.loader.exec_module(_preview_data)
 
 MAX_ENTRIES = 100000
 MAX_DIRS = 10000
@@ -62,13 +67,15 @@ class SDFileGuard:
 
         def safe_list(check_subdirs=False):
             try:
-                return original(check_subdirs)
+                return [row for row in original(check_subdirs)
+                        if not _preview_data.is_preview(os.path.join(sd.sdcard_dirname, row[0]))]
             except FileNotFoundError:
                 if not check_subdirs:
                     raise gcode.error('SD file listing changed; retry selection')
                 logging.exception('R2 SD guard: Klipper list failed; retrying safely')
                 try:
-                    return _rescan(sd, extensions)
+                    return [row for row in _rescan(sd, extensions)
+                            if not _preview_data.is_preview(os.path.join(sd.sdcard_dirname, row[0]))]
                 except OSError:
                     logging.exception('R2 SD guard: safe SD rescan failed')
                     raise gcode.error('SD file listing unavailable; check Klipper log')

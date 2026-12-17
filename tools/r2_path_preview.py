@@ -136,4 +136,5 @@ def render_png(segments, size=512):
                 if depth<depthbuf[pos]:
                     depthbuf[pos]=depth; pixels[pos*3:pos*3+3]=b'\x60\xc8\xf0'
     rows=b''.join(b'\0'+pixels[y*size*3:(y+1)*size*3] for y in range(size))
-    return PNG+_chunk(b'IHDR',struct.pack('>IIBBBBB',size,size,8,2,0,0,0))+_chunk(b'IDAT',zlib.compress(rows,6))+_chunk(b'IEND',b'')
+    from r2_preview_data import mark_png
+    return mark_png(PNG+_chunk(b'IHDR',struct.pack('>IIBBBBB',size,size,8,2,0,0,0))+_chunk(b'IDAT',zlib.compress(rows,6))+_chunk(b'IEND',b''))
