@@ -544,7 +544,11 @@ def build_pdf(out_pdf):
             '<b>Kalibrierbogen (PLOT_CAL) & Statusbericht (PLOT_STATUS):</b> <b>PLOT_CAL</b> '
             'erzeugt den einseitigen 100×140-mm-Prüfbogen (Offset-Rahmen, 0,5-mm-Auflösungstest, '
             'Kreisrundheit, 63 Stipple-Punkte); <b>PLOT_STATUS</b> lässt den Drucker seinen '
-            'eigenen Gesundheits- und Versionsbericht aufs Papier schreiben!'
+            'eigenen Gesundheits- und Versionsbericht aufs Papier schreiben. Beim Start werden die '
+            'verfügbaren Werte und Plottereinstellungen eingefroren. Nach der Speicherbestätigung '
+            'wartet der Auftrag in der Queue und läuft auch nach einem Neustart weiter. Fehlende Werte '
+            'erscheinen als Fragezeichen. Die Datei und ihre Vorschau liegen anschließend im Plot-Ordner; '
+            'der Bericht zeigt den Zeitpunkt der Anforderung, nicht den späteren Bearbeitungszeitpunkt.'
         )
         st += [IMG(fig2, width_mm=162)]
         st += CAP(

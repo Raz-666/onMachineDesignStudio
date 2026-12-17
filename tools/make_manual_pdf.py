@@ -1845,7 +1845,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "shelf, groove with photo + plate + nubs, back band) and the two closures: BACK = snap-in plate "
     "(press in - 4 wall nubs click over it), SIDE = slide-in slot in the left wall"),
 
-  P('Status plots are privately staged and published in Plot with StatusPlot and B collision markers, without overwriting. Direct photo StringArt checks its image revision before publication. Resonance diagrams check for ordinary CSV changes during the read. These checks are not exclusive source locks.'),
+  P('Status plots freeze available readings and plot settings when requested, then resume from the saved queue after restart. Wait for the saved confirmation. Missing readings show question marks; the report time is when requested. Results and previews are published in Plot with StatusPlot and B collision markers, without overwriting. Direct photo StringArt checks its image revision before publication. Resonance diagrams check for ordinary CSV changes during the read. These checks are not exclusive source locks.'),
 
   P('Durable output receipts check duplicate destinations and ordinary file changes during copying or hashing. Independent restart cleanup and report passes continue if another area fails. Checks do not lock out arbitrary external writers and do not resume a physical print.'),
 

@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.89`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.90`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -1672,7 +1672,11 @@ vector graphics or text — no slicer involved.
   down to 1.8 mm), umlauts print correctly, unknown characters become `?`.
 - **Status on paper**: Tools > Plotter > **> Plot status** (`PLOT_STATUS`) draws the
   SHOW_STATUS report — version, mode, material, temps, PA, flow, speed, accel,
-  input shaper, mesh, active overrides — on one page.
+  input shaper, mesh, active overrides — on one page. Each request snapshots the
+  available readings and plot settings immediately. Wait for the saved confirmation;
+  the persistent queue resumes after restart and writes the result plus its preview.
+  Missing readings appear as unknown; the page reports the request time, not the
+  later processing time.
 
 **Plotter menu** (in **Tools**)
 

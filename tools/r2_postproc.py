@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.89'
+POSTPROC_RELEASE = 'R2-2026-12-12.90'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -11986,13 +11986,16 @@ def host_check(host='127.0.0.1', port=7125, cores=None):
     return lines
 
 
-def make_status_plot(out=None, var_path=None, host='127.0.0.1', port=7125):
+def make_status_plot(out=None, var_path=None, host='127.0.0.1', port=7125, snapshot=None, preview=True):
     """R64: draw the SHOW_STATUS report on paper (one page, auto-fit)."""
-    v = _read_vars(var_path) if var_path else {}
-    try:
-        st = _moonraker_status(host, port)
-    except Exception:                                       # noqa: BLE001
-        st = {}
+    v = dict(snapshot['values']) if snapshot is not None else (_read_vars(var_path) if var_path else {})
+    if snapshot is not None:
+        st = snapshot['status']
+    else:
+        try:
+            st = _moonraker_status(host, port)
+        except Exception:                                   # noqa: BLE001
+            st = {}
 
     def g(obj, key, dflt='?'):
         try:
@@ -12021,26 +12024,26 @@ def make_status_plot(out=None, var_path=None, host='127.0.0.1', port=7125):
 
     lines = []
     a = lines.append
-    a('R2 STATUS ' + time.strftime('%Y-%m-%d %H:%M'))
-    a('Version ' + _r2_version())
+    a('R2 STATUS ' + (snapshot['timestamp'][:16] if snapshot is not None else time.strftime('%Y-%m-%d %H:%M')))
+    a('Version ' + (str(snapshot['version']) if snapshot is not None else _r2_version()))
     a('Mode %s | Layer %s' % (g('gcode_macro _STATE', 'mode', '?'),
                               g('gcode_macro _STATE', 'layer', '?')))
-    a('Material %s | File %s' % (v.get('material', 'PLA'),
+    a('Material %s | File %s' % (v.get('material', '?'),
                                  g('gcode_macro _STATE', 'file_material', '?')))
-    a('Hotend %s/%sC Bed %s/%sC' % (n1(g('extruder', 'temperature', 0)),
-                                    n1(g('extruder', 'target', 0)),
-                                    n1(g('heater_bed', 'temperature', 0)),
-                                    n1(g('heater_bed', 'target', 0))))
-    a('PA %s | Smooth %s' % (n4(g('extruder', 'pressure_advance', 0)),
-                             n1(g('extruder', 'smooth_time', 0.04))))
-    a('Flow %s%% | Speed %s%%' % (pct(g('gcode_move', 'extrude_factor', 1)),
-                                  pct(g('gcode_move', 'speed_factor', 1))))
+    a('Hotend %s/%sC Bed %s/%sC' % (n1(g('extruder', 'temperature', '?')),
+                                    n1(g('extruder', 'target', '?')),
+                                    n1(g('heater_bed', 'temperature', '?')),
+                                    n1(g('heater_bed', 'target', '?'))))
+    a('PA %s | Smooth %s' % (n4(g('extruder', 'pressure_advance', '?')),
+                             n1(g('extruder', 'smooth_time', '?'))))
+    a('Flow %s%% | Speed %s%%' % (pct(g('gcode_move', 'extrude_factor', '?')),
+                                  pct(g('gcode_move', 'speed_factor', '?'))))
     a('Accel %s | Vel %s' % (g('toolhead', 'max_accel', '?'),
                              g('toolhead', 'max_velocity', '?')))
     a('IS X %s %s | Y %s %s' % (g('input_shaper', 'shaper_type_x', '?'),
-                                n1(g('input_shaper', 'shaper_freq_x', 0)),
+                                n1(g('input_shaper', 'shaper_freq_x', '?')),
                                 g('input_shaper', 'shaper_type_y', '?'),
-                                n1(g('input_shaper', 'shaper_freq_y', 0))))
+                                n1(g('input_shaper', 'shaper_freq_y', '?'))))
     a('Mesh %s (%s)' % (v.get('mesh_last_profile', '?'),
                         str(v.get('mesh_mode', 'ON')).upper()))
     ovs = []
@@ -12082,7 +12085,7 @@ def make_status_plot(out=None, var_path=None, host='127.0.0.1', port=7125):
     n_lines = sum(len(c) for c in cols)
     notes = ['; status plot: SHOW_STATUS (%d line(s) in %d column(s), %.1fmm caps)'
              % (n_lines, len(cols), size),
-             '; generated ' + time.strftime('%Y-%m-%d %H:%M:%S')]
+             '; generated ' + (snapshot['timestamp'] if snapshot is not None else time.strftime('%Y-%m-%d %H:%M:%S'))]
     import tempfile
     from r2_output_group import publish_group
     from r2_output_names import b_suffix
@@ -12090,10 +12093,11 @@ def make_status_plot(out=None, var_path=None, host='127.0.0.1', port=7125):
     directory = os.path.dirname(destination)
     with tempfile.TemporaryDirectory(prefix='.r2status-build-', dir=directory) as private:
         staged = os.path.join(private, 'status.gcode')
-        _plot_write(staged, polys, notes, var_path, extrude=extrude)
+        _plot_write(staged, polys, notes, var_path, extrude=extrude, values=v)
         with open(staged, 'rb') as stream:
             os.fsync(stream.fileno())
-        pairs = _prepare_direct_preview([(staged, destination)], private)
+        pairs = [(staged, destination)]
+        if preview: pairs = _prepare_direct_preview(pairs, private)
         published = publish_group(pairs, collision=_preview_group_collision,
                                   tick=_job_tick, coherent=True)[0]
     return published, n_lines, size
@@ -32506,7 +32510,7 @@ def _texture_watch_params(rv, map_path, bed):
 def _intake_payload(kind, snapshot, directory):
     """Convert the saved Klipper snapshot without refreshing its revisions."""
     values = dict(snapshot['values'])
-    no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
+    no_source = kind in ('statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     revision = tuple(snapshot.get('revision') or ())
     if no_source:
         if snapshot.get('source') or revision:
@@ -32541,7 +32545,26 @@ def _intake_payload(kind, snapshot, directory):
     def frozen_nozzle():return payload['machine']['nozzle'] if 'machine' in payload else _gen_nozzle(directory)
     if snapshot.get('source_copy'):
         payload['source_copy'] = snapshot['source_copy']
-    if kind == 'framelist':
+    if kind == 'statusplot':
+        from r2_queue_intake import STATUS_FIELDS, STATUS_VARIABLES, PLOT_SETTING_KEYS
+        snap = json.loads(values.get('statusplot_snapshot', '{}'))
+        if not isinstance(snap, dict) or set(snap) != {'status', 'values', 'timestamp', 'version'}:
+            raise ValueError('invalid status snapshot')
+        if not isinstance(snap['timestamp'], str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}', snap['timestamp']):
+            raise ValueError('invalid status timestamp')
+        if not isinstance(snap['status'], dict) or not isinstance(snap['values'], dict):
+            raise ValueError('invalid status data')
+        def valid_scalar(value):
+            return (value is None or isinstance(value, bool) or
+                    (isinstance(value, (int, float)) and math.isfinite(value)) or
+                    (isinstance(value, str) and len(value) <= 120 and all(32 <= ord(c) < 127 for c in value)))
+        if not valid_scalar(snap['version']) or set(snap['values']) - set(STATUS_VARIABLES + PLOT_SETTING_KEYS) or any(not valid_scalar(v) for v in snap['values'].values()):
+            raise ValueError('invalid status settings')
+        for obj, row in snap['status'].items():
+            if obj not in STATUS_FIELDS or not isinstance(row, dict) or set(row) - set(STATUS_FIELDS[obj]) or any(not valid_scalar(v) for v in row.values()):
+                raise ValueError('invalid status readings')
+        payload['snapshot'] = snap
+    elif kind == 'framelist':
         from r2_frame_plate import MAX_JOBS
         jobs=json.loads(values.get('framelist_jobs','[]'))
         if (not isinstance(jobs,list) or not 1<=len(jobs)<=MAX_JOBS or
@@ -34975,14 +34998,14 @@ def watch(directory, interval=5.0, once=False):
     def _durable_job(kind, payload):
         # Journal records are data, not executable Python. Constrain the source
         # again after reboot and refuse ordinary file replacement/edits.
-        no_source = kind in ('giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals', 'catalogplan') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
+        no_source = kind in ('statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals', 'catalogplan') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
         revision = tuple(payload.get('revision') or ())
         def run():
             # Final publication receipts belong to the durable id, not the
             # transient worker thread. Finish them before running a generator
             # again after power loss.
             receipt_kinds=('filefix','labels','shape','seal','ties','angles','moldblank','frame','framelist',
-                           'bricks','figures','brickkit','giftbox','stringart','plot','litho',
+                           'bricks','figures','brickkit','giftbox','stringart','plot','statusplot','litho',
                            'colorpic','stencil','toolchain','mold','range','scale','twist','mirror',
                            'cake','texture','optimized','obj')
             job_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None)
@@ -35701,6 +35724,14 @@ def watch(directory, interval=5.0, once=False):
                     target = os.path.join(output_dir, stem + '-StringArt.gcode')
                     outputs = _publish_final([(output, target)], collision=lambda p: os.path.join(
                         output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
+            elif kind == 'statusplot':
+                import tempfile
+                output_dir = _gensub(directory, 'plotcal')
+                with tempfile.TemporaryDirectory(prefix='.r2status-', dir=output_dir) as private:
+                    staged, _, _ = make_status_plot(out=os.path.join(private, 'status.gcode'),
+                                                    snapshot=payload['snapshot'], preview=False)
+                    outputs = _publish_final([(staged, os.path.join(output_dir, 'R2-StatusPlot.gcode'))],
+                                             collision=_preview_group_collision, tick=_job_tick)
             elif kind == 'plot':
                 import tempfile
                 from r2_output_group import publish_group

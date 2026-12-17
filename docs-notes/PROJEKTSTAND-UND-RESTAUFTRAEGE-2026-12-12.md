@@ -406,3 +406,13 @@ Das normale Update-Setup versucht die benötigte Systemabhängigkeit python3-pil
 bereits zu installieren; bei Fehlschlag wird die fehlende Abhängigkeit konkret
 angezeigt. Die Quelldatei wird wie andere Bildjobs eingefroren, inklusive
 Neustart ohne Original; der Ergebnisplot erhält sein Vorschau-PNG.
+
+## Fortschritt .90: Statusplot als dauerhafter Auftrag
+
+PLOT_STATUS erfasst die verfügbaren Statuswerte und Plottereinstellungen beim
+Aufruf auf dem Klipper-Reactor und speichert jeden Auftrag einzeln in der
+Queue. Nach Speicherbestätigung werden Aufträge nach Neustart automatisch
+fortgesetzt; Ausgabe und Pfadvorschau verwenden den dauerhaften Ausgabebeleg.
+Fehlende Messwerte erscheinen als Fragezeichen statt als erfundene Nullwerte.
+Der ältere Nonce-Aufruf bleibt aus Kompatibilitätsgründen synchron; der normale
+Makro-/LCD-Aufruf nutzt die Queue. Das Resonanzdiagramm bleibt bislang synchron.
