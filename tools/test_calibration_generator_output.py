@@ -41,6 +41,18 @@ class CalibrationGeneratorOutput(unittest.TestCase):
                     self.assertEqual(['T15',marker],names.split_stem(derived)[1])
             self.assertFalse(list(root.rglob('.r2generator-build-*')))
 
+    def test_two_axis_direct_print_does_not_overlap_on_small_bed(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);make_csv(root)
+            x=next(root.glob('*.csv'));(root/x.name.replace('_x_','_y_')).write_bytes(x.read_bytes())
+            paths,info=pp.make_resonance(axes=['x','y'],mode='print',bed=(0,0,220,220),csv_dirs=[d],out_dir=d)
+            self.assertEqual(2,len(paths));self.assertEqual({'x','y'},set(info['axes']))
+            for path,axis in zip(paths,('X','Y')):
+                text=Path(path).read_text();self.assertIn('NAME=RESONANCE_'+axis,text)
+                other='Y' if axis=='X' else 'X';self.assertNotIn('NAME=RESONANCE_'+other,text)
+                from r2_preview_data import is_preview
+                self.assertTrue(is_preview(path+'.png.gcode'))
+
     def test_errors_never_publish_and_cleanup_private_files(self):
         with tempfile.TemporaryDirectory() as d:
             dest=Path(d); original=dest/'160mm30pct-Bridge.gcode';original.write_bytes(b'keep')

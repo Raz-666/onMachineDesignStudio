@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.91`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.92`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -3425,7 +3425,10 @@ resonances in the data.
    a plate (or pen plot) per axis with the PSD curve, all 5 shaper response
    curves, the peak marker with Hz and the SHAPER TABLE (shaper / freq /
    remaining vibrations / smoothing) — the recommended shaper is boxed and
-   marked OK. The print runs through the NORMAL start procedure.
+   marked OK. X and Y are independent saved jobs with their own frozen CSVs,
+   settings, output and preview. Wait for each saved confirmation. Missing CSVs
+   are reported per axis; available axes still run. The jobs resume after restart.
+   The print runs through the NORMAL start procedure.
 3. **Apply result > X/Y > shaper** — the stored frequency of that shaper is
    applied, SET_INPUT_SHAPER runs live AND is saved as the boot override
    (survives every restart, printer.cfg untouched). No math, just pick.
@@ -5930,12 +5933,12 @@ verwenden den bisherigen Konfigurationsweg.
 
 ## Calibration generator outputs (.66)
 
-Bridge, printed and plotted resonance diagrams, and plot calibration stage
-their direct files privately before no-overwrite publication. Their names
-include `-Bridge`, `-Resonance`, `-ResonancePlot` or `-Plot`; repetitions
-append `B`. Errors in generation or print postprocessing are reported rather
-than publishing a partial result. A power loss can leave hidden work files.
-These legacy request paths are not newly converted to durable queue jobs.
+Bridge and the older legacy nonce paths stage direct files privately. Normal
+resonance and plot calibration requests are durable queue jobs; each resonance
+axis owns its CSV snapshot and its output. Names include `-Bridge`, `-Resonance`,
+`-ResonancePlot` or `-Plot`; collisions append `B`. Generated previews accompany
+the results. Errors are reported rather than presenting a partial result as a
+finished job. A power loss can leave hidden work files for recovery.
 
 ## Direct labels and stamps (.67)
 

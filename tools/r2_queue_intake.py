@@ -186,9 +186,10 @@ def _stable_snapshot_digest(path):
     return digest.digest()
 
 
-def _copy_snapshot(root, relative, request_id, role):
+def _copy_snapshot(root, relative, request_id, role, source_root=None):
     """Copy a stable source before acknowledgment; never hard-link user data."""
-    before = _revision(root, relative)
+    origin = source_root if source_root is not None else root
+    before = _revision(origin, relative)
     original = before[1]
     name = os.path.basename(original)
     ref = '/'.join((request_id, role, name))
@@ -226,7 +227,7 @@ def _copy_snapshot(root, relative, request_id, role):
         saved = resolve_snapshot(root, ref)
         st = os.stat(saved)
         if (st.st_size != before[4] or _stable_snapshot_digest(saved) != _stable_snapshot_digest(original)
-                or _revision(root, relative) != before):
+                or _revision(origin, relative) != before):
             raise ValueError('request id already has different source data')
         st = os.stat(resolve_snapshot(root, ref))
         return ref, ['', dest, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns], False
@@ -244,7 +245,7 @@ def _copy_snapshot(root, relative, request_id, role):
                 out.flush(); os.fsync(out.fileno())
             end = os.fstat(inp.fileno())
             if ((end.st_dev, end.st_ino, end.st_size, end.st_mtime_ns, end.st_ctime_ns) != tuple(before[2:])
-                    or _revision(root, relative) != before):
+                    or _revision(origin, relative) != before):
                 raise ValueError('source changed during queue acceptance')
         os.link(pending, dest, follow_symlinks=False)
         os.unlink(pending); pending = None
@@ -701,6 +702,69 @@ def load_frame_list(root):
     return data['jobs']
 
 
+_RESO_CSV = re.compile(r'^(calibration_data|calibrated|resonances)[_\-]([xy])[_\-].*\.csv$', re.I)
+RESONANCE_MAX_BYTES = 8 * 1024 * 1024
+
+
+def _find_resonance_source(axis, dirs):
+    """Match the existing newest-with-shaper-table selection in bounded directories."""
+    candidates=[]
+    for folder in dirs:
+        try:
+            with os.scandir(folder) as entries:
+                for i,entry in enumerate(entries):
+                    if i >= 20000: raise ValueError('too many resonance directory entries')
+                    match=_RESO_CSV.fullmatch(entry.name)
+                    if not match or match.group(2).lower()!=axis: continue
+                    try:
+                        st=entry.stat(follow_symlinks=False)
+                        if stat.S_ISREG(st.st_mode): candidates.append((st.st_mtime_ns,entry.path))
+                    except OSError: continue
+        except (FileNotFoundError,NotADirectoryError,PermissionError): continue
+    fallback=None
+    for _,path in sorted(candidates,reverse=True):
+        try:
+            fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+            with os.fdopen(fd,'rb') as f:
+                st=os.fstat(f.fileno())
+                if not stat.S_ISREG(st.st_mode) or st.st_size>RESONANCE_MAX_BYTES: continue
+                head=f.readline(65537)
+                if len(head)>65536: continue
+        except OSError: continue
+        if b'shapers:' in head: return path
+        if fallback is None: fallback=path
+    return fallback
+
+
+def _freeze_resonance(root, values, request_id):
+    axis=str(values.get('reso_axis','BOTH')).upper()
+    mode=str(values.get('reso_mode','PRINT')).upper()
+    if axis not in ('X','Y') or mode not in ('PRINT','PLOT'):
+        raise ValueError('invalid resonance axis or mode')
+    configured=str(values.get('reso_save_path') or '')
+    if len(configured)>1024 or any(ord(c)<32 for c in configured):
+        raise ValueError('invalid resonance save path')
+    base=os.path.dirname(os.path.abspath(root).rstrip('/'))
+    dirs=[]
+    for item in (configured,'/tmp',os.path.join(base,'compressor'),os.path.join(base,'config')):
+        if item:
+            path=os.path.abspath(os.path.expanduser(item))
+            if path not in dirs: dirs.append(path)
+    axes=[axis.lower()]
+    found={};missing=[]
+    for ax in axes:
+        source=_find_resonance_source(ax,dirs)
+        if not source:
+            missing.append(ax.upper());continue
+        folder,name=os.path.split(source)
+        before=_revision(folder,name)
+        if before[4]>RESONANCE_MAX_BYTES: raise ValueError('resonance CSV exceeds 8 MiB')
+        ref,rev,_=_copy_snapshot(root,name,request_id,'source',source_root=folder)
+        found[ax]={'ref':ref,'revision':rev}
+    if not found: raise ValueError('no '+axis+' resonance CSV - run CALIBRATE_SHAPER or DUMP_RESONANCES first')
+    return json.dumps({'axes':found,'missing':missing},sort_keys=True,separators=(',',':'))
+
+
 def _persist_locked(root, kind, values, request_id):
     """Write exactly one request; a returned id was committed with FULL sync.
 
@@ -708,7 +772,7 @@ def _persist_locked(root, kind, values, request_id):
     whose commit outcome is uncertain must be inspected rather than retried
     with another id. Source revision is captured at acceptance time.
     """
-    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized', 'statusplot', 'plotcal') or not isinstance(values, dict):
+    if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized', 'statusplot', 'plotcal', 'resonance') or not isinstance(values, dict):
         raise ValueError('invalid request')
     if len(request_id) != 32 or any(c not in '0123456789abcdef' for c in request_id):
         raise ValueError('invalid request id')
@@ -749,8 +813,26 @@ def _persist_locked(root, kind, values, request_id):
             if not jobs:raise ValueError('Frame list is empty')
             saved=json.dumps(jobs,ensure_ascii=True,sort_keys=True,separators=(',',':'),allow_nan=False)
         values['framelist_jobs']=saved
+    if kind == 'resonance':
+        values=dict(values)
+        # An acknowledged id must keep its original copy even if measurement
+        # files were deleted or replaced before a client retries.
+        dbpath=os.path.join(os.path.dirname(os.path.abspath(root).rstrip('/')),'.r2-generator-queue.sqlite3')
+        saved=None
+        if os.path.isfile(dbpath) and not os.path.islink(dbpath):
+            from pathlib import Path
+            db=sqlite3.connect(Path(dbpath).as_uri()+'?mode=ro',uri=True,timeout=5)
+            try:
+                row=db.execute('SELECT kind,payload FROM jobs WHERE id=?',(request_id,)).fetchone()
+                if row and row[0]=='intake:resonance':
+                    prior=json.loads(row[1])['data']['values']
+                    if {k:v for k,v in prior.items() if k!='reso_sources_json'} != values:
+                        raise ValueError('request id already used')
+                    saved=prior['reso_sources_json']
+            finally: db.close()
+        values['reso_sources_json']=saved if saved is not None else _freeze_resonance(root,values,request_id)
     source_key = {'range': 'range_src', 'blocks': 'blocks_src', 'texture': 'texture_file',
-                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src', 'stringart': 'stringart_src', 'giftbox': 'giftbox_src', 'shape': 'shape_src', 'seal': 'seal_src', 'ties': 'tie_src', 'angles': 'angle_src', 'moldblank': 'mold_blank_src', 'frame': 'frame_src', 'framelist': 'framelist_src', 'bricks': 'brick_src', 'figures': 'figures_src', 'brickkit': 'brickkit_src', 'labels': 'label_src', 'botanicals': 'botanical_src', 'filefix': 'filefix_src', 'obj': 'obj_src', 'optimized': 'opt_src', 'statusplot': 'statusplot_src', 'plotcal': 'plotcal_src'}[kind]
+                  'scale': 'scale_file', 'twist': 'twist_file', 'mirror': 'mirror_file', 'cake': 'cake_file', 'mold': 'mold_file', 'toolchain': 'toolchain_file', 'stencil': 'stencil_file', 'litho': 'litho_file', 'colorpic': 'litho_file', 'plot': 'plot_src', 'stringart': 'stringart_src', 'giftbox': 'giftbox_src', 'shape': 'shape_src', 'seal': 'seal_src', 'ties': 'tie_src', 'angles': 'angle_src', 'moldblank': 'mold_blank_src', 'frame': 'frame_src', 'framelist': 'framelist_src', 'bricks': 'brick_src', 'figures': 'figures_src', 'brickkit': 'brickkit_src', 'labels': 'label_src', 'botanicals': 'botanical_src', 'filefix': 'filefix_src', 'obj': 'obj_src', 'optimized': 'opt_src', 'statusplot': 'statusplot_src', 'plotcal': 'plotcal_src', 'resonance': 'reso_src'}[kind]
     source = str(values.get(source_key) or '')
     if kind == 'brickkit' and not source:
         # INDEX is resolved once by the asynchronous intake, before SAVED.
@@ -785,7 +867,7 @@ def _persist_locked(root, kind, values, request_id):
                 or any(part in ('', '.', '..') for part in source.split('/'))
                 or any(ord(c) < 32 or ord(c) == 127 or c in '\\";#' for c in source)):
             raise ValueError('invalid brick kit source')
-    is_spiral = kind in ('plotcal', 'statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
+    is_spiral = kind in ('resonance', 'plotcal', 'statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     if is_spiral:
         source = ''
     if kind == 'plot' and (not source or source != source.strip() or source.startswith('/')
@@ -1319,7 +1401,7 @@ class QueueIntake:
 
     def cmd_submit(self, gcmd):
         kind = gcmd.get('KIND', '').lower()
-        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized', 'catalogplan', 'statusplot', 'plotcal') or not self.root:
+        if kind not in ('range', 'blocks', 'texture', 'scale', 'twist', 'mirror', 'cake', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit', 'labels', 'botanicals', 'filefix', 'obj', 'optimized', 'catalogplan', 'statusplot', 'plotcal', 'resonance') or not self.root:
             raise gcmd.error('R2 queue unavailable or unsupported request')
         # Copy only bounded primitives, never hold Klipper status objects in the
         # worker. SAVE_VARIABLE commands before this call have already executed.
@@ -1337,10 +1419,23 @@ class QueueIntake:
             gcmd.respond_info('[queue] Praxis preparation pending storage - source not yet accepted')
             return
         prefix = {'range': 'range_', 'blocks': 'blocks_', 'texture': 'texture_',
-                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_', 'stringart': 'stringart_', 'giftbox': 'giftbox_', 'shape': 'shape_', 'seal': 'seal_', 'ties': 'tie_', 'angles': 'angle_', 'moldblank': 'mold_', 'frame': 'frame_', 'framelist': 'framelist_', 'bricks': 'brick_', 'figures': 'figures_', 'brickkit': 'brickkit_', 'labels': 'label_', 'botanicals': 'botanical_', 'filefix': 'filefix_', 'obj': 'obj_', 'optimized': 'opt_', 'statusplot': 'statusplot_', 'plotcal': 'plotcal_'}[kind]
+                  'scale': 'scale_', 'twist': 'twist_', 'mirror': 'mirror_', 'cake': 'cake_', 'mold': 'mold_', 'toolchain': 'toolchain_', 'stencil': 'stencil_', 'litho': 'litho_', 'colorpic': 'colorpic_', 'plot': 'plot_', 'stringart': 'stringart_', 'giftbox': 'giftbox_', 'shape': 'shape_', 'seal': 'seal_', 'ties': 'tie_', 'angles': 'angle_', 'moldblank': 'mold_', 'frame': 'frame_', 'framelist': 'framelist_', 'bricks': 'brick_', 'figures': 'figures_', 'brickkit': 'brickkit_', 'labels': 'label_', 'botanicals': 'botanical_', 'filefix': 'filefix_', 'obj': 'obj_', 'optimized': 'opt_', 'statusplot': 'statusplot_', 'plotcal': 'plotcal_', 'resonance': 'reso_'}[kind]
         values = {str(k): v for k, v in variables.items()
                   if str(k).startswith(prefix) or k in ('material', 'gen_version')}
-        if kind == 'statusplot':
+        if kind == 'resonance':
+            axis=gcmd.get('AXIS','BOTH').upper();mode=gcmd.get('MODE','PRINT').upper()
+            if axis not in ('X','Y') or mode not in ('PRINT','PLOT'):
+                raise gcmd.error('invalid resonance axis or mode')
+            try:
+                config=self.printer.lookup_object('configfile').get_status(self.reactor.monotonic())['settings']
+                save_path=str(config.get('resonance_tester',{}).get('save_path','') or '')
+                scv=float(config.get('printer',{}).get('square_corner_velocity',5))
+                if not math.isfinite(scv) or not 0 <= scv <= 100: raise ValueError('invalid square corner velocity')
+            except (AttributeError,KeyError,TypeError,ValueError):
+                raise gcmd.error('Resonance NOT saved - machine configuration unavailable')
+            values={key:variables[key] for key in PLOT_SETTING_KEYS if key in variables}
+            values.update(reso_axis=axis,reso_mode=mode,reso_save_path=save_path,reso_scv=scv,material=variables.get('material','PLA'))
+        elif kind == 'statusplot':
             values = {'statusplot_snapshot': snapshot_plot_status(self.printer, self.reactor.monotonic(), variables)}
         elif kind == 'range':
             values = {'range_src': gcmd.get('SOURCE'),
@@ -1487,6 +1582,8 @@ class QueueIntake:
                       'texture_dir': gcmd.get('DIR', 'OUT'),
                       'gen_version': gcmd.get_int('VERSION', 1, minval=1, maxval=99)}
         machine=snapshot_machine(self.printer,self.reactor.monotonic())
+        if kind == 'resonance' and machine is None:
+            raise gcmd.error('Resonance NOT saved - bed/nozzle settings unavailable')
         if kind == 'framelist' and machine is None:
             raise gcmd.error('Frame plate NOT saved - machine bed/nozzle settings unavailable')
         if machine is not None:values['r2_machine_snapshot']=machine
@@ -1604,6 +1701,7 @@ class QueueIntake:
                 message = (('[Dateien] Ordner hat mehr als 100000 Eintraege' if str(exc) == 'browser folder entry limit exceeded' else
                             '[Dateien] Ordner nicht lesbar oder nicht mehr vorhanden') if kind=='browse_page' else
                            '[Teileliste] Seite nicht geladen - erneut waehlen' if kind=='catalog_page' else
+                           ('[queue] Resonanz NICHT gespeichert: ' + ''.join(c if 32 <= ord(c) < 127 else ' ' for c in str(exc))[:180]) if kind=='resonance' else
                            '[queue] %s %s NOT confirmed - inspect queue before retry' % (kind, jid))
                 try:
                     def failed(eventtime,msg=message,request_kind=kind,request_values=values):

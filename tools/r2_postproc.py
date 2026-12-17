@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.91'
+POSTPROC_RELEASE = 'R2-2026-12-12.92'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -9217,6 +9217,7 @@ def _fit_one_shaper(name, freqs, psd, scv):
     best_res = None
     results = []
     for test_freq in reversed(tf):
+        _job_tick()
         A, T = _shaper_get(name, test_freq)
         smoothing = _shaper_smoothing(A, T, 5000.0, scv)
         max_accel = _shaper_max_accel(A, T, scv)
@@ -9362,8 +9363,12 @@ def _find_resonance_csv(axis, dirs):
 
 def _parse_resonance_csv(path):
     """Klipper resonance CSV -> dict(freqs, psd, shapers, normalized)."""
-    with open(path) as f:
-        lines = [l.rstrip('\n') for l in f]
+    with open(path, 'r', encoding='utf-8', errors='strict') as f:
+        text=f.read(8 * 1024 * 1024 + 1)
+    if len(text.encode('utf-8')) > 8 * 1024 * 1024:
+        raise ValueError('resonance CSV exceeds 8 MiB')
+    lines=text.splitlines()
+    if len(lines)>20001: raise ValueError('resonance CSV exceeds 20000 data rows')
     if not lines:
         raise ValueError('%s: empty CSV' % os.path.basename(path))
     cols = [c.strip() for c in lines[0].split(',')]
@@ -9398,6 +9403,8 @@ def _parse_resonance_csv(path):
             pv = float(parts[psd_idx])
         except (IndexError, ValueError):
             continue
+        if not math.isfinite(fr) or not math.isfinite(pv) or fr < 0 or pv < 0 or pv > 1e100:
+            raise ValueError('%s: invalid resonance frequency or PSD' % os.path.basename(path))
         freqs.append(fr)
         psd.append(pv)
     if len(freqs) < 8:
@@ -9408,9 +9415,9 @@ def _parse_resonance_csv(path):
             'normalized': base.startswith(('calibrated', 'calibration_data'))}
 
 
-def _resonance_axis_data(axis, dirs, scv=5.0):
+def _resonance_axis_data(axis, dirs, scv=5.0, source_path=None):
     """CSV for one axis -> {'file', 'freqs', 'psd', 'table', 'best'}."""
-    p = _find_resonance_csv(axis, dirs)
+    p = source_path if source_path is not None else _find_resonance_csv(axis, dirs)
     if not p:
         raise ValueError('no resonance CSV for axis %s (looked in %s) - run '
                          'CALIBRATE_SHAPER or DUMP_RESONANCES first'
@@ -9430,12 +9437,16 @@ def _resonance_axis_data(axis, dirs, scv=5.0):
     keep = [i for i, f in enumerate(freqs) if f < 200.0]
     freqs = [freqs[i] for i in keep]
     psd = [psd[i] for i in keep]
+    if len(freqs)<8: raise ValueError('resonance CSV needs at least 8 frequency rows below 200 Hz')
     table = []
     if d['shapers']:
         # SHAPER_CALIBRATE already fitted these - keep ITS frequencies
         for name, freq, _ci in d['shapers']:
             if name not in SHAPER_MIN_FREQ:
                 continue
+            if not math.isfinite(freq) or not 0 < freq <= 1000:
+                raise ValueError('invalid shaper frequency in resonance CSV')
+            _job_tick()
             A, T = _shaper_get(name, freq)
             vibrs = 0.0
             for dr in SHAPER_TEST_DAMPINGS:
@@ -9445,7 +9456,7 @@ def _resonance_axis_data(axis, dirs, scv=5.0):
             table.append({'name': name, 'freq': freq, 'vibrs': vibrs,
                           'smoothing': _shaper_smoothing(A, T, 5000.0, scv),
                           'score': None, 'max_accel': _shaper_max_accel(A, T, scv)})
-    else:
+    if not table:
         _best, table = _fit_shapers(freqs, psd, scv)
     for s in table:
         if s['score'] is None:
@@ -9632,7 +9643,7 @@ def _render_texts(texts, font):
 def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version=1,
                    material='PLA', var_path=None, csv_dirs=None, scv=5.0,
                    layer_h=0.2, first_h=0.28, base_layers=3, feat_layers=2,
-                   nozzle=0.6):
+                   nozzle=0.6, source_paths=None, plot_values=None, preview=True):
     """R64: render the resonance diagram plate(s). Returns (files, info)."""
     mode = str(mode).lower()
     if mode not in ('print', 'plot'):
@@ -9642,7 +9653,10 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
         raise ValueError('AXIS must be X, Y or BOTH')
     if csv_dirs is None:
         csv_dirs = ['/tmp']
-    data = {ax: _resonance_axis_data(ax, csv_dirs, scv=scv) for ax in axes}
+    if source_paths is not None and (set(source_paths) != set(axes)):
+        raise ValueError('resonance sources do not match axes')
+    data = {ax: _resonance_axis_data(ax, csv_dirs, scv=scv,
+                                    source_path=source_paths[ax] if source_paths is not None else None) for ax in axes}
 
     if bed is None:
         bed = (0.0, -1.0, 244.0, 238.0)
@@ -9656,6 +9670,32 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
     suffix = ''.join(a.upper() for a in axes)
     # both axes side by side if that fits, otherwise one file per axis
     grouped = len(axes) == 2 and (2 * RESO_PLATE_W + 6.0) <= uw and RESO_PLATE_H <= uh
+    if mode == 'print' and len(axes) == 2 and not grouped:
+        # Never stack two full-size axis diagrams on the same XY footprint.
+        # The queue already schedules each axis independently; direct legacy
+        # callers get two complete files published together without overwrite.
+        import tempfile
+        from r2_output_group import publish_group
+        combined={'axes':{},'mode':mode};pairs=[]
+        directory=os.path.abspath(os.fspath(out_dir))
+        with tempfile.TemporaryDirectory(prefix='.r2resonance-split-',dir=directory) as private:
+            for axis in axes:
+                files_one, info_one = make_resonance(axes=[axis],mode=mode,out_dir=private,
+                    bed=bed,version=version,material=material,var_path=var_path,csv_dirs=csv_dirs,
+                    scv=scv,layer_h=layer_h,first_h=first_h,base_layers=base_layers,
+                    feat_layers=feat_layers,nozzle=nozzle,
+                    source_paths={axis:source_paths[axis]} if source_paths is not None else None,
+                    plot_values=plot_values,preview=False)
+                pairs.append((files_one[0],os.path.join(directory,os.path.basename(files_one[0]))))
+                combined['axes'].update(info_one['axes'])
+            if preview:pairs=_prepare_direct_preview(pairs,private)
+            result=publish_group(pairs,collision=_preview_group_collision,tick=_job_tick,coherent=True)
+            from r2_preview_data import is_preview
+            files=[path for path in result if not is_preview(path)]
+        combined['files']=[os.path.basename(path) for path in files]
+        combined['file']=combined['files'][0]
+        combined['layers']=base_layers+feat_layers
+        return files,combined
     if grouped:
         plates = []
         gx0 = ux0 + (uw - (2 * RESO_PLATE_W + 6.0)) / 2.0
@@ -9680,7 +9720,7 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
 
     if mode == 'plot':
         # ---- pen plotter variant ------------------------------------------------
-        v = _read_vars(var_path) if var_path else {}
+        v = dict(plot_values) if plot_values is not None else (_read_vars(var_path) if var_path else {})
 
         def _vf(key, dflt):
             try:
@@ -9715,8 +9755,8 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
                  % '/'.join(a.upper() for a in axes)]
         out, fname, _ = _publish_generated_callback(
             out_dir, suffix, 'ResonancePlot',
-            lambda path: _plot_write(path, lays, notes, var_path,
-                                     extrude=int(_vf('plot_extrude', 0)) == 1), preview=True)
+            lambda path: _plot_write(path, lays, notes, values=v,
+                                     extrude=int(_vf('plot_extrude', 0)) == 1), preview=preview)
         files.append(out)
         info['file'] = fname
         return files, info
@@ -9847,11 +9887,79 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
         with open(path, 'w', encoding='utf-8', newline='\n') as stream:
             stream.write('\n'.join(L) + '\n')
         process(path)
-    out, fname, _ = _publish_generated_callback(out_dir, suffix, 'Resonance', write_resonance, preview=True)
+    out, fname, _ = _publish_generated_callback(out_dir, suffix, 'Resonance', write_resonance, preview=preview)
     files.append(out)
     info['file'] = fname
     info['layers'] = total_layers
     return files, info
+
+
+_RESO_REPORT_PREFIX = '; R2-RESONANCE-REPORT '
+
+
+def _resonance_report_record(info, axis):
+    """Keep only machine-readable, bounded recommendation data in the output."""
+    item=info['axes'][axis]
+    rows=[]
+    for name,freq,_v,_smooth in item['table']:
+        freq=float(freq)
+        if name not in SHAPER_MIN_FREQ or not math.isfinite(freq) or not 0 < freq <= 1000:
+            raise ValueError('invalid resonance recommendation')
+        rows.append([name,freq])
+    best=str(item['best_txt'])
+    if not rows or len(rows)>16 or len(best)>100 or not re.fullmatch(r'[A-Za-z0-9@. %_-]+',best):
+        raise ValueError('invalid resonance report')
+    return {'axis':axis,'table':rows,'best':best}
+
+
+def _resonance_attach_report(path, report):
+    import tempfile
+    raw=(_RESO_REPORT_PREFIX + json.dumps(report,sort_keys=True,separators=(',',':'),allow_nan=False) + '\n').encode('ascii')
+    directory=os.path.dirname(os.path.abspath(path))
+    fd,tmp=tempfile.mkstemp(prefix='.reso-report-',dir=directory)
+    try:
+        with os.fdopen(fd,'wb') as out,open(path,'rb') as inp:
+            out.write(raw)
+            shutil.copyfileobj(inp,out,1024*1024)
+            out.flush();os.fsync(out.fileno())
+        os.replace(tmp,path);tmp=None
+    finally:
+        if tmp is not None:
+            try:os.unlink(tmp)
+            except FileNotFoundError:pass
+
+
+def _resonance_apply_report(path, expected_axis):
+    """Validate output and idempotently store recommendations, retrying transport failure."""
+    from r2_job_service import validate_job_output
+    check=validate_job_output(path,root_dir=None)
+    if not check['ok']: raise ValueError('invalid resonance output: '+ '; '.join(check['errors']))
+    report=None
+    with open(path,encoding='utf-8',errors='replace') as stream:
+        for _ in range(4000):
+            line=stream.readline(8193)
+            if not line:break
+            if len(line)>8192:break
+            if line.startswith(_RESO_REPORT_PREFIX):
+                report=json.loads(line[len(_RESO_REPORT_PREFIX):]);break
+    if not isinstance(report,dict) or report.get('axis') != expected_axis:
+        raise ValueError('missing resonance report in output')
+    axis=report['axis'];table=report.get('table');best=report.get('best')
+    if (axis not in ('x','y') or not isinstance(table,list) or not 1<=len(table)<=16 or
+        not isinstance(best,str) or len(best)>100 or not re.fullmatch(r'[A-Za-z0-9@. %_-]+',best)):
+        raise ValueError('invalid resonance output report')
+    script=[];seen=set()
+    for row in table:
+        if not isinstance(row,list) or len(row)!=2 or row[0] not in SHAPER_MIN_FREQ or row[0] in seen:
+            raise ValueError('invalid resonance output table')
+        try:freq=float(row[1])
+        except (TypeError,ValueError):raise ValueError('invalid resonance output frequency')
+        if not math.isfinite(freq) or not 0 < freq <= 1000:raise ValueError('invalid resonance output frequency')
+        seen.add(row[0]);script.append('SAVE_VARIABLE VARIABLE=shaper_rec_%s_%s VALUE=%.1f'%(axis,row[0],freq))
+    script.append(_sv_line('shaper_best_'+axis,best))
+    if not _moonraker_gcode('\n'.join(script),retries=1):
+        raise ConnectionError('Resonanzwerte warten auf Klipper - automatische Wiederholung')
+
 
 
 # ======================================================================================
@@ -32512,7 +32620,7 @@ def _texture_watch_params(rv, map_path, bed):
 def _intake_payload(kind, snapshot, directory):
     """Convert the saved Klipper snapshot without refreshing its revisions."""
     values = dict(snapshot['values'])
-    no_source = kind in ('plotcal', 'statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
+    no_source = kind in ('resonance', 'plotcal', 'statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
     revision = tuple(snapshot.get('revision') or ())
     if no_source:
         if snapshot.get('source') or revision:
@@ -32547,7 +32655,37 @@ def _intake_payload(kind, snapshot, directory):
     def frozen_nozzle():return payload['machine']['nozzle'] if 'machine' in payload else _gen_nozzle(directory)
     if snapshot.get('source_copy'):
         payload['source_copy'] = snapshot['source_copy']
-    if kind == 'plotcal':
+    if kind == 'resonance':
+        from r2_queue_intake import resolve_snapshot, PLOT_SETTING_KEYS
+        axis=str(values.get('reso_axis','')).lower();mode=str(values.get('reso_mode','')).lower()
+        if axis not in ('x','y') or mode not in ('print','plot') or 'machine' not in payload:
+            raise ValueError('invalid resonance request or machine snapshot')
+        scv=float(values.get('reso_scv',5))
+        if not math.isfinite(scv) or not 0 <= scv <= 100: raise ValueError('invalid resonance square corner velocity')
+        source_doc=json.loads(values.get('reso_sources_json','{}'))
+        axes=source_doc.get('axes',{}) if isinstance(source_doc,dict) else {}
+        if set(axes)!={axis} or source_doc.get('missing')!=[]: raise ValueError('invalid resonance source snapshot')
+        rec=axes[axis]
+        if not isinstance(rec,dict) or set(rec)!={'ref','revision'}: raise ValueError('invalid resonance source reference')
+        frozen=resolve_snapshot(directory,rec['ref'])
+        if _preview_key('',frozen)!=tuple(rec['revision']): raise ValueError('saved resonance CSV changed')
+        settings={}
+        for key in PLOT_SETTING_KEYS:
+            if key not in values: continue
+            value=values[key]
+            if key in ('plot_algorithm','plot_text_font'):
+                if not isinstance(value,str) or len(value)>80: raise ValueError('invalid plot setting '+key)
+            else:
+                if isinstance(value,str) and value.lower() in ('true','false'): value=int(value.lower()=='true')
+                try: number=float(value)
+                except (TypeError,ValueError): raise ValueError('invalid plot setting '+key)
+                if not math.isfinite(number): raise ValueError('invalid plot setting '+key)
+            settings[key]=value
+        material=str(values.get('material','PLA') or 'PLA').upper()
+        if not re.fullmatch(r'[A-Z0-9][A-Z0-9.+-]{0,19}',material): raise ValueError('invalid material')
+        payload.update(axis=axis,mode=mode,scv=scv,material=material,values=settings,
+                       resonance_ref=rec['ref'],resonance_revision=rec['revision'])
+    elif kind == 'plotcal':
         from r2_queue_intake import PLOT_SETTING_KEYS
         settings = {}
         for key in PLOT_SETTING_KEYS:
@@ -35019,14 +35157,14 @@ def watch(directory, interval=5.0, once=False):
     def _durable_job(kind, payload):
         # Journal records are data, not executable Python. Constrain the source
         # again after reboot and refuse ordinary file replacement/edits.
-        no_source = kind in ('plotcal', 'statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals', 'catalogplan') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
+        no_source = kind in ('resonance', 'plotcal', 'statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals', 'catalogplan') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
         revision = tuple(payload.get('revision') or ())
         def run():
             # Final publication receipts belong to the durable id, not the
             # transient worker thread. Finish them before running a generator
             # again after power loss.
             receipt_kinds=('filefix','labels','shape','seal','ties','angles','moldblank','frame','framelist',
-                           'bricks','figures','brickkit','giftbox','stringart','plot','statusplot','plotcal','litho',
+                           'bricks','figures','brickkit','giftbox','stringart','plot','statusplot','plotcal','resonance','litho',
                            'colorpic','stencil','toolchain','mold','range','scale','twist','mirror',
                            'cake','texture','optimized','obj')
             job_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None)
@@ -35056,6 +35194,8 @@ def watch(directory, interval=5.0, once=False):
                     resumed = [path for path in resumed if not is_preview(path)]
                     if kind=='optimized':
                         _register_optimized_profile(resumed[0])
+                    if kind=='resonance':
+                        _resonance_apply_report(resumed[0],payload['axis'])
                     for output in resumed[-12:]:
                         candidate=os.path.relpath(output,directory)
                         if (candidate.lower().endswith('.gcode') and
@@ -35745,6 +35885,25 @@ def watch(directory, interval=5.0, once=False):
                     target = os.path.join(output_dir, stem + '-StringArt.gcode')
                     outputs = _publish_final([(output, target)], collision=lambda p: os.path.join(
                         output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
+            elif kind == 'resonance':
+                import tempfile
+                from r2_queue_intake import resolve_snapshot
+                axis=payload['axis']; source=resolve_snapshot(directory,payload['resonance_ref'])
+                expected=tuple(payload['resonance_revision'])
+                if _preview_key('',source)!=expected: raise ValueError('saved resonance CSV changed')
+                output_dir=_gensub(directory,'towers')
+                with tempfile.TemporaryDirectory(prefix='.r2resonance-',dir=output_dir) as private:
+                    files,info=make_resonance(axes=[axis],mode=payload['mode'],out_dir=private,
+                        bed=job_bed(),nozzle=job_nozzle(),material=payload['material'],
+                        source_paths={axis:source},scv=payload['scv'],plot_values=payload['values'],preview=False)
+                    if len(files)!=1 or os.path.dirname(os.path.abspath(files[0]))!=os.path.abspath(private):
+                        raise ValueError('invalid resonance output')
+                    if _preview_key('',source)!=expected:raise ValueError('saved resonance CSV changed during generation')
+                    _resonance_attach_report(files[0],_resonance_report_record(info,axis))
+                    outputs=_publish_final([(files[0],os.path.join(output_dir,os.path.basename(files[0])))],
+                                           collision=_preview_group_collision,tick=_job_tick)
+                    _resonance_apply_report(outputs[0],axis)
+                    _job_report('RESPOND MSG="Resonanz %s: Diagramm und Shaperwerte gespeichert"'%axis.upper())
             elif kind == 'plotcal':
                 import tempfile
                 output_dir = _gensub(directory, 'plotcal')
@@ -40197,6 +40356,8 @@ def watch(directory, interval=5.0, once=False):
                                     % (info_r['file'], 'pen plot' if mode_r == 'plot' else 'print',
                                        summ, (' | no CSV for ' + '/'.join(missing)) if missing else '',
                                        'plot' if mode_r == 'plot' else 'print'))
+                    for extra_file in files_r[1:]:
+                        script_r.append('RESPOND MSG="Resonance additional file: %s"' % _queue_error_message(os.path.basename(extra_file), 100))
                     script_r.append('M117 Resonance ready')
                     script_r.append('_SOUND_LIB NAME=r2_done')
                     _sel91r = _sel_line(rv, info_r['file'])

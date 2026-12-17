@@ -75,6 +75,6 @@ Veröffentlichung im Ergebnisordner; Queue-Zwischenprodukte bleiben privat.
 
 Auch PLOT_CAL, PLOT_STATUS sowie RESONANCE_DIAGRAM in den Betriebsarten PRINT und PLOT erzeugen neben dem Ergebnis eine herunterladbare Vorschau. Sie zeigt ausschließlich die erkannten Bahnen beziehungsweise Stiftwege. Bei unbekannten Maschinenbefehlen kennzeichnet der orange Rahmen die unvollständige Interpretation; Startposition und Live-Einstellungen können abweichen.
 
-Sind Ergebnisname oder Vorschauname bereits belegt, erhalten beide gemeinsam das nächste B im Ergebnisnamen. Vorhandene Dateien werden nicht überschrieben. Kann keine Vorschau erzeugt werden, steht der Grund im Host-Log; das Ergebnis selbst kann dennoch nutzbar sein. Kalibrierbogen und Statusplot sind gespeicherte Queueaufträge und werden nach einem Neustart fortgesetzt; das Resonanzdiagramm wird weiterhin synchron erstellt.
+Sind Ergebnisname oder Vorschauname bereits belegt, erhalten beide gemeinsam das nächste B im Ergebnisnamen. Vorhandene Dateien werden nicht überschrieben. Kann keine Vorschau erzeugt werden, steht der Grund im Host-Log; das Ergebnis selbst kann dennoch nutzbar sein. Kalibrierbogen, Statusplot und Resonanzdiagramme sind gespeicherte Queueaufträge und werden nach einem Neustart fortgesetzt. Beim Resonanzdiagramm erhält jede Achse ihren eigenen Auftrag und ihre eigene Datei.
 
 Bei einem erkannten R2-Filamentplot zeigt die Vorschau auch die ausdrücklich erzeugten Extrusionspunkte des Punktgitters. Reine Rückzugs- und Wiederherstellungsbewegungen werden nicht als Punkte hinzugefügt.

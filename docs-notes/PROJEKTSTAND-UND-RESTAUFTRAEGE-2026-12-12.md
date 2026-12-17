@@ -426,3 +426,15 @@ Vorschau gehören zum dauerhaften Beleg. Erkannte R2-Filamentplots zeigen auch
 Punkte mit expliziter punktförmiger Extrusion; bloßes Zurücknehmen und
 Wiederherstellen von Filament wird dabei nicht als Punkt dargestellt.
 Historische Nonce-Anfragen bleiben aus Kompatibilitätsgründen synchron.
+
+## Fortschritt .92: unabhängige Resonanzachsen
+
+RESONANCE_DIAGRAM legt pro gewünschter Achse einen eigenen dauerhaften Auftrag
+an. Die gewählte CSV, Drucker- und Plottereinstellungen werden vor der
+Speicherbestätigung eingefroren. Fehlt eine Achse, wird sie einzeln gemeldet;
+die andere wird nicht verworfen. Ergebnisse und Vorschauen werden mit Beleg
+veröffentlicht. Die gespeicherten Shaper-Empfehlungen sind im Ergebnis
+hinterlegt und bei vorübergehend fehlender Klipper-Verbindung automatisch
+wiederholbar, auch wenn die Veröffentlichung bereits abgeschlossen war.
+Direkte alte Aufrufe überlagern zwei Druckplatten bei kleinem Bett nicht mehr.
+Alte Nonce-Aufrufe bleiben synchron.
