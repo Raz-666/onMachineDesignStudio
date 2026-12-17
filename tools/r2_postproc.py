@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.72'
+POSTPROC_RELEASE = 'R2-2026-12-12.73'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -22239,6 +22239,68 @@ def _kit_decompose(cells, kind):
     return parts
 
 
+def _atomic_brickkit_output(generator):
+    """Protect direct kit plate sets and reject ordinary source changes."""
+    import functools
+    import inspect
+    import stat
+    import tempfile
+    from r2_output_group import publish_group
+    from r2_output_names import b_suffix, component, insert_marker
+    signature = inspect.signature(generator)
+
+    def revision(path):
+        st = os.lstat(path)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError('kit source is not a regular file')
+        return _image_stat_identity(st)
+
+    @functools.wraps(generator)
+    def run(*args, **kwargs):
+        bound = signature.bind(*args, **kwargs)
+        bound.apply_defaults()
+        src = bound.arguments['src']
+        expected = revision(src)
+        if bound.arguments['plan_only']:
+            result = generator(*bound.args, **bound.kwargs)
+            if revision(src) != expected:
+                raise ValueError('kit source changed during planning')
+            return result
+        directory = os.path.abspath(os.fspath(bound.arguments['out_dir']))
+        with tempfile.TemporaryDirectory(prefix='.r2kit-build-', dir=directory) as private:
+            bound.arguments['out_dir'] = private
+            output, info = generator(*bound.args, **bound.kwargs)
+            names = info.get('plates')
+            if (not isinstance(names, list) or not names or len(names) != len(set(names)) or
+                    any(not isinstance(name, str) or os.path.basename(name) != name for name in names) or
+                    os.path.dirname(os.path.abspath(output)) != os.path.abspath(private) or
+                    os.path.basename(output) != names[0]):
+                raise ValueError('kit returned invalid plate paths')
+            stem = component(os.path.splitext(os.path.basename(src))[0])
+            selected = bound.arguments['plate_index']
+            pairs = []
+            for i, name in enumerate(names):
+                staged = os.path.join(private, name)
+                with open(staged, 'rb') as stream:
+                    if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                        raise ValueError('kit output is not a regular file')
+                    os.fsync(stream.fileno())
+                number = (str(selected + 1) if selected is not None else
+                          str(i + 1) if len(names) > 1 else '')
+                final = insert_marker(stem, 'Kit' + number) + '.gcode'
+                pairs.append((staged, os.path.join(directory, final)))
+            if revision(src) != expected:
+                raise ValueError('kit source changed during generation')
+            outputs = publish_group(pairs, collision=lambda path: os.path.join(
+                directory, b_suffix(os.path.basename(path))),
+                tick=bound.arguments['tick'] or _job_tick, coherent=True)
+            info['file'] = os.path.basename(outputs[0])
+            info['plates'] = [os.path.basename(path) for path in outputs]
+            return outputs[0], info
+    return run
+
+
+@_atomic_brickkit_output
 def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
                    layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                    nozzle=0.6, out_dir='.', version=1, tick=None,
@@ -22411,9 +22473,19 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
     else:
         group = sorted(parts, key=lambda p: (p['ci'], p['band'], -p['w'] * p['l']))
         while group:
-            packed = _pack(group[:KIT_PLATE_PARTS])
+            # Find the largest fitting prefix rather than rejecting a plate
+            # when the first half still contains too many parts.
+            low, high, packed = 1, min(len(group), KIT_PLATE_PARTS), None
+            while low <= high:
+                mid = (low + high) // 2
+                candidate = _pack(group[:mid])
+                if candidate is None:
+                    high = mid - 1
+                else:
+                    packed = candidate
+                    low = mid + 1
             if packed is None:
-                packed = _pack(group[:len(group) // 2] or group[:1])
+                raise ValueError('a single part does not fit the bed')
             take = len(packed)
             plates.append((chr(ord('A') + len(plates)), None, packed))
             group = group[take:]

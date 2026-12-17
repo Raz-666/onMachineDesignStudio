@@ -230,3 +230,17 @@ Katalog, Werkzeugen und Platten bestanden; zusätzlich fünf direkte
 Ausgabetests nach einer Kompatibilitätskorrektur für Iterator-Eingaben.
 Dies ist kein Abschluss von Bricks/Botanicals: Originaldaten, Quellen- und
 Passungsfragen bleiben wie oben dokumentiert offen.
+
+## Fortschritt .73: G-Code-Bausteinsets
+
+Direkte BrickKit-Sätze werden privat gebaut, vor Veröffentlichung gegen
+gewöhnliche Quelländerungen geprüft und mit `Kit`-Markern sowie gemeinsamer
+B-Kollisionsgeneration ohne Überschreiben veröffentlicht. Planung prüft
+ebenfalls die Quellrevision. Die Prüfung ist keine exklusive Sperre;
+Stromausfall kann Teilsätze oder versteckte Arbeitsdateien hinterlassen.
+Dauerhafte Queueplatten behalten ihre eigenen eingefrorenen Quellen und
+unabhängigen Jobs. BY_OBJECT packt jetzt auch bei sehr kleinen passenden
+Betten mehrere Platten, statt einen passenden Teilauftrag abzulehnen.
+216 gezielte Tests und sechs direkte Ausgabetests bestanden. Dies ist kein
+Abschluss von Bricks/Botanicals, insbesondere nicht der Originalquellen oder
+mechanischen Passung.

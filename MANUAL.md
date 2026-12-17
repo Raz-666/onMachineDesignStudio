@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.72`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.73`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -2552,6 +2552,13 @@ brick can be skipped live and reprinted later. Console/Mainsail:
 
 ### 5.11 Brick kit — a sliced file becomes a building kit
 
+Direct kit output is privately built, source-revision checked and published as
+`source-Kit1.gcode`, `source-Kit2.gcode`, etc. Collisions add the same `B`
+to every plate of the direct set. Queued plates instead have independent
+frozen sources and restartable jobs. Revision checks detect ordinary changes
+but are not an exclusive source lock; power loss can leave a partial direct
+set or hidden work files.
+
 The kit generator reads **any sliced print file** and rebuilds it as a
 stylized brick kit: the object is rasterized onto the stud grid and
 decomposed into 2-wide bricks (the kit look), printed as plates A, B, C…
@@ -2570,7 +2577,7 @@ object). Foreign slicer files work — `;TYPE:` comments and our
 | Bands | MICRO/SMALL: brick bands of 9.6 mm (merged 3 plate layers); BIG: plate bands of 3.2 mm (fine steps) |
 | Solid or shell | closed bodies fill solid; hollow bodies (vases, sparse infill < 15 %) become **ring walls** — the silhouette stays, print time drops |
 | Decomposition | greedy 2-wide bricks first (2x8 down to 1x1), orientation-resolved |
-| Detail AUTO | ≤ 10 studs → MICRO, ≤ 26 → SMALL, else BIG |
+| Detail AUTO | ≤ 10 studs → BIG, ≤ 26 → SMALL, else MICRO |
 
 **Colors 1–8** (grey, black, red, blue, yellow, green, orange, purple) and
 two print strategies:

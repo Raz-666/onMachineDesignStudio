@@ -1859,6 +1859,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "a descriptive Bricks output - each part is an exclude object; multiple colors may create separate plates. Console: "
     "GEN_BRICKS CODES=\"B2x4:3|P2x2:2\"."),
   H2('5.11 Brick kit — a sliced file becomes a building kit'),
+  P('Direct kits are staged privately and source-revision checked before no-overwrite publication; one B generation applies to the complete direct set. Queued kit plates have separate frozen sources and restartable jobs. Revision checks are not an exclusive source lock; power loss can leave a partial direct set.'),
   P("The kit generator reads ANY sliced print file and rebuilds it as a stylized brick kit: the "
     "object is rasterized onto the stud grid (0.8mm sampling) and decomposed into 2-wide bricks - "
     "the kit look. ONLY the object flows in: support, brim, skirt and prime-tower moves are filtered "

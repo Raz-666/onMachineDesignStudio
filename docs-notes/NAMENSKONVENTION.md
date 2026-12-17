@@ -189,6 +189,15 @@ Links bestmöglich zurück, Stromausfall kann Teilsätze und versteckte
 Arbeitsdateien hinterlassen. Dauerhafte Queueplatten bleiben unabhängig.
 Dies beweist weder Originalgeometrie noch mechanische Passung.
 
+### Direkte G-Code-Bausteinsets (.73)
+
+Direkte BrickKit-Platten werden privat vorbereitet und quellrevisionsgeprüft
+mit `Kit`-Markern und einheitlicher B-Generation ohne Überschreiben
+veröffentlicht. Bereits angenommene Queueplatten nutzen eigene eingefrorene
+Quellen und bleiben unabhängig. Die Revisionsprüfung ist keine exklusive
+Quellsperre; bei Stromausfall sind Teilsätze und versteckte Arbeitsdateien
+möglich.
+
 ## Offene Abarbeitung (Fein-Reinigung, gleiche Regel)
 
 - Verbleibende direkte Generator-Alt-Stellen (`V%02d_…` + `_next_gen_version`):
