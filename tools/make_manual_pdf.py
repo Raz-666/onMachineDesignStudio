@@ -3114,6 +3114,9 @@ chapter('R','Current release: offline corrections',
     'Eine orange Leiste weist auf unbekannte Maschinenzustände oder veränderbare Stifteinstellungen hin. '
     'Große Bahndaten und OBJ-Punkte werden vorübergehend auf Datenträger ausgelagert. '
     'Mehr Beispiele, Namensregeln und Fehlersuche stehen in VORSCHAU.pdf.'),
+  H2('Retraction priority and start errors'),
+  P('Live &gt; Retraction &gt; Retract priority releases individual pins or all pins. Release does not change the current native value; a later applicable file or profile command may change it. Pins also clear at print start and cleanup via _LIVE_RESET, and on firmware restart.'),
+  P('A partial heating failure with a held SD reader can leave heater targets set; inspect the printer, file and targets. The offline M117 simulation does not prove that every installed firmware accepts the message text.'),
   H2('File preview and start context'),
   P('Preview cards now replace missing values instead of keeping another file\'s values. Deferred selection previews '
     'are checked against the current dialog, file revision and held reader before they are applied. If a selection '

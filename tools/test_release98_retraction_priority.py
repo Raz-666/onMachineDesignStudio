@@ -65,10 +65,19 @@ class RetractionPriority(unittest.TestCase):
    for apply in (0,1):
     with tempfile.TemporaryDirectory()as d:
      r=Rig(d);fr=setup(r);p=pin(r,mask);before=status(r,fr);r.cmd('_START_RETRACTION APPLY='+str(apply)+' CHECK=1');self.assertEqual(before,status(r,fr));r.cmd('_START_RETRACTION APPLY='+str(apply));e=dict(RETRACT_LENGTH=1.2 if apply else .9,RETRACT_SPEED=25. if apply else 31.,UNRETRACT_SPEED=28. if apply else 47.,UNRETRACT_EXTRA_LENGTH=.08);e.update(p);self.assertEqual({k.lower():v for k,v in e.items()},fr.get_status(0));assertpins(self,r,p)
- def test_real_marked_and_dialog_starts_preserve_pins_across_live_reset(self):
+ def test_real_start_clears_pins_and_then_applies_selected_start_values(self):
+  # c6e6fac intentionally scopes live edits to the job; PRINT_START calls
+  # _LIVE_RESET. Release within a job still leaves native values unchanged.
   for decision in ('as_sliced','with_overrides','as_legacy'):
-   with tempfile.TemporaryDirectory()as d:
-    r=Rig(d);fr=setup(r);p=pin(r);r.cmd('PRINT_START');r.p['save_variables']['variables']['start_decision']=decision;r.render('_START_CONFIRM_WAITER',kind='delayed_gcode');assertpins(self,r,p);self.assertEqual((1.7,22.,24.,.15),tuple(fr.get_status(0)[n.lower()]for a,n,v in FIELDS));r.cmd('_LIVE_RESET');assertpins(self,r,p);self.assertTrue(r.p['gcode_macro _STATE']['live_retract_on'])
+   with self.subTest(decision=decision),tempfile.TemporaryDirectory() as d:
+    r=Rig(d);fr=setup(r);pin(r);before=fr.get_status(0)
+    r.cmd('PRINT_START');assertpins(self,r,{})
+    self.assertFalse(r.p['gcode_macro _STATE']['live_retract_on'])
+    self.assertEqual(before,fr.get_status(0))
+    r.p['save_variables']['variables']['start_decision']=decision
+    r.render('_START_CONFIRM_WAITER',kind='delayed_gcode');assertpins(self,r,{})
+    self.assertEqual((.9,31.,47.,.15) if decision=='as_sliced' else (1.2,25.,28.,.15),tuple(fr.get_status(0)[n.lower()] for a,n,v in FIELDS))
+    r.cmd('_LIVE_RESET');assertpins(self,r,{})
  def test_release_single_all_invalid_and_g10_latch_without_native_or_storage_writes(self):
   with tempfile.TemporaryDirectory()as d:
    r=Rig(d);fr=install(r);p=pin(r);r.cmd('G10');before=fr.get_status(0);start=len(r.events);r.cmd('RELEASE_LIVE_RETRACTION FIELD=LENGTH');p.pop('RETRACT_LENGTH');assertpins(self,r,p);self.assertTrue(fr.is_retracted);self.assertEqual(before,fr.get_status(0));self.assertFalse(any(n in ('SET_RETRACTION_BASE','SAVE_VARIABLE')for n,x in r.events[start:]));r.cmd('SET_RETRACTION RETRACT_LENGTH=2');self.assertEqual(2.,fr.retract_length)
@@ -80,7 +89,22 @@ class RetractionPriority(unittest.TestCase):
    nodes[node['id']]=node
    for child in node.get('children',[]):walk(child)
   walk(doc['tree'])
-  self.assertFalse(any(n.startswith('__main __live __lmo __lrm __priority') for n in nodes))
+  parent='__main __live __lmo __lrm __priority'
+  cfg=configparser.RawConfigParser(interpolation=None);cfg.read(ROOT/'menus/lcd_menues.cfg')
+  for child,field,key in (('__free_len','LENGTH','RETRACT_LENGTH'),('__free_spd','SPEED','RETRACT_SPEED'),('__free_unret','UNRETRACT_SPEED','UNRETRACT_SPEED'),('__free_extra','EXTRA','UNRETRACT_EXTRA_LENGTH'),('__free_all','ALL',None)):
+   with self.subTest(field=field),tempfile.TemporaryDirectory() as d:
+    r=Rig(d);fr=install(r);p=pin(r);ident=parent+' '+child
+    cmd=cfg.get('menu '+ident,'gcode').strip();self.assertEqual(cmd,'\n'.join(nodes[ident]['gcode']).strip())
+    saved=deepcopy(r.p['save_variables']);before=fr.get_status(0);start=len(r.events)
+    r.cmd(cmd)
+    if key:p.pop(key)
+    else:p.clear()
+    assertpins(self,r,p);self.assertEqual(bool(p),r.p['gcode_macro _STATE']['live_retract_on'])
+    self.assertEqual(before,fr.get_status(0));self.assertEqual(saved,r.p['save_variables'])
+    self.assertFalse(any(n in ('SET_RETRACTION_BASE','SAVE_VARIABLE') for n,_ in r.events[start:]))
+    if key:
+     r.cmd('SET_RETRACTION '+key+'='+str(dict(RETRACT_LENGTH=2,RETRACT_SPEED=35,UNRETRACT_SPEED=37,UNRETRACT_EXTRA_LENGTH=.3)[key]))
+     self.assertNotEqual(before[key.lower()],fr.get_status(0)[key.lower()])
  def test_native_failure_before_after_has_no_new_pins_mirrors_or_success(self):
   for after in (False,True):
    for cmd in ('SET_LIVE_RETRACTION LENGTH=1.1','SET_UNRETRACT_EXTRA EXTRA=.1'):

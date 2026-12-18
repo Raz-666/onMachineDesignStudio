@@ -950,3 +950,17 @@ Werkzeugkette verwenden die eingefrorenen Einstellungen.
   geändert werden; nicht blind lockern. Weitere CI-Schritte sind ungeprüft.
 - `M117 [!]` wird im UI-Testdouble als Anzeigeereignis erfasst; die Akzeptanz
   dieses konkreten Freitexts durch installierte Firmware ist damit nicht belegt.
+
+### Retract-Menü: Historie und Vertrag
+
+- `bd0749b` hatte die Freigaben gruppiert; `0849760` entfernte das Untermenü,
+  `a19fb68` brachte fünf direkte Freigaben zurück. Da pro Feld ein Vorrang
+  fortbestehen kann, bleiben alle fünf zugänglich, wieder gruppiert unter
+  Live → Retraction → Retract priority, mit Erklärung und LCD/Web-Parität.
+- Wichtige Korrektur zur Annahme „nur ausdrückliche Freigabe“: Seit `c6e6fac`
+  löscht `_LIVE_RESET` bei Druckstart/Cleanup auch Retract-Pins. Der native
+  Wert bleibt beim Reset zunächst unverändert, kann aber beim anschließenden
+  Start übernommen/überschrieben werden. Diese bestehende Lebensdauer wurde
+  nicht stillschweigend geändert; sie ist im Handbuch und Test abgebildet.
+- Partielle Heizfehler mit gehaltenem Reader und M117-Simulationsgrenze sind
+  auch im installierbaren Handbuch dokumentiert.

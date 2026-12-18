@@ -148,10 +148,11 @@ Keine Druck-/Passungs-/Montagefreigabe. Fruehere .104-Grenzen unten sind Histori
 > Details: `docs-notes/SMOOTH-CONTEXT-26.97.md`.
 
 > .96: Explicit LIVE retraction now wins per supplied key over later file,
-> saved, drive-preset and start values, including AS_SLICED. RAM pins survive
-> normal lifecycle resets, not Klipper restart. Release without a native reset:
+> saved and drive-preset values within a job, including AS_SLICED. `_LIVE_RESET`
+> clears these pins at print start/cleanup; Klipper restart clears RAM too.
+> Release without a native reset:
 > RELEASE_LIVE_RETRACTION FIELD=ALL|LENGTH|SPEED|UNRETRACT_SPEED|EXTRA;
-> five matching LCD/Web actions are under Live > Retraction.
+> five matching LCD/Web actions are under Live > Retraction > Retract priority.
 > Details: `docs-notes/LIVE-PRIORITY-26.96.md`. No global/hardware acceptance.
 
 
@@ -302,7 +303,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.103`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.104`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -5909,8 +5910,10 @@ Bricks-Aufträge legen für jedes Exemplar einen eigenen, abbrechbaren Plattenjo
 an. Große strenge und Praxis-Listen werden abschnittsweise automatisch eingeplant. Verfügbare
 Positionen laufen weiter; vorübergehend nicht erreichbare werden einzeln
 nachgeholt. Fehlende Positionen mit Anzahl und Farbnummer stehen im Teileplan.
-Unter Live → Retraction können einzelne LIVE-Prioritäten oder alle
-zusammen wieder freigegeben werden.
+Unter Live → Retraction → Retract priority können einzelne LIVE-Prioritäten oder
+alle zusammen freigegeben werden. Der aktuelle native Wert bleibt dabei bestehen;
+ein späterer gültiger Datei- oder Profilbefehl kann ihn ändern. Beim Druckstart
+und Cleanup löscht `_LIVE_RESET` die Pins ebenfalls, nicht erst die Freigabe.
 
 
 ### Fehlteile und RAM am Display
@@ -6099,3 +6102,9 @@ Große Dateien werden temporär auf Datenträger statt durch die frühere feste
 Segment- oder OBJ-Punktgrenze begrenzt. Näheres und Fehlerfälle: VORSCHAU.pdf.
 
 Progressive JPEG decoding uses Pillow/libjpeg. A successful decode does not prove that all original scans are present: a damaged file with an artificial end marker can be accepted as a partial image.
+
+
+**Startfehler-Grenze:** Bei teilweisem Heizfehler und weiterhin gehaltenem
+SD-Reader kann `_START_LOAD_CHECK` bestehende Heizziele beibehalten; Drucker,
+Datei und Heizziele prüfen. Die Offline-`M117`-Testsimulation zeigt nicht,
+dass jede installierte Firmware den verwendeten Freitext akzeptiert.

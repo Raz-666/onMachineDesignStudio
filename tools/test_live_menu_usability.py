@@ -34,10 +34,10 @@ class LiveMenuUsability(unittest.TestCase):
         for parent,ids in self.parents.items():
             with self.subTest(parent=parent):
                 before=[x for x in children(self.old,parent) if x not in ids and x!='__acceffective']
-                after=[x for x in children(self.now,parent) if x != '__acceffective']
+                after=[x for x in children(self.now,parent) if x not in ('__acceffective','__priority')]
                 self.assertEqual(before,after)
         self.assertEqual(['__spd','__mv','__acc','__mcr','__scv','__acceffective'], children(self.now,'__main __live __lmo __vel'))
-        self.assertEqual(['__lret','__lretspd','__lunret','__lunretx'], children(self.now,'__main __live __lmo __lrm'))
+        self.assertEqual(['__lret','__lretspd','__lunret','__lunretx','__priority'], children(self.now,'__main __live __lmo __lrm'))
     def test_normal_control_bodies_are_unchanged(self):
         for parent,ids in self.parents.items():
             for child in children(self.old,parent):
@@ -88,7 +88,8 @@ if(evalName(ex,p)!=='45')throw new Error('legacy '+evalName(ex,p));
 
     def test_no_release_submenus_or_extra_controls(self):
         for parent in self.parents:
-            self.assertFalse(any(s.startswith('menu '+parent+' __priority') for s in self.now.sections()))
+            if parent != '__main __live __lmo __lrm':
+                self.assertFalse(any(s.startswith('menu '+parent+' __priority') for s in self.now.sections()))
     def test_web_menu_has_identical_order_and_actions(self):
         nodes={}
         def walk(n):
@@ -97,6 +98,15 @@ if(evalName(ex,p)!=='45')throw new Error('legacy '+evalName(ex,p));
         walk(json.loads((ROOT/'web/menu_structure.json').read_text())['tree'])
         for parent,ids in self.parents.items():
             self.assertEqual([parent+' '+x for x in children(self.now,parent)],[x['id'] for x in nodes[parent]['children']])
-        self.assertNotIn('LIVE frei', (ROOT/'menus/lcd_menues.cfg').read_text())
+        parent='__main __live __lmo __lrm __priority'
+        self.assertEqual(['__help','__free_len','__free_spd','__free_unret','__free_extra','__free_all'],children(self.now,parent))
+        self.assertEqual([parent+' '+x for x in children(self.now,parent)],[x['id'] for x in nodes[parent]['children']])
+        for child,field in (('__free_len','LENGTH'),('__free_spd','SPEED'),('__free_unret','UNRETRACT_SPEED'),('__free_extra','EXTRA'),('__free_all','ALL')):
+            ident=parent+' '+child
+            action=self.now.get('menu '+ident,'gcode').strip()
+            self.assertEqual('RELEASE_LIVE_RETRACTION FIELD='+field,action)
+            self.assertEqual(action,'\n'.join(nodes[ident]['gcode']).strip())
+        helptext=self.now.get('menu '+parent+' __help','gcode')
+        self.assertIn('Current retraction value stays',helptext)
 
 if __name__=='__main__':unittest.main(verbosity=2)
