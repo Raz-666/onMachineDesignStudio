@@ -68,6 +68,22 @@ class CatalogTests(unittest.TestCase):
         self.assertIn('3626',[r['id'] for r in self.store.page('bricks','parts')['rows']])
         self.assertEqual(len(h.calls),5)
 
+    def test_known_botanical_sets_visible_offline_without_inventing_inventory(self):
+        sent=[]
+        data=service.push_ui(self.store,'bricks','botanicals',0,'',sent.append)
+        self.assertEqual(len(lego.BOTANICALS_SETS),data['total'])
+        ids=[]
+        for n in range((data['total']+7)//8):
+            ids.extend(r['id'] for r in service.push_ui(self.store,'bricks','botanicals',n,'',sent.append)['rows'])
+        self.assertEqual(set(lego.BOTANICALS_SETS),set(ids))
+        self.assertTrue(self.store.item('bricks','botanicals','40460-1')['local_index_only'])
+        self.assertEqual([],self.store.basket('bricks'))
+        # A real refreshed entry must not be overwritten by the offline index.
+        with self.store.db:self.store.put('bricks','botanicals','40460-1','Real name',{'set_num':'40460-1','source':'remote'})
+        service.push_ui(self.store,'bricks','botanicals',0,'',sent.append)
+        self.assertEqual('remote',self.store.item('bricks','botanicals','40460-1')['source'])
+        self.assertEqual(0,self.store.db.execute("SELECT count(*) FROM items WHERE kind LIKE 'inventory-%'").fetchone()[0])
+
     def test_refresh_error_rolls_back_entire_previous_snapshot(self):
         h=rb_fixture();lego.refresh(self.store,h);h.pages[lego.BASE+'parts/?page=2']=core.CatalogError('HTTP 429')
         with self.assertRaises(core.CatalogError):lego.refresh(self.store,h,True)

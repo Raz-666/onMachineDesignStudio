@@ -52,6 +52,20 @@ def refresh(store, http, force=False):
         store.db.execute("INSERT OR REPLACE INTO meta VALUES ('bricks_updated',datetime('now'))")
 
 
+def seed_botanicals(store):
+    """Keep known set choices visible offline, without inventing inventories.
+
+    Refreshed catalogue rows always win.  These names are a local index only;
+    selecting one still obtains its actual inventory through the normal path.
+    """
+    import json
+    with store.db:
+        for ident, name in BOTANICALS_SETS.items():
+            payload=dict(set_num=ident, name=name, local_index_only=True)
+            store.db.execute('INSERT OR IGNORE INTO items VALUES (?,?,?,?,?)',
+                             ('bricks','botanicals',ident,name,json.dumps(payload)))
+
+
 def inventory(store, http, set_num, force=False):
     set_num = identifier(set_num)
     # Authoritative inventory, not the uploaded adapted flower draft.

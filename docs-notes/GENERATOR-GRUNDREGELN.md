@@ -1,3 +1,23 @@
+## Verbindliche Teilauftragsregel (Nutzerentscheidung, aktuell)
+
+Bei Bricks, Botanicals, RC und vergleichbaren Hobbygeneratoren ist ein
+vollständiges Set keine Voraussetzung für Auswahl oder Ausgabe. So viele
+verfügbare Teile wie möglich verarbeiten; fehlende Teile knapp benennen, nicht
+als Gesamtfehler oder Grund für eine generelle Freigabesperre behandeln. Nutzer
+entscheidet, ob eine Teilausgabe genügt. Auch vollständig leere Anfragen sollen
+sichtbar bleiben; ein ausdrücklich angeforderter leerer Druck mit Start-/Purge-
+und Endsequenz ist zu implementieren, soweit er die vorhandenen Maschinen- und
+Startschutzregeln einhält. Nicht als bereits umgesetzt ausgeben.
+
+Der Nutzer erlaubt geeignete Ersatzgeometrie für solche Hobbyteile, sofern
+bekannt; Original und Ersatz müssen unterscheidbar sein und eine passende
+Klemmverbindung darf nicht behauptet werden, wenn sie nicht belegt ist. Ein
+fehlendes Teil allein ist kein Sicherheitsrisiko. Unabhängige Druckergrenzen,
+Dateiintegrität, technische Ausführbarkeit und Abbruch bleiben geschützt.
+Keine Funktion wegen fehlender Testdrucke/physischer Abnahme zurückhalten.
+Ältere Aussagen unten über zwingende Vollständigkeit oder pauschales Verbot von
+Ersatz sind überholt und nur historische Dokumentation.
+
 ## Nutzerregel: Testzugang und Entscheidung über den Druck (2026-12-12)
 
 Entwickelte Funktionen dem Nutzer zum Testen zugänglich machen; nicht allein

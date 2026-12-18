@@ -43,6 +43,8 @@ def push_ui(store,domain,kind,page,query,push):
         data=dict(page=page,total=len(all_rows),rows=[dict(id=r['id'],title='%dx %s C%s' % (r['quantity'],r['id'],r['color']),data=r)
                    for r in all_rows[page*8:page*8+8]])
     else:
+        if domain=='bricks' and kind=='botanicals':
+            lego.seed_botanicals(store)
         data=store.page(domain,kind,page,query)
     # Bind each slot to its exact immutable payload, not a later page index.
     view=dict(domain=domain,kind=kind,rows=data['rows'])

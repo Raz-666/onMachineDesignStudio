@@ -15,6 +15,21 @@ Warnungen:** [Agentenübergabe 18.12.](AGENTEN-UEBERGABE-2026-12-18.md).
 
 ## Stand und nächste Schritte (18.12.2026, UTC)
 
+### Vorrang: Botanicals und Teilaufträge
+
+Nutzer erlaubt unvollständige Hobby-Sets und geeignete, kenntlich gemachte
+Ersatzteile ausdrücklich; fehlende Teile sind keine Gesamtsperre. Alle bekannten
+Original-Botanical-Sets sollen sichtbar und anwählbar sein. Auch bei völlig
+fehlenden Teilen wünscht er eine bewusst angeforderte Start-/Purge-/Enddatei.
+Druckergrenzen und Start-/Abbruchschutz bleiben bestehen. Aktuelle Produktlücken:
+Offline-Index zeigt jetzt bekannte Setnamen, aber Laden der Inventare benötigt
+weiterhin Quellenzugriff; vorhandener Bricks-Whole-Job bricht ab, wenn alle
+Positionen ausfallen; eine leere Start-/Purge-/Endausgabe und allgemeine passende
+Ersatzgeometrie sind noch nicht implementiert. Native 25-Pflanzen-Entwürfe sind
+nicht die Originalsets; Verfügbarkeit und tatsächlichen Druckpfad beider Kataloge
+separat integrieren. Kein physisches Testergebnis behaupten. Details und
+überholte historische Regeln: `GENERATOR-GRUNDREGELN.md`.
+
 ### Arbeitsblöcke nach Nutzeranweisung (in Arbeit, nicht abgeschlossen)
 
 1. **Spardose/Range und reale Benutzerpfade:** Geometrie, Innenraum und
