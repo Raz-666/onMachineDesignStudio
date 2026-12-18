@@ -37,16 +37,13 @@
 #   Menü    — web/menu_structure.json, Baum __main __preprint __mods mit
 #             input_min/input_max/input_step und SAVE_VARIABLE-Namen
 #
-# GRENZEN (bewusst, Phase 2a):
-#   - run_chain arbeitet mit EINSETZBAREN Schritt-Funktionen (step_runner);
-#     die ANBINDUNG der echten System-Werkzeuge (Watcher/_spawn_job/Makros)
-#     ist Phase 2b — hier wird NICHTS am Produkt r2_postproc.py geändert
-#   - Multi-Output-Werkzeuge (Cake PART=BOTH -> U+L) bleiben in Ketten
-#     abgelehnt (outputs != 1), bis die Verzweigungssemantik geklärt ist
-#   - Ausgabe-Namenskonvention Vnn_<stem>.gcode im Ordner Toolchain/ ist
-#     SEIT R259 (Phase 2b/2) Systemverhalten: der Watcher hebt die Nummer
-#     mit _next_gen_version an (plan_chain, first_version) — kein zweiter
-#     Lauf kollidiert mit der Endausgabe des ersten.
+# GRENZEN UND VERZWEIGUNG:
+#   - run_chain ist der lineare Einzelausgabe-Runner. Die aktuelle Queue
+#     behandelt mehrteilige Cake-/Mold-Ausgaben als getrennte Zweigjobs;
+#     nachfolgende Schritte laufen je Zweig. Jobs können unabhängig enden,
+#     bereits veröffentlichte Ergebnisse werden bei späterem Fehler behalten.
+#   - Unbekannte Mehrfachausgabe-Werkzeuge werden weiterhin abgelehnt.
+#   - Namens- und Kollisionsregeln stehen in docs-notes/NAMENSKONVENTION.md.
 # ============================================================================
 
 import argparse
@@ -129,7 +126,7 @@ from r2_texture import PATTERN_NAMES as TEXTURE_PATTERNS
 # Menü-Zuordnung: LCD-Gruppe (letztes Segment der Menü-ID) -> Werkzeugname.
 # Quelle: web/menu_structure.json, Baum __main __preprint __mods
 # (Gruppen: __poff __tex __rng __scale __twist __mirror __cake __plot).
-# cake: PART=BOTH erzeugt ZWEI Dateien (H3) -> outputs=2, in Ketten gesperrt.
+# cake: PART=BOTH erzeugt zwei Zweige, beide laufen durch Folgeschritte.
 # ---------------------------------------------------------------------------
 MENU_TOOL_MAP = {
     '__rng':    {'name': 'range',   'title': 'Range — Schichtfenster (make_range:1937)'},
@@ -310,9 +307,8 @@ TOOL_REGISTRY = {
             'surface': {'type': 'enum', 'values': ('STANDARD', 'FINE',
                                                    'FUZZY'),
                         'required': False, 'default': 'STANDARD'},
-            # BOTH (2 Dateien) hat in Ketten keine Semantik (die Cake-
-            # Regel) - der Enum lehnt es schon bei der Preset-Validierung
-            # ab, der Adapter zur Laufzeit gleich mit
+            # BOTH is branch-capable; the linear single-output adapter
+            # still rejects it if called without the branching runner.
             'part': {'type': 'enum', 'values': ('TOP', 'BOTTOM', 'BOTH'),
                      'required': False, 'default': 'TOP'},
             'plane': {'type': 'enum', 'values': ('AUTO', 'MID', 'OFF'),
@@ -337,8 +333,7 @@ TOOL_REGISTRY = {
     # (the blank IS the source; the chain input is ignored). 16 params
     # = the cap: the rest (gap, pour, funnel, vent, pin, draft, zoff,
     # pocket dims) stays on the engine defaults - the LCD menu carries
-    # the full set. part=BOTH (2 Dateien) und Sektoren (Stueck-Set)
-    # bleiben wie beim mold in Ketten gesperrt.
+    # the full set. BOTH and sector outputs branch into separate jobs.
     'mold_blank': {
         'title': 'Blank-Mold — parametrischer Grundkoerper (make_mold_'
                  'blank R273/J2; LCD-UI im Generator-Menue __preprint __mods __mold '
