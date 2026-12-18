@@ -19,7 +19,8 @@ INTERIOR_ROLES = frozenset(('INFILL', 'INFILL-SOLID', 'INFILL-SPARSE'))
 
 
 def rewrite_box_block(lines, lower, upper, *, roles, clearance=0.0,
-                      arc_resolution=None, paired_r2_retract=False, r2_zhop_disabled=False):
+                      arc_resolution=None, paired_r2_retract=False, r2_zhop_disabled=False,
+                      r2_zhop_height=None, r2_z_max=None):
     """Return (new_lines, changed_count) for a restricted block.
 
     Straight G1 moves and Klipper arcs with a supplied resolution, in absolute
@@ -43,7 +44,8 @@ def rewrite_box_block(lines, lower, upper, *, roles, clearance=0.0,
     segments = reconstruct_deposition(lines, initial_retract=0,
                                        arc_resolution=arc_resolution,
                                        paired_r2_retract=paired_r2_retract,
-                                       r2_zhop_disabled=r2_zhop_disabled)
+                                       r2_zhop_disabled=r2_zhop_disabled,
+                                       r2_zhop_height=r2_zhop_height, r2_z_max=r2_z_max)
     by_line = {}
     for seg in segments:
         by_line.setdefault(seg['line'], []).append(seg)

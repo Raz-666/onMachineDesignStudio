@@ -126,6 +126,33 @@ G1 X12 E0.3
                 self.assertAlmostEqual(10.,r.p['gcode_move']['gcode_position']['z'])
                 self.assertFalse(r.p['gcode_macro _STATE']['zh_lifted'])
 
+    def test_hop_height_model_matches_shipped_macros_with_layer_changes(self):
+        from test_release43_flow_sd import Rig,obj
+        for z, height, maximum, target in ((10,.4,250,None), (10,.4,250,10.4),
+                                          (10,.4,250,10.2), (10,.2,250,10.2),
+                                          (10,.4,10.3,10.2), (.02,.4,250,.3)):
+            with self.subTest(z=z,height=height,maximum=maximum,target=target), tempfile.TemporaryDirectory() as d:
+                r=Rig(d);r.p['toolhead']['axis_maximum']=obj({'z':maximum})
+                r.p['save_variables']['variables'].update(zh_on=True,zh_height=height)
+                r.stats.state='printing';r.p['gcode_move']['gcode_position']['z']=z
+                for n in ('G10.1','G11.1'):r.register(n,lambda c:None)
+                r.cmd('G10')
+                if target is not None:r.cmd('G1 Z%g' % target)
+                r.cmd('G11')
+                expected=r.p['gcode_move']['gcode_position']['z']
+                block='G90\nM83\nG1 X0 Y0 Z%g\nG10\n%sG11\nG1 X1 E0.1\n' % (
+                     z, '' if target is None else 'G1 Z%g\n' % target)
+                rows=scan(block,paired_r2_retract=True,r2_zhop_height=height,r2_z_max=maximum)
+                self.assertAlmostEqual(expected,rows[0]['start'][2])
+
+    def test_hop_contract_rejects_incomplete_or_contradictory_input(self):
+        for kwargs in ({'paired_r2_retract':True,'r2_zhop_height':.4},
+                       {'paired_r2_retract':True,'r2_z_max':250},
+                       {'paired_r2_retract':True,'r2_zhop_height':.4,'r2_z_max':250,'r2_zhop_disabled':True},
+                       {'r2_zhop_height':.4,'r2_z_max':250},
+                       {'paired_r2_retract':True,'r2_zhop_height':float('nan'),'r2_z_max':250}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError): scan('',**kwargs)
+
     def test_complete_real_generator_body_rejects_unmodelled_firmware_retract(self):
         import r2_postproc as pp
         with tempfile.TemporaryDirectory() as d:

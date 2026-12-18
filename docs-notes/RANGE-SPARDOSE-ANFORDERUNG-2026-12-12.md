@@ -225,3 +225,17 @@ Paarprüfung erhalten. Die Voraussetzung wird nicht automatisch für einen
 konkreten Drucker behauptet. Beim Ausgeben eines XY-Schnittes wird kein
 zusätzlicher Z-Befehl mehr eingefügt, wenn die Quelle keinen enthält. Die
 Funktion ist noch nicht mit der Range-Pipeline verbunden.
+
+## Z-Hop-Modell für Schichtwechsel
+
+Neben dem ausgeschalteten Z-Hop kann der Offline-Bahnleser nun alternativ eine
+explizite feste Hop-Höhe und Z-Obergrenze verwenden. Unter dem angegebenen
+Vertrag (Druck läuft, Z referenziert, mitgelieferte R2-Makros und unveränderte
+Einstellungen) bildet er den bedingten Lift und das bedingte Absenken auch
+bei einem Z-Befehl zwischen G10 und G11 nach. Sechs Fälle einschließlich des
+Schichtwechsels und der Z-Grenze werden gegen die echten Makrovorlagen im
+Dispatcher geprüft. Reale Range-Dateien werden mit zwei Hop-Höhen geschnitten
+und rückrekonstruiert; Außen- und Innenwände bleiben dabei unverändert.
+Die Berechnung kennt die spätere Druckerkonfiguration nicht automatisch und
+ist noch nicht an die Range-Erstellung angeschlossen. Der COIN-Testzugang ist
+unverändert offen.

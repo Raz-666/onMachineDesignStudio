@@ -19,7 +19,8 @@ MAX_PATH_WORK = 500000
 
 def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
                            max_segments=MAX_SEGMENTS, paired_r2_retract=False,
-                           r2_zhop_disabled=False, tick=None):
+                           r2_zhop_disabled=False, r2_zhop_height=None,
+                           r2_z_max=None, tick=None):
     """Reconstruct explicit deposited XYZ segments for one self-contained block.
 
     Requires explicit XYZ/E modes and known coordinates before extrusion;
@@ -34,7 +35,9 @@ def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
     do not change. Only absolute-mode, travel-only pairs are admitted.
     If a paired travel changes Z, it must explicitly return to its original Z,
     unless r2_zhop_disabled explicitly contracts that Z-hop is off for the
-    entire block. R2 feature
+    entire block. Alternatively r2_zhop_height and r2_z_max explicitly model
+    an enabled, fixed R2 hop on a homed, printing machine with that Z limit.
+    The machine state must actually match the selected contract. R2 feature
     and layer markers are treated as labels only under the stated assumption
     that active printer macros/overrides do not change the modelled geometry.
 
@@ -54,8 +57,15 @@ def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
         raise ValueError('invalid initial retract debt')
     if type(paired_r2_retract) is not bool or type(r2_zhop_disabled) is not bool:
         raise ValueError('invalid firmware retract contract')
-    if r2_zhop_disabled and not paired_r2_retract:
+    if (r2_zhop_disabled or r2_zhop_height is not None or r2_z_max is not None) and not paired_r2_retract:
         raise ValueError('Z-hop contract requires paired R2 retract')
+    if r2_zhop_height is not None or r2_z_max is not None:
+        if r2_zhop_disabled or isinstance(r2_zhop_height, bool) or isinstance(r2_z_max, bool):
+            raise ValueError('invalid Z-hop contract')
+        try: r2_zhop_height, r2_z_max = float(r2_zhop_height), float(r2_z_max)
+        except (TypeError, ValueError, OverflowError) as exc: raise ValueError('invalid Z-hop contract') from exc
+        if not all(math.isfinite(v) for v in (r2_zhop_height, r2_z_max)) or not 0 < r2_zhop_height <= 3 or r2_z_max <= 0:
+            raise ValueError('invalid Z-hop contract')
     if type(max_segments) is not int or not 1 <= max_segments <= MAX_SEGMENTS:
         raise ValueError('invalid coin segment limit')
     if arc_resolution is not None:
@@ -97,13 +107,20 @@ def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
             if (pair is not None or state.xyz_absolute is not True or z is None or
                     abs(z-round(z,3)) > 1e-9 or debt > 1e-12):
                 raise ValueError('line %d: unsafe firmware retract start' % number)
-            pair={'z':z,'returned':True}
+            pair={'z':z,'returned':True,'lifted':False}
+            if r2_zhop_height is not None and r2_zhop_height > .05 and z > .05 and z+r2_zhop_height < r2_z_max:
+                pair['lifted'] = True
+                state.position['Z'] = round(z+r2_zhop_height, 3)
+                state.feed_mm_min = 6000.
             continue
         if text.upper() == 'G11' and paired_r2_retract:
             if (pair is None or state.xyz_absolute is not True or state.position['Z'] is None or
-                    (not r2_zhop_disabled and (not pair['returned'] or
-                     abs(state.position['Z']-pair['z'])>1e-9))):
+                    (not r2_zhop_disabled and r2_zhop_height is None and
+                     (not pair['returned'] or abs(state.position['Z']-pair['z'])>1e-9))):
                 raise ValueError('line %d: unsafe firmware retract return' % number)
+            if r2_zhop_height is not None and pair['lifted']:
+                if abs(state.position['Z'] - (round(pair['z'], 3)+r2_zhop_height)) <= .06:
+                    state.position['Z'] = round(pair['z'], 3)
             pair=None
             # R2 G11 may itself move Z at F6000. The subsequent feed cannot be
             # inferred without knowing whether that conditional branch ran.
@@ -182,7 +199,8 @@ def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
 def analyse_coin_block(lines, *, initial_retract, shape, origin, cell_size,
                        bead_width, layer_height, margin=0.0,
                        arc_resolution=None, max_segments=MAX_SEGMENTS,
-                       paired_r2_retract=False, r2_zhop_disabled=False, tick=None):
+                       paired_r2_retract=False, r2_zhop_disabled=False,
+                       r2_zhop_height=None, r2_z_max=None, tick=None):
     """Strictly reconstruct a block and conservatively rasterize its deposition.
 
     A ValueError means no result is suitable for clearance analysis. The
@@ -195,7 +213,8 @@ def analyse_coin_block(lines, *, initial_retract, shape, origin, cell_size,
                                      arc_resolution=arc_resolution,
                                      max_segments=max_segments,
                                      paired_r2_retract=paired_r2_retract,
-                                     r2_zhop_disabled=r2_zhop_disabled,tick=tick)
+                                     r2_zhop_disabled=r2_zhop_disabled,
+                                     r2_zhop_height=r2_zhop_height, r2_z_max=r2_z_max,tick=tick)
     occupied = rasterize_bead_envelopes(shape,origin,cell_size,
                                          ((s['start'],s['end']) for s in segments),
                                          bead_width=bead_width,layer_height=layer_height,
