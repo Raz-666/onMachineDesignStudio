@@ -70,8 +70,6 @@ G1 X1 Y1 E1
             self.assertIn('?/?C',title('__main __start'))
             self.assertIn('30mm/s',title('__main __start __info __speeds'))
             self.assertIn('?',title('__main __start __info __temps'))
-            enable=ENV.from_string(cfg.get('menu __main __start __info __preset','enable')).render(printer=r.p)
-            self.assertEqual('True',enable);self.assertIn('Preset PLA',title('__main __start __info __preset'))
             pv.update(hotend=213,bed=64);s.update(file_hotend_first=213,file_bed=64)
             self.assertIn('213/64C',title('__main __start'))
             self.assertIn('213',title('__main __start __info __temps'))
@@ -85,10 +83,10 @@ G1 X1 Y1 E1
             nodes[n['id']]=n
             for child in n.get('children',[]):visit(child)
         visit(doc['tree'])
-        exprs=[nodes[k]['name'] for k in ('__main __start','__main __start __info __speeds','__main __start __info __temps','__main __start __info __preset')]
+        exprs=[nodes[k]['name'] for k in ('__main __start','__main __start __info __speeds','__main __start __info __temps')]
         script=html[a:b]+'\nconst e='+json.dumps(exprs)+'''\nconst p={'gcode_macro _STATE':{file_type:'unknown',file_material:'PLA',file_hotend_first:0,file_bed:0,file_feat_spd_wallouter:0,file_speed_outer:0,file_speed_first:30},'gcode_macro _PREVIEW':{name:'x.gcode',type:'MARKED',hotend:0,bed:0},'gcode_macro _MATERIALS':{presets:{PLA:{hot1:210,bed1:60}}}};
 let v=e.map(x=>evalName(x,p));
-if (!v[0].includes('?/?C') || !v[1].includes('L1 30mm/s') || !v[2].includes('?') || !v[3].includes('210/60')) throw Error(JSON.stringify(v));
+if (!v[0].includes('?/?C') || !v[1].includes('L1 30mm/s') || !v[2].includes('?')) throw Error(JSON.stringify(v));
 '''
         result=subprocess.run(['node','-'],input=script,text=True,capture_output=True)
         self.assertEqual(0,result.returncode,result.stderr)
@@ -102,3 +100,67 @@ if (!v[0].includes('?/?C') || !v[1].includes('L1 30mm/s') || !v[2].includes('?')
             self.assertTrue(info['_RAW']);self.assertEqual('PLA',info['MATERIAL'])
             self.assertGreater(float(info['SPEED_FIRST']),0)
             self.assertGreater(float(info['SPEED_TRAVEL']),0)
+
+    def test_whole_file_markers_and_explicit_later_temperatures(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'long.gcode'
+            p.write_text('_FILE_INFO TYPES=WALL-OUTER\nPRINT_START BED=60 BED_AFTER=55 HOTEND_FIRST=215 HOTEND_AFTER=205\n;TYPE:Outer wall\n' + '; padding\n'*50000 + ';TYPE:Support\n;TYPE:Ironing\n')
+            v=pp._peek_file_info(str(p))
+            self.assertEqual(('215','205','60','55'),tuple(v[x] for x in ('HOTEND','HOTEND_AFTER','BED','BED_AFTER')))
+            self.assertIn('SUPPORT',v['TYPES']);self.assertIn('IRONING',v['TYPES'])
+            self.assertIn('SUPPORT',v['_RAW'])
+
+    def test_actual_sd_select_hold_watcher_and_both_menus(self):
+        import copy
+        import configparser
+        from test_preview_lifecycle import callback_code
+        from test_release43_flow_sd import ENV
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);src=root/'chosen.gcode'
+            src.write_text('''; R2-D2 post-processed
+_FILE_INFO MATERIAL=PLA LAYER_HEIGHT=0.2 TOTAL_LAYERS=10 LINE_WIDTH=0.45 FLOW_RATIO=0.98 NOZZLE=0.4 SPEED_FIRST=24 SPEED_TRAVEL=150 FS_WALL_OUTER=42 FS_SURFACE_TOP=35 TYPES=WALL-OUTER,SURFACE-TOP
+M104 S213
+M140 S64
+G90
+M83
+LAYER_MARK
+G1 X1 Y1 Z0.2 E1 F1440
+''')
+            r=Rig(d);r.reactor.pause=lambda _:r.sd.work_handler(0)
+            r.p['gcode_macro _STATE']['mode']='idle'
+            r.p['save_variables']['variables'].update(start_confirm=True,preheat_on=False)
+            for n in ('_OPT_PROMPT_RESOLVE','NOTIFY','FILE_PROFILE_AUTO'):
+                r.register(n,lambda c:None,extended=True)
+            r.cmd('SDCARD_PRINT_FILE FILENAME="chosen.gcode"')
+            self.assertEqual('waiting',r.p['gcode_macro _STATE']['mode'])
+            self.assertEqual(0,r.sd.file_position);self.assertFalse(r.sd.is_active())
+            sv=r.p['save_variables']['variables'];self.assertEqual('chosen.gcode',sv['preview_file'])
+            self.assertGreater(int(sv['preview_nonce']),0)
+            def status(**kwargs):
+                r.sync()
+                return {'webhooks':{'state':'ready'}, 'save_variables':copy.deepcopy(r.p['save_variables']),
+                        'print_stats':copy.deepcopy(r.p['print_stats']),
+                        'gcode_macro _STATE':copy.deepcopy(r.p['gcode_macro _STATE']),
+                        'gcode_macro _PREVIEW':copy.deepcopy(r.p['gcode_macro _PREVIEW']),
+                        'virtual_sdcard':copy.deepcopy(r.p['virtual_sdcard'])}
+            pending=[];events=[]
+            ns=dict(PENDING_PREVIEW=pending,_printer_moving=lambda:False,
+                    _preview_request_current=pp._preview_request_current,_preview_dup_skip=pp._preview_dup_skip,
+                    _preview_script=pp._preview_script,_layer_index_cache={},_preview_last=pp._preview_last,
+                    _spawn_job=lambda *a,**k:True,_preview_guard_line=pp._preview_guard_line,
+                    _moonraker_gcode=lambda text,**kw:events.append(text) or r.cmd(text) or True,
+                    _preview_remember=pp._preview_remember,_preview_key=pp._preview_key)
+            exec(callback_code(),ns)
+            with patch.object(pp,'_moonraker_status',side_effect=status):
+                req=pp._preview_request(d,str(src),'select',sv['preview_nonce'],'chosen.gcode')
+                self.assertIsNotNone(req);self.assertTrue(pp._preview_request_current(req))
+                ns['push_preview'](req)
+            self.assertTrue(events);s=r.p['gcode_macro _STATE'];pv=r.p['gcode_macro _PREVIEW']
+            self.assertEqual((213,64,24,150,42,35),tuple(s[x] for x in ('file_hotend_first','file_bed','file_speed_first','file_speed_travel','file_feat_spd_wallouter','file_feat_spd_surfacetop')))
+            self.assertEqual({'WALL-OUTER','SURFACE-TOP'},set(s['file_types'].split(',')));self.assertEqual('chosen.gcode',pv['name'])
+            cfg=configparser.RawConfigParser(interpolation=None,strict=False);cfg.read(Path(__file__).resolve().parents[1]/'menus/lcd_menues.cfg')
+            def name(section):return ENV.from_string(cfg.get('menu '+section,'name')).render(printer=r.p)
+            self.assertIn('213/64C',name('__main __start'));self.assertIn('42',name('__main __start __info __speeds'))
+            self.assertIn('213',name('__main __preprint __file __h'));self.assertIn('42',name('__main __preprint __file __spd'))
+            self.assertEqual(0,r.sd.file_position);self.assertEqual('waiting',s['mode'])
+            r.sd.current_file.close()

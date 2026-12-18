@@ -49,3 +49,11 @@ Sie wurden nicht durch Entfernen dieser vorhandenen Funktionen „repariert“.
 Kein physischer Drucker oder installiertes Update stand zur Verfügung;
 deshalb ist der konkrete Feldvorfall nicht sicher einer einzigen Ursache
 zuzuordnen und die tatsächliche Anzeige am Gerät noch abzunehmen.
+
+## Korrektur und Zwischenstand: echte SD-Auswahl
+
+Der frühere Test mit manuell gesetztem `waiting` allein belegt die Auswahlkette nicht. Ein neuer Rig-Test führt `SDCARD_PRINT_FILE` mit dem echten virtuellen SD-/Pause-Code aus, prüft den Halt bei Position 0 und übergibt die dabei entstandene Preview-Anforderung an den echten Watcher-Push-Callback; danach rendert er beide Menüs. Reactor und Moonraker sind simuliert; die periodische Erkennung des Watchers und reale Hardware sind damit nicht vollständig abgenommen.
+
+Die Feature-Vorschau liest zusätzlich die Featuremarkierungen über die ganze Datei, nicht nur die ersten 400.000 Zeichen. Sie vereinigt diese mit einem vorhandenen Header-Inventar; das ist eine Markierungs-/Deklarationsliste, kein Beweis für tatsächliche Extrusion oder für unbekannte Slicer-Konventionen. Die kurze LCD-Zusammenfassung kann weiterhin abgeschnitten sein; der vollständige Text wird beim Anwählen an die Konsole ausgegeben. Einzelne Features und Geschwindigkeiten müssen noch umfassend für beide Menüs geprüft werden.
+
+Temperaturen aus explizitem `PRINT_START` werden für erste und spätere Schichten getrennt eingelesen. Die Anzeige der originalen Dateiwerte nutzt `_PREVIEW`, nicht nachträglich aus Materialpresets gefüllte `_STATE`-Temperaturen. Alte Dateien ohne explizite Werte bleiben unbekannt. Die Einfrierung benutzerdefinierter Materialtemperaturen in neu erzeugten Dateien ist **noch nicht implementiert**: voreiliges Eintragen würde das bisher dynamische Startverhalten ändern. Auch Werte aus anderen späteren Heizkommandos werden noch nicht vollständig erfasst. Die Aufgabe ist nicht fertig und es gibt keine Hardwareabnahme.

@@ -29538,8 +29538,37 @@ def _peek_file_info(path):
             for m in re.finditer(r'([A-Z][A-Z0-9_]+)=([\w.,+-]+)', ls):
                 info[m.group(1)] = m.group(2)
             break
+    # Header inventories can be stale or cover only the first layers. Scan the
+    # whole file as a stream; retain explicitly declared types as well as all
+    # recognizable feature markers, including those near the end of a print.
+    features = set(filter(None, info.get('TYPES', '').split(',')))
+    try:
+        with open(path, 'r', errors='replace') as source:
+            for line in source:
+                m = TYPE_RE.match(line)
+                if m:
+                    feature = _lookup_type(m.group(1)) or 'CUSTOM'
+                    if feature != 'TRAVEL':
+                        features.add(feature)
+                m = re.match(r'^\s*APPLY_TYPE\s+.*?\bTYPE=([A-Za-z0-9_-]+)', line, re.I)
+                if m:
+                    feature = _lookup_type(m.group(1)) or 'CUSTOM'
+                    if feature != 'TRAVEL':
+                        features.add(feature)
+    except OSError:
+        return {}
+    if features:
+        info['TYPES'] = ','.join(sorted(features))
+        if raw:
+            if re.search(r'\bTYPES=[\w.,+-]+', raw):
+                raw = re.sub(r'\bTYPES=[\w.,+-]+', 'TYPES=' + info['TYPES'], raw, count=1)
+            else:
+                raw += ' TYPES=' + info['TYPES']
+        else:
+            raw = '_FILE_INFO TYPES=' + info['TYPES']
     # heater/fan commands from the file's own start block (like a real print would do)
     hot = bed = fan = 0.0
+    hot_after = bed_after = 0.0
     first_layer = True
     for l in head.split('\n'):
         ls = l.strip()
@@ -29572,12 +29601,18 @@ def _peek_file_info(path):
             m = re.search(r'BED=([\d.]+)', l)
             if m and bed == 0:
                 bed = float(m.group(1))
-            m = re.search(r'HOTEND_FIRST=([\d.]+)', l)
+            m = re.search(r'\bHOTEND_FIRST=([\d.]+)', l)
             if m and hot == 0:
                 hot = float(m.group(1))
+            m = re.search(r'\bHOTEND_AFTER=([\d.]+)', l)
+            if m: hot_after = float(m.group(1))
+            m = re.search(r'\bBED_AFTER=([\d.]+)', l)
+            if m: bed_after = float(m.group(1))
             break
     info['HOTEND'] = f'{hot:g}'
+    info['HOTEND_AFTER'] = f'{hot_after:g}'
     info['BED'] = f'{bed:g}'
+    info['BED_AFTER'] = f'{bed_after:g}'
     info['FAN'] = f'{fan:g}'
     # R64: pen-plotter files -> the Pre-Print > File menu grows the plotter group
     if 'R2-PLOT' in head:
@@ -31004,8 +31039,9 @@ def _preview_script(ppath, range_count=None):
         if raw:
             lines.append(raw)
         if pv.get('HOTEND', '0') != '0' or pv.get('BED', '0') != '0' or pv.get('FAN', '0') != '0':
-            lines.append('_PREVIEW_TEMPS HOTEND=%s BED=%s FAN=%s'
-                         % (pv.get('HOTEND', '0'), pv.get('BED', '0'), pv.get('FAN', '0')))
+            lines.append('_PREVIEW_TEMPS HOTEND=%s HOTEND_AFTER=%s BED=%s BED_AFTER=%s FAN=%s'
+                         % (pv.get('HOTEND', '0'), pv.get('HOTEND_AFTER', '0'),
+                            pv.get('BED', '0'), pv.get('BED_AFTER', '0'), pv.get('FAN', '0')))
         # R79: range excerpts get the mode hint right at selection (field log
         # .62: 'how am I supposed to print range files - legacy or as sliced?')
         try:
