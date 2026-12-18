@@ -4580,7 +4580,7 @@ Diagnostics: SHOW_STATUS · SELF_TEST · KAMP_STATUS · HOST_CHECK (Pi health) �
 | test ironing | Maintenance > Ironing Cal. |
 | purge / cold pull | console `PURGE_MORE` (15 mm) · Maintenance > Filament |
 | shutdown the Pi | System (Pi shutdown? arm, then >> PI SHUTDOWN NOW; 2 presses) |
-| cable/lamp hole or coin slot in a range part | Pre-Print > Range/Stop: set Boden and Deckel independently to AUS, RUND, NECK or COIN. For RUND/NECK set the clear diameter, for NECK also the corner count; COIN is fixed at 27.75 × 4.20 mm. Then Create. See RANGE.pdf. |
+| cable/lamp hole in a range part | Pre-Print > Range/Stop: set Boden and Deckel independently to AUS, RUND or NECK. For RUND/NECK set the clear diameter, for NECK also the corner count. COIN is temporarily blocked: automatic hollowing and a connected coin path are not yet verified. See RANGE.pdf. |
 | which g-code files are outdated | System > File check — console lists every file; Retag old (2×) upgrades them |
 | printer off, Pi stays on | PRINTER_POWER_OFF (console — needs the relay, ch. 26) |
 

@@ -2628,6 +2628,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     body_types = 0      # ;TYPE: comments with a known feature
     _ink180 = 0         # R180: extruding moves in the body window
     body_applies = 0    # APPLY_TYPE commands
+    _coin_requested = 'COIN' in (str(floor_hole_kind).upper(), str(top_hole_kind).upper())
+    _coin_body_roles = {}  # retained XY deposition by declared feature, not a hollow proof
     bstats = {}         # R94: honest per-feature stats OF THE BODY - the
                         # excerpt's _FILE_INFO must describe what the excerpt
                         # really prints, not the whole source (field log .73:
@@ -2718,6 +2720,11 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                         _xy94 = _e_scan94.xy_moved
                         if _xy94 and _de94 is not None and _de94 > 0:
                             _ink180 += 1
+                        if _coin_requested and not _repl231 and _xy94 and _de94 is not None and _de94 > 0:
+                            role = _frun if _frun and re.fullmatch(r'[A-Z0-9_-]{1,40}',_frun) else 'UNKNOWN'
+                            if role not in _coin_body_roles and len(_coin_body_roles) >= 20:
+                                role = 'OTHER'
+                            _coin_body_roles[role] = _coin_body_roles.get(role, 0) + 1
                         if (not _repl231 and _xy94 and _frun
                                 and _de94 is not None and _de94 > 0):
                             _sp94 = round(_fv / 60.0, 2) if _fv else 0.0
@@ -2761,6 +2768,17 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                 str(kind).upper() not in ('OFF','ROUND','POLYGON','COIN') or
                 int(sides) != float(sides) or not 3 <= int(sides) <= 64):
             raise ValueError('invalid %s opening settings' % side)
+    # A slot in the synthetic floor/cap is NOT enough to make a piggy bank.
+    # Interior solid/sparse paths, disconnected cavities and roofs can still
+    # block the coins, and the old flat top is not a boolean cut through the
+    # highest suitable curved surface. Do not publish a misleading print job
+    # while the requested hollowing and 3D accessibility proofs are missing.
+    # Round/polygon openings keep their existing, independent behaviour.
+    if _coin_requested:
+        _roles=', '.join('%s:%d' % item for item in sorted(_coin_body_roles.items())) or 'none detected'
+        raise ValueError('COIN piggy-bank not yet safe: automatic cavity hollowing, '
+                         'connected coin clearance and curved-top placement are not verified; '
+                         'no output published (retained feature segments: %s)' % _roles)
     a = a_idx                 # first line of layer <start> (its LAYER_MARK)
     b = marks[end] if end < total else n_stream   # exclusive end
     # the cap anchor: layer 'end' complete (falls back to the file's last

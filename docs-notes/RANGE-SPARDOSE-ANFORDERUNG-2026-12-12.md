@@ -1,0 +1,65 @@
+# Range: Spardose mit Boden- oder Oberseitenschlitz – offen
+
+## Nutzerauftrag
+
+COIN ist gegenüber normalen runden und polygonalen Öffnungen eine eigene
+Funktion: Die erzeugte Geometrie soll innen so hohl wie druckbar möglich sein,
+so dass die Münzen durch einen dauerhaft verbundenen Hohlraum gelangen können.
+Für einen **Bodenschlitz** muss eine ausreichend zusammenhängende Auflagefläche
+vorhanden sein. Für einen **oberen Schlitz** soll eine geeignete, möglichst
+hoch liegende Fläche gesucht und mit einem Quader entsprechend der lichten
+Schlitzmaße auch über mehrere unterschiedliche Z-Schichten geschnitten werden;
+der höchste Punkt muss nicht geeignet sein. Wände und äußere Stützen sollen
+möglichst erhalten bleiben. Die anderen Lochtypen sollen weder ausgehöhlt
+noch auf Füllung geprüft werden. Zielmaß des 2-Euro-Schlitzes: nominal
+27,75 × 4,20 mm. Druck-, Maß- und Passungsprüfung am realen Objekt bleibt nötig.
+
+## Sicherheitsbefund und aktueller Zwischenstand
+
+Die bisherige COIN-Implementierung schneidet nur den erzeugten flachen
+Boden/Deckel an der Mitte aus. Sie entfernt keine innere Füllung, beweist
+keinen zusammenhängenden Geldraum, erkennt keine Münzpassage und findet auch
+keinen hoch gelegenen gekrümmten Bereich für einen 3D-Boolean. Ein einzelner
+Featuretag beweist die räumliche Position oder die Funktion einer Wand,
+Füllung oder Stütze nicht. Entfernt man blind `INFILL-SPARSE` und/oder
+`INFILL-SOLID`, können Decken ohne Auflage, abgelöste Teile, versperrte
+Zwischenräume oder Kollisionen entstehen; es wäre keine verlässliche Spardose.
+
+**Deshalb ist COIN vorübergehend für Boden und Deckel gesperrt:** Vor der
+Veröffentlichung meldet Range die nicht erfüllten Voraussetzungen und erstellt
+keine Druckdatei. Die Nutzerquelle wird nicht verändert. ROUND/POLYGON/OFF
+bleiben unabhängig davon funktionsfähig. Auswahl und ursprüngliche nominale
+Slotgeometrie bleiben im Code erhalten; die Warnung ist auch im Menü und
+RANGE.pdf sichtbar. Die durchlaufende Range-Featureanalyse zählt bei einem
+COIN-Versuch die im beibehaltenen Fenster erkannten extrudierenden Feature-
+segmente. Das ist nur eine Diagnose, kein Hohlraumnachweis und kein Entfernen
+von Füllung.
+
+## Für die tatsächliche Umsetzung noch erforderlich
+
+1. Zustands- und featuretreue Rekonstruktion der ausgewählten Schichten
+   einschließlich Bögen, relativer/absoluter Extrusion, Retracts und
+   verlässlicher Trennung äußerer Stützen von Objektinnenräumen. Unklare
+   Rollen dürfen nicht stillschweigend gelöscht werden.
+2. Topologieanalyse der Hohlraumkomponenten und einer für die Münzgeometrie
+   zusammenhängenden Passage, einschließlich Wandstärke, Inseln, Böden,
+   Innenflächen, Öffnungsrand und Toleranzen; nicht nur ein Mittelpunkt- oder
+   Boundingbox-Test. Eine 2-Euro-Münze hat Durchmesser 25,75 mm und Dicke
+   2,20 mm, die eingestellte Zugabe allein beweist die Passage nicht.
+3. Erzeugung oder gezielte Entfernung von Bahnen ohne E-/Modalfehler, mit
+   statisch prüfbaren Stütz-/Überhang- und Brückenbedingungen; bei fehlendem
+   Nachweis klare Ablehnung statt manipulierter Datei.
+4. Geeignete Bodenkontur suchen und für die Oberseite räumlich nach hohen,
+   genügend großen Kandidaten suchen; vertikalen oder anderweitig klar
+   definierten Schneidkörper auf tatsächliche Extrusionsbahnen anwenden,
+   ohne Außenstützen fälschlich zum Objekt zu zählen. Danach Zugänglichkeit
+   des Schlitzes zum Speicherraum nachweisen.
+5. Große Tests mit Vase, gefüllten Primitiven, Mehrfachobjekten, geschlossenen
+   Zwischenböden, Bögen, komplexen konkaven/gekanteten Topflächen, ABS/REL-E,
+   unbekannten Featuretags sowie Gegentests ohne COIN. Queue, Toolchain,
+   Display, Handbücher, Vorschau und Fehlermeldungen gemeinsam durchprüfen.
+
+Keiner dieser Schritte ist durch die Sicherheitsabschaltung als erledigt
+behauptet. Insbesondere ist eine Elefantenrücken-Platzierung derzeit noch
+nicht implementiert; verfügbare G-Code-Bahnen sind nicht automatisch ein
+vollständiges solides CAD-Modell.

@@ -366,7 +366,7 @@ def build_pdf(out_pdf):
                 ['Schichtfenster (From .. To)', 'From: 2 .. (N-1),  To: 3 .. N  (automatisch auf N geklemmt)'],
                 ['In-Window-Modus (R224 Default)', 'inside=1: Floor/Top ERSETZEN Rand-Schichten -> exakt (To-From+1) L'],
                 ['Plattenformen & Füllung', 'FOOTPRINT (konvexe Hülle) | OUTLINE (Konturmaske) · GRID | SOLID'],
-                ['Zentrierte Öffnungen & Brim', 'Boden und Deckel unabhängig: rund, Polygon oder Coin; Brim: 0..10 Schlaufen'],
+                ['Zentrierte Öffnungen & Brim', 'Boden und Deckel: rund oder Polygon; Coin vorläufig gesperrt; Brim 0..10'],
                 ['Ausgabeordner & Streaming', 'Range/<Stamm>_L<From>-<To>.gcode  (O(1 Layer) RAM-Streaming)'],
             ],
             [58 * mm, 104 * mm],
@@ -476,9 +476,12 @@ def build_pdf(out_pdf):
             'und den jeweiligen Typ ROUND oder POLYGON wählen. Beim Polygon zusätzlich '
             'die Eckenzahl (3–64) einstellen; der Durchmesser ist der Inkreisdurchmesser. '
             'Typ AUS schaltet die Öffnung unabhängig von der gespeicherten Größe ab. '
-            'Größe 0 schaltet auch ROUND und POLYGON aus. COIN erzeugt unabhängig von der '
-            'Lochgröße einen festen Schlitz von 27,75 × 4,20 mm für eine 2-Euro-Münze '
-            'mit 1 mm Zugabe je Seite. Zum Abschalten AUS wählen. Die Öffnung erhält einen verstärkten Rand; passt sie samt Rand nicht '
+            'Größe 0 schaltet auch ROUND und POLYGON aus. COIN ist vorläufig gesperrt: '
+            'automatisches Aushöhlen, zusammenhängender Münzdurchgang und ein '
+            'Boolean-Schlitz auf gekrümmten Oberflächen sind noch nicht abgesichert. '
+            'Ein COIN-Auftrag meldet einen Fehler und veröffentlicht keine Datei. '
+            'Zielmaß bleibt 27,75 × 4,20 mm; AUS deaktiviert die Auswahl. '
+            'Andere Öffnungen erhalten einen verstärkten Rand; passt er nicht '
             'in die Fläche, wird der Auftrag mit Fehlermeldung abgelehnt statt verkleinert. '
             'Die erste Deckelschicht erhält gerade Brückenbahnen vom Flächenrand bis zum Öffnungsrand. Bei dünnen Deckeln '
             'Brücken und Randfestigkeit besonders sorgfältig prüfen.',

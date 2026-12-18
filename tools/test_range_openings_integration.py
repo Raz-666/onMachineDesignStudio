@@ -105,8 +105,8 @@ class RangeOpenings(unittest.TestCase):
     def test_floor_and_top_different_kinds_are_generated(self):
         with tempfile.TemporaryDirectory() as d:
             src,_=pp.make_shape(shape='SQUARE',size_x=80,size_y=80,height=5,walls=2,out_dir=d)
-            out,n=pp.make_range(src,1,20,floor=3,top=3,floor_hole=12,top_hole=0,
-                floor_hole_kind='POLYGON',floor_hole_sides=5,top_hole_kind='COIN',out_dir=d)
+            out,n=pp.make_range(src,1,20,floor=3,top=3,floor_hole=12,top_hole=10,
+                floor_hole_kind='POLYGON',floor_hole_sides=5,top_hole_kind='ROUND',out_dir=d)
             self.assertEqual(20,n);self.assertTrue(Path(out).is_file())
             self.assertIn('opening edge support',Path(out).read_text())
 
@@ -116,7 +116,7 @@ class RangeOpenings(unittest.TestCase):
         # The fixture's nominal center is fixed by its generated 80 mm square.
         with tempfile.TemporaryDirectory() as d:
             src,_=pp.make_shape(shape='SQUARE',size_x=80,size_y=80,height=5,walls=2,out_dir=d)
-            for kind in ('ROUND','POLYGON','COIN'):
+            for kind in ('ROUND','POLYGON'):
                 with self.subTest(kind=kind):
                     out,_=pp.make_range(src,1,20,floor=3,top=3,
                         floor_hole=12,top_hole=12,floor_hole_kind=kind,top_hole_kind=kind,
@@ -145,3 +145,21 @@ class RangeOpenings(unittest.TestCase):
             r.cmd('SET_LAYER_RANGE START=1 END=20 FLOOR=3 TOP=3 FLOOR_HOLE=12 FLOOR_HOLE_KIND=POLYGON FLOOR_HOLE_SIDES=5 TOP_HOLE_KIND=COIN')
             q=r.requests[0]
             self.assertEqual(('POLYGON','5','COIN'),(q['FLOOR_HOLE_KIND'],q['FLOOR_HOLE_SIDES'],q['TOP_HOLE_KIND']))
+
+class CoinSafety(unittest.TestCase):
+    def test_coin_refused_without_publishing_or_editing_source(self):
+        with tempfile.TemporaryDirectory() as d:
+            src,_=pp.make_shape(shape='SQUARE',size_x=80,size_y=80,height=5,walls=2,out_dir=d)
+            before=Path(src).read_bytes();baseline=set(Path(d).iterdir())
+            for side in ('floor','top'):
+                params={side+'_hole_kind':'COIN'}
+                with self.subTest(side=side),self.assertRaisesRegex(ValueError,'COIN piggy-bank not yet safe'):
+                    pp.make_range(src,1,20,floor=3,top=3,out_dir=d,**params)
+                self.assertEqual(before,Path(src).read_bytes())
+                self.assertEqual(baseline,set(Path(d).iterdir()))
+
+    def test_diagnostic_counts_retained_infill_and_not_removed_layers(self):
+        with tempfile.TemporaryDirectory() as d:
+            src,_=pp.make_shape(shape='SQUARE',size_x=80,size_y=80,height=5,walls=2,out_dir=d)
+            with self.assertRaisesRegex(ValueError,'INFILL-SPARSE:[1-9]'):
+                pp.make_range(src,1,20,floor=3,top=3,floor_hole_kind='COIN',out_dir=d)
