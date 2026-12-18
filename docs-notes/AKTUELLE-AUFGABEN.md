@@ -33,14 +33,12 @@ der Implementierung auf nötige gezielte Prüfungen begrenzen; Nutzer wünscht d
 ausführlichen Tests am Ende. Zwischenständen regelmäßig sichern.
 
 
-- Letztes geprüftes installierbares Paket ist **.99**, Quellcommit `2ab362e`;
-  `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.99.zip`, SHA256
-  `add6a36698f3f6281a28135ed8243409b531cef61b5ddd6a7f1c378e2273baf9`.
-  74 gezielte Tests, sechs Aufgaben-Konsolidierungstests, Konfigurations- und
-  Menüprüfung, Paketprüfung 12/12 und CRC bestanden; keine Hardwareabnahme.
-  Produktstand einschließlich Blocks, RC-Ansicht und COIN-Diagnose enthalten.
+- Letztes geprüftes installierbares Paket ist **.100**, Quellcommit `58fdbc3`;
+  `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.100.zip`, SHA256
+  `cd5596ae185ebe75af36a7aaa05c16cbcc52451ebdb44e1b9ceccf9bf7492b91`.
+  22 gezielte Coin/Range-Tests, Validator, Menüprüfung, ZIP-Prüfung 12/12 und
+  CRC bestanden; keine Hardwareabnahme. Breite Tests wie gewünscht später.
   Entwickler- und Übergabedokumente liegen im Git, nicht im Produktupdate.
-  Vor weiterem Paket Quellstand gegen ZIP abgleichen und erneut prüfen.
 - Nutzerregel: Entwickelte Funktionen nicht wegen fehlender Testdrucke oder
   physischer Abnahme verstecken; Grenzen benennen, Nutzer entscheidet über
   Test und Druck. Siehe [Generator-Grundregeln](GENERATOR-GRUNDREGELN.md).
