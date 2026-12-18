@@ -50,7 +50,7 @@ import tempfile
 RE_S = re.compile(r'^S\d{3,}$')
 RE_T = re.compile(r'^Tm?\d{1,4}(?:p\d{1,12})?$')
 RE_M = re.compile(r'^M[xy]$')
-RE_R = re.compile(r'^R\d+to\d+(F\d+)?(K\d+)?$')
+RE_R = re.compile(r'^(?:R\d+to\d+(?:F\d+)?(?:K\d+)?|Runknown)$')
 RE_CUT = re.compile(r'^Cut[UL]$')
 RE_TEX = re.compile(r'^Tex[A-Z].*$')
 RE_BLK = re.compile(r'^Blk[A-Z0-9].*$')
@@ -153,9 +153,17 @@ def split_stem(stem):
         # 26.36 pilot: Tool-Vnn<v>-Object--param--older
         chunks = m.group(4).split('--')
         base = chunks[0]
-        tags = [_range_marker([c]) if re.match(r'L\d+-\d+', c) else marker(c)
-                for c in chunks[1:]]
-        return base, tags
+        tags = [_legacy_tag_to_marker(c) for c in chunks[1:]]
+        # The pilot put the current tool in the prefix rather than the tail.
+        # Preserve that operation as the newest history item on migration.
+        tool = m.group(1)
+        if tool == 'Texture':
+            tags.insert(0, 'TexX')  # pilot recorded no preset name
+        elif tool == 'Range' and not (tags and RE_R.fullmatch(tags[0])):
+            tags.insert(0, 'Runknown')  # range bounds absent in the old name
+        elif tool in ('Blocks', 'Frames'):
+            tags.insert(0, 'BlkX' if tool == 'Blocks' else 'FrmX')
+        return component(base), tags
     m = _LEGACY_HEAD.fullmatch(base)
     if m:
         base = m.group(2)

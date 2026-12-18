@@ -303,7 +303,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.105`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.106`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -6131,3 +6131,9 @@ Progressive JPEG decoding uses Pillow/libjpeg. A successful decode does not prov
 SD-Reader kann `_START_LOAD_CHECK` bestehende Heizziele beibehalten; Drucker,
 Datei und Heizziele prüfen. Die Offline-`M117`-Testsimulation zeigt nicht,
 dass jede installierte Firmware den verwendeten Freitext akzeptiert.
+
+
+**Legacy output names:** When a 26.36 pilot name is used as a source, its
+former tool prefix is retained in the new marker history. Missing parameters
+are marked as unknown (`TexX`, `Runknown`, `BlkX`, `FrmX`), not inferred.
+Existing files are not renamed.

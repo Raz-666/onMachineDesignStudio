@@ -15,21 +15,31 @@ import r2_texture as tx
 class NamingTests(unittest.TestCase):
     def test_exact_new_grammar_and_legacy_source_history(self):
         cases={
-            'V05b_Groesser_Rahmen_TX.gcode':'Range-V07a-Groesser-Rahmen--L2-8--TX.gcode',
-            '00_V05b_Groesser_Rahmen_TX.gcode':'Range-V07a-Groesser-Rahmen--L2-8--TX.gcode',
-            '00_Groesser_Rahmen_V05b.gcode':'Range-V07a-Groesser-Rahmen--L2-8.gcode',
-            '00_Groesser_Rahmen_V05.gcode':'Range-V07a-Groesser-Rahmen--L2-8.gcode',
-            'Größer Rahmen.gcode':'Range-V07a-Groesser-Rahmen--L2-8.gcode',
-            'V03_Part_L1-9_TX.gcode':'Range-V07a-Part--L2-8--L1-9--TX.gcode',
-            'Texture-V06a-Part--L1-9.gcode':'Range-V07a-Part--L2-8--TX--L1-9.gcode',
-            'Part-L2-5.gcode':'Range-V07a-Part-L2-5--L2-8.gcode',
+            'V05b_Groesser_Rahmen_TX.gcode':'Groesser-Rahmen-R2to8-TexX.gcode',
+            '00_V05b_Groesser_Rahmen_TX.gcode':'Groesser-Rahmen-R2to8-TexX.gcode',
+            '00_Groesser_Rahmen_V05b.gcode':'Groesser-Rahmen-R2to8.gcode',
+            '00_Groesser_Rahmen_V05.gcode':'Groesser-Rahmen-R2to8.gcode',
+            'Größer Rahmen.gcode':'Groesser-Rahmen-R2to8.gcode',
+            'V03_Part_L1-9_TX.gcode':'Part-R2to8-R1to9-TexX.gcode',
+            'Texture-V06a-Part--L1-9.gcode':'Part-R2to8-TexX-R1to9.gcode',
+            'Part-L2-5.gcode':'Part-L2-5-R2to8.gcode',
         }
         for src,expected in cases.items():
-            self.assertEqual(names.make_name('Range',7,src,['L2-8']),expected)
-        self.assertEqual(names.make_name('Texture',100,'Range-V99z-Part--L2-5.gcode'),
-                         'Texture-V100a-Part--L2-5.gcode')
-        self.assertEqual(names.source_parts('Range-V03aa-Part-L2-5--L7-9--TX.gcode'),
-                         ('Part-L2-5',['L7-9','TX']))
+            with self.subTest(source=src):
+                self.assertEqual(expected,names.make_name('Range',src,['L2-8']))
+        self.assertEqual(('Part-L2-5',['R7to9','TexX']),
+                         names.split_stem('Range-V03aa-Part-L2-5--L7-9--TX.gcode'))
+        for legacy,old_marker in [('Texture-V06a-Part.gcode','TexX'),
+                                  ('Range-V06a-Part.gcode','Runknown'),
+                                  ('Blocks-V06a-Part.gcode','BlkX'),
+                                  ('Frames-V06a-Part.gcode','FrmX')]:
+            with self.subTest(legacy=legacy):
+                first=names.make_name('Range',legacy,['L2-8'])
+                self.assertEqual('Part-R2to8-'+old_marker+'.gcode',first)
+                self.assertEqual('Part-TexWellblech-R2to8-'+old_marker+'.gcode',
+                                 names.make_name('Texture',first,name_hint='Wellblech'))
+        self.assertEqual('Vase-TexWellblech-S100165085-T45.gcode',
+                         names.make_name('Texture','Vase-S100165085-T45.gcode',name_hint='Wellblech'))
 
     def test_mixed_directory_sequence_and_legacy_recognition(self):
         with tempfile.TemporaryDirectory() as d:
@@ -44,16 +54,31 @@ class NamingTests(unittest.TestCase):
                 self.assertFalse(pp._is_gen_name(name),name)
             self.assertEqual(sorted(p.name for p in Path(d).iterdir()),sorted(legacy))
 
-    def test_name_restrictions_and_unbounded_letters(self):
-        self.assertEqual([names.letters(i) for i in (1,2,26,27,52,53)],['a','b','z','aa','az','ba'])
-        for args in (('Other',1,'s'),('Range',0,'s'),('Range',True,'s')):
-            with self.assertRaises(ValueError):names.make_name(*args)
-        with self.assertRaises(ValueError):names.make_name('Range',1,'x'*250+'.gcode')
-        for name in ('Range-V01a-../../x.gcode','Range-V01a-x_y.gcode','Range-V01a-x\n.gcode'):
-            with self.assertRaises(ValueError):names.Output('.',name)
-        self.assertNotIn('_',names.make_name('Texture',1,'hello_world.gcode'))
+    def test_name_restrictions_and_unbounded_collision_suffix(self):
+        with self.assertRaises(ValueError):names.make_name('Other','s.gcode')
+        self.assertEqual('hello-world-TexX.gcode',names.make_name('Texture','hello_world.gcode'))
+        for name in ('../x.gcode','x_y.gcode','x--y.gcode','x.stl'):
+            with self.subTest(name=name),self.assertRaises(ValueError):names.Output('.',name)
+        result='Part-R2to8-TexX.gcode'
+        for _ in range(30):result=names.b_suffix(result)
+        self.assertEqual('Part-R2to8'+'B'*30+'-TexX.gcode',result)
+        self.assertEqual(('Part',['R2to8'+'B'*30,'TexX']),names.split_stem(result))
 
-    def test_failed_scan_is_not_guessed_version_one(self):
+    def test_long_history_compacts_without_losing_newest_marker(self):
+        source='A-readable-object-'+'-'.join('T%d' % i for i in range(1,100))+'.gcode'
+        first=names.make_name('Range',source,['L2-8'])
+        self.assertLessEqual(len(first.encode()),240)
+        base,tags=names.split_stem(first)
+        self.assertTrue(base.startswith('A-readable-object'))
+        self.assertEqual('R2to8',tags[0])
+        self.assertRegex(tags[-1],r'^Hist[0-9a-f]{12}$')
+        self.assertEqual(first,names.make_name('Range',source,['L2-8']))
+        second=names.make_name('Texture',first,name_hint='Wellblech')
+        self.assertEqual('TexWellblech',names.split_stem(second)[1][0])
+        self.assertLessEqual(len(second.encode()),240)
+
+    def test_legacy_sequence_scanner_reports_errors_without_guessing(self):
+        # Kept for legacy callers; Range/Texture themselves no longer scan.
         with patch.object(names.Path,'iterdir',side_effect=PermissionError):
             with self.assertRaises(PermissionError):names.next_version('/unreadable')
 
@@ -104,7 +129,7 @@ class DocumentVersionTests(unittest.TestCase):
 class PublicationTests(unittest.TestCase):
     def test_concurrent_identical_plan_atomic_and_distinct(self):
         with tempfile.TemporaryDirectory() as d:
-            name=names.make_name('Range',1,'part',['L2-4'])
+            name=names.make_name('Range','part',['L2-4'])
             def save(i):
                 data=('COMPLETE %d\n'%i).encode()*100
                 with names.Output(d,name) as job:
@@ -114,13 +139,13 @@ class PublicationTests(unittest.TestCase):
                 return Path(result).name
             with ThreadPoolExecutor(max_workers=8) as pool:result=list(pool.map(save,range(32)))
             self.assertEqual(len(set(result)),32)
-            self.assertIn('Range-V01aa-part--L2-4.gcode',result)
+            self.assertEqual({'part-R2to4'+'B'*i+'.gcode' for i in range(32)},set(result))
             self.assertFalse(list(Path(d).glob('.r2pending-*')))
 
     def test_private_until_complete_and_failure_cleanup(self):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaisesRegex(RuntimeError,'build failed'):
-                with names.Output(d,names.make_name('Texture',1,'part')) as job:
+                with names.Output(d,names.make_name('Texture','part')) as job:
                     Path(job.path).write_text('partial')
                     self.assertFalse(list(Path(d).glob('*.gcode')))
                     raise RuntimeError('build failed')
@@ -128,19 +153,19 @@ class PublicationTests(unittest.TestCase):
 
     def test_existing_file_directory_and_dangling_link_never_changed(self):
         with tempfile.TemporaryDirectory() as d:
-            a=Path(d,'Texture-V01a-part.gcode');a.write_bytes(b'ORIGINAL')
-            b=Path(d,'Texture-V01b-part.gcode');b.mkdir()
-            c=Path(d,'Texture-V01c-part.gcode');c.symlink_to('missing')
+            a=Path(d,'part-TexWellblech.gcode');a.write_bytes(b'ORIGINAL')
+            b=Path(d,'part-TexWellblechB.gcode');b.mkdir()
+            c=Path(d,'part-TexWellblechBB.gcode');c.symlink_to('missing')
             with names.Output(d,a.name) as job:
                 Path(job.path).write_text('COMPLETE');out=job.publish()
-            self.assertEqual(Path(out).name,'Texture-V01d-part.gcode')
+            self.assertEqual(Path(out).name,'part-TexWellblechBBB.gcode')
             self.assertEqual(a.read_bytes(),b'ORIGINAL');self.assertTrue(b.is_dir());self.assertTrue(c.is_symlink())
             self.assertFalse(Path(d,'missing').exists())
 
     def test_unsupported_filesystem_fails_closed(self):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaises(OSError):
-                with names.Output(d,names.make_name('Range',1,'part')) as job:
+                with names.Output(d,names.make_name('Range','part')) as job:
                     Path(job.path).write_text('complete')
                     with patch.object(names.os,'link',side_effect=OSError('no hard links')):job.publish()
             self.assertEqual([],list(Path(d).iterdir()))
@@ -153,23 +178,33 @@ class WriterTests(unittest.TestCase):
             source,_=pp.make_labels(['SRC'],out_dir=d)
             before=hashlib.sha256(Path(source).read_bytes()).hexdigest()
             tex,info=tx.apply_texture(source,out_dir=d)
-            self.assertEqual(Path(tex).name,'Texture-V02a-SRC.gcode')
+            self.assertEqual(Path(tex).name,'SRC-TexRIDGES-Labels.gcode')
             self.assertEqual(info['file'],Path(tex).name)
             texture_before=hashlib.sha256(Path(tex).read_bytes()).hexdigest()
             out,_=pp.make_range(tex,2,4,out_dir=d)
-            self.assertEqual(Path(out).name,'Range-V03a-SRC--L2-4--TX.gcode')
+            self.assertEqual(Path(out).name,'SRC-R2to4-TexRIDGES-Labels.gcode')
             self.assertEqual(gcode_meta.finalize(out,src=tex),'same')
             self.assertEqual(hashlib.sha256(Path(tex).read_bytes()).hexdigest(),texture_before)
             self.assertEqual(hashlib.sha256(Path(source).read_bytes()).hexdigest(),before)
             self.assertFalse(list(Path(d).glob('.r2pending-*')))
             self.assertTrue(Path(out).read_text().splitlines()[-1].startswith('PRINT_END'))
 
-    def test_range_refuses_unreadable_sequence_instead_of_guessing(self):
+    def test_range_no_sequence_scan_and_publication_error_fails_closed(self):
         with tempfile.TemporaryDirectory() as d:
             source,_=pp.make_labels(['SRC'],out_dir=d)
-            with patch.object(names,'next_version',side_effect=PermissionError('cannot list')):
+            original=Path(source).read_bytes()
+            # There is no version to guess: block the old helper and confirm
+            # Range still succeeds. Real publication must nevertheless fail
+            # closed if the filesystem refuses its final hard link.
+            with patch.object(names,'next_version',side_effect=AssertionError('unexpected sequence scan')):
+                result,_=pp.make_range(source,2,4,out_dir=d)
+            self.assertEqual('SRC-R2to4-Labels.gcode',Path(result).name)
+            before=Path(result).read_bytes()
+            with patch.object(names.os,'link',side_effect=PermissionError('cannot publish')):
                 with self.assertRaises(PermissionError):pp.make_range(source,2,4,out_dir=d)
-            self.assertEqual([Path(source)],list(Path(d).iterdir()))
+            self.assertEqual(before,Path(result).read_bytes())
+            self.assertEqual(original,Path(source).read_bytes())
+            self.assertEqual({Path(source),Path(result)},set(Path(d).iterdir()))
 
     def test_range_metadata_failure_publishes_nothing(self):
         with tempfile.TemporaryDirectory() as d:

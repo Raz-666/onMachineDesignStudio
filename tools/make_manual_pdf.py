@@ -3114,6 +3114,7 @@ chapter('R','Current release: offline corrections',
     'Eine orange Leiste weist auf unbekannte Maschinenzustände oder veränderbare Stifteinstellungen hin. '
     'Große Bahndaten und OBJ-Punkte werden vorübergehend auf Datenträger ausgelagert. '
     'Mehr Beispiele, Namensregeln und Fehlersuche stehen in VORSCHAU.pdf.'),
+  P('Legacy 26.36 output names keep their tool in the new history. Unknown old parameters are marked TexX, Runknown, BlkX or FrmX, not guessed. Existing files are not renamed.'),
   H2('Retraction priority and start errors'),
   P('Live &gt; Retraction &gt; Retract priority releases individual pins or all pins. Release does not change the current native value; a later applicable file or profile command may change it. Pins also clear at print start and cleanup via _LIVE_RESET, and on firmware restart.'),
   P('A partial heating failure with a held SD reader can leave heater targets set; inspect the printer, file and targets. The offline M117 simulation does not prove that every installed firmware accepts the message text.'),

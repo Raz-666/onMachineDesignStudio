@@ -245,3 +245,11 @@ Explizite Retracts und deren Wiederauffüllung werden separat bilanziert;
 Firmware-Retracts lassen sich nicht aus E-Werten ableiten.
 Kein Global-Override – pro Modifikator, in dessen Verantwortung.
 Details + Quellen: `docs-notes/RESEARCH-DISPLACEMENT-TIEFENMAPS-KONTUREN.md` §8.
+
+### Migration der 26.36-Pilotnamen
+
+Bei alten `Texture-V…`, `Range-V…`, `Blocks-V…` und `Frames-V…`-Namen
+wird nun auch das früher im Präfix stehende Werkzeug in die Markerkette
+übernommen. Fehlende Parameter bleiben erkennbar unbekannt: `TexX`,
+`Runknown`, `BlkX`, `FrmX`. Das sind keine rekonstruierten Werte. Ältere
+lesbare Marker bleiben erhalten; bestehende Dateien werden nicht umbenannt.
