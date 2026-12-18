@@ -1,3 +1,54 @@
+# Zentrale Anlaufstelle: laufende Aufgaben und Übergabe
+
+**Verbindliche Orientierung:** Diese Datei ist die zentrale Aufgabenübersicht.
+Alle nachfolgenden älteren Statusblöcke und weiteren Listen sind Quellen und
+Historie, keine unabhängig aktuelle zweite Aufgabenliste. Die 24 A38-Pakete
+unten bleiben als Herkunftsregister erhalten. Bei Widerspruch gilt dieser
+Abschnitt; tatsächlichen Quellstand und Tests stets nachprüfen. Mehrere frühere
+Agentenwechsel und verstreute Listen führten bereits zu verlorenen Aufgaben und
+wiederholter Rekonstruktion: Primärquellen nicht löschen oder als erledigt
+markieren, bevor sie einzeln abgeglichen sind.
+
+## Stand und nächste Schritte (18.12.2026, UTC)
+
+- Letztes installierbares Paket ist **.98**, Quellcommit `d12cb54`, ZIP-Commit
+  `7ef3f1f`. Änderungen danach sind im Branch, **nicht** in diesem Paket.
+  [ZIP](https://raw.githubusercontent.com/Raz-666/onMachineDesignStudio/7ef3f1f/releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.98.zip).
+  Vor einem neuen Paket Versionsstempel/PDFs aktualisieren, aus committeter
+  Revision bauen, ZIP- und Installationsprüfungen ausführen und pushen.
+- Nutzerregel: Entwickelte Funktionen nicht wegen fehlender Testdrucke oder
+  physischer Abnahme verstecken; Grenzen benennen, Nutzer entscheidet über
+  Test und Druck. Siehe [Generator-Grundregeln](GENERATOR-GRUNDREGELN.md).
+- **Spardose:** COIN ist sichtbar und testbar, schneidet experimentell markierte
+  Füllung einer Säule; ein gerader aufrechter Münzweg wird geschätzt. 80×80×35
+  meldet eine Solid-Infill-Kollision. Vollständige Hohlraumverbindung, günstige
+  Oberflächenwahl, gekrümmter 3D-Schlitz, Erhalt tragender Strukturen und reale
+  Passung bleiben offen. [Anforderungen](RANGE-SPARDOSE-ANFORDERUNG-2026-12-12.md).
+- **Weitere Sperren:** `tools/r2_availability_audit.py` inventarisiert nur
+  wörtliche False-Menüs und triviale Raise-Stubs, keine dynamische Erreichbarkeit.
+  Nach Freischaltung der RC-Farbansicht verbleiben 65 Abschnitte, überwiegend
+  alter Browser/Bricks, fünf Lüfter und drei Stock-Einträge. Alternativen und
+  reale Nutzbarkeit einzeln prüfen, keine alten gefährlichen Duplikate blind
+  aktivieren. RC-Quelle liefert derzeit keine Farben; Ansicht meldet dies.
+  Blocks-API wurde an integrierten Druckweg angebunden, Überhänge weiter STL/
+  Slicer; Shapely wird im System-Python benötigt und Setup meldet es.
+- **Einzelabgleich aller Primäranforderungen** gegen Code, sichtbaren Zugang,
+  Test und dokumentierte Grenze fortsetzen. Einstieg: A38-Tabelle unten,
+  [Projektstand](PROJEKTSTAND-UND-RESTAUFTRAEGE-2026-12-12.md),
+  [A38-Herkunft](ANALYSE-RESTAUFTRAEGE-26.38.md), `MASTER-TODO.md`,
+  `REGISTER-81-26.31.md`, `tools/r2_task_source_index.py` und `analyse/`.
+  Ein Quellenindex ist keine vollständige fachliche Abnahme.
+- Weiter offen: Original-Botanicals und Quellen, Namensmigration weiterer
+  Generatoren, Parser-/Objekt-/Queue-Kombinationen, Hardware-/Pi-Ressourcen,
+  Dokumentparität und zurückgestellte Ideen. Kein pauschaler Abschluss behauptet.
+- Bekannte historische Testabweichungen: Generator-Selection-Suite zeigt auf
+  unveränderter Baseline 23 Failures/5 Errors; vier ältere Blocks-/Release-
+  Erwartungen und drei LIVE-Menü-Erwartungen weichen ab. Gezielt prüfen statt
+  alte Tests blind umzuschreiben. Änderungen regelmäßig committen und auf den
+  aktuellen Branch pushen; alte `.107b`-Stashes erhalten.
+
+---
+
 > **Aktuell: COIN-Testzugang wiederhergestellt.** Range kann die bisherige
 > mittige Boden-/Deckelöffnung wieder als Datei erzeugen. Füllung wird
 > experimentell säulenförmig entfernt, wenn die Datei unterstützt wird;

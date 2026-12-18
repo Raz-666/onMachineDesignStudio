@@ -1,3 +1,5 @@
+> Zentrale aktuelle Aufgaben und Übergabe: [AKTUELLE-AUFGABEN.md](AKTUELLE-AUFGABEN.md). Diese Datei ist historische Quelle.
+
 ## Nutzerregel: Testzugang und Entscheidung über den Druck (2026-12-12)
 
 Entwickelte Funktionen dem Nutzer zum Testen zugänglich machen; nicht allein
