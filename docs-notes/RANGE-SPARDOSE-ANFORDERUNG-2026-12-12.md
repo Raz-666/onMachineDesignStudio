@@ -145,3 +145,29 @@ sicheren Ansatz behandeln; den vollständigen Range-Ausschnitt samt externen
 Stützen, Bögen, Rollen und Bahnbreiten rekonstruieren; erst dann Hohlraum,
 Oberseitenkandidaten, Bahnbearbeitung und Druckbarkeit zusammenführen.
 Bis dahin bleibt COIN gesperrt; der Nutzer-Quell-G-Code wird nicht verändert.
+
+## Fortsetzung: Firmware-Retract-Vertrag und Schnittplanung
+
+Der strikte Bahnleser kann nun **optional und nur unter ausdrücklich gesetztem
+Offline-Vertrag** gepaarte R2-G10/G11-Reisen modellieren: unveränderte
+beigelegte Makros, initial nicht retrahiert und nicht geliftet, keine
+Extra-Unretract-Extrusion, absoluter XYZ-Modus und keine Extrusion während des
+Paares. Ein vom Datei-G-Code geändertes Z muss zum ursprünglichen Z zurück;
+die bedingt geänderte Geschwindigkeit wird anschließend als unbekannt
+behandelt. Ohne diesen Vertrag bleibt G10/G11 abgelehnt. Tests vergleichen die
+Z-Hop-Rückkehr gegen die echten R2-Makrovorlagen mit simulierter Bewegung und
+verarbeiten unter dem Offline-Vertrag einen vollständigen Shape-Körper mit
+über 4.000 Extrusionszügen. Sie beweisen weder, dass der tatsächliche
+Druckerzustand den Vertrag erfüllt, noch dass die gesamte Druckdatei inklusive
+Startmakro und externer Geometrie modelliert wurde.
+
+Eine geometrische Schnittplanung teilt einen geraden Extrusionszug nun in
+zusammenhängende Extrusions- und reine Reiseabschnitte und verteilt den
+Filamentanteil entsprechend den erhaltenen Strecken. Sie erzeugt **keinen**
+G-Code und enthält keine Retract-/Kollisions-/Rundungsfreigabe. Ein
+Zufallsorakel prüft 1.000 weitere Schnitte unabhängig auf Kontinuität,
+E-Anteile und Bewegung außerhalb der Quaderöffnung.
+
+Diese Änderungen sind noch nicht an die Range-Ausgabe angeschlossen. Die
+verbindende Prüfung, sichere G-Code-Neuausgabe, gezielte Aushöhlung sowie
+Druckbarkeits- und Stütznachweise fehlen weiter. COIN bleibt deshalb gesperrt.

@@ -18,7 +18,7 @@ MAX_PATH_WORK = 500000
 
 
 def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
-                           max_segments=MAX_SEGMENTS, tick=None):
+                           max_segments=MAX_SEGMENTS, paired_r2_retract=False, tick=None):
     """Reconstruct explicit deposited XYZ segments for one self-contained block.
 
     Requires explicit XYZ/E modes and known coordinates before extrusion;
@@ -26,7 +26,12 @@ def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
     builds retract debt; positive E repays it before material can be deposited.
     Klipper arcs are expanded at the supplied machine resolution. Initial
     retract debt is mandatory, in filament mm. Axis G92, unknown commands,
-    firmware retract, flow scaling and tool changes fail closed. R2 feature
+    firmware retract, flow scaling and tool changes fail closed by default.
+    paired_r2_retract is an explicit offline contract: the pinned R2 G10/G11
+    macros and native Klipper firmware retract are installed, initial firmware
+    retract and Z-hop states are clear, unretract extra is zero, and settings
+    do not change. Only absolute-mode, travel-only pairs are admitted.
+    If a paired travel changes Z, it must explicitly return to its original Z. R2 feature
     and layer markers are treated as labels only under the stated assumption
     that active printer macros/overrides do not change the modelled geometry.
 
@@ -44,6 +49,8 @@ def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
         raise ValueError('invalid initial retract debt') from exc
     if not math.isfinite(debt) or debt < 0:
         raise ValueError('invalid initial retract debt')
+    if type(paired_r2_retract) is not bool:
+        raise ValueError('invalid firmware retract contract')
     if type(max_segments) is not int or not 1 <= max_segments <= MAX_SEGMENTS:
         raise ValueError('invalid coin segment limit')
     if arc_resolution is not None:
@@ -60,6 +67,7 @@ def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
     role = None
     result = []
     work = 0
+    pair = None
     for number, raw in enumerate(lines, 1):
         if number > MAX_LINES or not isinstance(raw, str) or len(raw) > MAX_LINE_BYTES:
             raise ValueError('coin input line limit exceeded')
@@ -79,6 +87,22 @@ def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
         # G92 XYZ changes the coordinate origin; the shadow intentionally
         # tracks logical coordinates only. M221 and firmware retract can
         # alter the E/debt model, so reject rather than guessing.
+        if text.upper() == 'G10' and paired_r2_retract:
+            z=state.position['Z']
+            if (pair is not None or state.xyz_absolute is not True or z is None or
+                    abs(z-round(z,3)) > 1e-9 or debt > 1e-12):
+                raise ValueError('line %d: unsafe firmware retract start' % number)
+            pair={'z':z,'returned':True}
+            continue
+        if text.upper() == 'G11' and paired_r2_retract:
+            if (pair is None or not pair['returned'] or state.xyz_absolute is not True or
+                    state.position['Z'] is None or abs(state.position['Z']-pair['z'])>1e-9):
+                raise ValueError('line %d: unsafe firmware retract return' % number)
+            pair=None
+            # R2 G11 may itself move Z at F6000. The subsequent feed cannot be
+            # inferred without knowing whether that conditional branch ran.
+            state.feed_mm_min=None
+            continue
         if cmd in ('M221','G10','G11'):
             raise ValueError('line %d: unmodelled flow or firmware retract' % number)
         rec = state.process(raw, number)
@@ -89,6 +113,17 @@ def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
             raise ValueError('line %d: unnormalised XYZ coordinate reset' % number)
         if kind in ('unknown','tool','home','motors_off','firmware_retract'):
             raise ValueError('line %d: %s' % (number, rec.get('reason','unsupported state')))
+        if pair is not None:
+            if kind in ('move','arc'):
+                params=rec.get('parameters',{})
+                if kind != 'move' or 'E' in params or state.xyz_absolute is not True:
+                    raise ValueError('line %d: unsafe motion while firmware retracted' % number)
+                if 'Z' in params:
+                    pair['returned']=(rec['end_mm']['Z'] is not None and abs(rec['end_mm']['Z']-pair['z']) <= 1e-9)
+            elif kind == 'non_motion_event' and rec.get('command') in ('M204','M106','M107','M104','M109','M140','M190','M400'):
+                pass
+            elif kind not in ('comment','verified_r2_passive','klipper_passive'):
+                raise ValueError('line %d: unsupported state while firmware retracted' % number)
         if kind not in ('move','arc'):
             continue
         delta=rec.get('commanded_e_delta_mm')
@@ -133,12 +168,15 @@ def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
                 raise ValueError('coin segment limit exceeded')
             result.append({'start':a,'end':b,'e':deposited,'role':role,
                            'line':number,'feed':rec.get('feed_mm_min')})
+    if pair is not None:
+        raise ValueError('unclosed firmware retract pair')
     return result
 
 
 def analyse_coin_block(lines, *, initial_retract, shape, origin, cell_size,
                        bead_width, layer_height, margin=0.0,
-                       arc_resolution=None, max_segments=MAX_SEGMENTS, tick=None):
+                       arc_resolution=None, max_segments=MAX_SEGMENTS,
+                       paired_r2_retract=False, tick=None):
     """Strictly reconstruct a block and conservatively rasterize its deposition.
 
     A ValueError means no result is suitable for clearance analysis. The
@@ -149,7 +187,8 @@ def analyse_coin_block(lines, *, initial_retract, shape, origin, cell_size,
     from r2_coin_geometry import rasterize_bead_envelopes
     segments = reconstruct_deposition(lines,initial_retract=initial_retract,
                                      arc_resolution=arc_resolution,
-                                     max_segments=max_segments,tick=tick)
+                                     max_segments=max_segments,
+                                     paired_r2_retract=paired_r2_retract,tick=tick)
     occupied = rasterize_bead_envelopes(shape,origin,cell_size,
                                          ((s['start'],s['end']) for s in segments),
                                          bead_width=bead_width,layer_height=layer_height,

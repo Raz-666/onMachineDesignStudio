@@ -71,6 +71,8 @@ def point_on_segment(start, end, t):
         raise ValueError('invalid fraction') from exc
     if not math.isfinite(t) or not 0 <= t <= 1:
         raise ValueError('invalid fraction')
+    if t == 0: return a
+    if t == 1: return b
     result = tuple(x + t * (y - x) for x, y in zip(a, b))
     if not all(math.isfinite(x) for x in result):
         raise ValueError('interpolation overflows')
@@ -368,3 +370,37 @@ def highest_reachable_slot(occupancy, shape, footprint, candidates, goal, tick=N
         if path is not None:
             return {'candidate':candidate,'path':path}
     return None
+
+
+def split_extrusion_at_box(start, end, filament, lower, upper, *, clearance=0.0):
+    """Plan a clipped straight extrusion without emitting or modifying G-code.
+
+    Returns contiguous dictionaries {'kind': 'extrude'|'travel', 'start': XYZ,
+    'end': XYZ, 'filament': mm}. Pieces inside the clearance-expanded box are
+    travel with zero E, outside pieces retain their proportional original E.
+    The whole original move is traversed, including a removed middle section.
+    A tangent of zero length does not introduce a travel. Coordinates and E
+    are unrounded; a real writer must independently manage firmware state,
+    extrusion modes, retract debt, collisions and rounding/bead tolerances.
+    Only straight, positive-deposition moves with no outstanding retract debt
+    are within this function's contract; arcs must first be planner chords.
+    """
+    a=_point(start,'start');b=_point(end,'end')
+    if a==b:raise ValueError('stationary extrusion is ambiguous')
+    if isinstance(filament,bool):raise ValueError('invalid extrusion')
+    try:e=float(filament)
+    except (TypeError,ValueError,OverflowError) as exc:raise ValueError('invalid extrusion') from exc
+    if not math.isfinite(e) or e<=0:raise ValueError('invalid extrusion')
+    outside=outside_box_intervals(a,b,lower,upper,clearance)
+    result=[];cursor=0.
+    def add(kind,lo,hi):
+        if hi<=lo:return
+        result.append({'kind':kind,'start':point_on_segment(a,b,lo),
+                       'end':point_on_segment(a,b,hi),
+                       'filament': e*(hi-lo) if kind=='extrude' else 0.})
+    for lo,hi in outside:
+        if lo>cursor:add('travel',cursor,lo)
+        add('extrude',lo,hi)
+        cursor=hi
+    if cursor<1:add('travel',cursor,1.)
+    return result

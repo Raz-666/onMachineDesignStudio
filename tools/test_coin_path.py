@@ -72,6 +72,53 @@ G1 X12 E0.3
             analyse_coin_block(['G90','M83','G1 X1 Y1 Z1','G1 X9 E1'],initial_retract=0,
                     shape=(4,4,4),origin=(0,0,0),cell_size=(1,1,1),bead_width=.4,layer_height=.2)
 
+    def test_paired_contract_accepts_real_whole_generated_body_without_faking_xyz(self):
+        import r2_postproc as pp
+        with tempfile.TemporaryDirectory() as d:
+            name,_=pp.make_shape(shape='SQUARE',size_x=40,size_y=40,height=3,out_dir=d)
+            lines=Path(name).read_text().splitlines()
+            first=next(i for i,x in enumerate(lines) if x.startswith(';LAYER_CHANGE'))
+            body=['G90','M83']+[x for x in lines[first:] if x!='PRINT_END']
+            model=analyse_coin_block(body,initial_retract=0,arc_resolution=1.,
+                    paired_r2_retract=True,shape=(64,64,16),origin=(-16,-16,-4),
+                    cell_size=(4,4,1),bead_width=.7,layer_height=.3)
+            self.assertGreater(len(model['segments']),4000)
+            self.assertGreater(sum(model['occupancy']),0)
+            self.assertTrue(all(row['role'] is not None for row in model['segments']))
+
+    def test_paired_contract_rejects_unsafe_interleaving_and_unknown_state(self):
+        prefix='G90\nM83\nG1 X1 Y1 Z0.2\n'
+        for block in ('G10\nG1 X2 E1\nG11',
+                      'G10\nG1 Z0.6\nG11',
+                      'G10\nG91\nG1 X1\nG11',
+                      'G10\nG10\nG11',
+                      'G11', 'G10\nG1 X2',
+                      'G10\nM221S90\nG11'):
+            with self.subTest(block=block),self.assertRaises(ValueError):
+                scan(prefix+block,paired_r2_retract=True)
+        with self.assertRaises(ValueError):
+            scan('G90\nM83\nG1 X1 Y1 Z0.2004\nG10\nG11',paired_r2_retract=True)
+        # Once unhop may have changed the modal feed, do not invent its value.
+        rows=scan(prefix+'G1 X2 E1 F1800\nG10\nG1 X3\nG11\nG1 X4 E1',paired_r2_retract=True)
+        self.assertIsNone(rows[-1]['feed'])
+
+    def test_actual_r2_zhop_macro_returns_to_original_z_for_admitted_cases(self):
+        from test_release43_flow_sd import Rig,obj
+        for hop,explicit in ((False,False),(True,False),(True,True)):
+            with self.subTest(hop=hop,explicit=explicit),tempfile.TemporaryDirectory() as d:
+                r=Rig(d);r.p['toolhead']['axis_maximum']=obj({'z':250})
+                r.p['save_variables']['variables'].update(zh_on=hop,zh_height=.4)
+                r.stats.state='printing';r.p['gcode_move']['gcode_position']['z']=10.
+                # Motion and native extrusion are device doubles; the shipped
+                # macro templates and real Klipper command dispatch are used.
+                for n in ('G10.1','G11.1'):r.register(n,lambda c:None)
+                r.cmd('G10')
+                self.assertAlmostEqual(10.4 if hop else 10.,r.p['gcode_move']['gcode_position']['z'])
+                if explicit:r.cmd('G1 Z10.4\nG1 Z10')
+                r.cmd('G11')
+                self.assertAlmostEqual(10.,r.p['gcode_move']['gcode_position']['z'])
+                self.assertFalse(r.p['gcode_macro _STATE']['zh_lifted'])
+
     def test_complete_real_generator_body_rejects_unmodelled_firmware_retract(self):
         import r2_postproc as pp
         with tempfile.TemporaryDirectory() as d:
