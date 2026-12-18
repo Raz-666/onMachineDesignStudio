@@ -183,6 +183,7 @@ def build_zip(version,ref='HEAD',output_dir=None):
     needs_durable_tree = False
     needs_range_openings = False
     needs_scale_profile = False
+    needs_coin_clearance = False
     for rel,pattern in [('macros/01_state.cfg',r"variable_version:\s*'([^']+)'"),
                         ('tools/r2_postproc.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'"),
                         ('tools/r2_postproc_next.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'"),
@@ -199,6 +200,7 @@ def build_zip(version,ref='HEAD',output_dir=None):
             needs_strict_recovery |= 'from r2_strict_plate_recovery import' in raw
             needs_durable_tree |= 'from r2_durable_tree import' in raw
             needs_range_openings |= 'from r2_range_openings import' in raw
+            needs_coin_clearance |= 'from r2_coin_clearance import' in raw
             needs_scale_profile |= 'from r2_scale_profile import' in raw
             needs_root_links |= 'from r2_root_links import' in raw
             needs_transform_safety |= 'from r2_transform_safety import' in raw
@@ -220,6 +222,8 @@ def build_zip(version,ref='HEAD',output_dir=None):
         if product_path(rel):modes[rel]=int(header.split()[0],8)
     selected=set(modes)
     if not selected:raise ValueError('No product files in committed reference')
+    if needs_coin_clearance and not {'tools/r2_coin_clearance.py', 'tools/r2_coin_path.py', 'tools/r2_range_openings.py'} <= selected:
+        raise ValueError('Committed postprocessor requires coin passage modules')
     if needs_range_openings and 'tools/r2_range_openings.py' not in selected:
         raise ValueError('Committed postprocessor requires range opening geometry')
     if needs_scale_profile and 'tools/r2_scale_profile.py' not in selected:
