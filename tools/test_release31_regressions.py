@@ -95,16 +95,28 @@ class Release31Regressions(unittest.TestCase):
     def test_stencil_all_plates_finalized_before_ready(self):
         import os
         events = []
-        namespace = dict(directory='/jobs', os=os, rv={'gen_out': 0}, POSTPROC_BUILD='test',
+        namespace = dict(directory='/jobs', os=os, POSTPROC_BUILD='test',
                          make_stencil=lambda p, **kw: ('/jobs/a.gcode', dict(
-                             files=['a.gcode', 'b.gcode'], width=30, height=20,
+                             mode='SPRAY', files=['a.gcode', 'b.gcode'], width=30, height=20,
                              thickness=1, steps=2, bridges=1, hole_d=4)),
                          _finalize_before_ready=lambda paths, **kw: events.extend(('meta', p) for p in paths),
-                         _moonraker_gcode=lambda script: events.append(('ready', script)),
+                         _job_report=lambda script: events.append(('ready', script)),
+                         _moonraker_gcode=lambda script: events.append(('error', script)),
+                         _JobCancelled=pp._JobCancelled, _sel_note=pp._sel_note,
                          _sel_line=pp._sel_line)
         callback = nested_function('_stl_job267', namespace)
-        self.assertEqual(['/jobs/a.gcode', '/jobs/b.gcode'], callback('image.png', {}, 'image.png', {'gen_out': 0}))
+        self.assertEqual(['/jobs/a.gcode', '/jobs/b.gcode'], callback('image.png', {'out_dir':'/jobs'}, 'image.png', {'gen_out': 1}))
         self.assertEqual(['meta', 'meta', 'ready'], [e[0] for e in events])
+        self.assertIn('Stencil ready', events[-1][1])
+        self.assertIn('_SELECT_FILE', events[-1][1])
+        events.clear()
+        namespace['_finalize_before_ready'] = lambda *a, **kw: (_ for _ in ()).throw(OSError('disk full'))
+        with self.assertRaises(OSError):
+            callback('image.png', {'out_dir':'/jobs'}, 'image.png', {'gen_out': 1})
+        self.assertEqual(['error'], [event[0] for event in events])
+        self.assertIn('Stencil error', events[0][1])
+        self.assertNotIn('Stencil ready', events[0][1])
+        self.assertNotIn('_SELECT_FILE', events[0][1])
 
     def test_toolchain_metadata_precedes_ready_and_selection(self):
         import os
@@ -112,12 +124,14 @@ class Release31Regressions(unittest.TestCase):
         namespace = dict(directory='/jobs', os=os, rel='src.gcode',
                          rvq={'gen_out': 1}, preset_path=None, tools=['scale'],
                          _plan259={'steps': ['scale']},
-                         _finalize_before_ready=lambda paths, **kw: events.append(('meta', paths)),
-                         _moonraker_gcode=lambda script: events.append(('ready', script)),
+                         _finalize_before_ready=lambda paths, **kw: events.append(('meta', paths, kw)),
+                         _job_report=lambda script: events.append(('ready', script)),
                          _sel_line=pp._sel_line)
         callback = nested_function('_tc_output259', namespace)
         callback('queue', '/jobs/final.gcode')
         self.assertEqual(['meta', 'ready'], [e[0] for e in events])
+        self.assertEqual(('/jobs/final.gcode', '/jobs/src.gcode'), (events[0][1][0], events[0][2]['src']))
+        self.assertIn('Chain ready', events[-1][1])
         self.assertIn('_SELECT_FILE', events[-1][1])
         events.clear()
         namespace['_finalize_before_ready'] = lambda *a, **kw: (_ for _ in ()).throw(OSError('disk full'))
@@ -188,6 +202,12 @@ class Release31Regressions(unittest.TestCase):
         self.assertIn('SET_CONSOLE_VERBOSE', rows)
         self.assertNotIn('STL_EXPORT', rows)
         self.assertIn('SET_FAN_HARD', rows)
+        # Also inspect the shipped PDF's index, not just its Markdown source.
+        from pypdf import PdfReader
+        pdf = '\n'.join(page.extract_text() or '' for page in PdfReader(ROOT / 'MANUAL.pdf').pages)
+        index = pdf.split('25 · Complete macro index', 1)[1].split('26 ·', 1)[0]
+        compact = ''.join(index.split())  # PDF line wraps may split macro names
+        self.assertEqual([], sorted(name for name in makros() if name not in compact))
 
 
 if __name__ == '__main__':

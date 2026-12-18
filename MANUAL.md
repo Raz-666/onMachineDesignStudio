@@ -303,7 +303,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.104`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.105`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -4749,7 +4749,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-506 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **309 public + 165 internal macros exist in total** (474 `gcode_macro` + 32 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+529 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **321 public + 176 internal macros exist in total** (497 `gcode_macro` + 32 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4869,7 +4869,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _TOGGLE_OV_RETRACT | NAME | Toggle one valid saved retraction preference only, not current firmware |
 | _V07_CONFIRM |  | Version sentinel of 07_start_confirm.cfg |
 
-### Print start / stop — 08_print_start_stop.cfg (35)
+### Print start / stop — 08_print_start_stop.cfg (36)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **FILE_AS_PRESET** |  | Take the previewed file parameters as Pre-Print values (temps/fan/PA) - with beep |
@@ -4903,12 +4903,13 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _PRIME_LINE | LAYER_HEIGHT=0.2, FLUSH=6 | Purge/prime line: nozzle wipe + X only, right -> toward x=0, probe-aware |
 | _PROBE_STOW |  | Hook - stow/dock the probe before the purge line (EDIT for dockable probes!) |
 | _RUN_PRINT_START | APPLY=0, LEGACY=0 | the actual start sequence after confirmation (APPLY=1 applies overrides, LEGACY=1 hands over to a self-heating file) |
-| _SELECT_FILE | FILE='' | Swap the held/selected file for a freshly GENERATED one |
+| _SELECT_FILE | FILE='' | Register generated file as ready without selecting or starting it |
+| _SWITCH_HELD_FILE | FILE='' | Finish explicit held-file switch after SD reset |
 | _UNIVERSAL_START_INTERCEPT |  | Intended start interception: hold the file + ask how to proceed; coverage unverified |
 | _V08_STARTSTOP |  | Version sentinel of 08_print_start_stop.cfg |
 | _WAIT_IDLE_RESTORE |  | Restore the configured idle_timeout after the start dialog |
 
-### Pause & filament — 09_pause_filament.cfg (18)
+### Pause & filament — 09_pause_filament.cfg (20)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **CANCEL_PRINT** |  | 1st press arms (expires 60 s, also while paused), 2nd press cancels + _PRINT_CLEANUP |
@@ -4921,6 +4922,8 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **PURGE_MORE** |  | purge 15 mm more (after change/resume) |
 | **QUICK_PAUSE** |  | alias for PAUSE |
 | **RESUME** |  | the full resume sequence (ch. 6) |
+| _CANCEL_ACTIVE_FINISH |  | Verify reader and print state before cleanup after confirmed cancel |
+| _CANCEL_WAITING_FINISH |  | Verify held reader closed before clearing waiting state |
 | _FILAMENT_INSERTED |  | (Insert) Filament detected - acknowledge |
 | _FILAMENT_RUNOUT |  | (Runout) Filament empty - alarm + pause at the next layer boundary |
 | _PARK_HEAD |  | park the head at a safe point before a pause (retract stored for the resume) |
@@ -5141,12 +5144,13 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _TEMP_SD_VALUE | TEMP=-1, N=0 | One guarded frozen temperature per streamed block, before its heat/cool gate |
 | _V12_MAINT |  | Version sentinel of 12_maintenance.cfg |
 
-### System — 13_system.cfg (16)
+### System — 13_system.cfg (20)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **EMERGENCY_STOP** |  | immediate full halt |
 | **FILE_CHECK** | RETAG=0, CONFIRM=0 | g-code inventory: tag version census (current/old/untouched/plotter) on console + LCD; `RETAG=1 CONFIRM=1` upgrades old files (original snapshot in .r2_originals, only when idle) |
 | **FORCE_END_PRINT** | CONFIRM=0 | emergency: ALWAYS ends the print cleanly, even from a wedged state |
+| **GEN_BROWSE** | ACTION='home', SLOT=-1 | Browse files by folder with bounded on-demand pages |
 | **HOST_RESTART_INFO** |  | explains what a host restart does |
 | **HW_INFO** |  | Report the hardware profile (build volume, probe, positions) |
 | **SDNAV_GO** | INDEX=0 | SD Card browser: open folder / start file at INDEX |
@@ -5158,6 +5162,9 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **SYS_PI_REBOOT** | CONFIRM=0 | Reboot the Pi (press twice / CONFIRM=1) - like Mainsail's button |
 | **SYS_SAVE_CONFIG** | CONFIRM=0 | guarded SAVE_CONFIG: print guard + pending guard + dark-LCD warning (2x) |
 | **SYS_SHUTDOWN** | CONFIRM=0 | heaters/fans off, then Pi shutdown (2x) |
+| _FORCE_END_FINISH |  | Verify reader release before reporting force end |
+| _GEN_BROWSE_APPLY | REV=-1, PATH="", ROWS="[]", PREV=0, NEXT=0 | Apply only the latest requested browser page |
+| _GEN_BROWSE_ERROR | REV=-1 | Report unsuccessful on-demand file page |
 | _SYS_SAVE_CONFIG_COMMIT |  | Recheck state after motion completes before saving config |
 | _V13_SYSTEM |  | Version sentinel of 13_system.cfg |
 
@@ -5200,7 +5207,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _LABEL_SET_CHAR | POS=sv.label_pos | default(1, CH=0 |
 | _V17_LABELS |  | Version sentinel of 16_labels.cfg |
 
-### Generators — 17_generator.cfg (57)
+### Generators — 17_generator.cfg (65)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **ANGLE_GENERATE** | CONFIRM=0, OUT | create the plate file from the stored settings (bumps angle_nonce) |
@@ -5221,6 +5228,10 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **GEN_FRAME** | PRESET='', W=102, H=152, DEPTH=8, BORDER=12, CORNER=6, SHAPE='RECT', CLOSURE='BACK', HANG='TOP', STAND=0, IRONING=1, INFILL=60 | console/Mainsail frame job: `GEN_FRAME PRESET=A6 DEPTH=16 CLOSURE=BACK HANG=OFF STAND=1` — bed fit checked, kit fallback, guard errors beep + show |
 | **GEN_SEAL** | OD=40, ID=20, HEIGHT=1.2, PROFILE='FLAT', IRONING=0, LAYER_H=0.2 | console/Mainsail gasket job: `GEN_SEAL OD=30 ID=15 HEIGHT=2 PROFILE=NUT` — groove + two sealing lips |
 | **GEN_SHAPE** | SHAPE=CYLINDER, X=40, Y=40, Z=20, CORNERS=0, WALLS=2, WALL_THICK=0, INFILL=20, BASE=3 | geometry generator (.136n): TRIANGLE/SQUARE/POLY 3–12/CYLINDER, WALLS=1 = vase mode — output in Shapes/ |
+| **GIFTBOX_CREATE** |  | Queue an experimental one-piece giftbox blank |
+| **GIFTBOX_DIM** | AXIS='', VALUE=30 | Set one nominal package dimension and its newest-first priority |
+| **GIFTBOX_INFO** |  | Show current package and print settings |
+| **GIFTBOX_PRESET** | N=1 | Set one of three sizes for the current package style |
 | **LITHO_CREATE** | INDEX=0 | lithophane from image slot INDEX (0 = newest picture in Tools > Lithophane; big jobs run in a background thread) |
 | **LITHO_DEL_SLOT** | INDEX=0 | delete image slot INDEX — 2-press logic like the LCD: first call arms, the second deletes (plotter `.gcode` stays) |
 | **LITHO_INFO** |  | lithophane settings + how many images are ready |
@@ -5251,12 +5262,16 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _GEN_ACQUIRE_HOLD |  | Acquire generator hold only while idle or at the untouched start dialog |
 | _GEN_ARM | KEY='', WHAT='the generation' | Generators: arm the 2-press confirm for KEY |
 | _GEN_GO |  | Generators: the armed second press - dialog cancel + start sound |
+| _GEN_INDEX_SET | FILES='' | Update bounded generated file list at a safely held start dialog |
 | _GEN_OUT_SET | OUT=QUEUE/PREVIEW (SELECT/ONLY/1/0) (int.) | the sticky generator output switch (ch. 5.0) — every `*_GENERATE` macro also takes a per-run `OUT=` |
 | _GEN_PRESET | GEN='', ACTION='', NAME='preset', SRC='user', SLOT=0, DELTA=1 | User preset engine for all generators |
 | _GEN_QUEUE_BARRIER_DONE | MODE='', CUTOFF=0 | — |
 | _GEN_QUEUE_CLEAR | CONFIRM=0 | Drop queued/stuck generator jobs (press twice / CONFIRM=1) |
 | _GEN_QUEUE_SKIP |  | Cancel the RUNNING generator job - the next one starts |
 | _GEN_QUEUE_STOP | CONFIRM=0 | Cancel the running job AND clear the whole queue |
+| _GEN_QUEUE_VIEW |  | — |
+| _GIFTBOX_FIT |  | Fit package dimensions to the configured printable bed |
+| _GIFTBOX_LIMITS |  | Maximum editable size per axis when the other axes can shrink |
 | _IMG_PAGE | DELTA=0 | Image list paging - shared by the Lithophane/ColorPicture/ArtisticStrings pickers (10 per page, up to 60 images) |
 | _TX_PATTERN | SLOT=0 | Texture pattern picker for the LCD slots - page math + save + info in one place |
 | _V18_GEN |  | Version sentinel of 17_generator.cfg |
@@ -5272,7 +5287,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _COLORPIC_SWAP | IDX=0, TOTAL=0, NAME='?', R=1, G=1, B=1 | ColorPic: announce the next color |
 | _V18_COLORPIC |  | Version sentinel of 18_colorpic.cfg |
 
-### Bricks — 19_bricks.cfg (21)
+### Bricks — 19_bricks.cfg (29)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **BRICK_ADD** | CODE='B2x4', COUNT=2 | add COUNT × CODE to the queue (same codes merge; unknown code or count outside 1–99 rejected) |
@@ -5283,14 +5298,22 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **BRICK_SHOW** |  | list the queue |
 | **CATALOG_ACTION** | DOMAIN=bricks, ACTION=page, KIND=parts, PAGE=0, SLOT=-1, COUNT=1, COLOR=0, QUERY, TOKEN, FORCE=0, CONFIRM=0 | Source catalogue/parts-list via global queue, OBJ/BOM or quantity 3MF plates, no print start |
 | **CATALOG_GCODE** | CONFIRM=0 | Original-Bricks direkt als G-Code in die FIFO, LCD bestaetigt zweimal |
+| **CATALOG_MISSING** | ACTION='show', KEY=ui.progress_key/default('', ITEM='Teil', SLOT=0 | Fehlteile am Display durchblaettern |
+| **CATALOG_PAGE_APPLY** | KIND='', KEY='', REV=-1, ROWS="[]", OFFSET=0, TOTAL=0 | Geladene Teilelistenseite nur dem zugehoerigen Auftrag zuordnen |
+| **CATALOG_PAGE_REVISION** |  | Alte asynchrone Teilelistenseiten verwerfen |
+| **CATALOG_PENDING_PARTS** | ACTION='show', KEY=ui.progress_key/default('', ID='', SLOT=0 | Teile anzeigen, die automatisch nachgeladen werden |
+| **CATALOG_PRESERVE_WINDOW** | KIND='', KEY='' | Aktuelle Seite nach Fortschrittsaktualisierung erneut laden |
+| **CATALOG_PROGRESS** | KEY='', READY=0, TOTAL=0 | Fertige Teile des aktuellen Auftrags anzeigen |
+| **CATALOG_PROGRESS_PLAN** | KEY='' | Anzeigeseiten bei einem neuen Teileplan zuruecksetzen |
 | **CATALOG_UNLOCK** |  | Release a request removed by global queue clear, only with idle empty queue |
-| **GEN_BLOCKS** | SRC=selected, X=3, Y=3, Z=3, ALL=0, CONFIRM=0 | Export Blocks STL model only; inspect, re-slice and regenerate supports |
+| **GEN_BLOCKS** | SRC=selected, X=3, Y=3, Z=3, ALL=0, CONFIRM=0 | Generate Blocks print G-code or an STL model for slicing; inspect the result |
 | **GEN_BOTANICALS** | PLANT=rose, POSTURE=gerade, QTY=1, CONFIRM=0 | Export original-reference audit and catalogue draft only; original replicas blocked, no substitutes |
 | **GEN_BRICKKIT** | SRC='box.gcode', INDEX=0–4, DETAIL=AUTO/MICRO/SMALL/BIG, MODE=BY_LAYER/BY_OBJECT, COLORS=1–8 | sliced file → stylized kit (source = the file selected in the file list, like Texture; Mainsail: SRC=name or INDEX=0–4 = recent jobs; no silent newest-job fallback) |
 | **GEN_BRICKS** | CODES, MODE, COLORS, BRIM | Build bricks from code:count entries separated by vertical bars. |
 | **GEN_FIGURES** | SCALE=25–300, COUNT=1–24 | figures at % scale — 5 parts each, assembly without glue; only 100 % mates with the system |
 | **GEN_QUEUE_CANCEL** |  | Drop all queued generator jobs (a running job finishes) |
 | **PARTS_NOZZLE_INFO** |  | Feinteile-Duese und reale Konfiguration anzeigen, keine Konfigaenderung |
+| _BOTANICAL_PARTS_REQUEST |  | Persist botanical part job using configured machine settings |
 | _BRICKS |  | Bricks module state |
 | _BRICKS_COLOR_CHANGE | COLOR='' | Bricks Originalfarbe pausiert laden (nur im aktiven SD-Druck) |
 | _BRICKS_COLOR_READY | COLOR='' | Bricks Farbhinweis nach tatsaechlich ausgefuehrter Pause |
