@@ -17,7 +17,7 @@ MAX_SEGMENTS = 200000
 MAX_PATH_WORK = 500000
 
 
-def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
+def iter_reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
                            max_segments=MAX_SEGMENTS, paired_r2_retract=False,
                            r2_zhop_disabled=False, r2_zhop_height=None,
                            r2_z_max=None, tick=None):
@@ -41,7 +41,7 @@ def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
     and layer markers are treated as labels only under the stated assumption
     that active printer macros/overrides do not change the modelled geometry.
 
-    Returns immutable dictionaries with start/end tuples, deposited filament,
+    Yields dictionaries with start/end tuples, deposited filament,
     source line and role. It does not decide bead width, exterior/interior,
     physical material flow, support, printability or which segments to remove.
     A successful reconstruction is therefore NOT authorization to publish.
@@ -80,7 +80,7 @@ def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
     state.units_mm = 1.0
     state.arc_plane = 'XY'
     role = None
-    result = []
+    segment_count = 0
     work = 0
     pair = None
     for number, raw in enumerate(lines, 1):
@@ -187,13 +187,18 @@ def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
                 raise ValueError('line %d: stationary extrusion is not modelled' % number)
             t=paid/e_per
             a=tuple(x+t*(y-x) for x,y in zip(a,b))
-            if len(result) >= max_segments:
+            if segment_count >= max_segments:
                 raise ValueError('coin segment limit exceeded')
-            result.append({'start':a,'end':b,'e':deposited,'role':role,
-                           'line':number,'feed':rec.get('feed_mm_min')})
+            segment_count += 1
+            yield {'start':a,'end':b,'e':deposited,'role':role,
+                   'line':number,'feed':rec.get('feed_mm_min')}
     if pair is not None:
         raise ValueError('unclosed firmware retract pair')
-    return result
+
+
+def reconstruct_deposition(lines, **kwargs):
+    """Materialize the strict deposition stream for analysis callers."""
+    return list(iter_reconstruct_deposition(lines, **kwargs))
 
 
 def analyse_coin_block(lines, *, initial_retract, shape, origin, cell_size,

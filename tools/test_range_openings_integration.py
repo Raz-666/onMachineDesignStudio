@@ -157,9 +157,46 @@ class CoinTestOutput(unittest.TestCase):
                     out,_=pp.make_range(src,1,20,floor=3,top=3,out_dir=d,**params)
                     text=Path(out).read_text()
                     self.assertIn('R2-RANGE %s opening: COIN 27.75x4.20mm' % side,text)
-                    self.assertIn('body infill is unchanged and coin passage is not checked',text)
+                    self.assertIn('coin passage and roof are not checked',text)
+                    self.assertIn('COIN test: removed infill in XY column',text)
                     self.assertEqual(before,Path(src).read_bytes())
                     self.assertIn('INFILL-SPARSE',text)
+
+    def test_hollowing_preserves_walls_and_reduces_body_infill(self):
+        from r2_coin_path import reconstruct_deposition
+        with tempfile.TemporaryDirectory() as d:
+            src,_=pp.make_shape(shape='SQUARE',size_x=40,size_y=40,height=5,walls=2,out_dir=d)
+            ref,_=pp.make_range(src,1,20,floor=3,top=3,floor_hole_kind='OFF',out_dir=d)
+            out,_=pp.make_range(src,1,20,floor=3,top=3,floor_hole_kind='COIN',out_dir=d)
+            def body(path):
+                lines=Path(path).read_text().splitlines()
+                a=next(i for i,x in enumerate(lines) if x.startswith('PRINT_START'))+1
+                b=next(i for i,x in enumerate(lines) if x.startswith('PRINT_END'))
+                return lines[a:b]
+            options=dict(initial_retract=0,paired_r2_retract=True,r2_zhop_disabled=True)
+            before=reconstruct_deposition(body(ref),**options)
+            after=reconstruct_deposition(body(out),**options)
+            for role in ('WALL-OUTER','WALL-INNER','SUPPORT'):
+                self.assertEqual([(s['start'],s['end'],s['e']) for s in before if s['role']==role],
+                                 [(s['start'],s['end'],s['e']) for s in after if s['role']==role])
+            self.assertLess(sum(s['e'] for s in after if s['role']=='INFILL-SPARSE'),
+                            sum(s['e'] for s in before if s['role']=='INFILL-SPARSE'))
+            self.assertIn('removed infill in XY column',Path(out).read_text())
+
+    def test_unsupported_processing_keeps_slot_and_discards_partial_hollow(self):
+        from unittest.mock import patch
+        import r2_coin_path
+        with tempfile.TemporaryDirectory() as d:
+            src,_=pp.make_shape(shape='SQUARE',size_x=40,size_y=40,height=5,walls=2,out_dir=d)
+            before=Path(src).read_bytes()
+            with patch.object(r2_coin_path,'MAX_LINES',10):
+                out,_=pp.make_range(src,1,20,floor=3,top=3,floor_hole_kind='COIN',out_dir=d)
+            text=Path(out).read_text()
+            self.assertIn('floor opening: COIN',text)
+            self.assertIn('body unchanged - coin input line limit exceeded',text)
+            self.assertNotIn('removed infill in XY column',text)
+            self.assertEqual(Path(src).read_bytes(),before)
+            self.assertFalse(list(Path(d).glob('.r2coin-*')))
 
     def test_coin_is_independent_of_round_or_polygon_other_side(self):
         with tempfile.TemporaryDirectory() as d:

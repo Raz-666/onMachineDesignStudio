@@ -1,6 +1,7 @@
 > **Aktuell: COIN-Testzugang wiederhergestellt.** Range kann die bisherige
-> mittige Boden-/Deckelöffnung wieder als Datei erzeugen. Der Körper wird noch
-> nicht ausgehöhlt und ein Münzweg nicht geprüft. Neue Nutzerregel und Stand:
+> mittige Boden-/Deckelöffnung wieder als Datei erzeugen. Füllung wird
+> experimentell säulenförmig entfernt, wenn die Datei unterstützt wird;
+> ein Münzweg wird noch nicht geprüft. Neue Nutzerregel und Stand:
 > [Spardosenanforderung](RANGE-SPARDOSE-ANFORDERUNG-2026-12-12.md).
 
 > **Aktueller Aufgabenabgleich nach .63–.65:** [Projektstand und Restaufträge](PROJEKTSTAND-UND-RESTAUFTRAEGE-2026-12-12.md). Historische Hinweise und Status darunter sind nicht automatisch aktueller Stand.

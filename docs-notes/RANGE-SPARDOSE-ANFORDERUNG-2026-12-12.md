@@ -5,11 +5,17 @@
 Auf ausdrückliche Nutzeranweisung ist die COIN-Sperre aufgehoben. Boden- und
 Deckelschlitz können als Range-Datei erstellt und praktisch getestet werden.
 Der vorhandene Stand erzeugt einen mittigen Schlitz in der erzeugten Boden- oder
-Deckelplatte. Die Körperfüllung bleibt unverändert; automatisches Aushöhlen,
-verbundener Münzweg und gekrümmter 3D-Schlitz sind noch nicht implementiert.
-Die nachfolgenden Arbeitsnotizen dokumentieren frühere Zwischenstände; ihre
-Sperrhinweise sind historisch. Das experimentelle Umschreibmodul ist noch nicht
-in die Range-Pipeline integriert. Druck und Test entscheidet der Nutzer.
+Deckelplatte. Range versucht jetzt zusätzlich, im behaltenen Körper die als
+Sparse/Solid-Infill markierten Bahnen innerhalb einer rechteckigen XY-Säule zu
+entfernen. Erzeugter Boden/Deckel sowie Wand- und Stützrollen bleiben erhalten.
+Unbekannte Bewegungen, Bögen ohne bekannte Geräteauflösung, Retractzustände
+oder Arbeitsgrenzen führen nicht zu einer COIN-Sperre: Die Datei mit Schlitz
+bleibt verfügbar und enthält einen Hinweis, dass der Körper unverändert blieb.
+Der jeweilige Ergebnisvermerk steht im G-Code. Münzweg, Druckbarkeit und ein
+hoch gelegener 3D-Schlitz auf gekrümmter Oberfläche sind noch nicht automatisch
+nachgewiesen beziehungsweise umgesetzt. Die folgenden Arbeitsnotizen sind
+historisch; ältere Sperr- und Nichtintegrationshinweise sind überholt. Druck
+und Test entscheidet der Nutzer.
 
 ## Nutzerauftrag
 
@@ -239,3 +245,27 @@ und rückrekonstruiert; Außen- und Innenwände bleiben dabei unverändert.
 Die Berechnung kennt die spätere Druckerkonfiguration nicht automatisch und
 ist noch nicht an die Range-Erstellung angeschlossen. Der COIN-Testzugang ist
 unverändert offen.
+
+
+## Versuchsweise Integration der Körperaushöhlung
+
+COIN schneidet jetzt ausschließlich im beibehaltenen Range-Körper eine
+rechteckige, vom Ankerrand zurückgesetzte XY-Säule aus deklarierten Sparse-
+und Solid-Infill-Bahnen. Die Kopf- und Fußblöcke liegen außerhalb des
+Schnittbereichs. Nur planare Bewegungen ohne Z-Wort werden verändert: Damit
+ist der XY-Schnitt unabhängig von der tatsächlichen R2-Z-Hop-Höhe. Absolute
+und relative E-Ziele werden behandelt. Der Reader und Schreiber arbeiten über
+zwei Dateiströme statt über eine komplette Bahnliste; eine temporäre Datei
+wird nur bei erfolgreichem Schnitt übernommen. Bei unbekannten Makros, Bögen
+ohne bekannte Auflösung, nicht unterstützten Retracts oder Größenlimits bleibt
+die ursprüngliche COIN-Datei mit einem erklärenden Ergebnisvermerk erhalten.
+Die Quell-Datei wird nicht geändert.
+
+Tests vergleichen echte erzeugte Range-Ausgaben mit und ohne COIN und prüfen
+Wand- und Stützrollen, verringerte Infill-Menge, unveränderte Quelle, Abbruch
+ohne Teilergebnis und Z-Hop-Varianten. Ein Beispiel mit 150 Schichten und
+3,4 MB Ausgabe benötigte in der Sandbox rund 5 Sekunden und 61 MB Prozess-
+Peak; diese Messung ist kein Raspberry-Pi-Leistungstest. Der rechteckige
+Ausschnitt folgt noch nicht der tatsächlichen 3D-Kontur, ein mehrschichtiger
+gekrümmter Oberseitenschlitz fehlt und die zusammenhängende Münzpassage wird
+noch nicht automatisch ermittelt.

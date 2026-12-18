@@ -1,5 +1,5 @@
 import unittest
-from r2_coin_rewrite import rewrite_box_block
+from r2_coin_rewrite import rewrite_box_block, rewrite_vertical_column
 from r2_coin_path import reconstruct_deposition
 
 
@@ -55,7 +55,7 @@ class CoinRewrite(unittest.TestCase):
         import r2_postproc as pp
         with tempfile.TemporaryDirectory() as d:
             src,_ = pp.make_shape(shape='SQUARE',size_x=40,size_y=40,height=5,out_dir=d)
-            path,_ = pp.make_range(src,1,20,floor=3,top=3,floor_hole_kind='COIN',out_dir=d)
+            path,_ = pp.make_range(src,1,20,floor=3,top=3,floor_hole_kind='OFF',out_dir=d)
             lines = Path(path).read_text().splitlines(keepends=True)
             start = next(i for i, line in enumerate(lines) if line.startswith('PRINT_START'))+1
             end = next(i for i, line in enumerate(lines) if line.startswith('PRINT_END'))
@@ -80,7 +80,7 @@ class CoinRewrite(unittest.TestCase):
         import r2_postproc as pp
         with tempfile.TemporaryDirectory() as d:
             src,_ = pp.make_shape(shape='SQUARE',size_x=40,size_y=40,height=5,out_dir=d)
-            path,_ = pp.make_range(src,1,20,floor=3,top=3,floor_hole_kind='COIN',out_dir=d)
+            path,_ = pp.make_range(src,1,20,floor=3,top=3,floor_hole_kind='OFF',out_dir=d)
             lines = Path(path).read_text().splitlines(keepends=True)
             start = next(i for i, line in enumerate(lines) if line.startswith('PRINT_START'))+1
             end = next(i for i, line in enumerate(lines) if line.startswith('PRINT_END'))
@@ -95,6 +95,39 @@ class CoinRewrite(unittest.TestCase):
                 for role in ('WALL-OUTER','WALL-INNER','SUPPORT'):
                     self.assertEqual([(s['start'],s['end'],s['e']) for s in old if s['role']==role],
                                      [(s['start'],s['end'],s['e']) for s in new if s['role']==role])
+
+    def test_vertical_column_is_independent_of_runtime_hop(self):
+        import tempfile
+        from pathlib import Path
+        import r2_postproc as pp
+        with tempfile.TemporaryDirectory() as d:
+            src,_=pp.make_shape(shape='SQUARE',size_x=40,size_y=40,height=5,out_dir=d)
+            path,_=pp.make_range(src,1,20,floor=3,top=3,floor_hole_kind='OFF',out_dir=d)
+            lines=Path(path).read_text().splitlines(keepends=True)
+            start=next(i for i,line in enumerate(lines) if line.startswith('PRINT_START'))+1
+            end=next(i for i,line in enumerate(lines) if line.startswith('PRINT_END'))
+            body=lines[start:end]
+            out,count=rewrite_vertical_column(body,(100,100),(120,120),roles={'INFILL-SPARSE'},arc_resolution=1.)
+            self.assertGreater(count,0)
+            for opts in ({'r2_zhop_disabled':True}, {'r2_zhop_height':.2,'r2_z_max':250},
+                         {'r2_zhop_height':.4,'r2_z_max':250}, {'r2_zhop_height':2.8,'r2_z_max':250}):
+                kw=dict(paired_r2_retract=True,arc_resolution=1.,**opts)
+                old=reconstruct_deposition(body,initial_retract=0,**kw)
+                new=reconstruct_deposition(out,initial_retract=0,**kw)
+                for role in ('WALL-OUTER','WALL-INNER','SUPPORT'):
+                    self.assertEqual([(s['start'],s['end'],s['e']) for s in old if s['role']==role],
+                                     [(s['start'],s['end'],s['e']) for s in new if s['role']==role])
+                for s in new:
+                    if s['role']=='INFILL-SPARSE':
+                        a,b=s['start'],s['end']
+                        from r2_coin_geometry import outside_box_intervals
+                        intervals=outside_box_intervals(a,b,(100,100,-1000000),(120,120,1000000))
+                        self.assertGreaterEqual(sum(hi-lo for lo,hi in intervals), .999999)
+
+    def test_vertical_column_rejects_helical_or_xyz_cut(self):
+        source='G90\nM83\nG1 X0 Y0 Z1\n;TYPE:Solid infill\nG1 X10 Z2 E1\n'
+        with self.assertRaisesRegex(ValueError,'planar'):
+            rewrite_vertical_column(source.splitlines(keepends=True),(3,-1),(7,1),roles={'INFILL-SOLID'})
 
     def test_arc_cut_uses_klipper_chords(self):
         source = ('G90\nM83\nG1 X10 Y0 Z1 F900\n;TYPE:Solid infill\n'

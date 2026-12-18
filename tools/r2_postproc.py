@@ -2319,6 +2319,53 @@ def _feature_has_xy_motion_command(code):
     return False
 
 
+def _range_coin_hollow_column(path, bbox, *, tick=None):
+    """Experimentally cut retained body infill inside a vertical XY column.
+
+    Writes through a second private staging file. Parsing/size/geometry errors
+    leave the original Range result intact and are returned as a diagnostic;
+    they never disable the existing COIN slot. Generated floor/cap, walls and
+    support feature paths are outside the eligible region or roles.
+    """
+    import itertools
+    import tempfile
+    from r2_coin_rewrite import rewrite_vertical_column_stream
+    start = begin = end = None
+    with open(path, 'r', encoding='utf-8', errors='strict') as scan:
+        for number, line in enumerate(scan, 1):
+            text = line.strip()
+            if text.startswith('PRINT_START '):
+                if start is not None: return 0, 'multiple start commands'
+                start = number
+            elif text == '; R2-COIN body begin':
+                if begin is not None: return 0, 'ambiguous body start'
+                begin = number
+            elif text == '; R2-COIN body end':
+                if end is not None: return 0, 'ambiguous body end'
+                end = number
+            if tick and number % 4096 == 0: tick()
+    if start is None or begin is None or end is None or not start < begin < end:
+        return 0, 'body markers missing'
+    fd, tmp = tempfile.mkstemp(prefix='.r2coin-', suffix='.r2tmp', dir=os.path.dirname(path) or '.')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8', newline='') as dst, \
+             open(path, 'r', encoding='utf-8', newline='') as original, \
+             open(path, 'r', encoding='utf-8', newline='') as analysis:
+            for line in itertools.islice(original, start): dst.write(line)
+            selected = (begin-start, end-start)
+            count = rewrite_vertical_column_stream(original, itertools.islice(analysis,start,None), dst,
+                      bbox[:2], bbox[2:], roles={'INFILL-SPARSE','INFILL-SOLID'},
+                      eligible_lines=selected, tick=tick)
+        if count:
+            os.replace(tmp,path)
+        return count, 'no eligible interior infill moves' if not count else ''
+    except (ValueError, UnicodeError) as exc:
+        return 0, str(exc).replace('\n',' ')[:180]
+    finally:
+        try: os.unlink(tmp)
+        except FileNotFoundError: pass
+
+
 def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                floor_shape='hull', floor_fill='grid',
                top_shape='hull', top_fill='solid',
@@ -2763,7 +2810,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                 int(sides) != float(sides) or not 3 <= int(sides) <= 64):
             raise ValueError('invalid %s opening settings' % side)
     if _coin_requested:
-        notes.append('COIN experimental: slot only in generated floor/cap; body infill is unchanged and coin passage is not checked')
+        notes.append('COIN experimental: body infill column may be removed; see result note below; coin passage and roof are not checked')
     a = a_idx                 # first line of layer <start> (its LAYER_MARK)
     b = marks[end] if end < total else n_stream   # exclusive end
     # the cap anchor: layer 'end' complete (falls back to the file's last
@@ -3193,6 +3240,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                 _ledmr[0] += 1
                 if not _ledmr[0] % 4096:
                     _job_led(min(20, 20 * _ledmr[0] // _ledmr[1]))
+            if _coin_requested:
+                fo.write('; R2-COIN body begin\n')
             with open(src, 'r', errors='replace') as f:
                 idx = 0
                 # R187: when the start layer's own Z travel sits right before
@@ -3347,6 +3396,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                 fo.write('\n')
             if open_obj:
                 fo.write(f'EXCLUDE_OBJECT_END NAME={open_obj}   ; R2-RANGE: closed open object at the cut' + '\n')
+            if _coin_requested:
+                fo.write('; R2-COIN body end\n')
             if gen_top and _gt_cap is not None:
                 # R231: the cap travels sweep over the body's fresh top layer -
                 # same transition retract as floor->body (the G11 fires inside
@@ -3356,10 +3407,34 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
             for l in gen_top:
                 fo.write(l + '\n')
 
+        # Coin processing is isolated to the staged file. If a file dialect,
+        # arc or resource limit cannot be transformed, retain the usable slot
+        # and explicitly record why the body was left unchanged.
+        coin_note = None
+        if _coin_requested:
+            coin_hole = fh if fh and fh['kind'] == 'COIN' else (th if th and th['kind'] == 'COIN' else None)
+            coin_anchor = (_anchor_bbox(_as_poly(hull1), mask1, res) if coin_hole is fh and fh
+                           else _anchor_bbox(hull_n, mask_n, res) if coin_hole else None)
+            if coin_hole and coin_anchor:
+                margin = max(2.0, 3.0*wid)
+                x0,y0,x1,y1 = coin_anchor
+                box = (x0+margin,y0+margin,x1-margin,y1-margin)
+                if box[0] < box[2] and box[1] < box[3]:
+                    cuts, reason = _range_coin_hollow_column(out,box,tick=lambda: _job_tick(step=25))
+                    if cuts:
+                        coin_note = ('COIN test: removed infill in XY column %.2f,%.2f to %.2f,%.2f, %d moves; walls and support roles retained; coin path and roof not checked' % (*box,cuts))
+                    else:
+                        coin_note = 'COIN test: body unchanged - ' + reason
+                else:
+                    coin_note = 'COIN test: body unchanged - anchor too small for column'
+            else:
+                coin_note = 'COIN test: body unchanged - no generated coin opening'
+
         # Finish the executable body BEFORE metadata/signature calculation.
         # gcode_meta keeps the metadata block before this terminal sequence,
         # so PRINT_END remains last without invalidating the signature.
         with open(out, 'a', encoding='utf-8') as fo:
+            if coin_note: fo.write('; R2-RANGE note: ' + coin_note + '\n')
             fo.write('M107' + '\n')
             fo.write('PRINT_END   ; R2-RANGE: planned end after layer %d - park + cool down' % end + '\n')
         if finalize:

@@ -1,16 +1,18 @@
 """Experimental, fail-closed block rewrite for Range coin geometry.
 
-This is NOT a piggy-bank implementation and must not be used to publish a
-print: it does not establish interior classification, complete coverage,
+This is an experimental toolpath primitive: it does not establish interior
+classification, complete coverage,
 physical bead dimensions, collision avoidance or roof printability. Callers
 must supply a complete self-contained block and an independently proven box
-and eligible feature roles. Range COIN remains independently testable.
+and eligible feature roles. Range uses the planar vertical-column variant
+with an explicit per-file result note and preserves the original on failure.
 """
 import math
+import itertools
 import re
 
 from r2_coin_geometry import split_extrusion_at_box
-from r2_coin_path import reconstruct_deposition
+from r2_coin_path import iter_reconstruct_deposition
 from r2_path_preview import _PreviewShadow
 
 # Only paths explicitly identified as interior material may be cut. Never
@@ -18,9 +20,10 @@ from r2_path_preview import _PreviewShadow
 INTERIOR_ROLES = frozenset(('INFILL', 'INFILL-SOLID', 'INFILL-SPARSE'))
 
 
-def rewrite_box_block(lines, lower, upper, *, roles, clearance=0.0,
+def _rewrite_box_stream(lines, analysis_lines, sink, lower, upper, *, roles, clearance=0.0,
                       arc_resolution=None, paired_r2_retract=False, r2_zhop_disabled=False,
-                      r2_zhop_height=None, r2_z_max=None):
+                      r2_zhop_height=None, r2_z_max=None,
+                      _vertical_invariant=False, eligible_lines=None, tick=None):
     """Return (new_lines, changed_count) for a restricted block.
 
     Straight G1 moves and Klipper arcs with a supplied resolution, in absolute
@@ -34,39 +37,43 @@ def rewrite_box_block(lines, lower, upper, *, roles, clearance=0.0,
     try: clearance = float(clearance)
     except (TypeError, ValueError, OverflowError) as exc: raise ValueError('invalid clearance') from exc
     if not math.isfinite(clearance) or clearance < 0: raise ValueError('invalid clearance')
-    lines = list(lines)
     try: roles = frozenset(roles)
     except TypeError as exc: raise ValueError('invalid roles') from exc
     if not roles or not roles <= INTERIOR_ROLES:
         raise ValueError('only explicitly selected interior roles may be cut')
-    # Validate the ENTIRE block before emitting anything. This also checks
-    # unknown macros, G92 XYZ, unmodelled E debt and arc requirements.
-    segments = reconstruct_deposition(lines, initial_retract=0,
+    # One source pass reconstructs the state while a second emits. Only one
+    # source line's planner chords are held at once. The caller MUST write to
+    # a private staging file and publish only after this function returns: a
+    # late parse error invalidates the entire intermediate output.
+    segments = iter_reconstruct_deposition(analysis_lines, initial_retract=0,
                                        arc_resolution=arc_resolution,
                                        paired_r2_retract=paired_r2_retract,
                                        r2_zhop_disabled=r2_zhop_disabled,
-                                       r2_zhop_height=r2_zhop_height, r2_z_max=r2_z_max)
-    by_line = {}
-    for seg in segments:
-        by_line.setdefault(seg['line'], []).append(seg)
+                                       r2_zhop_height=r2_zhop_height, r2_z_max=r2_z_max, tick=tick)
+    groups = itertools.groupby(segments, key=lambda seg: seg['line'])
+    next_group = next(groups, None)
     state = _PreviewShadow(enable_arcs=True, verified_r2_passive=True,
                            klipper_passive=True)
     state.units_mm = 1.0
     state.arc_plane = 'XY'
-    output = []
     changed = 0
     for number, raw in enumerate(lines, 1):
+        if tick and number % 2048 == 0: tick()
         command = raw.split(';', 1)[0].strip().upper()
         if paired_r2_retract and command in ('G10', 'G11'):
             # Reconstruction above has already validated the entire pair.
             if command == 'G11': state.feed_mm_min = None
-            output.append(raw)
+            sink.write(raw)
             continue
         rec = state.process(raw, number)
-        candidates = by_line.get(number, ())
-        selected = [seg for seg in candidates if seg['role'] in roles]
+        candidates = ()
+        if next_group is not None and next_group[0] == number:
+            candidates = list(next_group[1])
+            next_group = next(groups, None)
+        selected = [seg for seg in candidates if seg['role'] in roles and
+                    (eligible_lines is None or eligible_lines[0] <= number < eligible_lines[1])]
         if not selected:
-            output.append(raw)
+            sink.write(raw)
             continue
         # Decide geometry before imposing restrictions: unchanged paths are
         # copied exactly, even if a future input uses absolute extrusion.
@@ -81,9 +88,12 @@ def rewrite_box_block(lines, lower, upper, *, roles, clearance=0.0,
             parts.extend(split_extrusion_at_box(seg['start'], seg['end'], seg['e'],
                          lower, upper, clearance=clearance + 2e-9))
         if all(p['kind'] == 'extrude' for p in parts):
-            output.append(raw)
+            sink.write(raw)
             continue
         params = rec.get('parameters', {})
+        if _vertical_invariant and ('Z' in params or
+                (rec.get('kind') == 'arc' and rec.get('plane') != 'XY')):
+            raise ValueError('line %d: vertical column cut needs planar source moves' % number)
         delta = rec.get('commanded_e_delta_mm')
         if (rec.get('kind') not in ('move', 'arc') or rec.get('command') not in ('G1', 'G2', 'G3') or
                 state.xyz_absolute is not True or state._effective_e_absolute() is None or
@@ -106,7 +116,7 @@ def rewrite_box_block(lines, lower, upper, *, roles, clearance=0.0,
             # coordinate: future absolute E moves must see the original target.
             eword = re.search(r'E([-+]?(?:\d+(?:\.\d*)?|\.\d+))', code, re.I)
             if not eword: raise ValueError('line %d: missing absolute E' % number)
-            output.append('M83' + (newline or '\n'))
+            sink.write('M83' + (newline or '\n'))
         for i, part in enumerate(parts):
             # Do not add a Z command to an XY-only source move: R2's
             # runtime Z-hop may change physical Z without a source Z word.
@@ -124,9 +134,64 @@ def rewrite_box_block(lines, lower, upper, *, roles, clearance=0.0,
             if i == 0 and sep: words.append(';' + comment)
             # Always terminate intermediate lines, including a final source
             # line with no trailing newline.
-            output.append(' '.join(words) + (newline or ('\n' if i < len(parts)-1 or absolute_e else '')))
+            sink.write(' '.join(words) + (newline or ('\n' if i < len(parts)-1 or absolute_e else '')))
         if absolute_e:
-            output.append('M82' + (newline or '\n'))
-            output.append('G92 E' + eword.group(1) + newline)
+            sink.write('M82' + (newline or '\n'))
+            sink.write('G92 E' + eword.group(1) + newline)
         changed += 1
-    return output, changed
+    if next_group is not None:
+        raise ValueError('coin analysis and output streams differ')
+    return changed
+
+
+def rewrite_box_block(lines, lower, upper, **kwargs):
+    """Materialize a restricted rewrite; no partial result on errors."""
+    from io import StringIO
+    lines = list(lines)
+    output = StringIO()
+    changed = _rewrite_box_stream(iter(lines), iter(lines), output, lower, upper, **kwargs)
+    return output.getvalue().splitlines(keepends=True), changed
+
+
+def rewrite_vertical_column(lines, lower_xy, upper_xy, *, roles, arc_resolution=None):
+    """Cut a vertical XY column without assuming a specific runtime Z-hop.
+
+    Intended for experiments on self-contained R2 blocks. The whole vertical
+    column is removed from selected interior roles. Only planar moves without a
+    source Z word can be modified, so inserted moves never add a Z command;
+    Klipper XY arcs require their actual configured resolution. The paired R2
+    firmware-retract contract (initially clear, zero unretract extra, stable
+    settings) is still required. This function does not identify interior,
+    generate a slot, plan a roof or certify an actual coin path.
+    """
+    from r2_coin_geometry import _point
+    lo = _point(tuple(lower_xy) + (-1000000.,), 'column lower')
+    hi = _point(tuple(upper_xy) + (1000000.,), 'column upper')
+    return rewrite_box_block(lines, lo, hi, roles=roles, arc_resolution=arc_resolution,
+                             paired_r2_retract=True, r2_zhop_disabled=True,
+                             _vertical_invariant=True)
+
+
+def rewrite_vertical_column_stream(lines, analysis_lines, sink, lower_xy, upper_xy, *,
+                                   roles, eligible_lines=None, tick=None):
+    """Stream a vertical XY cut to a private sink; publish only after return.
+
+    `lines` and `analysis_lines` must independently iterate identical immutable
+    source bytes. `eligible_lines` optionally selects a 1-based half-open line
+    interval for modification while the complete block is used for state.
+    Arc source moves are unsupported here because machine resolution is not
+    encoded in ordinary files. The source is interpreted under the paired R2
+    retract contract with Z-hop off solely for XY planning; modified moves are
+    required to have no Z word, so the cut is independent of actual hop height.
+    """
+    from r2_coin_geometry import _point
+    lo = _point(tuple(lower_xy) + (-1000000.,), 'column lower')
+    hi = _point(tuple(upper_xy) + (1000000.,), 'column upper')
+    if eligible_lines is not None:
+        if (not isinstance(eligible_lines, tuple) or len(eligible_lines) != 2 or
+                any(type(i) is not int or i < 1 for i in eligible_lines) or
+                eligible_lines[0] >= eligible_lines[1]):
+            raise ValueError('invalid eligible line interval')
+    return _rewrite_box_stream(lines, analysis_lines, sink, lo, hi, roles=roles,
+                               paired_r2_retract=True, r2_zhop_disabled=True,
+                               _vertical_invariant=True, eligible_lines=eligible_lines, tick=tick)
