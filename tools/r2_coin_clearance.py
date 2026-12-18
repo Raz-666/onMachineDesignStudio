@@ -1,0 +1,64 @@
+"""Straight upright coin passage estimate for generated Range G-code.
+
+This checks a single fixed-orientation vertical route, not arbitrary coin
+rotation, structure, strength, real bead width or hardware motion. Results are
+non-blocking diagnostics; source paths must cover the whole printed object.
+"""
+import math
+from r2_coin_path import iter_reconstruct_deposition
+from r2_range_openings import COIN_LENGTH, COIN_WIDTH
+
+OBJECT_ROLES=frozenset(('WALL-OUTER','WALL-INNER','SURFACE-TOP','SURFACE-BOTTOM',
+                        'INFILL-SPARSE','INFILL-SOLID','GAPS','OVERHANG-PERIM',
+                        'BRIDGE','INTERNAL-BRIDGE'))
+
+
+def intersects_box(a,b,lo,hi):
+    """Closed XYZ segment/box intersection, including tangencies."""
+    enter,leave=0.,1.
+    for x,y,minimum,maximum in zip(a,b,lo,hi):
+        delta=y-x
+        if delta==0:
+            if x<minimum or x>maximum:return False
+            continue
+        t0=(minimum-x)/delta;t1=(maximum-x)/delta
+        if t0>t1:t0,t1=t1,t0
+        enter=max(enter,t0);leave=min(leave,t1)
+        if enter>leave:return False
+    return True
+
+
+def estimate_straight_passage(block_factory, center, side, *, bead_width, layer_height,
+                              hop_uncertainty=6.2, tick=None):
+    """Estimate whether an upright 2-euro bounding box has a vertical route.
+
+    block_factory opens a fresh complete self-contained G-code iterable each
+    time. The caller closes any file and must ensure both iterations refer to
+    the same immutable bytes. G10/G11 are analysed under the paired R2 no-hop
+    model; `hop_uncertainty` enlarges Z to cover possible real hop differences.
+    XY footprint is 27.75 x 4.20 mm. The comparison allows 0.003 mm coordinate
+    rounding at the boundary; it is not a physical dimensional guarantee.
+    """
+    try: cx,cy=map(float,center);width=float(bead_width);height=float(layer_height);unc=float(hop_uncertainty)
+    except (TypeError, ValueError, OverflowError) as exc:raise ValueError('invalid passage parameters') from exc
+    if (not all(math.isfinite(v) for v in (cx,cy,width,height,unc)) or width<=0 or height<=0 or unc<0 or side not in ('floor','top')):
+        raise ValueError('invalid passage parameters')
+    opts=dict(initial_retract=0,paired_r2_retract=True,r2_zhop_disabled=True,tick=tick)
+    bottom=math.inf;top=-math.inf;count=0
+    for seg in iter_reconstruct_deposition(block_factory(),**opts):
+        if seg['role'] in OBJECT_ROLES:
+            bottom=min(bottom,seg['start'][2],seg['end'][2])
+            top=max(top,seg['start'][2],seg['end'][2]);count+=1
+    if not count:return {'status':'unknown','reason':'no labelled object deposition'}
+    if top-bottom < COIN_LENGTH:
+        return {'status':'too_short','height':top-bottom,'required':COIN_LENGTH}
+    if side=='floor': z0,z1=bottom-height, bottom+COIN_LENGTH
+    else: z0,z1=top-COIN_LENGTH,top+height
+    margin=max(0.,width/2-.003)
+    lo=(cx-COIN_LENGTH/2-margin,cy-COIN_WIDTH/2-margin,z0-unc)
+    hi=(cx+COIN_LENGTH/2+margin,cy+COIN_WIDTH/2+margin,z1+height+unc)
+    for seg in iter_reconstruct_deposition(block_factory(),**opts):
+        if intersects_box(seg['start'],seg['end'],lo,hi):
+            return {'status':'blocked','role':seg['role'] or 'UNKNOWN','line':seg['line'],
+                    'height':top-bottom}
+    return {'status':'clear','height':top-bottom}

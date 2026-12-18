@@ -2366,6 +2366,39 @@ def _range_coin_hollow_column(path, bbox, *, tick=None):
         except FileNotFoundError: pass
 
 
+def _range_coin_passage_notes(path, holes, width, layer_height, tick=None):
+    """Non-blocking straight-upright coin-path estimate on the staged output."""
+    from r2_coin_clearance import estimate_straight_passage
+    def block():
+        with open(path,'r',encoding='utf-8') as source:
+            started=False
+            for line in source:
+                if not started:
+                    if line.strip().startswith('PRINT_START '): started=True
+                    continue
+                if line.strip().startswith('PRINT_END'): break
+                yield line
+    notes=[]
+    for side,hole in holes:
+        if not hole or hole['kind'] != 'COIN': continue
+        try:
+            result=estimate_straight_passage(block,(hole['cx'],hole['cy']),side,
+                        bead_width=width,layer_height=layer_height,tick=tick)
+            state=result['status']
+            if state=='clear':
+                detail='no deposited paths found in straight upright corridor'
+            elif state=='blocked':
+                detail='straight upright corridor intersects %s at body line %d' % (result['role'],result['line'])
+            elif state=='too_short':
+                detail='object height %.2fmm below 27.75mm upright coin box' % result['height']
+            else:
+                detail=result.get('reason','unknown')
+        except (ValueError,UnicodeError) as exc:
+            detail='not computed - '+str(exc).replace('\n',' ')[:140]
+        notes.append('COIN %s path estimate: %s; fixed orientation and modeled R2 retract, not a physical fit test' % (side,detail))
+    return notes
+
+
 def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                floor_shape='hull', floor_fill='grid',
                top_shape='hull', top_fill='solid',
@@ -2810,7 +2843,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                 int(sides) != float(sides) or not 3 <= int(sides) <= 64):
             raise ValueError('invalid %s opening settings' % side)
     if _coin_requested:
-        notes.append('COIN experimental: body infill column may be removed; see result note below; coin passage and roof are not checked')
+        notes.append('COIN experimental: body infill column may be removed; see result and path estimates below; roof not checked')
     a = a_idx                 # first line of layer <start> (its LAYER_MARK)
     b = marks[end] if end < total else n_stream   # exclusive end
     # the cap anchor: layer 'end' complete (falls back to the file's last
@@ -3411,6 +3444,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         # arc or resource limit cannot be transformed, retain the usable slot
         # and explicitly record why the body was left unchanged.
         coin_note = None
+        coin_path_notes = []
         if _coin_requested:
             coin_hole = fh if fh and fh['kind'] == 'COIN' else (th if th and th['kind'] == 'COIN' else None)
             coin_anchor = (_anchor_bbox(_as_poly(hull1), mask1, res) if coin_hole is fh and fh
@@ -3422,19 +3456,22 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                 if box[0] < box[2] and box[1] < box[3]:
                     cuts, reason = _range_coin_hollow_column(out,box,tick=lambda: _job_tick(step=25))
                     if cuts:
-                        coin_note = ('COIN test: removed infill in XY column %.2f,%.2f to %.2f,%.2f, %d moves; walls and support roles retained; coin path and roof not checked' % (*box,cuts))
+                        coin_note = ('COIN test: removed infill in XY column %.2f,%.2f to %.2f,%.2f, %d moves; walls and support roles retained; see path estimate; roof not checked' % (*box,cuts))
                     else:
                         coin_note = 'COIN test: body unchanged - ' + reason
                 else:
                     coin_note = 'COIN test: body unchanged - anchor too small for column'
             else:
                 coin_note = 'COIN test: body unchanged - no generated coin opening'
+            coin_path_notes = _range_coin_passage_notes(out, (('floor',fh),('top',th)),wid,lh,
+                                      tick=lambda: _job_tick(step=25))
 
         # Finish the executable body BEFORE metadata/signature calculation.
         # gcode_meta keeps the metadata block before this terminal sequence,
         # so PRINT_END remains last without invalidating the signature.
         with open(out, 'a', encoding='utf-8') as fo:
             if coin_note: fo.write('; R2-RANGE note: ' + coin_note + '\n')
+            for note in coin_path_notes: fo.write('; R2-RANGE note: ' + note + '\n')
             fo.write('M107' + '\n')
             fo.write('PRINT_END   ; R2-RANGE: planned end after layer %d - park + cool down' % end + '\n')
         if finalize:

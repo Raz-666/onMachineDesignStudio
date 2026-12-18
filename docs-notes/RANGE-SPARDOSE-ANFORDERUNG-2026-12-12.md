@@ -11,9 +11,13 @@ entfernen. Erzeugter Boden/Deckel sowie Wand- und Stützrollen bleiben erhalten.
 Unbekannte Bewegungen, Bögen ohne bekannte Geräteauflösung, Retractzustände
 oder Arbeitsgrenzen führen nicht zu einer COIN-Sperre: Die Datei mit Schlitz
 bleibt verfügbar und enthält einen Hinweis, dass der Körper unverändert blieb.
-Der jeweilige Ergebnisvermerk steht im G-Code. Münzweg, Druckbarkeit und ein
-hoch gelegener 3D-Schlitz auf gekrümmter Oberfläche sind noch nicht automatisch
-nachgewiesen beziehungsweise umgesetzt. Die folgenden Arbeitsnotizen sind
+Der jeweilige Ergebnisvermerk steht im G-Code. Ein zusätzlicher, nicht
+sperrender Schätzer prüft dort einen geraden, aufrechten Münzquader auf
+modellierte Extrusionsbahnen. Ein freier Korridor beweist keine reale Passage,
+insbesondere nicht bei abweichenden Bahnbreiten, unbekannten Zuständen oder
+Bewegungen. Beim 80×80×35-Beispiel meldet er eine Solid-Infill-Kollision.
+Druckbarkeit und ein hoch gelegener 3D-Schlitz auf gekrümmter Oberfläche sind
+noch nicht automatisch nachgewiesen beziehungsweise umgesetzt. Die folgenden Arbeitsnotizen sind
 historisch; ältere Sperr- und Nichtintegrationshinweise sind überholt. Druck
 und Test entscheidet der Nutzer.
 
