@@ -33,9 +33,9 @@ der Implementierung auf nötige gezielte Prüfungen begrenzen; Nutzer wünscht d
 ausführlichen Tests am Ende. Zwischenständen regelmäßig sichern.
 
 
-- Letztes geprüftes installierbares Paket ist **.103**, Quellcommit `446968d`;
-  `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.103.zip`, SHA256
-  `7fc956027fefdd94b0aa820faaa427d2d9dca69c6387ae408de19a2b176d687c`.
+- Letztes geprüftes installierbares Paket ist **.104**, Quellcommit `ba6a741`;
+  `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.104.zip`, SHA256
+  `e956999f4dcc683f9ad2a74db3852f894413636f86d277c87dd89555c7b60414`.
   31 Auswahltests, 54 weitere gezielte Tests, Validator, ZIP-Prüfung 12/12 und
   CRC bestanden; vorher .101: 59 gezielte Coin/Range-Tests; keine Hardwareabnahme. Breite Tests wie gewünscht später.
   Entwickler- und Übergabedokumente liegen im Git, nicht im Produktupdate.
@@ -964,3 +964,5 @@ Werkzeugkette verwenden die eingefrorenen Einstellungen.
   nicht stillschweigend geändert; sie ist im Handbuch und Test abgebildet.
 - Partielle Heizfehler mit gehaltenem Reader und M117-Simulationsgrenze sind
   auch im installierbaren Handbuch dokumentiert.
+
+- Nächster lokaler CI-Blocker nach dem Menü: `test_shape_stencil_regressions.py::test_normalizer_keeps_numbered_feature_values` erwartet eine andere Reihenfolge von `TYPES`; Inhalt ist identisch. Ursache und Vertrag prüfen, bevor Erwartungen geändert werden.
