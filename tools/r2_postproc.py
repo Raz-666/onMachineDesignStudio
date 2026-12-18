@@ -29542,30 +29542,52 @@ def _peek_file_info(path):
     # whole file as a stream; retain explicitly declared types as well as all
     # recognizable feature markers, including those near the end of a print.
     features = set(filter(None, info.get('TYPES', '').split(',')))
+    discovered = {}
     try:
         with open(path, 'r', errors='replace') as source:
             for line in source:
+                setting = CFG_RE.match(line)
+                if setting and setting.group(1) in CFG_KEYS:
+                    field = CFG_KEYS[setting.group(1)]
+                    raw_value = setting.group(2).strip()
+                    if field not in info and field not in discovered:
+                        if field == 'MATERIAL' and re.fullmatch(r'[A-Za-z0-9_.+-]{1,30}', raw_value):
+                            discovered[field] = raw_value.upper()
+                        elif re.fullmatch(r'[+]?(?:\d+(?:\.\d*)?|\.\d+)', raw_value):
+                            value = float(raw_value)
+                            if math.isfinite(value) and 0 < value < 1000000:
+                                discovered[field] = '%g' % value
                 m = TYPE_RE.match(line)
                 if m:
-                    feature = _lookup_type(m.group(1)) or 'CUSTOM'
+                    tag = m.group(1).upper()
+                    feature = tag if re.fullmatch(r'C[1-9]', tag) else _canon_type(tag)
                     if feature != 'TRAVEL':
                         features.add(feature)
+                        if re.fullmatch(r'C[1-9]', feature): features.add('CUSTOM')
                 m = re.match(r'^\s*APPLY_TYPE\s+.*?\bTYPE=([A-Za-z0-9_-]+)', line, re.I)
                 if m:
-                    feature = _lookup_type(m.group(1)) or 'CUSTOM'
+                    tag = m.group(1).upper()
+                    feature = tag if re.fullmatch(r'C[1-9]', tag) else _canon_type(tag)
                     if feature != 'TRAVEL':
                         features.add(feature)
+                        if re.fullmatch(r'C[1-9]', feature): features.add('CUSTOM')
     except OSError:
         return {}
+    info.update(discovered)
     if features:
         info['TYPES'] = ','.join(sorted(features))
-        if raw:
-            if re.search(r'\bTYPES=[\w.,+-]+', raw):
-                raw = re.sub(r'\bTYPES=[\w.,+-]+', 'TYPES=' + info['TYPES'], raw, count=1)
-            else:
-                raw += ' TYPES=' + info['TYPES']
+    # Replay explicit header plus additional file metadata without inventing
+    # missing fields. Percentages, lists and expressions are deliberately not
+    # coerced to absolute units.
+    additions = dict(discovered)
+    if features:
+        if raw and re.search(r'\bTYPES=[\w.,+-]+', raw):
+            raw = re.sub(r'\bTYPES=[\w.,+-]+', 'TYPES=' + info['TYPES'], raw, count=1)
         else:
-            raw = '_FILE_INFO TYPES=' + info['TYPES']
+            additions['TYPES'] = info['TYPES']
+    if additions:
+        if not raw: raw = '_FILE_INFO'
+        raw += ''.join(' %s=%s' % item for item in additions.items())
     # heater/fan commands from the file's own start block (like a real print would do)
     hot = bed = fan = 0.0
     hot_after = bed_after = 0.0
@@ -32798,6 +32820,40 @@ def _legacy_scale_profile(values, sx, sy, sxt, syt, mx, my, pos, curve):
     return args
 
 
+def _freeze_generated_temperatures(path, temperatures):
+    """Bake captured temperatures into a private generated PRINT_START.
+
+    Only used for new queued jobs with a captured preset. Never alter an
+    existing explicit temperature; reject ambiguous/multiple start commands.
+    """
+    import tempfile
+    keys = {'bed1': 'BED', 'bed2': 'BED_AFTER', 'hot1': 'HOTEND_FIRST', 'hot2': 'HOTEND_AFTER'}
+    if not isinstance(temperatures, dict) or set(temperatures) != set(keys):
+        raise ValueError('invalid frozen material temperatures')
+    for key, value in temperatures.items():
+        limit = 150 if key.startswith('bed') else 350
+        if type(value) not in (int, float) or not math.isfinite(value) or not 0 < value <= limit:
+            raise ValueError('invalid frozen material temperature ' + key)
+    fd, tmp = tempfile.mkstemp(prefix='.r2temps-', dir=os.path.dirname(os.path.abspath(path)))
+    count = 0
+    try:
+        with open(path, 'r', encoding='utf-8', errors='strict', newline='') as source, os.fdopen(fd, 'w', encoding='utf-8', newline='') as target:
+            for line in source:
+                if re.match(r'^PRINT_START(?:\s|$)', line):
+                    count += 1
+                    command, sep, comment = line.rstrip('\r\n').partition(';')
+                    for key, param in keys.items():
+                        if not re.search(r'\b' + param + r'\s*=', command, re.I):
+                            command += ' %s=%g' % (param, temperatures[key])
+                    line = command + ((' ;' + comment) if sep else '') + '\n'
+                target.write(line)
+        if count != 1:
+            raise ValueError('generated file must have exactly one PRINT_START')
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp): os.unlink(tmp)
+
+
 def _intake_payload(kind, snapshot, directory):
     """Convert the saved Klipper snapshot without refreshing its revisions."""
     values = dict(snapshot['values'])
@@ -32821,6 +32877,19 @@ def _intake_payload(kind, snapshot, directory):
         if not revision or _preview_key('', source) != revision:
             raise ValueError('Queued source snapshot changed or is unavailable')
     payload = {'source': rel, 'revision': list(revision)}
+    if kind in ('shape', 'seal', 'ties', 'angles') and 'r2_material_temperatures' in values:
+        try:
+            temperatures = json.loads(values['r2_material_temperatures'])
+            expected = {'bed1', 'bed2', 'hot1', 'hot2'}
+            if not isinstance(temperatures, dict) or set(temperatures) != expected:
+                raise ValueError('invalid temperature snapshot')
+            for key, value in temperatures.items():
+                limit = 150 if key.startswith('bed') else 350
+                if type(value) not in (int, float) or not math.isfinite(value) or not 0 < value <= limit:
+                    raise ValueError('invalid temperature snapshot')
+        except (TypeError, ValueError):
+            raise ValueError('invalid temperature snapshot')
+        payload['material_temperatures'] = temperatures
     machine_raw=values.get('r2_machine_snapshot')
     if machine_raw is not None:
         machine=json.loads(machine_raw)
@@ -36018,6 +36087,9 @@ def watch(directory, interval=5.0, once=False):
                         staged = [output]
                     if any(os.path.dirname(os.path.abspath(path)) != os.path.abspath(private) for path in staged):
                         raise ValueError('generator returned invalid output path')
+                    if kind in ('shape', 'seal', 'ties', 'angles') and 'material_temperatures' in payload:
+                        for generated in staged:
+                            _freeze_generated_temperatures(generated, payload['material_temperatures'])
                     _finalize_before_ready(staged)
                     base = {'shape':args.get('shape','Shape').title(), 'seal':args.get('profile','Seal').title(),
                             'ties':args.get('variant','Ties').title(), 'angles':('Flat' if args.get('flat') else 'Plate'),

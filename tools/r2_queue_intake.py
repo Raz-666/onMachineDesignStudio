@@ -93,6 +93,51 @@ def snapshot_plot_status(printer, now, variables):
     return json.dumps(snapshot, ensure_ascii=True, sort_keys=True, allow_nan=False)
 
 
+def snapshot_material_temperatures(printer, now, variables):
+    """Capture the chosen material's saved temperatures on the reactor thread.
+
+    Return None for legacy/test environments without the material database;
+    never invent values. Invalid existing values are rejected by the caller.
+    """
+    try:
+        obj = printer.lookup_object('gcode_macro _MATERIALS', None)
+        db = obj.get_status(now).get('presets') if obj else None
+    except (AttributeError, TypeError, KeyError):
+        return None
+    if not isinstance(db, dict):
+        return None
+    material = str(variables.get('material', 'PLA') or 'PLA').upper()
+    if material not in db or not isinstance(db[material], dict):
+        raise ValueError('selected material has no temperature preset')
+    # Respect configured heater limits when available, in addition to a hard
+    # sanity ceiling. Klipper still performs its own heater safety checks.
+    limits = {}
+    try:
+        settings = printer.lookup_object('configfile').get_status(now)['settings']
+        for kind, heater in (('bed', 'heater_bed'), ('hot', 'extruder')):
+            if 'max_temp' in settings.get(heater, {}):
+                value = float(settings[heater]['max_temp'])
+                if not math.isfinite(value) or value <= 0:
+                    raise ValueError('invalid configured heater limit')
+                limits[kind] = value
+    except (AttributeError, TypeError, KeyError):
+        pass
+    result = {}
+    for key in ('bed1', 'bed2', 'hot1', 'hot2'):
+        raw = variables.get('mat_' + material.lower() + '_' + key, db[material].get(key))
+        if isinstance(raw, bool):
+            raise ValueError('invalid material temperature ' + key)
+        try:
+            value = float(raw)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError('invalid material temperature ' + key)
+        limit = 150 if key.startswith('bed') else 350
+        if not math.isfinite(value) or not 0 < value <= min(limit, limits.get(key[:3], limit)):
+            raise ValueError('invalid material temperature ' + key)
+        result[key] = value
+    return json.dumps(result, sort_keys=True, allow_nan=False)
+
+
 def snapshot_machine(printer, now):
     """Copy the machine configuration while the operator submits a job.
 
@@ -1653,6 +1698,13 @@ class QueueIntake:
                       'texture_top': gcmd.get_int('TOP', 0, minval=0, maxval=1),
                       'texture_dir': gcmd.get('DIR', 'OUT'),
                       'gen_version': gcmd.get_int('VERSION', 1, minval=1, maxval=99)}
+        if kind in ('shape', 'seal', 'ties', 'angles'):
+            try:
+                temp_snapshot = snapshot_material_temperatures(self.printer, self.reactor.monotonic(), variables)
+            except ValueError as exc:
+                raise gcmd.error(str(exc))
+            if temp_snapshot is not None:
+                values['r2_material_temperatures'] = temp_snapshot
         machine=snapshot_machine(self.printer,self.reactor.monotonic())
         if kind == 'bridge' and machine is None:
             raise gcmd.error('Bridge NOT saved - bed/nozzle settings unavailable')

@@ -57,3 +57,43 @@ Der frühere Test mit manuell gesetztem `waiting` allein belegt die Auswahlkette
 Die Feature-Vorschau liest zusätzlich die Featuremarkierungen über die ganze Datei, nicht nur die ersten 400.000 Zeichen. Sie vereinigt diese mit einem vorhandenen Header-Inventar; das ist eine Markierungs-/Deklarationsliste, kein Beweis für tatsächliche Extrusion oder für unbekannte Slicer-Konventionen. Die kurze LCD-Zusammenfassung kann weiterhin abgeschnitten sein; der vollständige Text wird beim Anwählen an die Konsole ausgegeben. Einzelne Features und Geschwindigkeiten müssen noch umfassend für beide Menüs geprüft werden.
 
 Temperaturen aus explizitem `PRINT_START` werden für erste und spätere Schichten getrennt eingelesen. Die Anzeige der originalen Dateiwerte nutzt `_PREVIEW`, nicht nachträglich aus Materialpresets gefüllte `_STATE`-Temperaturen. Alte Dateien ohne explizite Werte bleiben unbekannt. Die Einfrierung benutzerdefinierter Materialtemperaturen in neu erzeugten Dateien ist **noch nicht implementiert**: voreiliges Eintragen würde das bisher dynamische Startverhalten ändern. Auch Werte aus anderen späteren Heizkommandos werden noch nicht vollständig erfasst. Die Aufgabe ist nicht fertig und es gibt keine Hardwareabnahme.
+
+## Fortsetzung: Listen, Fremdmetadaten und neue Generatorjobs
+
+Startauswahl und Pre-Print haben jetzt zusätzlich `All features` mit einzelnen
+LCD-Zeilen für bis zu 32 erkannte bzw. deklarierte Typen statt ausschließlich
+einer abgeschnittenen Zusammenfassung. TYPE-/FEATURE-/APPLY_TYPE-Markierungen
+werden über die gesamte Datei gelesen; unbekannte Marker werden als CUSTOM
+zusammengefasst. Dies ist kein Beweis, dass bei jedem Marker auch extrudiert
+wurde, und keine universelle Unterstützung beliebiger unbekannter Dialekte.
+Explizite numerische Slicer-Konfigurationen werden auch im Dateiende erfasst;
+Prozentangaben oder Ausdrücke werden nicht als absolute Werte ausgegeben.
+
+Für neu angenommene Queue-Jobs der Generatoren Shape, Seal, Ties und Angles
+werden ausgewählte Materialtemperaturen inklusive gespeicherter Benutzerwerte
+bei der Auftragsannahme eingefroren und vor Veröffentlichung als echte
+`PRINT_START`-Parameter in die erzeugte Datei geschrieben. Das ist eine
+bewusste Semantikänderung: spätere Änderungen des Presets ändern diese Datei
+nicht mehr. Aktive gezielte Overrides bleiben davon getrennt. Alte Jobs/Dateien
+und andere Generatoren werden nicht nachträglich mit Werten erfunden. Ein
+fehlender Materialdatenbank-Snapshot fällt kompatibel auf das alte Verhalten
+zurück, ein ungültiger vorhandener Wert wird abgelehnt. Hardwaregrenzen werden
+bei verfügbarer Klipper-Konfiguration berücksichtigt; Klippers eigene
+Temperaturschutzprüfungen bleiben maßgeblich.
+
+Der Test umfasst echten Queue-Intake, gespeicherten Snapshot, den tatsächlichen
+Durable-Worker, Veröffentlichung und erneutes Einlesen. Der SD-Test nutzt den
+realen Hold und Watcher-Push, aber simuliert Reactor/Moonraker; keine
+Druckerabnahme. Ein Vergleich des breiteren historischen Testlaufs mit dem
+unveränderten Ausgangsstand zeigt dieselben 23 Fehler und fünf Exceptions in
+`test_generator_selection_safety`; sie sind somit nicht durch diese Änderungen
+eingeführt, aber auch nicht durch diesen Vergleich behoben. Die zwei anderen
+geprüften Hold-/SD-Suiten bestehen.
+
+Grenzen: Der Vollscan läuft bisher im Watcher und kann große Dateien auf einem
+langsamen Rechner verzögern; mehrere Temperatureinstellungen an späteren
+beliebigen Stellen oder wechselnde Slicerprofile werden nicht vollständig
+als zeitlicher Verlauf dargestellt. Andere Generatoren und fremde Dialekte
+sind noch nicht vollständig abgenommen; 32 Einträge sind keine Garantie für
+beliebig viele frei erfundene Header-Typen. Diese Grenzen verhindern eine
+pauschale Erklärung des gesamten Dateiinformationsauftrags als abgeschlossen.

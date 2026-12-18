@@ -291,9 +291,12 @@ def build(toc_seiten=None):
         'und erkannte Heiz-/Lüfterbefehle im Dateianfang: je nach Datei '
         'Material, Schichthöhe, Linienbreite, Flow, Düse, Temperaturen, PA, '
         'Retraction, Lüfter und Volumenstrom. Fehlende Werte sind unbekannt, '
-        'nicht automatisch null. Einige Generatoren überlassen Temperaturen '
-        'dem Material-Preset; dieses wird als Preset und nicht als Dateiinhalt '
-        'gekennzeichnet. Dazu die Erkennung: '
+        'nicht automatisch null. Neue über die Queue erzeugte Shape-, Seal-, '
+        'Ties- und Angle-Dateien schreiben die bei der Auftragsannahme gespeicherten '
+        'Materialtemperaturen ausdrücklich in PRINT_START. Das friert diese Werte '
+        'für den späteren Dateidruck ein; Pre-Print-Overrides bleiben separat. '
+        'Alte und andere Dateien ohne ausdrückliche Werte zeigen unbekannt. '
+        'Dazu die Erkennung: '
         '<b>MARKED</b> (R2-getaggt), <b>OPTIMIZED</b> (optimierte Kopie), '
         '<b>CUSTOM?</b> (unbekannter Slicer) und <b>STL: shell</b>.')
     kb.story += P(
@@ -302,7 +305,9 @@ def build(toc_seiten=None):
         'stammen nur aus erkannten Startbefehlen bzw. expliziten PRINT_START-'
         'Parametern; spätere Schichtwerte können abweichen. Geschwindigkeiten '
         'sind je nach Beschriftung gemessene Featurewerte oder Dateikonfiguration '
-        'bzw. L1. Bei fehlender Information Datei erneut wählen und den '
+        'bzw. L1. Unter All features stehen die erkannten Merkmale einzeln; '
+        'der Watcher liest Marker über die ganze Datei. Nicht erkannte Begriffe '
+        'erscheinen als CUSTOM. Bei fehlender Information Datei erneut wählen und den '
         'Watcher-/Klipper-Status prüfen; es wird keine Vollständigkeit für '
         'beliebige fremde Dateien behauptet.')
     kb.story += P(

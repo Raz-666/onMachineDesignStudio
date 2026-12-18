@@ -164,3 +164,100 @@ G1 X1 Y1 Z0.2 E1 F1440
             self.assertIn('213',name('__main __preprint __file __h'));self.assertIn('42',name('__main __preprint __file __spd'))
             self.assertEqual(0,r.sd.file_position);self.assertEqual('waiting',s['mode'])
             r.sd.current_file.close()
+
+    def test_every_feature_row_renders_in_both_menus(self):
+        import configparser
+        from test_release43_flow_sd import ENV
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d)
+            features=['WALL-OUTER','WALL-INNER','SUPPORT','BRIDGE','IRONING','SURFACE-TOP','INFILL-SPARSE','CUSTOM']
+            r.p['gcode_macro _STATE']['file_types']=','.join(features)
+            cfg=configparser.RawConfigParser(interpolation=None,strict=False)
+            cfg.read(Path(__file__).resolve().parents[1]/'menus/lcd_menues.cfg')
+            for root in ('__main __start __info','__main __preprint __file'):
+                for i,feat in enumerate(features):
+                    sec='menu '+root+' __featurelist __f%02d'%i
+                    self.assertEqual('True',ENV.from_string(cfg.get(sec,'enable')).render(printer=r.p))
+                    self.assertEqual(feat,ENV.from_string(cfg.get(sec,'name')).render(printer=r.p).strip("'"))
+                sec='menu '+root+' __featurelist __f%02d'%len(features)
+                self.assertEqual('False',ENV.from_string(cfg.get(sec,'enable')).render(printer=r.p))
+
+    def test_frozen_material_values_are_real_print_start_parameters(self):
+        import json
+        from types import SimpleNamespace
+        import r2_queue_intake as intake
+        class Macro:
+            def get_status(self, eventtime):
+                return {'presets':{'PLA':{'hot1':210,'hot2':205,'bed1':60,'bed2':55}}}
+        printer=SimpleNamespace(lookup_object=lambda name,default=None: Macro() if name=='gcode_macro _MATERIALS' else default)
+        sv={'material':'PLA','mat_pla_hot1':218,'mat_pla_bed2':58}
+        snap=intake.snapshot_material_temperatures(printer,0,sv)
+        sv['mat_pla_hot1']=230
+        temps=json.loads(snap)
+        self.assertEqual({'hot1':218,'hot2':205,'bed1':60,'bed2':58},temps)
+        with tempfile.TemporaryDirectory() as d:
+            snapshot={'values':{'material':'PLA','r2_material_temperatures':snap},'source':'','revision':[]}
+            payload=pp._intake_payload('shape',snapshot,d)
+            self.assertEqual(temps,payload['material_temperatures'])
+            for maker in (lambda:pp.make_shape(height=3,base=3,top=3,out_dir=d),
+                          lambda:pp.make_seal(out_dir=d), lambda:pp.make_angles(out_dir=d),
+                          lambda:pp.make_cable_ties(out_dir=d)):
+                path,_=maker(); path=path[0] if isinstance(path,list) else path
+                pp._freeze_generated_temperatures(path,payload['material_temperatures'])
+                peek=pp._peek_file_info(path)
+                self.assertEqual(('218','205','60','58'),tuple(peek[k] for k in ('HOTEND','HOTEND_AFTER','BED','BED_AFTER')))
+                self.assertRegex(Path(path).read_text(),r'PRINT_START[^\n]*HOTEND_FIRST=218')
+
+    def test_freeze_rejects_ambiguous_file_without_modification(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'bad.gcode';original='PRINT_START\nG1 X1\nPRINT_START\n';p.write_text(original)
+            with self.assertRaises(ValueError):
+                pp._freeze_generated_temperatures(str(p),{'hot1':210,'hot2':210,'bed1':60,'bed2':60})
+            self.assertEqual(original,p.read_text())
+
+    def test_real_intake_and_worker_freeze_before_publication(self):
+        import ast,copy,queue
+        from types import SimpleNamespace
+        from test_queue_intake import IntakeTests
+        from test_queue_lifecycle_block import QueueLifecycle, FUNCTIONS
+        import r2_queue_intake as intake
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir()
+            r,obj=IntakeTests().rig(root)
+            vars=r.p['save_variables']['variables'];vars.update(material='PLA',mat_pla_hot1=219,mat_pla_bed2=57)
+            class Macro:
+                def get_status(self,now):return {'presets':{'PLA':{'hot1':210,'hot2':205,'bed1':60,'bed2':55}}}
+            class Variables:
+                def get_status(self,now):return {'variables':vars}
+            def lookup(name,default=None):
+                if name=='save_variables':return Variables()
+                if name=='gcode_macro _MATERIALS':return Macro()
+                return default
+            obj.printer=SimpleNamespace(lookup_object=lookup)
+            r.cmd('_GEN_QUEUE_INTAKE KIND=shape')
+            request=obj.pending.get_nowait();vars['mat_pla_hot1']=240
+            intake.persist(*request)
+            from r2_durable_queue import DurableQueue
+            journal=DurableQueue(d);self.addCleanup(journal.close)
+            jid,kind,snapshot=journal.queued()[0]
+            self.assertEqual('intake:shape',kind)
+            payload=pp._intake_payload('shape',snapshot,str(root))
+            state,reg,messages,env=QueueLifecycle().make_queue(root)
+            env['_job_report']=lambda *_:None
+            node=copy.deepcopy(FUNCTIONS['_durable_job'])
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])), '<worker>', 'exec'),env)
+            output=env['_durable_job']('shape',payload)()[0]
+            info=pp._peek_file_info(output)
+            self.assertEqual(('219','205','60','57'),tuple(info[k] for k in ('HOTEND','HOTEND_AFTER','BED','BED_AFTER')))
+
+    def test_foreign_slicer_metadata_from_footer_without_fabricating_units(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'foreign.gcode'
+            p.write_text('G90\n;TYPE:Outer wall\nG1 X1 E1\n' + '; filler\n'*50000 +
+                         '; layer_height = 0.16\n; filament_flow_ratio = 0.94\n'
+                         '; initial_layer_speed = 25\n; travel_speed = 150\n'
+                         '; outer_wall_speed = 80%\n; filament_type = PETG\n')
+            v=pp._peek_file_info(str(p))
+            self.assertEqual(('0.16','0.94','25','150','PETG'),tuple(v[k] for k in ('LAYER_HEIGHT','FLOW_RATIO','SPEED_FIRST','SPEED_TRAVEL','MATERIAL')))
+            self.assertNotIn('SPEED_OUTER',v)
+            self.assertIn('LAYER_HEIGHT=0.16',v['_RAW'])
