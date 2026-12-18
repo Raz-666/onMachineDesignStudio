@@ -17,6 +17,13 @@ Warnungen:** [Agentenübergabe 18.12.](AGENTEN-UEBERGABE-2026-12-18.md).
 
 ### Vorrang: Botanicals und Teilaufträge
 
+Paketstand: Update `.108` aus Produktcommit `d28623f5d1b239d6894520561374562ffd0d22b1`,
+`releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.108.zip`, SHA256
+`5cec2b392450a3dcdc184ab73d8bd4e929ebedd0dac350bb114b59cbddb70c99`.
+Paketprüfung 12/12; **nicht vollständig CI-bestätigt**. Der Index ist nur
+ein Teilschritt und implementiert keine fehlenden Inventare oder leere Drucke.
+
+
 Nutzer erlaubt unvollständige Hobby-Sets und geeignete, kenntlich gemachte
 Ersatzteile ausdrücklich; fehlende Teile sind keine Gesamtsperre. Alle bekannten
 Original-Botanical-Sets sollen sichtbar und anwählbar sein. Auch bei völlig
