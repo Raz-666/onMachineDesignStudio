@@ -29,6 +29,10 @@ def rewrite_box_block(lines, lower, upper, *, roles, clearance=0.0,
     travel. The caller owns all higher-level safety obligations. Strings
     returned are complete lines (with their original newline convention).
     """
+    if isinstance(clearance, bool): raise ValueError('invalid clearance')
+    try: clearance = float(clearance)
+    except (TypeError, ValueError, OverflowError) as exc: raise ValueError('invalid clearance') from exc
+    if not math.isfinite(clearance) or clearance < 0: raise ValueError('invalid clearance')
     lines = list(lines)
     try: roles = frozenset(roles)
     except TypeError as exc: raise ValueError('invalid roles') from exc
@@ -62,7 +66,7 @@ def rewrite_box_block(lines, lower, upper, *, roles, clearance=0.0,
         # Expand slightly so coordinate rounding cannot move an emitted bead
         # centreline into the caller's original keep-out.
         parts = split_extrusion_at_box(seg['start'], seg['end'], seg['e'],
-                                       lower, upper, clearance=float(clearance) + 2e-9)
+                                       lower, upper, clearance=clearance + 2e-9)
         if all(p['kind'] == 'extrude' for p in parts):
             output.append(raw)
             continue

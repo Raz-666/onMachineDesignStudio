@@ -37,6 +37,11 @@ class CoinRewrite(unittest.TestCase):
             source = 'G90\n%s\nG1 X0 Y0 Z1\n;TYPE:Solid infill\n%s%s\n' % (mode,before,move)
             with self.subTest(mode=mode), self.assertRaises(ValueError): self.rewrite(source)
 
+    def test_invalid_clearance_rejected_even_with_empty_block(self):
+        for bad in (-1e-9, float('nan'), True, 'bad'):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                rewrite_box_block([], (3,-1,0), (7,1,2), roles={'INFILL-SOLID'}, clearance=bad)
+
     def test_unknown_command_never_partially_returns(self):
         with self.assertRaises(ValueError):
             self.rewrite('G90\nM83\nG1 X0 Y0 Z1\n;TYPE:Solid infill\nG1 X10 E1\nM221 S90\n')
