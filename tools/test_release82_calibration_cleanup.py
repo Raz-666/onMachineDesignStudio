@@ -13,7 +13,7 @@ from test_release80_calibration_heat import CASES,rig,results
 from test_release81_calibration_stop import break_cancel
 
 FAILPOINTS=('_PRINT_CLEANUP','M99106','RESTORE_GCODE_STATE',
-            'SET_PRESSURE_ADVANCE_BASE','SET_VELOCITY_LIMIT','CLEAR_PAUSE')
+            'SET_PRESSURE_ADVANCE_BASE','BASE_SET_VELOCITY_LIMIT','CLEAR_PAUSE')
 
 
 def break_restore(r,name='RESTORE_GCODE_STATE',after=False,condition=None):
@@ -163,10 +163,10 @@ class CleanupLatch(unittest.TestCase):
     def test_mcr_restore_failure_after_velocity_restore_can_retry(self):
         for case in CASES[2:]:
             with self.subTest(tool=case[0]),rig(case)as r:
-                native=break_restore(r,'SET_VELOCITY_LIMIT',condition=lambda p:'MINIMUM_CRUISE_RATIO'in p)
+                native=break_restore(r,'BASE_SET_VELOCITY_LIMIT',condition=lambda p:'MINIMUM_CRUISE_RATIO'in p)
                 with self.assertRaises(r.g.error):r.cmd('M104 S0')
                 self.pending(r);self.assertAlmostEqual(r.f['saved']['velocity'],r.p['toolhead']['max_velocity'])
-                r.g.gcode_handlers['SET_VELOCITY_LIMIT']=native;r.cmd('CANCEL_PRINT');self.cleaned(r)
+                r.g.gcode_handlers['BASE_SET_VELOCITY_LIMIT']=native;r.cmd('CANCEL_PRINT');self.cleaned(r)
                 self.assertAlmostEqual(r.f['saved']['mcr'],r.p['toolhead']['minimum_cruise_ratio'])
 
     def test_state_watcher_does_not_retry_or_bypass_failure_latches(self):

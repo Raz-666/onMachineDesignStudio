@@ -237,13 +237,26 @@ class ColorSeparationTests(unittest.TestCase):
             path.write_text(text.replace('COLOR=RGB_FFFFFF','COLOR=WHITE;M112'))
             with self.assertRaisesRegex(CatalogError,'Farbwechsel'):job.verify_plate(path,record)
 
-    def test_nonpla_and_unknown_color_request_rejected_before_download(self):
+    def test_manual_color_material_and_unknown_mode_contract(self):
+        # Non-PLA is allowed for the strict planner when this actual geometry
+        # needs neither PLA-only supports nor PLA-only bridging. It must never
+        # be silently relabelled as PLA or lose its manual color changes.
+        for material in ('PLA','PETG','ABS','ASA','TPU'):
+            with self.subTest(material=material),tempfile.TemporaryDirectory() as d:
+                files=g.build(colored_source(),basket(),d,**(settings()|dict(material=material)),color_mode='MANUAL')
+                manifest=json.loads(Path(files[-1]).read_text())
+                text=Path(files[0]).read_text()
+                self.assertEqual(manifest['settings']['material'],material)
+                self.assertIn('PRINT_START MATERIAL='+material,text)
+                self.assertIn('_BRICKS_COLOR_CHANGE COLOR=RGB_FFFFFF',text)
+                self.assertTrue(manifest['plates'][0]['filament_plan']['changes'])
         for mode in ('OTHER',None,True):
-            with self.assertRaises(CatalogError):g.parse_request(repr(settings()|dict(color_mode=mode)))
-        http=colored_source()
-        with tempfile.TemporaryDirectory() as d:
-            with self.assertRaises(CatalogError):g.build(http,basket(),d,**(settings()|dict(material='ABS')),color_mode='MANUAL')
-        self.assertEqual(http.calls,[])
+            with self.subTest(mode=mode),tempfile.TemporaryDirectory() as d:
+                http=colored_source()
+                with self.assertRaises(CatalogError):g.build(http,basket(),d,**settings(),color_mode=mode)
+                self.assertEqual(http.calls,[])
+                self.assertEqual(list(Path(d).rglob('*.gcode')),[])
+                with self.assertRaises(CatalogError):g.parse_request(repr(settings()|dict(color_mode=mode)))
 
     def test_stop_during_actual_sample_loop_never_publishes_and_preserves_request(self):
         import inspect

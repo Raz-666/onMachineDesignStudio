@@ -45,10 +45,14 @@ class GeometryTests(unittest.TestCase):
         cfg.read(ROOT/'macros/12_maintenance.cfg')
         old = configparser.RawConfigParser(interpolation=None)
         old.read(FIXTURE)
-        # Active entry unchanged in .41. Replace this assertion at actual migration;
-        # keep frozen fixture and the independent render comparison below forever.
-        self.assertEqual(cfg.get('gcode_macro FLOW_TEST','gcode'),
-                         old.get('gcode_macro FLOW_TEST','gcode'))
+        # The only intentional change is use of the native alias: the public
+        # wrapper freezes machine limits during calibration. Keep the historic
+        # fixture untouched and require every other byte to match.
+        current = cfg.get('gcode_macro FLOW_TEST','gcode')
+        historical = old.get('gcode_macro FLOW_TEST','gcode')
+        self.assertEqual(1, historical.count('SET_VELOCITY_LIMIT ACCEL={acc}'))
+        self.assertEqual(current, historical.replace('SET_VELOCITY_LIMIT ACCEL={acc}',
+                                                     'BASE_SET_VELOCITY_LIMIT ACCEL={acc}'))
 
     def test_legacy_geometry_across_parameter_grid(self):
         cases = [dict(size=size,height=2,flow=flow,speed=60)

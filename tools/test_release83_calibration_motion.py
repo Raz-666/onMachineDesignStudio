@@ -111,7 +111,10 @@ class MotionFreeze(unittest.TestCase):
             r.cmd('SET_LIVE_MINIMUM_CRUISE_RATIO VALUE=0.8\nSET_LIVE_SQUARE_CORNER VALUE=13')
             self.assertEqual(.8,r.p['toolhead']['minimum_cruise_ratio']);self.assertEqual(13,r.p['toolhead']['square_corner_velocity'])
             r.cmd('SET_GLOBAL_ACCEL_PERCENT PERCENT=160');self.assertEqual(160,r.p['save_variables']['variables']['ovf_accel_pct'])
-            r.cmd('SET_INFILL_SPEED PERCENT=180\nSET_INFILL_ACCEL ACCEL=999');self.assertEqual(1.8,r.p['gcode_macro _STATE']['f_infill']);self.assertEqual(888,r.p['toolhead']['max_accel'])
+            r.cmd('SET_INFILL_SPEED PERCENT=180\nSET_INFILL_ACCEL ACCEL=999')
+            saved=r.p['save_variables']['variables']
+            self.assertEqual(180,saved['ovf_infillsparse_spd']);self.assertEqual(999,saved['ovf_infillsparse_acc']);self.assertTrue(saved['ovf_infillsparse_on'])
+            self.assertEqual(777,r.p['toolhead']['max_accel']) # idle feature selection does not override the current global candidate
             self.assertEqual(0,messages(r))
 
     def test_ordinary_printing_and_paused_non_calibration_keep_controls_live(self):
@@ -121,7 +124,8 @@ class MotionFreeze(unittest.TestCase):
                 if state=='paused':r.stats.note_pause()
                 # Explicit normal-print status double, not a calibration reader.
                 for cmd in COMMANDS:r.cmd(cmd)
-                self.assertEqual(150,r.p['toolhead']['max_velocity']);self.assertEqual(888,r.p['toolhead']['max_accel'])
+                self.assertEqual(150,r.p['toolhead']['max_velocity']);self.assertEqual(777,r.p['toolhead']['max_accel'])
+                saved=r.p['save_variables']['variables'];self.assertEqual(180,saved['ovf_infillsparse_spd']);self.assertEqual(999,saved['ovf_infillsparse_acc']);self.assertTrue(saved['ovf_infillsparse_on'])
                 self.assertEqual(.8,r.p['toolhead']['minimum_cruise_ratio']);self.assertEqual(13,r.p['toolhead']['square_corner_velocity'])
                 self.assertEqual(170,r.p['gcode_macro _STATE']['live_velocity']);self.assertEqual(135,r.p['gcode_macro _STATE']['global_flow'])
                 self.assertEqual(160,r.p['save_variables']['variables']['ovf_accel_pct']);self.assertEqual(0,messages(r))

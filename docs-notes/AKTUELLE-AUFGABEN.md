@@ -978,3 +978,48 @@ Werkzeugkette verwenden die eingefrorenen Einstellungen.
 ### Frame-Status und Cake-Verzweigung
 
 - FRAME_LIST meldet bei wartender Anfrage den Status ohne neue Operation; Status nach Ende aktualisiert asynchron. Cake BOTH und Mold BOTH sind branchfähig; nachfolgende Schritte laufen je Zweig. Release-46: 16 Tests lokal bestanden, zusätzlicher Queue-Neustarttest bestanden; beide Ausgänge und Fehler im zweiten Zweig geprüft. Quellenkommentare aktualisiert; Paket .107 12/12 geprüft, vollständige CI separat abwarten.
+
+### Lokaler CI-Gesamtdurchlauf – offen
+
+Der Workflow `.github/workflows/tests.yml` wurde lokal vollständig ohne vorzeitigen
+Abbruch abgearbeitet (162 einzelne Kommandos; Installationsschritt durch vorhandene
+Abhängigkeiten ersetzt, `PYTHONPATH=tools:.cache/arena-tests`). Der Lauf begann vor
+den Testkorrekturen unten und ist **nicht grün**. Release 49 war bereits in Commit
+`2bde38a` korrigiert; die zwei im Folgeauftrag genannten Testnamen gehören dort zu
+Release 49, nicht Release 53. Release 53 hatte stattdessen eine veraltete
+Nicht-PLA-Erwartung; der aktuelle strenge Planner erlaubt Nicht-PLA ohne Stütze/
+Bridge, PLA-only-Stütz- und Bridge-Prüfungen bleiben erhalten. 25/25 gezielt grün.
+Release 82/83 und 41 wurden nach ihren Fehlern ebenfalls gezielt korrigiert und
+bestanden (14/14, 14/14, 16/16); kein erneuter vollständiger Durchlauf liegt vor.
+
+Noch ungeklärt oder nicht vollständig behoben (Nummern = Position im lokalen Lauf):
+
+- 108 `test_release106_profile_writers.py`: veralteter historischer Vergleich
+  zur Optimized-Warteschlange und fehlendes `_GEN_QUEUE_INTAKE`-Testdouble;
+  tatsächlichen dauerhaften Dispatch und Schutz vor Profiländerungen prüfen.
+- 114 `test_release38_originals_and_sources.py`: alte Range-Watcher-Textstelle;
+  aktueller dauerhafter Intake und exakte Bereichsverarbeitung müssen geprüft werden.
+- 116 `test_release42_flow_queue.py`: alter Worker-/RAM-Guard-Test; FIFO,
+  Stop, Busy und RAM inklusive negativer Mutation am aktuellen Worker nachweisen.
+- 123 `r225_audit_fixes.py`: Modulanzahl und Metadata-Selbstheilung; aktuellen
+  Paket- und Metadatenvertrag prüfen, nicht nur Zeichenketten ändern.
+- 125/126 `analyse/golden_baseline.py verify` stable und next: Stringart
+  `by_object`/Ausgabehash weichen ab; Ursache unabhängig analysieren, Golden
+  nicht ungeprüft überschreiben.
+- 127 `r197_gen_sweep.py`: sechs Fehler (Web-LCD-Auswertung/Objektinventar,
+  Worker-/Queue-Annahmen und abgeleitetes Thumbnail); reale Wirkung prüfen.
+- 130 `macro_render_test.py`: Plot-Konvertierung verlangt heute expliziten
+  Ausgabepfad. 131 `r81_golden_check.py`: Range-Ende 999 wird heute strikt
+  abgelehnt. 132 `audit_sweep.py`: Range-Ende 5 überschreitet vier Schichten.
+  Tests auf aktuellen Sicherheitsvertrag umstellen, weitere Fehler danach prüfen.
+- 160/161 `r91_simulate.py`: Texture-Schreibweise, Erkennung/Änderungen und
+  ältere Namensannahme; Ursache und tatsächliche Funktion überprüfen. Der gleiche
+  Befehl steht zweimal im Workflow. 162 `megatest.py`: Range-Rückgabe `None`
+  bei alter Annahme, weitere Fehler möglich.
+
+Weitere Schritte: alle Ursachen vollständig abarbeiten, nach Korrekturen den
+kompletten lokalen Workflow nochmals in einem Durchgang ausführen, erst dann
+Commit pushen und vollständigen GitHub-CI-Lauf des neuesten Commits abwarten.
+Keine Hardwarevalidierung behaupten; Update .107 ist weiterhin nur paketgeprüft,
+**nicht vollständig CI-bestätigt**. Lokale ausführliche Logs lagen während des
+Laufs unter `.cache/arena-ci/` (ignoriert und nicht dauerhaft garantiert).
