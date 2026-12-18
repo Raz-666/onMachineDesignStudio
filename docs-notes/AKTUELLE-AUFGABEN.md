@@ -15,11 +15,14 @@ Warnungen:** [Agentenübergabe 18.12.](AGENTEN-UEBERGABE-2026-12-18.md).
 
 ## Stand und nächste Schritte (18.12.2026, UTC)
 
-- Letztes installierbares Paket ist **.98**, Quellcommit `d12cb54`, ZIP-Commit
-  `7ef3f1f`. Änderungen danach sind im Branch, **nicht** in diesem Paket.
-  [ZIP](https://raw.githubusercontent.com/Raz-666/onMachineDesignStudio/7ef3f1f/releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.98.zip).
-  Vor einem neuen Paket Versionsstempel/PDFs aktualisieren, aus committeter
-  Revision bauen, ZIP- und Installationsprüfungen ausführen und pushen.
+- Letztes geprüftes installierbares Paket ist **.99**, Quellcommit `2ab362e`;
+  `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.99.zip`, SHA256
+  `add6a36698f3f6281a28135ed8243409b531cef61b5ddd6a7f1c378e2273baf9`.
+  74 gezielte Tests, sechs Aufgaben-Konsolidierungstests, Konfigurations- und
+  Menüprüfung, Paketprüfung 12/12 und CRC bestanden; keine Hardwareabnahme.
+  Produktstand einschließlich Blocks, RC-Ansicht und COIN-Diagnose enthalten.
+  Entwickler- und Übergabedokumente liegen im Git, nicht im Produktupdate.
+  Vor weiterem Paket Quellstand gegen ZIP abgleichen und erneut prüfen.
 - Nutzerregel: Entwickelte Funktionen nicht wegen fehlender Testdrucke oder
   physischer Abnahme verstecken; Grenzen benennen, Nutzer entscheidet über
   Test und Druck. Siehe [Generator-Grundregeln](GENERATOR-GRUNDREGELN.md).
