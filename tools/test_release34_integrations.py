@@ -185,16 +185,24 @@ class IntegrationTests(unittest.TestCase):
         printer={'save_variables':{'variables':{}},
                  'gcode_macro _STATE':{'gen_arm':''},
                  'gcode_macro _PREVIEW':{'name':'source.gcode'}}
-        for macro,key in [('GEN_BOTANICALS','botanicals'),('GEN_BLOCKS','blocks')]:
-            body=load_macro('macros/19_bricks.cfg','gcode_macro '+macro)
-            result=render_gcode(body,printer,{'CONFIRM':1})
-            self.assertTrue(any('_GEN_ARM KEY='+key in r for r in result))
-            self.assertFalse(any('VARIABLE='+key+'_nonce' in r for r in result))
-            printer['gcode_macro _STATE']['gen_arm']=key
-            result=render_gcode(body,printer,{'CONFIRM':1})
-            self.assertTrue(any('VARIABLE='+key+'_nonce' in r for r in result))
-            self.assertFalse(any('SDCARD_PRINT_FILE' in r or '_SELECT_FILE' in r for r in result))
-            printer['gcode_macro _STATE']['gen_arm']=''
+        cases=[('GEN_BOTANICALS',{},'botanicalparts','_BOTANICAL_PARTS_REQUEST'),
+               ('GEN_BOTANICALS',{'MODE':'PARTS'},'botanicalparts','_BOTANICAL_PARTS_REQUEST'),
+               ('GEN_BOTANICALS',{'MODE':'AUDIT'},'botanicals','_GEN_QUEUE_INTAKE KIND=botanicals'),
+               ('GEN_BOTANICALS',{'MODE':'NATIVE'},'botanicalnative','_GEN_QUEUE_INTAKE KIND=botanicals'),
+               ('GEN_BLOCKS',{},'blocks','_GEN_QUEUE_INTAKE KIND=blocks')]
+        for macro,options,key,request in cases:
+            with self.subTest(macro=macro,mode=options.get('MODE','default')):
+                body=load_macro('macros/19_bricks.cfg','gcode_macro '+macro)
+                for arm in ('', 'unrelated'):
+                    printer['gcode_macro _STATE']['gen_arm']=arm
+                    result=render_gcode(body,printer,dict(options,CONFIRM=1))
+                    self.assertTrue(any(r.startswith('_GEN_ARM KEY='+key+' ') for r in result),result)
+                    self.assertFalse(any(r.startswith(('_GEN_GO','_GEN_QUEUE_INTAKE','_BOTANICAL_PARTS_REQUEST','SAVE_VARIABLE')) for r in result),result)
+                printer['gcode_macro _STATE']['gen_arm']=key
+                result=render_gcode(body,printer,dict(options,CONFIRM=1))
+                self.assertTrue(any(r.startswith('_GEN_GO KEY='+key) for r in result),result)
+                self.assertTrue(any(r.startswith(request) for r in result),result)
+                self.assertFalse(any(any(token in r for token in ('SDCARD_PRINT_FILE','_SELECT_FILE','PRINT_START','M24')) for r in result),result)
 
     def test_kit_uses_same_fit_not_legacy_clearance(self):
         import r2_postproc as pp
@@ -209,14 +217,67 @@ class IntegrationTests(unittest.TestCase):
             self.assertTrue(Path(path).exists())
 
     def test_new_channels_are_primed_frozen_and_queued(self):
-        text=(ROOT/'tools/r2_postproc.py').read_text()
+        # Execute the actual watcher AST fragments and real queue/journal in an
+        # isolated environment. No watcher, Moonraker, or printer is started.
+        import ast
+        import os
         import r2_postproc as pp
-        for key in ('blocks_nonce','botanicals_nonce'):
-            self.assertIn(key,pp.NONCE_KEYS)
-            self.assertIn(key,text[text.index('_freeze133 ='):text.index("'doctor_nonce')")])
-            self.assertIn(key,text[text.index('last_extra_nonces.update'):text.index('last_extra_nonces.update')+140])
-        self.assertIn('_spawn_job(_extra_kind.title()',text)
-        self.assertNotIn('_sel_line',text[text.index('# .34 imports:'):text.index('# R121: building bricks request')])
+        from r2_durable_queue import DurableQueue
+        from test_queue_lifecycle_block import WATCH, QueueLifecycle
+        keys=('botanicals_nonce','blocks_nonce')
+        self.assertTrue(set(keys).issubset(pp.NONCE_KEYS))
+        def compile_nodes(nodes):
+            return compile(ast.fix_missing_locations(ast.Module(body=copy.deepcopy(nodes),type_ignores=[])), '<watcher fragment>', 'exec')
+        def assign(name):
+            return [n for n in ast.walk(WATCH) if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id==name for t in n.targets)]
+        prime=[n for n in ast.walk(WATCH) if isinstance(n,ast.Expr) and isinstance(n.value,ast.Call)
+               and isinstance(n.value.func,ast.Attribute) and isinstance(n.value.func.value,ast.Name)
+               and n.value.func.value.id=='last_extra_nonces' and n.value.func.attr=='update']
+        self.assertEqual(1,len(prime))
+        freeze=assign('_freeze133');dialogs=assign('_dialog_jobs')
+        filters=[n for n in assign('rv') if isinstance(n.value,ast.DictComp) and any(isinstance(x,ast.Name) and x.id=='_freeze133' for x in ast.walk(n.value))]
+        self.assertEqual((1,1,1),(len(freeze),len(dialogs),len(filters)))
+        loop=[n for n in ast.walk(WATCH) if isinstance(n,ast.For) and isinstance(n.target,ast.Name) and n.target.id=='_extra_kind']
+        self.assertEqual(1,len(loop))
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();(root/'source.gcode').write_text('G1 X1 E1\n')
+            state,registry,messages,env=QueueLifecycle().make_queue(root)
+            journal=DurableQueue(data);self.addCleanup(journal.close)
+            state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+            values={'botanicals_nonce':11,'blocks_nonce':12,'blocks_src':'source.gcode','blocks_x':4,
+                    'botanical_export_mode':'AUDIT'}
+            env.update(_np=values,last_extra_nonces={},rv=dict(values),directory=str(root),os=os,
+                       _file_fix_target=lambda directory,rel:(rel,str(root/rel)),
+                       _preview_key=lambda *args:('source-revision',4),
+                       _durable_job=lambda kind,payload:lambda: [],
+                       _bed_limits=lambda cfg:(0,0,220,220),_gen_nozzle=lambda _:0.4,
+                       _job_tick=lambda:None,_job_report=lambda script:messages.append(script))
+            exec(compile_nodes(prime),env)
+            self.assertEqual({key:values[key] for key in keys},env['last_extra_nonces'])
+            exec(compile_nodes(loop),env)
+            self.assertEqual([],state['queue'])  # stored boot nonces are not replayed
+            values.update(botanicals_nonce=13,blocks_nonce=14)
+            exec(compile_nodes(freeze+dialogs),env)
+            env.update(rv=dict(values),_dialog_ready=False)
+            exec(compile_nodes(filters),env)
+            self.assertTrue(all(key not in env['rv'] for key in keys))
+            exec(compile_nodes(loop),env)
+            self.assertEqual([],state['queue'])  # printing: both nonces frozen
+            env.update(rv=dict(values),_dialog_ready=True)
+            exec(compile_nodes(filters),env)
+            self.assertNotIn('botanicals_nonce',env['rv'])
+            self.assertIn('blocks_nonce',env['rv'])  # explicitly held start dialog only
+            env['rv']=dict(values)
+            exec(compile_nodes(loop),env)
+            self.assertEqual(['Botanicals','Blocks'],[job[0] for job in state['queue']])
+            self.assertEqual({'botanicals_nonce':13,'blocks_nonce':14},env['last_extra_nonces'])
+            entries=journal.queued();self.assertEqual(1,len(entries))
+            self.assertEqual('blocks',entries[0][1])
+            self.assertEqual('source.gcode',entries[0][2]['source'])
+            self.assertEqual(4,entries[0][2]['values']['blocks_x'])
+            exec(compile_nodes(loop),env)
+            self.assertEqual(2,len(state['queue']))  # no duplicate on next poll
+            self.assertFalse(any(any(word in msg for word in ('_SELECT_FILE','SDCARD_PRINT_FILE','PRINT_START','M24')) for msg in messages),messages)
 
 
 if __name__=='__main__':unittest.main(verbosity=2)
