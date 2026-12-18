@@ -193,18 +193,57 @@ class IntroTests(unittest.TestCase):
 
 
 class PresetTests(unittest.TestCase):
-    def test_two_distinct_presets_per_pattern_without_losing_originals(self):
+    def test_curated_library_unique_and_seam_and_user_presets_preserved(self):
+        # Curated source commit 01c4b1c removed repetitive soft copies, not
+        # pattern implementations or the separately exposed seam library.
         text=(ROOT/'macros/17_generator.cfg').read_text()
-        lib=ast.literal_eval(re.search(r'^variable_texture_lib: (.+)$',text,re.M)[1])
-        self.assertEqual(len(lib),226)
+        expected=json.loads((ROOT/'testfixtures/texture_curated_01c4b1c.json').read_text())
+        parsed={}
+        for key in ('texture_lib','texture_lib_seam'):
+            raw=re.search(r'^variable_'+key+r': (.+)$',text,re.M)[1]
+            node=ast.parse(raw,mode='eval').body
+            self.assertIsInstance(node,ast.Dict)
+            names=[ast.literal_eval(k) for k in node.keys]
+            self.assertEqual(len(names),len(set(names)),key)  # detect duplicate literal keys
+            parsed[key]=ast.literal_eval(node)
+            self.assertEqual(expected[key],parsed[key],key)
+            canonical=[json.dumps(v,sort_keys=True) for v in parsed[key].values()]
+            self.assertEqual(len(canonical),len(set(canonical)),key)
+        lib,seam=parsed['texture_lib'],parsed['texture_lib_seam']
+        self.assertEqual(102,len(lib));self.assertEqual(10,len(seam))
+        self.assertFalse(set(lib)&set(seam))
         counts=Counter(p['texture_pattern'] for p in lib.values())
-        self.assertEqual(len(counts),113);self.assertEqual(set(counts.values()),{2})
-        for name,p in lib.items():
+        self.assertEqual(set(counts.values()),{1})
+        self.assertFalse(any(name.endswith(' sanft') for name in lib))
+        seam_counts=Counter(p['texture_pattern'] for p in seam.values())
+        self.assertEqual({'SEAM_BARK','SEAM_RIDGE','SEAM_NIET','SEAM_SUTURE','SEAM_ZIP'},set(seam_counts))
+        self.assertEqual({2},set(seam_counts.values()))
+        for name,preset in seam.items():
             if name.endswith(' sanft'):continue
-            q=lib[name+' sanft']
-            self.assertEqual(p['texture_pattern'],q['texture_pattern'])
-            self.assertLess(q['texture_amp'],p['texture_amp'])
-            self.assertNotEqual((p['texture_scale'],p['texture_amp']),(q['texture_scale'],q['texture_amp']))
+            softer=seam[name+' sanft']
+            self.assertEqual(preset['texture_pattern'],softer['texture_pattern'])
+            self.assertLess(softer['texture_amp'],preset['texture_amp'])
+
+        # Real macro and parser: a user variant stays on its own shelf through
+        # save and library/seam loads; no print or selection is invoked.
+        from test_release43_flow_sd import Rig
+        from copy import deepcopy
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d);r.register('_PACE',lambda c:None,extended=True)
+            saved=r.p['save_variables']['variables']
+            user={'MeinLook':{'texture_mode':'BUMPS','texture_pattern':'WAVES','texture_amp':0.123}}
+            saved['texture_user_presets']=deepcopy(user)
+            saved.update(texture_mode='BUMPS',texture_pattern='RIDGES',texture_amp=0.31)
+            originals=deepcopy(r.p['gcode_macro _GEN_PRESET'])
+            r.cmd('_GEN_PRESET GEN=texture ACTION=save NAME=Eigener')
+            self.assertEqual(user['MeinLook'],saved['texture_user_presets']['MeinLook'])
+            self.assertIn('Eigener01',saved['texture_user_presets'])
+            for shelf in ('lib','seam','user'):
+                before=deepcopy(saved['texture_user_presets'])
+                r.cmd('_GEN_PRESET GEN=texture ACTION=load SRC='+shelf+' SLOT=0')
+                self.assertEqual(before,saved['texture_user_presets'])
+            self.assertEqual(originals,r.p['gcode_macro _GEN_PRESET'])
+            self.assertFalse(any(n in ('SDCARD_PRINT_FILE','_SELECT_FILE','M24') for n,_ in r.events))
 
 
 if __name__=='__main__':unittest.main()
