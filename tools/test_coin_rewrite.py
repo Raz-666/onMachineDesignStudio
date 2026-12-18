@@ -31,11 +31,53 @@ class CoinRewrite(unittest.TestCase):
         with self.assertRaises(ValueError):
             rewrite_box_block(source.splitlines(), (3,-1,0), (7,1,2), roles={'WALL-OUTER'})
 
-    def test_reject_absolute_e_and_retract_debt(self):
-        for mode, before, move in [('M82', 'G92 E0\n', 'G1 X10 E1'),
-                                    ('M83', 'G1 E-0.5\n', 'G1 X10 E1')]:
+    def test_reject_retract_debt(self):
+        for mode, before, move in [('M83', 'G1 E-0.5\n', 'G1 X10 E1')]:
             source = 'G90\n%s\nG1 X0 Y0 Z1\n;TYPE:Solid infill\n%s%s\n' % (mode,before,move)
             with self.subTest(mode=mode), self.assertRaises(ValueError): self.rewrite(source)
+
+    def test_absolute_e_reset_and_following_retract(self):
+        source = ('G90\nM82\nG92 E100\nG1 X0 Y0 Z1 F600\n;TYPE:Solid infill\n'
+                  'G1 X10 E101 F1200\nG1 E100.5\nG1 E101\nG1 X11 E101.1\n')
+        lines, count = self.rewrite(source)
+        self.assertEqual(count, 1)
+        self.assertIn('M83\n', lines)
+        self.assertIn('G92 E101\n', lines)
+        segments = reconstruct_deposition(lines, initial_retract=0)
+        self.assertEqual(3, len(segments))
+        self.assertAlmostEqual(sum(s['e'] for s in segments), .7)
+        self.assertAlmostEqual(segments[-1]['e'], .1)
+
+    def test_arc_cut_uses_klipper_chords(self):
+        source = ('G90\nM83\nG1 X10 Y0 Z1 F900\n;TYPE:Solid infill\n'
+                  'G3 X-10 Y0 I-10 J0 E1 F1200\nG1 X-11 E0.1\n')
+        lines, count = rewrite_box_block(source.splitlines(keepends=True), (-3, 0, 0),
+                    (3, 11, 2), roles={'INFILL-SOLID'}, arc_resolution=1.)
+        self.assertEqual(count, 1)
+        result = reconstruct_deposition(lines, initial_retract=0, arc_resolution=1.)
+        self.assertTrue(all(s['end'][0] <= -3 or s['start'][0] >= 3 or
+                            s['end'][1] == 0 for s in result))
+        self.assertAlmostEqual(result[-1]['e'], .1)
+        self.assertTrue(all(s['feed'] == 1200 for s in result))
+
+    def test_real_generated_body_with_r2_pairs(self):
+        import tempfile
+        from pathlib import Path
+        import r2_postproc as pp
+        with tempfile.TemporaryDirectory() as d:
+            name, _ = pp.make_shape(shape='SQUARE', size_x=40, size_y=40, height=3, out_dir=d)
+            lines = Path(name).read_text().splitlines(keepends=True)
+            first = next(i for i, line in enumerate(lines) if line.startswith(';LAYER_CHANGE'))
+            body = ['G90\n', 'M83\n'] + [line for line in lines[first:] if line.strip() != 'PRINT_END']
+            before = reconstruct_deposition(body, initial_retract=0, arc_resolution=1., paired_r2_retract=True)
+            out, count = rewrite_box_block(body, (100,100,.5), (120,120,2.5),
+                roles={'INFILL-SOLID','INFILL-SPARSE'}, arc_resolution=1., paired_r2_retract=True)
+            after = reconstruct_deposition(out, initial_retract=0, arc_resolution=1., paired_r2_retract=True)
+            self.assertGreater(count, 0)
+            self.assertLess(sum(s['e'] for s in after), sum(s['e'] for s in before))
+            for role in ('WALL-OUTER','WALL-INNER','SUPPORT'):
+                self.assertEqual([s['e'] for s in before if s['role']==role],
+                                 [s['e'] for s in after if s['role']==role])
 
     def test_invalid_clearance_rejected_even_with_empty_block(self):
         for bad in (-1e-9, float('nan'), True, 'bad'):

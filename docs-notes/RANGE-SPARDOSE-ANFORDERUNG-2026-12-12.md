@@ -202,3 +202,15 @@ Auch eine Infill-Kennung beweist nicht, dass Material gefahrlos entfernt
 werden kann. Firmware-Retracts im vollständigen Body und absolute E-Schnitte
 werden von diesem Schreiber nicht unterstützt. Er ist nicht mit Range
 verbunden; COIN bleibt gesperrt und es wird keine Druckdatei publiziert.
+
+## Erweiterter Bahn-Schreiber
+
+Der isolierte Schreiber behandelt inzwischen auch absolute E-Ziele: Er schaltet
+für einen Schnitt vorübergehend auf relatives E und stellt das ursprüngliche
+absolute E-Ziel mit `G92 E` wieder her. Klipper-Bögen werden bei angegebener
+Bogenauflösung in dieselben Planner-Sehnen zerlegt und geschnitten. Unter dem
+expliziten R2-Vertrag lassen sich außerdem gepaarte G10/G11-Reisen eines ganzen
+erzeugten Shape-Körpers verarbeiten. Tests rekonstruieren die Ausgabe erneut,
+prüfen Rücknahmen nach absoluten Schnitten und vergleichen Außenwand-,
+Innenwand- und Stützextrusion. Der Schreiber ist weiterhin nicht mit Range
+verbunden; der normale COIN-Testzugang bleibt unverändert offen.
