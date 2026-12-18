@@ -33,9 +33,9 @@ der Implementierung auf nötige gezielte Prüfungen begrenzen; Nutzer wünscht d
 ausführlichen Tests am Ende. Zwischenständen regelmäßig sichern.
 
 
-- Letztes geprüftes installierbares Paket ist **.106**, Quellcommit `3f667ec`;
-  `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.106.zip`, SHA256
-  `c6602b35edb66aee466ecfdf1027c410f63abcd129d5976dfe10ee2a51d30c5c`.
+- Letztes geprüftes installierbares Paket ist **.107**, Quellcommit `14ad5dd`;
+  `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.107.zip`, SHA256
+  `15047914706a65867835705aa49016c29f154a7157898807280b0abda3cbe991`.
   31 Auswahltests, 54 weitere gezielte Tests, Validator, ZIP-Prüfung 12/12 und
   CRC bestanden; vorher .101: 59 gezielte Coin/Range-Tests; keine Hardwareabnahme. Breite Tests wie gewünscht später.
   Entwickler- und Übergabedokumente liegen im Git, nicht im Produktupdate.
@@ -974,3 +974,7 @@ Werkzeugkette verwenden die eingefrorenen Einstellungen.
 ### Pilotnamen und aktuelle Kollisionsregel
 
 - Release-36-Tests prüfen Markerketten, `B`-Kollisionen, atomare Veröffentlichung, Aufräumen und nicht erratene Altdaten. Fehler gefunden und behoben: Die 26.36-Pilot-Toolpräfixe gingen in der Kette verloren; unbekannte Werte heißen explizit `TexX`, `Runknown`, `BlkX`, `FrmX`. Keine bestehenden Dateien umbenannt. Lokal 15 Tests und 6 Dokumentationstests, Paketprüfung .106 12/12; vollständige CI separat abwarten.
+
+### Frame-Status und Cake-Verzweigung
+
+- FRAME_LIST meldet bei wartender Anfrage den Status ohne neue Operation; Status nach Ende aktualisiert asynchron. Cake BOTH und Mold BOTH sind branchfähig; nachfolgende Schritte laufen je Zweig. Release-46: 16 Tests lokal bestanden, zusätzlicher Queue-Neustarttest bestanden; beide Ausgänge und Fehler im zweiten Zweig geprüft. Quellenkommentare aktualisiert; Paket .107 12/12 geprüft, vollständige CI separat abwarten.
