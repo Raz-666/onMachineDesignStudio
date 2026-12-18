@@ -208,12 +208,19 @@ class MenuSyncReadOnly(unittest.TestCase):
             output = root / 'menu_structure.json'
             cfg.write_text('[menu __main]\ntype: list\nname: First\n')
             menu_json_export.export(cfg, output)
+            page = root / 'index.html'
+            page.write_text('const EMBEDDED_MENU_JSON = ' + json.dumps(json.loads(output.read_text())) + ';\n')
             with mock.patch.object(menu_sync_check, 'LCD_MENU', str(cfg)), \
-                 mock.patch.object(menu_sync_check, 'COMMITTED', str(output)):
+                 mock.patch.object(menu_sync_check, 'COMMITTED', str(output)), \
+                 mock.patch.object(menu_sync_check, 'EMBEDDED_PAGE', str(page)):
                 original = output.read_bytes()
                 with contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(0, menu_sync_check.main())
                 self.assertEqual(original, output.read_bytes())
+                page.write_text('const EMBEDDED_MENU_JSON = {};\n')
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(1, menu_sync_check.main())
+                page.write_text('const EMBEDDED_MENU_JSON = ' + json.dumps(json.loads(output.read_text())) + ';\n')
                 cfg.write_text('[menu __main]\ntype: list\nname: Changed\n')
                 changed_cfg = cfg.read_bytes()
                 with contextlib.redirect_stdout(io.StringIO()):

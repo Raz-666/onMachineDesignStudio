@@ -63,9 +63,17 @@ class MachineLimitSync(unittest.TestCase):
         self.r.register('_OPT_PROMPT_RESOLVE',lambda c:None,extended=True)
         sv=self.r.p['save_variables']['variables'];before=deepcopy(self.th)
         sv['depot_preset']=dict(velocity_on=True,min_cruise_on=True,square_corner_on=True)
-        self.cmd('_PROFILE_APPLY SRC=depot');self.assertEqual(before,self.th)
-        sv['default_preset_1']='broken';self.cmd('_PROFILE_APPLY SRC=default N=1');self.assertEqual(before,self.th)
-        sv['file_profiles']={'part.gcode':'broken'};self.cmd('_PROFILE_APPLY SRC=file FILE=part.gcode');self.assertEqual(before,self.th)
+        with self.assertRaisesRegex(self.r.g.error,'Profile rejected'):
+            self.cmd('_PROFILE_APPLY SRC=depot')
+        self.assertEqual(before,self.th)
+        sv['default_preset_1']='broken'
+        with self.assertRaisesRegex(self.r.g.error,'Profile rejected'):
+            self.cmd('_PROFILE_APPLY SRC=default N=1')
+        self.assertEqual(before,self.th)
+        sv['file_profiles']={'part.gcode':'broken'}
+        self.cmd('_PROFILE_APPLY SRC=file FILE=part.gcode')
+        self.assertEqual(before,self.th)
+        self.assertFalse(any(n == 'BASE_SET_VELOCITY_LIMIT' for n,_ in self.r.events))
 
     def test_profile_roundtrip_retains_released_cap(self):
         from test_release106_profile_writers import seed
@@ -130,9 +138,12 @@ class MachineLimitSync(unittest.TestCase):
         self.assertEqual((205,.3,4,3200),(self.th['max_velocity'],self.th['minimum_cruise_ratio'],self.th['square_corner_velocity'],self.s['live_accel_cap']))
         self.r.register('_OPT_PROMPT_RESOLVE',lambda c:None,extended=True)
         self.r.p['save_variables']['variables']['depot_preset']=dict(machine_mcr=1, machine_velocity=240)
-        self.r.events.clear();self.cmd('_PROFILE_APPLY SRC=depot')
-        self.assertEqual(240,self.th['max_velocity']);self.assertEqual(.3,self.th['minimum_cruise_ratio'])
-        self.assertTrue(any(n=='RESPOND' and 'invalid machine values' in p.get('MSG','') for n,p in self.r.events))
+        before=deepcopy(self.th);saved=deepcopy(self.r.p['save_variables']['variables'])
+        self.r.events.clear()
+        with self.assertRaisesRegex(self.r.g.error,'Profile rejected'):
+            self.cmd('_PROFILE_APPLY SRC=depot')
+        self.assertEqual(before,self.th)
+        self.assertEqual(saved,self.r.p['save_variables']['variables'])
 
     def test_bad_display_values_do_not_change_runtime_or_saved_preferences(self):
         for cmd in ('SET_LIVE_VELOCITY VELOCITY=-2', 'SET_LIVE_MINIMUM_CRUISE_RATIO VALUE=1',

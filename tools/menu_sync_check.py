@@ -28,6 +28,7 @@ REPO = os.path.dirname(HERE)
 LCD_MENU = os.path.join(REPO, 'menus', 'lcd_menues.cfg')
 EXPORT_TOOL = os.path.join(HERE, 'menu_json_export.py')
 COMMITTED = os.path.join(REPO, 'web', 'menu_structure.json')
+EMBEDDED_PAGE = os.path.join(REPO, 'web', 'index.html')
 
 
 def export_to_temp():
@@ -59,9 +60,8 @@ def main():
 
     c_sha, r_sha = sha(committed), sha(regenerated)
     if c_sha == r_sha:
-        page = os.path.join(REPO, 'web', 'index.html')
         try:
-            with open(page, encoding='utf-8') as source:
+            with open(EMBEDDED_PAGE, encoding='utf-8') as source:
                 match = re.search(r'^const EMBEDDED_MENU_JSON = (.*);$', source.read(), re.M)
             if not match or json.loads(match.group(1)) != json.loads(committed):
                 raise ValueError('embedded JSON differs from menu export')

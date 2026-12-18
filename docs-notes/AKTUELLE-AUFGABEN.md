@@ -935,3 +935,18 @@ Nach reinen Z-Fahrten kann ein zusätzlicher XY-Reiseweg zum Profilpunkt
 entstehen; eine Hindernisprüfung findet nicht statt. Ist der Startpunkt
 unbekannt, bleibt die erste Bewegung bei der bisherigen Näherung. Queue und
 Werkzeugkette verwenden die eingefrorenen Einstellungen.
+
+### CI-Fortsetzung nach Auswahl-Suite
+
+- 31 Auswahltests bestehen lokal. CI-Lauf `50225443664` für `05b40a2`
+  scheiterte zunächst am Testfixture des erweiterten Menü-Sync-Checks; Fixture
+  ist repariert und prüft nun auch veraltetes eingebettetes Menü. Weitere
+  lokal gefundene Profiltests prüfen jetzt die tatsächliche atomare Ablehnung
+  ungültiger Werte, statt teilweise Anwendung zu erwarten.
+- Der lokale CI-Host-Schritt bleibt bei `tools/test_live_menu_usability.py`
+  mit drei Fehlern stehen: fünf `__free_*`-Retract-Steuerelemente und
+  „LIVE frei“ stehen im heutigen LCD-Menü, der Test erwartet deren Abwesenheit.
+  Fachliche Historie und Verhalten prüfen, bevor Produkt oder Erwartungen
+  geändert werden; nicht blind lockern. Weitere CI-Schritte sind ungeprüft.
+- `M117 [!]` wird im UI-Testdouble als Anzeigeereignis erfasst; die Akzeptanz
+  dieses konkreten Freitexts durch installierte Firmware ist damit nicht belegt.
