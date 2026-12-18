@@ -172,31 +172,95 @@ class GcodeTests(unittest.TestCase):
             self.assertEqual(list(self.root.rglob('*.gcode')),[])
 
     def test_multi_plate_cancel_removes_all_staging_not_old_output(self):
-        old=self.build();oldbytes={f:Path(f).read_bytes() for f in old}
+        old=self.build()
+        def snapshot():
+            return {p.relative_to(self.root):p.read_bytes() for p in self.root.rglob('*') if p.is_file()}
+        before=snapshot()
+        old_manifest=json.loads(Path(old[-1]).read_text())
+        previews=[]
+        for record in old_manifest['plates']:
+            if record.get('preview_file'):
+                preview=Path(old[-1]).parent/record['preview_file']
+                self.assertTrue(preview.read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
+                self.assertEqual(record['preview_sha256'],hashlib.sha256(preview.read_bytes()).hexdigest())
+                previews.append(preview)
+        self.assertTrue(previews)  # exercise the .png.gcode distinction
+        plate_paths={Path(path).relative_to(self.root) for path in old[:-1]}
+        self.assertEqual(plate_paths,{p for p in before if str(p).endswith('.gcode') and not str(p).endswith('.png.gcode')})
+        hit=[]
         def tick():
             stages=list(self.root.glob('Bricks/.original-gcode-*'))
-            if any(list(p.rglob('*.r2tmp')) for p in stages):raise InterruptedError('STOP')
+            if any(list(p.rglob('*.r2tmp')) for p in stages):
+                hit.append(True)
+                raise InterruptedError('STOP')
         with self.assertRaises(InterruptedError):self.build(basket(2),tick=tick)
-        self.assertEqual({f:Path(f).read_bytes() for f in old},oldbytes)
+        self.assertTrue(hit)  # cancellation really occurred during staging
+        self.assertEqual(before,snapshot())  # includes manifest, plan and previews byte-for-byte
         self.assertEqual(list(self.root.glob('Bricks/.original-gcode-*')),[])
-        self.assertEqual(len(list(self.root.rglob('*.gcode'))),1)
+        self.assertFalse(list(self.root.rglob('*.r2tmp')))
+        self.assertFalse(list(self.root.rglob('.r2-preview-*')))
 
     def test_no_clobber_empty_existing_directory_and_version_names(self):
         existing=self.root/'Bricks/OriginalGcode-V0001';existing.mkdir(parents=True)
         files=self.build();self.assertIn('OriginalGcode-V0002',files[0]);self.assertTrue(existing.is_dir())
         self.assertEqual(list(existing.iterdir()),[])
 
-    def test_missing_later_source_and_decorated_geometry_no_partial_success(self):
+    def test_decorated_geometry_is_rejected_not_substituted(self):
         for proof in [dict(texture_mapping_present=True),dict(fixed_face_palette={'4':'#FFFFFF'})]:
-            with patch.object(lego,'part_mesh',return_value=(prism(self.ring),proof)):
+            with self.subTest(proof=proof),patch.object(lego,'part_mesh',return_value=(prism(self.ring),proof)):
                 with self.assertRaises(CatalogError):self.build()
-        missing=basket()+[dict(id='missing',quantity=1,color=4,data={'part_num':'missing'})]
-        from r2_bricks_job import BricksJobError
-        with self.assertRaises(BricksJobError) as failed:self.build(missing)
-        report=json.loads(Path(failed.exception.report).read_text())
-        self.assertEqual(report['blocked_rows'],1)
-        self.assertEqual(report['failures'][0]['part'],'missing')
         self.assertEqual(list(self.root.rglob('*.gcode')),[])
+
+    def test_missing_later_source_reports_partial_without_substitution(self):
+        import csv
+        from r2_bricks_job import BricksJobError,build as whole_build
+        self.http.pages[lego.BASE+'parts/missing/']=dict(external_ids={'LDraw':['missing']})
+        rows=basket()+[dict(id='missing',quantity=2,color=4,data={'part_num':'missing'})]
+        frozen=deepcopy(rows)
+        files=self.build(rows)
+        manifest_path=Path(files[-1]);manifest=json.loads(manifest_path.read_text())
+        self.assertEqual(frozen,rows)
+        self.assertFalse(manifest['complete_parts_list'])
+        self.assertFalse(manifest['autostart'])
+        self.assertFalse(manifest['quantity_check']['exact'])
+        self.assertEqual((3,1,2,1),tuple(manifest['quantity_check'][k] for k in
+                         ('requested_instances','generated_instances','requested_rows','generated_rows')))
+        self.assertEqual([],manifest['failed_parts'])
+        omitted=manifest['missing_parts']
+        self.assertEqual(1,len(omitted))
+        self.assertEqual((2,'missing','4',2),tuple(omitted[0][k] for k in ('position','part','color','quantity')))
+        self.assertIn('no substitute',omitted[0]['reason'])
+        self.assertEqual(['fixture'],[part['id'] for part in manifest['parts']])
+        instances=[instance for plate in manifest['plates'] for instance in plate['instances']]
+        self.assertEqual([('fixture','4',1)],[(i['part'],i['color'],i['copy']) for i in instances])
+        self.assertEqual(len(manifest['plates']),len(files)-1)
+        for path,plate in zip(files[:-1],manifest['plates']):
+            self.assertTrue(Path(path).is_file())
+            self.assertEqual(plate['gcode_sha256'],hashlib.sha256(Path(path).read_bytes()).hexdigest())
+            self.assertTrue(plate['extrusion_check']['exact'])
+        with (manifest_path.parent/'BOM.csv').open(newline='') as stream:
+            bom=list(csv.DictReader(stream))
+        self.assertEqual([('fixture','1','1'),('missing','2','0')],
+                         [(r['part'],r['requested'],r['generated']) for r in bom])
+        plan=(manifest_path.parent/'DRUCKPLAN.md').read_text()
+        self.assertIn('Teilauftrag',plan);self.assertIn('2 x missing, Farbe 4',plan)
+        reports=list(self.root.rglob('pruefung.json'));self.assertEqual(1,len(reports))
+        report=json.loads(reports[0].read_text())
+        self.assertEqual('BLOCKED',report['status']);self.assertFalse(report['complete'])
+        self.assertFalse(report['actual_gcode']);self.assertFalse(report['partial_gcode_published'])
+        self.assertEqual(1,report['blocked_rows'])
+        self.assertEqual(('missing','CatalogSourceMissing'),(report['failures'][0]['part'],report['failures'][0]['error_type']))
+        self.assertEqual([],list(self.root.glob('Bricks/.original-gcode-*')))
+        # Call the whole-job API explicitly with partial output disabled.
+        strict=self.root/'strict'
+        with self.assertRaises(BricksJobError) as failed:
+            whole_build(self.http,rows,strict,g._build_batch,settings(),allow_partial=False)
+        strict_report=json.loads(Path(failed.exception.report).read_text())
+        self.assertEqual('BLOCKED',strict_report['status'])
+        self.assertEqual('missing',strict_report['failures'][0]['part'])
+        self.assertFalse(strict_report['partial_gcode_published'])
+        self.assertEqual([],list(strict.rglob('*.gcode')))
+        self.assertEqual([],list(strict.glob('Bricks/.original-gcode-*')))
 
     def test_actual_bridge_fan_and_speed_cap_nonpla_blocks(self):
         self.http=source(prism(self.ring,0,2)+prism(box(0,0,12,12),2,2.4))
