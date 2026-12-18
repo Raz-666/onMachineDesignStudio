@@ -107,9 +107,13 @@ class GeneratedRegression(unittest.TestCase):
             path.write_text('_FILE_INFO TYPES=WALL-OUTER,C1,C2,C9,INFILL-SOLID\nM83\nG1 X1 Y1 Z0.2 E.1 F1000\n')
             pp._gen_normalize_speeds(str(path))
             info=pp._peek_file_info(str(path))
-            self.assertEqual('WALL-OUTER,C1,C2,C9,INFILL-SOLID',info['TYPES'])
+            # The preview merges declared and discovered features as an
+            # inventory; its deterministic sort is not a priority/order contract.
+            features=info['TYPES'].split(',')
+            self.assertCountEqual(['WALL-OUTER','C1','C2','C9','INFILL-SOLID'],features)
             for key in ('FS_WALL_OUTER','FA_WALL_OUTER','FS_C1','FA_C1','FS_C2','FA_C2','FS_C9','FA_C9','FS_INFILL_SOLID','FA_INFILL_SOLID'):
                 self.assertIn(key,info)
+                self.assertEqual(60.0 if key.startswith('FS_') else 1500.0,float(info[key]),key)
 
     def test_rerange_counts_commented_generated_floor_and_cap_markers(self):
         with tempfile.TemporaryDirectory() as d:
