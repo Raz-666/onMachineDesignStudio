@@ -33,9 +33,9 @@ der Implementierung auf nötige gezielte Prüfungen begrenzen; Nutzer wünscht d
 ausführlichen Tests am Ende. Zwischenständen regelmäßig sichern.
 
 
-- Letztes geprüftes installierbares Paket ist **.104**, Quellcommit `ba6a741`;
-  `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.104.zip`, SHA256
-  `e956999f4dcc683f9ad2a74db3852f894413636f86d277c87dd89555c7b60414`.
+- Letztes geprüftes installierbares Paket ist **.105**, Quellcommit `d2ef178`;
+  `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.105.zip`, SHA256
+  `e7cb94694d2f16ec081a249dda99c2d1cc70ac455db0073c9d4b29bba31adc70`.
   31 Auswahltests, 54 weitere gezielte Tests, Validator, ZIP-Prüfung 12/12 und
   CRC bestanden; vorher .101: 59 gezielte Coin/Range-Tests; keine Hardwareabnahme. Breite Tests wie gewünscht später.
   Entwickler- und Übergabedokumente liegen im Git, nicht im Produktupdate.
@@ -966,3 +966,7 @@ Werkzeugkette verwenden die eingefrorenen Einstellungen.
   auch im installierbaren Handbuch dokumentiert.
 
 - Nächster lokaler CI-Blocker nach dem Menü: `test_shape_stencil_regressions.py::test_normalizer_keeps_numbered_feature_values` erwartet eine andere Reihenfolge von `TYPES`; Inhalt ist identisch. Ursache und Vertrag prüfen, bevor Erwartungen geändert werden.
+
+### CI-Nacharbeit: Release-31-Regressionsprüfung
+
+- Die Callbacktests führen die realen Callbackkörper mit ergänzten Abhängigkeiten aus und prüfen Metadaten vor Fertigmeldung sowie Fehlverhalten ohne Auswahl/Fertigmeldung. Der Index wurde aus der aktuellen Konfiguration regeneriert und das PDF neu erstellt. 13 Release-31- und 6 Dokumentationstests lokal bestanden; Paket .105: 12/12 Paketchecks. CI-Status für den neuesten Commit separat prüfen.
