@@ -29543,9 +29543,37 @@ def _peek_file_info(path):
     # recognizable feature markers, including those near the end of a print.
     features = set(filter(None, info.get('TYPES', '').split(',')))
     discovered = {}
+    heater_values = {'HOT': [], 'BED': []}
+    heater_overflow = {'HOT': False, 'BED': False}
+    def record_target(kind, value):
+        if not math.isfinite(value) or not 0 <= value <= 500: return
+        val = '%g' % value
+        if val in heater_values[kind]: return
+        if len(heater_values[kind]) < 12: heater_values[kind].append(val)
+        else: heater_overflow[kind] = True
     try:
         with open(path, 'r', errors='replace') as source:
             for line in source:
+                # Distinct explicit numeric targets across the whole file,
+                # including later changes and heater-off commands. These are
+                # an inventory, not a claim about when/if macros execute.
+                code = line.split(';', 1)[0].strip().upper()
+                command = re.match(r'^M(104|109|140|190)(?=\s|[STR]|$)', code)
+                if command:
+                    words = dict((k, float(v)) for k, v in re.findall(
+                        r'([STR])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))(?![A-Z0-9._{])', code[command.end():]))
+                    target = words.get('S', words.get('R'))
+                    if target is not None and (command.group(1) in ('140','190') or words.get('T', 0) == 0):
+                        record_target('HOT' if command.group(1) in ('104','109') else 'BED', target)
+                elif re.match(r'^SET_HEATER_TEMPERATURE(?:\s|$)', code):
+                    heater = re.search(r'\bHEATER=(EXTRUDER|HEATER_BED)(?=\s|$)', code)
+                    target = re.search(r'\bTARGET=([+]?(?:\d+(?:\.\d*)?|\.\d+))(?![A-Z0-9._{])', code)
+                    if heater and target:
+                        record_target('HOT' if heater.group(1) == 'EXTRUDER' else 'BED', float(target.group(1)))
+                elif re.match(r'^PRINT_START(?:\s|$)', code):
+                    for key, kind in (('HOTEND_FIRST','HOT'),('HOTEND_AFTER','HOT'),('BED','BED'),('BED_AFTER','BED')):
+                        word = re.search(r'\b' + key + r'=([+]?(?:\d+(?:\.\d*)?|\.\d+))(?![A-Z0-9._{])', code)
+                        if word: record_target(kind, float(word.group(1)))
                 setting = CFG_RE.match(line)
                 if setting and setting.group(1) in CFG_KEYS:
                     field = CFG_KEYS[setting.group(1)]
@@ -29609,7 +29637,7 @@ def _peek_file_info(path):
                 if m.group(1) in ('104', '109'):
                     if words.get('T', 0) == 0 and first_layer and hot == 0:
                         hot = v
-                elif bed == 0:
+                elif first_layer and bed == 0:
                     bed = v
         m = re.match(r'^M106(?=\s|[SP]|$)', code)
         if m:
@@ -29620,11 +29648,11 @@ def _peek_file_info(path):
     # files sliced with the R2 script heat via PRINT_START parameters instead of M104
     for l in head.split('\n'):
         if l.startswith('PRINT_START'):
-            m = re.search(r'BED=([\d.]+)', l)
-            if m and bed == 0:
+            m = re.search(r'\bBED=([\d.]+)', l)
+            if m:
                 bed = float(m.group(1))
             m = re.search(r'\bHOTEND_FIRST=([\d.]+)', l)
-            if m and hot == 0:
+            if m:
                 hot = float(m.group(1))
             m = re.search(r'\bHOTEND_AFTER=([\d.]+)', l)
             if m: hot_after = float(m.group(1))
@@ -29636,6 +29664,9 @@ def _peek_file_info(path):
     info['BED'] = f'{bed:g}'
     info['BED_AFTER'] = f'{bed_after:g}'
     info['FAN'] = f'{fan:g}'
+    for kind in ('HOT', 'BED'):
+        info['TARGETS_' + kind] = ','.join(heater_values[kind]) or '-'
+        info['TARGETS_' + kind + '_MORE'] = '1' if heater_overflow[kind] else '0'
     # R64: pen-plotter files -> the Pre-Print > File menu grows the plotter group
     if 'R2-PLOT' in head:
         info['PLOT'] = '1'
@@ -32877,7 +32908,7 @@ def _intake_payload(kind, snapshot, directory):
         if not revision or _preview_key('', source) != revision:
             raise ValueError('Queued source snapshot changed or is unavailable')
     payload = {'source': rel, 'revision': list(revision)}
-    if kind in ('shape', 'seal', 'ties', 'angles') and 'r2_material_temperatures' in values:
+    if kind in ('shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'giftbox', 'labels', 'litho', 'colorpic', 'stencil', 'mold', 'brickkit') and 'r2_material_temperatures' in values:
         try:
             temperatures = json.loads(values['r2_material_temperatures'])
             expected = {'bed1', 'bed2', 'hot1', 'hot2'}
@@ -36023,6 +36054,9 @@ def watch(directory, interval=5.0, once=False):
                             any(not isinstance(n, str) or os.path.basename(n) != n for n in names)):
                         raise ValueError('labels returned invalid output names')
                     staged = [os.path.join(private, n) for n in names]
+                    if 'material_temperatures' in payload:
+                        for generated in staged:
+                            _freeze_generated_temperatures(generated, payload['material_temperatures'])
                     _finalize_before_ready(staged)
                     stem = _safe_label_name(payload['texts'][0]) or 'Labels'
                     stem = re.sub(r'[^A-Za-z0-9-]', '', stem).strip('-') or 'Labels'
@@ -36087,7 +36121,7 @@ def watch(directory, interval=5.0, once=False):
                         staged = [output]
                     if any(os.path.dirname(os.path.abspath(path)) != os.path.abspath(private) for path in staged):
                         raise ValueError('generator returned invalid output path')
-                    if kind in ('shape', 'seal', 'ties', 'angles') and 'material_temperatures' in payload:
+                    if 'material_temperatures' in payload:
                         for generated in staged:
                             _freeze_generated_temperatures(generated, payload['material_temperatures'])
                     _finalize_before_ready(staged)
@@ -36151,6 +36185,9 @@ def watch(directory, interval=5.0, once=False):
                     if not names or any(not isinstance(name, str) or os.path.basename(name) != name for name in names):
                         raise ValueError('kit returned invalid output names')
                     staged = [os.path.join(private, name) for name in names]
+                    if 'material_temperatures' in payload:
+                        for generated in staged:
+                            _freeze_generated_temperatures(generated, payload['material_temperatures'])
                     _finalize_before_ready(staged)
                     if _preview_key('', src) != revision:
                         raise ValueError('Source changed during kit generation; submit again')
@@ -36175,6 +36212,8 @@ def watch(directory, interval=5.0, once=False):
                 with tempfile.TemporaryDirectory(prefix='.r2giftbox-',dir=output_dir) as private:
                     output,info=make_giftbox(out_dir=private,bed=job_bed(),
                         nozzle=job_nozzle(),tick=_job_tick,**args)
+                    if 'material_temperatures' in payload:
+                        _freeze_generated_temperatures(output, payload['material_temperatures'])
                     _finalize_before_ready([output])
                     fit=info['fit']
                     stem=('%s%dx%dx%d' % (args['variant'].title(), round(fit['width']),
@@ -36305,6 +36344,9 @@ def watch(directory, interval=5.0, once=False):
                         staged.append(os.path.join(private, handle))
                     if any(os.path.dirname(os.path.abspath(p)) != os.path.abspath(private) for p in staged):
                         raise ValueError('image generator returned invalid output path')
+                    if 'material_temperatures' in payload:
+                        for generated in staged:
+                            _freeze_generated_temperatures(generated, payload['material_temperatures'])
                     _finalize_before_ready(staged)
                     if _image_revision(image) != tuple(args['source_revision']):
                         raise ValueError('Queued image changed during generation; submit again')
@@ -36342,6 +36384,9 @@ def watch(directory, interval=5.0, once=False):
                     if not names or any(not isinstance(f,str) or os.path.basename(f)!=f for f in names):
                         raise ValueError('stencil returned invalid output names')
                     staged=[os.path.join(private,name) for name in names]
+                    if 'material_temperatures' in payload:
+                        for generated in staged:
+                            _freeze_generated_temperatures(generated, payload['material_temperatures'])
                     _finalize_before_ready(staged)
                     if _image_revision(image) != tuple(args['source_revision']):
                         raise ValueError('Queued image changed during generation; submit again')
@@ -36557,6 +36602,9 @@ def watch(directory, interval=5.0, once=False):
                     if not files or any(not isinstance(f, str) or os.path.basename(f) != f for f in files):
                         raise ValueError('mold returned invalid output names')
                     staged=[os.path.join(private,name) for name in files]
+                    if 'material_temperatures' in payload:
+                        for generated in staged:
+                            _freeze_generated_temperatures(generated, payload['material_temperatures'])
                     _finalize_before_ready(staged,src=src)
                     if _preview_key('',src)!=revision:raise ValueError('Queued mold source changed during generation')
                     targets=[]

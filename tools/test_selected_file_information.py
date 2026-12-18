@@ -261,3 +261,161 @@ G1 X1 Y1 Z0.2 E1 F1440
             self.assertEqual(('0.16','0.94','25','150','PETG'),tuple(v[k] for k in ('LAYER_HEIGHT','FLOW_RATIO','SPEED_FIRST','SPEED_TRAVEL','MATERIAL')))
             self.assertNotIn('SPEED_OUTER',v)
             self.assertIn('LAYER_HEIGHT=0.16',v['_RAW'])
+
+    def test_all_distinct_heater_targets_include_late_changes_and_off(self):
+        import configparser
+        from test_release43_flow_sd import ENV
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'late.gcode'
+            p.write_text('PRINT_START BED=60 BED_AFTER=55 HOTEND_FIRST=215 HOTEND_AFTER=205\n'
+                         'M104 T1 S280\n; M104 S999\n' + '; padding\n'*50000 +
+                         'M109 T0 R198\nM104 S215\nM140 S50\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=197\nM104 S0\nM140 S0\n')
+            pv=pp._peek_file_info(str(p))
+            self.assertEqual('215,205,198,197,0',pv['TARGETS_HOT'])
+            self.assertEqual('60,55,50,0',pv['TARGETS_BED'])
+            r=Rig(d);r.p['gcode_macro _STATE']['mode']='waiting'
+            with patch.object(pp,'_moonraker_status',return_value={}):lines,_=pp._preview_script(str(p))
+            r.cmd('\n'.join(lines))
+            self.assertEqual(pv['TARGETS_HOT'],r.p['gcode_macro _PREVIEW']['targets_hot'])
+            cfg=configparser.RawConfigParser(interpolation=None,strict=False)
+            cfg.read(Path(__file__).resolve().parents[1]/'menus/lcd_menues.cfg')
+            for base in ('__main __start __info','__main __preprint __file'):
+                sec='menu '+base+' __targets __hot02'
+                self.assertIn('198C',ENV.from_string(cfg.get(sec,'name')).render(printer=r.p))
+                self.assertEqual('True',ENV.from_string(cfg.get(sec,'enable')).render(printer=r.p))
+                sec='menu '+base+' __targets __bed03'
+                self.assertIn('0C',ENV.from_string(cfg.get(sec,'name')).render(printer=r.p))
+
+    def test_temperature_inventory_limit_is_visible(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'targets.gcode';p.write_text(''.join('M104 S%d\n'%n for n in range(180,195)))
+            pv=pp._peek_file_info(str(p))
+            self.assertEqual(12,len(pv['TARGETS_HOT'].split(',')))
+            self.assertEqual('1',pv['TARGETS_HOT_MORE'])
+
+    def test_temperature_snapshot_reaches_other_real_generator_workers(self):
+        import ast,copy
+        from types import SimpleNamespace
+        from test_queue_intake import IntakeTests
+        from test_queue_lifecycle_block import QueueLifecycle, FUNCTIONS
+        import r2_queue_intake as intake
+        from r2_durable_queue import DurableQueue
+        for kind in ('giftbox','frame','moldblank','labels','ties','angles','seal','bricks','figures'):
+            with self.subTest(kind=kind),tempfile.TemporaryDirectory() as d:
+                root=Path(d)/'gcodes';root.mkdir()
+                r,obj=IntakeTests().rig(root)
+                sv=r.p['save_variables']['variables'];sv.update(material='PLA',mat_pla_hot1=219,mat_pla_bed2=57,label_texts='TEST',brick_jobs='B2x2:1')
+                class Macro:
+                    def get_status(self,now):return {'presets':{'PLA':{'hot1':210,'hot2':205,'bed1':60,'bed2':55}}}
+                class Variables:
+                    def get_status(self,now):return {'variables':sv}
+                obj.printer=SimpleNamespace(lookup_object=lambda name,default=None:Variables() if name=='save_variables' else Macro() if name=='gcode_macro _MATERIALS' else default)
+                r.cmd('_GEN_QUEUE_INTAKE KIND='+kind)
+                request=obj.pending.get_nowait();intake.persist(*request)
+                journal=DurableQueue(d);self.addCleanup(journal.close)
+                jid,_,snapshot=journal.queued()[0]
+                payload=pp._intake_payload(kind,snapshot,str(root))
+                if kind in ('frame','moldblank'):
+                    payload.update(plate_index=0,plate_total=2)
+                state,reg,messages,env=QueueLifecycle().make_queue(root)
+                env['_job_report']=lambda *_:None
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[copy.deepcopy(FUNCTIONS['_durable_job'])],type_ignores=[])), '<worker>', 'exec'),env)
+                outputs=env['_durable_job'](kind,payload)()
+                gcodes=[p for p in outputs if p.endswith('.gcode')]
+                self.assertTrue(gcodes,outputs)
+                for path in gcodes:
+                    pv=pp._peek_file_info(path)
+                    self.assertEqual(('219','205','60','57'),tuple(pv[k] for k in ('HOTEND','HOTEND_AFTER','BED','BED_AFTER')))
+
+    def test_image_generator_workers_embed_snapshot(self):
+        import ast,copy,json
+        from PIL import Image,ImageDraw
+        import r2_queue_intake as intake
+        from r2_durable_queue import DurableQueue
+        from test_queue_lifecycle_block import QueueLifecycle, FUNCTIONS
+        for kind in ('litho','colorpic','stencil'):
+            with self.subTest(kind=kind),tempfile.TemporaryDirectory() as d:
+                root=Path(d)/'gcodes';root.mkdir()
+                image=Image.new('L',(24,24),255);ImageDraw.Draw(image).rectangle((6,6,17,17),fill=0);image.save(root/'test.png')
+                values={'material':'PLA','r2_material_temperatures':json.dumps({'hot1':219,'hot2':205,'bed1':60,'bed2':57}),
+                        'litho_file':'test.png','stencil_file':'test.png','stencil_steps':1,
+                        'stencil_size':30,'litho_height':30,'colorpic_width':30,'colorpic_bands':2}
+                intake.persist(str(root),kind,values,'a'*32)
+                db=DurableQueue(d);self.addCleanup(db.close)
+                _,_,snapshot=db.queued()[0];payload=pp._intake_payload(kind,snapshot,str(root))
+                state,reg,messages,env=QueueLifecycle().make_queue(root)
+                env['_job_report']=lambda *_:None
+                nodes=[copy.deepcopy(FUNCTIONS[n]) for n in ('_submit_stencil_plates','_durable_job')]
+                exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<image worker>','exec'),env)
+                paths=env['_durable_job'](kind,payload)()
+                gcodes=[p for p in paths if p.endswith('.gcode')]
+                self.assertTrue(gcodes,paths)
+                for path in gcodes:
+                    pv=pp._peek_file_info(path)
+                    self.assertEqual(('219','205','60','57'),tuple(pv[k] for k in ('HOTEND','HOTEND_AFTER','BED','BED_AFTER')))
+
+    def test_web_evaluator_displays_late_heater_and_full_feature_rows(self):
+        import json,subprocess
+        root=Path(__file__).resolve().parents[1]
+        html=(root/'web/index.html').read_text();a=html.index('// ==== R201 live evaluator');b=html.index('// ==== end R201 live evaluator ====')
+        nodes={}
+        def visit(n):
+            nodes[n['id']]=n
+            for child in n.get('children',[]):visit(child)
+        visit(json.loads((root/'web/menu_structure.json').read_text())['tree'])
+        for parent in ('__main __start __info','__main __preprint __file'):
+            target=nodes[parent+' __targets __hot02'];feature=nodes[parent+' __featurelist __f01']
+            script=html[a:b]+'\nconst p='+json.dumps({'gcode_macro _PREVIEW':{'targets_hot':'215,205,198,0'},'gcode_macro _STATE':{'file_types':'BRIDGE,SUPPORT'}})+';\n'
+            script+='if(evalName('+json.dumps(target['name'])+',p)!="Hot 198C"||evalEnable('+json.dumps(target['enable'])+',p)!==true||evalName('+json.dumps(feature['name'])+',p)!="SUPPORT")throw Error("bad menu");'
+            result=subprocess.run(['node','-'],input=script,text=True,capture_output=True)
+            self.assertEqual(0,result.returncode,result.stderr)
+
+    def test_print_start_wins_over_preheat_and_later_bed_is_not_first(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'first.gcode'
+            p.write_text('M104 S150\nM140 S40\nPRINT_START BED=63 HOTEND_FIRST=217\n')
+            info=pp._peek_file_info(str(p))
+            self.assertEqual(('217','63'),(info['HOTEND'],info['BED']))
+            p.write_text('LAYER_MARK\nG1 X1 E1\nM140 S70\n')
+            info=pp._peek_file_info(str(p))
+            self.assertEqual('0',info['BED'])
+            self.assertEqual('70',info['TARGETS_BED'])
+
+    def test_per_feature_and_configured_speeds_are_readable_in_both_menus(self):
+        import configparser
+        from test_release43_flow_sd import ENV
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d);r.p['gcode_macro _STATE']['mode']='waiting'
+            r.cmd('_FILE_INFO FS_WALL_OUTER=42 FS_SURFACE_TOP=35 SPEED_FIRST=24 SPEED_TRAVEL=150')
+            cfg=configparser.RawConfigParser(interpolation=None,strict=False)
+            cfg.read(Path(__file__).resolve().parents[1]/'menus/lcd_menues.cfg')
+            for parent in ('__main __start __info','__main __preprint __file'):
+                for ident,value in (('m_wallouter','42'),('m_surfacetop','35'),('c_first','24'),('c_travel','150')):
+                    sec='menu '+parent+' __speedlist __'+ident
+                    self.assertIn(value,ENV.from_string(cfg.get(sec,'name')).render(printer=r.p))
+                    self.assertEqual('True',ENV.from_string(cfg.get(sec,'enable')).render(printer=r.p))
+                sec='menu '+parent+' __speedlist __m_support'
+                self.assertEqual('False',ENV.from_string(cfg.get(sec,'enable')).render(printer=r.p))
+
+    def test_mold_and_brickkit_generator_workers_keep_frozen_temperatures(self):
+        import ast,copy,json
+        import r2_queue_intake as intake
+        from r2_durable_queue import DurableQueue
+        from test_queue_lifecycle_block import QueueLifecycle, FUNCTIONS
+        for kind in ('mold','brickkit'):
+            with self.subTest(kind=kind),tempfile.TemporaryDirectory() as d:
+                root=Path(d)/'gcodes';root.mkdir()
+                source,_=pp.make_shape(shape='SQUARE',size_x=25,size_y=25,height=5,out_dir=str(root))
+                values={'material':'PLA','r2_material_temperatures':json.dumps({'hot1':219,'hot2':205,'bed1':60,'bed2':57}),
+                        'mold_file':Path(source).name,'brickkit_src':Path(source).name,'brickkit_detail':'BIG'}
+                intake.persist(str(root),kind,values,'a'*32)
+                db=DurableQueue(d);self.addCleanup(db.close)
+                _,_,snapshot=db.queued()[0];payload=pp._intake_payload(kind,snapshot,str(root));payload.update(plate_index=0,plate_total=2)
+                state,reg,messages,env=QueueLifecycle().make_queue(root);env['_job_report']=lambda *_:None
+                nodes=[copy.deepcopy(FUNCTIONS[n]) for n in ('_submit_kit_plates','_submit_stencil_plates','_durable_job')]
+                exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<source generator worker>','exec'),env)
+                paths=env['_durable_job'](kind,payload)()
+                self.assertTrue(paths)
+                for path in paths:
+                    pv=pp._peek_file_info(path)
+                    self.assertEqual(('219','205','60','57'),tuple(pv[k] for k in ('HOTEND','HOTEND_AFTER','BED','BED_AFTER')))

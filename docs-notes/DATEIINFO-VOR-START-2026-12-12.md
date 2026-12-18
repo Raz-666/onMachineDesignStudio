@@ -97,3 +97,35 @@ als zeitlicher Verlauf dargestellt. Andere Generatoren und fremde Dialekte
 sind noch nicht vollständig abgenommen; 32 Einträge sind keine Garantie für
 beliebig viele frei erfundene Header-Typen. Diese Grenzen verhindern eine
 pauschale Erklärung des gesamten Dateiinformationsauftrags als abgeschlossen.
+
+## Nachtrag: spätere Heizbefehle und weitere Generatoren
+
+`Alle Tempwerte` in beiden Dateimenüs zeigt bis zu zwölf unterschiedliche,
+explizit numerische Zielwerte pro Heizer in der Reihenfolge ihres ersten
+Auftretens über die ganze Datei (einschließlich 0 = aus). Unterstützt sind
+M104/M109 für T0, M140/M190, SET_HEATER_TEMPERATURE für extruder/heater_bed
+und die expliziten PRINT_START-Parameter. Bei weiteren Werten warnt eine eigene
+Zeile. Das ist ein Wertinventar, keine zeitliche Simulation der Ausführung;
+Variablen, andere Werkzeuge und indirekte Makros werden nicht erfunden. Das
+erste Bettheizen wird nicht mehr aus einem erst nach dem Layer-Marker
+auftauchenden Befehl abgeleitet. Explizites PRINT_START hat bei der Vorschau
+Vorrang gegenüber vorherigem Aufheizen.
+
+`Datei Speeds` zeigt in beiden Menüs vorhandene Feature-Messwerte und
+Slicer-Konfigurationen einzeln (M bzw. C); fehlende Werte bleiben unbekannt.
+Ein Hinweis zeigt mehr als 32 Featuretypen an und gibt die gesamte Liste auf
+der Konsole aus.
+
+Der Materialtemperatur-Snapshot für neu angenommene Queuejobs ist zusätzlich
+an Frame, Moldblank, Bricks, Figures, Giftbox, Labels, Litho, ColorPic und
+Stencil, Mold und Brickkit angeschlossen. Bei aufgeteilten Frame-/Moldblank-/Label-/Stencil-/
+Litho-/Mold-/Brickkit-Platten wird er über den gespeicherten Elternauftrag mitgeführt. Die
+Worker wurden für diese Generatoren mit echten erzeugten Dateien und
+benutzerdefinierten Temperaturen geprüft. StringArt enthält bereits eigene
+explizite PRINT_START-Werte, die nicht überschrieben werden. Reine quellenerhaltende Transformationen bekommen keine fremden Materialwerte untergeschoben; Mold und Brickkit erzeugen dagegen eigenständige neue Druckkörper.
+
+Der Watcher liest die Datei weiterhin synchron vollständig, was auf langsamer
+Hardware die Anzeige verzögern kann. Die Darstellung unterstützt bewusst
+keine vollständige Klipper-Makroausführung und unbekannte Slicerkonventionen;
+eine Hardwareabnahme bleibt aus. Ein vollständiger Projekt-/Generatorenabgleich
+ist damit nicht bewiesen.

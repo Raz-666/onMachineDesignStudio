@@ -292,7 +292,8 @@ def build(toc_seiten=None):
         'Material, Schichthöhe, Linienbreite, Flow, Düse, Temperaturen, PA, '
         'Retraction, Lüfter und Volumenstrom. Fehlende Werte sind unbekannt, '
         'nicht automatisch null. Neue über die Queue erzeugte Shape-, Seal-, '
-        'Ties- und Angle-Dateien schreiben die bei der Auftragsannahme gespeicherten '
+        'Ties-, Angle-, Frame-, Moldblank-, Bricks-, Figures-, Giftbox-, Label-, '
+        'Litho-, ColorPic-, Stencil-, Mold- und Brickkit-Dateien schreiben die bei der Auftragsannahme gespeicherten '
         'Materialtemperaturen ausdrücklich in PRINT_START. Das friert diese Werte '
         'für den späteren Dateidruck ein; Pre-Print-Overrides bleiben separat. '
         'Alte und andere Dateien ohne ausdrückliche Werte zeigen unbekannt. '
@@ -307,7 +308,12 @@ def build(toc_seiten=None):
         'sind je nach Beschriftung gemessene Featurewerte oder Dateikonfiguration '
         'bzw. L1. Unter All features stehen die erkannten Merkmale einzeln; '
         'der Watcher liest Marker über die ganze Datei. Nicht erkannte Begriffe '
-        'erscheinen als CUSTOM. Bei fehlender Information Datei erneut wählen und den '
+        'erscheinen als CUSTOM. Unter Datei Speeds stehen Datei-Messwerte (M) '
+        'und Konfiguration (C) einzeln. Alle Tempwerte listet bis zu zwölf '
+        'unterschiedliche explizite Zielwerte je Heizer aus der ganzen Datei, '
+        'auch Abschalten mit 0 C; ein Hinweis zeigt weitere Werte an. '
+        'Dies ist keine zeitliche Ausführungssimulation. '
+        'Bei fehlender Information Datei erneut wählen und den '
         'Watcher-/Klipper-Status prüfen; es wird keine Vollständigkeit für '
         'beliebige fremde Dateien behauptet.')
     kb.story += P(

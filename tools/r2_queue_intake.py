@@ -1698,7 +1698,7 @@ class QueueIntake:
                       'texture_top': gcmd.get_int('TOP', 0, minval=0, maxval=1),
                       'texture_dir': gcmd.get('DIR', 'OUT'),
                       'gen_version': gcmd.get_int('VERSION', 1, minval=1, maxval=99)}
-        if kind in ('shape', 'seal', 'ties', 'angles'):
+        if kind in ('shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'giftbox', 'labels', 'litho', 'colorpic', 'stencil', 'mold', 'brickkit'):
             try:
                 temp_snapshot = snapshot_material_temperatures(self.printer, self.reactor.monotonic(), variables)
             except ValueError as exc:
