@@ -9,6 +9,10 @@ Agentenwechsel und verstreute Listen führten bereits zu verlorenen Aufgaben und
 wiederholter Rekonstruktion: Primärquellen nicht löschen oder als erledigt
 markieren, bevor sie einzeln abgeglichen sind.
 
+**Vollständiger technischer Einstieg, Verzeichnislandkarte und organisatorische
+Warnungen:** [Agentenübergabe 18.12.](AGENTEN-UEBERGABE-2026-12-18.md).
+[Prompt zum Kopieren](PROMPT-NAECHSTER-AGENT.md).
+
 ## Stand und nächste Schritte (18.12.2026, UTC)
 
 - Letztes installierbares Paket ist **.98**, Quellcommit `d12cb54`, ZIP-Commit
@@ -32,6 +36,9 @@ markieren, bevor sie einzeln abgeglichen sind.
   aktivieren. RC-Quelle liefert derzeit keine Farben; Ansicht meldet dies.
   Blocks-API wurde an integrierten Druckweg angebunden, Überhänge weiter STL/
   Slicer; Shapely wird im System-Python benötigt und Setup meldet es.
+- **Quellenintegrität:** `analyse/uebergabe-quellen/SHA256SUMS` hatte bei
+  Prüfung acht fehlende und vier abweichende Dateien; Herkunft/Ursache ungeklärt.
+  Siehe Übergabe Abschnitt 5, keine unveränderten Originale unterstellen.
 - **Einzelabgleich aller Primäranforderungen** gegen Code, sichtbaren Zugang,
   Test und dokumentierte Grenze fortsetzen. Einstieg: A38-Tabelle unten,
   [Projektstand](PROJEKTSTAND-UND-RESTAUFTRAEGE-2026-12-12.md),

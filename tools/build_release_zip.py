@@ -35,7 +35,7 @@ EXCLUDE_DIRS = {'.git', 'analyse', 'manual_work', '__pycache__', 'r2_backups', '
                 'docs-notes', 'testfixtures'}
 EXCLUDE_FILES = ['*.zip', '*.zip.sha256', '*.log', '.env', '.env.*', '*catalog-secrets*.json',
                  # Testskripte, Checkpoint-Builder und Alt-Diagnosedumps bleiben draussen.
-                 'test_*.py', '*_test.py', 'checkpoint_zip_*.py', 'R2-DOCTOR-*']
+                 'test_*.py', '*_test.py', 'checkpoint_zip_*.py', 'handover_inventory.py', 'R2-DOCTOR-*']
 # Historische Alt-Release-Checkskripte (rNNN_*): nur die zur Laufzeit referenzierten
 # wandern ins Produkt (aus setup.sh/update.sh/macros/Watcher referenziert).
 HISTORIC_TOOL_RE = re.compile(r'^r\d{3}_[a-z0-9_]+\.(py|sh)$')
