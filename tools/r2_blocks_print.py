@@ -15,7 +15,8 @@ MAX_GRID_WORK = 2000000
 
 
 def make_print(src, out_dir, x=3, y=3, z=3, layer_h=None, nozzle=.4,
-               material='PLA', bed=(0,0,220,220), include_all=False, tick=lambda:None):
+               material='PLA', bed=(0,0,220,220), include_all=False, tick=lambda:None,
+               feature_zuordnung=None):
     import r2_postproc as pp
     from shapely.geometry import Polygon
     from shapely.ops import unary_union
@@ -26,7 +27,7 @@ def make_print(src, out_dir, x=3, y=3, z=3, layer_h=None, nozzle=.4,
         any(type(v) not in (int,float) or not math.isfinite(v) for v in bed) or
         bed[2]<=bed[0] or bed[3]<=bed[1]):raise ValueError('Invalid Blocks bed')
     cfg=BlockSettings(Path(src),x,y,z,Path(out_dir),include_all)
-    converter=GCodeBlockConverter(cfg);cells=converter.scanne_bloecke(tick=tick)
+    converter=GCodeBlockConverter(cfg,feature_zuordnung=feature_zuordnung);cells=converter.scanne_bloecke(tick=tick)
     if not cells:raise ValueError('Blocks: no deposited cells')
     lo=tuple(min(c[i] for c in cells) for i in range(3))
     cells={tuple(c[i]-lo[i] for i in range(3)) for c in cells}

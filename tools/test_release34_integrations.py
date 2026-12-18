@@ -78,7 +78,30 @@ class IntegrationTests(unittest.TestCase):
         for extra in ('M999\n','G2 X4 Y0 I2 J0 E1\n','G1 X4 E1\n'):
             conv,_,_=self.convert(header+extra)
             with self.assertRaises(ValueError): conv.scanne_bloecke()
-        with self.assertRaises(ValueError): conv.erzeuge_block_gcode()
+
+    def test_legacy_blocks_print_entry_delegates_to_integrated_generator(self):
+        body='G21\nG90\nM83\nG92 X0 Y0 Z0 E0\n;TYPE:WALL-OUTER\nG1 X4 E1\n'
+        conv,src,before=self.convert(body)
+        output=conv.erzeuge_block_gcode(nozzle=.4,layer_h=.2)
+        text=output.read_text()
+        self.assertIn('R2 BLOCKS supported occupancy print',text)
+        self.assertIn('PRINT_END',text)
+        self.assertEqual(before,hashlib.sha256(src.read_bytes()).hexdigest())
+        self.assertNotEqual(output,src)
+
+    def test_blocks_cli_print_option_generates_file(self):
+        import os,subprocess,sys
+        conv,src,before=self.convert('G21\nG90\nM83\nG92 X0 Y0 Z0 E0\n;TYPE:WALL-OUTER\nG1 X4 E1\n')
+        root=Path(self.tmp.name)
+        env=dict(os.environ,PYTHONPATH=str(Path(__file__).resolve().parent)+os.pathsep+os.environ.get('PYTHONPATH',''))
+        run=subprocess.run([sys.executable,str(Path(__file__).with_name('gcode_to_blocks.py')),
+                            str(src),'--out',str(root),'--x','1','--y','1','--z','1',
+                            '--print','--nozzle','.4','--layer-height','.2'],
+                           text=True,capture_output=True,env=env,check=True)
+        out=Path(run.stdout.strip().splitlines()[-1])
+        self.assertTrue(out.is_file())
+        self.assertIn('PRINT_END',out.read_text())
+        self.assertEqual(before,hashlib.sha256(src.read_bytes()).hexdigest())
 
     def test_source_escape_refused(self):
         with tempfile.TemporaryDirectory() as d:

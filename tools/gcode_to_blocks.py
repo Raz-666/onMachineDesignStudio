@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Safe integration of the supplied block-relief idea: MODEL export, never print G-code.
+"""Block-relief conversion: MODEL export or supported-column print output.
 
 Uses R2's modal Shadow parser instead of the upload's missing-axis relative-move
 bug. Only deposited toolpaths are voxelized, not a reconstructed solid CAD body.
@@ -44,7 +44,7 @@ class BlockSettings:
     def get_settings_menue_daten(self):
         return dict(x_mm=self.x_mm,y_mm=self.y_mm,z_mm=self.z_mm,
                     min_seite_mm=1.,max_seite_mm=8.,schrittweite_mm=.1,
-                    export='STL model only; re-slice, regenerate supports')
+                    export='STL model or supported-column print; overhangs need slicing')
 
 
 class GCodeBlockConverter:
@@ -168,8 +168,20 @@ class GCodeBlockConverter:
             shutil.rmtree(run,ignore_errors=True)
             raise
 
-    def erzeuge_block_gcode(self):
-        raise ValueError('Unsafe direct G-code export disabled; use exportiere_stl() and re-slice')
+    def erzeuge_block_gcode(self, *, nozzle=.4, layer_h=None, material='PLA',
+                             bed=(0,0,220,220), tick=lambda:None):
+        """Use the integrated Blocks print generator, not the retired writer.
+
+        The returned path is a new file; the source is unchanged. As with the
+        display/queue route, unsupported overhanging cells require STL slicing.
+        """
+        from r2_blocks_print import make_print
+        path,_ = make_print(self.cfg.eingabe_gcode, self.cfg.gcodes_ordner/'Blocks',
+                            self.cfg.x_mm, self.cfg.y_mm, self.cfg.z_mm,
+                            layer_h=layer_h, nozzle=nozzle, material=material,
+                            bed=bed, include_all=self.cfg.include_all, tick=tick,
+                            feature_zuordnung=self.feature_zuordnung)
+        return Path(path)
 
 
 if __name__=='__main__':
@@ -178,5 +190,9 @@ if __name__=='__main__':
     p.add_argument('source');p.add_argument('--out',required=True)
     for axis in 'xyz': p.add_argument('--'+axis,type=float,default=3.)
     p.add_argument('--include-all',action='store_true')
+    p.add_argument('--print',dest='print_output',action='store_true',help='Generate supported-column G-code instead of STL')
+    p.add_argument('--nozzle',type=float,default=.4)
+    p.add_argument('--layer-height',type=float,default=None)
     a=p.parse_args()
-    print(GCodeBlockConverter(BlockSettings(a.source,a.x,a.y,a.z,Path(a.out),a.include_all)).exportiere_stl())
+    converter=GCodeBlockConverter(BlockSettings(a.source,a.x,a.y,a.z,Path(a.out),a.include_all))
+    print(converter.erzeuge_block_gcode(nozzle=a.nozzle,layer_h=a.layer_height) if a.print_output else converter.exportiere_stl())
