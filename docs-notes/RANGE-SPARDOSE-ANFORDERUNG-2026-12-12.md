@@ -214,3 +214,14 @@ erzeugten Shape-Körpers verarbeiten. Tests rekonstruieren die Ausgabe erneut,
 prüfen Rücknahmen nach absoluten Schnitten und vergleichen Außenwand-,
 Innenwand- und Stützextrusion. Der Schreiber ist weiterhin nicht mit Range
 verbunden; der normale COIN-Testzugang bleibt unverändert offen.
+
+Die erste reale Range-Ausgabe enthält zwischen G10 und G11 einen Schichtwechsel.
+Bei eingeschaltetem Z-Hop kann G11 abhängig von der tatsächlichen Hop-Höhe auf
+Basis-Z zurückfahren; eine pauschale Simulation des neuen Z wäre falsch. Unter
+expliziter Voraussetzung `r2_zhop_disabled=True` lässt sich jetzt auch ein
+vollständiger echter Range-Block mit diesem Schichtwechsel rekonstruieren und
+experimentell schneiden. Ohne diese Voraussetzung bleibt die frühere engere
+Paarprüfung erhalten. Die Voraussetzung wird nicht automatisch für einen
+konkreten Drucker behauptet. Beim Ausgeben eines XY-Schnittes wird kein
+zusätzlicher Z-Befehl mehr eingefügt, wenn die Quelle keinen enthält. Die
+Funktion ist noch nicht mit der Range-Pipeline verbunden.

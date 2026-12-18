@@ -14,6 +14,7 @@ class CoinRewrite(unittest.TestCase):
         self.assertEqual(count, 1)
         result = ''.join(lines)
         self.assertIn('F1200.000000000 ;cut', result)
+        self.assertTrue(all(' Z' not in line for line in lines if line.startswith('G1 X') and 'E0.' in line))
         self.assertTrue(result.endswith('G1 X11 E0.1\n'))
         segments = reconstruct_deposition(lines, initial_retract=0)
         for actual, expected in zip([(s['start'][0], s['end'][0]) for s in segments],
@@ -47,6 +48,31 @@ class CoinRewrite(unittest.TestCase):
         self.assertEqual(3, len(segments))
         self.assertAlmostEqual(sum(s['e'] for s in segments), .7)
         self.assertAlmostEqual(segments[-1]['e'], .1)
+
+    def test_real_range_body_with_declared_no_zhop_contract(self):
+        import tempfile
+        from pathlib import Path
+        import r2_postproc as pp
+        with tempfile.TemporaryDirectory() as d:
+            src,_ = pp.make_shape(shape='SQUARE',size_x=40,size_y=40,height=5,out_dir=d)
+            path,_ = pp.make_range(src,1,20,floor=3,top=3,floor_hole_kind='COIN',out_dir=d)
+            lines = Path(path).read_text().splitlines(keepends=True)
+            start = next(i for i, line in enumerate(lines) if line.startswith('PRINT_START'))+1
+            end = next(i for i, line in enumerate(lines) if line.startswith('PRINT_END'))
+            body = lines[start:end]
+            with self.assertRaises(ValueError):
+                rewrite_box_block(body, (100,100,.9),(120,120,3), roles={'INFILL-SPARSE'},
+                                  paired_r2_retract=True, arc_resolution=1.)
+            out, count = rewrite_box_block(body,(100,100,.9),(120,120,3), roles={'INFILL-SPARSE'},
+                         paired_r2_retract=True, r2_zhop_disabled=True, arc_resolution=1.)
+            self.assertGreater(count,0)
+            old = reconstruct_deposition(body,initial_retract=0, paired_r2_retract=True,
+                                         r2_zhop_disabled=True, arc_resolution=1.)
+            new = reconstruct_deposition(out,initial_retract=0, paired_r2_retract=True,
+                                         r2_zhop_disabled=True, arc_resolution=1.)
+            self.assertLess(sum(s['e'] for s in new),sum(s['e'] for s in old))
+            self.assertEqual([s['e'] for s in old if s['role']=='WALL-OUTER'],
+                             [s['e'] for s in new if s['role']=='WALL-OUTER'])
 
     def test_arc_cut_uses_klipper_chords(self):
         source = ('G90\nM83\nG1 X10 Y0 Z1 F900\n;TYPE:Solid infill\n'

@@ -86,6 +86,13 @@ G1 X12 E0.3
             self.assertGreater(sum(model['occupancy']),0)
             self.assertTrue(all(row['role'] is not None for row in model['segments']))
 
+    def test_no_zhop_contract_models_range_layer_transition(self):
+        block = 'G90\nM83\nG1 X1 Y1 Z0.6\nG10\nG0 Z0.8\nG11\nG1 X2 E0.1\n'
+        with self.assertRaises(ValueError): scan(block, paired_r2_retract=True)
+        result = scan(block, paired_r2_retract=True, r2_zhop_disabled=True)
+        self.assertEqual(result[0]['start'], (1., 1., .8))
+        with self.assertRaises(ValueError): scan(block, r2_zhop_disabled=True)
+
     def test_paired_contract_rejects_unsafe_interleaving_and_unknown_state(self):
         prefix='G90\nM83\nG1 X1 Y1 Z0.2\n'
         for block in ('G10\nG1 X2 E1\nG11',

@@ -19,7 +19,7 @@ INTERIOR_ROLES = frozenset(('INFILL', 'INFILL-SOLID', 'INFILL-SPARSE'))
 
 
 def rewrite_box_block(lines, lower, upper, *, roles, clearance=0.0,
-                      arc_resolution=None, paired_r2_retract=False):
+                      arc_resolution=None, paired_r2_retract=False, r2_zhop_disabled=False):
     """Return (new_lines, changed_count) for a restricted block.
 
     Straight G1 moves and Klipper arcs with a supplied resolution, in absolute
@@ -42,7 +42,8 @@ def rewrite_box_block(lines, lower, upper, *, roles, clearance=0.0,
     # unknown macros, G92 XYZ, unmodelled E debt and arc requirements.
     segments = reconstruct_deposition(lines, initial_retract=0,
                                        arc_resolution=arc_resolution,
-                                       paired_r2_retract=paired_r2_retract)
+                                       paired_r2_retract=paired_r2_retract,
+                                       r2_zhop_disabled=r2_zhop_disabled)
     by_line = {}
     for seg in segments:
         by_line.setdefault(seg['line'], []).append(seg)
@@ -105,8 +106,14 @@ def rewrite_box_block(lines, lower, upper, *, roles, clearance=0.0,
             if not eword: raise ValueError('line %d: missing absolute E' % number)
             output.append('M83' + (newline or '\n'))
         for i, part in enumerate(parts):
-            x, y, z = part['end']
-            words = ['G1', 'X%.9f' % x, 'Y%.9f' % y, 'Z%.9f' % z]
+            # Do not add a Z command to an XY-only source move: R2's
+            # runtime Z-hop may change physical Z without a source Z word.
+            # Arcs need both coordinates of their selected plane.
+            axes = set(params) & set('XYZ')
+            if rec.get('kind') == 'arc':
+                axes.update(_PreviewShadow._planes[rec.get('plane', 'XY')][:2])
+            words = ['G1'] + [axis + ('%.9f' % value)
+                              for axis, value in zip('XYZ', part['end']) if axis in axes]
             if part['kind'] == 'extrude':
                 if round(part['filament'], 10) <= 0:
                     raise ValueError('line %d: cut extrusion below output precision' % number)

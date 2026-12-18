@@ -18,7 +18,8 @@ MAX_PATH_WORK = 500000
 
 
 def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
-                           max_segments=MAX_SEGMENTS, paired_r2_retract=False, tick=None):
+                           max_segments=MAX_SEGMENTS, paired_r2_retract=False,
+                           r2_zhop_disabled=False, tick=None):
     """Reconstruct explicit deposited XYZ segments for one self-contained block.
 
     Requires explicit XYZ/E modes and known coordinates before extrusion;
@@ -31,7 +32,9 @@ def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
     macros and native Klipper firmware retract are installed, initial firmware
     retract and Z-hop states are clear, unretract extra is zero, and settings
     do not change. Only absolute-mode, travel-only pairs are admitted.
-    If a paired travel changes Z, it must explicitly return to its original Z. R2 feature
+    If a paired travel changes Z, it must explicitly return to its original Z,
+    unless r2_zhop_disabled explicitly contracts that Z-hop is off for the
+    entire block. R2 feature
     and layer markers are treated as labels only under the stated assumption
     that active printer macros/overrides do not change the modelled geometry.
 
@@ -49,8 +52,10 @@ def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
         raise ValueError('invalid initial retract debt') from exc
     if not math.isfinite(debt) or debt < 0:
         raise ValueError('invalid initial retract debt')
-    if type(paired_r2_retract) is not bool:
+    if type(paired_r2_retract) is not bool or type(r2_zhop_disabled) is not bool:
         raise ValueError('invalid firmware retract contract')
+    if r2_zhop_disabled and not paired_r2_retract:
+        raise ValueError('Z-hop contract requires paired R2 retract')
     if type(max_segments) is not int or not 1 <= max_segments <= MAX_SEGMENTS:
         raise ValueError('invalid coin segment limit')
     if arc_resolution is not None:
@@ -95,8 +100,9 @@ def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
             pair={'z':z,'returned':True}
             continue
         if text.upper() == 'G11' and paired_r2_retract:
-            if (pair is None or not pair['returned'] or state.xyz_absolute is not True or
-                    state.position['Z'] is None or abs(state.position['Z']-pair['z'])>1e-9):
+            if (pair is None or state.xyz_absolute is not True or state.position['Z'] is None or
+                    (not r2_zhop_disabled and (not pair['returned'] or
+                     abs(state.position['Z']-pair['z'])>1e-9))):
                 raise ValueError('line %d: unsafe firmware retract return' % number)
             pair=None
             # R2 G11 may itself move Z at F6000. The subsequent feed cannot be
@@ -176,7 +182,7 @@ def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
 def analyse_coin_block(lines, *, initial_retract, shape, origin, cell_size,
                        bead_width, layer_height, margin=0.0,
                        arc_resolution=None, max_segments=MAX_SEGMENTS,
-                       paired_r2_retract=False, tick=None):
+                       paired_r2_retract=False, r2_zhop_disabled=False, tick=None):
     """Strictly reconstruct a block and conservatively rasterize its deposition.
 
     A ValueError means no result is suitable for clearance analysis. The
@@ -188,7 +194,8 @@ def analyse_coin_block(lines, *, initial_retract, shape, origin, cell_size,
     segments = reconstruct_deposition(lines,initial_retract=initial_retract,
                                      arc_resolution=arc_resolution,
                                      max_segments=max_segments,
-                                     paired_r2_retract=paired_r2_retract,tick=tick)
+                                     paired_r2_retract=paired_r2_retract,
+                                     r2_zhop_disabled=r2_zhop_disabled,tick=tick)
     occupied = rasterize_bead_envelopes(shape,origin,cell_size,
                                          ((s['start'],s['end']) for s in segments),
                                          bead_width=bead_width,layer_height=layer_height,
