@@ -171,3 +171,23 @@ E-Anteile und Bewegung außerhalb der Quaderöffnung.
 Diese Änderungen sind noch nicht an die Range-Ausgabe angeschlossen. Die
 verbindende Prüfung, sichere G-Code-Neuausgabe, gezielte Aushöhlung sowie
 Druckbarkeits- und Stütznachweise fehlen weiter. COIN bleibt deshalb gesperrt.
+
+## Experimenteller G-Code-Schnittbaustein
+
+`tools/r2_coin_rewrite.py` kann einen **vollständigen, vorab streng geprüften
+Offline-Block** für einen gegebenen Quader umschreiben. Er verändert nur
+explizit ausgewählte Infill-Rollen und nur gerade G1-Druckzüge mit absolutem
+XYZ, relativem E und ohne offenen Retract-Rückstand. Wand- und Stützrollen
+sind nicht auswählbar. Schnittstücke werden als Reisen ausgegeben; erhaltene
+Abschnitte behalten ihren proportionalen E-Anteil. Unbekannte Befehle,
+mehrdeutige Syntax und nicht unterstützte Schnitte brechen ab. Eine kleine
+Quadervergrößerung kompensiert die Koordinatenrundung. Tests rekonstruieren
+umgeschriebene Bahnen und prüfen 250 zufällige Schnitte sowie Schutz- und
+Fehlerfälle.
+
+**Keine Freigabe:** Das ist weder eine Innen-/Außenklassifikation noch eine
+Prüfung von Oozing, Tragfähigkeit, Überhängen, Kollisionen oder Münzpassage.
+Auch eine Infill-Kennung beweist nicht, dass Material gefahrlos entfernt
+werden kann. Firmware-Retracts im vollständigen Body und absolute E-Schnitte
+werden von diesem Schreiber nicht unterstützt. Er ist nicht mit Range
+verbunden; COIN bleibt gesperrt und es wird keine Druckdatei publiziert.
