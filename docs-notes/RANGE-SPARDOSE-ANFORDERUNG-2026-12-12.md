@@ -63,3 +63,23 @@ Keiner dieser Schritte ist durch die Sicherheitsabschaltung als erledigt
 behauptet. Insbesondere ist eine Elefantenrücken-Platzierung derzeit noch
 nicht implementiert; verfügbare G-Code-Bahnen sind nicht automatisch ein
 vollständiges solides CAD-Modell.
+
+## Fortsetzung: räumlicher Schlitzschnitt
+
+`tools/r2_coin_geometry.py` enthält nun einen unabhängig getesteten
+3D-Segment-Quaderschnitt als geometrischen Baustein für den späteren Schlitz
+über mehrere Z-Schichten hinweg. Er liefert die außerhalb liegenden
+Parameterintervalle und unterstützt einen konservativen zusätzlichen Abstand;
+die Wiederausgabe von G-Code oder die Prüfung von Bahnbreiten und
+Extruderzustand ist nicht enthalten. Tests umfassen Schräg- und vertikale
+Segmente, Berührung, umgekehrte Richtung und 100.000 deterministische
+Stichproben gegen einen unabhängigen Punkt-im-Quader-Test.
+
+**Die COIN-Sperre bleibt aktiv.** Der Baustein ist noch nicht an Range
+angeschlossen und erbringt weder die gesuchte Schlitzposition noch einen
+zusammenhängenden Hohlraum oder sichere, druckbare Bahnen. Als nächstes sind
+Modal-/Bogenrekonstruktion und eine topologische Innenraumuntersuchung nötig;
+Bestehendes nicht als fertige Spardosenfunktion ausgeben.
+
+Die Dateiinformationsaufgabe ist nach diesem Arbeitsblock weiterzuführen;
+ihre offenen Punkte bleiben in `DATEIINFO-VOR-START-2026-12-12.md` erhalten.
