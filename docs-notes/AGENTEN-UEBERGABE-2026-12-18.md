@@ -23,9 +23,9 @@ bezeichnen den damaligen Zustand, keine Bestätigung der Gegenwart.
    älteren darin eingebetteten Stichtagen und anderen alten Aufgabenlisten.
    Anschließend passende Detailquelle und tatsächlichen Code/Test betrachten.
 4. Änderungsstand und Paket unterscheiden: Der letzte als installierbar geprüfte
-   Stand bei Übergabe ist `.102`, Quellcommit `d08591c`,
-   `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.102.zip`, SHA256
-   `a530dd27ea7a46f972c956352d01784d85c54b145c6d3cf1b96f75a0ab78aaba`.
+   Stand bei Übergabe ist `.103`, Quellcommit `446968d`,
+   `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.103.zip`, SHA256
+   `7fc956027fefdd94b0aa820faaa427d2d9dca69c6387ae408de19a2b176d687c`.
    Er enthält die Produktänderungen nach .98, aber keine Entwicklernotizen und
    Forschungsbestände. Lokale Zeit-/Versionsnamen in älteren Dateien sind keine
    sichere Sortierung des Inhalts. Keine ältere .107-Datei als automatisch neuer
