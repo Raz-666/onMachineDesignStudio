@@ -33,10 +33,10 @@ der Implementierung auf nötige gezielte Prüfungen begrenzen; Nutzer wünscht d
 ausführlichen Tests am Ende. Zwischenständen regelmäßig sichern.
 
 
-- Letztes geprüftes installierbares Paket ist **.100**, Quellcommit `58fdbc3`;
-  `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.100.zip`, SHA256
-  `cd5596ae185ebe75af36a7aaa05c16cbcc52451ebdb44e1b9ceccf9bf7492b91`.
-  22 gezielte Coin/Range-Tests, Validator, Menüprüfung, ZIP-Prüfung 12/12 und
+- Letztes geprüftes installierbares Paket ist **.101**, Quellcommit `b197a13`;
+  `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.101.zip`, SHA256
+  `20c3d8ec6110db572527905e91d4da554df1fa4f2b3d1d453e0168df6e910f3a`.
+  59 gezielte Coin/Range-Tests, Validator, Menüprüfung, ZIP-Prüfung 12/12 und
   CRC bestanden; keine Hardwareabnahme. Breite Tests wie gewünscht später.
   Entwickler- und Übergabedokumente liegen im Git, nicht im Produktupdate.
 - Nutzerregel: Entwickelte Funktionen nicht wegen fehlender Testdrucke oder
