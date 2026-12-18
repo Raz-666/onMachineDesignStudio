@@ -70,14 +70,13 @@ ausführlichen Tests am Ende. Zwischenständen regelmäßig sichern.
 - Weiter offen: Original-Botanicals und Quellen, Namensmigration weiterer
   Generatoren, Parser-/Objekt-/Queue-Kombinationen, Hardware-/Pi-Ressourcen,
   Dokumentparität und zurückgestellte Ideen. Kein pauschaler Abschluss behauptet.
-- Generator-Selection: Auswahltests an explizite Auswahl angepasst; offener
-  Dialog/Reader, Bewegung, Heizziele und Mutations-Gegentest geprüft. Fehlende
-  Datei: verzögerte Abschaltung nur bei laufendem Klipper nachgewiesen. Suite
-  noch **8 Failures/5 Errors** wegen des entfernten Recovery-Vertrags; diese
-  Sicherheitsfälle sind nicht als erledigt zu werten. Kein Recovery-Menü oder
-  entfernte Sperre wieder einbauen. Sichere Fehler-/Abbruchsemantik ohne den
-  alten Vertrag implementieren und gleichwertig prüfen. Baseline hatte
-  23 Failures/5 Errors; vier ältere Blocks-/Release-
+- Generator-Selection: frühere Recovery-Menü-/Sperrentests wurden auf die
+  aktuelle Auswahl-, Lade-, Heiz- und Abbruchsemantik umgestellt, ohne das
+  verworfene Recovery-Menü wieder einzubauen. Nutzerquelle/Reader bleiben bei
+  Generatorende erhalten. Wichtig: Bei teilweisem Heizfehler mit gehaltenem
+  Reader lässt `_START_LOAD_CHECK` vorhandene Heizziele bestehen und meldet
+  den Zustand; das ist keine gleichwertige globale Recovery-Sperre. Firmware-
+  Shutdown/Hardware sind offline nicht nachgewiesen. Vier ältere Blocks-/Release-
   Erwartungen und drei LIVE-Menü-Erwartungen weichen ab. Gezielt prüfen statt
   alte Tests blind umzuschreiben. Änderungen regelmäßig committen und auf den
   aktuellen Branch pushen; alte `.107b`-Stashes erhalten.

@@ -18,6 +18,7 @@ Exit: 0 = in sync, 1 = stale export.
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -58,7 +59,17 @@ def main():
 
     c_sha, r_sha = sha(committed), sha(regenerated)
     if c_sha == r_sha:
-        print('[ok] menu export in sync (sha %s)' % c_sha[:12])
+        page = os.path.join(REPO, 'web', 'index.html')
+        try:
+            with open(page, encoding='utf-8') as source:
+                match = re.search(r'^const EMBEDDED_MENU_JSON = (.*);$', source.read(), re.M)
+            if not match or json.loads(match.group(1)) != json.loads(committed):
+                raise ValueError('embedded JSON differs from menu export')
+        except (OSError, ValueError) as exc:
+            print('[FAIL] web embedded menu is stale: %s' % exc)
+            print('Run: python3 tools/menu_json_export.py --embed web/index.html')
+            return 1
+        print('[ok] menu export and embedded page in sync (sha %s)' % c_sha[:12])
         return 0
 
     # show the semantic diff to make the drift visible

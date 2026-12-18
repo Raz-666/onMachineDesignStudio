@@ -127,6 +127,7 @@ class Rig:
         self.p['bed_mesh']=obj(dict(mesh_matrix=[],profile_name=''))
         self.p['gcode_move']=obj(dict(homing_origin=obj(dict(x=0,y=0,z=0.1)),speed_factor=0.85,extrude_factor=1.1,gcode_position=obj(dict(x=0,y=0,z=10,e=0))))
         self.p['fan']=obj(dict(speed=0))
+        self.p['idle_timeout']=obj(dict(idle_timeout=3600,state='Idle'))
         self.stats=Stats();self.p['print_stats']=self.stats
         self.mutex=Mutex();self.reactor=Reactor()
         ref=load('gcode');rig=self
@@ -138,6 +139,12 @@ class Rig:
             def respond_raw(self,*a,**k):pass
             def _respond_error(self,message):pass # original dispatcher re-raises CommandError to VirtualSD
             def cmd_default(self,gcmd):
+                # Screen messages beginning with punctuation can be parsed as
+                # e.g. 'M117 [!]'; record/display them in this UI-only double.
+                # This is not proof that every installed firmware accepts them.
+                if gcmd.get_command().startswith('M117 '):
+                    rig.events.append(('M117', {'raw':gcmd.get_commandline()}))
+                    return
                 if gcmd.get_command():raise self.error('Unmodelled command '+gcmd.get_command())
         self.g=Dispatch()
         vs=load('virtual_sdcard');self.sd=vs.VirtualSD.__new__(vs.VirtualSD)
@@ -163,7 +170,7 @@ class Rig:
         for name,handler in native.items():self.register(name,handler,extended=not self.g.is_traditional_gcode(name))
         for name in ('SET_GCODE_VARIABLE','SAVE_VARIABLE','SET_HEATER_TEMPERATURE','TURN_OFF_HEATERS',
                      'SET_GCODE_OFFSET','SET_PRINT_STATS_INFO','UPDATE_DELAYED_GCODE','SAVE_GCODE_STATE',
-                     'RESTORE_GCODE_STATE','SET_PRESSURE_ADVANCE_BASE','SET_VELOCITY_LIMIT','RESPOND'):
+                     'RESTORE_GCODE_STATE','SET_PRESSURE_ADVANCE_BASE','SET_VELOCITY_LIMIT','SET_IDLE_TIMEOUT','RESPOND'):
             self.register(name,lambda c,n=name:self.device(n,c),extended=True)
         # Klipper's renamed native command; keep the ordinary command double
         # for unrelated tests, which may explicitly install the R2 wrapper.
