@@ -1,0 +1,157 @@
+"""Strict, read-only deposition reconstruction for future Range COIN analysis.
+
+This is not wired to Range output and never changes G-code. It analyses a
+caller-selected G-code block, not arbitrary start/end macros. The caller must
+supply complete relevant blocks, a known initial retract debt, and the actual
+Klipper arc resolution. Feature annotations are labels, not proof that a
+path is safe to delete or that it belongs to the object's interior.
+"""
+import math
+import re
+
+from r2_path_preview import _PreviewShadow, _arc_points, _pairs
+
+MAX_LINES = 2000000
+MAX_LINE_BYTES = 1048576
+MAX_SEGMENTS = 200000
+MAX_PATH_WORK = 500000
+
+
+def reconstruct_deposition(lines, *, initial_retract, arc_resolution=None,
+                           max_segments=MAX_SEGMENTS, tick=None):
+    """Reconstruct explicit deposited XYZ segments for one self-contained block.
+
+    Requires explicit XYZ/E modes and known coordinates before extrusion;
+    Klipper millimetres and its initial XY arc plane are assumed. Negative E
+    builds retract debt; positive E repays it before material can be deposited.
+    Klipper arcs are expanded at the supplied machine resolution. Initial
+    retract debt is mandatory, in filament mm. Axis G92, unknown commands,
+    firmware retract, flow scaling and tool changes fail closed. R2 feature
+    and layer markers are treated as labels only under the stated assumption
+    that active printer macros/overrides do not change the modelled geometry.
+
+    Returns immutable dictionaries with start/end tuples, deposited filament,
+    source line and role. It does not decide bead width, exterior/interior,
+    physical material flow, support, printability or which segments to remove.
+    A successful reconstruction is therefore NOT authorization to publish.
+    """
+    from r2_postproc import TYPE_RE, _canon_type
+    if isinstance(initial_retract, bool):
+        raise ValueError('invalid initial retract debt')
+    try:
+        debt = float(initial_retract)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError('invalid initial retract debt') from exc
+    if not math.isfinite(debt) or debt < 0:
+        raise ValueError('invalid initial retract debt')
+    if type(max_segments) is not int or not 1 <= max_segments <= MAX_SEGMENTS:
+        raise ValueError('invalid coin segment limit')
+    if arc_resolution is not None:
+        try: arc_resolution=float(arc_resolution)
+        except (TypeError,ValueError,OverflowError) as exc: raise ValueError('invalid arc resolution') from exc
+        if not math.isfinite(arc_resolution) or arc_resolution <= 0:
+            raise ValueError('invalid arc resolution')
+    state = _PreviewShadow(enable_arcs=True, verified_r2_passive=True,
+                           klipper_passive=True)
+    # Klipper's G20 is unsupported; its coordinate units are mm. We do not
+    # assume either XYZ or E mode; the block has to state those explicitly.
+    state.units_mm = 1.0
+    state.arc_plane = 'XY'
+    role = None
+    result = []
+    work = 0
+    for number, raw in enumerate(lines, 1):
+        if number > MAX_LINES or not isinstance(raw, str) or len(raw) > MAX_LINE_BYTES:
+            raise ValueError('coin input line limit exceeded')
+        if tick and number % 2048 == 0: tick()
+        marker = TYPE_RE.match(raw)
+        if marker:
+            tag = marker.group(1).strip().upper()
+            role = tag if re.fullmatch(r'C[1-9]',tag) else _canon_type(tag)
+        text = raw.split(';',1)[0].strip()
+        cmd = text.split(None,1)[0].upper() if text else ''
+        if cmd == 'APPLY_TYPE':
+            match = re.search(r'\bTYPE=([A-Za-z0-9_-]+)(?=\s|$)',text,re.I)
+            if not match:
+                raise ValueError('line %d: invalid feature marker' % number)
+            tag=match.group(1).upper()
+            role=tag if re.fullmatch(r'C[1-9]',tag) else _canon_type(tag)
+        # G92 XYZ changes the coordinate origin; the shadow intentionally
+        # tracks logical coordinates only. M221 and firmware retract can
+        # alter the E/debt model, so reject rather than guessing.
+        if cmd in ('M221','G10','G11'):
+            raise ValueError('line %d: unmodelled flow or firmware retract' % number)
+        rec = state.process(raw, number)
+        kind = rec.get('kind')
+        if rec.get('command') in ('M221','G10','G11'):
+            raise ValueError('line %d: unmodelled flow or firmware retract' % number)
+        if kind == 'coordinate_reset' and any(axis in rec.get('parameters',{}) for axis in 'XYZ'):
+            raise ValueError('line %d: unnormalised XYZ coordinate reset' % number)
+        if kind in ('unknown','tool','home','motors_off','firmware_retract'):
+            raise ValueError('line %d: %s' % (number, rec.get('reason','unsupported state')))
+        if kind not in ('move','arc'):
+            continue
+        delta=rec.get('commanded_e_delta_mm')
+        if delta is None:
+            raise ValueError('line %d: unknown extruder position' % number)
+        if delta < 0:
+            debt += -delta
+            if not math.isfinite(debt): raise ValueError('line %d: retract overflow' % number)
+            continue
+        if delta == 0:
+            continue
+        start,end=rec['start_mm'],rec['end_mm']
+        if any(point[a] is None for point in (start,end) for a in 'XYZ'):
+            raise ValueError('line %d: unknown coordinate during extrusion' % number)
+        if kind == 'arc':
+            if arc_resolution is None:
+                raise ValueError('line %d: Klipper arc resolution required' % number)
+            plane=rec.get('plane','XY');normal=_PreviewShadow._planes[plane][2]
+            length=math.hypot(rec['arc_length_mm'], end[normal]-start[normal])
+            steps=max(1,int(math.floor(length/arc_resolution)))
+            if steps > max_segments:
+                raise ValueError('line %d: arc exceeds segment limit' % number)
+            points=_arc_points(rec,resolution_mm=arc_resolution,tick=tick)
+        else:
+            steps=1
+            points=iter((tuple(start[a] for a in 'XYZ'),tuple(end[a] for a in 'XYZ')))
+        work += steps
+        if work > MAX_PATH_WORK:
+            raise ValueError('coin reconstruction work limit exceeded')
+        # Klipper divides arc E equally per planner chord. Debt can be
+        # exhausted partway through a chord, then only the trailing fraction
+        # is treated as deposited material.
+        e_per=delta/steps
+        for a,b in _pairs(points):
+            paid=min(debt,e_per);debt-=paid; deposited=e_per-paid
+            if deposited <= 1e-12:continue
+            if math.dist(a,b) <= 1e-12:
+                raise ValueError('line %d: stationary extrusion is not modelled' % number)
+            t=paid/e_per
+            a=tuple(x+t*(y-x) for x,y in zip(a,b))
+            if len(result) >= max_segments:
+                raise ValueError('coin segment limit exceeded')
+            result.append({'start':a,'end':b,'e':deposited,'role':role,
+                           'line':number,'feed':rec.get('feed_mm_min')})
+    return result
+
+
+def analyse_coin_block(lines, *, initial_retract, shape, origin, cell_size,
+                       bead_width, layer_height, margin=0.0,
+                       arc_resolution=None, max_segments=MAX_SEGMENTS, tick=None):
+    """Strictly reconstruct a block and conservatively rasterize its deposition.
+
+    A ValueError means no result is suitable for clearance analysis. The
+    result is an intermediate model only: the caller must establish that the
+    block covers every relevant path, its initial state and physical material
+    geometry are known, and that its coordinate frame is valid throughout.
+    """
+    from r2_coin_geometry import rasterize_bead_envelopes
+    segments = reconstruct_deposition(lines,initial_retract=initial_retract,
+                                     arc_resolution=arc_resolution,
+                                     max_segments=max_segments,tick=tick)
+    occupied = rasterize_bead_envelopes(shape,origin,cell_size,
+                                         ((s['start'],s['end']) for s in segments),
+                                         bead_width=bead_width,layer_height=layer_height,
+                                         margin=margin,tick=tick)
+    return {'segments':segments,'occupancy':occupied}

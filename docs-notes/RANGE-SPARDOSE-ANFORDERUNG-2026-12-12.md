@@ -116,3 +116,32 @@ Ebenso fehlen die sichere Füllungsentfernung, der tatsächliche 3D-Schlitzschni
 und Druck-/Stütznachweise. Die Modelle dürfen keinesfalls als Beweis für einen
 realen Druck interpretiert werden. COIN bleibt gesperrt, und es wurde keine
 Spardosen-Druckdatei freigegeben.
+
+## Fortsetzung: strikte G-Code-Bahnrekonstruktion
+
+`tools/r2_coin_path.py` verbindet jetzt für einen ausdrücklich gewählten,
+in sich geschlossenen G-Code-Block die Rückverfolgung von XYZ, absolutem und
+relativem E, explizitem Retract-Rückstand sowie Klipper-Bögen mit der
+konservativen Belegung aus `r2_coin_geometry.py`. Teilweise Rücknahme in einem
+Druckzug wird erst ab dem nachweislich extrudierenden Anteil als Material
+markiert. Die tatsächliche Klipper-Bogenauflösung und der initiale
+Retract-Zustand müssen bekannt und angegeben sein. Feature-Marker werden als
+Bezeichnungen mitgeführt, sind aber **kein** Beweis für eine entfernbar
+innenliegende Bahn. Überschreitung von Arbeits-/Speichergrenzen, unbekannte
+Koordinaten, XYZ-G92, unbekannte Makros, M221 und Firmware-Retracts werden
+abgelehnt, nicht geschätzt.
+
+Tests verbinden einen real generierten Shape-Bahnabschnitt mit dem
+Voxelprüfer und prüfen absolute/relative E-Modi, Rücknahme, Bögen und
+Fehlerfälle. **Wichtiger Befund:** Der komplette erzeugte Shape-Druck enthält
+G10/G11; sein voller Körper wird daher zurzeit ausdrücklich abgelehnt. Diese
+Befehle können Z-Hop und variablen Retract auslösen. Sie dürfen nicht einfach
+als bewegungslos eingestuft werden. Der analysierte Teilabschnitt ist kein
+vollständiges Modell, kein Nachweis einer realen Spardose und keine Freigabe.
+
+Nächste Schritte im selben Arbeitsblock: die tatsächlich konfigurierten
+Firmware-Retract-/Z-Hop-Zustände oder einen anderen beweisbar äquivalenten
+sicheren Ansatz behandeln; den vollständigen Range-Ausschnitt samt externen
+Stützen, Bögen, Rollen und Bahnbreiten rekonstruieren; erst dann Hohlraum,
+Oberseitenkandidaten, Bahnbearbeitung und Druckbarkeit zusammenführen.
+Bis dahin bleibt COIN gesperrt; der Nutzer-Quell-G-Code wird nicht verändert.
