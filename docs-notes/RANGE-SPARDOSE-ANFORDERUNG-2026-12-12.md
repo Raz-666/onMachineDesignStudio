@@ -1,5 +1,16 @@
 # Range: Spardose mit Boden- oder Oberseitenschlitz – offen
 
+## Aktuell: Testzugang wieder geöffnet
+
+Auf ausdrückliche Nutzeranweisung ist die COIN-Sperre aufgehoben. Boden- und
+Deckelschlitz können als Range-Datei erstellt und praktisch getestet werden.
+Der vorhandene Stand erzeugt einen mittigen Schlitz in der erzeugten Boden- oder
+Deckelplatte. Die Körperfüllung bleibt unverändert; automatisches Aushöhlen,
+verbundener Münzweg und gekrümmter 3D-Schlitz sind noch nicht implementiert.
+Die nachfolgenden Arbeitsnotizen dokumentieren frühere Zwischenstände; ihre
+Sperrhinweise sind historisch. Das experimentelle Umschreibmodul ist noch nicht
+in die Range-Pipeline integriert. Druck und Test entscheidet der Nutzer.
+
 ## Nutzerauftrag
 
 COIN ist gegenüber normalen runden und polygonalen Öffnungen eine eigene
@@ -14,7 +25,7 @@ möglichst erhalten bleiben. Die anderen Lochtypen sollen weder ausgehöhlt
 noch auf Füllung geprüft werden. Zielmaß des 2-Euro-Schlitzes: nominal
 27,75 × 4,20 mm. Druck-, Maß- und Passungsprüfung am realen Objekt bleibt nötig.
 
-## Sicherheitsbefund und aktueller Zwischenstand
+## Analyse vor Aufhebung der Sperre (historischer Zwischenstand)
 
 Die bisherige COIN-Implementierung schneidet nur den erzeugten flachen
 Boden/Deckel an der Mitte aus. Sie entfernt keine innere Füllung, beweist
@@ -25,7 +36,7 @@ Füllung oder Stütze nicht. Entfernt man blind `INFILL-SPARSE` und/oder
 `INFILL-SOLID`, können Decken ohne Auflage, abgelöste Teile, versperrte
 Zwischenräume oder Kollisionen entstehen; es wäre keine verlässliche Spardose.
 
-**Deshalb ist COIN vorübergehend für Boden und Deckel gesperrt:** Vor der
+**Historisch war COIN vorübergehend für Boden und Deckel gesperrt:** Vor der
 Veröffentlichung meldet Range die nicht erfüllten Voraussetzungen und erstellt
 keine Druckdatei. Die Nutzerquelle wird nicht verändert. ROUND/POLYGON/OFF
 bleiben unabhängig davon funktionsfähig. Auswahl und ursprüngliche nominale

@@ -146,20 +146,26 @@ class RangeOpenings(unittest.TestCase):
             q=r.requests[0]
             self.assertEqual(('POLYGON','5','COIN'),(q['FLOOR_HOLE_KIND'],q['FLOOR_HOLE_SIDES'],q['TOP_HOLE_KIND']))
 
-class CoinSafety(unittest.TestCase):
-    def test_coin_refused_without_publishing_or_editing_source(self):
+class CoinTestOutput(unittest.TestCase):
+    def test_coin_output_for_floor_and_top_keeps_source(self):
         with tempfile.TemporaryDirectory() as d:
             src,_=pp.make_shape(shape='SQUARE',size_x=80,size_y=80,height=5,walls=2,out_dir=d)
-            before=Path(src).read_bytes();baseline=set(Path(d).iterdir())
+            before=Path(src).read_bytes()
             for side in ('floor','top'):
-                params={side+'_hole_kind':'COIN'}
-                with self.subTest(side=side),self.assertRaisesRegex(ValueError,'COIN piggy-bank not yet safe'):
-                    pp.make_range(src,1,20,floor=3,top=3,out_dir=d,**params)
-                self.assertEqual(before,Path(src).read_bytes())
-                self.assertEqual(baseline,set(Path(d).iterdir()))
+                with self.subTest(side=side):
+                    params={side+'_hole_kind':'COIN'}
+                    out,_=pp.make_range(src,1,20,floor=3,top=3,out_dir=d,**params)
+                    text=Path(out).read_text()
+                    self.assertIn('R2-RANGE %s opening: COIN 27.75x4.20mm' % side,text)
+                    self.assertIn('body infill is unchanged and coin passage is not checked',text)
+                    self.assertEqual(before,Path(src).read_bytes())
+                    self.assertIn('INFILL-SPARSE',text)
 
-    def test_diagnostic_counts_retained_infill_and_not_removed_layers(self):
+    def test_coin_is_independent_of_round_or_polygon_other_side(self):
         with tempfile.TemporaryDirectory() as d:
             src,_=pp.make_shape(shape='SQUARE',size_x=80,size_y=80,height=5,walls=2,out_dir=d)
-            with self.assertRaisesRegex(ValueError,'INFILL-SPARSE:[1-9]'):
-                pp.make_range(src,1,20,floor=3,top=3,floor_hole_kind='COIN',out_dir=d)
+            out,_=pp.make_range(src,1,20,floor=3,top=3,top_hole=12,
+                floor_hole_kind='COIN',top_hole_kind='POLYGON',out_dir=d)
+            text=Path(out).read_text()
+            self.assertIn('floor opening: COIN',text)
+            self.assertIn('top opening: POLYGON',text)
