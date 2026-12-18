@@ -302,7 +302,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.101`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.102`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -593,7 +593,12 @@ dialog path, new preheat follows loading, holding and the initial homing; on
 the fresh `M24` dialog path it follows the initial intercept too. Other start
 paths and failures have not been fully verified. Pre-Print > Preheat can
 disable this request; OFF does **not** prove the machine is cold or clear
-previous targets. Homing may happen before the decision.
+previous targets. Homing may happen before the decision. On this path, new
+preheat follows successful file loading, hold and initial homing; any earlier
+heater targets remain. A homing failure can leave the homing guard active until
+its delayed release or restart. Other failures can leave targets set or an SD
+reader held. The latch is volatile and is not a persistent recovery mechanism.
+Inspect the machine, heater targets and selected file before trying again.
 
 **Two file quirks the system can fix without re-upload:** each request
 is saved as a separate job and produces a new file in `FileFix/`; the selected
@@ -800,7 +805,7 @@ of all entry points has not been verified; check the selected start path:
 |---|---|---|
 | **AS SLICED** | > PRINT AS SLICED · `PRINT_AS_SLICED` | the FILE's VALUES, truly 1:1 — no overrides, no first-layer brake beyond the L1/L2 rules, no sequential restarts. Live commands still apply. "1:1" refers to temps/speeds/flow: the infrastructure (home, mesh, purge, park) still runs around the file. The first-layer rules shape **layer 1** (material L1 temps, fan off); **from layer 2 the file runs 1:1** — its own M104/M140 stand, only YOUR armed L2 override still wins. Toggle the rules with Pre-Print > Temperatures > L1 rules |
 | **AS LEGACY** | > PRINT AS LEGACY · `PRINT_AS_LEGACY` | takeover with YOUR parameters: overrides ON (L1/L2 temps, PA, retraction, machine limits, flow), mesh + purge, Z layer tracking, sequential object handling |
-| CANCEL | > CANCEL | aborts cleanly — nothing was heated |
+| CANCEL | > CANCEL | requests cancellation; homing or preheat may already have occurred. Inspect the printer, heater targets and selected file before starting again. |
 
 **How to decide**
 
@@ -2464,11 +2469,14 @@ slicer-true and the file header says so. Regression-tested: at depth
 5. **check it in the 3D viewer** — nothing auto-starts, by design,
 6. print the `_TX` file like any other (AS SLICED keeps the texture).
 
- Steps 5–6 follow **After gen** (ch. 5.0): with start confirmation enabled,
-QUEUE can select the `_TX` result and replace the pending source selection
-(the source stays on disk). With confirmation disabled, automatic selection is
-skipped; PREVIEW ONLY also leaves selection to the user. Select and start the
-file explicitly when ready.
+Steps 5–6 follow **After gen** (ch. 5.0). With start confirmation disabled,
+auto-selection is skipped; in the current flow generated output is reported
+without replacing the held selection. Select the finished file explicitly
+for an explicit start. PREVIEW also leaves selection to the user. For queued
+file fixes, completion does not start or reselect it. Their idle-state
+admission filter checks a snapshot. This filter is not an exclusive reservation
+against another start or an outside writer; do not start a print or modify the
+source concurrently with a file fix.
 
 | Parameter | Range | Meaning |
 |---|---|---|

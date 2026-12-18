@@ -1385,11 +1385,12 @@ chapter('3','From file to print — the daily workflow',
    ['AS LEGACY','takeover with YOUR parameters: overrides ON, mesh + purge, Z layer tracking, sequential handling'],
    ['CANCEL','requests cancellation; preheat or homing may already have occurred, and error cleanup is not fully verified'],
   ],[30*mm,130*mm]),
-  P("On the SDCARD_PRINT_FILE dialog path, new preheat follows successful file loading, hold and initial homing. "
-    "On the fresh M24 dialog path it also follows the initial intercept. "
-    "The Start recovery menu and its latch were removed in .107s. Native cancel can leave a held "
-    "SD reader; after an error or cancel, inspect the printer, heater targets and selected file "
-    "before starting again. These paths have not been validated on the installed printer."),
+  P("On the SDCARD_PRINT_FILE dialog path, new preheat follows successful file loading, hold and initial homing; "
+    "any earlier heater targets remain. On the fresh M24 dialog path preheat follows the initial intercept. "
+    "A homing failure can leave the homing guard active until its delayed release or restart. "
+    "Other failures can leave targets set or an SD reader held. The latch is volatile and is not "
+    "a persistent recovery mechanism. Inspect the printer, heater targets and selected file before "
+    "starting again. These paths have not been validated on the installed printer."),
   P("How to decide: sliced with this system profile and values as wanted — either mode works. Foreign file, old "
     "profile, or your material preset / feature speeds / first-layer brake should apply — <b>AS LEGACY</b> "
     "(recommended default). Range and label files announce it in their header comment. start_confirm OFF = "
@@ -1594,8 +1595,12 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "bridging test, resonance plots) finishes by asking what should happen with the new file. "
     "<b>Tools > After gen</b> holds the sticky answer. With start confirmation enabled, QUEUE "
     "offers the result in the file list without replacing the current or held selection. "
-    "Select the finished file explicitly; it will not start automatically. "
-    "for an explicit start. PREVIEW writes the file without requesting automatic selection. "
+    "With start confirmation disabled, auto-selection is skipped; the current completion path does not "
+    "replace a held selection. Select the finished file for an explicit start. "
+    "PREVIEW writes the file without requesting automatic selection. For queued file fixes, "
+    "completion does not start or reselect it. Their idle admission uses a snapshot. "
+    "This filter is not an exclusive reservation against another start or outside writer; "
+    "do not start a print or modify the source while a file fix is running. "
     "Migrated outputs have short marker names and collision B; older generators may still use versioned names. Every generator also takes a per-run OUT= "
     "(example below); the setting survives a reboot."),
   CODE('_GEN_OUT_SET OUT=PREVIEW\n'
