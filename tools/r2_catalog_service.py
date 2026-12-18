@@ -61,6 +61,8 @@ def push_ui(store,domain,kind,page,query,push):
           "SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=%s_snapshot VALUE='\"%s\"'" % (domain,btoken),
           'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=%s_count VALUE=%d' % (domain,sum(r['quantity'] for r in basket)),
           'M117 Catalog %s: %d' % (domain,data['total'])]
+    if domain == 'rc' and kind == 'colors' and not data['total']:
+        cmds.append('RESPOND MSG="RC source has no colour entries; no colours have been invented."')
     push('\n'.join(cmds))
     return data
 

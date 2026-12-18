@@ -39,3 +39,38 @@ class CatalogImprovements(unittest.TestCase):
             files=build(frozen,basket(),d,**settings())
             proof=json.loads(Path(files[-1]).read_text())['parts'][0]['geometry']
             self.assertFalse(proof['mapping_verified'])
+
+class RCColorVisibility(unittest.TestCase):
+    def test_empty_source_is_honest_and_real_color_detail_is_reachable(self):
+        import tempfile
+        from pathlib import Path
+        from r2_catalog import Store
+        from r2_catalog_service import push_ui, run_action
+        with tempfile.TemporaryDirectory() as d:
+            store=Store(Path(d)/'catalog');sent=[]
+            try:
+                empty=push_ui(store,'rc','colors',0,'',sent.append)
+                self.assertEqual(empty['total'],0)
+                self.assertIn('no colour entries','\n'.join(sent))
+                store.put('rc','colors','blue','Source Blue',{'name':'Source Blue'})
+                sent.clear();data=push_ui(store,'rc','colors',0,'',sent.append)
+                self.assertEqual(data['total'],1)
+                # Resolve the token for the populated view, not the earlier empty one.
+                from r2_catalog_service import get_token
+                token=next(p.stem for p in (store.root/'views').glob('*.json')
+                           if get_token(store.root,'views',p.stem)['rows'])
+                sent.clear()
+                run_action({'catalog_domain':'rc','catalog_kind':'colors',
+                            'catalog_action':'detail','catalog_token':token,
+                            'catalog_slot':0}, d, sent.append, store=store, http=object())
+                self.assertIn('Source Blue','\n'.join(sent))
+                self.assertEqual(store.basket('rc'),[])
+            finally: store.close()
+
+    def test_rc_color_lcd_rows_use_detail_not_brick_color_action(self):
+        from pathlib import Path
+        text=(Path(__file__).resolve().parents[1]/'menus/lcd_menues.cfg').read_text()
+        color=text.split('[menu __main __gen __rc __colors]',1)[1].split('[menu ',1)[0]
+        self.assertNotIn('enable: {False}',color)
+        rows=text.split('[menu __main __gen __rc __view __p0]',1)[1].split('[menu __main __gen __rc __count]',1)[0]
+        self.assertEqual(8,rows.count("'detail' if printer['gcode_macro _CATALOG_UI'].kind == 'colors'"))

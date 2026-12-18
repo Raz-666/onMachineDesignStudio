@@ -8,8 +8,7 @@ class AvailabilityAudit(unittest.TestCase):
     def test_real_inventory_reports_hidden_rows_and_replaced_blocks_api(self):
         report=inventory()
         rows={row['section']:row for row in report['menu_literal_false']}
-        self.assertIn('__main __gen __rc __colors',rows)
-        self.assertEqual('RC_COLOR_VIEW_REVIEW',rows['__main __gen __rc __colors']['classification'])
+        self.assertNotIn('__main __gen __rc __colors',rows)
         self.assertIn('__main __live __temp __fclamp',rows)
         self.assertFalse(any(row['function']=='erzeuge_block_gcode' for row in report['unconditional_raise_functions']))
         self.assertTrue(any(row['function']=='_iter_source_pts' for row in report['unconditional_raise_functions']))
