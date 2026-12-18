@@ -35,6 +35,13 @@ class CoinPassage(unittest.TestCase):
         lines=block('G0 X-20 Y0 Z30\n;TYPE:Support\nG1 X20 E1\n',top=32)
         self.assertEqual('clear',self.estimate(lines)['status'])
         result=estimate_straight_passage(lambda:iter(lines),(0,0),'floor',bead_width=.4,layer_height=.2,hop_uncertainty=6.2)
+        self.assertEqual('uncertain',result['status'])
+
+    def test_definite_collision_overrides_earlier_uncertain_one(self):
+        lines=block('G0 X-20 Y0 Z30\n;TYPE:Support\nG1 X20 E1\n'
+                    'G0 X-20 Y0 Z15\nG1 X20 E1\n',top=32)
+        result=estimate_straight_passage(lambda:iter(lines),(0,0),'floor',
+            bead_width=.4,layer_height=.2,hop_uncertainty=6.2)
         self.assertEqual('blocked',result['status'])
 
 if __name__=='__main__':unittest.main()

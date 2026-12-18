@@ -36,6 +36,8 @@ def estimate_straight_passage(block_factory, center, side, *, bead_width, layer_
     time. The caller closes any file and must ensure both iterations refer to
     the same immutable bytes. G10/G11 are analysed under the paired R2 no-hop
     model; `hop_uncertainty` enlarges Z to cover possible real hop differences.
+    A collision only in the Z uncertainty band is reported as uncertain, not a
+    confirmed collision; a later core collision still takes precedence.
     XY footprint is 27.75 x 4.20 mm. The comparison allows 0.003 mm coordinate
     rounding at the boundary; it is not a physical dimensional guarantee.
     """
@@ -55,10 +57,16 @@ def estimate_straight_passage(block_factory, center, side, *, bead_width, layer_
     if side=='floor': z0,z1=bottom-height, bottom+COIN_LENGTH
     else: z0,z1=top-COIN_LENGTH,top+height
     margin=max(0.,width/2-.003)
-    lo=(cx-COIN_LENGTH/2-margin,cy-COIN_WIDTH/2-margin,z0-unc)
-    hi=(cx+COIN_LENGTH/2+margin,cy+COIN_WIDTH/2+margin,z1+height+unc)
+    lo=(cx-COIN_LENGTH/2-margin,cy-COIN_WIDTH/2-margin,z0)
+    hi=(cx+COIN_LENGTH/2+margin,cy+COIN_WIDTH/2+margin,z1+height)
+    uncertain_lo=(lo[0],lo[1],lo[2]-unc)
+    uncertain_hi=(hi[0],hi[1],hi[2]+unc)
+    uncertain = None
     for seg in iter_reconstruct_deposition(block_factory(),**opts):
         if intersects_box(seg['start'],seg['end'],lo,hi):
             return {'status':'blocked','role':seg['role'] or 'UNKNOWN','line':seg['line'],
                     'height':top-bottom}
-    return {'status':'clear','height':top-bottom}
+        if uncertain is None and unc and intersects_box(seg['start'],seg['end'],uncertain_lo,uncertain_hi):
+            uncertain = {'status':'uncertain', 'role':seg['role'] or 'UNKNOWN',
+                         'line':seg['line'], 'height':top-bottom, 'hop_uncertainty':unc}
+    return uncertain if uncertain is not None else {'status':'clear','height':top-bottom}

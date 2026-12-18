@@ -2389,6 +2389,8 @@ def _range_coin_passage_notes(path, holes, width, layer_height, tick=None):
                 detail='no deposited paths found in straight upright corridor'
             elif state=='blocked':
                 detail='straight upright corridor intersects %s at body line %d' % (result['role'],result['line'])
+            elif state=='uncertain':
+                detail='possible obstruction from Z-hop uncertainty: %s at body line %d' % (result['role'],result['line'])
             elif state=='too_short':
                 detail='object height %.2fmm below 27.75mm upright coin box' % result['height']
             else:

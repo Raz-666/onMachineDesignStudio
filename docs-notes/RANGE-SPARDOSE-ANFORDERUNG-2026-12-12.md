@@ -15,7 +15,9 @@ Der jeweilige Ergebnisvermerk steht im G-Code. Ein zusätzlicher, nicht
 sperrender Schätzer prüft dort einen geraden, aufrechten Münzquader auf
 modellierte Extrusionsbahnen. Ein freier Korridor beweist keine reale Passage,
 insbesondere nicht bei abweichenden Bahnbreiten, unbekannten Zuständen oder
-Bewegungen. Beim 80×80×35-Beispiel meldet er eine Solid-Infill-Kollision.
+Bewegungen. Beim 80×80×35-Beispiel liegt eine Solid-Infill-Bahn nur im erweiterten
+Z-Hop-Unsicherheitsbereich. Der Hinweis unterscheidet dies jetzt von einer
+Kollision im modellierten Korridor; beides ist kein physischer Passungsnachweis.
 Druckbarkeit und ein hoch gelegener 3D-Schlitz auf gekrümmter Oberfläche sind
 noch nicht automatisch nachgewiesen beziehungsweise umgesetzt. Die folgenden Arbeitsnotizen sind
 historisch; ältere Sperr- und Nichtintegrationshinweise sind überholt. Druck

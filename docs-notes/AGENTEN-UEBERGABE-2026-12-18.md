@@ -172,7 +172,7 @@ nur klar abgegrenzte parallele Arbeiten, gemeinsame Dateien abstimmen.
   `r2_coin_path.py`, `r2_coin_rewrite.py`, `r2_coin_clearance.py`,
   `r2_postproc.py`; detaillierter Status `RANGE-SPARDOSE-ANFORDERUNG-2026-12-12.md`.
   Nicht-sperrender Korridortest ist keine physische Passungsprüfung. Beispiel
-  80×80×35 meldet Solid-Infill-Kollision; eine verbundene Innenhöhlung,
+  80×80×35 meldet eine mögliche Solid-Infill-Kollision nur im Z-Hop-Unsicherheitsbereich; eine verbundene Innenhöhlung,
   geeignete Oberflächenwahl und 3D-Schlitz sind weiter offen.
 - Blocks: `gcode_to_blocks.py`-API delegiert seit `c916519` an
   `r2_blocks_print.py`; Überhänge brauchen bislang STL/Slicer. Setup prüft

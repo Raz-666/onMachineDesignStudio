@@ -15,6 +15,24 @@ Warnungen:** [Agentenübergabe 18.12.](AGENTEN-UEBERGABE-2026-12-18.md).
 
 ## Stand und nächste Schritte (18.12.2026, UTC)
 
+### Arbeitsblöcke nach Nutzeranweisung (in Arbeit, nicht abgeschlossen)
+
+1. **Spardose/Range und reale Benutzerpfade:** Geometrie, Innenraum und
+   Münzpassage, Fenster/Start/Diagnosen zusammenhängend bearbeiten.
+2. **Versteckte Funktionen und Generator-/Queue-Integration:** aktive und
+   abgelöste Pfade fachlich unterscheiden, Lücken integrieren, nicht bloß
+   alte Menüzeilen freischalten; Botanicals/Originalquellen einbeziehen.
+3. **Anforderungsabgleich und restliche Querschnittsfunktionen:** Primärquellen,
+   Parser/Objekte, Ressourcen und Dokumentationsparität gegen aktuellen Code
+   abgleichen, offene Punkte implementieren und Herkunft/Entscheidung erhalten.
+4. **Gesamtprüfung und aktuelles Update:** nach den Codeblöcken breite Tests,
+   Validator, Menü- und ZIP-Prüfung, neue installierbare Ausgabe und Übergabe.
+
+Zwischenstände sind keine vollständige Erledigung der Blöcke. Tests während
+der Implementierung auf nötige gezielte Prüfungen begrenzen; Nutzer wünscht die
+ausführlichen Tests am Ende. Zwischenständen regelmäßig sichern.
+
+
 - Letztes geprüftes installierbares Paket ist **.99**, Quellcommit `2ab362e`;
   `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.99.zip`, SHA256
   `add6a36698f3f6281a28135ed8243409b531cef61b5ddd6a7f1c378e2273baf9`.
@@ -28,7 +46,8 @@ Warnungen:** [Agentenübergabe 18.12.](AGENTEN-UEBERGABE-2026-12-18.md).
   Test und Druck. Siehe [Generator-Grundregeln](GENERATOR-GRUNDREGELN.md).
 - **Spardose:** COIN ist sichtbar und testbar, schneidet experimentell markierte
   Füllung einer Säule; ein gerader aufrechter Münzweg wird geschätzt. 80×80×35
-  meldet eine Solid-Infill-Kollision. Vollständige Hohlraumverbindung, günstige
+  meldet im Hop-Unsicherheitsbereich eine mögliche Solid-Infill-Kollision;
+  der direkte Korridor war im Modell frei, kein physischer Passungsnachweis. Vollständige Hohlraumverbindung, günstige
   Oberflächenwahl, gekrümmter 3D-Schlitz, Erhalt tragender Strukturen und reale
   Passung bleiben offen. [Anforderungen](RANGE-SPARDOSE-ANFORDERUNG-2026-12-12.md).
 - **Weitere Sperren:** `tools/r2_availability_audit.py` inventarisiert nur
