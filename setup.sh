@@ -343,6 +343,14 @@ if command -v python3 >/dev/null 2>&1; then
         warn "Pillow missing from watcher Python: image-based texture maps will fail"
         info "   Debian/Raspberry Pi OS: sudo apt install python3-pil (or install Pillow for /usr/bin/python3)"
     fi
+    # Blocks PRINT and original-part workflows use Shapely in the same system
+    # interpreter as the watcher. An installed Klipper-venv copy is not enough.
+    if /usr/bin/python3 -c 'from shapely.geometry import Polygon; from shapely.ops import unary_union' >/dev/null 2>&1; then
+        ok "Shapely available to watcher Python (Blocks and part geometry)"
+    else
+        warn "Shapely missing from watcher Python: Blocks PRINT and part geometry cannot run yet"
+        info "   Debian/Raspberry Pi OS: sudo apt install python3-shapely"
+    fi
 else
     warn "python3 missing!  sudo apt install python3"
 fi

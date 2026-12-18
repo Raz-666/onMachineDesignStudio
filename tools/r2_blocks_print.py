@@ -18,8 +18,11 @@ def make_print(src, out_dir, x=3, y=3, z=3, layer_h=None, nozzle=.4,
                material='PLA', bed=(0,0,220,220), include_all=False, tick=lambda:None,
                feature_zuordnung=None):
     import r2_postproc as pp
-    from shapely.geometry import Polygon
-    from shapely.ops import unary_union
+    try:
+        from shapely.geometry import Polygon
+        from shapely.ops import unary_union
+    except ImportError as exc:
+        raise RuntimeError('Blocks PRINT requires Shapely in the watcher Python; Debian/Pi: sudo apt install python3-shapely') from exc
     from r2_bricks_gcode import hatch, polygons
     profile=print_profile(nozzle,layer_h)
     if not isinstance(material,str) or not re.fullmatch('[A-Za-z0-9_-]{1,20}',material):raise ValueError('Invalid material')

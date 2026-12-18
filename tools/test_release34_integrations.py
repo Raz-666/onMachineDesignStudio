@@ -89,6 +89,18 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(before,hashlib.sha256(src.read_bytes()).hexdigest())
         self.assertNotEqual(output,src)
 
+    def test_blocks_missing_shapely_explains_system_dependency(self):
+        import builtins
+        from unittest.mock import patch
+        real=builtins.__import__
+        def without_shapely(name,*args,**kwargs):
+            if name.startswith('shapely'): raise ModuleNotFoundError(name)
+            return real(name,*args,**kwargs)
+        conv,_,_=self.convert('G21\nG90\nM83\nG92 X0 Y0 Z0 E0\n;TYPE:WALL-OUTER\nG1 X4 E1\n')
+        with patch('builtins.__import__',side_effect=without_shapely):
+            with self.assertRaisesRegex(RuntimeError,'python3-shapely'):
+                conv.erzeuge_block_gcode()
+
     def test_blocks_cli_print_option_generates_file(self):
         import os,subprocess,sys
         conv,src,before=self.convert('G21\nG90\nM83\nG92 X0 Y0 Z0 E0\n;TYPE:WALL-OUTER\nG1 X4 E1\n')
