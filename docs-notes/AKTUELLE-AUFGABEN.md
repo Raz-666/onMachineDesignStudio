@@ -33,9 +33,9 @@ der Implementierung auf nötige gezielte Prüfungen begrenzen; Nutzer wünscht d
 ausführlichen Tests am Ende. Zwischenständen regelmäßig sichern.
 
 
-- Letztes geprüftes installierbares Paket ist **.105**, Quellcommit `d2ef178`;
-  `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.105.zip`, SHA256
-  `e7cb94694d2f16ec081a249dda99c2d1cc70ac455db0073c9d4b29bba31adc70`.
+- Letztes geprüftes installierbares Paket ist **.106**, Quellcommit `3f667ec`;
+  `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.106.zip`, SHA256
+  `c6602b35edb66aee466ecfdf1027c410f63abcd129d5976dfe10ee2a51d30c5c`.
   31 Auswahltests, 54 weitere gezielte Tests, Validator, ZIP-Prüfung 12/12 und
   CRC bestanden; vorher .101: 59 gezielte Coin/Range-Tests; keine Hardwareabnahme. Breite Tests wie gewünscht später.
   Entwickler- und Übergabedokumente liegen im Git, nicht im Produktupdate.
@@ -970,3 +970,7 @@ Werkzeugkette verwenden die eingefrorenen Einstellungen.
 ### CI-Nacharbeit: Release-31-Regressionsprüfung
 
 - Die Callbacktests führen die realen Callbackkörper mit ergänzten Abhängigkeiten aus und prüfen Metadaten vor Fertigmeldung sowie Fehlverhalten ohne Auswahl/Fertigmeldung. Der Index wurde aus der aktuellen Konfiguration regeneriert und das PDF neu erstellt. 13 Release-31- und 6 Dokumentationstests lokal bestanden; Paket .105: 12/12 Paketchecks. CI-Status für den neuesten Commit separat prüfen.
+
+### Pilotnamen und aktuelle Kollisionsregel
+
+- Release-36-Tests prüfen Markerketten, `B`-Kollisionen, atomare Veröffentlichung, Aufräumen und nicht erratene Altdaten. Fehler gefunden und behoben: Die 26.36-Pilot-Toolpräfixe gingen in der Kette verloren; unbekannte Werte heißen explizit `TexX`, `Runknown`, `BlkX`, `FrmX`. Keine bestehenden Dateien umbenannt. Lokal 15 Tests und 6 Dokumentationstests, Paketprüfung .106 12/12; vollständige CI separat abwarten.
