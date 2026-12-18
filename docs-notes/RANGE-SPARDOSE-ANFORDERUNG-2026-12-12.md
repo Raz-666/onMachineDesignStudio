@@ -81,5 +81,38 @@ zusammenhängenden Hohlraum oder sichere, druckbare Bahnen. Als nächstes sind
 Modal-/Bogenrekonstruktion und eine topologische Innenraumuntersuchung nötig;
 Bestehendes nicht als fertige Spardosenfunktion ausgeben.
 
-Die Dateiinformationsaufgabe ist nach diesem Arbeitsblock weiterzuführen;
-ihre offenen Punkte bleiben in `DATEIINFO-VOR-START-2026-12-12.md` erhalten.
+Der vorgezogene Arbeitsblock Dateiinformationen wurde inzwischen bearbeitet;
+Stand und Grenzen stehen in `DATEIINFO-VOR-START-2026-12-12.md`.
+
+
+## Fortsetzung: konservativer Hohlraum- und Oberflächencheck
+
+`tools/r2_coin_geometry.py` enthält jetzt zusätzlich unabhängig testbare
+Analysebausteine:
+
+- Ein auf 262.144 Zellen begrenztes 3D-Modell behandelt unbekannte Zellen als
+  belegt. Extrusionssegmente können mit konservativem, absichtlich zu großem
+  rechteckigem Bahnhüllkörper rasterisiert werden; an der Gittergrenze oder
+  bei Überschreiten des Arbeitsbudgets wird abgelehnt.
+- Ein Münzquader umschließt die aufrechte 2-Euro-Münze samt Spiel (nominal
+  27,75 × 4,20 × 27,75 mm). Die Suche prüft für jede Position den gesamten
+  Quader, nicht nur seinen Mittelpunkt, und sucht eine durchgehend freie,
+  achsenparallele Passage. Ein unbekanntes oder belegtes Voxel blockiert.
+- Ein separater Oberflächenfilter nimmt nur zusammenhängende rechteckige
+  Flächen samt Rand an, verwirft Löcher und zu große Höhenunterschiede und
+  sortiert geeignete Flächen nach ihrer niedrigsten Höhe. Eine kombinierte
+  Kandidatensuche bevorzugt den höchsten vorab geprüften Kandidaten mit
+  nachgewiesener Quaderpassage. Das ersetzt keine Prüfung, ob diese Fläche
+  tatsächlich außen liegt oder der Körper dort druckbar geschnitten wird.
+- Tests prüfen u. a. verdeckte Innenböden, schmale Engstellen, unbekanntes
+  Material, Höhenprofile, Inseln, Nominalmaß, Umwege sowie 300 Zufallsmodelle
+  gegen einen unabhängigen vollständigen Suchalgorithmus.
+
+**Keine COIN-Freigabe:** Die Analysen arbeiten bislang auf künstlich
+bereitgestellten Voxel-/Höhenmodellen. Eine zuverlässige vollständige
+Rekonstruktion des tatsächlichen G-Codes mit Bahnbreiten, Bögen, Extruder-
+zustand und Rollen sowie deren Verbindung zur bearbeiteten Range-Ausgabe fehlt.
+Ebenso fehlen die sichere Füllungsentfernung, der tatsächliche 3D-Schlitzschnitt
+und Druck-/Stütznachweise. Die Modelle dürfen keinesfalls als Beweis für einen
+realen Druck interpretiert werden. COIN bleibt gesperrt, und es wurde keine
+Spardosen-Druckdatei freigegeben.
