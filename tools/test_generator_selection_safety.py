@@ -37,59 +37,73 @@ class GeneratedSelection(unittest.TestCase):
                 r = self.rig(d, mode, False)
                 before_state = deepcopy(r.p['gcode_macro _STATE'])
                 before_targets = r.p['heater_bed']['target'], r.p['extruder']['target']
-                tail = pp._sel_line({'gen_out': 1}, 'Range/job.gcode')
-                r.cmd(tail.strip())
+                r.cmd(pp._sel_line({'gen_out': 1}, 'Range/job.gcode').strip())
                 self.assertEqual([], r.calls)
-                self.assertEqual(before_state, r.p['gcode_macro _STATE'])
+                actual = dict(r.p['gcode_macro _STATE'])
+                self.assertEqual(['Range/job.gcode'], actual.pop('gen_ready_files'))
+                before_state.pop('gen_ready_files', None)
+                self.assertEqual(before_state, actual)
                 self.assertEqual(before_targets, (r.p['heater_bed']['target'], r.p['extruder']['target']))
                 self.assertEqual([], r.moves)
                 self.assertIsNone(r.sd.current_file)
                 self.assertFalse(any(n == 'SAVE_VARIABLE' for n, _ in r.events))
                 self.assertTrue(any(n == 'RESPOND' and 'file' in p['MSG'].lower() for n, p in r.events))
 
-    def test_confirmation_enabled_keeps_select_hold_dialog_route(self):
-        for mode in ('idle', 'finished', 'waiting'):
+
+    def test_confirmation_enabled_completion_requires_explicit_selection(self):
+        for mode in ('idle', 'finished', 'waiting', 'printing', 'paused'):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as d:
                 r = self.rig(d, mode, True)
+                before = deepcopy(r.p['gcode_macro _STATE'])
+                targets = r.p['heater_bed']['target'], r.p['extruder']['target']
                 r.cmd(pp._sel_line({'gen_out': 1}, 'Range/job.gcode').strip())
-                names = [name for name, _ in r.calls]
-                self.assertIn('BASE_SDCARD_PRINT_FILE', names)
-                self.assertIn('M25', names)
-                self.assertIn('_UNIVERSAL_START_INTERCEPT', names)
-                self.assertLess(names.index('BASE_SDCARD_PRINT_FILE'), names.index('M25'))
-                self.assertEqual(mode == 'waiting', 'CANCEL_PRINT_BASE' in names)
-                self.assertEqual('waiting', r.p['gcode_macro _STATE']['mode'])
-
-    def test_generated_reselection_keeps_guard_when_old_reader_is_still_held(self):
-        with tempfile.TemporaryDirectory() as d:
-            r = Rig(d)
-            r.p['gcode_macro _STATE']['mode'] = 'waiting'
-            r.p['save_variables']['variables']['start_confirm'] = True
-            r.p['extruder']['target'], r.p['heater_bed']['target'] = 180, 60
-            path = Path(d, 'old.gcode'); path.write_text('G1 X1\n')
-            r.sd.current_file = path.open('r')
-            r.stats.state = 'paused'
-            try:
-                r.cmd('_SELECT_FILE FILE="new.gcode"')
-                self.assertEqual('recovery', r.p['gcode_macro _STATE']['mode'])
-                self.assertTrue(r.p['gcode_macro _STATE']['dialog_guard'])
-                self.assertIsNotNone(r.sd.current_file)
-                self.assertEqual((180, 60), (r.p['extruder']['target'], r.p['heater_bed']['target']))
+                self.assertEqual([], r.calls)
+                actual = dict(r.p['gcode_macro _STATE'])
+                self.assertEqual(['Range/job.gcode'], actual.pop('gen_ready_files'))
+                before.pop('gen_ready_files', None)
+                self.assertEqual(before, actual)
+                self.assertEqual(targets, (r.p['heater_bed']['target'], r.p['extruder']['target']))
+                self.assertIsNone(r.sd.current_file)
                 self.assertEqual([], r.moves)
-            finally:
-                r.sd.current_file.close(); r.sd.current_file = None
 
-    def test_generated_reselection_base_failure_never_releases_guard(self):
+
+    def test_generated_completion_keeps_other_held_reader_and_targets(self):
+        for confirm in (False, True):
+            with self.subTest(confirm=confirm), tempfile.TemporaryDirectory() as d:
+                r = Rig(d)
+                r.p['gcode_macro _STATE']['mode'] = 'waiting'
+                r.p['save_variables']['variables'].update(start_confirm=confirm, start_decision='')
+                r.p['extruder']['target'], r.p['heater_bed']['target'] = 180, 60
+                path = Path(d, 'old.gcode'); path.write_text('G1 X1\n')
+                held = path.open('r'); r.sd.current_file = held
+                r.stats.state = 'paused'; r.stats.filename = 'old.gcode'
+                try:
+                    r.cmd('_SELECT_FILE FILE="new.gcode"')
+                    self.assertIs(held, r.sd.current_file)
+                    self.assertEqual(0, r.sd.file_position)
+                    self.assertIsNone(r.sd.work_timer)
+                    self.assertEqual('old.gcode', r.stats.filename)
+                    self.assertEqual('waiting', r.p['gcode_macro _STATE']['mode'])
+                    self.assertEqual('', r.p['save_variables']['variables']['start_decision'])
+                    self.assertEqual((180, 60), (r.p['extruder']['target'], r.p['heater_bed']['target']))
+                    self.assertEqual([], r.moves)
+                    self.assertIn('new.gcode', r.p['gcode_macro _STATE']['gen_ready_files'])
+                    self.assertFalse(any(n in ('CANCEL_PRINT_BASE','SDCARD_RESET_FILE','BASE_SDCARD_PRINT_FILE','M24') for n,_ in r.events))
+                finally:
+                    held.close(); r.sd.current_file = None
+
+
+    def test_completion_never_calls_fallible_native_cancel_or_load(self):
         with tempfile.TemporaryDirectory() as d:
             r = self.rig(d, 'waiting', True)
-            def fail(_):
-                raise r.g.error('native cancel failed')
+            def fail(_): raise r.g.error('unexpected native action')
             r.register('CANCEL_PRINT_BASE', fail, extended=True)
-            with self.assertRaises(r.g.error):
-                r.cmd('_SELECT_FILE FILE="new.gcode"')
-            self.assertEqual('recovery', r.p['gcode_macro _STATE']['mode'])
-            self.assertTrue(r.p['gcode_macro _STATE']['dialog_guard'])
-            self.assertFalse(any(n == 'BASE_SDCARD_PRINT_FILE' for n, _ in r.calls))
+            r.register('BASE_SDCARD_PRINT_FILE', fail, extended=True)
+            r.cmd('_SELECT_FILE FILE="new.gcode"')
+            self.assertEqual('waiting', r.p['gcode_macro _STATE']['mode'])
+            self.assertEqual([], r.calls)
+            self.assertEqual([], r.moves)
+
 
     def test_internal_finishers_cannot_release_unrelated_recovery(self):
         with tempfile.TemporaryDirectory() as d:
@@ -129,8 +143,9 @@ class GeneratedSelection(unittest.TestCase):
     def test_preview_only_produces_no_selection_tail(self):
         self.assertEqual('', pp._sel_line({'gen_out': 0}, 'Range/job.gcode'))
 
-    def test_missing_file_latches_recovery_and_cancel_remains_available(self):
-        # Actual pinned loader; hardware and scheduler are doubles.
+    def test_missing_file_load_check_turns_off_existing_targets_without_start(self):
+        # The delayed cleanup only runs while Klipper remains available; it is
+        # not a power-loss/firmware-shutdown heater safety guarantee.
         for filename, targets in (('missing.gcode', (0, 0)), ('missing.gcode', (205, 55)),
                                   ('dangling.gcode', (0, 0)), ('dangling.gcode', (205, 55))):
             with self.subTest(filename=filename, targets=targets), tempfile.TemporaryDirectory() as d:
@@ -142,8 +157,6 @@ class GeneratedSelection(unittest.TestCase):
                 r.p['extruder']['target'], r.p['heater_bed']['target'] = targets
                 for name in ('_DIALOG_PEEK', '_OPT_PROMPT_RESOLVE'):
                     r.register(name, lambda c: None, extended=True)
-                # The pinned loader raises CommandError for the absent name;
-                # a dangling alias can propagate FileNotFoundError in this rig.
                 error = FileNotFoundError if filename.startswith('dangling') else r.g.error
                 with patch('logging.exception'), self.assertRaises(error):
                     r.cmd('SDCARD_PRINT_FILE FILENAME="%s"' % filename)
@@ -151,13 +164,13 @@ class GeneratedSelection(unittest.TestCase):
                 self.assertEqual(targets, (r.p['extruder']['target'], r.p['heater_bed']['target']))
                 self.assertFalse(any(n == 'SET_HEATER_TEMPERATURE' for n, _ in r.events))
                 self.assertNotIn('_START_CONFIRM_WAITER', r.timers)
+                self.assertEqual(3, r.timers['_START_LOAD_CHECK'])
                 self.assertIsNone(r.sd.current_file)
-                self.assertTrue(r.p['gcode_macro _STATE']['dialog_guard'])
-                r.cmd('CANCEL_PENDING_PRINT')
-                self.assertEqual('recovery', r.p['gcode_macro _STATE']['mode'])
-                self.assertTrue(r.p['gcode_macro _STATE']['dialog_guard'])
+                r.render('_START_LOAD_CHECK', kind='delayed_gcode')
                 self.assertEqual((0, 0), (r.p['extruder']['target'], r.p['heater_bed']['target']))
-                self.assertEqual(0, r.timers['_START_CONFIRM_WAITER'])
+                self.assertEqual('idle', r.p['gcode_macro _STATE']['mode'])
+                self.assertIsNone(r.sd.current_file)
+                self.assertEqual([], r.moves)
 
     def test_preheat_is_after_successful_load_and_hold(self):
         with tempfile.TemporaryDirectory() as d:
@@ -617,16 +630,18 @@ class GeneratedSelection(unittest.TestCase):
             self.assertFalse(state['dialog_guard'])
             self.assertEqual('idle', state['mode'])
 
-    def test_mutation_without_guard_reproduces_unintended_start(self):
+    def test_mutation_automatic_selection_would_violate_completion_contract(self):
         with tempfile.TemporaryDirectory() as d:
             r = self.rig(d, 'idle', False)
             section = 'gcode_macro _SELECT_FILE'
             body = r.cfg.get(section, 'gcode')
-            guard = "{% elif s.mode in ['idle','finished','waiting'] and not printer['save_variables'].variables.start_confirm|default(True) %}"
-            self.assertIn(guard, body)
-            r.cfg.set(section, 'gcode', body.replace(guard, '{% elif False %}', 1))
+            marker = 'RESPOND MSG="[Gen] File ready:'
+            self.assertIn(marker, body)
+            r.cfg.set(section, 'gcode', body.replace(marker,
+                'SDCARD_PRINT_FILE FILENAME="{fn}"\n' + marker, 1))
             r.cmd(pp._sel_line({'gen_out': 1}, 'Range/job.gcode').strip())
             self.assertIn('BASE_SDCARD_PRINT_FILE', [n for n, _ in r.calls])
+
 
 
 if __name__ == '__main__':
