@@ -1984,7 +1984,7 @@ _HOLE_EDGE_MARGIN = 2.0
 
 
 def _range_hole_prep(hole_d, bbox, wid, notes, what, poly=None, grid=None, res=0.3,
-                     kind='ROUND', sides=6):
+                     kind='ROUND', sides=6, center=None):
     """Prepare a nominal clear opening, including toolpath-width compensation."""
     from r2_range_openings import opening, offset
     kind=str(kind).upper()
@@ -1993,7 +1993,8 @@ def _range_hole_prep(hole_d, bbox, wid, notes, what, poly=None, grid=None, res=0
     d=float(hole_d or 0)
     if not math.isfinite(d) or d<0:raise ValueError('invalid %s hole size'%what)
     if kind!='COIN' and d<=0.05:return None
-    x0,y0,x1,y1=bbox;cx,cy=(x0+x1)/2,(y0+y1)/2
+    x0,y0,x1,y1=bbox
+    cx,cy=((x0+x1)/2,(y0+y1)/2) if center is None else center
     boundary=opening(cx,cy,kind,d,sides)
     rim=max(3,min(6,int(round((d if kind!='COIN' else 27.75)/10.0))))
     # Check every edge with an extra weld margin against the actual selected
@@ -2027,6 +2028,42 @@ def _range_hole_prep(hole_d, bbox, wid, notes, what, poly=None, grid=None, res=0
     radius=max(math.hypot(x-cx,y-cy) for x,y in boundary)
     return {'cx':cx,'cy':cy,'r':radius,'rim':rim,'r_out':radius+rim*wid,
             'boundary':boundary,'diameter':d,'kind':kind,'sides':sides}
+
+
+def _range_coin_opening(hole_d, bbox, wid, notes, what, poly=None, grid=None, res=0.3):
+    """Try the center first, then a bounded nearby grid for a fitting coin slot.
+
+    Uses exactly the ordinary opening/rim footprint checks for every candidate.
+    This is a planar search on the generated floor/cap, not a search of 3-D
+    surface height or a guarantee of underlying hollow-space connectivity.
+    """
+    kwargs=dict(poly=poly,grid=grid,res=res,kind='COIN')
+    try:
+        return _range_hole_prep(hole_d,bbox,wid,notes,what,**kwargs)
+    except ValueError as first:
+        if 'do not fit' not in str(first):
+            raise
+        original_error = str(first)
+    from r2_range_openings import COIN_LENGTH, COIN_WIDTH
+    x0,y0,x1,y1=bbox
+    pad=3*wid+_HOLE_EDGE_MARGIN+wid
+    lx,hx=x0+COIN_LENGTH/2+pad,x1-COIN_LENGTH/2-pad
+    ly,hy=y0+COIN_WIDTH/2+pad,y1-COIN_WIDTH/2-pad
+    if lx>hx or ly>hy:
+        raise ValueError(original_error)
+    cx,cy=(x0+x1)/2,(y0+y1)/2
+    candidates=sorted(((lx+(hx-lx)*i/10,ly+(hy-ly)*j/10)
+                       for i in range(11) for j in range(11)),
+                      key=lambda p: ((p[0]-cx)**2+(p[1]-cy)**2,p[0],p[1]))
+    for point in candidates:
+        try:
+            hole=_range_hole_prep(hole_d,bbox,wid,notes,what,center=point,**kwargs)
+        except ValueError as exc:
+            if 'do not fit' not in str(exc): raise
+            continue
+        notes.append('%s COIN shifted to %.2f,%.2f to fit selected footprint' % (what,*point))
+        return hole
+    raise ValueError(original_error)
 
 
 def _range_opening_band(g, hole, wid, ep, feed, segments, bridge=False, bridge_ep=None):
@@ -2944,10 +2981,15 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         if (str(floor_hole_kind).upper() != 'OFF' and (floor_hole > 0 or str(floor_hole_kind).upper() == 'COIN')) and floor > 0:
             bb = _anchor_bbox(anchor, mask1, res)
             if bb:
-                fh = _range_hole_prep(floor_hole, bb, wid, notes, 'floor',
-                                      poly=anchor if f_shape == 'hull' else None,
-                                      grid=mask1 if f_shape == 'outline' else None,
-                                      res=res, kind=floor_hole_kind, sides=floor_hole_sides)
+                if str(floor_hole_kind).upper() == 'COIN':
+                    fh = _range_coin_opening(floor_hole, bb, wid, notes, 'floor',
+                                             poly=anchor if f_shape == 'hull' else None,
+                                             grid=mask1 if f_shape == 'outline' else None, res=res)
+                else:
+                    fh = _range_hole_prep(floor_hole, bb, wid, notes, 'floor',
+                                          poly=anchor if f_shape == 'hull' else None,
+                                          grid=mask1 if f_shape == 'outline' else None,
+                                          res=res, kind=floor_hole_kind, sides=floor_hole_sides)
                 if fh:
                     gen.append('; R2-RANGE floor opening: %s %s, rim %d loops' %
                                (fh['kind'], '27.75x4.20mm' if fh['kind']=='COIN' else 'D%.2fmm'%fh['diameter'], fh['rim']))
@@ -3026,10 +3068,15 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         else:
             bb = _anchor_bbox(hull_n, mask_n, res)
             if bb:
-                th = _range_hole_prep(top_hole, bb, wid, notes, 'cap',
-                                      poly=hull_n if t_shape == 'hull' else None,
-                                      grid=mask_n if t_shape == 'outline' else None,
-                                      res=res, kind=top_hole_kind, sides=top_hole_sides)
+                if str(top_hole_kind).upper() == 'COIN':
+                    th = _range_coin_opening(top_hole, bb, wid, notes, 'cap',
+                                             poly=hull_n if t_shape == 'hull' else None,
+                                             grid=mask_n if t_shape == 'outline' else None, res=res)
+                else:
+                    th = _range_hole_prep(top_hole, bb, wid, notes, 'cap',
+                                          poly=hull_n if t_shape == 'hull' else None,
+                                          grid=mask_n if t_shape == 'outline' else None,
+                                          res=res, kind=top_hole_kind, sides=top_hole_sides)
                 if th and top < 3:
                     notes.append('cap hole: %d layer(s) requested; inspect bridge and rim strength' % top)
     if top > 0 and t_shape is not None:
@@ -3448,23 +3495,34 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         coin_note = None
         coin_path_notes = []
         if _coin_requested:
-            coin_hole = fh if fh and fh['kind'] == 'COIN' else (th if th and th['kind'] == 'COIN' else None)
-            coin_anchor = (_anchor_bbox(_as_poly(hull1), mask1, res) if coin_hole is fh and fh
-                           else _anchor_bbox(hull_n, mask_n, res) if coin_hole else None)
-            if coin_hole and coin_anchor:
+            coin_notes = []
+            boxes_seen = {}
+            for side, hole, anchor in (
+                    ('floor', fh, _anchor_bbox(_as_poly(hull1), mask1, res) if fh and fh['kind'] == 'COIN' else None),
+                    ('top', th, _anchor_bbox(hull_n, mask_n, res) if th and th['kind'] == 'COIN' else None)):
+                if not hole or hole['kind'] != 'COIN':
+                    continue
+                if not anchor:
+                    coin_notes.append('COIN %s: no anchor for body cut' % side)
+                    continue
                 margin = max(2.0, 3.0*wid)
-                x0,y0,x1,y1 = coin_anchor
+                x0,y0,x1,y1 = anchor
                 box = (x0+margin,y0+margin,x1-margin,y1-margin)
-                if box[0] < box[2] and box[1] < box[3]:
-                    cuts, reason = _range_coin_hollow_column(out,box,tick=lambda: _job_tick(step=25))
-                    if cuts:
-                        coin_note = ('COIN test: removed infill in XY column %.2f,%.2f to %.2f,%.2f, %d moves; walls and support roles retained; see path estimate; roof not checked' % (*box,cuts))
-                    else:
-                        coin_note = 'COIN test: body unchanged - ' + reason
+                if box[0] >= box[2] or box[1] >= box[3]:
+                    coin_notes.append('COIN %s: anchor too small for column' % side)
+                    continue
+                if box in boxes_seen:
+                    coin_notes.append('COIN %s: same body column as %s' % (side, boxes_seen[box]))
+                    continue
+                cuts, reason = _range_coin_hollow_column(out,box,tick=lambda: _job_tick(step=25))
+                boxes_seen[box] = side
+                if cuts:
+                    coin_notes.append('COIN test: removed infill in XY column %.2f,%.2f to %.2f,%.2f, %d moves (%s); walls and support roles retained; see path estimate; roof not checked' % (*box,cuts,side))
                 else:
-                    coin_note = 'COIN test: body unchanged - anchor too small for column'
-            else:
-                coin_note = 'COIN test: body unchanged - no generated coin opening'
+                    coin_notes.append('COIN %s body unchanged - %s' % (side, reason))
+            if not coin_notes:
+                coin_notes.append('COIN test: body unchanged - no generated coin opening')
+            coin_note = '\n; R2-RANGE note: '.join(coin_notes)
             coin_path_notes = _range_coin_passage_notes(out, (('floor',fh),('top',th)),wid,lh,
                                       tick=lambda: _job_tick(step=25))
 

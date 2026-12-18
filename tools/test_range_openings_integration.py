@@ -81,6 +81,25 @@ class RangeOpenings(unittest.TestCase):
             pp._range_hole_prep(10,(-30,-30,30,30),.4,[],'floor',
                                 grid=(grid,-30,-30,size,size),res=res)
 
+    def test_coin_search_moves_off_internal_void_without_shrinking(self):
+        res=.5;nx=120;ny=100
+        grid=[bytearray([1]*nx) for _ in range(ny)]
+        grid[ny//2][nx//2]=0
+        notes=[]
+        hole=pp._range_coin_opening(0,(-30,-25,30,25),.4,notes,'floor',
+                                   grid=(grid,-30,-25,nx,ny),res=res)
+        self.assertNotEqual((0,0),(hole['cx'],hole['cy']))
+        self.assertIn('shifted',notes[0])
+        xs=[x for x,y in hole['boundary']];ys=[y for x,y in hole['boundary']]
+        self.assertAlmostEqual(27.75,max(xs)-min(xs))
+        self.assertAlmostEqual(4.20,max(ys)-min(ys))
+
+    def test_coin_search_never_fabricates_fit_when_all_cells_empty(self):
+        rows=[bytearray(80) for _ in range(80)]
+        with self.assertRaisesRegex(ValueError,'do not fit'):
+            pp._range_coin_opening(0,(-20,-20,20,20),.4,[],'top',
+                                   grid=(rows,-20,-20,80,80),res=.5)
+
     def test_geometry_is_not_silently_shrunk_to_fit(self):
         for kind in ('ROUND','POLYGON','COIN'):
             with self.subTest(kind=kind),self.assertRaisesRegex(ValueError,'do not fit'):
@@ -162,6 +181,33 @@ class CoinTestOutput(unittest.TestCase):
                     self.assertIn('COIN test: removed infill in XY column',text)
                     self.assertEqual(before,Path(src).read_bytes())
                     self.assertIn('INFILL-SPARSE',text)
+
+    def test_floor_and_top_columns_are_processed_and_reported_separately(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            src,_=pp.make_shape(shape='SQUARE',size_x=80,size_y=80,height=5,walls=2,out_dir=d)
+            actual=pp._anchor_bbox
+            calls=[]
+            def distinct_anchor(anchor,mask,res):
+                box=actual(anchor,mask,res)
+                # Only alter the anchor used for the later top body rewrite;
+                # opening geometry remains the real generated shape.
+                calls.append(box)
+                if len(calls)==4 and box:
+                    return tuple(x+1 for x in box)
+                return box
+            cuts=[]
+            def record(path,box,**kwargs):
+                cuts.append(box)
+                return (1,'') if len(cuts)==1 else (0,'test second cut failed')
+            with patch.object(pp,'_anchor_bbox',side_effect=distinct_anchor), \
+                 patch.object(pp,'_range_coin_hollow_column',side_effect=record):
+                out,_=pp.make_range(src,1,20,floor=3,top=3,floor_hole_kind='COIN',top_hole_kind='COIN',out_dir=d)
+            text=Path(out).read_text()
+            self.assertEqual(2,len(cuts))
+            self.assertNotEqual(cuts[0],cuts[1])
+            self.assertIn('1 moves (floor)',text)
+            self.assertIn('COIN top body unchanged - test second cut failed',text)
 
     def test_hollowing_preserves_walls_and_reduces_body_infill(self):
         from r2_coin_path import reconstruct_deposition

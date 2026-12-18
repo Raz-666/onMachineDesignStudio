@@ -4,10 +4,15 @@
 
 Auf ausdrückliche Nutzeranweisung ist die COIN-Sperre aufgehoben. Boden- und
 Deckelschlitz können als Range-Datei erstellt und praktisch getestet werden.
-Der vorhandene Stand erzeugt einen mittigen Schlitz in der erzeugten Boden- oder
-Deckelplatte. Range versucht jetzt zusätzlich, im behaltenen Körper die als
+Der vorhandene Stand bevorzugt einen mittigen Schlitz in der erzeugten Boden-
+oder Deckelplatte. Passt die Mitte samt Rand nicht, sucht ein begrenztes Raster
+andere passende Positionen in dieser planaren Fläche; es prüft weder alle
+möglichen Positionen noch räumliche Topflächen. Range versucht jetzt zusätzlich, im behaltenen Körper die als
 Sparse/Solid-Infill markierten Bahnen innerhalb einer rechteckigen XY-Säule zu
-entfernen. Erzeugter Boden/Deckel sowie Wand- und Stützrollen bleiben erhalten.
+entfernen. Erzeugter Boden/Deckel sowie Wand- und Stützrollen bleiben erhalten. Bei
+gleichzeitigem Boden- und Deckelschlitz werden unterschiedliche Ankerbereiche
+separat bearbeitet und ihre Ergebnisse einzeln angegeben; gleiche Bereiche
+werden nicht doppelt verarbeitet.
 Unbekannte Bewegungen, Bögen ohne bekannte Geräteauflösung, Retractzustände
 oder Arbeitsgrenzen führen nicht zu einer COIN-Sperre: Die Datei mit Schlitz
 bleibt verfügbar und enthält einen Hinweis, dass der Körper unverändert blieb.

@@ -43,7 +43,9 @@ ausführlichen Tests am Ende. Zwischenständen regelmäßig sichern.
   physischer Abnahme verstecken; Grenzen benennen, Nutzer entscheidet über
   Test und Druck. Siehe [Generator-Grundregeln](GENERATOR-GRUNDREGELN.md).
 - **Spardose:** COIN ist sichtbar und testbar, schneidet experimentell markierte
-  Füllung einer Säule; ein gerader aufrechter Münzweg wird geschätzt. 80×80×35
+  Füllung in je einer Ankersäule je COIN-Seite; die Platzierung sucht bei
+  ungeeigneter Mitte begrenzt alternative planare Positionen. Ein gerader
+  aufrechter Münzweg wird geschätzt. 80×80×35
   meldet im Hop-Unsicherheitsbereich eine mögliche Solid-Infill-Kollision;
   der direkte Korridor war im Modell frei, kein physischer Passungsnachweis. Vollständige Hohlraumverbindung, günstige
   Oberflächenwahl, gekrümmter 3D-Schlitz, Erhalt tragender Strukturen und reale
