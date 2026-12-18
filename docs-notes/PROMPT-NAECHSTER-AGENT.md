@@ -44,7 +44,7 @@ bekannte Grenzen und erfinde keine Freigabe. Dateiinformationen müssen
 Original-G-Code-Werte und Features unabhängig von Materialpresets zeigen.
 
 Unterscheide Quellstand und tatsächlich gebautes installierbares ZIP. Der bei
-Übergabe zuletzt geprüfte Release ist .101; spätere Quelländerungen sind
+Übergabe zuletzt geprüfte Release ist .102; spätere Quelländerungen sind
 nicht automatisch darin. Prüfe vor einer neuen Ausgabe den tatsächlichen Stand, aktualisiere
 Stempel und relevante Benutzerhandbücher, baue aus committeter Revision und
 führe passende Tests, Menü-/Konfigurations- und Paketprüfungen aus. Interpretiere
