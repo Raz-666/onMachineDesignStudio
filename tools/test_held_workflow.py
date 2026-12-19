@@ -377,5 +377,25 @@ class HeldWorkflow(unittest.TestCase):
                 self.assertIn('APPLY_TYPE TYPE=INFILL-SPARSE   ; R2-RANGE: feature at retained body', text)
                 self.assertEqual('G1 X0 Y0 E1 F1800', next(line for line in body.splitlines() if line.startswith('G1 X')))
 
+    def test_range_floor_m82_real_window_starts_after_replaced_layer(self):
+        # R81 mr09: the discarded source layer is replaced by a floor.
+        # The next retained layer must start with its actual 1 mm E delta,
+        # not the old 9 mm burst, and the end must not spill into layer 10.
+        import r81_golden_check as fixture
+        with tempfile.TemporaryDirectory() as d:
+            source = Path(d, 'vase_m82_exc.gcode')
+            fixture.vase(str(source), e_rel=False, exclude=True)
+            out, count = pp.make_range(str(source), 3, 9, floor=1, brim=1, out_dir=d)
+            text = Path(out).read_text()
+            body = text.split('R2-RANGE: feature at retained body', 1)[1]
+            moves = [line for line in body.splitlines() if line.startswith('G1 X')]
+            self.assertEqual(7, count)
+            self.assertEqual('G1 X70 Y30 E1 F1800', moves[0])
+            self.assertEqual('G1 X50 Y50 E48 F1200', moves[-1])
+            self.assertEqual(30, len(moves))
+            self.assertIn('G0 X30 Y30 Z0.4 F6000', body)
+            self.assertIn('G0 X30 Y30 Z1.4 F6000', body)
+            self.assertNotIn('G1 X50 Y50 E56 F1200', body)
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

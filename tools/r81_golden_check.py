@@ -807,19 +807,25 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': 'f267e3e0e0843ebc2131ca5bf13a1db1',
- 'mr02': 'c4384786a1ec14b819f8bd50d47695d3',
- 'mr03': '85581411ecfded29ce89d7fcc5a4311f',
- 'mr04': 'c297d49290b1f801a8f795503b92c120',
- 'mr05': '986b4832da2425cfb29693b6c97b28fb',
- 'mr06': '2ccb6bba274d3079dd900be1d150f7b9',
- 'mr07': '9ec7d611458b721af56ab2611c5c1961',
- 'mr08': 'c8d14de555071d624986eea659dca1dd',
- 'mr09': '4a3613cff011aae1a4f5f1f35bf48369',
- 'mr10': 'dd9869857a8acfb27aeef2d224db663e',
- 'mr11': '86c23cbf4a68226bdcc7e1cdbab8a3c4',
- 'mr12': '5b21ad6aec8f3ce3fbaf60437102586f',
- 'mr13': '413abd5d9741aefdd1808dce7337016d',
+# 2026-12-12 .109: b17affc's complete archived tree reproduced the old
+# 23/23 references. A per-case output comparison found version/selection
+# comments and retained-feature restoration; mr09 additionally fixes the
+# replaced-floor M82 transition and window alignment. The dedicated held
+# workflow regression checks the first/last E values and retained window.
+# All 10 process references remain unchanged. See AKTUELLE-AUFGABEN.md.
+REF_MD5 = {'mr01': '01929133b9f7ac0669bd6daf03bb97a1',
+ 'mr02': 'ca94322dd85e10e3d195846c5ebc659a',
+ 'mr03': 'c1651de6b2da388d13a6f128584a4bbd',
+ 'mr04': 'ec5bba6060dbfa16c20fac1b9481af09',
+ 'mr05': 'a40e46918f4e5d472df2faab7ddd5c31',
+ 'mr06': 'df16eed32f2aedbcb22ddf1ddc184107',
+ 'mr07': '6724815af38b79531928342fcebd0b3f',
+ 'mr08': '0a6c12d8e6de5b97624774008bbfae6b',
+ 'mr09': '49b0661d5aaa82621d4b07750085c3cf',
+ 'mr10': '827fa0c26bcdf4ae4410f46a5d35d01c',
+ 'mr11': 'ffe31476b003ceb0753f5b143f604eea',
+ 'mr12': '33feb7166acd7b6a6f46a603e650c2e4',
+ 'mr13': '8ef669c0dba82fb5d045ddd7e3ad3db6',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',
@@ -830,19 +836,19 @@ REF_MD5 = {'mr01': 'f267e3e0e0843ebc2131ca5bf13a1db1',
  'pr08': '09e3fd7c58a6491fd66b3c5585ec1d1f',
  'pr09': '5e90a1d42296412a0ea53e9d6ada0157',
  'pr10': '159ea58bb74bbf9adb377f1e733d152b'}
-REF_SUMMARY = {'mr01': {'nl': 8, 'size': 5275},
- 'mr02': {'nl': 8, 'size': 14358},
- 'mr03': {'nl': 8, 'size': 13262},
- 'mr04': {'nl': 8, 'size': 13174},
- 'mr05': {'nl': 8, 'size': 21478},
- 'mr06': {'nl': 8, 'size': 17239},
- 'mr07': {'nl': 8, 'size': 5077},
- 'mr08': {'nl': 6, 'size': 4552},
- 'mr09': {'nl': 7, 'size': 9648},
- 'mr10': {'nl': 7, 'size': 13200},
- 'mr11': {'nl': 7, 'size': 9025},
- 'mr12': {'nl': 2, 'size': 3079},
- 'mr13': {'nl': 29, 'size': 20725},
+REF_SUMMARY = {'mr01': {'nl': 8, 'size': 5257},
+ 'mr02': {'nl': 8, 'size': 14291},
+ 'mr03': {'nl': 8, 'size': 13195},
+ 'mr04': {'nl': 8, 'size': 13107},
+ 'mr05': {'nl': 8, 'size': 21460},
+ 'mr06': {'nl': 8, 'size': 17172},
+ 'mr07': {'nl': 8, 'size': 5059},
+ 'mr08': {'nl': 6, 'size': 4534},
+ 'mr09': {'nl': 7, 'size': 9576},
+ 'mr10': {'nl': 7, 'size': 13182},
+ 'mr11': {'nl': 7, 'size': 8958},
+ 'mr12': {'nl': 2, 'size': 3061},
+ 'mr13': {'nl': 29, 'size': 20707},
  'pr01': {'by_object': False,
           'fw': '',
           'info_added': True,
@@ -1026,7 +1032,7 @@ CASES = [
     ('mr05', dict(src='vase_m83.gcode', start=5, end=12, top=2, top_shape='hull', top_fill='solid')),
     ('mr06', dict(src='vase_m83.gcode', start=5, end=12, floor=1, top=1, brim=2, floor_shape='outline', top_shape='outline')),
     ('mr07', dict(src='vase_m83.gcode', start=1, end=8)),                      # start clamps to 2
-    ('mr08', dict(src='vase_m83.gcode', start=25, end=999)),                   # end clamps to total
+    ('mr08', dict(src='vase_m83.gcode', start=25, end=30)),                    # known last layer; excess is rejected
     ('mr09', dict(src='vase_m82_exc.gcode', start=3, end=9, floor=1, brim=1)),
     ('mr10', dict(src='vase_m82_g92.gcode', start=3, end=9, top=1)),
     ('mr11', dict(src='vase_nonl.gcode', start=4, end=10, floor=1)),           # no trailing newline

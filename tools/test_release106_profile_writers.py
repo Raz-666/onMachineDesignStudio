@@ -31,6 +31,7 @@ def seed(r):
    output=ENV.from_string(body).render(printer=deepcopy(r.p),params=gcmd.get_command_parameters()if gcmd else {},rawparams=gcmd.get_raw_command_parameters()if gcmd else '')
    r.g.run_script_from_command(output)
   r.render=render;r.writer_render_installed=True
+ r.register('_GEN_QUEUE_INTAKE',lambda c:r.events.append(('_GEN_QUEUE_INTAKE',dict(c.get_command_parameters()))),extended=True)
  sv=loads.seed(r);d=deepcopy(sv['depot_preset']);sv.update(pending_snap=dict(d,flow=87),opt_snap=deepcopy(d),opt_file='part.gcode');s=r.p['gcode_macro _STATE'];s.update(opt_baseline=deepcopy(d),opt_pending=True,gen_arm='existing');return sv
 
 def historical(r):
@@ -89,12 +90,23 @@ class ProfileWriters(unittest.TestCase):
    for state in ('idle','printing','paused','finished'):
     for x in(r,o):x.stats.state=state;x.stats.filename='Flow/user.gcode';x.p['gcode_macro _STATE']['mode']=state
     for n in NAMES:
+     if n=='_OPT_QUEUE_JOB':continue # migrated to durable intake, verified separately below
      for params in ({},{'N':'1','WHICH':'depot','FILE':'part.gcode'},{'N':'2','CONFIRM':'1','FORCE':'1','QUIET':'1'}):
       self.assertEqual(without_machine_fields(render_gcode(o.cfg.get('gcode_macro '+n,'gcode'),o.p,params)),without_machine_fields(render_gcode(r.cfg.get('gcode_macro '+n,'gcode'),r.p,params)))
  def test_unlocked_actual_dispatch_and_save_order_equal_original(self):
   for cmd in COMMANDS:
+   if cmd in ('_OPT_PROMPT_YES','_OPT_SAVE_LATER','_OPT_QUEUE_JOB'):continue # durable queue has a deliberately different dispatch
    with self.subTest(cmd=cmd),idle()as(r,fr),idle(old=True)as(o,fo):
     before=fr.get_status(0);r.cmd(cmd);o.cmd(cmd);self.assertEqual(without_machine_fields(o.events),without_machine_fields(r.events));self.assertEqual(without_machine_fields(snap(o,fo)),without_machine_fields(snap(r,fr)));self.assertEqual(before,fr.get_status(0))
+ def test_optimized_queue_dispatches_frozen_source_without_legacy_nonce(self):
+  for cmd in ('_OPT_PROMPT_YES','_OPT_SAVE_LATER','_OPT_QUEUE_JOB'):
+   with self.subTest(cmd=cmd),idle()as(r,fr):
+    before=fr.get_status(0);old_nonce=r.p['save_variables']['variables'].get('opt_nonce')
+    r.cmd(cmd)
+    intake=[p for n,p in r.events if n=='_GEN_QUEUE_INTAKE']
+    self.assertEqual([{'KIND':'optimized','SOURCE':'part.gcode'}],intake)
+    self.assertEqual(old_nonce,r.p['save_variables']['variables'].get('opt_nonce'))
+    self.assertEqual(before,fr.get_status(0))
  def test_confirm_first_arm_then_guard_preserves_arm_and_after_release_second_saves(self):
   with idle()as(r,fr):
    r.cmd('SAVE_DEPOT_PRESET CONFIRM=1');self.assertEqual('psd',r.p['gcode_macro _STATE']['gen_arm']);self.assertEqual(10,r.timers['_GEN_ARM_CLEAR']);r.f['active']=True;self.blocked(r,fr,('SAVE_DEPOT_PRESET CONFIRM=1',));r.f['active']=False;r.cmd('SAVE_DEPOT_PRESET CONFIRM=1');self.assertEqual('',r.p['gcode_macro _STATE']['gen_arm']);self.assertEqual(0,r.timers['_GEN_ARM_CLEAR'])

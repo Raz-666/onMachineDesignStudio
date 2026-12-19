@@ -101,6 +101,19 @@ class GeneratedRegression(unittest.TestCase):
                 self.assertIn('WALL-OUTER',info['TYPES']);self.assertIn('INFILL-SOLID',info['TYPES'])
                 self.assertEqual('1' if by_object else '0',info['BY_OBJECT'])
 
+    def test_high_drape_is_not_by_object_but_bed_return_is(self):
+        for comments in (False,True):
+            for return_z,expected in ((2.0,False),(.2,True)):
+                with self.subTest(comments=comments,return_z=return_z),tempfile.TemporaryDirectory() as d:
+                    lines=['G90','M83','; layer_height = 0.2']
+                    for z in (.2,3.8,return_z):
+                        if comments:lines.append(';LAYER_CHANGE')
+                        lines.extend(['G0 Z%g'%z,';TYPE:Outer wall','G1 X10 Y10 E.4 F1200'])
+                    path=Path(d)/'drape.gcode';path.write_text('\n'.join(lines)+'\n')
+                    summary=pp.process(str(path))
+                    self.assertEqual(expected,summary['by_object'])
+                    self.assertEqual(str(int(expected)),pp._peek_file_info(str(path))['BY_OBJECT'])
+
     def test_normalizer_keeps_numbered_feature_values(self):
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/'color.gcode'

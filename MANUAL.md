@@ -303,7 +303,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-12.108`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2026-12-12.109`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -941,7 +941,7 @@ config header (`; key = value` lines) into the file info instead.
 | SK Skirt | `Skirt`, `Ooze shield` | `Skirt` | `SKIRT` | `;TYPE:` marker |
 | BM Brim | `Brim` | `Brim` | `BRIM` | `;TYPE:` marker |
 | PT Prime tower | `Prime tower` | `Wipe tower` | `PRIME-TOWER` | `;TYPE:` marker — and the R2 generators (labels/litho/colorpic) tag their own prime tower as PRIME-TOWER since .135 |
-| CU Custom code | `custom` (custom G-code sections) | `custom` | — | `;TYPE:` marker — unknown blocks arrive NUMBERED as C1..C9 (.136l, one slot per distinct shape) |
+| CU Custom code | `custom` (custom G-code sections) | `custom` | — | `;TYPE:` marker — unknown blocks arrive NUMBERED as C1..C9 (one slot per distinct shape) |
 
 **Speed-only — visible in the file info, not live-tunable:**
 
@@ -1286,7 +1286,7 @@ background — niced, single-pass, a few seconds), all of them run through the
 NORMAL start flow, and all generated objects are exclude-objects (skippable
 live).
 
-**The job queue (.136u):** heavy builds (string art, lithophanes, color
+**The job queue:** heavy builds (string art, lithophanes, color
 pictures) run one at a time in the background. If the printer is busy or the
 host runs low on RAM, a job *parks* — the console says so every 2 minutes,
 and it starts on its own the moment the machine idles. A job that wedges is
@@ -1301,7 +1301,7 @@ against external clients. If the display ever says
 "Wait: generating" on a print start after a crash: clear the queue, then
 restart the *Pi* (a firmware restart frees no RAM).
 
-**Mainsail metadata (.136k):** every file the system generates or derives
+**Mainsail metadata:** every file the system generates or derives
 carries an `R2-META v1` block right behind the stamp — a 128×128 PNG
 **thumbnail** (rendered from the file's own moves), the **estimated
 printing time** and the **filament used**, so the Mainsail file browser
@@ -1958,7 +1958,7 @@ try the closures, handle and folds with the chosen material. Slot clearance,
 fold life, strength and actual assembled dimensions have not been established
 on the printer; narrow details can vary with nozzle and material.
 
-**Image limits and errors (.107f):** Lithophane, Stencil, ColorPic,
+**Image limits and errors:** Lithophane, Stencil, ColorPic,
 StringArt PHOTO and raster Plotter accept regular image files up to 16 MiB,
 at most 2,000,000 source pixels and 8192 pixels per side. The decoded output
 is limited to 1,000,000 pixels; the existing Plotter hatch/dots path uses full
@@ -2005,7 +2005,7 @@ inspect any partial generated files after errors or cancellation.
 | Color swap | OFF / LAST / EACH | FLAT only: OFF = one filament for every step. LAST = M600 right before the DARKEST step — the classic: white body, black contour lines. EACH = M600 at every step boundary. Whenever swaps are on, a purge tower (12×12 mm, 15 mm probe clearance) prints alongside and takes prime + wipe after every change |
 | StepL | 1–30 | layers per gray step (FLAT): step 0 = the whole light background as full layers, every darker step prints its region on top, the darkest = the contour lines |
 | Frame | ON/OFF | border frame that holds the thin plate straight (recommended) |
-| Side stands | ON/OFF (.136m, default ON, STANDING only) | **upright support**: two triangular fins LEFT + RIGHT of the plate, docking at the BACK of the solid frame border (the thickest edge — the light from behind stays unblocked). Right triangle in the side view: vertical seam along the plate (full height), foot on the bed (~55 % of the picture height), hypotenuse rising. The fin body is a **~5 mm perforated grid** (vertical ribs every layer + one bridging rib every ~5 mm of height) — stable to print, quick to remove. Break-off seam 1.2 mm: pliers free the plate, or leave the fins on as a **deco stand**. Needs the frame border — frame OFF disables the stands with an honest note |
+| Side stands | ON/OFF (default ON, STANDING only) | **upright support**: two triangular fins LEFT + RIGHT of the plate, docking at the BACK of the solid frame border (the thickest edge — the light from behind stays unblocked). Right triangle in the side view: vertical seam along the plate (full height), foot on the bed (~55 % of the picture height), hypotenuse rising. The fin body is a **~5 mm perforated grid** (vertical ribs every layer + one bridging rib every ~5 mm of height) — stable to print, quick to remove. Break-off seam 1.2 mm: pliers free the plate, or leave the fins on as a **deco stand**. Needs the frame border — frame OFF disables the stands with an honest note |
 | Brim | 0–10 loops | anchors the plate — STANDING to the bed, FLAT against warping (the fins get their own mini brim on layer 1) |
 | Ironing | ON/OFF | slow smoothing pass over the light side (STANDING: front; FLAT: every step cap) |
 | Border | 0–10 mm | FLAT: a picture frame around the plate at full height — 0 = off (the old Frame switch maps to 2.4 mm) |
@@ -2198,7 +2198,7 @@ GEN_FRAME PRESET=9x13 FRONT=HEX S_SIZE=9 S_DIR=IN
 
 ### 5.9 Texture: fuzzy skin & shaped bumps (supported G-code files)
 
-**Vorlagen library + full documentation (.136m):** Texture > Vorlagen
+**Vorlagen library + full documentation:** Texture > Vorlagen
 holds **55 ready looks** named after their APPEARANCE — Rattan,
 Sandstein, Seil, Ziegelmauer, Wellblech, Honigwabe … One per pattern
 (55 total), every entry carries the complete parameter set. One press loads
@@ -2436,7 +2436,7 @@ move stays too; in DEEP RELIEF (below) the E of the displaced chords
 rides their real length instead (per-move totals kept). On
 arc-fitted files each flattened chord carries its exact share of the
 arc's E (the total per arc stays — the E is redistributed, not the
-inner geometry). **Inner walls (.136v):** in BUMPS mode they FOLLOW the
+inner geometry). **Inner walls:** in BUMPS mode they FOLLOW the
 embossing — same angle, same pattern value, so the wall stack moves as
 one. An untouched inner wall sits one line width behind the surface and
 would CAP the valleys of a deep texture (the pattern reads washed out);
@@ -2698,12 +2698,12 @@ findings, all fixed):
   13x18 / 15x20 / 18x24** (the Frames sizes) build a rectangular ring —
   string art drops into the Frames system. `W:`/`H:` for custom sizes,
   clamped to the bed.
-- **Aspect lock (.136ac)**: with a PHOTO picked, the **`AR lock`** row
+- **Aspect lock**: with a PHOTO picked, the **`AR lock`** row
   keeps W and H coupled to the image's aspect ratio — change `W:` and `H:`
   follows (and back); picking an image adapts H to the photo at the
   current W. The lock row frees both for the classic fixed frames.
 - **Ring height**: `RingH:` 1.2–6 mm (was fixed at ~2.4).
-- **Photo builds are Pi-friendly (.136ac)**: the planner decodes at most
+- **Photo builds are Pi-friendly**: the planner decodes at most
   288 px (its grid is ≤220 cells anyway), the JPEG IDCT runs separable
   (bit-identical, a quarter of the work) and the luma handoff drops RGB
   rows as it converts — a 1700-strand/600-anchor photo build peaks around
@@ -2749,7 +2749,7 @@ fit. LCD: Pre-Print > Tools > Scale X/Y — X/Y inputs, `How? (E/flow)`
 explains the math, `> Apply` (2×). Console:
 `SCALE_APPLY X=150 Y=150 FILE=myfile.gcode`.
 
-**Taper (.136n)** — an OPTION of Scale X/Y, not a tool of its own:
+**Taper** — an OPTION of Scale X/Y, not a tool of its own:
 **Top X / Top Y** (0 = off, else 25–300 %) set the scale at the TOP of
 the object while X/Y stay the bottom scale. The factor interpolates
 **linearly in Z over the extruding span** — travel hops do not water
@@ -2772,7 +2772,7 @@ height, or with **Reorient ON** rotated so the **cut face lies flat on the
 bed** (the natural way to print a top piece). Output:
 `name_CUT-U.gcode` / `name_CUT-L.gcode` in the `Cake/` folder; PART picks
 UPPER / LOWER / **BOTH = two separate files (Lower + Upper), each prints
-standalone with its own E baseline** (.136v). Guards refuse planes
+standalone with its own E baseline**. Guards refuse planes
 above/below the object.
 LCD: Pre-Print > Tools > Cake cut. Console:
 `CAKE_APPLY PITCH=15 Z=5 PART=BOTH REORIENT=1`.
@@ -2780,7 +2780,7 @@ The full methodology — plane mathematics, the two-pass architecture,
 stream separation, Rodrigues reorientation and a worked example with
 real numbers from a real run — lives in **CUTSPLIT.pdf**.
 
-### 5.17 Twist — rotate around the Z axis (.136n)
+### 5.17 Twist — rotate around the Z axis
 
 Twist the SELECTED file around its own axis: **Deg** (−720…720, sign =
 direction) — 0° at the bottom, your angle at the top, everything in
@@ -2797,7 +2797,7 @@ Pre-Print > Tools > Twist — Deg input, `How? (E/flow)`, `> Apply` (2×). Conso
 chained, subject to the modal restrictions below; inspect the resulting
 path before printing.
 
-### 5.18 Geometry — triangles, polygons, cylinders & vases (.136n)
+### 5.18 Geometry — triangles, polygons, cylinders & vases
 
 The geometry generator (Generator > Geometry) prints simple solid
 bodies without a slicer: **TRIANGLE / SQUARE / POLY 3–12 corners /
@@ -2812,7 +2812,7 @@ steadily rising Z — no top, no infill, the classic vase. Output:
 `Shapes/` folder. Console: `GEN_SHAPE SHAPE=CYLINDER X=40 Y=40 Z=20
 WALLS=1 INFILL=0 BASE=3`.
 
-### 5.19 STL export — a g-code file back into the slicer (.136n)
+### 5.19 STL export — a g-code file back into the slicer
 
 Pre-Print > Tools > STL: the SELECTED R2-generated file (labels,
 gaskets, angles, figures, shapes — every generator output) becomes a
@@ -2841,7 +2841,7 @@ overwrites. LCD: Pre-Print > Tools > Mirror — axis X/Y, `How? (E
 stays)`, `> Apply` (2×). Console: `MIRROR_APPLY AXIS=Y FILE=myfile.gcode
 OBJ=LEFT`.
 
-**Transform safety (.107ac):** Scale, Twist and Mirror require explicit
+**Transform safety:** Scale, Twist and Mirror require explicit
 G90 and M82/M83; absolute E additionally needs G92 E before extrusion.
 Relative XYZ, unresolved arcs and unsupported coordinate-state commands
 are rejected. Selective Mirror requires explicit XY travel at object
@@ -3926,7 +3926,7 @@ The old hold setter remains a compatibility interface to fixed output.
 | Profiles | Material (Load/Save/Reset PLA/PETG/TPU + ABS/ASA) · Defaults (Save/Info/Load 1–8/Delete 1–8) · This file (Save pre/Load pre/Load post/Del pre/Del post — only existing slots appear) + Auto-load toggle · From optimized (pick a copy → values become the Pre-Print starting point, .128) |
 | Temperatures | Bed L1/L2, Hotend L1/L2, Fan L2 (ON/OFF each) + File H:/File B: = the file's own values |
 | Velocity | retraction len/spd/unretract + File R: · **Drive: DIRECT/BOWDEN (swap)** (the retraction starting-point profile, every value stays free) · Accel + Vel + MCR + Corner (ON/OFF each; Accel/Vel are GLOBAL caps — travels included; the LIVE accel caps but never RAISES a slower file value) · Z-Hop ON/OFF + height — global PA moved to PA per feat. **retraction overrides apply IMMEDIATELY and at every print start** — generated files retract via G10/G11 and never send a SET_RETRACTION |
-| Features | 16 submenus + the file's own C1..C9 custom slots (.136l): outer/inner wall, overhang wall, sparse/solid infill, top/bottom surface, bridge, internal bridge, gap fill, support, ironing (+flow), skirt, brim, prime tower, custom code — each shows the file's ORIGINAL (File:) + own ON switch + speed % (× global) + accel; only features the file really contains are editable — **a feature the file does not contain disappears from the menu entirely, an available-but-inactive one stays visible for live activation**; switching OFF resets the stored values to the file original — never touches the global values · PA input per feature + ShpOff toggle at the top · Custom Code submenu: How-it-works row + one slot per CUSTOMGROUP the file carries (On/Spd/Acc/Flw/PA) |
+| Features | 16 submenus + the file's own C1..C9 custom slots: outer/inner wall, overhang wall, sparse/solid infill, top/bottom surface, bridge, internal bridge, gap fill, support, ironing (+flow), skirt, brim, prime tower, custom code — each shows the file's ORIGINAL (File:) + own ON switch + speed % (× global) + accel; only features the file really contains are editable — **a feature the file does not contain disappears from the menu entirely, an available-but-inactive one stays visible for live activation**; switching OFF resets the stored values to the file original — never touches the global values · PA input per feature + ShpOff toggle at the top · Custom Code submenu: How-it-works row + one slot per CUSTOMGROUP the file carries (On/Spd/Acc/Flw/PA) |
 | Spd/Acc/PA/Flw per feat | four quick lists with the globals merged in: 1st-layer speed % (0 = off, default 75) · global accel + ON · global PA + smooth + File PA · global flow + ON · Now: the active feature — the former top-level Speeds/Accels/Flow menus, one level deeper but with everything in ONE place each |
 | Bed Mesh | Level old files · Mesh ON/AUTO/OFF · Save after · Adaptive · Travel cap · Calibrate now · Load…/Delete… |
 | Range/Stop | Stop@ layer + From/To (checked by the Range generator) + Floor/Top (each FOOTPRINT or OUTLINE, each GRID or SOLID fill) + Brim + Create excerpt (ch. C.1) |
@@ -4507,7 +4507,7 @@ Diagnostics: SHOW_STATUS · SELF_TEST · KAMP_STATUS · HOST_CHECK (Pi health) �
   angles, frames, litho, seals, bridge) reads `[extruder] nozzle_diameter`
   from printer.cfg — line widths, E-per-mm and hatch spacing all derive from
   it (fallback 0.6, console note when it deviates)
-- texture tool: outer-wall vertices move, and (.136v) inner walls FOLLOW
+- texture tool: outer-wall vertices move, and inner walls FOLLOW
   the embossing in BUMPS mode (gap stays one line width — no valley
   capping, wall contact kept, winding-aware); the first outer vertex of a
   file and zero-length restarts stay untextured (no approach direction),
@@ -4617,7 +4617,7 @@ usage line and the valid values instead of doing something.
 
 **Web-LCD:** `web/index.html` is the complete operating console for the
 12864 LCD in the browser — same menus, same conditions, same values.
-Layout (.136i): a **status strip** on top (mode, file, hotend/bed temps
+Layout: a **status strip** on top (mode, file, hotend/bed temps
 with targets, fan %, feed % + speed, flow %, PA, accel, progress with
 layer count, elapsed and estimated remaining time, and the feature
 currently printing with ITS speed/accel/flow/PA), the **menu tree** on
@@ -4873,7 +4873,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **FILE_AS_PRESET** |  | Take the previewed file parameters as Pre-Print values (temps/fan/PA) - with beep |
-| **FIX_FILE** | WHAT=RETRACT/VOL/FLOWCAP/TRAVELACC/QUALITY/SPEED, CAP=(12), ACCEL=(8000) | queue a new file without changing the selected source: retract pairs → G10/G11 · volumetric E → mm · flow cap mm³/s · travel accel · QUALITY = travel golden rule (.136n, ch. 3.4b) · SPEED = direct ways + ironing skipped (.136n) |
+| **FIX_FILE** | WHAT=RETRACT/VOL/FLOWCAP/TRAVELACC/QUALITY/SPEED, CAP=(12), ACCEL=(8000) | queue a new file without changing the selected source: retract pairs → G10/G11 · volumetric E → mm · flow cap mm³/s · travel accel · QUALITY = travel golden rule (ch. 3.4b) · SPEED = direct ways + ironing skipped |
 | **G28** |  | Home - tells the host that the machine is moving |
 | **M23** | `filename` (rawparams) | Stock SD list tap forwards to SDCARD_PRINT_FILE; the dialog depends on start confirmation. Full path coverage and load-error cleanup are not proven. |
 | **M24** |  | Start/resume SD print - fresh starts ask first |
@@ -5227,7 +5227,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **GEN_FILE_DEL_SLOT** | INDEX=-1 | Gen files: delete output slot INDEX (press twice to confirm) |
 | **GEN_FRAME** | PRESET='', W=102, H=152, DEPTH=8, BORDER=12, CORNER=6, SHAPE='RECT', CLOSURE='BACK', HANG='TOP', STAND=0, IRONING=1, INFILL=60 | console/Mainsail frame job: `GEN_FRAME PRESET=A6 DEPTH=16 CLOSURE=BACK HANG=OFF STAND=1` — bed fit checked, kit fallback, guard errors beep + show |
 | **GEN_SEAL** | OD=40, ID=20, HEIGHT=1.2, PROFILE='FLAT', IRONING=0, LAYER_H=0.2 | console/Mainsail gasket job: `GEN_SEAL OD=30 ID=15 HEIGHT=2 PROFILE=NUT` — groove + two sealing lips |
-| **GEN_SHAPE** | SHAPE=CYLINDER, X=40, Y=40, Z=20, CORNERS=0, WALLS=2, WALL_THICK=0, INFILL=20, BASE=3 | geometry generator (.136n): TRIANGLE/SQUARE/POLY 3–12/CYLINDER, WALLS=1 = vase mode — output in Shapes/ |
+| **GEN_SHAPE** | SHAPE=CYLINDER, X=40, Y=40, Z=20, CORNERS=0, WALLS=2, WALL_THICK=0, INFILL=20, BASE=3 | geometry generator: TRIANGLE/SQUARE/POLY 3–12/CYLINDER, WALLS=1 = vase mode — output in Shapes/ |
 | **GIFTBOX_CREATE** |  | Queue an experimental one-piece giftbox blank |
 | **GIFTBOX_DIM** | AXIS='', VALUE=30 | Set one nominal package dimension and its newest-first priority |
 | **GIFTBOX_INFO** |  | Show current package and print settings |
@@ -5256,7 +5256,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **TOOLCHAIN_LOAD** | FILE=sv.toolchain_preset/default('' | Load a preset file into the toolchain job list: TOOLCHAIN_LOAD FILE=Toolchain/my-chain.json |
 | **TOOLCHAIN_OP** | OP='', IDX=0 | Edit the toolchain job list: TOOLCHAIN_OP OP=DEL/UP/DOWN/CLEAR/GOTO IDX=<0-based> - job 1 is protected, GOTO loads the job into its tool menu |
 | **TOOLCHAIN_SAVE** |  | Save the toolchain job list as your own preset: TOOLCHAIN_SAVE - a timestamped .json lands in the Toolchain folder (load it back by clicking it in the SD browser) |
-| **TWIST_APPLY** | DEG=90, FILE= | twist the selected file around Z (.136n): 0° at the bottom → DEG at the top; changing-Z flow follows path length; output in Twist/ |
+| **TWIST_APPLY** | DEG=90, FILE= | twist the selected file around Z: 0° at the bottom → DEG at the top; changing-Z flow follows path length; output in Twist/ |
 | _FRAME_PLATE_UI |  | — |
 | _GENERATORS |  | Part generator limits (cable ties + angle plates, internal) |
 | _GEN_ACQUIRE_HOLD |  | Acquire generator hold only while idle or at the untouched start dialog |
@@ -5889,7 +5889,7 @@ gemeinsamen Vorlauf ebenfalls einzelne Fortsetzungsjobs an; nicht alle anderen
 Mehrfachausgaben sind allgemein aufgeteilt.
 
 
-## Bildgeneratoren: sichere Ausgabe (.65)
+## Bildgeneratoren: sichere Ausgabe
 
 Lithophane (stehend und flach), Bildstempel mit separat erzeugtem Griff und
 ColorPic schreiben ihre direkten Ausgaben zunächst verborgen. Erst nach
@@ -5900,7 +5900,7 @@ und ihre bestehenden Ausgabebelege. Bei einem Stromausfall kann eine Gruppe aus
 Stempel und Griff teilweise sichtbar sein; behandelte Fehler rollen die eigene
 Gruppe bestmöglich zurück.
 
-## StringArt: Dateiname beim direkten Generatoraufruf (.64)
+## StringArt: Dateiname beim direkten Generatoraufruf
 
 Direkt erzeugtes StringArt verwendet einen kurzen Namen mit `-StringArt`;
 bei gleichen Namen wird `B` am Marker ergänzt, nie überschrieben. Der
@@ -5995,7 +5995,7 @@ Quelle und Werte werden pro Queueauftrag gespeichert; auch Werkzeugketten
    vor der Auswahl verkleinern. Die Bildabmessungen und unterstützten
    Formate unterliegen zusätzlich den Grenzen des Bilddecoders.
 
-## Calibration generator outputs (.66)
+## Calibration generator outputs
 
 Older legacy nonce paths stage direct files privately. Normal bridge,
 resonance and plot calibration requests are durable queue jobs; each resonance
@@ -6004,7 +6004,7 @@ axis owns its CSV snapshot and its output. Names include `-Bridge`, `-Resonance`
 the results. Errors are reported rather than presenting a partial result as a
 finished job. A power loss can leave hidden work files for recovery.
 
-## Direct labels and stamps (.67)
+## Direct labels and stamps
 
 Direct label and stamp generation stages complete results privately, then
 publishes them without overwriting. Separate handles and split plates use
@@ -6012,7 +6012,7 @@ matching collision suffixes; handled publication failures roll back the set.
 A power loss may leave hidden work files or a partially visible set. Queued
 plates and handles remain independent durable jobs with their own receipts.
 
-## Plotter source and output protection (.68)
+## Plotter source and output protection
 
 Normal plot requests and the older plot and text-plot nonce requests save a
 private source copy and settings in the persistent queue. Once saved, later
@@ -6024,7 +6024,7 @@ path and fails if it is occupied; neither direct converter overwrites a source.
 The input is bounded and checked during reading and before publishing, but
 this is not an exclusive lock against arbitrary external writers.
 
-## Direct frame plates (.69)
+## Direct frame plates
 
 Direct frames are built privately and published without overwriting after all
 requested plates finish. A collision adds the same `B` generation to all
@@ -6033,7 +6033,7 @@ power loss can leave a partial visible set or hidden work files. Queued split
 plates remain independent durable jobs with their own receipts and collision
 names. Existing files are not renamed.
 
-## Direct mold publication (.70)
+## Direct mold publication
 
 Direct source-based and parametric blank molds build privately and publish
 finished plates without overwriting. Source-based results preserve existing
@@ -6043,7 +6043,7 @@ where possible. A power loss can leave a partial set or hidden work files.
 Blank molds always create their own parametric silhouette; that intermediate
 is removed after use and is not a selectable output.
 
-## Direct stencil, collage and gift package outputs (.71)
+## Direct stencil, collage and gift package outputs
 
 Direct spray-stencil and collage sets bind image reading and publication to
 the checked image revision. The completed set uses a shared `B` generation on
@@ -6053,7 +6053,7 @@ separate durable jobs. Handled group failures roll back where possible; power
 loss can leave a partial stencil set or hidden work files. Gift-package fold
 and closure fit still depend on the printed material.
 
-## Direct built-in bricks and figures (.72)
+## Direct built-in bricks and figures
 
 Direct built-in brick and figure plates are built privately and published
 without overwriting; multi-plate direct sets use the same `B` collision
@@ -6062,7 +6062,7 @@ receipts. A power loss may leave a partial direct set or hidden work files.
 This output protection does not establish original geometry, availability of
 external parts, or physical fit.
 
-## Status plot, StringArt and resonance data (.74)
+## Status plot, StringArt and resonance data
 
 - Status plots are staged privately in the Plot folder and published as
   `R2-StatusPlot.gcode`, adding `B` on a collision. The selected result is
@@ -6074,7 +6074,7 @@ external parts, or physical fit.
   They use the parsed data afterwards; this is not a persistent queue job or
   an exclusive lock on the measurement files.
 
-## Durable queue output and restart reconciliation (.75)
+## Durable queue output and restart reconciliation
 
 Before durable file groups are receipted, their destinations are checked for
 duplicates and staged files are checked for ordinary changes while copied.
@@ -6084,7 +6084,7 @@ other independent reconciliation passes; problematic entries are retained and
 logged. These checks do not provide an exclusive lock against arbitrary
 external writers and do not resume a physical print.
 
-## Bricks plate identity and progress (.76)
+## Bricks plate identity and progress
 
 A durable practical plate reuses only its own saved output receipt. An
 unrelated file with the intended name remains untouched; the new plate gets
@@ -6096,7 +6096,7 @@ strict-source plates are recovered using their own output receipt, not an
 unverified filename from a plan. Older non-durable compatibility callers
 retain their legacy recovery path.
 
-## Queue, Bricks reports and direct groups (.77)
+## Queue, Bricks reports and direct groups
 
 - Practical Bricks plate names with collision suffixes appear in the generated
   results index. Batch reports record only files belonging to the plate batch.
@@ -6112,7 +6112,7 @@ retain their legacy recovery path.
   It remains best effort, not a power-loss-atomic transaction.
 
 
-## Perspektivische Ergebnisvorschau (.85)
+## Perspektivische Ergebnisvorschau
 
 Dauerhafte Druck- und OBJ-Aufträge sowie Bausteinplatten erzeugen, sofern
 darstellbare Bahnen vorhanden sind, ein markiertes Bild `Dateiname.png.gcode`

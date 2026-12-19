@@ -125,12 +125,24 @@ class OriginalAndSourceTests(unittest.TestCase):
             self.assertEqual('M117 Log pack ready', lines[1])
             self.assertIn('MSG=[i] Log pack ready:', ' '.join(shlex.split(lines[0])))
 
-    def test_range_watcher_keeps_window_and_does_not_count_only_comments(self):
-        source=Path(pp.__file__).read_text()
-        block=source[source.index("_rs62, _re62 = int(float(rs))"):source.index("def _range_job62")]
-        self.assertNotIn("startswith(';LAYER_CHANGE')",block)
-        self.assertNotIn('_re62 = _nl62',block)
-        self.assertNotIn('_rs62 > _re62',block)
+    def test_range_watcher_keeps_window_and_checks_detected_layers(self):
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(pp.make_labels(['SRC'],out_dir=d)[0])
+            rev=pp._preview_key('',str(source))
+            snap={'source':source.name,'revision':rev,
+                  'values':{'range_start':2,'range_end':4}}
+            payload=pp._intake_payload('range',snap,d)
+            self.assertEqual((2,4),(payload['start'],payload['end']))
+            output,_=pp.make_range(str(source),payload['start'],payload['end'])
+            text=Path(output).read_text()
+            self.assertIn('PRINT_END',text)
+            before=source.read_bytes()
+            snap['values']['range_end']=999
+            payload=pp._intake_payload('range',snap,d)
+            self.assertEqual(999,payload['end']) # never silently clamp a saved request
+            with self.assertRaisesRegex(ValueError,'exceeds detected layer count'):
+                pp.make_range(str(source),payload['start'],payload['end'])
+            self.assertEqual(before,source.read_bytes())
 
     def test_source_index_has_complete_legacy_and_primary_units_without_done_claims(self):
         index = build_index()

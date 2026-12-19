@@ -35,6 +35,7 @@ feature requests.
 Run: python3 tools/r225_audit_fixes.py   (exit 0 = all green)
 """
 import importlib.util
+import glob
 import os
 import re
 import shutil
@@ -147,8 +148,13 @@ check('A2 install_web.sh: EXISTING sections get the line patched '
       and "inr2 && /^\\[/" in sh
       and "inr2 && /^path: /" in sh)
 up = open(os.path.join(REPO, 'update.sh')).read()
-check('A3 update.sh: the boot message says all 19 modules',
-      'all 19 modules' in up and 'all 17 modules' not in up)
+# Verify the actual include check, not the historical word used for it.
+loop = re.search(r'for f in (.*?)\s*; do\s*\n\s*if ! grep -q',up,re.S)
+entries = loop.group(1).replace('\\',' ').split() if loop else []
+check('A3 update.sh: checks and reports all current macro include files',
+      set(entries)=={os.path.basename(x)[:-4] for x in glob.glob(os.path.join(REPO,'macros','[0-9][0-9]_*.cfg'))}
+      and ('all %d macro files' % len(entries)) in up)
+
 
 # ========================================================== A4: Cura script ==
 print('--- A4: Cura object box before the first print command')
@@ -279,9 +285,9 @@ open(old, 'w').write('\n'.join([
     'G1 X10 Y20 E20 F1800', 'M104 S0']) + '\n')
 heal = gm.finalize(old)
 hraw = open(old).read()
-check('A5 self-heal: an old-layout block rewrites ONCE to fmt=2 (the old '
+check('A5 self-heal: an old-layout block rewrites ONCE to the current format (the old '
       'signature alone must not keep the broken 2-int format alive)',
-      heal == 'meta' and '; R2-META fmt = 2' in hraw
+      heal == 'meta' and gm._FMT_MARK in hraw
       and re.search(r'^; thumbnail begin 128x128 \d+$', hraw, re.M)
       and hraw.rstrip('\n').split('\n')[-1].startswith('; R2-META sig')
       and gm.finalize(old) == 'same', heal)

@@ -68,6 +68,25 @@ class LiveMenuUsability(unittest.TestCase):
                 self.assertIn('NAME=feat_',self.now.get(section,'gcode'))
         self.assertTrue(self.now.has_section('menu __main __live __spfe __irspd'))
 
+    def test_feature_activators_remain_available_for_incomplete_file_inventory(self):
+        nodes={}
+        def walk(n):
+            nodes[n['id']]=n
+            for child in n.get('children',[]): walk(child)
+        walk(json.loads((ROOT/'web/menu_structure.json').read_text())['tree'])
+        codes=('ow','iw','sp','so','tp','bt','br','gp','su','ir','sk','bm','oh','ib','pt','cu')
+        for code in codes:
+            ident='__main __preprint __feat __'+code+' __on'
+            section='menu '+ident
+            with self.subTest(code=code):
+                self.assertTrue(self.now.has_section(section))
+                self.assertFalse(self.now.has_option(section,'enable'))
+                self.assertNotIn('enable',nodes[ident])
+                action=self.now.get(section,'gcode')
+                self.assertIn('SET_OVERRIDE_VALUE NAME=feat_on_',action)
+                self.assertIn('not seen in this file yet',action)
+                self.assertEqual(action.strip(),'\n'.join(nodes[ident]['gcode']).strip())
+
     def test_web_evaluates_same_live_inputs_as_lcd(self):
         import subprocess
         html=(ROOT/'web/index.html').read_text()

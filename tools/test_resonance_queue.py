@@ -113,6 +113,33 @@ class ResonanceQueue(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'no Y resonance CSV'):
                 persist(str(root),'resonance',settings(d,'Y'),'a'*32)
 
+    def test_real_macro_dispatches_both_axes_as_separate_queued_requests(self):
+        from test_queue_intake import IntakeTests
+        class Obj:
+            def __init__(self, getter): self.getter = getter
+            def get_status(self, now): return self.getter()
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d) / 'gcodes'; root.mkdir()
+            rig, intake = IntakeTests().rig(root)
+            config = {'settings': {'printer': {'square_corner_velocity': 4},
+                                   'extruder': {'nozzle_diameter': .4},
+                                   'resonance_tester': {'save_path': d}}}
+            class Printer:
+                def lookup_object(self, name, default=None):
+                    if name == 'configfile': return Obj(lambda: config)
+                    if name == 'save_variables':
+                        return Obj(lambda: {'variables': rig.p['save_variables']['variables']})
+                    return default
+            intake.printer = Printer()
+            rig.cmd('RESONANCE_DIAGRAM AXIS=BOTH MODE=PLOT OUT=PREVIEW')
+            self.assertEqual(2, intake.pending.qsize())
+            requests = [intake.pending.get_nowait() for _ in range(2)]
+            self.assertEqual(['resonance', 'resonance'], [r[1] for r in requests])
+            self.assertEqual(['X', 'Y'], [r[2]['reso_axis'] for r in requests])
+            self.assertEqual(['PLOT', 'PLOT'], [r[2]['reso_mode'] for r in requests])
+            self.assertNotEqual(requests[0][3], requests[1][3])
+            self.assertEqual(0, rig.p['save_variables']['variables']['gen_out'])
+
     def test_command_captures_live_settings(self):
         class Obj:
             def __init__(self,data):self.data=data

@@ -1045,3 +1045,54 @@ Commit pushen und vollständigen GitHub-CI-Lauf des neuesten Commits abwarten.
 Keine Hardwarevalidierung behaupten; Update .107 ist weiterhin nur paketgeprüft,
 **nicht vollständig CI-bestätigt**. Lokale ausführliche Logs lagen während des
 Laufs unter `.cache/arena-ci/` (ignoriert und nicht dauerhaft garantiert).
+
+### Zwischenstand lokale CI-Untersuchung (2026-12-12, uncommittiert)
+
+- `ded660d` ist weiterhin Vorfahr von HEAD; `.109` ist nur lokal vorbereitet, nicht gebaut oder veröffentlicht. Kein Push vor einem vollständig grünen Lauf aller 162 Workflow-Kommandos.
+- Queue-/Intake-Verträge (Release 42/106/38), Audit, stabile und Next-Goldens sowie Stringart-Objektwechsel gezielt korrigiert und lokal geprüft. Der laufende Inventarlauf verwendet durch parallele Änderungen keinen einheitlichen Stand und muss danach vollständig wiederholt werden.
+- `r197_gen_sweep.py` schlägt weiterhin fehl. Unter anderem unterscheiden sich Web-Auswertung und Jinja bei fehlenden Preview-Werten; weitere alte Worker-/Queue-/Thumbnail-Annahmen sind einzeln zu prüfen. Nicht durch pauschale Lockerung beheben.
+- `macro_render_test.py`: mehrere alte Annahmen korrigiert. Letzter Lauf stoppte am Scale-Fixture ohne `G92 E0`; das Fixture ist angepasst, ein erneuter Gesamtlauf läuft. Weitere Fehler sind möglich.
+- `r81_golden_check.py`: historische Engine aus Commit `649e31c` mit zugehörigem historischen Namensmodul verglichen. Neben Kennung, Zeitstempel, Auswahlkommentar und Metadaten unterscheidet sich bei Bodenfällen die Feature-Wiederherstellung; Fall mr09 hat zusätzliche G-Code-Unterschiede. Deshalb keine Referenzen blind aktualisieren; mr09 und übrige Änderungen vor Neu-Freeze einzeln verifizieren.
+- `r91_simulate.py` und `megatest.py` weiterhin offen; Fixture-Korrektur in letzterem noch vollständig prüfen. Ersatzgeometrie für Botanicals und gültiger leerer Purge-/Endjob fehlen weiterhin.
+- GitHub-CI für `665005a` ist fehlgeschlagen; weder `.107` noch `.108` als vollständig CI- oder hardwarebestätigt ausgeben.
+
+#### Fortsetzung: gezielte Untersuchung `r197` / Makrolauf
+
+- Der uneinheitliche Inventarlauf wurde bei Schritt 130 beendet; er ist kein Abschlussnachweis. Der gleichzeitig gestartete Makrolauf wurde nach längerer Wartezeit ebenfalls beendet: sein Watcher-Kind war bereits als Zombie beendet, während die Elternprüfung weiterhin auf ausbleibende Ereignisse wartete. Die konkurrierenden Watcher-Läufe können sich über den gemeinsamen Lock beeinflusst haben. Kein Makro-Ergebnis behaupten; künftig isoliert neu ausführen und Ursache der Watcher-Fixtures prüfen.
+- `r197_gen_sweep.py` gezielt neu ausgeführt: 474 Prüfungen, zwei verbleibende Fehler im Web-LCD-Auswerter (8 Jinja-Abweichungen und nicht gerenderte Labels). Das Fixture lässt zahlreiche `_STATE`-/`_PREVIEW`-Felder aus, die in den Makro-Defaults vorhanden sind; gleichzeitig evaluiert der Web-Parser auch nicht gewählte bedingte Zweige. Beide Aspekte getrennt prüfen, den fehlenden-Werte-Fall nicht als Testfehler abtun.
+- Vier veraltete Prüfverträge aktualisiert: Live-Objektmenge bleibt exakt mit Menürefernzen verglichen und auf 28 begrenzt; RAM-Prüfung berücksichtigt den zusätzlichen dauerhaften Texturauftrag; Queue-Clear prüft aktuelle Barriere und Schutz laufender Jobs; Range-Thumbnail wird aus eigenen Bewegungen rekonstruiert und gegen die tatsächlichen Bildbytes geprüft. Diese vier Prüfungen bestanden im gezielten Lauf. Keine pauschale CI-Freigabe.
+
+#### Fortsetzung: Web-LCD und isolierte Makroprüfung
+
+- `r197_gen_sweep.py`: 475/475 Prüfungen grün, einschließlich der vier zuvor angepassten Verträge. Der Web-Auswerter wertet bedingte Ausdrücke jetzt verzögert aus; eine Regression prüft auch, dass ein Fehler im gewählten Zweig weiterhin erkannt wird. Das Fixture ergänzt echte `_STATE`-Standardwerte aus der Konfiguration. Zusätzliche Menütests 10/10 und 6/6 grün.
+- Watcher-Testharness prüft Kindprozess und Exit-Code, protokolliert Fehlerdetails und begrenzt Wartezeiten. Testweise beendetes Kind mit Exit 7 wurde unmittelbar erkannt. Der isolierte Fake bildet `manual_probe` und den bestätigten Generator-Hold nach; Delete-, Cake- und Stringart-Live-Szenarien gezielt ausgeführt. Ein altes Mirror-Fixture benötigt den expliziten XY-Travel; Quality-Fixtures verwenden den erforderlichen relativen E-Modus.
+- Isolierter Makro-Gesamtlauf ist abgeschlossen, aber fehlgeschlagen: **1894/2085**, also **191 Einzelprüfungen offen**. Vollständige Liste: `docs-notes/MAKROPRUEFUNG-ZWISCHENSTAND-2026-12-12.md`. Diese einzeln gegen heutiges Verhalten prüfen, weder pauschal lockern noch als Produktfehler voraussetzen. `r81`, `r91`, `megatest` und weitere bisher bekannte Punkte bleiben ebenfalls offen.
+- Noch kein finaler Stand eingefroren, kein abschließender 162-Kommandos-Lauf, kein Push; `.109` ist nicht bestätigt.
+
+#### Makro-Fehlergruppen: Fortsetzung
+
+- Die 191 Namen sind als vorläufiger Arbeitsindex in `docs-notes/MAKROPRUEFUNG-FEHLERGRUPPEN-2026-12-12.md` gruppiert (78 Queue/Intake, 32 Textur/Geometrie, 19 Ausgabedateien, 12 Menü/Anzeige, 24 Drucksteuerung, 26 noch zuzuordnen). Schlüsselwortgruppen sind ausdrücklich noch keine gesicherten Ursachen; jedes Ergebnis ist einzeln zu untersuchen.
+- Menübreite: Der alte Test erfand bei `Deckel Ecken` den Wert 999, obwohl das zugehörige Maximum 64 ist, und nutzte den Maximalwert aus einem vorherigen Menüabschnitt. Der Test liest jetzt den eigenen Abschnitt; gezielter Abschnittslauf bestanden. Kein Menü geändert.
+- Drei historische Feature-Setter: Sie sind keine entfernten Stubs, sondern delegieren an `_FEATURE_COMPAT_SET`. Makroprüfungen auf konkrete Delegation aktualisiert; `test_override_flow_regressions.py` 18/18 einschließlich neuer Prüfung, dass der echte delegierte Pfad bei aktiver SD-Kalibrierung keine Änderung zulässt.
+- Queue-CLEAR: Der bestätigte Befehl delegiert heute an die dauerhafte Barriere statt sofort einen Nonce zu schreiben. Makroprüfung aktualisiert; fünf gezielte Queue-Tests grün, einschließlich echter Parser-Dispatch, Reihenfolge, Wiederanlauf und Schutz späterer Aufträge.
+- Textur-Dateinamen/Fallback: `TexRIDGES` und B-Kollision stehen heute innerhalb der Markerfolge statt am Dateiende. Drei Makroprüfungen aktualisiert und gezielt erfolgreich: ursprüngliche Quelldatei und erste Ausgabe bytegleich erhalten; gültige Extrusionspfade ohne Außenwandmarkierung erzeugen Textur mit explizitem Fallback-Hinweis. Die übrige historische Textur-E-Prüfung im selben Abschnitt schlägt weiterhin fehl: Heute wird E an die tatsächlich geschriebene Weglänge angepasst. Die unabhängige Suite `python3 -m unittest -v test_texture_flow_modes` besteht 7/7 (M82/M83, G92, Retract/Prime, Bögen und Pfadlänge); die alte Makroprüfung ist noch nicht umgestellt.
+- Seit dem 1894/2085-Lauf wurden Prüfscripte und Dokumentation geändert; ein neuer isolierter vollständiger Makrolauf steht noch aus. Die 191 sind daher der alte Referenzstand, nicht die aktuelle Fehlerzahl. Erst nach vollständiger Bearbeitung und grünem Makrolauf unveränderten Stand für alle 162 Workflow-Kommandos einfrieren; kein Push. `.109` bleibt unbestätigt.
+
+#### Fortsetzung: Textur-Flow und Dateianzeige
+
+- Makro-Isolationslauf nach den ersten Korrekturen: **1915/2085 bestanden, 170 fehlgeschlagen** (`.cache/arena-ci/macro-grouped-next.log`). Ein neuer Testbruch durch die unten genannte Anzeigeänderung wurde anschließend gezielt behoben; Gesamtwiederholung nach den weiteren Änderungen steht aus.
+- Historische Textur-E-Erwartungen durch numerische Prüfungen der tatsächlich geschriebenen Weglänge, M82/M83-Gleichwertigkeit und Flow-Grenzen ersetzt. 1080 getestete Bogensehnen ohne Verletzung, Relief-/Grenzfallprüfungen grün, unabhängige Flow-Suite 7/7. Sicherheitsgrenzen und Retract-/G92-Prüfungen beibehalten.
+- Mehrere historische V-Nummer-Dateinamen auf den aktuellen Vertrag korrigiert; Rahmen-Teilprüfung 10/10. Dabei tatsächlichen Anzeige-Befund behoben: lange Plattennamen zeigen in aktiven Listen Anfang und Ende statt nur eines gleichen Anfangs; die vollständigen Pfade bleiben Auswahldaten. Browsertests 11/11, Menü-Sync 10/10, `r197` 475/475. Web-Export aktualisiert, sonstiger lokaler Seiteninhalt geprüft unverändert.
+- Arbeitsindex mit Ursachen und Prüfergebnissen ergänzt: `docs-notes/MAKROPRUEFUNG-FEHLERGRUPPEN-2026-12-12.md`. Makroprüfung und weitere Fehlergruppen sind weiter offen; kein abschließender 162er-Lauf und kein Push. `.109` nicht bestätigt.
+
+### Makronachlauf vor lokalem Gesamtcheck (2026-12-12)
+
+Isolierte Makroprüfung `macro-manual-final-candidate.log` 2090/2090 bestanden. Produkt-/Testursachen und Einzelprüfungen stehen in `MAKROPRUEFUNG-FEHLERGRUPPEN-2026-12-12.md`. Danach wird der Arbeitsstand für alle 162 Workflow-Kommandos eingefroren. Dies ist noch keine erfolgreiche Gesamt-CI, kein Push und keine Bestätigung von `.109` oder Hardware; nach jeder späteren Änderung ist der vollständige 162er-Lauf erneut nötig.
+
+#### Fortsetzung: eingefrorener 162er-Lauf und gezielte Nacharbeit
+
+- Vollständiger Lauf: 158/162 Kommandos grün, Worktree-Snapshots identisch. Fehler: R81, zweimal R91, Megatest. Kein Push; nach sämtlichen Änderungen ist ein vollständiger neuer Lauf erforderlich.
+- R81: vollständiger Archivstand `b17affc` reproduziert die ursprünglichen Referenzen 23/23. Vergleich aller 13 Range-Ausgaben mit dem aktuellen Stand: Versions-/Auswahltexte, bei Bodenfällen Wiederherstellung des tatsächlich aktiven Features; nur mr09 zusätzlich Bewegungsänderung. Dort zeigte die alte Ausgabe nach `G92 E0` zuerst E9 statt E1 und verschob das enthaltene Fenster; aktuelle Ausgabe beginnt mit E1 und endet bei E48 im vorgesehenen Fenster. Neuer gezielter M82-Regressionsfall prüft Anfang, Ende und Fenster. 10 Process-Referenzen unverändert, Range-Referenzen nach Vergleich neu eingefroren; R81 23/23, Held-Workflow 29/29. Kein Hardwarebeweis.
+- R91: relative Extrusion in den synthetischen Fixtures explizit gesetzt; Dateinamen, erlaubter Fallback für nicht erkannte Merkmale und Ein-Punkt-Verhalten an aktuelle Verträge angepasst. CRLF-Parität, Bettbegrenzung und 120 kollisionsfreie Ausgaben bleiben geprüft. Gezielter Lauf grün; der Workflow ruft ihn zweimal auf.
+- Megatest: leere Bridge-Marker in zwei Ausgaben tragen keine XY-Extrusion. Feature-Inventar soll tatsächlich extrudierte Merkmale enthalten; Prüfung entsprechend modal extrusionsbewusst gemacht, echte Bridge-/unbekannte Extrusion und unbekannte Startposition gezielt geprüft. Vollständiger Megatest-Nachlauf noch ausstehend.
+- Gezielter Megatest-Nachlauf: **224 Durchläufe, 237 Dateien, 0 Fehler**. Extrusions-/Modalregressionen: 18/18. Dies ersetzt nicht den erneuten vollständigen Workflow-Lauf.

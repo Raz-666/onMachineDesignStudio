@@ -60,6 +60,40 @@ class IntakeTests(unittest.TestCase):
                 self.assertEqual([2,5],[r[2]['start'] for r in rows])
             finally: q.close()
 
+    def test_range_completion_sound_only_after_validated_output(self):
+        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
+        import r2_job_service
+        for valid in (True, False):
+            with self.subTest(valid=valid), tempfile.TemporaryDirectory() as data:
+                root=Path(data)/'gcodes';root.mkdir()
+                source,_=pp.make_shape(height=3,walls=1,base=3,out_dir=str(root))
+                r,intaker=self.rig(root)
+                r.p['save_variables']['variables']['preview_file']=Path(source).name
+                r.cmd('SET_LAYER_RANGE START=1 END=2')
+                intake.persist(*intaker.pending.get_nowait())
+                journal=DurableQueue(data);self.addCleanup(journal.close)
+                jid,_,snapshot=journal.queued()[0]
+                payload=pp._intake_payload('range',snapshot,str(root))
+                journal.upgrade_intake(jid,'range',payload)
+                state,reg,messages,env=QueueLifecycle().make_queue(root)
+                state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+                node=copy.deepcopy(FUNCTIONS['_durable_job'])
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),
+                             '<range worker>', 'exec'),env)
+                env['_spawn_job']('Range','test-range',env['_durable_job']('range',payload),replay_id=jid)
+                local_id=state['job_ids']['test-range']
+                real_validate=r2_job_service.validate_job_output
+                def validate(path,**kwargs):
+                    self.assertNotIn('M117 Range ready',''.join(messages))
+                    return real_validate(path,**kwargs) if valid else {'ok':False,'path':str(path),'errors':['test validation failure']}
+                with patch.object(r2_job_service,'validate_job_output',side_effect=validate):
+                    with self.assertRaises(StopWorker):env['_job_worker']()
+                self.assertEqual('succeeded' if valid else 'failed',reg.get(local_id)['state'])
+                report=''.join(messages)
+                self.assertEqual(valid,'M117 Range ready' in report)
+                self.assertEqual(valid,'_SOUND_LIB NAME=r2_done' in report)
+                if not valid:self.assertIn('_SOUND_LIB NAME=r2_error',report)
+
     def test_modifier_requests_survive_restart_and_run_with_their_own_values(self):
         from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
         with tempfile.TemporaryDirectory() as data:
@@ -918,6 +952,17 @@ class IntakeTests(unittest.TestCase):
             sv=rig.p['save_variables']['variables'];sv['texture_preset_name']='Old preset'
             rig.cmd('_TX_PATTERN SLOT=0')
             self.assertEqual('',sv['texture_preset_name'])
+
+    def test_clear_confirm_dispatches_barrier_without_premature_nonce(self):
+        with tempfile.TemporaryDirectory() as data:
+            root = Path(data) / 'gcodes'; root.mkdir()
+            r, _ = self.rig(root)
+            calls = []
+            r.register('_GEN_QUEUE_BARRIER', lambda gcmd: calls.append(gcmd.get('MODE')), extended=True)
+            before = dict(r.p['save_variables']['variables'])
+            r.cmd('_GEN_QUEUE_CLEAR CONFIRM=1')
+            self.assertEqual(['CLEAR'], calls)
+            self.assertEqual(before, dict(r.p['save_variables']['variables']))
 
     def test_barrier_cancels_before_watcher_restart_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as data:

@@ -372,7 +372,7 @@ else
         fi
     done
     if [ -z "${MISSING}" ]; then
-        echo "[ok] all 19 macro files are included in printer.cfg"
+        echo "[ok] all 18 macro files are included in printer.cfg"
     else
         echo "[!] MISSING include lines for:${MISSING}"
         echo "    add at the end of ${CFG}:"

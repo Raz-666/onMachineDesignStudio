@@ -82,7 +82,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-12.108'
+POSTPROC_RELEASE = 'R2-2026-12-12.109'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -27699,7 +27699,7 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
         else:
             # Z-scan fallback: watch extruding moves (E + X/Y), absolute Z only
             insert_at, obj_changes = scan.result(had_v1)
-            summary['by_object'] = obj_changes > 0
+            summary['by_object'] = scan.bed_returns > 0
             summary['method'] = 'Z scan'
     # R258 (Option B): for files WITHOUT layer comments the reported
     # TOTAL_LAYERS is the physical positive-extrusion estimate
@@ -27724,7 +27724,7 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
     # also holds for UPGRADED files (marks already present) and R2-marked files
     if not summary['by_object']:
         falls = sum(1 for a, b in zip(zs_fall, zs_fall[1:]) if b < a - 1.0)
-        summary['by_object'] = falls > 0 or scan.obj_changes > 0
+        summary['by_object'] = falls > 0 or scan.bed_returns > 0
 
     # ---- 3) build the _FILE_INFO call ---------------------------------------------
     info = ['_FILE_INFO']
@@ -34639,7 +34639,7 @@ def watch(directory, interval=5.0, once=False):
                 # R188: 10s instead of 90 - the user must KNOW the job is
                 # parked (field report: 'did it start? did it not?')
                 # R223: repeats every 120s and names the actual way out.
-                if _waited > 10.0 and time.monotonic() - (t_notice or 0) > 120.0:
+                if _waited > 10.0 and (not t_notice or time.monotonic() - t_notice > 120.0):
                     try:
                         if _worker_busy or _settling:
                             _why162 = ('the printer is busy or settling '
@@ -36821,8 +36821,8 @@ def watch(directory, interval=5.0, once=False):
                 raise ValueError('unknown durable generator')
             if not no_source and plate_recovered is None and _preview_key('', src) != revision:
                 raise ValueError('Source changed during generation; inspect output and retry')
-            if kind in ('stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit'):
-                label = {'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt', 'giftbox': 'Giftbox', 'shape': 'Shape', 'seal': 'Seal', 'ties': 'Ties', 'angles': 'Angles', 'moldblank': 'Blank mold', 'frame': 'Frame', 'framelist': 'Frame plate', 'bricks': 'Bricks', 'figures': 'Figures', 'brickkit': 'Brick kit'}[kind]
+            if kind in ('range', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit'):
+                label = {'range': 'Range', 'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt', 'giftbox': 'Giftbox', 'shape': 'Shape', 'seal': 'Seal', 'ties': 'Ties', 'angles': 'Angles', 'moldblank': 'Blank mold', 'frame': 'Frame', 'framelist': 'Frame plate', 'bricks': 'Bricks', 'figures': 'Figures', 'brickkit': 'Brick kit'}[kind]
                 _job_report('RESPOND MSG="%s: %d file(s) ready - select in file list"\n'
                             'M117 %s ready\n_SOUND_LIB NAME=r2_done' % (label, len(outputs), label))
             # Durable modifiers can rely solely on the broad

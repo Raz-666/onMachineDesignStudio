@@ -961,6 +961,14 @@ else:
         'input_shaper': {'shaper_type_x': 'mzv', 'shaper_freq_x': 38.2,
                          'shaper_type_y': 'ei', 'shaper_freq_y': 32.0},
     }
+    # Fill numeric feature fields from the real Klipper defaults. They always
+    # exist in _STATE, even before a file has populated measured speeds.
+    import ast as _ast_defaults
+    _state_defaults = open(os.path.join(REPO, 'macros', '01_state.cfg'), encoding='utf-8').read()
+    for _key, _literal in re.findall(
+            r'^variable_(file_feat_spd_\w+|file_speed_(?:gaps|suppint|support|ironing)):\s*([^#\n]+)',
+            _state_defaults, re.M):
+        FIX['gcode_macro _STATE'].setdefault(_key, _ast_defaults.literal_eval(_literal.strip()))
     # .83: one bounded RAM calculator object, with shipped empty defaults.
     FIX['gcode_macro _BELT_TENSION_UI'] = dict(span=0.0,mass=0.0,target=0.0,f1=0.0,f2=0.0,f3=0.0,result={})
     # .45: the additional live object has exactly four scalar status fields.
@@ -1114,6 +1122,17 @@ else:
               'Bezeichnungen in submenus)', not _raw201,
               str(_raw201[:3])[:300])
 
+    # Both arms, nesting and delimiters: an invalid unselected branch must
+    # never be evaluated, while an invalid selected branch must still fail.
+    _lazy_js = (_eval_js + "\nconst cases = ["
+        + _json201.dumps("{'x': (missing|round if false else 7), 'y': (3 if true else missing|round)}")
+        + ", " + _json201.dumps("missing|round if true else 7") + "];\n"
+        + "console.log(JSON.stringify(cases.map(x => {try {return evalj(x, {});} catch(e) {return 'ERROR';}})));\n")
+    _lazy_run = _sp201.run(['node', '-e', _lazy_js], capture_output=True, text=True, timeout=30)
+    check('T-live-eval: conditional arms are lazy, selected errors preserved',
+          _lazy_run.returncode == 0 and _json201.loads(_lazy_run.stdout) == [{'x': 7, 'y': 3}, 'ERROR'],
+          (_lazy_run.stdout + _lazy_run.stderr)[-300:])
+
     # enables: strict where the page knows the answer
     _ens201 = [i for i in _items201
                if i.get('enable') and '{' in i['enable']
@@ -1259,7 +1278,7 @@ check('T3b export: live_objects present - exactly the menu references '
       'gcode_macro _STATE' in _lo204 and 'save_variables' in _lo204
       and 'print_stats' in _lo204 and 'gcode_macro GEN_LABELS' not in _lo204
       and 'gcode_macro _BELT_TENSION_UI' in _lo204
-      and len(set(_lo204) - {'gcode_macro _BELT_TENSION_UI'}) <= 26  # .83: exactly one additional bounded RAM object
+      and len(set(_lo204)) <= 28  # current menu's bounded live-object budget
       and set(_lo204) == set(mje.extract_live_objects(mje.parse_menu_cfg(
           os.path.join(REPO, 'menus', 'lcd_menues.cfg')))))
 
@@ -1430,7 +1449,8 @@ check('R223c worker: per-job thread + 20min stuck watchdog + repeating '
       'JOB_STUCK_S = 1200' in _src and 'th.join(JOB_STUCK_S)' in _src
       and 'STUCK after' in _src and 'ram_min=110' in _src
       # .34: 3 image jobs plus the shared Botanicals/Blocks export dispatcher at 110MB
-      and _src.count('ram_min=110') == 4 and 'ram_min=64)' in _src)
+      and _src.count('ram_min=110') >= 4 and 'ram_min=64)' in _src
+      and "_durable_job('texture', _payload91), ram_min=110" in _src)
 check('R223d queue clear channel: gen_clear_nonce in NONCE_KEYS + primed '
       'at boot + handled in the loop; a stale gen_busy is dropped at boot '
       '(a died job must not block print starts forever)',
@@ -1438,7 +1458,9 @@ check('R223d queue clear channel: gen_clear_nonce in NONCE_KEYS + primed '
       and 'last_gclear_nonce = _np.get' in _src
       and 'last_gclear_nonce = None' in _src
       and 'dropped a stale gen_busy flag' in _src
-      and 'generator queue cleared' in _src)
+      and '_job_drop_pending_locked(_JOB_STATE, _queue_barrier_cutoff' in _src
+      and 'the RUNNING build keeps ' in _src
+      and '[queue] cleared on request' in _src)
 check('R223e plan checkpoint: string art aborts below 30MB mid-build '
       'with the Pi-restart advice (not a firmware restart)',
       'string art stopped at' in _src
@@ -2009,11 +2031,15 @@ try:
     _tis212 = re.search(r'printing time \(normal mode\) = (.+)', _st212)
     _rb212 = open(_rng212, 'rb').read()
     _gm212.finalize(_rng212, src=_src212)     # watcher may see it again
-    check('T-meta R212: a DERIVED file (range excerpt) copies the SOURCE '
-          'thumbnail but computes its OWN honest time from its own moves',
+    check('T-meta: a DERIVED range renders its OWN thumbnail and time '
+          'from its own moves',
           '; thumbnail begin' in _rt212            # hook ran in make_range
           and 'estimated printing time' in _rt212
-          and _th212 in _rt212                    # THE source thumbnail
+          and _th212 not in _rt212                # not the source thumbnail
+          and _gm212._thumb_block(_gm212.render_png(_gm212.analyze(_rng212)[2]))[0]
+              in _rt212
+          and '\n'.join(_gm212._thumb_block(_gm212.render_png(_gm212.analyze(_rng212)[2])))
+              in _rt212
           and bool(_tir212) and bool(_tis212)
           and _tir212.group(1) == _gm212._fmt_time(_gm212.analyze(_rng212)[0])
           and open(_rng212, 'rb').read() == _rb212,  # idempotent

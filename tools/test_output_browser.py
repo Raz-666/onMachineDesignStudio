@@ -21,6 +21,37 @@ class OnceQueue:
 
 
 class OutputBrowser(unittest.TestCase):
+    def test_long_plate_labels_keep_suffix_and_original_selection(self):
+        import re
+        from jinja2 import Environment
+        env = Environment(variable_start_string='{', variable_end_string='}')
+        source = (Path(__file__).resolve().parents[1] / 'menus/lcd_menues.cfg').read_text(encoding='utf-8')
+        names = ['Rect102x152-FrameP10x151.gcode', 'Rect102x152-FrameP10x152.gcode']
+        ui = {'browse_rows': [['F', n] for n in names],
+              'gen_files': ['Frame/' + n for n in names]}
+        for kind, count in (('browse __row', 8), ('gen __s', 20)):
+            labels = []
+            for i in range(count):
+                part = source.split('[menu __main __sdcard __%s%d]' % (kind, i), 1)[1].split('\n[', 1)[0]
+                name = re.search(r'^name: (.+)$', part, re.M).group(1)
+                if kind.startswith('browse'):
+                    ui['browse_rows'] = [['F', names[i % 2]] for _ in range(i + 1)]
+                    self.assertIn('GEN_BROWSE ACTION=open SLOT=%d' % i, part)
+                else:
+                    ui['gen_files'] = ['Frame/' + names[i % 2] for _ in range(i + 1)]
+                    self.assertIn('SDCARD_PRINT_FILE FILENAME=', part)
+                rendered = env.from_string(name).render(printer={'gcode_macro _SDM': ui})
+                self.assertLessEqual(len(rendered), 16)
+                self.assertIn('~', rendered)
+                labels.append(rendered.split(' ', 1)[-1] if kind.startswith('gen') else rendered)
+            self.assertNotEqual(labels[0], labels[1])
+        # Long folder labels retain the directory indicator; short names stay legible.
+        part = source.split('[menu __main __sdcard __browse __row0]', 1)[1].split('\n[', 1)[0]
+        name = re.search(r'^name: (.+)$', part, re.M).group(1)
+        for row, expected in ((['D', 'Frame'], '> Frame'), (['F', 'cube.gcode'], 'cube')):
+            ui['browse_rows'] = [row]
+            self.assertEqual(expected, env.from_string(name).render(printer={'gcode_macro _SDM': ui}))
+
     def test_keyset_pages_large_folder_no_gaps_or_duplicates(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d); folder=root/'Bricks';folder.mkdir()

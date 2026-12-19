@@ -75,6 +75,51 @@ class QueueLifecycle(unittest.TestCase):
             self.assertTrue(state['held_refresh_pending'])
             self.assertFalse(state['busy'])
 
+    def test_range_waits_for_idle_before_worker_runs(self):
+        # A command may be accepted while a print is active; accepting the
+        # snapshot must not run the heavy generator until the busy probe clears.
+        with tempfile.TemporaryDirectory() as d:
+            state, reg, messages, env = self.make_queue(d)
+            calls = []
+            env['_printer_busy'] = lambda **kwargs: True
+            self.assertTrue(env['_spawn_job']('Range', 'range',
+                                             self.completed_job(d, calls, 'range')))
+            jid = state['job_ids']['range']
+            with self.assertRaises(StopWorker):
+                env['_job_worker']()
+            self.assertEqual([], calls)
+            self.assertEqual('queued', reg.get(jid)['state'])
+            self.assertFalse((Path(d) / 'range.txt').exists())
+            env['_printer_busy'] = lambda **kwargs: False
+            with self.assertRaises(StopWorker):
+                env['_job_worker']()
+            self.assertEqual(['range'], calls)
+            self.assertEqual('succeeded', reg.get(jid)['state'])
+
+    def test_wait_notice_does_not_depend_on_system_uptime(self):
+        for reason in ('busy', 'memory'):
+            with self.subTest(reason=reason), tempfile.TemporaryDirectory() as d:
+                state,reg,messages,env=self.make_queue(d)
+                now=[5.0]
+                def sleep(seconds):
+                    now[0]+=seconds
+                    if now[0]>=25: raise StopWorker()
+                env['time']=SimpleNamespace(monotonic=lambda:now[0],sleep=sleep)
+                env['_printer_busy']=lambda **kwargs:reason=='busy'
+                env['_mem_available_mb']=lambda:30 if reason=='memory' else 200
+                sent=[]
+                def send(script,**kwargs):
+                    messages.append(script);sent.append((now[0],script));return True
+                env['_moonraker_gcode']=send
+                env['_spawn_job']('Range','range',self.completed_job(d,[],'range'))
+                with self.assertRaises(StopWorker):env['_job_worker']()
+                waits=[m for m in messages if '[queue] Range waits:' in m]
+                self.assertEqual(1,len(waits),messages)
+                self.assertEqual(20.0,next(t for t,m in sent if '[queue] Range waits:' in m))
+                self.assertIn('busy or settling' if reason=='busy' else '30MB RAM free',waits[0])
+                self.assertEqual('queued',reg.get(state['job_ids']['range'])['state'])
+                self.assertFalse((Path(d)/'range.txt').exists())
+
     def test_clear_cancels_registry_and_allows_fresh_same_key(self):
         with tempfile.TemporaryDirectory() as d:
             state, reg, _, env = self.make_queue(d)
@@ -236,6 +281,65 @@ class QueueLifecycle(unittest.TestCase):
             release.set();worker.join(5)
             self.assertFalse(worker.is_alive());self.assertEqual([],errors)
             self.assertEqual(['old'],calls);self.assertEqual('succeeded',reg.get(old_id)['state'])
+
+    def test_idle_clear_acknowledges_without_writing_busy(self):
+        with tempfile.TemporaryDirectory() as d:
+            state,reg,messages,env=self.make_queue(d)
+            env['_spawn_job']('waiting','a',lambda: [])
+            jid=state['job_ids']['a']
+            self.watcher_event(env,'_gc223','last_gclear_nonce',{'gen_clear_nonce':'1'})
+            self.assertEqual('cancelled',reg.get(jid)['state'])
+            self.assertEqual([],state['queue']);self.assertFalse(state['busy'])
+            self.assertTrue(any('clear requested' in m and '_SOUND_LIB NAME=r2_done' in m
+                                for m in messages))
+            self.assertFalse(any('SAVE_VARIABLE VARIABLE=gen_busy' in m for m in messages))
+
+    def test_real_timeout_holds_queue_through_clear_then_releases_after_thread_exits(self):
+        with tempfile.TemporaryDirectory() as d:
+            state,reg,messages,env=self.make_queue(d)
+            entered=threading.Event();release=threading.Event();calls=[]
+            def slow():
+                entered.set()
+                if not release.wait(5): raise RuntimeError('test gate timed out')
+                return self.completed_job(d,calls,'slow')()
+            env['JOB_STUCK_S']=0.05
+            env['_spawn_job']('slow','a',slow)
+            old_id=state['job_ids']['a']
+            env['_spawn_job']('waiting','b',self.completed_job(d,calls,'waiting'))
+            waiting_id=state['job_ids']['b']
+            try:
+                # The production timeout dumps every thread; silence that
+                # diagnostic only in this intentional fault-injection test.
+                from unittest.mock import patch
+                with patch('faulthandler.dump_traceback'), self.assertRaises(StopWorker):
+                    env['_job_worker']()
+                self.assertTrue(entered.is_set())
+                self.assertTrue(state['thread'].is_alive())
+                self.assertEqual(('slow','a'),state['zombie'])
+                self.assertTrue(state['busy'])
+                self.assertEqual('stuck',reg.get(old_id)['state'])
+                self.assertEqual('queued',reg.get(waiting_id)['state'])
+                self.assertEqual([],calls)
+                self.assertFalse(any('gen_busy VALUE=0' in m for m in messages))
+                self.watcher_event(env,'_gc223','last_gclear_nonce',{'gen_clear_nonce':'1'})
+                self.assertEqual('cancelled',reg.get(waiting_id)['state'])
+                self.assertTrue(state['busy']);self.assertTrue(state['thread'].is_alive())
+                self.assertFalse(any('gen_busy VALUE=0' in m for m in messages))
+                release.set();state['thread'].join(5)
+                self.assertFalse(state['thread'].is_alive())
+                env['_spawn_job']('new','c',self.completed_job(d,calls,'new'))
+                new_id=state['job_ids']['c']
+                with self.assertRaises(StopWorker): env['_job_worker']()
+                self.assertEqual('failed',reg.get(old_id)['state'])
+                self.assertEqual('succeeded',reg.get(new_id)['state'])
+                self.assertEqual(['slow','new'],calls)
+                self.assertFalse(state['busy']);self.assertIsNone(state['zombie'])
+                self.assertIsNone(state['thread'])
+                self.assertTrue(any('gen_busy VALUE=0' in m for m in messages))
+            finally:
+                release.set()
+                thread=state.get('thread')
+                if thread: thread.join(5)
 
     def test_zombie_exit_retires_record_and_does_not_cancel_next_job(self):
         with tempfile.TemporaryDirectory() as d:

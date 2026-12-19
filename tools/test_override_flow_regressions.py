@@ -145,6 +145,27 @@ class RenderRegressionTests(unittest.TestCase):
                     self.assertFalse(any('; SAVE_VARIABLE' in line for line in lines))
                     if key == 'accel': self.assertLess(lines.index(flag), lines.index('_SYNC_OV_ACCEL'))
 
+    def test_legacy_feature_setters_delegate_and_calibration_blocks_changes(self):
+        cases = [('SET_SOLID_INFILL_SPEED', {'PERCENT': '90'}, 'infillsolid', 'spd', '90'),
+                 ('SET_INNER_WALL_ACCEL', {'ACCEL': '2500'}, 'wallinner', 'acc', '2500'),
+                 ('SET_IRONING_ACCEL', {'ACCEL': '1500'}, 'ironing', 'acc', '1500')]
+        helper = template('macros/10_live_tuning.cfg', '_FEATURE_COMPAT_SET')
+        for macro, params, feature, field, value in cases:
+            with self.subTest(macro=macro):
+                body = template('macros/10_live_tuning.cfg', macro)
+                self.assertIn('_FEATURE_COMPAT_SET FEATURE=%s FIELD=%s VALUE=%s' %
+                              (feature, field, value), active_lines(render(body, Obj(), params)))
+                p = printer(Obj())
+                p['gcode_macro _FLOW_SD'] = Obj({'active': False, 'abort_pending': False, 'cleanup_pending': False})
+                p['print_stats'] = Obj({'state': 'standby', 'filename': ''})
+                hp = Obj({'FEATURE': feature, 'FIELD': field, 'VALUE': value})
+                lines = active_lines(helper.render(printer=p, params=hp))
+                self.assertIn('SET_OVERRIDE_VALUE NAME=feat_%s_%s VALUE=%s' % (field, feature, value), lines)
+                p['gcode_macro _FLOW_SD']['active'] = True
+                lines = active_lines(helper.render(printer=p, params=hp))
+                self.assertFalse(any(line.startswith('SET_OVERRIDE_VALUE') for line in lines))
+                self.assertTrue(any('Kalib SD' in line for line in lines))
+
     def test_feature_and_alias_setters_remain_distinct(self):
         setter = template('macros/07_start_confirm.cfg', 'SET_OVERRIDE_VALUE')
         cases = [('outer_wall', 'ovf_wallouter_spd', 'ovf_wallouter_on'),

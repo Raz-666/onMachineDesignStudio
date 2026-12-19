@@ -193,6 +193,20 @@ class IntroTests(unittest.TestCase):
 
 
 class PresetTests(unittest.TestCase):
+    def test_preset_info_and_unknown_action_are_single_valid_messages(self):
+        from test_release43_flow_sd import Rig
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d)
+            r.p['save_variables']['variables']['frame_user_presets']={'P0':{'frame_w':1},'P1':{'frame_w':2}}
+            notices=[]
+            r.register('NOTIFY',lambda c:notices.append(c.get('TEXT')),extended=True)
+            r.cmd('_GEN_PRESET GEN=frame ACTION=info')
+            messages=[params['MSG'] for name,params in r.events if name=='RESPOND']
+            self.assertEqual(1,len(messages))
+            self.assertIn('2 your own',messages[0]);self.assertIn('names: P0, P1',messages[0])
+            r.cmd('_GEN_PRESET GEN=frame ACTION=invalid')
+            self.assertEqual(['Preset engine: ACTION=save|load|delete|page|info|cleanup'],notices)
+
     def test_curated_library_unique_and_seam_and_user_presets_preserved(self):
         # Curated source commit 01c4b1c removed repetitive soft copies, not
         # pattern implementations or the separately exposed seam library.
@@ -242,7 +256,22 @@ class PresetTests(unittest.TestCase):
                 before=deepcopy(saved['texture_user_presets'])
                 r.cmd('_GEN_PRESET GEN=texture ACTION=load SRC='+shelf+' SLOT=0')
                 self.assertEqual(before,saved['texture_user_presets'])
+                expected_shelf = {'lib': lib, 'seam': seam, 'user': before}[shelf]
+                self.assertEqual(saved['texture_preset_name'], sorted(expected_shelf, key=str.lower)[0])
             self.assertEqual(originals,r.p['gcode_macro _GEN_PRESET'])
+            # Cleanup must persist a dictionary, not a shell-quoted string.
+            # A second operation proves the resulting shelf is still usable.
+            saved['texture_user_presets'] = {
+                'OwnA': {'texture_pattern': 'RIDGES', 'texture_amp': 0.314},
+                'OwnB': {'texture_pattern': 'RIDGES', 'texture_amp': 0.314},
+                'Other': {'texture_pattern': 'WAVES', 'texture_amp': 0.527},
+            }
+            r.cmd('_GEN_PRESET GEN=texture ACTION=cleanup')
+            self.assertIsInstance(saved['texture_user_presets'], dict)
+            self.assertEqual(set(saved['texture_user_presets']), {'OwnA', 'Other'})
+            r.cmd('_GEN_PRESET GEN=texture ACTION=save NAME=AfterCleanup')
+            self.assertEqual(set(saved['texture_user_presets']),
+                             {'OwnA', 'Other', 'AfterCleanup01'})
             self.assertFalse(any(n in ('SDCARD_PRINT_FILE','_SELECT_FILE','M24') for n,_ in r.events))
 
 

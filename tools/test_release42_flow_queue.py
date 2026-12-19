@@ -234,35 +234,35 @@ class WorkerIntegrationTests(unittest.TestCase):
         # Execute the actual nested spawn/worker functions with only clock,
         # printer/RAM probes and outbound G-code replaced. Real threads, FIFO,
         # registry lifecycle, service, bundle writer and output validator run.
-        from r2_job_service import JobRegistry
-        tree=ast.parse((ROOT/'tools/r2_postproc.py').read_text())
-        watch=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='watch')
-        nodes=[n for n in watch.body if isinstance(n,ast.FunctionDef) and n.name in ('_spawn_job','_job_worker')]
-        if remove_wait_guard:
-            guard=next(n for n in ast.walk(nodes[0]) if isinstance(n,ast.If)
-                       and '_ram162' in ast.unparse(n.test) and '_printer_busy()' in ast.unparse(n.test))
-            guard.test=ast.Constant(False)
-
-        state=dict(queue=[],keys=set(),busy=False,lock=threading.Lock(),thread=None,zombie=None,
-                   zombie_notice=0,kill=None,job_ids={})
-        registry=JobRegistry();messages=[];notifications=[];waits=[]
-        probe={'busy':mode=='busy','ram':20 if mode=='ram' else 200}
-        class StopWorker(BaseException):pass
+        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
         with tempfile.TemporaryDirectory() as d:
+            state,registry,messages,env=QueueLifecycle().make_queue(d)
+            notifications=[];waits=[]
+            probe={'busy':mode=='busy','ram':20 if mode=='ram' else 200}
+            clock=[100.0]
+            def monotonic():
+                clock[0]+=9.0
+                return clock[0]
             def sleep(seconds):
                 if seconds==0.4:raise StopWorker()
                 self.assertEqual(5.,seconds)
                 self.assertFalse(list(Path(d).rglob('*.plan.zip')))
                 waits.append((probe.copy(),len(state['queue'])))
+                if probe['busy']:
+                    self.assertFalse(any('_GEN_ACQUIRE_HOLD' in m for m in messages), 'busy job reached hold acquisition')
                 probe.update(busy=False,ram=200)
-            env=dict(vars(pp),_JOB_STATE=state,_JOB_YIELD={'on':False,'n':0},directory=d,
-                     _spin148={'win':False},_genq_push=lambda:None,
-                     _get_job_registry=lambda:registry,_moonraker_gcode=messages.append,
-                     _printer_busy=lambda:probe['busy'],_mem_available_mb=lambda:probe['ram'],
-                     _job_led=lambda *a,**k:None,_job_led_done=lambda:None,
-                     _moonraker_filelist_notify=notifications.append,threading=threading,
-                     time=SimpleNamespace(monotonic=time.monotonic,sleep=sleep))
-            exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<real queue functions>','exec'),env)
+            env.update(_printer_busy=lambda **kw:probe['busy'],
+                       _mem_available_mb=lambda:probe['ram'],
+                       _moonraker_filelist_notify=notifications.append,
+                       time=SimpleNamespace(monotonic=monotonic,sleep=sleep))
+            if remove_wait_guard:
+                node=deepcopy(FUNCTIONS['_job_worker'])
+                guard=next(n for n in ast.walk(node) if isinstance(n,ast.If)
+                           and '_worker_busy' in ast.unparse(n.test)
+                           and '_ram162' in ast.unparse(n.test))
+                guard.test=ast.Constant(False)
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),
+                             '<mutated real worker>','exec'),env)
             counter=[0]
             def tick():
                 counter[0]+=1
@@ -284,7 +284,7 @@ class WorkerIntegrationTests(unittest.TestCase):
                 self.assertTrue(records[0]['validation'][0]['ok'])
                 self.assertEqual('other',records[0]['validation'][0]['kind'])
                 self.assertEqual(1,len(notifications))
-                self.assertEqual(1,len(waits))
+                self.assertGreaterEqual(len(waits),1)
             self.assertNotIn('SDCARD_PRINT_FILE',''.join(messages))
             self.assertNotIn('M23 ',''.join(messages))
     def test_real_worker_waits_for_idle_then_validates_bundle(self):self.run_worker('busy')

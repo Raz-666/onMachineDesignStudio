@@ -8,6 +8,19 @@ from test_queue_intake import IntakeTests
 from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
 
 class OptimizedQueueTests(unittest.TestCase):
+    def test_invalid_source_does_not_claim_submission_or_play_start_sound(self):
+        for bad in ('', '../outside.gcode', 'bad;name.gcode', 'bad"name.gcode'):
+            with self.subTest(source=bad), tempfile.TemporaryDirectory() as data:
+                root=Path(data)/'gcodes';root.mkdir()
+                r,q=IntakeTests().rig(root);sounds=[]
+                r.g.gcode_handlers['_SOUND_LIB']=lambda gcmd:sounds.append(gcmd.get('NAME'))
+                r.p['save_variables']['variables'].update(opt_file=bad,opt_snap={'flow':80})
+                r.cmd('_OPT_QUEUE_JOB')
+                self.assertTrue(q.pending.empty())
+                self.assertEqual([],sounds)
+                messages=[args.get('MSG','') for name,args in r.events if name=='RESPOND']
+                self.assertEqual(['[opt] invalid source - request not saved'],messages)
+
     def test_source_and_tuning_are_owned_by_each_job(self):
         with tempfile.TemporaryDirectory() as data:
             root=Path(data)/'gcodes';root.mkdir();src=root/'part.gcode'
