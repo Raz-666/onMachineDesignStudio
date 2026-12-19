@@ -50,6 +50,13 @@ import shutil
 
 from math import cos, pi
 import sys
+# importlib.spec_from_file_location() does not add this file's directory to
+# sys.path (unlike running it as a script). Sibling generator/publication
+# modules must still resolve when the engine is embedded from any cwd, even
+# with PYTHONPATH unset. Prefer this installed module directory, not cwd.
+_module_dir = os.path.dirname(os.path.abspath(__file__))
+if _module_dir not in sys.path:
+    sys.path.insert(0, _module_dir)
 # Watcher runs as __main__: helper generators must reuse its queue/cancel state
 # instead of importing a second 2MB engine (and disconnected _JOB_STATE).
 if __name__ == '__main__':

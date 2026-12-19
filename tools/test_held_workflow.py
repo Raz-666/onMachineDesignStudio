@@ -4,6 +4,9 @@ The pinned Klipper parser and virtual SD are real; motion, heaters and timers
 are doubles. These tests are not a certification of physical printer safety.
 """
 from pathlib import Path
+import os
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -14,6 +17,31 @@ from test_release43_flow_sd import Rig
 
 
 class HeldWorkflow(unittest.TestCase):
+    def test_file_location_import_with_isolated_path_and_label_publication(self):
+        # The R68 subprocess uses spec_from_file_location: unlike a script
+        # invocation it has no automatic tools/ entry in sys.path. Exercise
+        # the real sibling publisher from an unrelated cwd without PYTHONPATH.
+        engine = Path(pp.__file__).resolve()
+        code = r"""
+import importlib.util, pathlib, sys
+engine = pathlib.Path(sys.argv[1])
+spec = importlib.util.spec_from_file_location('embedded_r2p', engine)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+assert module.parse_params(' X- Y5.5 Z0.2 E-3 ; Felge-V-035 Ender-3 ') == {'Y': 5.5, 'Z': 0.2, 'E': -3.0}
+assert pathlib.Path(sys.modules['r2_output_group'].__file__).resolve() == engine.with_name('r2_output_group.py')
+out, info = module.make_labels(['Import'], color2=False, brim=False, out_dir='.')
+assert pathlib.Path(out).is_file() and pathlib.Path(out).name == info['file']
+assert not list(pathlib.Path('.').glob('.r2labels-build-*'))
+"""
+        with tempfile.TemporaryDirectory() as d:
+            env = dict(os.environ)
+            env.pop('PYTHONPATH', None)
+            result = subprocess.run([sys.executable, '-I', '-c', code, str(engine)],
+                                    cwd=d, env=env, text=True, capture_output=True,
+                                    timeout=60)
+            self.assertEqual(0, result.returncode, result.stderr + result.stdout)
+
     def rig(self, d):
         r = Rig(d)
         r.p['gcode_macro _STATE']['mode'] = 'waiting'
