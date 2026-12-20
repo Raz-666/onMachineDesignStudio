@@ -410,10 +410,18 @@ class CatalogTests(unittest.TestCase):
         clear=render(cfg,macro_printer(),dict(ACTION='clear',CONFIRM='1'))
         self.assertIn('cat_bricks_clear_'+'b'*64,clear)
 
-    def test_menu_legacy_hidden_separate_rc_and_botanicals_and_all_rows(self):
+    def test_menu_generic_separate_rc_and_botanicals_and_all_rows(self):
         cfg=config('menus/lcd_menues.cfg')
-        for suffix in ('cat','fig','create','q'):
-            self.assertEqual(cfg['menu __main __gen __bricks __'+suffix]['enable'],'{False}')
+        for suffix in ('cat','create','q'):
+            row=cfg['menu __main __gen __bricks __'+suffix]
+            self.assertNotEqual(row.get('enable'),'{False}')
+            self.assertIn('Generic',row['name'])
+        figures=cfg['menu __main __gen __bricks __fig']
+        self.assertNotEqual(figures.get('enable'),'{False}')
+        self.assertIn('Generic',figures['name'])
+        self.assertEqual(cfg['menu __main __gen __bricks __fig __usr']['enable'],'{False}')
+        self.assertIn('GEN_FIGURES CONFIRM=1',cfg['menu __main __gen __bricks __fig __go']['gcode'])
+        self.assertIn('BRICK_CREATE CONFIRM=1',cfg['menu __main __gen __bricks __create']['gcode'])
         self.assertIn('GEN_BOTANICALS',cfg['menu __main __gen __bricks __botanicals']['enable'])
         for root in ('__main __gen __bricks __online','__main __gen __rc'):
             for i in range(8):self.assertIn('menu '+root+' __view __p'+str(i),cfg)

@@ -26,13 +26,28 @@ def inventory(root=ROOT):
     root=Path(root)
     text=(root/'menus/lcd_menues.cfg').read_text(encoding='utf-8')
     rows=[]
+    sections=[]
     for match in re.finditer(r'^\[menu ([^\]]+)\]\s*$',text,re.M):
         next_header=re.search(r'^\[',text[match.end():],re.M)
         end=match.end()+next_header.start() if next_header else len(text)
         block=text[match.end():end]
+        section=match.group(1)
+        row=dict(section=section,line=text.count('\n',0,match.start())+1)
+        sections.append(row)
         if re.search(r'^\s*enable:\s*\{\s*[Ff]alse\s*\}\s*$',block,re.M):
-            section=match.group(1)
-            rows.append(dict(section=section,line=text.count('\n',0,match.start())+1,classification=classify(section)))
+            rows.append(dict(row,classification=classify(section)))
+    # A row without its own literal False may still be unreachable in the
+    # LCD hierarchy because an ancestor is disabled. Do not mistake the child
+    # for an independently usable route or claim other dynamic gates resolved.
+    disabled={row['section'] for row in rows}
+    inherited=[]
+    for row in sections:
+        tokens=row['section'].split()
+        ancestors=[' '.join(tokens[:i]) for i in range(1,len(tokens))]
+        blockers=[name for name in ancestors if name in disabled]
+        if blockers and row['section'] not in disabled:
+            inherited.append(dict(row,disabled_ancestors=blockers,
+                                  classification=classify(blockers[-1])))
     stubs=[]
     for path in sorted((root/'tools').glob('*.py')):
         if path.name.startswith('test'):continue
@@ -45,8 +60,10 @@ def inventory(root=ROOT):
             if len(body)==1 and isinstance(body[0],ast.Raise):
                 stubs.append(dict(file=str(path.relative_to(root)),line=node.lineno,
                                   function=node.name,statement=ast.unparse(body[0])))
-    return dict(menu_literal_false=rows,unconditional_raise_functions=stubs,
-                limitations=['Only literal enable False is inventoried, not dynamic expressions.',
+    return dict(menu_literal_false=rows, menu_inherited_literal_false=inherited,
+                unconditional_raise_functions=stubs,
+                limitations=['Only literal enable False and its descendants are inventoried, not dynamic expressions.',
+                             'An unlisted menu may still be unavailable: parent installation and dynamic conditions are not evaluated.',
                              'AST stubs include legitimate error helpers and do not show reachability.',
                              'A hidden legacy path can be replaced, obsolete, or still require review.'])
 

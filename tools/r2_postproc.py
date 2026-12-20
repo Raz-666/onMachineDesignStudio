@@ -21457,8 +21457,10 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                 mode='BY_LAYER', scale=100, tick=None, plate_index=None):
     """R121/R132: print exact stud-and-tube building bricks.
 
-    jobs = [('B2x4', 3), ...] - catalog codes, counts 1..99.
-    brim = 0..8 loops around every part (0 = off, 2 = the classic anchor).
+    jobs = [('B2x4', 3), ...] - catalog codes, counts 1..120,
+    with no more than 120 parts in total.
+    brim = requested 0..8 loops around every part; a roughly 1 mm minimum
+           is enforced even when 0 is requested.
     colors 1..8 + mode (R132):
       BY_LAYER  = one PLATE per color - the plate change IS the color
                   change, zero M600 (files Vnn_Bricks_A/B/C...)
@@ -21517,8 +21519,8 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
             raise ValueError("unknown brick %r - catalog: %s"
                              % (code, ', '.join(sorted(BRICK_CATALOG))))
         count = int(count)
-        if not (1 <= count <= 99):
-            raise ValueError('count for %s must be 1..99' % code)
+        if not (1 <= count <= 120):
+            raise ValueError('count for %s must be 1..120' % code)
         if code not in codes_seen:
             codes_seen.append(code)
         parts.extend([code] * count)
@@ -21710,6 +21712,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
             a('; R2-BRICKS generated building bricks (R121/R132) - start it'
               ' like any other file')
             a(TAG)
+            a('; GENERIC substitute geometry; not verified original parts; fit test required')
             a('; %d part(s): %s - %s, every part its own EXCLUDE_OBJECT'
               % (len(plist),
                  ', '.join('%d %s(s)' % (n, k) for k, n in n_by.items()),
@@ -23256,19 +23259,16 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
                  brim=2, mode='PARTS', colors=1, colormode='BY_LAYER', tick=None, plate_index=None):
     """R126/R132: stylized figures in the building system.
 
-    count 1..24. scale 25..300 percent; only 100% mates with the system
-    (hands grip O4.8 studs/axes, hats sit on the head stud, feet click
-    onto studs). brim = 0..8 loops (0 = off).
+    count 1..24. scale 25..300 percent; 100% is nominal size. The design
+    is generic, not a verified original; assembly and fit require physical
+    testing. Brim requests 0..8 loops are subject to a roughly 1 mm minimum.
 
     mode (R132):
-      PARTS = 5 parts per figure (legs, torso, 2 arms, head) - assembly
-              without glue. The ARM prints LYING (R132 field fix): both
-              the shoulder pivot hole and the hand grip print as clean
-              vertical THROUGH-tubes - the old upright arm sealed both
-              holes inside the part, nothing could be gripped.
-      SINGLE = one fused figure - no clutch elements at all (it never
-              comes apart), arms and head grown in place, still stands
-              on click-feet and wears hats at 100%.
+      PARTS = 5 parts per figure (legs, torso, 2 arms, head), with
+              intended joints. The arm prints lying; assembly and movement
+              must be tested on the actual print.
+      SINGLE = one fused figure, with arms and head grown in place;
+               external fit is not verified.
 
     colors 1..4 (PARTS only: legs/torso/arms/head) + colormode:
       BY_LAYER = one plate per color (plate change = color change),
@@ -23283,8 +23283,7 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
     if not (1 <= count <= 24):
         raise ValueError('count must be 1..24 figures')
     if not (25.0 <= scale <= 300.0):
-        raise ValueError('scale must be 25..300 percent (100 = original size,'
-                         ' mates with the bricks)')
+        raise ValueError('scale must be 25..300 percent (100 = nominal size; fit unverified)')
     if mode not in ('PARTS', 'SINGLE'):
         raise ValueError("mode must be PARTS or SINGLE")
     if colormode not in ('BY_LAYER', 'BY_OBJECT'):
@@ -23492,6 +23491,7 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
             a('; R2-FIGURES stylized system figures (R126/R132) - start it'
               ' like any other file')
             a(TAG)
+            a('; GENERIC figure geometry; not verified original parts; fit test required')
             a('; %d figure(s) at %g%% - %s, %s, every part its own'
               ' EXCLUDE_OBJECT'
               % (count, scale,
@@ -23503,35 +23503,25 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
             if seq_obj:
                 a('; BY_OBJECT: parts print one after another in color'
                   ' order, M600 only at the color boundaries')
-            a('; R133 TRUE proportions (calipers): feet 15.4 x 7.8, legs'
-              ' 14.87 total, torso trapezoid %.1f->%.1f wide x %.1f deep x'
-              ' %.1f tall, head O%.1f x %.1f - assembled %.1fmm like the'
-              ' original (no hat)'
+            a('; nominal design: feet 15.4 x 7.8, legs 14.87, torso'
+              ' %.1f->%.1f wide x %.1f deep x %.1f tall, head O%.1f x'
+              ' %.1f - assembled %.1fmm; not a verified original'
               % (tor_w0, tor_w1, tor_d, nl_tor * layer_h, head_d,
                  nl_hed * layer_h, assembled))
             if mode == 'PARTS':
-                a('; assembly without glue, like the real thing: the torso'
-                  ' chamber drops over the hip pivot (legs swing), the arm'
-                  ' pin O%.1f clicks into the shoulder dent (arms swing'
-                  ' front/back), the head presses onto the neck post and'
-                  ' turns; every part prints with TWO walls'
+                a('; intended assembly uses hip, shoulder and neck features;'
+                  ' pin O%.1f; assembly and movement require testing'
                   % (2 * pin_r))
-                a('; R133: the ARM prints LYING ON ITS BACK - bent'
-                  ' silhouette, shoulder pin O%.1f standing on the O%.1f'
-                  ' cap, hand grip O%.1f a clean vertical tube'
+                a('; ARM prints LYING ON ITS BACK - shoulder pin O%.1f on'
+                  ' O%.1f cap, nominal hand grip O%.1f'
                   % (2 * pin_r, 2 * cap_r, 2 * grip_r))
             else:
-                a('; SINGLE: arms + head grown in place, feet still click'
-                  ' onto studs, the head still takes hats at 100%')
+                a('; SINGLE: arms and head fused; fit requires testing')
             if abs(scale - 100.0) < 0.5:
-                a('; 100% = ORIGINAL SIZE and system-true: hands grip O4.8'
-                  ' studs and axes, hats sit on the head stud, feet click'
-                  ' onto studs (anti-studs underneath)')
+                a('; 100% = nominal design size; compatibility not verified')
             else:
-                a('; %g%% = scaled display figure - it only mates with the'
-                  ' system at 100%%' % scale)
-                notes.append('scaled %g%% - hands/hats/feet mate only at'
-                             ' 100%%' % scale)
+                a('; %g%% = scaled figure; compatibility not verified' % scale)
+                notes.append('scaled %g%% - fit requires testing' % scale)
             for _n126 in notes:
                 a('; note: %s' % _n126)
             a('; filament_type = %s' % material)
@@ -33404,11 +33394,11 @@ def _intake_payload(kind, snapshot, directory):
                 jobs = []
                 for segment in str(raw).replace('[','').replace(']','').replace(chr(39),'').replace(chr(34),'').replace(', ', '|').split('|'):
                     segment = segment.strip().strip(',').strip()
-                    match = re.fullmatch(r'([A-Za-z0-9]+):([0-9]{1,2})', segment)
+                    match = re.fullmatch(r'([A-Za-z0-9]+):([0-9]{1,3})', segment)
                     if not match: raise ValueError('invalid brick job list')
                     code = re.sub(r'(\d)X', r'\1x', match.group(1).upper())
                     count = int(match.group(2))
-                    if code not in BRICK_CATALOG or not 1 <= count <= 99:
+                    if code not in BRICK_CATALOG or not 1 <= count <= 120:
                         raise ValueError('invalid brick code or quantity')
                     jobs.append((code,count))
                 if not jobs or sum(count for _,count in jobs) > 120:
@@ -39707,22 +39697,12 @@ def watch(directory, interval=5.0, once=False):
                                        ' - %d plate(s), one color each'
                                        % len(_pfiles132)
                                        if len(_pfiles132) > 1 else ''))
-                        if not _sing132 and abs(_if126['scale'] - 100.0) < 0.5:
-                            _fmsg126 += (' | 100%: hands grip studs and axes,'
-                                         ' hats sit on heads, feet click onto'
-                                         ' studs')
-                        else:
-                            _fmsg126 += ' | scaled - mates only at 100%'
+                        _fmsg126 += (' | generic design, not a verified original.'
+                                     ' Assembly, movement and fit require testing')
                         if _sing132:
-                            _fmsg126 += (' | fused single piece - no assembly,'
-                                         ' no clutch elements (feet still'
-                                         ' click onto studs, hats still fit'
-                                         ' at 100%)')
+                            _fmsg126 += ' | fused single piece'
                         else:
-                            _fmsg126 += (' | assembly without glue: arms'
-                                         ' swing, the head turns - the arm'
-                                         ' prints lying, both holes are real'
-                                         ' through-tubes (R132)')
+                            _fmsg126 += ' | separate pieces; arm prints lying'
                         for _n126 in _if126.get('notes', [])[:3]:
                             _fmsg126 += ' | ' + _n126
                         _job_report(

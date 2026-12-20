@@ -499,9 +499,23 @@ def build_pdf(out_pdf):
         doc = Doc(
             out_pdf,
             kopf='R2-D2 Macro System · Generator Klemmbausteine / Bricks (D3)',
-            titel='Bricks-Quellkatalog, RC und historische native Generatoren',
+            titel='Bricks-Quellkatalog, RC und generische Generatoren',
         )
         st = doc.story
+        st += H1('Generic-Formen am Display')
+        st += P('Bricks > Generic Katalog bietet separat erzeugte Standardformen. '
+                'Anzahl, Generic-Liste, Einstellungen und Generic erzeugen gehoeren '
+                'zu diesem eigenen Auftrag, nicht zum Original-Katalogkorb. '
+                'Die Ausgabe kennzeichnet die Geometrie als generisch und nicht '
+                'als verifiziertes Original. Passung und Verwendung als Ersatz '
+                'muss der Nutzer testen. Zweimal erzeugen legt den Auftrag in die '
+                'FIFO; kein Druckstart. Wiederholte gleiche Codes werden bis '
+                'zur Gesamtgrenze von 120 zusammengefasst; die Bettgroesse kann '
+                'weniger zulassen. Ein angeforderter Brim von 0 schaltet den '
+                'Brim nicht ab, der Generator haelt rund 1 mm Mindestbreite ein. '
+                'Generic Figuren erzeugt stilisierte Einzelteile oder eine '
+                'einteilige Figur; Montage, Beweglichkeit und Passung sind nicht '
+                'verifiziert und muessen praktisch getestet werden.')
         st += H1('Fehlteile und RAM am Display')
         st += P('Bricks > Fehlteile anzeigen und Botanicals > Fehlteile anzeigen zeigen '
                 'wartende und fehlende Positionen seitenweise; alle Positionen und Gruende stehen im Ergebnisbericht. '

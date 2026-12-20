@@ -193,6 +193,45 @@ class IntroTests(unittest.TestCase):
 
 
 class PresetTests(unittest.TestCase):
+    def test_full_preset_name_spaces_never_overwrite_existing_user_data(self):
+        from test_release43_flow_sd import Rig
+        from copy import deepcopy
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d);r.register('_PACE',lambda c:None,extended=True)
+            notices=[];r.register('NOTIFY',lambda c:notices.append(c.get('TEXT')),extended=True)
+            sv=r.p['save_variables']['variables']
+            for gen in ('bricks','texture'):
+                if gen=='texture':
+                    names=['Full%02d' % i for i in range(1,200)]
+                    value=lambda i:{'texture_amp':i+1000}
+                else:
+                    names=['Full']+['Full_%d' % i for i in range(2,200)]
+                    value=lambda i:{'brick_scale':i+1000}
+                key=gen+'_user_presets';sv[key]={name:value(i) for i,name in enumerate(names)}
+                before=deepcopy(sv[key]);r.events.clear();notices.clear()
+                r.cmd('_GEN_PRESET GEN=%s ACTION=save NAME=Full' % gen)
+                self.assertEqual(before,sv[key])
+                self.assertTrue(any('Nothing overwritten' in (n or '') for n in notices))
+                self.assertFalse(any(name=='SAVE_VARIABLE' for name,_ in r.events))
+                # The final available name is usable, not spuriously blocked.
+                del sv[key][names[-1]]
+                r.cmd('_GEN_PRESET GEN=%s ACTION=save NAME=Full' % gen)
+                self.assertIn(names[-1],sv[key])
+                for old in names[:-1]:self.assertEqual(before[old],sv[key][old])
+
+    def test_bricks_preset_saves_and_restores_scale_without_touching_jobs(self):
+        from test_release43_flow_sd import Rig
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d);r.register('_PACE',lambda c:None,extended=True)
+            sv=r.p['save_variables']['variables']
+            sv.update(brick_mode='BY_LAYER',brick_scale=125,brick_count=3,brick_jobs='B1x1:2')
+            r.cmd('_GEN_PRESET GEN=bricks ACTION=save NAME=ScaleTest')
+            self.assertEqual(125,sv['bricks_user_presets']['ScaleTest']['brick_scale'])
+            sv.update(brick_scale=200,brick_jobs='B2x2:1')
+            r.cmd('_GEN_PRESET GEN=bricks ACTION=load SLOT=0')
+            self.assertEqual(125,sv['brick_scale'])
+            self.assertEqual('B2x2:1',sv['brick_jobs'])
+
     def test_preset_info_and_unknown_action_are_single_valid_messages(self):
         from test_release43_flow_sd import Rig
         with tempfile.TemporaryDirectory() as d:

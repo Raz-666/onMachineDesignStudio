@@ -9,8 +9,9 @@ oder Deckelplatte. Passt die Mitte samt Rand nicht, sucht ein begrenztes Raster
 andere passende Positionen in dieser planaren Fläche; falls die bisherige
 Ausrichtung nicht passt, prüft der aktuelle Arbeitsstand zusätzlich eine um
 90 Grad gedrehte Lage und richtet den planaren Münzkorridor-Schätzer daran aus.
-Dies ist noch nicht committet oder vollständig CI-geprüft und prüft weder alle
-möglichen Positionen noch räumliche Topflächen. Range versucht jetzt zusätzlich, im behaltenen Körper die als
+Diese Änderung ist in `6a0669b` enthalten und hat den vollständigen lokalen
+Workflow sowie GitHub-CI durchlaufen; sie prüft weder alle möglichen Positionen
+noch räumliche Topflächen. Range versucht jetzt zusätzlich, im behaltenen Körper die als
 Sparse/Solid-Infill markierten Bahnen innerhalb einer rechteckigen XY-Säule zu
 entfernen. Erzeugter Boden/Deckel sowie Wand- und Stützrollen bleiben erhalten. Bei
 gleichzeitigem Boden- und Deckelschlitz werden unterschiedliche Ankerbereiche

@@ -12598,7 +12598,7 @@ tests.append(('R121b BRICK_ADD: unknown code rejected',
     'unknown code' in out and 'SAVE_VARIABLE' not in out, out[:100]))
 out = render(_body122('BRICK_ADD'), {'CODE': 'B1x1', 'COUNT': '0'})
 tests.append(('R121b BRICK_ADD: count 0 rejected',
-    'COUNT must be 1..99' in out and 'SAVE_VARIABLE' not in out, ''))
+    'COUNT must be 1..120' in out and 'SAVE_VARIABLE' not in out, ''))
 save_vars['brick_jobs'] = 'B8x8:118'
 out = render(_body122('BRICK_ADD'), {'CODE': 'B1x1', 'COUNT': '5'})
 tests.append(('R121b BRICK_ADD: queue cap 120 -> notify',
@@ -13033,10 +13033,10 @@ tests.append(('R126 figures 100%: 2 figures = 10 parts, ~40mm, one color,'
     and len(_re122.findall(r'EXCLUDE_OBJECT_DEFINE NAME=(FIG_\S+)', _tf126)) == 10
     and 'FIG_01_LEGS' in _tf126 and 'FIG_02_HEAD' in _tf126,
     str({k: _if126[k] for k in ('parts', 'layers', 'height_mm')})))
-tests.append(('R126 figures 100%: system mating documented (hands/hats/feet)',
-    'ORIGINAL SIZE' in _tf126 and 'hands grip' in _tf126
-    and 'hats sit on the head stud' in _tf126
-    and 'feet click onto studs' in _tf126 and '; R2-POSTPROC v5' in _tf126
+tests.append(('R126 figures 100%: generic origin and unverified compatibility documented',
+    'GENERIC figure geometry; not verified original parts' in _tf126
+    and 'nominal design size; compatibility not verified' in _tf126
+    and '; R2-POSTPROC v5' in _tf126
     and 'PRINT_START' in _tf126 and chr(10) + 'PRINT_END' in _tf126, ''))
 _zs126 = [float(m.group(1)) for m in _re122.finditer(r'^;Z:([\d.]+)', _tf126,
                                                      _re122.M)]
@@ -13050,7 +13050,7 @@ _tf126b = open(_of126b, encoding='utf-8').read()
 tests.append(('R126 figures 50%: half height, display-only note, 5 parts',
     _if126b['parts'] == 5
     and abs(_if126b['height_mm'] - _if126['height_mm'] / 2.0) < 0.35
-    and 'mate only' in _tf126b
+    and 'fit requires testing' in _tf126b
     and _tf126b.count('EXCLUDE_OBJECT_START')
     == _tf126b.count('EXCLUDE_OBJECT_END'), str(_if126b['height_mm'])))
 for _kw126, _msg126 in (({'scale': 10}, 'scale must be 25..300'),
@@ -13082,11 +13082,11 @@ tests.append(('GEN_FIGURES submits the saved dimensions and default parts mode',
     _rf126.get('KIND') == 'figures' and 'VARIABLE=figures_scale VALUE=100' in out
     and 'VARIABLE=figures_count VALUE=1' in out
     and 'VARIABLE=figures_mode VALUE=\"\\\"PARTS\\\"\"' in _re122.sub(r'\s+', ' ', out)
-    and 'LYING' in out, str(_rf126)))
+    and 'not a verified original' in out and 'physical testing' in out, str(_rf126)))
 out = render(_body122('GEN_FIGURES'), {'MODE': 'SINGLE'})
 tests.append(('R132 GEN_FIGURES: SINGLE mode saved + fused-piece note',
     'VARIABLE=figures_mode VALUE=\"\\\"SINGLE\\\"\"' in _re122.sub(r'\s+', ' ', out)
-    and 'background thread' in out and 'no clutch elements' in out, out[:130]))
+    and 'fused piece' in out and 'No automatic print start' in out, out[:130]))
 out = render(_body122('GEN_FIGURES'), {'MODE': 'WEIRD'})
 tests.append(('R132 GEN_FIGURES: bad MODE rejected',
     'MODE: PARTS' in out and not _range_intake61(out), ''))

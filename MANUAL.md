@@ -5927,6 +5927,21 @@ Queuepfad behält seine bisherigen Namen und die eingefrorene Bildquelle.
 
 ## Bricks und Botanicals: verfügbare Teile
 
+**Generic-Formen:** Unter Bricks stehen der separate „Generic Katalog“, die
+Generic-Liste und „Generic erzeugen“ zur Verfügung. Anzahl und Einstellungen
+gelten für diese eigenen Standardformen, nicht für den Original-Katalogkorb.
+Zweimaliges Bestätigen legt einen Generatorauftrag an, startet aber keinen
+Druck. Die Ausgabe kennzeichnet die Formen als generische, nicht als verifizierte
+Originalteile; eine mögliche Verwendung als Ersatz und die Passung sind vom
+Nutzer zu prüfen. Wiederholte Auswahlen desselben Codes werden bis zur
+Gesamtgrenze von 120 Stück korrekt zusammengefasst; die vorhandene Bettfläche
+kann die tatsächlich druckbare Menge weiter begrenzen. Ein angeforderter Brim
+von 0 schaltet den Brim nicht aus: Der Generator hält eine Mindestbreite von
+ungefähr 1 mm ein. „Generic Figuren“ erzeugt separat stilisierte Figuren in
+Einzelteilen oder als ein Stück, ebenfalls keine verifizierten Originale.
+Beweglichkeit, Montage und Passung benötigen einen praktischen Test; auch hier
+gilt der Mindestbrim und kein automatischer Druckstart.
+
 Wenn Katalogdaten vorübergehend nicht erreichbar sind, darf eine tatsächlich
 vorhandene gleichnamige LDraw-Geometrie als ungeprüfte Zuordnung verwendet
 werden. Fehlt diese Quelle, wird die Position automatisch nachgeholt statt als

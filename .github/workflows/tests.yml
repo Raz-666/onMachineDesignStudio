@@ -59,6 +59,8 @@ jobs:
           python3 tools/test_accel_priority.py
           python3 tools/test_machine_limit_sync.py
           python3 tools/test_live_menu_usability.py
+          python3 tools/test_availability_audit.py
+          PYTHONPATH="tools${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest test_bricks_queue.BricksQueueTests test_parts_atomic_output.PartsAtomicOutput
           python3 tools/test_shape_stencil_regressions.py
           python3 tools/test_live_feature_sliced.py
           python3 tools/test_range_texture_handoff.py

@@ -15,6 +15,26 @@ Warnungen:** [Agentenübergabe 18.12.](AGENTEN-UEBERGABE-2026-12-18.md).
 
 ## Stand und nächste Schritte (18.12.2026, UTC)
 
+**Fortsetzung Generic-Generatoren, uncommittiert:** Preset-Engine übernimmt nun
+`brick_scale`; bei erschöpften Namensvarianten wird nicht mehr das letzte
+bestehende Preset überschrieben. Vier echte Parser-/Presettests grün, darunter
+beide Namensschemata und letzter freier Name. Die Generic-Preset-Menüs bleiben
+bis zur vollständigen Einzelprüfung verborgen; ein Preset verändert bewusst
+nicht die vorhandene Teileliste. Veraltete Figuren-Makroprüfungen auf die
+unverifizierte Generic-Kennzeichnung umgestellt, LCD-Beschriftungen gekürzt
+und Web-Export synchronisiert. 21 Preset-/Menütests grün; R197 seriell 475/475.
+
+Ein parallel mit R197 gestarteter Makrolauf ergab 2083/2088: vier Watcher-/
+Postprozessorfehler bei konkurrierenden Prozessen und ein inzwischen korrigierter
+LCD-Breitenfehler. Ein serieller Lauf im Arbeitsverzeichnis brach später ab,
+weil dort aus früheren Tests 242 ignorierte `X-Labels…`-Dateien liegen und der
+Kollisionsname die Dateisystemgrenze erreichte. Diese Dateien nicht unbesehen
+löschen. Isolierter serieller Makronachlauf im sauberen Arbeitsbaum: **2090/2090**.
+Der vollständige Workflow muss noch auf einem erneut sauberen, unveränderten
+Freeze seriell ausgeführt werden; sämtliche Fehler erfassen. Kein neuer Push vor
+vollständigem lokalem Grün; danach GitHub-CI bis completed/success überwachen. Der frühere
+Range-Commit `6a0669b` ist bereits gepusht und GitHub-CI `50617034216` grün.
+
 ### Vorrang: Botanicals und Teilaufträge
 
 Paketstand: Update `.108` aus Produktcommit `d28623f5d1b239d6894520561374562ffd0d22b1`,
@@ -72,10 +92,13 @@ Botanicals-Push `56d373c`: lokal 164/164 Workflow-Kommandos auf unverändertem
 Stand bestanden. GitHub-CI `50593504806` scheiterte zunächst im Generator-
 Integrationslauf; Logdownload war wegen Netzwerk-EOF nicht möglich, die Ursache
 bleibt ungeklärt. Der zweite Versuch desselben Runs wurde vollständig erfolgreich
-abgeschlossen. Vor weiterem Push sind die geforderten lokalen Tests zu wiederholen.
+abgeschlossen. Range-Push `6a0669b`: lokal 165/165 auf unverändertem Stand,
+Makro 2090/2090, Megatest 224 Läufe/237 Dateien/0 Fehler; GitHub-CI `50617034216`
+wurde vollständig erfolgreich abgeschlossen. Vor weiterem Push sind die
+geforderten lokalen Tests für den neuen Arbeitsbaum zu wiederholen.
 
-Range-Zwischenstand nach Botanicals-Push: Die planare COIN-Suche prüft im
-Arbeitsbaum zusätzlich eine 90°-Ausrichtung und den entsprechend gedrehten
+Range-Stand aus `6a0669b`: Die planare COIN-Suche prüft zusätzlich eine
+90°-Ausrichtung und den entsprechend gedrehten
 Passageschätzer. Unklassifizierte Bahnen außerhalb der bekannten Objekthöhe
 machen dessen Ergebnis unbekannt; Bügelbahnen zählen zur Objekthöhe. Ein separater
 Offline-3D-Schreiber kann markierte Topflächen-/Infill-Bahnen in einem manuell
@@ -84,8 +107,8 @@ Stützen. Ein manueller Terminal-Testzugang erzeugt daraus eine separate neue
 Datei, ohne Quelle oder vorhandene Ausgabe zu überschreiben. Er wählt weder
 Oberfläche noch Maschinenzustand selbst und ist nicht im Range-Menü integriert.
 Gezielte Range-/COIN-/Paket-Suite 121/121 und Dokument-/Paket-Suite 25/25;
-noch kein vollständiger Workflowlauf. Keine räumliche Oberflächenwahl oder
-verbundenen Hohlraum behaupten; Änderung noch nicht vollständig CI-geprüft. Der historische Zusatzprüfer
+dazu der oben genannte vollständige lokale und GitHub-CI-Lauf für `6a0669b`.
+Keine räumliche Oberflächenwahl oder verbundenen Hohlraum behaupten. Der historische Zusatzprüfer
 `r276_d4_modifier_pdfs_check.py` meldete 15/22: vier andere PDFs mit altem
 Versionsstempel, beim SCALE-PDF zusätzlich Umfang/Begriffe, ein Twist-E-Summen-
 Vergleich und der alte Main/Next-Quelltextvergleich. Das ist kein Ergebnis des
@@ -110,14 +133,28 @@ keine Aussage, dass alle sieben Meldungen tatsächliche Druckfehler sind.
   der direkte Korridor war im Modell frei, kein physischer Passungsnachweis. Vollständige Hohlraumverbindung, günstige
   Oberflächenwahl, gekrümmter 3D-Schlitz, Erhalt tragender Strukturen und reale
   Passung bleiben offen. [Anforderungen](RANGE-SPARDOSE-ANFORDERUNG-2026-12-12.md).
-- **Weitere Sperren:** `tools/r2_availability_audit.py` inventarisiert nur
-  wörtliche False-Menüs und triviale Raise-Stubs, keine dynamische Erreichbarkeit.
-  Nach Freischaltung der RC-Farbansicht verbleiben 65 Abschnitte, überwiegend
-  alter Browser/Bricks, fünf Lüfter und drei Stock-Einträge. Alternativen und
-  reale Nutzbarkeit einzeln prüfen, keine alten gefährlichen Duplikate blind
-  aktivieren. RC-Quelle liefert derzeit keine Farben; Ansicht meldet dies.
-  Blocks-API wurde an integrierten Druckweg angebunden, Überhänge weiter STL/
-  Slicer; Shapely wird im System-Python benötigt und Setup meldet es.
+- **Versteckte Funktionen / Generic Bricks (Arbeitsbaum):** Das Inventar meldet
+  nun zusätzlich Unterpunkte mit wörtlich abgeschaltetem Vorfahren; dynamische
+  Erreichbarkeit bleibt ungeprüft. Nach Prüfung von Makros, haltbarer Queue,
+  Ausgabe-/Abbruchschutz und Nutzerwunsch sind acht Generic-Bricks-Zeilen samt
+  Kataloginhalt wieder auswählbar. Sie verwenden einen eigenen Auftrag getrennt
+  vom Originalkorb, markieren erzeugte Formen als generisch und behaupten keine
+  Originaltreue oder geprüfte Passung. Auch der zuvor verborgene stilisierte
+  Figurenpfad ist separat zugänglich; Montage und Beweglichkeit sind nicht
+  bestätigt. Ein angeforderter Null-Brim bedeutet beim
+  Generator weiterhin mindestens etwa 1 mm; Display und Handbuch sagen das.
+  Ein zuvor gebrochener Mengenpfad ist korrigiert: wiederholte Generic-Auswahl
+  darf denselben Code bis zur bestehenden Gesamtgrenze 120 zusammenfassen;
+  Intake, Mehrfarben-Split und Generator akzeptieren dies konsistent. Bett-
+  und Layoutgrenzen gelten weiter, keine Garantie, dass 120 physisch passen.
+  Aktuell verbleiben 57 direkt abgeschaltete Zeilen und 56 nur wegen Vorfahren
+  verborgene Unterpunkte; Preset-Pfade sowie alte Browser-, Lüfter- und
+  Stockpfade einzeln prüfen, nicht blind freischalten. RC-Farbquelle liefert
+  weiterhin keine Farben. Nach Figuren- und Mengenkorrektur bestanden 71 gezielte
+  Queue-/Ausgabe-/Katalog-/Sichtbarkeits-/Menütests und R81 23/23; keine
+  vollständige CI für diesen Arbeitsbaum.
+  Blocks-API bleibt am Druckweg angebunden, Überhänge weiter STL/Slicer; Shapely
+  wird im System-Python benötigt und Setup meldet es.
 - **Quellenintegrität:** `analyse/uebergabe-quellen/SHA256SUMS` hatte bei
   Prüfung acht fehlende und vier abweichende Dateien; Herkunft/Ursache ungeklärt.
   Siehe Übergabe Abschnitt 5, keine unveränderten Originale unterstellen.

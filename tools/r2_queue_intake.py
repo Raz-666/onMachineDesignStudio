@@ -435,10 +435,12 @@ def _persist_color_plates(root, kind, values, request_id):
         raw=values.get('brick_jobs','')
         if isinstance(raw,list):raw='|'.join(str(v) for v in raw)
         segments=str(raw).replace('[','').replace(']','').replace("'",'').replace('"','').replace(', ','|').split('|')
-        codes=[]
+        codes=[];total=0
         for seg in segments:
-            match=re.fullmatch(r'([A-Za-z0-9]+):([0-9]{1,2})',seg.strip().strip(',').strip())
+            match=re.fullmatch(r'([A-Za-z0-9]+):([0-9]{1,3})',seg.strip().strip(',').strip())
             if not match:return False
+            quantity=int(match.group(2));total+=quantity
+            if not 1<=quantity<=120 or total>120:return False
             code=re.sub(r'(\d)X',r'\1x',match.group(1).upper())
             if code not in codes:codes.append(code)
         count=min(max(1,colors),len(codes))
