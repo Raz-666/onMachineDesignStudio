@@ -193,6 +193,65 @@ class IntroTests(unittest.TestCase):
 
 
 class PresetTests(unittest.TestCase):
+    def test_generic_presets_save_defaults_and_do_not_change_source_or_jobs(self):
+        from test_release43_flow_sd import Rig
+        defaults={
+            'bricks': {'brick_mode':'BY_LAYER','brick_count':1,'brick_colors':1,
+                       'bricks_layer_h':0.2,'brick_brim':2,'brick_scale':100},
+            'brickkit': {'brickkit_mode':'BY_LAYER','brickkit_detail':'AUTO','brickkit_colors':3},
+            'figures': {'figures_mode':'PARTS','figures_count':1,'figures_scale':100,
+                        'figures_colors':1,'figures_colormode':'BY_LAYER','figures_brim':2},
+        }
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d);r.register('_PACE',lambda c:None,extended=True)
+            sv=r.p['save_variables']['variables']
+            sv.update(brick_jobs='B2x2:3',brickkit_src='first.gcode',brickkit_index=3)
+            for gen,expected in defaults.items():
+                r.cmd('_GEN_PRESET GEN=%s ACTION=save NAME=Baseline' % gen)
+                self.assertEqual(expected,sv[gen+'_user_presets']['Baseline'])
+                for key,value in expected.items():sv[key]='changed' if isinstance(value,str) else 999
+                sv['brick_jobs']='B1x1:2';sv['brickkit_src']='second.gcode';sv['brickkit_index']=1
+                r.cmd('_GEN_PRESET GEN=%s ACTION=load SLOT=0' % gen)
+                self.assertEqual(expected,{key:sv[key] for key in expected})
+                self.assertEqual('B1x1:2',sv['brick_jobs'])
+                self.assertEqual(('second.gcode',1),(sv['brickkit_src'],sv['brickkit_index']))
+                # Reset shared default for the next initially-unsaved fixture.
+                if gen=='bricks':
+                    for key in expected:sv.pop(key,None)
+            self.assertFalse(any(n in ('SDCARD_PRINT_FILE','_SELECT_FILE','M24') for n,_ in r.events))
+
+    def test_preset_save_delete_preserve_existing_spaces_quotes_and_backslashes(self):
+        from test_release43_flow_sd import Rig
+        from copy import deepcopy
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d);r.register('_PACE',lambda c:None,extended=True)
+            sv=r.p['save_variables']['variables']
+            old={'Old name':{'frame_shape':'''a 'quoted' "value" \\ path; # note''','frame_w':32}}
+            sv['frame_user_presets']=deepcopy(old);sv['frame_shape']='RECT'
+            r.cmd('_GEN_PRESET GEN=frame ACTION=save NAME=New')
+            self.assertEqual(old['Old name'],sv['frame_user_presets']['Old name'])
+            # Existing names are sorted case-insensitively, so New is slot 0.
+            r.cmd('_GEN_PRESET GEN=frame ACTION=delete SLOT=0')
+            self.assertEqual(old,sv['frame_user_presets'])
+
+    def test_corrupt_store_and_failed_persistence_do_not_overwrite(self):
+        from test_release43_flow_sd import Rig
+        from copy import deepcopy
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d);r.register('_PACE',lambda c:None,extended=True)
+            notices=[];r.register('NOTIFY',lambda c:notices.append(c.get('TEXT')),extended=True)
+            sv=r.p['save_variables']['variables'];sv['bricks_user_presets']='broken legacy data'
+            r.cmd('_GEN_PRESET GEN=bricks ACTION=save NAME=New')
+            self.assertEqual('broken legacy data',sv['bricks_user_presets'])
+            self.assertTrue(any('Nothing overwritten' in (n or '') for n in notices))
+            before={'Original':{'brick_scale':125}}
+            sv['bricks_user_presets']=deepcopy(before)
+            def fail(_):raise RuntimeError('simulated save failure')
+            r.register('SAVE_VARIABLE',fail,extended=True)
+            with self.assertLogs(level='ERROR'):
+                with self.assertRaises(RuntimeError):r.cmd('_GEN_PRESET GEN=bricks ACTION=save NAME=New')
+            self.assertEqual(before,sv['bricks_user_presets'])
+
     def test_full_preset_name_spaces_never_overwrite_existing_user_data(self):
         from test_release43_flow_sd import Rig
         from copy import deepcopy

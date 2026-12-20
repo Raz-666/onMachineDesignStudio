@@ -23233,12 +23233,9 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
     return os.path.join(out_dir, out_files[0]) if out_files else None, info
 
 
-# ---- R126: FIGURES - stylized system figures (original size + % scaling) --------
-# Classic-figure proportions from caliper measurements (head 10.2 wide,
-# torso 12.82 tall x 7.84 deep, legs ~15, feet 15.4 across, neck post ~4.9)
-# mapped onto the building system: at 100% the hands grip studs/axes O4.8,
-# hats sit on the head stud, feet click onto studs. Round joints everywhere
-# (they print like the brick tubes). Generic naming only - figures, no brands.
+# ---- R126: generic stylized figures at nominal or scaled size ---------------
+# The design is not verified original geometry. Assembly, joint movement,
+# grip and compatibility require physical testing at every scale.
 
 FIG_PARTS = ('LEGS', 'TORSO', 'ARM1', 'ARM2', 'HEAD')
 
@@ -39647,7 +39644,7 @@ def watch(directory, interval=5.0, once=False):
             print(f'[brickkit] poll error: {e!r}', flush=True)
 
         # R126: figures request (figures_nonce) - stylized system figures,
-        # original size or % scaled. THREADED like bricks.
+        # nominal or % scaled generic design. THREADED like bricks.
         try:
             _gn126 = rv.get('figures_nonce', '')
             if _gn126 and _gn126 != last_figures_nonce:

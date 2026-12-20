@@ -17,8 +17,10 @@ class AvailabilityAudit(unittest.TestCase):
         self.assertNotIn('__main __gen __bricks __cat __br __B1x1',inherited)
         self.assertNotIn('__main __gen __bricks __fig',rows)
         self.assertNotIn('__main __gen __bricks __fig __scl',inherited)
-        self.assertIn('__main __gen __bricks __fig __usr',rows)
-        self.assertIn('__main __gen __bricks __fig __usr __p0',inherited)
+        for suffix in ('__usr', '__fig __usr'):
+            parent='__main __gen __bricks '+suffix
+            self.assertNotIn(parent,rows)
+            self.assertNotIn(parent+' __p0',inherited)
         self.assertNotIn('__main __gen __bricks __botanicals',inherited)
 
     def test_bricks_info_matches_partial_and_empty_job_contract_in_lcd_and_web(self):
@@ -56,6 +58,45 @@ class AvailabilityAudit(unittest.TestCase):
         self.assertIn('Generic Figuren',figures)
         self.assertIn('GEN_FIGURES CONFIRM=1',section('__main __gen __bricks __fig __go'))
         self.assertIn('not verified original',section('__main __gen __bricks __fig __how'))
+
+    def test_generic_preset_paths_explain_scope_and_use_stable_names(self):
+        import json
+        root=Path(__file__).resolve().parent.parent
+        cfg=(root/'menus/lcd_menues.cfg').read_text()
+        exported=json.loads((root/'web/menu_structure.json').read_text())
+        def walk(node):
+            yield node
+            for child in node.get('children',[]):yield from walk(child)
+        web={n['id']:n for n in walk(exported['tree'])}
+        for suffix,gen,label in [('__usr','bricks','GBricks'),('__kit __usr','brickkit','Kit'),
+                                 ('__fig __usr','figures','GFigure')]:
+            prefix='__main __gen __bricks '+suffix
+            def sec(part):return cfg.split('[menu '+prefix+part+']',1)[1].split('\n[menu ',1)[0]
+            self.assertNotIn('enable: {False}',sec(''))
+            self.assertIn('settings only',sec(' __info'))
+            self.assertIn('_GEN_PRESET ACTION=info GEN='+gen,sec(' __info'))
+            self.assertIn('_GEN_PRESET ACTION=save GEN='+gen+' NAME='+label,sec(' __save'))
+            self.assertIn(prefix,web)
+            for i in range(8):
+                self.assertIn('_GEN_PRESET ACTION=load GEN='+gen+' SLOT='+str(i),sec(' __p%d __ld'%i))
+                self.assertIn('_GEN_PRESET ACTION=delete GEN='+gen+' SLOT='+str(i),sec(' __p%d __del'%i))
+
+    def test_user_documents_do_not_claim_unverified_figure_fit(self):
+        from pypdf import PdfReader
+        root=Path(__file__).resolve().parent.parent
+        manual=(root/'MANUAL.md').read_text()
+        self.assertIn('Assembly,\nmovement, grip and compatibility require a physical test',manual)
+        self.assertNotIn('only 100 % mates with the system',manual)
+        self.assertIn('MODE=PARTS/AUDIT/NATIVE',manual)
+        for name in ('MANUAL.pdf','BRICKS.pdf'):
+            with self.subTest(name=name):
+                text='\n'.join(page.extract_text() or '' for page in PdfReader(root/name).pages).lower()
+                for obsolete in ('only 100 % mates','klebefrei @ 100 %','they swing',
+                                 'historical console-only figures'):
+                    self.assertNotIn(obsolete,text)
+        source=(root/'tools/make_bricks_pdf.py').read_text()
+        self.assertNotIn('klebefrei @ 100 %',source)
+        self.assertIn('Passung müssen bei jedem Maßstab getestet',source)
 
     def test_new_generic_menu_respond_text_is_safe_for_klipper_comments(self):
         cfg=(Path(__file__).resolve().parent.parent/'menus/lcd_menues.cfg').read_text()

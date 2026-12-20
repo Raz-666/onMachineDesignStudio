@@ -9968,23 +9968,31 @@ save_vars.update({'frame_preset': '9x13', 'frame_w': 90.0, 'frame_h': 130.0,
                   'frame_s_size': 8.0, 'frame_s_dir': 'OUT',
                   'frame_walls': 3, 'frame_nonce': 3})
 _eng174c = get_body('macros/17_generator.cfg', '_GEN_PRESET')
+import ast as _ast_preset, shlex as _shlex_preset
+def _preset_saved(script, variable):
+    for line in script.splitlines():
+        if line.strip().startswith('SAVE_VARIABLE VARIABLE='+variable+' VALUE='):
+            try:
+                args = dict(token.split('=', 1) for token in _shlex_preset.split(line.strip())[1:])
+                return _ast_preset.literal_eval(args['VALUE'])
+            except (ValueError, SyntaxError, KeyError):
+                return None
+    return None
 _save174c = render(_eng174c, {'ACTION': 'save', 'GEN': 'frame', 'NAME': '9x13'})
-tests.append(('R106/R174c frame preset: SAVE stores the FULL config as ONE real '
-    'dict (naked literal - no quotes, Klipper evaluates it to a dict)',
-    'SAVE_VARIABLE VARIABLE=frame_user_presets VALUE="' in _save174c
-    and "VALUE=\"{'9x13':{" in _save174c
-    and "'frame_walls':3" in _save174c and "'frame_s_dir':'OUT'" in _save174c
-    and "'frame_front':'IRON'" in _save174c and "'frame_cable':False" in _save174c
-    and "'frame_nonce'" not in _save174c,
-    _save174c.split(chr(10))[0][:110] if chr(10) in _save174c else _save174c[:110]))
+_d174c = _preset_saved(_save174c, 'frame_user_presets') or {}
+tests.append(('R106/R174c frame preset: SAVE stores the FULL config as a parsed dict',
+    _d174c.get('9x13', {}).get('frame_walls') == 3
+    and _d174c['9x13'].get('frame_s_dir') == 'OUT'
+    and _d174c['9x13'].get('frame_front') == 'IRON'
+    and _d174c['9x13'].get('frame_cable') is False
+    and 'frame_nonce' not in _d174c['9x13'], str(_d174c)[:110]))
 # name collision -> 9x13_2 (never overwrites, no limit)
 save_vars.update({'frame_user_presets': {'9x13': {'frame_w': 90.0}}})
 _save174c2 = render(_eng174c, {'ACTION': 'save', 'GEN': 'frame', 'NAME': '9x13'})
-tests.append(('R106/R174c frame preset: SAVE on a taken name -> 9x13_2 (unlimited, '
-    'never overwrites)',
-    "'9x13_2':{" in _save174c2
-    and "VALUE=\"{'9x13':{'frame_w':90.0},'9x13_2':{" in _save174c2,
-    _save174c2[:110]))
+_d174c2 = _preset_saved(_save174c2, 'frame_user_presets') or {}
+tests.append(('R106/R174c frame preset: SAVE on a taken name preserves the old entry',
+    _d174c2.get('9x13') == {'frame_w': 90.0} and '9x13_2' in _d174c2,
+    str(_d174c2)[:110]))
 # LOAD: full names from the dict, strings quoted, numbers bare
 save_vars.update({'frame_user_presets': {'A6': {
     'frame_preset': 'A6', 'frame_walls': 2, 'frame_front': 'FLIP',
@@ -10039,8 +10047,7 @@ tests.append(('R188 preset engine: every SAVE_VARIABLE survives the REAL Klipper
     ''))
 _del174c = render(_eng174c, {'ACTION': 'delete', 'GEN': 'frame', 'SLOT': '1'})
 tests.append(('R106/R174c frame preset: DELETE removes only the picked preset',
-    'VALUE=' + chr(34) + "{'A':{'frame_w':1.0}}" + chr(34) in _del174c
-    and "{'frame_w':2.0}" not in _del174c
+    _preset_saved(_del174c, 'frame_user_presets') == {'A': {'frame_w':1.0}}
     and _del174c.count('SAVE_VARIABLE') == 1, _del174c[:90]))
 # PAGE: 20 presets -> 3 pages, forward clamps at the last
 save_vars.update({'frame_user_presets': {('P%d' % i): {'frame_w': 1.0}
@@ -18869,19 +18876,16 @@ tests.append(('R174c LCD: no artificial limit - 8 slots per page flip with '
     _lcd174c.count('_preset_page|default(0)|int)*8+') == 13 * 8,
     str(_lcd174c.count('_preset_page|default(0)|int)*8+'))))
 _save174c3 = render(_eng174c, {'ACTION': 'save', 'GEN': 'texture', 'NAME': 'GRID'})
-tests.append(('R174c/R213 texture preset: SAVE captures the texture settings '
-    '(mode/thick/density/pattern/scale/amp/dir) under a NUMBERED name - '
-    'grid01, grid02, wave01 (field wish: the old GRID, GRID_2 scheme hid '
-    'how many exist)',
-    "SAVE_VARIABLE VARIABLE=texture_user_presets VALUE=\"{'GRID01':{" in _save174c3
-    and 'texture_mode' in _save174c3 and 'texture_nonce' not in _save174c3,
-    _save174c3[:100]))
+_d174c3 = _preset_saved(_save174c3, 'texture_user_presets') or {}
+tests.append(('R174c/R213 texture preset: SAVE captures settings under a numbered name',
+    'GRID01' in _d174c3 and 'texture_mode' in _d174c3['GRID01']
+    and 'texture_nonce' not in _d174c3['GRID01'], str(_d174c3)[:100]))
 save_vars.update({'texture_user_presets': {'GRID01': {'texture_mode': 'BUMPS'}}})
 _save174c3b = render(_eng174c, {'ACTION': 'save', 'GEN': 'texture', 'NAME': 'GRID'})
-tests.append(('R213 texture preset numbering: the second GRID save never '
-    'overwrites - the running number moves on (GRID02)',
-    "VALUE=\"{'GRID01':{'texture_mode':'BUMPS'},'GRID02':{" in _save174c3b,
-    _save174c3b[:120]))
+_d174c3b = _preset_saved(_save174c3b, 'texture_user_presets') or {}
+tests.append(('R213 texture preset numbering: the second save preserves the first',
+    _d174c3b.get('GRID01') == {'texture_mode':'BUMPS'} and 'GRID02' in _d174c3b,
+    str(_d174c3b)[:120]))
 save_vars.update({'frame_user_presets': {'P0': {'frame_w': 1.0},
                                         'P1': {'frame_w': 2.0}}})
 _info174c = render(_eng174c, {'ACTION': 'info', 'GEN': 'frame'})
@@ -20825,7 +20829,7 @@ tests.append(('R214 library is read-only: Delete refuses, a save under a '
     'library name numbers itself, and SAVE persists ONLY user presets '
     '(the 44 looks never leak into save_variables)',
     'is a LIBRARY look - read-only' in _del214
-    and "'Rattan01':{" in _save214
+    and 'Rattan01' in (_preset_saved(_save214, 'texture_user_presets') or {})
     and 'Wellblech' not in _save214.split('texture_user_presets')[1][:400]
     and _save214.count('VARIABLE=texture_user_presets') == 1,
     ''))

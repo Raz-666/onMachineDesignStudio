@@ -2567,8 +2567,11 @@ the back row), inverted slopes `I`, arches `A1x3..A1x6`, technic bricks
 3. **CREATE** — the watcher builds the file in its background thread
    (beeps + result in Generated), for example `B2x43-Bricks.gcode`.
 
-One file = **one color**, every part its own **exclude object** — a failed
-brick can be skipped live and reprinted later. Console/Mainsail:
+`Gen presets` saves generic settings, including layer height, but not the
+parts list. Figure presets do not save the shared layer height; kit presets do
+not save the source or shared layer height. Loading does not start printing.
+Depending on color mode, output uses separate plates or color changes; parts
+have **exclude object** markers. Console/Mainsail:
 `GEN_BRICKS CODES="B2x4:3|P2x2:2"` (sets the queue and creates in one go).
 
 ### 5.11 Brick kit — a sliced file becomes a building kit
@@ -2610,23 +2613,17 @@ two print strategies:
   M600 only at the color boundaries.
 
 Up to **800 parts**, ~110 per plate; every part its own exclude object.
-**The workflow (LCD: `Tools > Bricks > Kit from file`)** — Source (the 5
-newest sliced jobs, generator outputs (Vnn_/00_ names) skipped; SRC=filename
-via Mainsail),
-Detail, Mode, Colors, CREATE. Console:
+**The workflow (LCD: `Tools > Bricks > Kit from file`)** — select a source
+in the file list, then choose Detail, Mode, Colors and CREATE. Explicit
+`SRC=filename` or `INDEX=0..4` is available via Mainsail. Console:
 `GEN_BRICKKIT SRC=box.gcode DETAIL=AUTO MODE=BY_LAYER COLORS=3`.
 
 ### 5.12 Figures — assemble-it-yourself
 
-Stylized figures in the classic proportions (caliper-measured head, torso,
-legs) mapped onto the building system: **5 parts per figure** — legs, torso,
-two arms, head. Assembly without glue: the torso presses onto the hip tenon,
-the arms slide onto the shoulder pins (**they swing**), the head presses
-onto the neck post (**it turns**).
-
-At 100 % the nominal design targets the system dimensions; actual grip,
-rotation and compatibility need a printed fit test. Other scales (25–300 %)
-are display figures. Count 1–24; each part is an exclude object.
+The generic figure design is not verified original geometry. PARTS creates
+five pieces — legs, torso, two arms and head — while SINGLE is fused. Assembly,
+movement, grip and compatibility require a physical test at every scale;
+100 % is the nominal design scale. Count 1–24, subject to available bed space.
 
 **The workflow (LCD: `Tools > Bricks > Figures`)** — Scale (25–300 %,
 5 % steps), Count, CREATE → for example `Figure100-Figures.gcode`. Console:
@@ -5326,10 +5323,10 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **CATALOG_PROGRESS_PLAN** | KEY='' | Anzeigeseiten bei einem neuen Teileplan zuruecksetzen |
 | **CATALOG_UNLOCK** |  | Release a request removed by global queue clear, only with idle empty queue |
 | **GEN_BLOCKS** | SRC=selected, X=3, Y=3, Z=3, ALL=0, CONFIRM=0 | Generate Blocks print G-code or an STL model for slicing; inspect the result |
-| **GEN_BOTANICALS** | PLANT=rose, POSTURE=gerade, QTY=1, CONFIRM=0 | Export original-reference audit and catalogue draft only; original replicas blocked, no substitutes |
+| **GEN_BOTANICALS** | PLANT=rose, POSTURE=gerade, QTY=1, MODE=PARTS/AUDIT/NATIVE, CONFIRM=0 | Request available parts, an audit, or separate native-design STL; missing sources and marked substitutions follow the partial-job contract |
 | **GEN_BRICKKIT** | SRC='box.gcode', INDEX=0–4, DETAIL=AUTO/MICRO/SMALL/BIG, MODE=BY_LAYER/BY_OBJECT, COLORS=1–8 | sliced file → stylized kit (source = the file selected in the file list, like Texture; Mainsail: SRC=name or INDEX=0–4 = recent jobs; no silent newest-job fallback) |
 | **GEN_BRICKS** | CODES, MODE, COLORS, BRIM | Build bricks from code:count entries separated by vertical bars. |
-| **GEN_FIGURES** | SCALE=25–300, COUNT=1–24 | figures at % scale — 5 parts each, assembly without glue; only 100 % mates with the system |
+| **GEN_FIGURES** | SCALE=25–300, COUNT=1–24 | Generic figures; PARTS uses five pieces, SINGLE is fused. Fit and movement require physical testing |
 | **GEN_QUEUE_CANCEL** |  | Drop all queued generator jobs (a running job finishes) |
 | **PARTS_NOZZLE_INFO** |  | Feinteile-Duese und reale Konfiguration anzeigen, keine Konfigaenderung |
 | _BOTANICAL_PARTS_REQUEST |  | Persist botanical part job using configured machine settings |

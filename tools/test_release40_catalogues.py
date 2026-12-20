@@ -419,7 +419,8 @@ class CatalogTests(unittest.TestCase):
         figures=cfg['menu __main __gen __bricks __fig']
         self.assertNotEqual(figures.get('enable'),'{False}')
         self.assertIn('Generic',figures['name'])
-        self.assertEqual(cfg['menu __main __gen __bricks __fig __usr']['enable'],'{False}')
+        for path in ('__main __gen __bricks __usr','__main __gen __bricks __fig __usr'):
+            self.assertNotEqual(cfg['menu '+path].get('enable'),'{False}')
         self.assertIn('GEN_FIGURES CONFIRM=1',cfg['menu __main __gen __bricks __fig __go']['gcode'])
         self.assertIn('BRICK_CREATE CONFIRM=1',cfg['menu __main __gen __bricks __create']['gcode'])
         self.assertIn('GEN_BOTANICALS',cfg['menu __main __gen __bricks __botanicals']['enable'])

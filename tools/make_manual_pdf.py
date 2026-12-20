@@ -1596,10 +1596,10 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "build - a short start chirp plays, and a start dialog that was still waiting closes quietly "
     "by itself (nothing prints unasked). No second press within 10 s disarms safely. Console and "
     "Mainsail stay single-shot: a typed command IS the confirmation."),
-  P("My presets: texture, lithophane, labels, frames and plotter each carry a "
-    "My presets submenu - Save stores ALL of that generator's settings under a name you choose, "
-    "Load/Delete per slot, 8 slots per page, the list unlimited, everything survives reboots. "
-    "The frame's old numbered slots remain loadable."),
+  P("My presets stores selected generator settings for later Load/Delete, eight slots per page. "
+    "Generic Bricks presets include layer height but not the parts list. Generic figure presets "
+    "do not include shared layer height. BrickKit presets do not include the source file or shared "
+    "layer height. Loading settings does not start a print; older presets may omit newer settings."),
   P("Every generator (range, labels, plotter, cable ties, angles, lithophane, gasket, frame, texture, "
     "bridging test, resonance plots) finishes by asking what should happen with the new file. "
     "<b>Tools > After gen</b> holds the sticky answer. With start confirmation enabled, QUEUE "
@@ -1891,22 +1891,18 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "the kit look. ONLY the object flows in: support, brim, skirt and prime-tower moves are filtered "
     "out before the geometry is built (foreign slicer files work too). Closed bodies fill solid; "
     "hollow bodies (vases, sparse infill under 15%) become RING WALLS - the silhouette stays, print "
-    "time drops. Detail AUTO picks the band size by model size (up to 10 studs MICRO, up to 26 "
-    "SMALL, else BIG - brick bands 9.6mm vs plate bands 3.2mm). Colors 1-8 with two strategies: "
+    "time drops. Detail AUTO picks the band size by model size (up to 10 studs BIG, up to 26 "
+    "SMALL, else MICRO - brick bands 9.6mm vs plate bands 3.2mm). Colors 1-8 with two strategies: "
     "BY_LAYER = one color per plate, the plate change IS the color change (zero M600); BY_OBJECT = "
     "parts print sequentially, M600 only at color boundaries. Up to 800 parts, ~110 per plate "
-    "(A, B, C...), every part its own exclude object. LCD: Tools > Bricks > Kit from file (Source "
-    "picks the 5 newest sliced jobs, Detail, Mode, Colors). Console: GEN_BRICKKIT SRC=box.gcode "
+    "(A, B, C...), every part its own exclude object. LCD: Tools > Bricks > Kit from file uses the "
+    "selected file, with Detail, Mode and Colors. Console: GEN_BRICKKIT SRC=box.gcode "
     "DETAIL=AUTO MODE=BY_LAYER COLORS=3."),
   H2('5.12 Figures — assemble-it-yourself'),
-  P("Stylized figures in the classic caliper proportions mapped onto the building system: 5 parts "
-    "per figure - legs, torso, two arms, head. Assembly without glue: the torso presses onto the "
-    "hip tenon, the arms slide onto the shoulder pins (they swing), the head presses onto the neck "
-    "post (intended to turn). At 100%, hands and feet target nominal stud dimensions; actual fit and movement require a print test. "
-    "Hats and feet use nominal mating features. Other scales "
-    "(25-300%) are display figures. Count 1-24, one color, every part its own exclude object, "
-    "~39mm tall at 100%. Historical console-only figures (LCD branch inactive from .40). Console: "
-    "GEN_FIGURES SCALE=100 COUNT=2."),
+  P("Generic figures are stylized designs, not verified original parts. PARTS produces five pieces "
+    "per figure; SINGLE is fused. Fit, assembly and movement require physical testing at every "
+    "scale. Choose 25-300% and 1-24 figures, subject to bed capacity. LCD: Tools > Bricks > "
+    "Generic Figuren. Console: GEN_FIGURES SCALE=100 COUNT=2."),
   H2('5.13 ColorPic — photos in full color, no backlight'),
   P("The color sibling of the lithophane: the photo prints FLAT as stacked color bands, lightest "
     "first - every darker band prints only its (nested) region on top, so the picture needs NO "

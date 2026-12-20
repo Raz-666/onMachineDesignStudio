@@ -1700,6 +1700,11 @@ class QueueIntake:
                       'texture_top': gcmd.get_int('TOP', 0, minval=0, maxval=1),
                       'texture_dir': gcmd.get('DIR', 'OUT'),
                       'gen_version': gcmd.get_int('VERSION', 1, minval=1, maxval=99)}
+        # Preset shelves are UI state, not generator parameters. Prefix-based
+        # snapshots otherwise include their dictionaries (e.g. figures_user_presets)
+        # and reject every later request as an unsupported value. Do not remove
+        # or coerce any other unexpected value: the validation below must fail it.
+        values.pop(prefix + 'user_presets', None)
         if kind in ('shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'giftbox', 'labels', 'litho', 'colorpic', 'stencil', 'mold', 'brickkit'):
             try:
                 temp_snapshot = snapshot_material_temperatures(self.printer, self.reactor.monotonic(), variables)

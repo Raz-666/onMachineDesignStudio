@@ -408,10 +408,10 @@ def _fig_kit_and_figures(kit_plates_paths, prs_fig, out_png):
     dr.rounded_rectangle((770, 18, 1500, 562), radius=10,
                          fill='#f8fafd', outline='#bfd0e6', width=2)
     dr.text((788, 28),
-            'B. System-Figur (make_figures, PARTS): 5 steckbare Bauteile',
+            'B. Generic Figur (make_figures, PARTS): 5 Bauteile',
             fill='#1c4e8c', font=f_title)
     dr.text((788, 52),
-            'R132-Feldlösung: Arme liegen flach -> Schulterzapfen & Ø 2,4-Greifhand drucken sauber rund!',
+            'Arme liegen flach. Montage, Beweglichkeit und Passung müssen getestet werden.',
             fill='#475569', font=f_sm)
 
     fx0, fy0, fw, fh = 788, 84, 694, 425
@@ -445,7 +445,7 @@ def _fig_kit_and_figures(kit_plates_paths, prs_fig, out_png):
                 dr.line((fpx(x0, y0), fpx(x1, y1)), fill='#e06d00', width=2)
 
     dr.text((788, 526),
-            'G-Code-Objekte: LEGS · TORSO · ARM1 · ARM2 · HEAD (klebefrei @ 100 %)',
+            'G-Code-Objekte: LEGS · TORSO · ARM1 · ARM2 · HEAD (Passung ungeprüft)',
             fill='#334155', font=f_sm)
 
     im.save(out_png)
@@ -515,7 +515,9 @@ def build_pdf(out_pdf):
                 'Brim nicht ab, der Generator haelt rund 1 mm Mindestbreite ein. '
                 'Generic Figuren erzeugt stilisierte Einzelteile oder eine '
                 'einteilige Figur; Montage, Beweglichkeit und Passung sind nicht '
-                'verifiziert und muessen praktisch getestet werden.')
+                'verifiziert und muessen praktisch getestet werden. Generic-Presets '
+                'speichern Einstellungen, nicht die Teileliste. Figuren- und Kit-Presets '
+                'veraendern weder die gemeinsame Schichthoehe noch die Kit-Quelle.')
         st += H1('Fehlteile und RAM am Display')
         st += P('Bricks > Fehlteile anzeigen und Botanicals > Fehlteile anzeigen zeigen '
                 'wartende und fehlende Positionen seitenweise; alle Positionen und Gruende stehen im Ergebnisbericht. '
@@ -842,14 +844,11 @@ def build_pdf(out_pdf):
             'einmal pro Farbgruppe per M600.'
         )
         st += P(
-            '<b>2. System-Figuren (make_figures):</b> Druckt 1 bis 24 klassisch proportionierte '
-            'Spielfiguren (bei <b>Scale = 100 %</b> passen Füße auf Systemnoppen, Hüte auf die '
-            'Ø 4,89-mm-Kopfnoppe und die Ø 2,4-mm-Greifhände um Stangen). Im Modus '
-            '<b>PARTS</b> entstehen 5 klebefrei rastende Einzelteile (<b>LEGS</b>, trapezförmiger '
-            '<b>TORSO</b> 15,43 -> 10,59 mm, <b>ARM1</b>, <b>ARM2</b>, <b>HEAD</b>). Entscheidend '
-            'ist der Feld-Fix R132: Die Arme liegen beim Drucken flach auf der Seite, sodass '
-            'sowohl der Ø 3,94-mm-Schulterzapfen als auch das Greifmaul als saubere vertikale '
-            'Zylinder ohne Stützmaterial entstehen!'
+            '<b>2. Generic Figuren (make_figures):</b> Erzeugt 1 bis 24 stilisierte Figuren, '
+            'soweit sie auf das Druckbett passen. PARTS erzeugt fünf Teile (LEGS, TORSO, ARM1, '
+            'ARM2, HEAD), SINGLE einen zusammenhängenden Körper. Das ist kein verifiziertes '
+            'Original. Montage, Beweglichkeit und Passung müssen bei jedem Maßstab getestet werden. '
+            'Die Arme liegen im PARTS-Modus beim Druck flach.'
         )
         st += [IMG(fig2, width_mm=162)]
         st += CAP(
@@ -889,7 +888,7 @@ def build_pdf(out_pdf):
              '0× M600 · inkl. Slopes'],
             ['6. Figuren PARTS vs SINGLE', '1× PARTS (5-tlg.) / 2× SINGLE',
              '%s / %s' % (i_fig['file'], i_figs['file']),
-             '5 Teile bzw. 2 Figuren', 'Klebefrei @ 100 % Maßstab'],
+             '5 Teile bzw. 2 Figuren', 'Passung ungetestet'],
         ]
         st += TBL(
             ['Szenario', 'Parameter', 'Erzeugte Datei(en)', 'Umfang / Maß', 'Farbwechsel / Ergebnis'],

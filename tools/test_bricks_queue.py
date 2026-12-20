@@ -8,6 +8,58 @@ from test_queue_intake import IntakeTests
 from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
 
 class BricksQueueTests(unittest.TestCase):
+    def test_loaded_generic_presets_flow_into_confirmed_durable_queue(self):
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();r,q=IntakeTests().rig(root)
+            r.register('_PACE',lambda c:None,extended=True);r.register('NOTIFY',lambda c:None,extended=True)
+            sv=r.p['save_variables']['variables']
+            sv.update(brick_jobs='B1x1:2',brick_scale=125,brick_count=3,
+                      brick_mode='BY_LAYER',brick_colors=1,brick_brim=1,bricks_layer_h=.2,
+                      figures_scale=150,figures_count=1,figures_mode='SINGLE',
+                      figures_colors=1,figures_brim=1,figures_colormode='BY_LAYER')
+            r.cmd('_GEN_PRESET GEN=bricks ACTION=save NAME=GBricks')
+            r.cmd('_GEN_PRESET GEN=figures ACTION=save NAME=GFigure')
+            sv.update(brick_jobs='B2x2:1',brick_scale=75,figures_scale=75,figures_mode='PARTS')
+            r.cmd('_GEN_PRESET GEN=bricks ACTION=load SLOT=0')
+            r.cmd('_GEN_PRESET GEN=figures ACTION=load SLOT=0')
+            self.assertEqual('B2x2:1',sv['brick_jobs'])
+            for cmd in ('BRICK_CREATE CONFIRM=1','GEN_FIGURES CONFIRM=1'):
+                r.cmd(cmd);self.assertTrue(q.pending.empty());r.cmd(cmd)
+                req=q.pending.get_nowait();intake.persist(*req)
+            journal=DurableQueue(data);self.addCleanup(journal.close)
+            rows=journal.queued();self.assertEqual(2,len(rows))
+            bricks=pp._intake_payload('bricks',rows[0][2],str(root))['args']
+            fig=pp._intake_payload('figures',rows[1][2],str(root))['args']
+            self.assertEqual([('B2x2',1)],bricks['jobs']);self.assertEqual(125,bricks['scale'])
+            self.assertEqual(150,fig['scale']);self.assertEqual('SINGLE',fig['mode'])
+            self.assertFalse(any(n in ('SDCARD_PRINT_FILE','_SELECT_FILE','M24') for n,_ in r.events))
+
+    def test_kit_preset_queues_current_selected_source_not_old_source(self):
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();r,q=IntakeTests().rig(root)
+            r.register('_PACE',lambda c:None,extended=True);r.register('NOTIFY',lambda c:None,extended=True)
+            src,_=pp.make_shape(height=3,walls=1,base=3,out_dir=str(root))
+            r.p['gcode_macro _PREVIEW']['name']=Path(src).name
+            sv=r.p['save_variables']['variables']
+            sv.update(brickkit_mode='BY_LAYER',brickkit_detail='BIG',brickkit_colors=2,
+                      brickkit_index=3,brickkit_src='older.gcode')
+            r.cmd('_GEN_PRESET GEN=brickkit ACTION=save NAME=Kit')
+            sv.update(brickkit_detail='MICRO',brickkit_index=1,brickkit_src='other.gcode')
+            r.cmd('_GEN_PRESET GEN=brickkit ACTION=load SLOT=0')
+            self.assertEqual('BIG',sv['brickkit_detail'])
+            self.assertEqual(('other.gcode',1),(sv['brickkit_src'],sv['brickkit_index']))
+            r.cmd('GEN_BRICKKIT CONFIRM=1');self.assertTrue(q.pending.empty())
+            r.cmd('GEN_BRICKKIT CONFIRM=1');req=q.pending.get_nowait()
+            self.assertEqual(Path(src).name,req[2]['brickkit_src'])
+            self.assertNotIn('brickkit_user_presets',req[2])
+            intake.persist(*req)
+            journal=DurableQueue(data);self.addCleanup(journal.close)
+            snap=journal.queued()[0][2]
+            payload=pp._intake_payload('brickkit',snap,str(root))
+            self.assertEqual('BIG',payload['args']['detail'])
+            self.assertTrue(payload.get('source_copy'))
+            self.assertFalse(any(n in ('SDCARD_PRINT_FILE','_SELECT_FILE','M24') for n,_ in r.events))
+
     def test_real_queue_multi_plate_collision_snapshot(self):
         with tempfile.TemporaryDirectory() as data:
             root=Path(data)/'gcodes';root.mkdir();r,q=IntakeTests().rig(root)

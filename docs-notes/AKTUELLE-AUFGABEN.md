@@ -15,25 +15,32 @@ Warnungen:** [Agentenübergabe 18.12.](AGENTEN-UEBERGABE-2026-12-18.md).
 
 ## Stand und nächste Schritte (18.12.2026, UTC)
 
-**Fortsetzung Generic-Generatoren, uncommittiert:** Preset-Engine übernimmt nun
-`brick_scale`; bei erschöpften Namensvarianten wird nicht mehr das letzte
-bestehende Preset überschrieben. Vier echte Parser-/Presettests grün, darunter
-beide Namensschemata und letzter freier Name. Die Generic-Preset-Menüs bleiben
-bis zur vollständigen Einzelprüfung verborgen; ein Preset verändert bewusst
-nicht die vorhandene Teileliste. Veraltete Figuren-Makroprüfungen auf die
-unverifizierte Generic-Kennzeichnung umgestellt, LCD-Beschriftungen gekürzt
-und Web-Export synchronisiert. 21 Preset-/Menütests grün; R197 seriell 475/475.
+**Abgeschlossener Generic-Block:** Commit `348b969e1f6d1d3b3a12be9085cd64512fa0bd26`
+ist gepusht. Lokaler Workflow 167/167 auf unverändertem Stand, Makro 2090/2090,
+Megatest 224 Läufe/237 Dateien/0 Fehler. GitHub-CI `50633970770` wurde als
+completed/success bestätigt. Dies ist kein Hardwaretest und noch kein neues Update.
 
-Ein parallel mit R197 gestarteter Makrolauf ergab 2083/2088: vier Watcher-/
-Postprozessorfehler bei konkurrierenden Prozessen und ein inzwischen korrigierter
-LCD-Breitenfehler. Ein serieller Lauf im Arbeitsverzeichnis brach später ab,
-weil dort aus früheren Tests 242 ignorierte `X-Labels…`-Dateien liegen und der
-Kollisionsname die Dateisystemgrenze erreichte. Diese Dateien nicht unbesehen
-löschen. Isolierter serieller Makronachlauf im sauberen Arbeitsbaum: **2090/2090**.
-Der vollständige Workflow muss noch auf einem erneut sauberen, unveränderten
-Freeze seriell ausgeführt werden; sämtliche Fehler erfassen. Kein neuer Push vor
-vollständigem lokalem Grün; danach GitHub-CI bis completed/success überwachen. Der frühere
-Range-Commit `6a0669b` ist bereits gepusht und GitHub-CI `50617034216` grün.
+**Nächster Block, uncommittiert:** Generic-Bricks- und Figuren-Presets sind im
+LCD und Web zugänglich; auch der zuvor sichtbare Kit-Presetpfad wurde geprüft.
+Neue Presets speichern die angezeigten Standardwerte auch bei frischer Installation.
+Bricks-Presets umfassen die Schichthöhe, aber nicht die Teileliste. Figuren- und
+Kit-Presets lassen die gemeinsame Schichthöhe unangetastet; Kit-Presets speichern
+keine Quelldatei oder alte Quellauswahl. Kaputte Preset-Speicher werden nicht
+überschrieben; Serialisierung erhält Leerzeichen, Anführungszeichen und Backslashes.
+Ein Queuefehler wurde behoben: gespeicherte Preset-Dictionaries sind UI-Zustand und
+keine Auftragsparameter, deshalb werden sie gezielt aus Prefix-Snapshots entfernt;
+andere nicht unterstützte Typen bleiben abgewiesen. Reale Parser-/Queue-/Restart-
+Tests prüfen Einstellungen, unveränderte Liste/Quelle, Doppelbestätigung und
+manuellen Start. Figuren-/Botanicals-Dokumentation von alten Passungs- und
+Pauschalsperrbehauptungen bereinigt; PDFs und Web-Export aktualisiert. Gezielte
+Suite 46/46 und isolierter Makronachlauf 2090/2090 bestanden; nach der letzten
+PDF-Textergänzung weitere Dokument-/Presettests 15/15 bestanden. Vollständigen
+lokalen Workflow vor jedem Push ausführen, danach GitHub-CI bis completed/success
+überwachen. Erster Freeze 166/167: ein Katalogtest verlangte weiterhin das
+versteckte Figuren-Presetmenü. Erwartung auf den neu aktivierten Pfad aktualisiert;
+gezielte Katalog-/Preset-/Queueprüfungen 60/60. Danach ist der gesamte Workflow
+erneut auf unverändertem Stand nötig. Andere deaktivierte Gruppen und dynamische
+Gates sind nicht damit vollständig geprüft.
 
 ### Vorrang: Botanicals und Teilaufträge
 
@@ -48,8 +55,7 @@ Nutzer erlaubt unvollständige Hobby-Sets und geeignete, kenntlich gemachte
 Ersatzteile ausdrücklich; fehlende Teile sind keine Gesamtsperre. Alle bekannten
 Original-Botanical-Sets sollen sichtbar und anwählbar sein. Auch bei völlig
 fehlenden Teilen wünscht er eine bewusst angeforderte Start-/Purge-/Enddatei.
-Druckergrenzen und Start-/Abbruchschutz bleiben bestehen. **Arbeitsstand,
-noch nicht released oder vollständig CI-geprüft:** Offline-Fallback auf den
+Druckergrenzen und Start-/Abbruchschutz bleiben bestehen. **Gepusster Arbeitsstand, noch nicht als neues Update verpackt:** Offline-Fallback auf den
 historischen, gekennzeichneten Rebrickable-Snapshot mit Inventarpositionen für
 56/61 Einträge und auf zuvor erfolgreich gespeicherte Inventare. Bei fünf
 Einträgen enthält der Snapshot kein Inventar. Ganze fehlende Quellen können in

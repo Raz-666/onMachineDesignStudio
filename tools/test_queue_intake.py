@@ -33,6 +33,23 @@ class IntakeTests(unittest.TestCase):
         r.p['gcode_macro _STATE']['mode'] = 'idle'
         return r, i
 
+    def test_preset_shelves_are_not_worker_settings_but_other_invalid_values_fail(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir();r,q=self.rig(root)
+            sv=r.p['save_variables']['variables']
+            for kind,prefix in (('frame','frame'),('figures','figures'),('brickkit','brickkit'),
+                                ('labels','label'),('seal','seal'),('angles','angle')):
+                with self.subTest(kind=kind):
+                    shelf=prefix+'_user_presets';sv[shelf]={'Saved':{prefix+'_value':3}}
+                    r.cmd('_GEN_QUEUE_INTAKE KIND='+kind)
+                    values=q.pending.get_nowait()[2]
+                    self.assertNotIn(shelf,values)
+                    self.assertEqual({'Saved':{prefix+'_value':3}},sv[shelf])
+            sv['figures_bad']={'not':'a scalar'}
+            with self.assertRaisesRegex(Exception,'unsupported value'):
+                r.cmd('_GEN_QUEUE_INTAKE KIND=figures')
+            self.assertTrue(q.pending.empty())
+
     def test_multiple_immutable_requests_before_watcher_and_restart(self):
         with tempfile.TemporaryDirectory() as data:
             root=Path(data)/'gcodes';root.mkdir()
