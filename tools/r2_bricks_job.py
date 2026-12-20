@@ -265,6 +265,9 @@ def _build_complete(http,basket,output,batch_builder,settings,tick=lambda:None,m
             summary['requested_instances'] += sum(item['quantity'] for item in omitted)
             summary['requested_rows'] += len(omitted)
             summary['exact'] = False
+        unknown_sets = sum(item['quantity'] for item in omitted if item.get('quantity_unit') == 'sets')
+        if unknown_sets:
+            summary.update(unknown_inventory_sets=unknown_sets, requested_count_is_mixed_units=True)
         shutil.rmtree(work)
         manifest=first_manifest
         manifest.update(schema='r2-original-bricks-gcode/2',parts=parts,plates=plates,
@@ -343,6 +346,81 @@ def _build_complete(http,basket,output,batch_builder,settings,tick=lambda:None,m
         if target.exists():shutil.rmtree(target)
 
 
+def write_empty_gcode(path, settings):
+    """Write a deliberately empty manual print using the normal start/end macros."""
+    from r2_bricks_gcode import validate_settings
+    checked_settings = dict(orientation='ORIGINAL', support_mode='OFF', color_mode='OFF')
+    checked_settings.update(settings)
+    validate_settings(**checked_settings)
+    material = settings['material']
+    layer_h = settings['layer_h']
+    nozzle = settings['nozzle']
+    body = ('; R2 Bricks: NO PART GEOMETRY AVAILABLE\n'
+            '; Explicit empty job: normal PRINT_START purge, then PRINT_END.\n'
+            '; Select and start manually; see accompanying missing-parts report.\n'
+            '; R2-POSTPROC v5\n'
+            '_FILE_INFO MATERIAL=%s LAYER_HEIGHT=%.5f TOTAL_LAYERS=1 '
+            'LINE_WIDTH=%.4f NOZZLE=%g BY_OBJECT=0\n'
+            'PRINT_START MATERIAL=%s LAYER_HEIGHT=%.5f TOTAL_LAYERS=1\n'
+            'PRINT_END\n' % (material, layer_h, nozzle * 1.08, nozzle, material, layer_h))
+    atomic(Path(path), body.encode('ascii'))
+
+
+def _publish_missing_only_job(output, original, settings, missing_parts, tick):
+    """Publish a manual, explicitly empty job; never fabricate part geometry.
+
+    PRINT_START owns the normal configured purge sequence. No second purge is
+    injected here. This path is reached only after validated rows all failed
+    because their source was unavailable; transient failures still propagate.
+    """
+    from r2_bricks_gcode import file_sha256, validate_settings
+    checked_settings = dict(orientation='ORIGINAL', support_mode='OFF', color_mode='OFF')
+    checked_settings.update(settings)
+    validate_settings(**checked_settings)
+    parent = Path(output) / 'Bricks'
+    parent.mkdir(parents=True, exist_ok=True)
+    target = Path(tempfile.mkdtemp(prefix='.original-gcode-', dir=parent))
+    try:
+        tick()
+        with (parent / '.original-gcode.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            for version in range(1, 1000000):
+                destination = parent / ('OriginalGcode-V%04d' % version)
+                if not os.path.lexists(destination):
+                    break
+            else:
+                raise CatalogError('Bricks: keine freie Ausgabeversion')
+            name = 'V%04d_Bricks_Empty.gcode' % version
+            write_empty_gcode(target / name, settings)
+            plan = ['# Bricks: keine Teile verfuegbar', '',
+                    'Nur normaler Start mit Purge und Druckende; keine Teile.',
+                    'Datei manuell auswaehlen und starten. Kein automatischer Start.', '']
+            plan += ['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s' % x
+                     for x in missing_parts]
+            atomic(target / 'DRUCKPLAN.md', ('\n'.join(plan) + '\n').encode('utf-8'))
+            manifest = dict(schema='r2-original-bricks-gcode/2', status='NO_PARTS',
+                empty_job=True, actual_gcode=True, autostart=False,
+                complete_parts_list=False, physical_fit_verified=False,
+                request_sha256=digest(dict(parts=original, settings=settings)),
+                missing_parts=missing_parts, failed_parts=[], parts=[],
+                quantity_check=dict(requested_instances=sum(x['quantity'] for x in missing_parts),
+                                    generated_instances=0, requested_rows=len(missing_parts),
+                                    generated_rows=0, exact=False,
+                                    unknown_inventory_sets=sum(x['quantity'] for x in missing_parts if x.get('quantity_unit') == 'sets'),
+                                    requested_count_is_mixed_units=any(x.get('quantity_unit') == 'sets' for x in missing_parts)),
+                plates=[dict(file=name, requested_color=None, instances=[],
+                             gcode_sha256=file_sha256(target / name), empty_job=True)])
+            atomic(target / 'manifest.json', (json.dumps(manifest, indent=2, ensure_ascii=True)+'\n').encode())
+            fsync_dir(target)
+            tick()
+            target.rename(destination)
+            fsync_dir(parent)
+        return [str(destination / name), str(destination / 'manifest.json')]
+    finally:
+        if target.exists():
+            shutil.rmtree(target)
+
+
 def build(http,basket,output,batch_builder,settings,tick=lambda:None,allow_partial=True):
     """Produce every usable row; list omitted rows explicitly, never invent parts."""
     original=deepcopy(basket);settings=deepcopy(settings)
@@ -364,9 +442,19 @@ def build(http,basket,output,batch_builder,settings,tick=lambda:None,allow_parti
                     item=bad[index]
                     issue=dict(position=position+1,part=str(row['id']),color=str(row['color']),
                                quantity=row['quantity'],reason=str(item.get('detail') or item.get('category') or 'Verarbeitung fehlgeschlagen')[:500])
-                    if item.get('error_type')=='CatalogSourceMissing':missing.append(issue)
+                    if item.get('error_type') in ('CatalogSourceMissing','CatalogInventoryUnavailable'):
+                        if item.get('error_type')=='CatalogInventoryUnavailable':
+                            issue.update(source_status='inventory-unknown',quantity_unit='sets',
+                                         set_num=row['data']['source_set'])
+                        missing.append(issue)
                     else:failed.append(issue)
                 else:next_rows.append((position,row))
-            if not next_rows:raise
+            if not next_rows:
+                # Explicitly requested all-missing jobs may still contain the
+                # standard start/purge/end; never turn unsafe geometry or
+                # failed validation into an apparently successful print.
+                if missing and not failed:
+                    return _publish_missing_only_job(output, original, settings, missing, tick)
+                raise
             remaining=next_rows
     raise CatalogError('Bricks: kein Teil konnte erzeugt werden')

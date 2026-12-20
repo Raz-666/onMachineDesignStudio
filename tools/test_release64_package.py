@@ -95,6 +95,17 @@ class FullPackage(unittest.TestCase):
             self.assertEqual(z.read(builder.PREFIX+'tools/r2_postproc_next.py'), shim.encode())
             self.assertIn(b'POSTPROC_RELEASE', z.read(builder.PREFIX+'tools/r2_postproc.py'))
 
+    def test_botanical_offline_snapshot_must_be_in_committed_package(self):
+        self.put('tools/lego_rebrickable_ldraw_catalog.py', "SNAPSHOT = 'r2_botanical_inventory_107.json.xz'\n")
+        self.git('add', '.'); self.git('commit', '-qm', 'Catalogue needs snapshot')
+        self.put('tools/r2_botanical_inventory_107.json.xz', 'untracked snapshot')
+        with self.assertRaisesRegex(ValueError, 'offline inventory snapshot'):
+            self.build()
+        self.git('add', 'tools/r2_botanical_inventory_107.json.xz')
+        self.git('commit', '-qm', 'Include snapshot')
+        with zipfile.ZipFile(self.build()) as z:
+            self.assertEqual(z.read(builder.PREFIX+'tools/r2_botanical_inventory_107.json.xz'), b'untracked snapshot')
+
     def test_root_link_dependency_must_be_in_committed_package(self):
         self.put('tools/r2_postproc.py', self.files['tools/r2_postproc.py'] +
                  'from r2_root_links import sync_root_links\n')

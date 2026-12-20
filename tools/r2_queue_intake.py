@@ -1852,6 +1852,46 @@ def load_config(config):
     return QueueIntake(config)
 
 
+def _finish_empty_catalog_plan(folder, doc):
+    """Publish one non-overwriting empty file only after the whole plan is missing.
+
+    Called under the receipt lock. A crash after linking but before the receipt
+    update can safely replay the exact same bytes; unrelated files are untouched.
+    """
+    pending=doc.get('pending_parts') or []
+    missing=doc.get('missing_parts') or []
+    if (not doc.get('enable_empty_if_all_missing') or doc.get('empty_job') or
+            not pending or not all(x.get('status')=='MISSING' for x in pending) or
+            doc.get('plates') or doc.get('failed_parts') or not missing or
+            any(type(x.get('quantity')) is not int or x['quantity']<1 for x in missing) or
+            sum(x['quantity'] for x in missing)!=doc.get('requested_instances')):
+        return
+    from r2_bricks_job import write_empty_gcode
+    fd,tmp=tempfile.mkstemp(prefix='.empty-',suffix='.r2tmp',dir=folder)
+    os.close(fd)
+    target=os.path.join(folder,'Bricks-Empty.gcode')
+    try:
+        write_empty_gcode(tmp,doc['settings'])
+        with open(tmp,'rb') as stream:expected=stream.read(16385)
+        if len(expected)>16384:raise ValueError('empty job size limit')
+        try:
+            os.link(tmp,target,follow_symlinks=False)
+        except FileExistsError:
+            flags=os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0)
+            existing=os.open(target,flags)
+            try:
+                info=os.fstat(existing)
+                if not stat.S_ISREG(info.st_mode) or info.st_size!=len(expected):
+                    raise ValueError('existing empty job differs; refusing overwrite')
+                with os.fdopen(existing,'rb',closefd=False) as stream:actual=stream.read(16385)
+                if actual!=expected:raise ValueError('existing empty job differs; refusing overwrite')
+            finally:os.close(existing)
+        _catalog_fsync_dir(folder)
+        doc.update(status='NO_PARTS',empty_job=True,empty_gcode='Bricks-Empty.gcode',autostart=False)
+    finally:
+        if os.path.exists(tmp):os.unlink(tmp)
+
+
 def complete_pending_part(root, parent, outputs):
     """Record that one deferred source was resolved and its child plan saved."""
     folder_name=parent.get('folder');plan=parent.get('plan');jid=parent.get('job_id')
@@ -1890,6 +1930,12 @@ def complete_pending_part(root, parent, outputs):
         pending['result']=os.path.relpath(child,root).replace(os.sep,'/')
         if child_missing:
             doc.setdefault('missing_parts',[]).extend(child_missing)
+        doc['unknown_inventory_sets']=(sum(x['quantity'] for x in doc.get('missing_parts',[])
+                                           if x.get('quantity_unit')=='sets') +
+                                       sum(x['quantity'] for x in doc.get('pending_parts',[])
+                                           if x.get('quantity_unit')=='sets' and x.get('status')!='MISSING'))
+        doc['requested_count_is_mixed_units']=bool(doc['unknown_inventory_sets'])
+        _finish_empty_catalog_plan(folder,doc)
         doc['complete_requested_bom']=not doc.get('missing_parts') and not any(
             x.get('status') in ('WAITING','FAILED','CANCELLED') or x.get('failed_plates') for x in doc.get('pending_parts',[])) and not any(
             p.get('status') in ('FAILED','CANCELLED','INTERRUPTED') for p in doc.get('plates',[]))

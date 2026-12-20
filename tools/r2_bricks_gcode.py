@@ -362,13 +362,13 @@ def validate_settings(bed,nozzle,layer_h,material,max_z,max_velocity,max_accel,f
 
 
 def build(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,
-          max_velocity=120.,max_accel=1500.,filament=1.75,tick=lambda:None,orientation='ORIGINAL',support_mode='OFF',color_mode='OFF'):
+          max_velocity=120.,max_accel=1500.,filament=1.75,tick=lambda:None,orientation='ORIGINAL',support_mode='OFF',color_mode='OFF',allow_partial=True):
     from r2_bricks_job import build as whole_job
     settings=dict(bed=bed,nozzle=nozzle,layer_h=layer_h,material=material,max_z=max_z,
                   max_velocity=max_velocity,max_accel=max_accel,filament=filament,
                   orientation=orientation,support_mode=support_mode,color_mode=color_mode)
     validate_settings(**settings)
-    return whole_job(http,basket,output,_build_batch,settings,tick)
+    return whole_job(http,basket,output,_build_batch,settings,tick,allow_partial=allow_partial)
 
 
 def _build_batch(http,basket,output,bed,nozzle=.4,layer_h=.2,material='PLA',max_z=None,

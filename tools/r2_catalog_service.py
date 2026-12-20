@@ -40,7 +40,9 @@ def push_ui(store,domain,kind,page,query,push):
     if kind=='basket':
         all_rows=store.basket(domain)
         page=min(max(0,int(page)),max(0,(len(all_rows)-1)//8))
-        data=dict(page=page,total=len(all_rows),rows=[dict(id=r['id'],title='%dx %s C%s' % (r['quantity'],r['id'],r['color']),data=r)
+        data=dict(page=page,total=len(all_rows),rows=[dict(id=r['id'],
+                   title=('%dx %s BOM unbekannt' % (r['quantity'],r['data']['source_set'])
+                          if r['data'].get('inventory_unavailable') else '%dx %s C%s' % (r['quantity'],r['id'],r['color'])),data=r)
                    for r in all_rows[page*8:page*8+8]])
     else:
         if domain=='bricks' and kind=='botanicals':
@@ -110,7 +112,11 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None,submi
                 return []
             if action=='set':
                 if domain=='bricks' and view['kind'] in ('sets','botanicals'):
-                    lego.add_set(store,http,selected['id'],count)
+                    outcome=lego.add_set(store,http,selected['id'],count)
+                    if outcome.get('inventory_unknown'):
+                        push('RESPOND MSG="Bricks: Set ausgewaehlt, Stueckliste unbekannt. Keine Teilezahlen geraten; Leerauftrag moeglich."')
+                    elif outcome['cached_inventory']:
+                        push('RESPOND MSG="Bricks: gespeicherte Setliste verwendet; sie kann veraltet sein."')
                 else:
                     raise CatalogError('RC collections have no verified kit BOM - select actual parts')
             else:
@@ -152,12 +158,29 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None,submi
                 settings=parse_request(values.get('catalog_gcode_request'))
                 if action=='practical' and submit_plates is not None:
                     result=build(http,snap['parts'],directory,tick=tick,submit_plates=submit_plates,**settings)
-                    plate_status='Platten geplant'
-                    push('RESPOND MSG="Bricks: Platten einzeln dauerhaft gespeichert; fertige Dateien erscheinen im SD-Menue."')
+                    receipt=json.loads(Path(result[0]).read_text()) if result else {}
+                    if receipt.get('empty_job'):
+                        plate_status='Leerdatei bereit'
+                        push('RESPOND MSG="Bricks: keine Teile verfuegbar; Leerdatei mit Start/Purge/Ende bereit. Kein Autostart."')
+                    elif receipt.get('status') == 'NO_PARTS':
+                        plate_status='Keine Teile'
+                        push('RESPOND MSG="Bricks: keine Teile erzeugt; Fehlteile und Fehler im Bericht."')
+                    else:
+                        plate_status='Platten geplant'
+                        push('RESPOND MSG="Bricks: Platten einzeln dauerhaft gespeichert; fertige Dateien erscheinen im SD-Menue."')
                 else:
                     result=build(http,snap['parts'],directory,tick=tick,**settings)
-                    plate_status='G-Code %d Platten'%(len(result)-1)
-                    push('RESPOND MSG="Bricks: G-Code bereit. Pro Platte angegebene Farbe laden. Datei bewusst auswaehlen/starten. Kein automatischer Druck."')
+                    manifest_path=next((Path(p) for p in result if Path(p).name == 'manifest.json'), None)
+                    receipt=json.loads(manifest_path.read_text()) if manifest_path else {}
+                    if receipt.get('empty_job'):
+                        plate_status='Leerdatei bereit'
+                        push('RESPOND MSG="Bricks: keine Teile verfuegbar; Leerdatei mit Start/Purge/Ende bereit. Kein Autostart."')
+                    elif receipt.get('status') == 'NO_PARTS':
+                        plate_status='Keine Teile'
+                        push('RESPOND MSG="Bricks: keine Teile erzeugt; Fehlteile und Fehler im Bericht."')
+                    else:
+                        plate_status='G-Code %d Platten'%(len(result)-1)
+                        push('RESPOND MSG="Bricks: G-Code bereit. Pro Platte angegebene Farbe laden. Datei bewusst auswaehlen/starten. Kein automatischer Druck."')
             elif action=='plates':
                 if domain!='bricks' or not values.get('catalog_plate_bed'):
                     raise CatalogError('Bricks plate export needs a frozen printer bed')
@@ -176,7 +199,11 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None,submi
             lines=['RESPOND MSG="Parts list %s: %d unique rows"' % (domain,len(entries))]
             # Bounded page, no huge menu/G-code push on a Pi.
             for row in entries[page*8:page*8+8]:
-                lines.append('RESPOND MSG="%dx %s color %s"' % (row['quantity'],safe_text(row['id']),safe_text(row['color'])))
+                if row['data'].get('inventory_unavailable'):
+                    lines.append('RESPOND MSG="%dx Set %s: Stueckliste unbekannt"' %
+                                 (row['quantity'],safe_text(row['data']['source_set'])))
+                else:
+                    lines.append('RESPOND MSG="%dx %s color %s"' % (row['quantity'],safe_text(row['id']),safe_text(row['color'])))
             push('\n'.join(lines))
         elif action!='page':raise CatalogError('Unknown catalogue action')
         push_ui(store,domain,kind,page,query,push)

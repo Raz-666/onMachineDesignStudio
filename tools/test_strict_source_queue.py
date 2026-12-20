@@ -52,6 +52,26 @@ class StrictSources(unittest.TestCase):
             doc=json.loads(Path(manifest).read_text());self.assertEqual(1,len(db.queued()))
             self.assertEqual(('absent',2),(doc['missing_parts'][0]['part'],doc['missing_parts'][0]['quantity']))
 
+    def test_all_missing_manual_empty_job_without_child_jobs(self):
+        import r2_frozen_catalog as frozen
+        from r2_catalog import CatalogSourceMissing, CatalogError
+        for error, progress, expected in ((CatalogSourceMissing('missing'), None, True),
+                                           (CatalogError('invalid geometry'), None, False),
+                                           (CatalogSourceMissing('missing'), {'plan':'parent'}, False)):
+            with self.subTest(error=type(error).__name__, progress=progress), tempfile.TemporaryDirectory() as d:
+                root=Path(d)/'gcodes';root.mkdir();db=DurableQueue(d);self.addCleanup(db.close)
+                state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+                node=copy.deepcopy(FUNCTIONS['_submit_strict_source_plates'])
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<strict planner>','exec'),env)
+                with patch.object(frozen,'capture_part',side_effect=error):
+                    report=Path(env['_submit_strict_source_plates'](None,basket(1),settings(),lambda:None,progress_parent=progress)[0])
+                doc=json.loads(report.read_text());self.assertEqual(expected,doc['empty_job']);self.assertFalse(db.queued())
+                if expected:
+                    text=(report.parent/doc['empty_gcode']).read_text()
+                    self.assertEqual(1,text.count('PRINT_START MATERIAL='));self.assertEqual(1,sum(line == 'PRINT_END' for line in text.splitlines()))
+                    self.assertFalse(doc['autostart'])
+                else:self.assertFalse(list(root.rglob('*.gcode')))
+
     def test_cancel_and_processing_error_are_not_missing_parts(self):
         import r2_postproc as pp
         for error,expected in ((pp._JobCancelled('SKIP'),'CANCELLED'),(OSError('disk full'),'QUEUED')):

@@ -43,6 +43,31 @@ class CatalogPreparationTests(unittest.TestCase):
             db.transition(children[0][0],'queued','cancelled')
             self.assertFalse(copies[0].exists());self.assertTrue(copies[1].is_file())
 
+    def test_unknown_inventory_selection_survives_persistent_worker(self):
+        import lego_rebrickable_ldraw_catalog as lego
+        import r2_catalog as core
+        class Offline:
+            def tick(self):pass
+            def json(self,*args,**kwargs):raise core.CatalogError('Rebrickable key missing - setup')
+        for action in ('practical','gcode'):
+            with self.subTest(action=action), tempfile.TemporaryDirectory() as d, patch.dict(os.environ,{'R2_CATALOG_HOME':str(Path(d)/'cat')}):
+                root=Path(d)/'gcodes';root.mkdir();cat=Path(d)/'cat';cat.mkdir()
+                store=core.Store(cat);self.addCleanup(store.close)
+                lego.add_set(store,Offline(),'11515-1')
+                token=service.put_token(cat,'snapshots',{'domain':'bricks','parts':store.basket('bricks')})
+                intake.persist(str(root),'catalogplan',dict(action=action,snapshot=token,count=1,settings=json.dumps(SETTINGS)),'a'*32)
+                db=DurableQueue(d);self.addCleanup(db.close)
+                state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+                nodes=[copy.deepcopy(FUNCTIONS[n]) for n in ('_submit_brick_plates','_submit_strict_source_plates','_durable_job')]
+                exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<watcher>','exec'),env)
+                jid,kind,payload=db.queued()[0];env['_spawn_job']('catalog',jid,env['_durable_job'](kind,payload),replay_id=jid)
+                rid=state['job_ids'][jid]
+                with self.assertRaises(StopWorker):env['_job_worker']()
+                result=reg.get(rid);self.assertEqual('succeeded',result['state'],result)
+                manifest=Path(result['outputs'][0]);doc=json.loads(manifest.read_text())
+                self.assertTrue(doc['empty_job']);self.assertEqual('inventory-unknown',doc['missing_parts'][0]['source_status'])
+                self.assertTrue((manifest.parent/doc['empty_gcode']).is_file());self.assertEqual([],db.queued())
+
     def test_macro_sends_preparation_not_nonce(self):
         with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,{'R2_CATALOG_HOME':str(Path(d)/'cat')}):
             root=Path(d)/'gcodes';root.mkdir();rig,q=IntakeTests().rig(root)

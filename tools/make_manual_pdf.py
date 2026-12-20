@@ -1551,7 +1551,8 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
   P('Active Bricks > Katalog uses paged Rebrickable metadata and recursively resolved LDraw surfaces; '
     'Botanicals is a separate all-source-sets entry. RC Modellbau is separate with its own persistent parts list. '
     'OBJ + BOM export needs two presses and uses the global idle/RAM/cancel queue. One model per unique part/color, '
-    'count in manifest. No auto-print, no substitute geometry, no assembly or printable-support guarantee.'),
+    'count in manifest. No auto-print or assembly/printable-support guarantee. Practical alternatives, '
+    'where available, are identified in the manifest and are not verified originals.'),
   P('The native Bricks, Figure and BrickKit generators are also active alongside the online catalogue. '
     'BrickKit G-code conversion remains separate from original set inventories. '
     'Private optional key setup in setup.sh/update.sh; manual/opt-in scheduled refresh under System > Kataloge, '
@@ -1564,9 +1565,17 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
   P('If catalogue metadata is temporarily unavailable, an existing same-number LDraw source may be used '
     'with its mapping explicitly unverified. If that source is unavailable, the part is retried individually '
     'instead of being listed as confirmed missing or silently replaced. A missing API key or absent metadata '
-    'with no same-number source is reported as an unresolved mapping under Wart/Fehl.'),
+    'with no same-number source is listed as an unresolved mapping, not a confirmed missing original.'),
+  P('Historical offline Botanical inventories are sourced from Rebrickable (https://rebrickable.com/downloads/). '
+    'They may be outdated; five of 61 indexed entries have no saved inventory. These can still be chosen '
+    'as explicit set requests, not invented parts: SET markers denote unknown inventory, not real part IDs '
+    'or known colors. Mixed request counts include set markers; reports identify them separately. Clear and '
+    'select again to use a later available inventory. When all requested geometry '
+    'is missing or its mapping unresolved, whole jobs may produce an explicitly empty manual file '
+    'containing normal start/purge/end and no parts; no auto-start. New large feed plans produce it only '
+    'after all positions resolve missing, never while waiting, failed or available. Old plans do not change.'),
   P('LCD: Bricks > Fehlteile anzeigen, also in Botanicals, pages through waiting and missing entries; '
-    'unavailable original geometry is listed separately from ambiguous mappings and processing errors. The report contains all reasons. Display receipts are reconciled again in idle after storage errors or restart. Bricks > Katalog > Jobs lets you set the '
+    'reports distinguish missing geometry, unresolved mappings and processing errors. Display receipts are reconciled again in idle after storage errors or restart. Bricks > Katalog > Jobs lets you set the '
     'free RAM reserve for practical slicing, default 256 MB. Same-number LDraw fallback is explicitly '
     'marked as an unverified catalogue mapping in the manifest.'),
   P('Praxis-GCode plans large baskets in sections and saves one persistent queue job per '

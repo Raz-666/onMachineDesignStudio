@@ -14,7 +14,7 @@ import re
 import stat
 import urllib.request
 import zipfile
-from r2_catalog import CatalogError, CatalogSourceMissing, atomic, local_root
+from r2_catalog import CatalogError, CatalogSourceMissing, CatalogMappingUnavailable, atomic, local_root
 
 REVISION='41e660b9b8f09cba9a21b7a7611a6e702abb66d0'
 REPOSITORY='sdu07git/BrickLabo'
@@ -165,7 +165,7 @@ class ExactIdHTTP:
         ident,message,transient=recent[0]
         if transient:
             raise CatalogError(message) from error
-        raise CatalogError('Katalogzuordnung fuer %s ungeklaert: %s; '
+        raise CatalogMappingUnavailable('Katalogzuordnung fuer %s ungeklaert: %s; '
                            'gleichnamige LDraw-Quelle nicht vollstaendig' % (ident,message)) from error
 
     def part_mesh(self, loader, row, tick):

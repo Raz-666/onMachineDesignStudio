@@ -62,6 +62,32 @@ class UnknownMapping(unittest.TestCase):
                     self.assertFalse(is_remote_unavailable(ctx.exception))
                     self.assertIn('Katalogzuordnung',str(ctx.exception))
 
+    def test_unconfigured_mapping_can_create_honest_empty_jobs_in_both_planners(self):
+        import ast,copy,json
+        from pathlib import Path
+        from r2_durable_queue import DurableQueue
+        from test_queue_lifecycle_block import QueueLifecycle,FUNCTIONS
+        from test_catalog_preparation_queue import SETTINGS
+        for mode in ('practical','strict'):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as data:
+                root=Path(data)/'gcodes';root.mkdir();journal=DurableQueue(data)
+                self.addCleanup(journal.close)
+                state,reg,msg,env=QueueLifecycle().make_queue(root)
+                state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+                node=copy.deepcopy(FUNCTIONS['_submit_brick_plates' if mode=='practical' else '_submit_strict_source_plates'])
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<planner>','exec'),env)
+                source=Source(error='Rebrickable key missing - run catalogue setup in terminal')
+                if mode=='practical':
+                    result=practical.build(source,[ROW],str(root),submit_plates=env['_submit_brick_plates'],**SETTINGS)
+                else:
+                    result=env['_submit_strict_source_plates'](source,[ROW],SETTINGS,lambda:None)
+                report=Path(result[0]);doc=json.loads(report.read_text())
+                self.assertTrue(doc['empty_job']);self.assertFalse(doc['autostart'])
+                self.assertEqual('mapping-unverified',doc['missing_parts'][0]['source_status'])
+                self.assertIn('Katalogzuordnung',doc['missing_parts'][0]['reason'])
+                self.assertTrue((report.parent/doc['empty_gcode']).is_file())
+                self.assertEqual([],journal.queued())
+
     def test_outage_allows_existing_exact_id_but_marks_unverified_and_freezes(self):
         for error in ('Catalogue network failed - old cache retained','Catalogue HTTP 503 - old cache retained'):
             source=Source(error=error,files={'13591.dat':TRIANGLE})

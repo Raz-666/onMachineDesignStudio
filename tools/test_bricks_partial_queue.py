@@ -26,6 +26,19 @@ class PartialBricksTests(unittest.TestCase):
             self.assertEqual(('missing',3),(doc['missing_parts'][0]['part'],doc['missing_parts'][0]['quantity']))
             self.assertEqual(2,len(db.queued()[0][2]['instances']))
 
+    def test_real_part_survives_unknown_set_inventory(self):
+        from shapely.geometry import box
+        from test_release49_bricks_gcode import prism,source,basket,settings
+        import r2_bricks_gcode as strict
+        marker=dict(id='SET-11515-1',color='0',quantity=2,data=dict(part_num='SET-11515-1',source_set='11515-1',inventory_unavailable=True))
+        with tempfile.TemporaryDirectory() as d:
+            files=strict.build(source(prism(box(0,0,8,8))),basket(1)+[marker],d,**settings())
+            doc=json.loads(Path(files[-1]).read_text())
+            self.assertEqual(1,doc['quantity_check']['generated_instances'])
+            self.assertEqual(2,doc['quantity_check']['unknown_inventory_sets'])
+            self.assertEqual('inventory-unknown',doc['missing_parts'][0]['source_status'])
+            self.assertTrue(Path(files[0]).is_file())
+
     def test_strict_real_produces_available_plates_and_bom(self):
         from shapely.geometry import box
         from test_release49_bricks_gcode import prism,source,basket,settings
@@ -79,5 +92,40 @@ class BotanicalQueueTests(unittest.TestCase):
             rows=[dict(id='missing',color='4',quantity=3,data={'part_num':'missing'})]
             with patch.object(practical,'checked_engine',return_value=Path(d)),patch.object(practical,'source_mesh',side_effect=CatalogSourceMissing('nicht gefunden')):
                 result=practical.build(None,rows,str(root),submit_plates=env['_submit_brick_plates'],**SETTINGS)
-            report=json.loads(Path(result[0]).read_text())
+            path=Path(result[0]);report=json.loads(path.read_text())
             self.assertEqual('NO_PARTS',report['status']);self.assertEqual(3,report['missing_parts'][0]['quantity']);self.assertEqual([],db.queued())
+            self.assertTrue(report['empty_job']);self.assertFalse(report['autostart'])
+            text=(path.parent/report['empty_gcode']).read_text()
+            self.assertEqual(1,text.count('PRINT_START MATERIAL='));self.assertEqual(1,sum(line == 'PRINT_END' for line in text.splitlines()))
+            self.assertNotIn('_PURGE_SMART',text)
+
+    def test_empty_queue_cancel_before_commit_removes_only_new_folder(self):
+        class Stop(BaseException): pass
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'gcodes';root.mkdir();db=DurableQueue(d);self.addCleanup(db.close)
+            state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+            node=copy.deepcopy(FUNCTIONS['_submit_brick_plates']);exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<queue>','exec'),env)
+            missing=[dict(position=1,part='absent',color='4',quantity=2,reason='missing')]
+            prior=Path(env['_submit_brick_plates']([],SETTINGS,[],lambda:None,missing_parts=missing,requested_instances=2)[0]).parent
+            original={p.name:p.read_bytes() for p in prior.iterdir() if p.is_file()}
+            def stop():raise Stop()
+            with self.assertRaises(Stop):
+                env['_submit_brick_plates']([],SETTINGS,[],stop,missing_parts=missing,requested_instances=2)
+            self.assertEqual(original,{p.name:p.read_bytes() for p in prior.iterdir() if p.is_file()})
+            self.assertEqual([prior],list((root/'BricksPractical').glob('Batch-*')))
+            self.assertEqual([],db.queued())
+
+    def test_partial_failures_and_deferred_single_never_publish_empty_job(self):
+        for reason,progress in ((CatalogError('invalid geometry'),None),
+                                (CatalogSourceMissing('missing'),dict(plan='some-parent'))):
+            with self.subTest(reason=type(reason).__name__), tempfile.TemporaryDirectory() as d:
+                root=Path(d)/'gcodes';root.mkdir();db=DurableQueue(d);self.addCleanup(db.close)
+                state,reg,msg,env=QueueLifecycle().make_queue(root);state.update(durable_journal=db,durable_jobs={},durable_ready=True)
+                node=copy.deepcopy(FUNCTIONS['_submit_brick_plates']);exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<queue>','exec'),env)
+                rows=[dict(id='missing',color='4',quantity=3,data={'part_num':'missing'})]
+                def submit(planned,config,selected,tick,**kwargs):
+                    return env['_submit_brick_plates'](planned,config,selected,tick,progress_parent=progress,**kwargs)
+                with patch.object(practical,'checked_engine',return_value=Path(d)),patch.object(practical,'source_mesh',side_effect=reason):
+                    result=practical.build(None,rows,str(root),submit_plates=submit,**SETTINGS)
+                self.assertFalse(json.loads(Path(result[0]).read_text())['empty_job'])
+                self.assertFalse(list(root.rglob('*.gcode')))

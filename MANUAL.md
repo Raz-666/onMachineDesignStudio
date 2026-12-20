@@ -5912,13 +5912,14 @@ Wenn Katalogdaten vorübergehend nicht erreichbar sind, darf eine tatsächlich
 vorhandene gleichnamige LDraw-Geometrie als ungeprüfte Zuordnung verwendet
 werden. Fehlt diese Quelle, wird die Position automatisch nachgeholt statt als
 bestätigtes Fehlteil oder Ersatzform ausgegeben. Fehlender API-Schlüssel oder
-fehlende Katalogmetadaten erscheinen als ungeklärte Zuordnung unter Wart/Fehl.
+fehlende Katalogmetadaten erscheinen als ungeklärte Zuordnung im Fehlteilbericht.
 
 
 Im Display unter Bricks → Botanicals Pflanze, Haltung und Menge auswählen und
 „Teile erzeugen“ zweimal bestätigen. Verfügbare Teile werden als getrennte
-Plattenjobs vorbereitet. Fehlende Teile werden nicht ersetzt: Anzahl am Display,
-Nummern, Mengen und Gründe in `BricksPractical/Batch-…/README.md` und
+Plattenjobs vorbereitet. Wo geeignete praktische Alternativen vorhanden sind,
+werden sie im Manifest als solche gekennzeichnet; nicht verfügbare Teile stehen
+mit Anzahl am Display, Nummern, Mengen und Gründen in `BricksPractical/Batch-…/README.md` und
 `manifest.json`. Auch bei ausschließlich fehlenden Teilen bleibt der Bericht
 stehen. Der Katalog ist ein nicht verifizierter Entwurf, keine bestätigte
 Original-Setliste. „Teilebericht“ und „R2 Eigenentwurf“ sind getrennte Funktionen.
@@ -5945,9 +5946,27 @@ Unter Bricks → Fehlteile anzeigen (auch innerhalb Botanicals) stehen Menge,
 Teilenummer und Farbnummer. Mit Vorherige und Nächste blättern; weitere Seiten
 werden bei Bedarf im Hintergrund geladen. „Wart/Fehl“ zeigt wartende und
 fehlgeschlagene Positionen; „Bereit“ zählt erzeugte Teile, nicht bereits
-physisch gedruckte. Als Fehlteil gilt eine nicht verfügbare Originalgeometrie;
-mehrdeutige Zuordnungen, Größen- oder Verarbeitungsfehler stehen getrennt
-unter „Wart/Fehl“ mit ihrer Ursache im Bericht. Im Gen-Queue-Menü zeigt „Bricks: ... Teile planen“
+physisch gedruckte. Nicht verfügbare Geometrie und nicht auflösbare
+Katalogzuordnungen stehen bei den fehlenden Positionen; der Bericht unterscheidet
+`source-missing` von `mapping-unverified`. Größen- und Verarbeitungsfehler stehen
+getrennt unter „Wart/Fehl“. Bei einem vollständig fehlenden, direkt angeforderten
+Auftrag kann `Bricks-Empty.gcode` beziehungsweise eine entsprechend benannte
+Leerdatei entstehen: nur normaler Start mit Purge und Druckende, keine Teile,
+kein automatischer Start. Bei neuen großen abschnittsweise geplanten Aufträgen
+entsteht sie erst im Elternplan, wenn alle Positionen als fehlend abgeschlossen
+sind; wartende, fehlgeschlagene, abgebrochene oder verfügbare Positionen erzeugen
+keine solche Gesamt-Leerdatei. Für ältere bereits gespeicherte Pläne gilt das
+nicht rückwirkend. Der mitgelieferte historische Botanicals-Inventarstand kann
+veraltet sein; fünf der 61 erfassten Einträge enthalten keine Positionen. Diese
+Sets lassen sich trotzdem als Set-Anforderung mit unbekannter Stückliste wählen;
+`SET-…` ist dabei kein Teil und Farbe 0 kein ermittelter Farbwert. Ein Auftrag
+kann die Leerdatei erzeugen, aber keine unbekannten Teile oder Mengen erfinden.
+Berichte mit `requested_count_is_mixed_units` zählen bekannte Teile und gewählte
+Sets mit unbekanntem Inventar zusammen; `unknown_inventory_sets` weist Letztere
+gesondert aus. Ein später gefundenes Inventar wird nicht automatisch mit einem
+alten Platzhalter verrechnet: Liste löschen und Set neu auswählen. Inventardaten:
+Rebrickable, https://rebrickable.com/downloads/.
+Im Gen-Queue-Menü zeigt „Bricks: ... Teile planen“
 die noch nicht in Jobs übernommenen Stücke; die Plattenzahl steht erst nach
 der Planung fest. Der Bericht im Ergebnisordner enthält die vollständige
 Liste und Gründe. Nach einem Speicherfehler wird der Anzeigenabgleich im

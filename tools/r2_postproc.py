@@ -35185,9 +35185,22 @@ def watch(directory, interval=5.0, once=False):
                         plan_root=os.path.basename(os.path.abspath(directory)),deferred_single=True,progress_parent=dict(folder='BricksPractical',plan=os.path.basename(folder),job_id=jid)))))
                 for issue in (failed_parts or []):
                     pending_parts.append(dict(issue,job_id=uuid.uuid4().hex,status='FAILED'))
+                # Only a whole explicitly requested all-missing plan gets an
+                # empty manual job. Never create one for deferred single rows,
+                # feed chunks, transient sources or geometry errors.
+                empty_job = bool(missing_parts and not records and not deferred and
+                                 not failed_parts and not progress_parent and not feed_chunk)
+                if empty_job:
+                    from r2_bricks_job import write_empty_gcode
+                    write_empty_gcode(os.path.join(folder,'Bricks-Empty.gcode'), settings)
                 document=dict(schema='r2-practical-plate-batch/1',batch=batch,
-                              status='PLANNED' if records or deferred else 'NO_PARTS', settings=settings,rows=rows,
+                              status='NO_PARTS' if empty_job else ('PLANNED' if records or deferred else 'NO_PARTS'),
+                              empty_job=empty_job, empty_gcode='Bricks-Empty.gcode' if empty_job else None,
+                              enable_empty_if_all_missing=not progress_parent and not feed_chunk,
+                              autostart=False, settings=settings,rows=rows,
                               complete_requested_bom=not missing_parts and not pending_parts, missing_parts=missing_parts or [],failed_parts=failed_parts or [],pending_parts=pending_parts,
+                              requested_count_is_mixed_units=any(x.get('quantity_unit')=='sets' for x in (missing_parts or [])),
+                              unknown_inventory_sets=sum(x['quantity'] for x in (missing_parts or []) if x.get('quantity_unit')=='sets'),
                               requested_instances=requested_instances if requested_instances is not None else sum(r['quantity'] for r in rows),
                               plates=[dict(number=p['number'],job_id=jid,
                                            file=p['plate_name']+'.gcode',instances=p['instances'])
@@ -35205,6 +35218,8 @@ def watch(directory, interval=5.0, once=False):
                     readme.extend(['', 'Wird automatisch nachgeholt:'] + ['- %(quantity)s x %(part)s, Farbe %(color)s' % item for item in waiting])
                 if failed_parts:
                     readme.extend(['', 'Nicht verarbeitbare Teile:'] + ['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s' % item for item in failed_parts])
+                if empty_job:
+                    readme.extend(['', 'Bricks-Empty.gcode: nur Start/Purge/Ende, keine Teile; manuell starten.'])
                 if missing_parts:
                     readme.extend(['', 'Nicht erzeugte Teile:'] + ['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s' % item for item in missing_parts])
                 atomic(os.path.join(folder,'README.md'),('\n'.join(readme)+'\n').encode())
@@ -35252,6 +35267,8 @@ def watch(directory, interval=5.0, once=False):
         try:
             notices=['RESPOND MSG="[Bricks] %d Platten gespeichert - %d Positionen fehlen - siehe README"' % (len(records),len(missing_parts or [])),
                      'M117 Bricks %d fehlen' % len(missing_parts or [])]
+            if empty_job:
+                notices.append('RESPOND MSG="Bricks: Leerdatei mit Start/Purge/Ende bereit, keine Teile, kein Autostart."')
             for item in (missing_parts or [])[:8]:
                 part=re.sub(r'[^A-Za-z0-9._-]','',str(item['part']))[:24]
                 color=re.sub(r'[^0-9]','',str(item['color']))[:6]
@@ -35486,14 +35503,20 @@ def watch(directory, interval=5.0, once=False):
                 for offset in range(0,quantity,128):
                     tick();part=dict(row);part['quantity']=min(128,quantity-offset);jid=uuid.uuid4().hex
                     items.append(dict(job_id=jid,row_index=position-1,quantity=part['quantity']))
-                    pending.append(dict(job_id=jid,feed_index=len(items)-1,position=position,part=str(row['id']),
-                                        color=str(row['color']),quantity=part['quantity'],status='WAITING'))
+                    entry=dict(job_id=jid,feed_index=len(items)-1,position=position,part=str(row['id']),
+                               color=str(row['color']),quantity=part['quantity'],status='WAITING')
+                    if row.get('data',{}).get('inventory_unavailable') is True:
+                        entry.update(quantity_unit='sets',set_num=row['data']['source_set'])
+                    pending.append(entry)
             feed=json.dumps(dict(schema='r2-strict-feed/1',items=items,rows=rows,settings=settings),ensure_ascii=True,sort_keys=True,allow_nan=False,separators=(',',':')).encode()
             # The input can itself be 16 MiB; row indices and stable job IDs
             # add overhead. Keep a separate bounded budget for the feed.
             if len(feed)>48*1024*1024:raise ValueError('large catalog plan exceeds source budget')
             sha=hashlib.sha256(feed).hexdigest();atomic(os.path.join(folder,'.feed.json'),feed)
             document=dict(schema='r2-strict-source-plates/1',status='PLANNED',complete_requested_bom=False,
+                          settings=settings,enable_empty_if_all_missing=True,empty_job=False,autostart=False,
+                          requested_count_is_mixed_units=any(x.get('quantity_unit')=='sets' for x in pending),
+                          unknown_inventory_sets=sum(x['quantity'] for x in pending if x.get('quantity_unit')=='sets'),
                           requested_instances=total,available=[],missing_parts=[],pending_parts=pending,plates=[],
                           notice='Einzelplatten werden schrittweise automatisch eingeplant.')
             if origin is not None:document['origin']=origin
@@ -35587,7 +35610,7 @@ def watch(directory, interval=5.0, once=False):
     def _submit_strict_source_plates(http, rows, settings, tick, defer_remote=True, progress_parent=None, feed_chunk=False):
         """Freeze original inputs, then queue independently generated plates."""
         import uuid, tempfile, shutil
-        from r2_catalog import CatalogError, CatalogSourceMissing, atomic
+        from r2_catalog import CatalogError, CatalogSourceMissing, CatalogMappingUnavailable, CatalogInventoryUnavailable, atomic
         from r2_queue_intake import snapshot_lock, _copy_snapshot, discard_snapshot
         from r2_frozen_catalog import capture_part
         journal=_JOB_STATE.get('durable_journal')
@@ -35615,7 +35638,11 @@ def watch(directory, interval=5.0, once=False):
                                 continue
                             if is_transient(exc): raise
                             issue=dict(position=position,part=str(row['id']),color=str(row['color']),quantity=row['quantity'],reason=str(exc)[:500])
-                            if isinstance(exc,CatalogSourceMissing):
+                            if isinstance(exc,(CatalogSourceMissing,CatalogMappingUnavailable,CatalogInventoryUnavailable)):
+                                issue['source_status'] = ('inventory-unknown' if isinstance(exc,CatalogInventoryUnavailable) else
+                                                          'mapping-unverified' if isinstance(exc,CatalogMappingUnavailable) else 'source-missing')
+                                if isinstance(exc,CatalogInventoryUnavailable):
+                                    issue['quantity_unit']='sets';issue['set_num']=row['data']['source_set']
                                 missing.append(issue)
                             else:
                                 pending_parts.append(dict(issue,job_id=uuid.uuid4().hex,status='FAILED'))
@@ -35631,8 +35658,17 @@ def watch(directory, interval=5.0, once=False):
                                 row=part,settings=settings,number=len(records)+1,copy=copy_number,
                                 plan=os.path.basename(folder),plan_root=os.path.basename(os.path.abspath(directory)),job_id=jid,progress_parent=progress_parent,owned_output=True)))
                     for _,payload in records:payload['total']=len(records)
+                    empty_job = bool(missing and not records and not deferred and not pending_parts
+                                     and not progress_parent and not feed_chunk)
+                    if empty_job:
+                        from r2_bricks_job import write_empty_gcode
+                        write_empty_gcode(os.path.join(folder,'Bricks-Empty.gcode'), settings)
                     manifest=dict(schema='r2-strict-source-plates/1',status='PLANNED' if records or deferred else 'NO_PARTS',
-                        complete_requested_bom=not missing and not pending_parts,requested_instances=sum(row['quantity'] for row in rows),
+                        empty_job=empty_job, empty_gcode='Bricks-Empty.gcode' if empty_job else None,
+                        enable_empty_if_all_missing=not progress_parent and not feed_chunk,
+                        settings=settings,autostart=False, complete_requested_bom=not missing and not pending_parts,requested_instances=sum(row['quantity'] for row in rows),
+                        requested_count_is_mixed_units=any(x.get('quantity_unit')=='sets' for x in missing),
+                        unknown_inventory_sets=sum(x['quantity'] for x in missing if x.get('quantity_unit')=='sets'),
                         available=available,missing_parts=missing,pending_parts=pending_parts,
                         plates=[dict(job_id=jid,number=p['number'],part=p['row']['id'],color=p['row']['color'],copy=p['copy']) for jid,p in records],
                         notice='Jede Platte wird unabhaengig erzeugt. Nur vorhandene G-Code-Dateien sind fertig.')
@@ -35644,6 +35680,7 @@ def watch(directory, interval=5.0, once=False):
                     failed=[item for item in pending_parts if item['status']=='FAILED']
                     if waiting:lines+=['','## Wird automatisch nachgeholt']+['- %(quantity)s x %(part)s, Farbe %(color)s'%item for item in waiting]
                     if failed:lines+=['','## Nicht verarbeitbare Teile']+['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s'%item for item in failed]
+                    if empty_job:lines+=['','Bricks-Empty.gcode: nur Start/Purge/Ende, keine Teile; manuell starten.']
                     if missing:lines+=['','## Fehlende Teile']+['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s'%item for item in missing]
                     atomic(os.path.join(folder,'README.md'),('\n'.join(lines)+'\n').encode())
                     tick()
@@ -35665,6 +35702,8 @@ def watch(directory, interval=5.0, once=False):
             try:_remember_catalog_plan(directory,os.path.join(folder,'manifest.json'))
             except (OSError,ValueError) as error:print('[Bricks] Fortschritt nicht gemerkt: %r'%error,flush=True)
         _job_report('RESPOND MSG="Bricks: %d Platten geplant, %d Positionen werden nachgeholt, %d fehlen"\nM117 %d Platten %d warten\n%s%s'%(len(records),len(waiting),len(missing),len(records),len(waiting),_catalog_missing_script(missing) if defer_remote else '',_catalog_pending_script(pending_parts,os.path.basename(folder),sum(row['quantity'] for row in rows)) if defer_remote else ''))
+        if empty_job:
+            _job_report('RESPOND MSG="Bricks: Leerdatei mit Start/Purge/Ende bereit, keine Teile, kein Autostart."')
         return [os.path.join(folder,'manifest.json')]
 
     def _durable_job(kind, payload):

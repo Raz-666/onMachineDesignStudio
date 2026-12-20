@@ -222,6 +222,12 @@ def build_zip(version,ref='HEAD',output_dir=None):
         if product_path(rel):modes[rel]=int(header.split()[0],8)
     selected=set(modes)
     if not selected:raise ValueError('No product files in committed reference')
+    if 'tools/lego_rebrickable_ldraw_catalog.py' in selected:
+        catalog_source = subprocess.check_output(
+            ['git', 'show', revision + ':tools/lego_rebrickable_ldraw_catalog.py'], cwd=REPO)
+        if (b'r2_botanical_inventory_107.json.xz' in catalog_source and
+                'tools/r2_botanical_inventory_107.json.xz' not in selected):
+            raise ValueError('Committed botanical catalogue requires its offline inventory snapshot')
     if needs_coin_clearance and not {'tools/r2_coin_clearance.py', 'tools/r2_coin_path.py', 'tools/r2_range_openings.py'} <= selected:
         raise ValueError('Committed postprocessor requires coin passage modules')
     if needs_range_openings and 'tools/r2_range_openings.py' not in selected:

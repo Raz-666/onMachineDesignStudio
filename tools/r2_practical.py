@@ -24,7 +24,8 @@ import time
 import urllib.request
 import zipfile
 
-from r2_catalog import CatalogError, CatalogSourceMissing, atomic, identifier, local_root
+from r2_catalog import (CatalogError, CatalogSourceMissing, CatalogMappingUnavailable,
+                        CatalogInventoryUnavailable, require_part_inventory, atomic, identifier, local_root)
 from r2_nozzle import print_profile
 from r2_part_uploads import read_mesh, MAX_BYTES
 from r2_plate_layout import pack_rectangles
@@ -116,6 +117,7 @@ def minifig_rows():
 
 
 def source_mesh(http,row,tick):
+    require_part_inventory(row.get('data', {}))
     name=row.get('local_minifig')
     if name is not None:
         if name not in MINIFIG:raise CatalogError('Unknown minifig source')
@@ -365,7 +367,7 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
                   max_velocity=max_velocity,max_accel=max_accel,filament=filament,
                   orientation=orientation,support_mode='MODEL',color_mode='OFF')
     validate_settings(**settings)
-    engine=checked_engine();rows=deepcopy(basket)
+    rows=deepcopy(basket)
     from r2_practical_sources import SupplementalHTTP
     if http is not None and not isinstance(http,SupplementalHTTP):http=SupplementalHTTP(http)
     if not rows or len(rows)>4096:raise CatalogError('Praxis: leere/grosse Teileliste')
@@ -404,7 +406,12 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
                 if is_transient(exc) or not allow_partial:raise
                 issue=dict(position=original_index+1,part=row['id'],color=str(row['color']),
                            quantity=row['quantity'],reason=str(exc)[:500])
-                if isinstance(exc,CatalogSourceMissing):missing_parts.append(issue)
+                if isinstance(exc,(CatalogSourceMissing,CatalogMappingUnavailable,CatalogInventoryUnavailable)):
+                    issue['source_status'] = ('inventory-unknown' if isinstance(exc,CatalogInventoryUnavailable) else
+                                              'mapping-unverified' if isinstance(exc,CatalogMappingUnavailable) else 'source-missing')
+                    if isinstance(exc,CatalogInventoryUnavailable):
+                        issue['quantity_unit']='sets';issue['set_num']=row['data']['source_set']
+                    missing_parts.append(issue)
                 else:failed_parts.append(issue)
                 continue
             index=len(available);row.update(geometry=provenance,pose=pose,size_mm=size)
@@ -422,6 +429,9 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
                 else:
                     pack_rectangles([(item['width'],item['height'])],bed);groups.append([item])
         if not available:
+            if submit_plates is None and missing_parts and not failed_parts and not pending_rows:
+                from r2_bricks_job import _publish_missing_only_job
+                return _publish_missing_only_job(output, requested_rows, settings, missing_parts, tick)
             if submit_plates is not None:
                 result=submit_plates([],settings,[],tick,missing_parts=missing_parts,requested_instances=requested_total,**({'pending_rows':pending_rows} if pending_rows else {}),**({'failed_parts':failed_parts} if failed_parts else {}))
                 shutil.rmtree(target)
@@ -435,6 +445,9 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
             dest=parent/('Praxis-Fehlteile-'+uuid.uuid4().hex)
             target.rename(dest)
             return [str(dest/'manifest.json'),str(dest/'README.md')]
+        # No slicer is needed to report missing geometry or emit an explicit
+        # empty job. Real plate production still requires the verified engine.
+        engine=checked_engine()
         rows=available;total=sum(r['quantity'] for r in rows)
         if len(groups)>4096:raise CatalogError('Praxis: Plattenbudget')
         if submit_plates is not None:

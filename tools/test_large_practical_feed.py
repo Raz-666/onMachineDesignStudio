@@ -75,6 +75,45 @@ class LargePracticalFeed(unittest.TestCase):
             self.assertTrue(all(x['status']=='CANCELLED' for x in doc['pending_parts'][2:]))
             self.assertEqual([],doc['missing_parts'])
 
+    def test_all_missing_large_feed_finishes_one_empty_job(self):
+        from r2_catalog import CatalogSourceMissing
+        with tempfile.TemporaryDirectory() as data,patch.dict(os.environ,{'R2_CATALOG_HOME':str(Path(data)/'cat')}):
+            root=Path(data)/'gcodes';root.mkdir();cat=Path(data)/'cat';cat.mkdir()
+            rows=[dict(id='missing',color='4',quantity=1000,data={'part_num':'missing'})]
+            token=service.put_token(cat,'snapshots',{'domain':'bricks','parts':rows})
+            intake.persist(str(root),'catalogplan',dict(action='practical',snapshot=token,count=1,settings=json.dumps(SETTINGS)),'e'*32)
+            db=DurableQueue(data);self.addCleanup(db.close);state,reg,msg,env=self.env(root,db)
+            with patch.object(practical,'source_mesh',side_effect=CatalogSourceMissing('source absent')):
+                parent=self.run_one(state,reg,env,db.queued()[0]);self.assertEqual('succeeded',parent['state'],parent)
+                plan=Path(parent['outputs'][0]);self.assertFalse(list(plan.parent.glob('*.gcode')))
+                feeder=self.run_one(state,reg,env,db.queued()[0]);self.assertEqual('succeeded',feeder['state'],feeder)
+                for child in list(db.queued()):
+                    result=self.run_one(state,reg,env,child);self.assertEqual('succeeded',result['state'],result)
+            doc=json.loads(plan.read_text())
+            self.assertEqual(1000,sum(item['quantity'] for item in doc['missing_parts']))
+            self.assertTrue(all(item['status']=='MISSING' for item in doc['pending_parts']))
+            self.assertTrue(doc['empty_job']);self.assertFalse(doc['autostart'])
+            self.assertEqual([plan.parent/'Bricks-Empty.gcode'],list(plan.parent.glob('*.gcode')))
+            self.assertFalse(db.queued())
+
+    def test_large_unknown_inventory_counts_sets_not_known_parts(self):
+        with tempfile.TemporaryDirectory() as data,patch.dict(os.environ,{'R2_CATALOG_HOME':str(Path(data)/'cat')}):
+            root=Path(data)/'gcodes';root.mkdir();cat=Path(data)/'cat';cat.mkdir()
+            marker=dict(id='SET-11515-1',color='0',quantity=1000,data=dict(part_num='SET-11515-1',source_set='11515-1',inventory_unavailable=True))
+            token=service.put_token(cat,'snapshots',{'domain':'bricks','parts':[marker]})
+            intake.persist(str(root),'catalogplan',dict(action='practical',snapshot=token,count=1,settings=json.dumps(SETTINGS)),'e'*32)
+            db=DurableQueue(data);self.addCleanup(db.close);state,reg,msg,env=self.env(root,db)
+            parent=self.run_one(state,reg,env,db.queued()[0]);self.assertEqual('succeeded',parent['state'],parent)
+            plan=Path(parent['outputs'][0]);doc=json.loads(plan.read_text())
+            self.assertEqual(1000,doc['unknown_inventory_sets']);self.assertTrue(doc['requested_count_is_mixed_units'])
+            self.assertEqual('succeeded',self.run_one(state,reg,env,db.queued()[0])['state'])
+            for child in list(db.queued()):
+                result=self.run_one(state,reg,env,child);self.assertEqual('succeeded',result['state'],result)
+                self.assertEqual(1000,json.loads(plan.read_text())['unknown_inventory_sets'])
+            doc=json.loads(plan.read_text());self.assertTrue(doc['empty_job'])
+            self.assertTrue(all(x['quantity_unit']=='sets' for x in doc['missing_parts']))
+            self.assertTrue((plan.parent/doc['empty_gcode']).is_file())
+
     def test_feed_rejects_wrong_mode_and_unsafe_folder(self):
         with tempfile.TemporaryDirectory() as data:
             root=Path(data)/'gcodes';root.mkdir();db=DurableQueue(data);self.addCleanup(db.close)

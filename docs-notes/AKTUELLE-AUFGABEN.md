@@ -28,14 +28,28 @@ Nutzer erlaubt unvollständige Hobby-Sets und geeignete, kenntlich gemachte
 Ersatzteile ausdrücklich; fehlende Teile sind keine Gesamtsperre. Alle bekannten
 Original-Botanical-Sets sollen sichtbar und anwählbar sein. Auch bei völlig
 fehlenden Teilen wünscht er eine bewusst angeforderte Start-/Purge-/Enddatei.
-Druckergrenzen und Start-/Abbruchschutz bleiben bestehen. Aktuelle Produktlücken:
-Offline-Index zeigt jetzt bekannte Setnamen, aber Laden der Inventare benötigt
-weiterhin Quellenzugriff; vorhandener Bricks-Whole-Job bricht ab, wenn alle
-Positionen ausfallen; eine leere Start-/Purge-/Endausgabe und allgemeine passende
-Ersatzgeometrie sind noch nicht implementiert. Native 25-Pflanzen-Entwürfe sind
-nicht die Originalsets; Verfügbarkeit und tatsächlichen Druckpfad beider Kataloge
-separat integrieren. Kein physisches Testergebnis behaupten. Details und
-überholte historische Regeln: `GENERATOR-GRUNDREGELN.md`.
+Druckergrenzen und Start-/Abbruchschutz bleiben bestehen. **Arbeitsstand,
+noch nicht released oder vollständig CI-geprüft:** Offline-Fallback auf den
+historischen, gekennzeichneten Rebrickable-Snapshot mit Inventarpositionen für
+56/61 Einträge und auf zuvor erfolgreich gespeicherte Inventare. Bei fünf
+Einträgen enthält der Snapshot kein Inventar. Ganze fehlende Quellen können in
+strikten und praktischen Gesamt-/Queueaufträgen eine manuell zu startende
+Leerdatei erzeugen; unbekannte Katalogzuordnung bleibt ausdrücklich ungeklärt,
+Geometrie-/Validierungsfehler und ausstehende Teiljobs werden nicht als leeres
+Erfolgsergebnis getarnt. Bei großen Feed-Aufträgen und Nachholpositionen wird
+eine einzige Leerdatei erst nach Abschluss aller Positionen im Elternplan erzeugt,
+sofern sämtliche Positionen fehlen; wartende, fehlgeschlagene, abgebrochene oder
+erfolgreich geplante Positionen verhindern dies. Ältere bereits gespeicherte Pläne
+ohne den neuen Vertrag erzeugen nicht nachträglich eine Leerdatei. Die fünf Sets
+ohne gespeichertes Inventar sind bei Quellen-/Schlüsselausfall als ausdrücklich
+markierte Set-Anforderungen auswählbar, nicht als erfundene Stücklisten; Ausgabe
+und Mengenbericht unterscheiden unbekannte Setzahlen von echten Teilen. Bei
+später verfügbarem Inventar Liste löschen und Set neu auswählen. Allgemeine
+passende Ersatzgeometrie ist nicht implementiert;
+vorhandene praktische Alternativen sind begrenzt und
+markiert. Native 25-Pflanzen-Entwürfe sind nicht die Originalsets. Kein
+physisches Testergebnis behaupten. Details und überholte historische Regeln:
+`GENERATOR-GRUNDREGELN.md`.
 
 ### Arbeitsblöcke nach Nutzeranweisung (in Arbeit, nicht abgeschlossen)
 

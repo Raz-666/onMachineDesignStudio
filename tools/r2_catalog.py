@@ -27,6 +27,25 @@ class CatalogSourceMissing(CatalogError):
     pass
 
 
+class CatalogMappingUnavailable(CatalogError):
+    """No metadata mapping and the same-number candidate could not be used."""
+    pass
+
+
+class CatalogInventoryUnavailable(CatalogError):
+    """An explicitly selected set has no known inventory, not a part number."""
+    pass
+
+
+def require_part_inventory(row):
+    """Reject the typed unknown-inventory request wherever geometry is read."""
+    if row.get('inventory_unavailable') is True:
+        number = identifier(row.get('source_set', ''))
+        if row.get('part_num') != 'SET-' + number:
+            raise CatalogError('Invalid unknown-inventory marker')
+        raise CatalogInventoryUnavailable('Set %s: Stueckliste unbekannt; keine Teilezahlen geraten' % number)
+
+
 def atomic(path, data):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -214,10 +233,17 @@ class Store:
         old=self.db.execute('SELECT quantity,payload FROM baskets WHERE domain=? AND id=? AND color=?',
                             (domain,str(ident),str(color))).fetchone()
         data=json.loads(old[1]) if old else dict(payload)
+        if old and (bool(data.get('inventory_unavailable')) != bool(payload.get('inventory_unavailable')) or
+                    (data.get('inventory_unavailable') and data.get('source_set') != payload.get('source_set'))):
+            raise CatalogError('Set request marker conflicts with an existing part')
         origins=dict(data.get('contributions',{}))
         source='set:'+payload['source_set'] if payload.get('source_set') else 'catalogue'
         origins[source]=origins.get(source,0)+int(quantity)
         data['contributions']=origins
+        if payload.get('inventory_source_status') in ('cached-offline-may-be-outdated', 'bundled-107-may-be-outdated'):
+            cached_sets = set(data.get('cached_inventory_sets', []))
+            cached_sets.add(payload['source_set'])
+            data['cached_inventory_sets'] = sorted(cached_sets)
         self.db.execute('INSERT OR REPLACE INTO baskets VALUES (?,?,?,?,?)',
                         (domain,str(ident),str(color),(old[0] if old else 0)+int(quantity),json.dumps(data)))
 
