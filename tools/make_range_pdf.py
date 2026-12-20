@@ -366,7 +366,7 @@ def build_pdf(out_pdf):
                 ['Schichtfenster (From .. To)', 'From: 2 .. (N-1),  To: 3 .. N  (automatisch auf N geklemmt)'],
                 ['In-Window-Modus (R224 Default)', 'inside=1: Floor/Top ERSETZEN Rand-Schichten -> exakt (To-From+1) L'],
                 ['Plattenformen & Füllung', 'FOOTPRINT (konvexe Hülle) | OUTLINE (Konturmaske) · GRID | SOLID'],
-                ['Zentrierte Öffnungen & Brim', 'Boden und Deckel: rund, Polygon oder COIN-Test; Brim 0..10'],
+                ['Öffnungen & Brim', 'Boden und Deckel: rund, Polygon oder COIN-Test; Brim 0..10'],
                 ['Ausgabeordner & Streaming', 'Range/<Stamm>_L<From>-<To>.gcode  (O(1 Layer) RAM-Streaming)'],
             ],
             [58 * mm, 104 * mm],
@@ -479,7 +479,9 @@ def build_pdf(out_pdf):
             'Größe 0 schaltet auch ROUND und POLYGON aus. COIN erzeugt testweise '
             'einen Schlitz im erzeugten Boden oder Deckel mit nominal '
             '27,75 × 4,20 mm. Die Mitte wird bevorzugt, bei ungeeigneter Mitte '
-            'werden begrenzt andere Positionen in der gewählten Fläche gesucht. Versuchsweise entfernt Range im Körperbereich Füllung '
+            'werden begrenzt andere Positionen in der gewählten Fläche gesucht; '
+            'passt die bisherige Ausrichtung nicht, wird zusätzlich eine um 90° '
+            'gedrehte Lage geprüft. Versuchsweise entfernt Range im Körperbereich Füllung '
             'aus einer rechteckigen Säule; Wand- und Stützrollen bleiben erhalten. '
             'Bei nicht unterstützter Datei bleibt die Füllung erhalten und die '
             'Ergebnisdatei nennt den Grund. Ein Ergebnisvermerk schätzt zusätzlich '
@@ -487,7 +489,15 @@ def build_pdf(out_pdf):
             'Er unterscheidet direkte Kollisionen von möglichen Kollisionen im '
             'Z-Hop-Unsicherheitsbereich. Das ist keine Garantie für reale Passung '
             'oder einen verbundenen Hohlraum. '
-            'Ein 3D-Schnitt gekrümmter Oberflächen ist nicht umgesetzt. '
+            'Eine automatische 3D-Oberflächenwahl ist nicht umgesetzt. Für einen '
+            'experimentellen manuellen 3D-Schnitt über mehrere Schichten gibt es '
+            'im Terminal <b>python3 tools/r2_coin_top_slot.py --help</b>: Der '
+            'Nutzer bestimmt den Quader und das tatsächliche Z-Hop-Modell. '
+            'Wände und Stützen bleiben erhalten und können den Schlitz versperren; '
+            'Innenraum, Dachtragfähigkeit und Passung werden nicht bestätigt. '
+            'Die Quelle und vorhandene Ausgaben werden nicht überschrieben. '
+            'Der speicherbasierte Terminalversuch ist auf 8 MiB Eingabe begrenzt; '
+            'ein Raspberry-Pi-Leistungstest steht aus. '
             'Bahnvorschau und Testdruck zeigen das tatsächliche Ergebnis. '
             'Andere Öffnungen erhalten einen verstärkten Rand; passt er nicht '
             'in die Fläche, wird der Auftrag mit Fehlermeldung abgelehnt statt verkleinert. '

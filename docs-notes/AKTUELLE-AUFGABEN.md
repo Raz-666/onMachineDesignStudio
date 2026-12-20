@@ -68,6 +68,30 @@ Zwischenstände sind keine vollständige Erledigung der Blöcke. Tests während
 der Implementierung auf nötige gezielte Prüfungen begrenzen; Nutzer wünscht die
 ausführlichen Tests am Ende. Zwischenständen regelmäßig sichern.
 
+Botanicals-Push `56d373c`: lokal 164/164 Workflow-Kommandos auf unverändertem
+Stand bestanden. GitHub-CI `50593504806` scheiterte zunächst im Generator-
+Integrationslauf; Logdownload war wegen Netzwerk-EOF nicht möglich, die Ursache
+bleibt ungeklärt. Der zweite Versuch desselben Runs wurde vollständig erfolgreich
+abgeschlossen. Vor weiterem Push sind die geforderten lokalen Tests zu wiederholen.
+
+Range-Zwischenstand nach Botanicals-Push: Die planare COIN-Suche prüft im
+Arbeitsbaum zusätzlich eine 90°-Ausrichtung und den entsprechend gedrehten
+Passageschätzer. Unklassifizierte Bahnen außerhalb der bekannten Objekthöhe
+machen dessen Ergebnis unbekannt; Bügelbahnen zählen zur Objekthöhe. Ein separater
+Offline-3D-Schreiber kann markierte Topflächen-/Infill-Bahnen in einem manuell
+vorgegebenen Quader über mehrere Z-Höhen schneiden und erhält Wände, Boden und
+Stützen. Ein manueller Terminal-Testzugang erzeugt daraus eine separate neue
+Datei, ohne Quelle oder vorhandene Ausgabe zu überschreiben. Er wählt weder
+Oberfläche noch Maschinenzustand selbst und ist nicht im Range-Menü integriert.
+Gezielte Range-/COIN-/Paket-Suite 121/121 und Dokument-/Paket-Suite 25/25;
+noch kein vollständiger Workflowlauf. Keine räumliche Oberflächenwahl oder
+verbundenen Hohlraum behaupten; Änderung noch nicht vollständig CI-geprüft. Der historische Zusatzprüfer
+`r276_d4_modifier_pdfs_check.py` meldete 15/22: vier andere PDFs mit altem
+Versionsstempel, beim SCALE-PDF zusätzlich Umfang/Begriffe, ein Twist-E-Summen-
+Vergleich und der alte Main/Next-Quelltextvergleich. Das ist kein Ergebnis des
+aktuellen CI-Workflows und muss vor einer Gesamtübergabe fachlich geprüft werden;
+keine Aussage, dass alle sieben Meldungen tatsächliche Druckfehler sind.
+
 
 - Letztes geprüftes installierbares Paket ist **.107**, Quellcommit `14ad5dd`;
   `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.107.zip`, SHA256

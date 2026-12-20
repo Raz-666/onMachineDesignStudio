@@ -106,6 +106,20 @@ class FullPackage(unittest.TestCase):
         with zipfile.ZipFile(self.build()) as z:
             self.assertEqual(z.read(builder.PREFIX+'tools/r2_botanical_inventory_107.json.xz'), b'untracked snapshot')
 
+    def test_manual_coin_tool_requires_committed_dependencies(self):
+        self.put('tools/r2_coin_top_slot.py', '# manual 3D coin tool\n')
+        self.git('add', '.'); self.git('commit', '-qm', 'Manual coin tool')
+        required=('r2_coin_rewrite.py','r2_coin_geometry.py','r2_coin_path.py',
+                  'r2_path_preview.py','r2_shadow.py','r2_output_group.py','gcode_meta.py')
+        for name in required:self.put('tools/'+name, '# untracked dependency\n')
+        with self.assertRaisesRegex(ValueError, 'manual 3D coin tool requires'):
+            self.build()
+        self.git('add', *('tools/'+name for name in required))
+        self.git('commit', '-qm', 'Include manual coin dependencies')
+        with zipfile.ZipFile(self.build()) as z:
+            for name in required:
+                self.assertIn(builder.PREFIX+'tools/'+name,z.namelist())
+
     def test_root_link_dependency_must_be_in_committed_package(self):
         self.put('tools/r2_postproc.py', self.files['tools/r2_postproc.py'] +
                  'from r2_root_links import sync_root_links\n')

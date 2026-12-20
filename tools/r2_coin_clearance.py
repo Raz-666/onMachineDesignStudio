@@ -10,7 +10,8 @@ from r2_range_openings import COIN_LENGTH, COIN_WIDTH
 
 OBJECT_ROLES=frozenset(('WALL-OUTER','WALL-INNER','SURFACE-TOP','SURFACE-BOTTOM',
                         'INFILL-SPARSE','INFILL-SOLID','GAPS','OVERHANG-PERIM',
-                        'BRIDGE','INTERNAL-BRIDGE'))
+                        'BRIDGE','INTERNAL-BRIDGE','IRONING'))
+EXTERNAL_ROLES=frozenset(('SUPPORT','SKIRT','BRIM','PRIME-TOWER'))
 
 
 def intersects_box(a,b,lo,hi):
@@ -29,7 +30,7 @@ def intersects_box(a,b,lo,hi):
 
 
 def estimate_straight_passage(block_factory, center, side, *, bead_width, layer_height,
-                              hop_uncertainty=6.2, tick=None):
+                              hop_uncertainty=6.2, tick=None, coin_axis='X'):
     """Estimate whether an upright 2-euro bounding box has a vertical route.
 
     block_factory opens a fresh complete self-contained G-code iterable each
@@ -38,27 +39,40 @@ def estimate_straight_passage(block_factory, center, side, *, bead_width, layer_
     model; `hop_uncertainty` enlarges Z to cover possible real hop differences.
     A collision only in the Z uncertainty band is reported as uncertain, not a
     confirmed collision; a later core collision still takes precedence.
-    XY footprint is 27.75 x 4.20 mm. The comparison allows 0.003 mm coordinate
-    rounding at the boundary; it is not a physical dimensional guarantee.
+    XY footprint is 27.75 x 4.20 mm for axis X and 4.20 x 27.75 mm for Y.
+    The comparison allows 0.003 mm coordinate rounding at the boundary; it is
+    not a physical dimensional guarantee.
     """
     try: cx,cy=map(float,center);width=float(bead_width);height=float(layer_height);unc=float(hop_uncertainty)
     except (TypeError, ValueError, OverflowError) as exc:raise ValueError('invalid passage parameters') from exc
-    if (not all(math.isfinite(v) for v in (cx,cy,width,height,unc)) or width<=0 or height<=0 or unc<0 or side not in ('floor','top')):
+    axis=str(coin_axis).upper()
+    if (not all(math.isfinite(v) for v in (cx,cy,width,height,unc)) or width<=0 or height<=0 or unc<0 or side not in ('floor','top') or axis not in ('X','Y')):
         raise ValueError('invalid passage parameters')
     opts=dict(initial_retract=0,paired_r2_retract=True,r2_zhop_disabled=True,tick=tick)
     bottom=math.inf;top=-math.inf;count=0
+    unknown_bottom=math.inf;unknown_top=-math.inf
     for seg in iter_reconstruct_deposition(block_factory(),**opts):
         if seg['role'] in OBJECT_ROLES:
             bottom=min(bottom,seg['start'][2],seg['end'][2])
             top=max(top,seg['start'][2],seg['end'][2]);count+=1
+        elif seg['role'] not in EXTERNAL_ROLES:
+            # These paths might belong to the object rather than a skirt,
+            # support or tower. They cannot establish the object bounds, but
+            # equally must not silently extend them beyond the reported entry.
+            unknown_bottom=min(unknown_bottom,seg['start'][2],seg['end'][2])
+            unknown_top=max(unknown_top,seg['start'][2],seg['end'][2])
     if not count:return {'status':'unknown','reason':'no labelled object deposition'}
+    unknown_extent = unknown_bottom < bottom - .003 or unknown_top > top + .003
     if top-bottom < COIN_LENGTH:
+        if unknown_extent:
+            return {'status':'unknown','reason':'unclassified deposition extends beyond labelled object height'}
         return {'status':'too_short','height':top-bottom,'required':COIN_LENGTH}
     if side=='floor': z0,z1=bottom-height, bottom+COIN_LENGTH
     else: z0,z1=top-COIN_LENGTH,top+height
     margin=max(0.,width/2-.003)
-    lo=(cx-COIN_LENGTH/2-margin,cy-COIN_WIDTH/2-margin,z0)
-    hi=(cx+COIN_LENGTH/2+margin,cy+COIN_WIDTH/2+margin,z1+height)
+    halfx,halfy=((COIN_LENGTH/2,COIN_WIDTH/2) if axis=='X' else (COIN_WIDTH/2,COIN_LENGTH/2))
+    lo=(cx-halfx-margin,cy-halfy-margin,z0)
+    hi=(cx+halfx+margin,cy+halfy+margin,z1+height)
     uncertain_lo=(lo[0],lo[1],lo[2]-unc)
     uncertain_hi=(hi[0],hi[1],hi[2]+unc)
     uncertain = None
@@ -69,4 +83,6 @@ def estimate_straight_passage(block_factory, center, side, *, bead_width, layer_
         if uncertain is None and unc and intersects_box(seg['start'],seg['end'],uncertain_lo,uncertain_hi):
             uncertain = {'status':'uncertain', 'role':seg['role'] or 'UNKNOWN',
                          'line':seg['line'], 'height':top-bottom, 'hop_uncertainty':unc}
+    if unknown_extent:
+        return {'status':'unknown','reason':'unclassified deposition extends beyond labelled object height'}
     return uncertain if uncertain is not None else {'status':'clear','height':top-bottom}

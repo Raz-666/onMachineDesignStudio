@@ -4589,9 +4589,28 @@ Diagnostics: SHOW_STATUS · SELF_TEST · KAMP_STATUS · HOST_CHECK (Pi health) �
 | test ironing | Maintenance > Ironing Cal. |
 | purge / cold pull | console `PURGE_MORE` (15 mm) · Maintenance > Filament |
 | shutdown the Pi | System (Pi shutdown? arm, then >> PI SHUTDOWN NOW; 2 presses) |
-| cable/lamp hole in a range part | Pre-Print > Range/Stop: set Boden and Deckel independently to AUS, RUND or NECK. For RUND/NECK set the clear diameter, for NECK also the corner count. COIN is temporarily blocked: automatic hollowing and a connected coin path are not yet verified. See RANGE.pdf. |
+| cable/lamp hole in a range part | Pre-Print > Range/Stop: set Boden and Deckel independently to AUS, RUND, NECK or experimental COIN. RUND/NECK use the clear diameter; NECK also uses the corner count. COIN may rotate its planar slot to fit, but connected hollowing and a real coin path are not verified. See RANGE.pdf. |
 | which g-code files are outdated | System > File check — console lists every file; Retag old (2×) upgrades them |
 | printer off, Pi stays on | PRINTER_POWER_OFF (console — needs the relay, ch. 26) |
+
+**Experimental manual 3D COIN cut (terminal, not a menu action):** From the
+installed package directory run `python3 tools/r2_coin_top_slot.py --help`.
+Choose a generated Range file, a new output name, and a three-dimensional
+cutting box in the G-code's millimetre coordinates. For example, the command
+shape is `python3 tools/r2_coin_top_slot.py INPUT.gcode OUTPUT.gcode --lower X0 Y0 Z0 --upper X1 Y1 Z1 --clearance MM --zhop-off`,
+replacing all placeholders with measured numbers. Use `--zhop-off` only when
+Z-hop is actually off. Otherwise use the actual fixed `--zhop MM --z-max MM`;
+if arcs occur, supply the printer's actual `--arc-resolution MM`. The R2
+retract macros and the tool's stated assumptions must match the printer.
+
+This is a manually positioned experimental cut through labelled top/infill
+paths, potentially over several layers, **not** automatic surface selection.
+Walls, bottom and supports are retained and may therefore still block the
+opening. Bead clearance, roof support, connected cavity, collisions, coin fit
+and printability are not verified. Inspect the output and choose whether to
+test print it. Input and existing outputs are not overwritten; no print starts
+automatically. Input is limited to 8 MiB; this in-memory tool has not been
+benchmarked on a Raspberry Pi.
 
 **Mainsail — the 20 you will actually use**
 

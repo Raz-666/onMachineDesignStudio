@@ -1991,7 +1991,7 @@ _HOLE_EDGE_MARGIN = 2.0
 
 
 def _range_hole_prep(hole_d, bbox, wid, notes, what, poly=None, grid=None, res=0.3,
-                     kind='ROUND', sides=6, center=None):
+                     kind='ROUND', sides=6, center=None, coin_axis='X'):
     """Prepare a nominal clear opening, including toolpath-width compensation."""
     from r2_range_openings import opening, offset
     kind=str(kind).upper()
@@ -2002,7 +2002,7 @@ def _range_hole_prep(hole_d, bbox, wid, notes, what, poly=None, grid=None, res=0
     if kind!='COIN' and d<=0.05:return None
     x0,y0,x1,y1=bbox
     cx,cy=((x0+x1)/2,(y0+y1)/2) if center is None else center
-    boundary=opening(cx,cy,kind,d,sides)
+    boundary=opening(cx,cy,kind,d,sides,coin_axis=coin_axis)
     rim=max(3,min(6,int(round((d if kind!='COIN' else 27.75)/10.0))))
     # Check every edge with an extra weld margin against the actual selected
     # fill domain. Fail rather than silently shrink the requested opening.
@@ -2033,12 +2033,14 @@ def _range_hole_prep(hole_d, bbox, wid, notes, what, poly=None, grid=None, res=0
                 if not rows[iy][ix] and _pt_in_poly((gx+(ix+.5)*res,gy+(iy+.5)*res),clearance):
                     raise ValueError('%s opening and rim do not fit the outline'%what)
     radius=max(math.hypot(x-cx,y-cy) for x,y in boundary)
-    return {'cx':cx,'cy':cy,'r':radius,'rim':rim,'r_out':radius+rim*wid,
+    result={'cx':cx,'cy':cy,'r':radius,'rim':rim,'r_out':radius+rim*wid,
             'boundary':boundary,'diameter':d,'kind':kind,'sides':sides}
+    if kind=='COIN' and str(coin_axis).upper()=='Y':result['coin_axis']='Y'
+    return result
 
 
 def _range_coin_opening(hole_d, bbox, wid, notes, what, poly=None, grid=None, res=0.3):
-    """Try the center first, then a bounded nearby grid for a fitting coin slot.
+    """Try the original X slot first, then bounded positions and a Y slot.
 
     Uses exactly the ordinary opening/rim footprint checks for every candidate.
     This is a planar search on the generated floor/cap, not a search of 3-D
@@ -2054,22 +2056,26 @@ def _range_coin_opening(hole_d, bbox, wid, notes, what, poly=None, grid=None, re
     from r2_range_openings import COIN_LENGTH, COIN_WIDTH
     x0,y0,x1,y1=bbox
     pad=3*wid+_HOLE_EDGE_MARGIN+wid
-    lx,hx=x0+COIN_LENGTH/2+pad,x1-COIN_LENGTH/2-pad
-    ly,hy=y0+COIN_WIDTH/2+pad,y1-COIN_WIDTH/2-pad
-    if lx>hx or ly>hy:
-        raise ValueError(original_error)
     cx,cy=(x0+x1)/2,(y0+y1)/2
-    candidates=sorted(((lx+(hx-lx)*i/10,ly+(hy-ly)*j/10)
-                       for i in range(11) for j in range(11)),
-                      key=lambda p: ((p[0]-cx)**2+(p[1]-cy)**2,p[0],p[1]))
-    for point in candidates:
-        try:
-            hole=_range_hole_prep(hole_d,bbox,wid,notes,what,center=point,**kwargs)
-        except ValueError as exc:
-            if 'do not fit' not in str(exc): raise
-            continue
-        notes.append('%s COIN shifted to %.2f,%.2f to fit selected footprint' % (what,*point))
-        return hole
+    for axis in ('X','Y'):
+        halfx,halfy=((COIN_LENGTH/2,COIN_WIDTH/2) if axis=='X' else (COIN_WIDTH/2,COIN_LENGTH/2))
+        lx,hx=x0+halfx+pad,x1-halfx-pad
+        ly,hy=y0+halfy+pad,y1-halfy-pad
+        if lx>hx or ly>hy:continue
+        candidates=sorted(((lx+(hx-lx)*i/10,ly+(hy-ly)*j/10)
+                           for i in range(11) for j in range(11)),
+                          key=lambda p: ((p[0]-cx)**2+(p[1]-cy)**2,p[0],p[1]))
+        for point in candidates:
+            try:
+                hole=_range_hole_prep(hole_d,bbox,wid,notes,what,center=point,coin_axis=axis,**kwargs)
+            except ValueError as exc:
+                if 'do not fit' not in str(exc): raise
+                continue
+            if axis=='Y':
+                notes.append('%s COIN rotated 90 degrees, center %.2f,%.2f; planar slot only' % (what,*point))
+            else:
+                notes.append('%s COIN shifted to %.2f,%.2f to fit selected footprint' % (what,*point))
+            return hole
     raise ValueError(original_error)
 
 
@@ -2427,7 +2433,8 @@ def _range_coin_passage_notes(path, holes, width, layer_height, tick=None):
         if not hole or hole['kind'] != 'COIN': continue
         try:
             result=estimate_straight_passage(block,(hole['cx'],hole['cy']),side,
-                        bead_width=width,layer_height=layer_height,tick=tick)
+                        bead_width=width,layer_height=layer_height,tick=tick,
+                        coin_axis=hole.get('coin_axis','X'))
             state=result['status']
             if state=='clear':
                 detail='no deposited paths found in straight upright corridor'
@@ -3111,7 +3118,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
             z = round((z_end if z_end is not None else base_z) + (i + 1) * lh, 3)
             gen_top.append('LAYER_MARK   ; R2-RANGE cap layer %d' % (i + 1))
             gen_top.append('G0 Z%.3f F600' % z)
-            ang = (90.0 if i == 0 and th and th['kind'] == 'COIN'
+            ang = ((0.0 if th.get('coin_axis') == 'Y' else 90.0)
+                   if i == 0 and th and th['kind'] == 'COIN'
                    else (45.0 if i % 2 == 0 else 135.0))
             spacing = wid * 0.92 if top_fill == 'solid' else 2.0 * wid
             ep = lh * wid / FIL_AREA

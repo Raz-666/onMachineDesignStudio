@@ -27,6 +27,52 @@ class CoinPassage(unittest.TestCase):
                 with self.subTest(role=role,side=side):
                     self.assertEqual('blocked',self.estimate(lines,side)['status'])
 
+    def test_y_axis_checks_the_rotated_footprint(self):
+        # A vertical track at y=10 lies inside the long Y footprint but well
+        # outside the short Y footprint of the usual X-oriented opening.
+        lines=block('G0 X0 Y10 Z15\n;TYPE:Support\nG1 X1 E1\n')
+        self.assertEqual('clear',self.estimate(lines,coin_axis='X')['status'])
+        self.assertEqual('blocked',self.estimate(lines,coin_axis='Y')['status'])
+        with self.assertRaises(ValueError):self.estimate(lines,coin_axis='Z')
+
+    def test_unclassified_height_does_not_claim_clear_or_too_short(self):
+        for role in ('unrecognized_feature', 'C1', 'TRAVEL'):
+            for top in (10, 32):
+                marker = 'APPLY_TYPE TYPE=TRAVEL' if role == 'TRAVEL' else ';TYPE:'+role
+                lines=block('G0 X-25 Y0 Z40\n%s\nG1 X-20 E1\n' % marker, top=top)
+                result=self.estimate(lines)
+                self.assertEqual('unknown',result['status'], (role,top,result))
+                self.assertIn('unclassified',result['reason'])
+        # Known external support extending beyond the object must not become
+        # part of the object height, but it remains a possible obstruction.
+        lines=block('G0 X-25 Y0 Z40\n;TYPE:Support\nG1 X-20 E1\n')
+        self.assertEqual('clear',self.estimate(lines)['status'])
+
+    def test_range_note_reports_unknown_extent_without_blocking_output(self):
+        import tempfile
+        from pathlib import Path
+        import r2_postproc as pp
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'staged.gcode'
+            path.write_text('PRINT_START BED=60\n'+''.join(block(
+                'G0 X-25 Y0 Z40\n;TYPE:unknown_feature\nG1 X-20 E1\n'))+'PRINT_END\n')
+            before=path.read_bytes()
+            notes=pp._range_coin_passage_notes(path,[('top',{'kind':'COIN','cx':0,'cy':0})],.4,.2)
+            self.assertEqual(1,len(notes))
+            self.assertIn('unclassified deposition extends beyond labelled object height',notes[0])
+            self.assertEqual(before,path.read_bytes())
+
+    def test_ironing_counts_toward_labelled_object_height(self):
+        lines=block('G0 X-30 Y0 Z32\n;TYPE:Ironing\nG1 X-30 Y5 E1\n', top=10)
+        result=self.estimate(lines)
+        self.assertEqual('clear',result['status'])
+        self.assertAlmostEqual(31.8,result['height'])
+
+    def test_known_collision_takes_precedence_over_unknown_height(self):
+        lines=block('G0 X-25 Y0 Z40\n;TYPE:unrecognized_feature\nG1 X-20 E1\n'
+                    'G0 X-20 Y0 Z15\n;TYPE:Support\nG1 X20 E1\n')
+        self.assertEqual('blocked',self.estimate(lines)['status'])
+
     def test_low_object_and_unmodelled_command(self):
         self.assertEqual('too_short',self.estimate(block(top=10))['status'])
         with self.assertRaises(ValueError):self.estimate(block('M221 S80\n'))

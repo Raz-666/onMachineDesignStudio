@@ -1,5 +1,5 @@
 import unittest
-from r2_coin_rewrite import rewrite_box_block, rewrite_vertical_column
+from r2_coin_rewrite import rewrite_box_block, rewrite_vertical_column, rewrite_top_slot_block
 from r2_coin_path import reconstruct_deposition
 
 
@@ -123,6 +123,93 @@ class CoinRewrite(unittest.TestCase):
                         from r2_coin_geometry import outside_box_intervals
                         intervals=outside_box_intervals(a,b,(100,100,-1000000),(120,120,1000000))
                         self.assertGreaterEqual(sum(hi-lo for lo,hi in intervals), .999999)
+
+    def test_experimental_top_slot_cuts_multiple_z_layers_but_not_protected_roles(self):
+        from r2_coin_geometry import outside_box_intervals
+        source = ('G90\nM82\nG92 E0\nG1 X0 Y0 Z1 F600\n;TYPE:Top surface\n'
+                  'G1 X10 E1\nG0 X0 Z2\nG1 X10 E2\n'
+                  'G0 X0 Z3\nG1 X10 E3\n'
+                  'G0 X0 Z1\n;TYPE:Support\nG1 X10 E4\n'
+                  'G0 X0\n;TYPE:Outer wall\nG1 X10 E5\n'
+                  'G0 X0\n;TYPE:Bottom surface\nG1 X10 E6\n'
+                  'G0 X0\n;TYPE:mystery\nG1 X10 E7\n')
+        lines=source.splitlines(keepends=True)
+        out,count=rewrite_top_slot_block(lines,(3,-1,.5),(7,1,2.5),clearance=.2)
+        self.assertEqual(2,count)
+        old=reconstruct_deposition(lines,initial_retract=0)
+        new=reconstruct_deposition(out,initial_retract=0)
+        for role in ('SUPPORT','WALL-OUTER','SURFACE-BOTTOM','CUSTOM'):
+            self.assertEqual([(s['start'],s['end'],s['e']) for s in old if s['role']==role],
+                             [(s['start'],s['end'],s['e']) for s in new if s['role']==role])
+        for segment in new:
+            if segment['role']=='SURFACE-TOP':
+                intervals=outside_box_intervals(segment['start'],segment['end'],
+                                               (3,-1,.5),(7,1,2.5),clearance=.199999)
+                self.assertGreaterEqual(sum(b-a for a,b in intervals),.999999)
+        self.assertEqual(1,sum(s['role']=='SURFACE-TOP' and s['start'][2]==3 for s in new))
+        self.assertEqual('G1 X10 E7\n',out[-1])
+
+    def test_experimental_top_slot_on_real_generated_range_body(self):
+        import tempfile
+        from pathlib import Path
+        import r2_postproc as pp
+        from r2_coin_geometry import outside_box_intervals
+        with tempfile.TemporaryDirectory() as d:
+            src,_=pp.make_shape(shape='SQUARE',size_x=40,size_y=40,height=5,out_dir=d)
+            path,_=pp.make_range(src,1,20,floor=3,top=3,out_dir=d)
+            text=Path(path).read_bytes()
+            lines=text.decode().splitlines(keepends=True)
+            start=next(i for i,line in enumerate(lines) if line.startswith('PRINT_START'))+1
+            end=next(i for i,line in enumerate(lines) if line.startswith('PRINT_END'))
+            body=lines[start:end]
+            lo=(105,116,3.5);hi=(130,120,4.2)
+            for opts in ({'r2_zhop_disabled':True}, {'r2_zhop_height':.4,'r2_z_max':250}):
+                kw=dict(paired_r2_retract=True,**opts)
+                out,count=rewrite_top_slot_block(body,lo,hi,clearance=.2,**kw)
+                self.assertGreater(count,0)
+                old=reconstruct_deposition(body,initial_retract=0,**kw)
+                new=reconstruct_deposition(out,initial_retract=0,**kw)
+                for role in ('WALL-OUTER','WALL-INNER','SUPPORT'):
+                    self.assertEqual([(s['start'],s['end'],s['e']) for s in old if s['role']==role],
+                                     [(s['start'],s['end'],s['e']) for s in new if s['role']==role])
+                for seg in new:
+                    if seg['role'] in ('INFILL-SOLID','INFILL-SPARSE','SURFACE-TOP'):
+                        intervals=outside_box_intervals(seg['start'],seg['end'],lo,hi,clearance=.199999)
+                        self.assertGreaterEqual(sum(b-a for a,b in intervals),.999999)
+            self.assertEqual(text,Path(path).read_bytes())
+
+    def test_top_slot_interpolates_a_sloped_xyz_move(self):
+        from r2_coin_geometry import outside_box_intervals
+        source=('G90\nM83\nG1 X0 Y0 Z1\n;TYPE:Top surface\n'
+                'G1 X10 Z3 E1\nG1 X11 E0.1\n')
+        lo=(3,-1,1.4);hi=(7,1,2.6)
+        out,count=rewrite_top_slot_block(source.splitlines(True),lo,hi,clearance=.1)
+        self.assertEqual(1,count)
+        seg=reconstruct_deposition(out,initial_retract=0)
+        for s in seg:
+            intervals=outside_box_intervals(s['start'],s['end'],lo,hi,clearance=.099999)
+            self.assertGreaterEqual(sum(b-a for a,b in intervals),.999999)
+        self.assertEqual((11.,0.,3.),seg[-1]['end'])
+        self.assertAlmostEqual(.1,seg[-1]['e'])
+
+    def test_top_slot_contract_and_late_failure_are_not_bypassed(self):
+        source=('G90\nM83\nG1 X0 Y0 Z1\n;TYPE:Top surface\nG1 X10 E1\n')
+        with self.assertRaisesRegex(ValueError,'Z-hop contract'):
+            rewrite_top_slot_block(source.splitlines(True),(3,-1,0),(7,1,2),
+                                   clearance=.2,paired_r2_retract=True)
+        with self.assertRaises(ValueError):
+            rewrite_top_slot_block((source+'M221 S90\n').splitlines(True),
+                                   (3,-1,0),(7,1,2),clearance=.2)
+        with self.assertRaises(ValueError):
+            rewrite_box_block(source.splitlines(True),(3,-1,0),(7,1,2),
+                              roles={'SURFACE-TOP'}, _allowed_roles={'SURFACE-TOP'})
+        with self.assertRaises(ValueError):
+            rewrite_top_slot_block([], (0,0,0), (0,1,1), clearance=.2)
+        from unittest.mock import patch
+        with patch('r2_coin_rewrite.TOP_SLOT_MAX_INPUT_BYTES', 16):
+            with self.assertRaisesRegex(ValueError,'byte limit'):
+                rewrite_top_slot_block(iter(source.splitlines(True)),
+                                       (3,-1,0),(7,1,2),clearance=.2)
 
     def test_vertical_column_rejects_helical_or_xyz_cut(self):
         source='G90\nM83\nG1 X0 Y0 Z1\n;TYPE:Solid infill\nG1 X10 Z2 E1\n'

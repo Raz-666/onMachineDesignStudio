@@ -18,12 +18,17 @@ from r2_path_preview import _PreviewShadow
 # Only paths explicitly identified as interior material may be cut. Never
 # infer interior from an unknown label, and never cut walls or supports.
 INTERIOR_ROLES = frozenset(('INFILL', 'INFILL-SOLID', 'INFILL-SPARSE'))
+# This wider set is available only through the separate experimental surface
+# API below, never through the existing interior-only Range column path.
+TOP_SLOT_ROLES = INTERIOR_ROLES | frozenset(('SURFACE-TOP',))
+TOP_SLOT_MAX_INPUT_BYTES = 8 * 1024 * 1024
 
 
 def _rewrite_box_stream(lines, analysis_lines, sink, lower, upper, *, roles, clearance=0.0,
                       arc_resolution=None, paired_r2_retract=False, r2_zhop_disabled=False,
                       r2_zhop_height=None, r2_z_max=None,
-                      _vertical_invariant=False, eligible_lines=None, tick=None):
+                      _vertical_invariant=False, eligible_lines=None, tick=None,
+                      _allowed_roles=INTERIOR_ROLES):
     """Return (new_lines, changed_count) for a restricted block.
 
     Straight G1 moves and Klipper arcs with a supplied resolution, in absolute
@@ -39,8 +44,8 @@ def _rewrite_box_stream(lines, analysis_lines, sink, lower, upper, *, roles, cle
     if not math.isfinite(clearance) or clearance < 0: raise ValueError('invalid clearance')
     try: roles = frozenset(roles)
     except TypeError as exc: raise ValueError('invalid roles') from exc
-    if not roles or not roles <= INTERIOR_ROLES:
-        raise ValueError('only explicitly selected interior roles may be cut')
+    if not roles or not roles <= _allowed_roles:
+        raise ValueError('only explicitly selected eligible roles may be cut')
     # One source pass reconstructs the state while a second emits. Only one
     # source line's planner chords are held at once. The caller MUST write to
     # a private staging file and publish only after this function returns: a
@@ -147,9 +152,54 @@ def _rewrite_box_stream(lines, analysis_lines, sink, lower, upper, *, roles, cle
 def rewrite_box_block(lines, lower, upper, **kwargs):
     """Materialize a restricted rewrite; no partial result on errors."""
     from io import StringIO
+    if '_allowed_roles' in kwargs:
+        raise ValueError('interior rewrite cannot change the allowed roles')
     lines = list(lines)
     output = StringIO()
     changed = _rewrite_box_stream(iter(lines), iter(lines), output, lower, upper, **kwargs)
+    return output.getvalue().splitlines(keepends=True), changed
+
+
+def rewrite_top_slot_block(lines, lower, upper, *, clearance, arc_resolution=None,
+                           paired_r2_retract=False, r2_zhop_disabled=False,
+                           r2_zhop_height=None, r2_z_max=None, tick=None):
+    """Experimental offline 3-D top-slot cut, never used by Range publication.
+
+    The caller supplies a complete block, a previously chosen box and a bead
+    clearance. This does not locate or certify a surface, preserve strength,
+    prove a cavity or produce a printable part. Only labelled top surface and
+    infill paths may change; walls, bottom, supports and unknown roles are kept.
+    With firmware retract, a definite Z-hop contract is mandatory because this
+    is a finite-Z cut, unlike the Z-independent Range column. The result is
+    returned only after the complete block is validated, or not at all.
+    """
+    from io import StringIO
+    from r2_coin_path import MAX_LINES, MAX_LINE_BYTES
+    from r2_coin_geometry import _point, outside_box_intervals
+    lower, upper = _point(lower, 'lower bound'), _point(upper, 'upper bound')
+    if isinstance(clearance, bool):
+        raise ValueError('invalid clearance')
+    outside_box_intervals((0, 0, 0), (0, 0, 0), lower, upper, clearance=clearance)
+    if paired_r2_retract and not (r2_zhop_disabled or r2_zhop_height is not None):
+        raise ValueError('top slot requires an explicit Z-hop contract')
+    # This experimental in-memory API may not materialize an unbounded source.
+    materialized=[]
+    total=0
+    for number, line in enumerate(lines, 1):
+        if not isinstance(line,str) or number>MAX_LINES or len(line)>MAX_LINE_BYTES:
+            raise ValueError('top slot input line limit exceeded')
+        total += len(line.encode('utf-8'))
+        if total>TOP_SLOT_MAX_INPUT_BYTES:
+            raise ValueError('top slot input byte limit exceeded')
+        materialized.append(line)
+        if tick and number%2048==0:tick()
+    lines=materialized
+    output = StringIO()
+    changed = _rewrite_box_stream(iter(lines), iter(lines), output, lower, upper,
+        roles=TOP_SLOT_ROLES, clearance=clearance, arc_resolution=arc_resolution,
+        paired_r2_retract=paired_r2_retract, r2_zhop_disabled=r2_zhop_disabled,
+        r2_zhop_height=r2_zhop_height, r2_z_max=r2_z_max, tick=tick,
+        _allowed_roles=TOP_SLOT_ROLES)
     return output.getvalue().splitlines(keepends=True), changed
 
 

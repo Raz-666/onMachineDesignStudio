@@ -6,7 +6,10 @@ Auf ausdrückliche Nutzeranweisung ist die COIN-Sperre aufgehoben. Boden- und
 Deckelschlitz können als Range-Datei erstellt und praktisch getestet werden.
 Der vorhandene Stand bevorzugt einen mittigen Schlitz in der erzeugten Boden-
 oder Deckelplatte. Passt die Mitte samt Rand nicht, sucht ein begrenztes Raster
-andere passende Positionen in dieser planaren Fläche; es prüft weder alle
+andere passende Positionen in dieser planaren Fläche; falls die bisherige
+Ausrichtung nicht passt, prüft der aktuelle Arbeitsstand zusätzlich eine um
+90 Grad gedrehte Lage und richtet den planaren Münzkorridor-Schätzer daran aus.
+Dies ist noch nicht committet oder vollständig CI-geprüft und prüft weder alle
 möglichen Positionen noch räumliche Topflächen. Range versucht jetzt zusätzlich, im behaltenen Körper die als
 Sparse/Solid-Infill markierten Bahnen innerhalb einer rechteckigen XY-Säule zu
 entfernen. Erzeugter Boden/Deckel sowie Wand- und Stützrollen bleiben erhalten. Bei
@@ -23,6 +26,11 @@ insbesondere nicht bei abweichenden Bahnbreiten, unbekannten Zuständen oder
 Bewegungen. Beim 80×80×35-Beispiel liegt eine Solid-Infill-Bahn nur im erweiterten
 Z-Hop-Unsicherheitsbereich. Der Hinweis unterscheidet dies jetzt von einer
 Kollision im modellierten Korridor; beides ist kein physischer Passungsnachweis.
+Unklassifizierte Extrusion außerhalb der anhand bekannter Objektrollen ermittelten
+Höhe macht die Schätzung nun unbekannt, statt einen freien Weg oder eine zu geringe
+Objekthöhe zu behaupten; eine erkannte Kollision hat Vorrang. Bügelbahnen zählen
+zur Objekthöhe, bekannte Stützbahnen nicht, bleiben aber Hindernisse. Die
+Klassifikation ersetzt keine räumliche Modellrekonstruktion.
 Druckbarkeit und ein hoch gelegener 3D-Schlitz auf gekrümmter Oberfläche sind
 noch nicht automatisch nachgewiesen beziehungsweise umgesetzt. Die folgenden Arbeitsnotizen sind
 historisch; ältere Sperr- und Nichtintegrationshinweise sind überholt. Druck
@@ -219,6 +227,29 @@ Auch eine Infill-Kennung beweist nicht, dass Material gefahrlos entfernt
 werden kann. Firmware-Retracts im vollständigen Body und absolute E-Schnitte
 werden von diesem Schreiber nicht unterstützt. Er ist nicht mit Range
 verbunden; COIN bleibt gesperrt und es wird keine Druckdatei publiziert.
+
+## Experimenteller 3D-Schnitt für Deckflächen (Arbeitsstand)
+
+`rewrite_top_slot_block` in `tools/r2_coin_rewrite.py` ist ein separat
+aufrufbarer Offline-Baustein für einen vom Aufrufer gewählten räumlichen
+Quader. Er kann explizit als Topfläche oder Infill markierte Bahnen über
+mehrere Höhen schneiden. Außen-/Innenwände, Boden-, Stütz- und unbekannte
+Rollen werden nicht umgeschrieben. Bei Firmware-Retract muss die Z-Hop-Annahme
+explizit festgelegt werden; die Eingabe ist auf 8 MiB begrenzt, eine
+Speichermessung auf dem Raspberry Pi steht aus. Tests prüfen
+mehrere Z-Ebenen, einen schrägen XYZ-Zug, absolute Extrusion, Ablehnungsfälle
+und einen tatsächlich erzeugten Range-Körper mit zwei Z-Hop-Modellen.
+
+**Manueller Testzugang:** `python3 tools/r2_coin_top_slot.py --help` bietet die
+Verwendung auf einer erzeugten Range-Datei mit manuell angegebenem Quader,
+Zugabe und explizitem Z-Hop-Modell. Die Ausgabe ist eine neue, vor Veröffentlichung
+mit Metadaten versehene Datei; Quelle und bestehende Ausgaben werden nicht
+überschrieben. Frühere Münzweg-Schätzungen werden entfernt, weil sie nach dem
+Schnitt nicht mehr gültig sind. Der Baustein wählt keinen Ort und kennt die
+tatsächliche Oberfläche nicht. Er weist weder Stützung, Tragfähigkeit,
+Innenraumverbindung noch physische Passung nach. Ein Schnitt kann von erhaltenen
+Wänden oder Stützen versperrt bleiben. Automatische Oberflächensuche und
+Ermittlung des Maschinenzustands fehlen; der planare Menüpfad bleibt unverändert.
 
 ## Erweiterter Bahn-Schreiber
 

@@ -17,11 +17,13 @@ def _finite(value, label):
     return x
 
 
-def opening(cx, cy, kind='ROUND', diameter=0, sides=6):
+def opening(cx, cy, kind='ROUND', diameter=0, sides=6, coin_axis='X'):
     cx,cy=_finite(cx,'x'),_finite(cy,'y')
     kind=str(kind).strip().upper()
     if kind == 'COIN':
-        x,y=COIN_LENGTH/2,COIN_WIDTH/2
+        axis=str(coin_axis).upper()
+        if axis not in ('X','Y'):raise ValueError('invalid coin axis')
+        x,y=(COIN_LENGTH/2,COIN_WIDTH/2) if axis=='X' else (COIN_WIDTH/2,COIN_LENGTH/2)
         return [(cx-x,cy-y),(cx+x,cy-y),(cx+x,cy+y),(cx-x,cy+y)]
     if kind not in ('ROUND','POLYGON'):raise ValueError('invalid opening type')
     diameter=_finite(diameter,'diameter')

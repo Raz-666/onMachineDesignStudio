@@ -230,6 +230,11 @@ def build_zip(version,ref='HEAD',output_dir=None):
             raise ValueError('Committed botanical catalogue requires its offline inventory snapshot')
     if needs_coin_clearance and not {'tools/r2_coin_clearance.py', 'tools/r2_coin_path.py', 'tools/r2_range_openings.py'} <= selected:
         raise ValueError('Committed postprocessor requires coin passage modules')
+    if 'tools/r2_coin_top_slot.py' in selected and not {
+            'tools/r2_coin_rewrite.py', 'tools/r2_coin_geometry.py', 'tools/r2_coin_path.py',
+            'tools/r2_path_preview.py', 'tools/r2_shadow.py', 'tools/r2_output_group.py', 'tools/gcode_meta.py',
+            'tools/r2_postproc.py'} <= selected:
+        raise ValueError('Committed manual 3D coin tool requires its runtime modules')
     if needs_range_openings and 'tools/r2_range_openings.py' not in selected:
         raise ValueError('Committed postprocessor requires range opening geometry')
     if needs_scale_profile and 'tools/r2_scale_profile.py' not in selected:

@@ -94,6 +94,23 @@ class RangeOpenings(unittest.TestCase):
         self.assertAlmostEqual(27.75,max(xs)-min(xs))
         self.assertAlmostEqual(4.20,max(ys)-min(ys))
 
+    def test_coin_search_rotates_when_only_y_axis_fits(self):
+        notes=[]
+        hull=[(-9,-30),(9,-30),(9,30),(-9,30)]
+        hole=pp._range_coin_opening(0,(-9,-30,9,30),.4,notes,'top',poly=hull)
+        self.assertEqual('Y',hole['coin_axis'])
+        xs=[x for x,y in hole['boundary']];ys=[y for x,y in hole['boundary']]
+        self.assertAlmostEqual(4.20,max(xs)-min(xs))
+        self.assertAlmostEqual(27.75,max(ys)-min(ys))
+        self.assertTrue(any('rotated 90' in note for note in notes))
+        g=Recorder()
+        clipped=pp._range_opening_band(g,hole,.4,1,2400,[((-8,0),(8,0)),((0,-29),(0,29))],bridge=True)
+        self.assertEqual([],clipped)
+        for a,b in g.lines:
+            for t in (0,.25,.5,.75,1):
+                x=a[0]+(b[0]-a[0])*t;y=a[1]+(b[1]-a[1])*t
+                self.assertFalse(abs(x)<2.10 and abs(y)<13.875)
+
     def test_coin_search_never_fabricates_fit_when_all_cells_empty(self):
         rows=[bytearray(80) for _ in range(80)]
         with self.assertRaisesRegex(ValueError,'do not fit'):
@@ -181,6 +198,35 @@ class CoinTestOutput(unittest.TestCase):
                     self.assertIn('COIN test: removed infill in XY column',text)
                     self.assertEqual(before,Path(src).read_bytes())
                     self.assertIn('INFILL-SPARSE',text)
+
+    def test_narrow_shape_produces_rotated_floor_and_top_slot(self):
+        with tempfile.TemporaryDirectory() as d:
+            src,_=pp.make_shape(shape='SQUARE',size_x=18,size_y=60,height=5,walls=2,out_dir=d)
+            before=Path(src).read_bytes()
+            for side in ('floor','top'):
+                out,_=pp.make_range(src,1,20,floor=3,top=3,out_dir=d,**{side+'_hole_kind':'COIN'})
+                text=Path(out).read_text()
+                self.assertIn('rotated 90 degrees',text)
+                self.assertIn('COIN %s path estimate:' % side,text)
+                self.assertIn('R2-RANGE %s opening: COIN 27.75x4.20mm' % side,text)
+                self.assertEqual(before,Path(src).read_bytes())
+                import re
+                from r2_range_openings import offset,outside_segment
+                match=re.search(r'COIN rotated 90 degrees, center ([-0-9.]+),([-0-9.]+)',text)
+                self.assertIsNotNone(match)
+                center=tuple(float(v) for v in match.groups())
+                keepout=offset(opening(*center,kind='COIN',coin_axis='Y'),.325-.002)
+                state=pp._FeatureExtrusionState();active=False;checked=0
+                for line in text.splitlines():
+                    if line.startswith('LAYER_MARK'):
+                        active=('R2-RANGE '+('raft' if side=='floor' else 'cap')+' layer' in line)
+                    old=(state.x,state.y);delta=state.feed(line)
+                    if active and delta is not None and delta>1e-7 and state.xy_moved and None not in (*old,state.x,state.y):
+                        end=(state.x,state.y);length=math.dist(old,end)
+                        covered=sum(math.dist(a,b) for a,b in outside_segment(old,end,keepout))
+                        self.assertGreaterEqual(covered+.002,length,(side,line,old,end))
+                        checked+=1
+                self.assertGreater(checked,100)
 
     def test_floor_and_top_columns_are_processed_and_reported_separately(self):
         from unittest.mock import patch
