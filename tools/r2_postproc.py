@@ -35208,6 +35208,9 @@ def watch(directory, interval=5.0, once=False):
                           'Stuetzen und Brim entfernen, insbesondere an Bohrungen und Gelenken.',
                           'Dekore sind einfarbig; kleine Details und Passungen pruefen.',
                           'Der Gesamtplan bleibt auch bei abgebrochenen Platten erhalten.']
+                from r2_practical import substitution_notes
+                substitutions=substitution_notes(rows)
+                if substitutions:readme.extend(['', 'Ersatz / alternative Quellen:']+substitutions)
                 waiting=[item for item in pending_parts if item.get('status')=='WAITING']
                 if waiting:
                     readme.extend(['', 'Wird automatisch nachgeholt:'] + ['- %(quantity)s x %(part)s, Farbe %(color)s' % item for item in waiting])

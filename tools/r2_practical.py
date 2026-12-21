@@ -158,24 +158,57 @@ def source_mesh(http,row,tick):
                          source=http.annotate(provenance),
                          mapping_note='Same part number; Rebrickable mapping unavailable, verify fit' if source_http.fallback_ids else 'Rebrickable LDraw mapping',
                          appearance='body color; decorations omitted')
-    except CatalogSourceMissing:
-        # Explicit practical alternative: an undecorated base for a printed
-        # part number, not an arbitrary "similar" component or clutch resize.
+    except (CatalogSourceMissing, CatalogMappingUnavailable) as original_error:
+        # Only explicit, identified alternatives are allowed. A permanently
+        # unavailable catalogue mapping need not suppress an available known
+        # substitute, but it must not be described as a verified missing part.
+        # Transient failures remain retryable and never enter this branch.
         match=re.fullmatch(r'([0-9]+[a-z]?)(?:pr|pat)[0-9]+',ident)
         aliases={'64567':'64567a','75c20':'76276','13591':'30088'}
         if not match and ident not in aliases:raise
         base=match[1] if match else aliases[ident]
-        mesh,provenance=source_http.part_mesh(part_mesh,dict(part_num=base),tick)
+        base_start=len(source_http.fallback_ids)
+        try:
+            mesh,provenance=source_http.part_mesh(part_mesh,dict(part_num=base),tick)
+        except (CatalogSourceMissing,CatalogMappingUnavailable) as alternate_error:
+            if isinstance(original_error,CatalogMappingUnavailable):
+                raise original_error from alternate_error
+            raise
+        base_unverified=bool(source_http.fallback_ids[base_start:])
         return mesh,dict(kind='practical-undecorated-base' if match else ('practical-alternate-mold' if ident=='13591' else 'ldraw-explicit-alias'),
                          requested_part=ident,base_part=base,source=http.annotate(provenance),
+                         original_mapping_unverified=isinstance(original_error,CatalogMappingUnavailable),
                          mapping_evidence=('Rebrickable A relationship: 13591 -> 30088, squared/rounded trigger alternative' if ident=='13591' else 'LDraw Rebrickable keyword on '+base) if not match else 'explicit undecorated-base alternative',
                          appearance='printed pattern omitted; base geometry only' if match else 'body color',
-                         exact_source_alias=not match and ident!='13591' and not source_http.fallback_ids,
-                         mapping_note='Same LDraw ID, catalogue mapping unavailable' if source_http.fallback_ids else 'Catalogue mapping available',
+                         exact_source_alias=(not match and ident!='13591' and not base_unverified
+                                             and not isinstance(original_error,CatalogMappingUnavailable)),
+                         mapping_note='Same LDraw ID, catalogue mapping unavailable' if base_unverified else 'Catalogue mapping available',
                          shape_difference='squared/thick requested trigger/base replaced by rounded/thin alternate' if ident=='13591' else None,
                          relationship_source=dict(repository='sdu07git/BrickLabo',revision='41e660b9b8f09cba9a21b7a7611a6e702abb66d0',
                              member='ressources/part_relationships.csv.zip',sha256='246de868f673ae49d58d319bd242e061f336b774503a608ea9b34a3d1735bbe1',
                              relation='A',child='13591',parent='30088') if ident=='13591' else None)
+
+
+def substitution_notes(rows):
+    """Human-readable, non-certifying per-row notes for known alternatives."""
+    labels={'practical-undecorated-base':'unbedruckte Basis',
+            'practical-alternate-mold':'alternative Form',
+            'ldraw-explicit-alias':'alternative Quell-ID'}
+    notes=[]
+    for row in rows:
+        geometry=row.get('geometry',{})
+        label=labels.get(geometry.get('kind'))
+        if not label:continue
+        requested=identifier(geometry['requested_part'])
+        base=identifier(geometry['base_part'])
+        color=str(row['color'])
+        if not re.fullmatch(r'[0-9]{1,6}',color):raise CatalogError('Praxis: ungueltige Farbe')
+        count=row['quantity']
+        if type(count) is not int or not 1<=count<=MAX_INSTANCES:raise CatalogError('Praxis: ungueltige Menge')
+        extra='; Original-Katalogzuordnung ungeprueft' if geometry.get('original_mapping_unverified') else ''
+        notes.append('- %d x %s, Farbe %s: %s %s statt angeforderter Geometrie%s; Passung nicht geprueft.' %
+                     (count,requested,color,label,base,extra))
+    return notes
 
 
 def orient(mesh,mode):
@@ -510,6 +543,8 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
               '0.2mm fuer kleine Anschluesse empfohlen; 0.4/0.6 verlieren mehr Details.',
               'STL und vollstaendige Slicereinstellungen bleiben fuer Nacharbeit enthalten; manifest.json enthaelt Quellhashes.',
               'Gedruckte Varianten koennen die unbedruckte Basis verwenden; explizite alternative Formnummern stehen im Manifest.','']
+        substitutions=substitution_notes(rows)
+        if substitutions:text.extend(['', 'Ersatz / alternative Quellen:']+substitutions)
         if missing_parts:
             text.extend(['', 'Fehlende / nicht erzeugte Teile:'] + ['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s' % item for item in missing_parts])
         if failed_parts:

@@ -5948,14 +5948,18 @@ gilt der Mindestbrim und kein automatischer Druckstart.
 Wenn Katalogdaten vorübergehend nicht erreichbar sind, darf eine tatsächlich
 vorhandene gleichnamige LDraw-Geometrie als ungeprüfte Zuordnung verwendet
 werden. Fehlt diese Quelle, wird die Position automatisch nachgeholt statt als
-bestätigtes Fehlteil oder Ersatzform ausgegeben. Fehlender API-Schlüssel oder
-fehlende Katalogmetadaten erscheinen als ungeklärte Zuordnung im Fehlteilbericht.
+bestätigtes Fehlteil oder Ersatzform ausgegeben. Bei fehlendem API-Schlüssel oder
+dauerhaft fehlenden Metadaten kann der Praxispfad stattdessen eine der begrenzt
+bekannten Alternativen verwenden, falls deren Geometrie verfügbar ist. Andernfalls
+erscheint die Position als ungeklärte Zuordnung im Fehlteilbericht. Eine solche
+Alternative ist kein Nachweis, dass das Original fehlt oder die Passung stimmt.
 
 
 Im Display unter Bricks → Botanicals Pflanze, Haltung und Menge auswählen und
 „Teile erzeugen“ zweimal bestätigen. Verfügbare Teile werden als getrennte
 Plattenjobs vorbereitet. Wo geeignete praktische Alternativen vorhanden sind,
-werden sie im Manifest als solche gekennzeichnet; nicht verfügbare Teile stehen
+werden angeforderte und verwendete Nummer im Manifest und im README als solche
+gekennzeichnet; nicht verfügbare Teile stehen
 mit Anzahl am Display, Nummern, Mengen und Gründen in `BricksPractical/Batch-…/README.md` und
 `manifest.json`. Auch bei ausschließlich fehlenden Teilen bleibt der Bericht
 stehen. Der Katalog ist ein nicht verifizierter Entwurf, keine bestätigte

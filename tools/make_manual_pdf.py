@@ -1552,7 +1552,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     'Botanicals is a separate all-source-sets entry. RC Modellbau is separate with its own persistent parts list. '
     'OBJ + BOM export needs two presses and uses the global idle/RAM/cancel queue. One model per unique part/color, '
     'count in manifest. No auto-print or assembly/printable-support guarantee. Practical alternatives, '
-    'where available, are identified in the manifest and are not verified originals.'),
+    'where available, identify requested and substitute parts in the manifest and README; neither original identity nor fit is verified.'),
   P('The native Bricks, Figure and BrickKit generators are also active alongside the online catalogue. '
     'BrickKit G-code conversion remains separate from original set inventories. '
     'Private optional key setup in setup.sh/update.sh; manual/opt-in scheduled refresh under System > Kataloge, '
@@ -1564,8 +1564,9 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     'is persistent. Remote originals are copied during preparation before individual plate jobs are queued.'),
   P('If catalogue metadata is temporarily unavailable, an existing same-number LDraw source may be used '
     'with its mapping explicitly unverified. If that source is unavailable, the part is retried individually '
-    'instead of being listed as confirmed missing or silently replaced. A missing API key or absent metadata '
-    'with no same-number source is listed as an unresolved mapping, not a confirmed missing original.'),
+    'instead of being listed as confirmed missing or silently replaced. With a missing API key or permanently absent '
+    'metadata, the practical path can use a small set of known, explicitly labelled alternatives if available; '
+    'otherwise it reports an unresolved mapping. This does not prove the original is missing or the fit works.'),
   P('Historical offline Botanical inventories are sourced from Rebrickable (https://rebrickable.com/downloads/). '
     'They may be outdated; five of 61 indexed entries have no saved inventory. These can still be chosen '
     'as explicit set requests, not invented parts: SET markers denote unknown inventory, not real part IDs '

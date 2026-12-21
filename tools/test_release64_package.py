@@ -135,6 +135,20 @@ class FullPackage(unittest.TestCase):
             for name in ('r2_coin_surface.py','r2_coin_clearance.py','r2_range_openings.py'):
                 self.assertIn(builder.PREFIX+'tools/'+name,z.namelist())
 
+    def test_practical_substitution_notes_must_be_in_committed_package(self):
+        self.put('tools/r2_postproc.py',self.files['tools/r2_postproc.py']+
+                 'from r2_practical import substitution_notes\n')
+        self.git('add','.');self.git('commit','-qm','Postprocessor needs substitution notes')
+        self.put('tools/r2_practical.py','def substitution_notes(rows): return []\n')
+        with self.assertRaisesRegex(ValueError,'practical substitution notes'):self.build()
+        self.put('tools/r2_practical.py','# older practical module without helper\n')
+        self.git('add','tools/r2_practical.py');self.git('commit','-qm','Older practical module')
+        with self.assertRaisesRegex(ValueError,'practical substitution notes'):self.build()
+        self.put('tools/r2_practical.py','def substitution_notes(rows): return []\n')
+        self.git('add','tools/r2_practical.py');self.git('commit','-qm','Include helper')
+        with zipfile.ZipFile(self.build()) as z:
+            self.assertIn(b'def substitution_notes',z.read(builder.PREFIX+'tools/r2_practical.py'))
+
     def test_root_link_dependency_must_be_in_committed_package(self):
         self.put('tools/r2_postproc.py', self.files['tools/r2_postproc.py'] +
                  'from r2_root_links import sync_root_links\n')

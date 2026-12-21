@@ -184,6 +184,7 @@ def build_zip(version,ref='HEAD',output_dir=None):
     needs_range_openings = False
     needs_scale_profile = False
     needs_coin_clearance = False
+    needs_substitution_notes = False
     for rel,pattern in [('macros/01_state.cfg',r"variable_version:\s*'([^']+)'"),
                         ('tools/r2_postproc.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'"),
                         ('tools/r2_postproc_next.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'"),
@@ -202,6 +203,7 @@ def build_zip(version,ref='HEAD',output_dir=None):
             needs_range_openings |= 'from r2_range_openings import' in raw
             needs_coin_clearance |= 'from r2_coin_clearance import' in raw
             needs_scale_profile |= 'from r2_scale_profile import' in raw
+            needs_substitution_notes |= 'from r2_practical import substitution_notes' in raw
             needs_root_links |= 'from r2_root_links import' in raw
             needs_transform_safety |= 'from r2_transform_safety import' in raw
             needs_imaging |= bool(re.search(r'(?m)^\s*(?:import r2_imaging\b|from r2_imaging\s+import\b)', raw))
@@ -247,6 +249,13 @@ def build_zip(version,ref='HEAD',output_dir=None):
         raise ValueError('Committed postprocessor requires scale profile interpolation')
     if needs_path_preview and not {'tools/r2_path_preview.py','tools/r2_preview_publish.py','tools/r2_preview_data.py','tools/r2_shadow.py','tools/gcode_meta.py'} <= selected:
         raise ValueError('Committed postprocessor requires perspective preview modules')
+    if needs_substitution_notes:
+        if 'tools/r2_practical.py' not in selected:
+            raise ValueError('Committed postprocessor requires practical substitution notes')
+        practical_source = subprocess.check_output(
+            ['git', 'show', revision + ':tools/r2_practical.py'], cwd=REPO)
+        if not re.search(rb'(?m)^def substitution_notes\s*\(', practical_source):
+            raise ValueError('Committed postprocessor requires practical substitution notes')
     if needs_root_links and 'tools/r2_root_links.py' not in selected:
         raise ValueError('Committed postprocessor requires missing tools/r2_root_links.py')
     if needs_transform_safety and 'tools/r2_transform_safety.py' not in selected:

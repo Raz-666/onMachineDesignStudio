@@ -59,14 +59,23 @@ letzten zusätzlichen Grenztests; danach Such-/Terminal-/Paket-/PDF-Prüfung 35/
 und Range-Golden 23/23.
 Nicht als fertige Spardose oder .109-Freigabe ausgeben.
 
-**Lüfter-Audit, uncommittiert:** HARD versprach eine feste Ausgabe bei jedem
-M106, ließ aber M106 S0 durch; nun überschreibt explizit aktives HARD auch
-S0, während SCALE S0 unverändert lässt. M107 bleibt nativ und kann den Lüfter
-abschalten; ein späteres M106 setzt HARD erneut. Der End-Timer nutzt weiterhin
-M99106 direkt. Offline-Regression und Konsolenmatrix 24/24 bestanden, keine
-Geräteprüfung. Die geparkten Clamp-/Bridge-Zeilen speichern nur historische
-Werte; nicht blind aktivieren. Vor einem Push vollständigen Workflow auf
-identischem Freeze, danach GitHub-CI bis completed/success überwachen.
+**Lüfter-Audit:** Commit `d44420610a4672499c977ec8470b7cc823e2f947` ist
+gepusht; vollständiger lokaler Workflow 167/167 auf unverändertem Freeze,
+Makro 2090/2090, Megatest 224/237/0, GitHub-CI `50759684789` completed/success.
+HARD überschreibt bei expliziter Aktivierung auch M106 S0; SCALE lässt S0 aus.
+M107 bleibt nativ und kann den Lüfter abschalten; ein späteres M106 setzt HARD
+erneut. Der End-Timer nutzt weiterhin M99106 direkt. Keine Geräteprüfung.
+Die geparkten Clamp-/Bridge-Zeilen speichern nur historische Werte; nicht blind
+aktivieren.
+
+**Praxis-Ersatz, uncommittiert:** Bei dauerhaft fehlender Katalogzuordnung
+und fehlender gleichnummeriger Quelle können vorhandene, begrenzt bekannte
+Alternativen wie unbedruckte Basen und explizite Form-IDs verwendet werden.
+Originalzuordnung und Ersatz werden getrennt ausgewiesen; README und Manifest
+nennen die IDs und ungeprüfte Passung. Fehlt auch der Ersatz, bleibt die
+Originalzuordnung ungeklärt. Vorübergehende Netzwerkfehler bleiben nachholbar,
+kein beliebiger Ähnlichkeitsersatz, keine physische Abnahme. Gezielte Prüfung
+156/156; vor Push kompletter Workflow auf identischem Freeze und GitHub-CI.
 
 ### Vorrang: Botanicals und Teilaufträge
 
