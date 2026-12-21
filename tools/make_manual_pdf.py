@@ -2109,7 +2109,7 @@ chapter('6','During the print: tuning, pauses, objects',
        'Z-Hop:   SET_Z_HOP ENABLE=1|0 HEIGHT=0.1..3 (lifts over every firmware retract)\n'
        'FeatPA:  SET_FEAT_PA FEATURE=<code> PA=0..0.3 — PA for ONE feature, global returns after\n'
        'Shaper:  SET_FEAT_SHAPER_OFF FEATURE=<code> STATE=1|0 — shaper off while that feature prints\n'
-       'Fan: SCALE multiplies the file; HARD forces a fixed output; clamp/bridge boost retired\n'
+       'Fan: SCALE multiplies the file; HARD forces a fixed output on M106 (including S0); clamp/bridge boost retired. M107 is not intercepted; the next M106 reapplies HARD. Print-end cleanup uses native fan commands.\n'
        'UnretX:  SET_UNRETRACT_EXTRA EXTRA=-1..3 — seals the dot after a travel (0 = off)'),
   P("<b>Where does a value come from?</b> PARAM_SOURCES (Live Tuning > Sources) prints the provenance of every "
     "parameter: file, your pre-print override, or LIVE in Klipper now. FeatSpd/FeatOn/FeatAcc edit the feature "

@@ -2,7 +2,7 @@
 
 ## Aktuell: Testzugang wieder geöffnet
 
-**Neuer Offline-Versuch, noch uncommittiert:** `r2_coin_top_slot.py --auto`
+**Offline-Versuch, Commit `916a53b`:** `r2_coin_top_slot.py --auto`
 probiert beide Schlitzrichtungen auf einem begrenzten Raster anhand markierter
 Top- und Solid-Infill-Bahnen. Ein vollständig abgetasteter Rand und eine obere
 Höhendifferenz begrenzen die Kandidaten; kleine höchste Inseln werden übergangen.

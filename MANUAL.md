@@ -3905,7 +3905,7 @@ retraction reads the firmware values — what you see is what runs.
 
 | LCD control | Effect |
 |---|---|
-| Fan / HARD percentage | Fixed part-fan output, applied immediately. The legacy LIVE name is an alias for HARD, not a third mode. |
+| Fan / HARD percentage | Fixed part-fan output, applied immediately and on each intercepted M106, including S0. The legacy LIVE name is an alias for HARD, not a third mode. M107 is not intercepted and can turn the fan off; the next M106 reapplies HARD. Print-end cleanup uses native fan commands. |
 | HARD off / LIVE off | Return to the file multiplied by SCALE. |
 | Scale percentage | Multiply the slicer's fan curve; file 0 stays 0. Layer-1 fan-off remains active unless you explicitly use live HARD. |
 | How? (fan math) | Show the active output source. |

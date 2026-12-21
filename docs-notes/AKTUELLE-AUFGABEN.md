@@ -43,7 +43,10 @@ Nach Korrektur des Testvertrags bestand der vollständige Nachlauf 167/167 und d
 oben genannte GitHub-CI. Andere deaktivierte Gruppen und dynamische Gates sind nicht
 damit vollständig geprüft.
 
-**Neuer Range-Block, uncommittiert:** Der experimentelle Terminal-3D-Schnitt kann
+**Range-Block:** Commit `916a53b65485691f7601befdb88eb104563724c2` ist gepusht;
+167/167 lokale Workflow-Kommandos auf identischem Freeze bestanden; GitHub-CI
+`50741076755` ist completed/success. Kein Hardwaretest oder neues Update.
+Der experimentelle Terminal-3D-Schnitt kann
 nun optional markierte Top-/Solid-Infill-Bahnen rasterbasiert nach einem hohen,
 in X oder Y orientierten Kandidaten durchsuchen und über mehrere Z-Höhen schneiden.
 Der Nutzer muss Breite, Tiefe und Z-Hop explizit angeben. Der Pfad ist getrennt
@@ -54,8 +57,16 @@ Nähere Grenzen und Aufruf: `RANGE-SPARDOSE-ANFORDERUNG-2026-12-12.md`,
 `MANUAL.md`, `RANGE.pdf`. Gezielter Range-/COIN-/Paketlauf 119/119 vor den
 letzten zusätzlichen Grenztests; danach Such-/Terminal-/Paket-/PDF-Prüfung 35/35
 und Range-Golden 23/23.
-Vor Push vollständigen Workflow auf identischem Freeze, danach GitHub-CI bis
-completed/success überwachen. Nicht als fertige Spardose oder .109-Freigabe ausgeben.
+Nicht als fertige Spardose oder .109-Freigabe ausgeben.
+
+**Lüfter-Audit, uncommittiert:** HARD versprach eine feste Ausgabe bei jedem
+M106, ließ aber M106 S0 durch; nun überschreibt explizit aktives HARD auch
+S0, während SCALE S0 unverändert lässt. M107 bleibt nativ und kann den Lüfter
+abschalten; ein späteres M106 setzt HARD erneut. Der End-Timer nutzt weiterhin
+M99106 direkt. Offline-Regression und Konsolenmatrix 24/24 bestanden, keine
+Geräteprüfung. Die geparkten Clamp-/Bridge-Zeilen speichern nur historische
+Werte; nicht blind aktivieren. Vor einem Push vollständigen Workflow auf
+identischem Freeze, danach GitHub-CI bis completed/success überwachen.
 
 ### Vorrang: Botanicals und Teilaufträge
 

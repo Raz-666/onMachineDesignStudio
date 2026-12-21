@@ -71,6 +71,23 @@ class Release31Regressions(unittest.TestCase):
         self.assertFalse(any(line.startswith('M99106 ') for line in lines))
         self.assertIn('VARIABLE=f_fan_scale VALUE=1.5', '\n'.join(lines))
 
+    def test_hard_overrides_file_m106_zero_without_changing_scale_or_end(self):
+        body = load_macro('macros/06_temp_controls.cfg', 'gcode_macro M106')
+        for layer in (1, 3):
+            for live, percent, expected in ((True, 80, 204), (True, 0, 0), (False, 80, 0)):
+                with self.subTest(layer=layer, live=live, percent=percent):
+                    printer = self.printer(layer=layer, f_fan_live_on=live, f_fan_live=percent)
+                    lines = render_gcode(body, printer, {'S': 0})
+                    self.assertIn('SET_GCODE_VARIABLE MACRO=_STATE VARIABLE=file_fan VALUE=0', lines)
+                    self.assertEqual(['M99106 S%d' % expected], [x for x in lines if x.startswith('M99106 ')])
+        # Print end's delayed fan-off uses the native command, not M106.
+        end = load_macro('macros/08_print_start_stop.cfg', 'gcode_macro PRINT_END')
+        timer = load_macro('macros/08_print_start_stop.cfg', 'delayed_gcode _END_FAN_OFF')
+        self.assertIn('_END_FAN_OFF', end)
+        self.assertIn('M99106 S0', timer)
+        for cfg in (ROOT / 'macros').glob('*.cfg'):
+            self.assertNotIn('[gcode_macro M107]', cfg.read_text())
+
     def test_scale_uses_file_value_and_never_invents_255_baseline(self):
         body = load_macro('macros/10_live_tuning.cfg', 'gcode_macro SET_FAN_SCALE')
         paused = self.printer(mode='paused', file_fan=128)
