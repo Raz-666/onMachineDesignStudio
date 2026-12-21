@@ -40,6 +40,18 @@ class CatalogImprovements(unittest.TestCase):
             proof=json.loads(Path(files[-1]).read_text())['parts'][0]['geometry']
             self.assertFalse(proof['mapping_verified'])
 
+class BricksHelpContract(unittest.TestCase):
+    def test_catalog_help_matches_partial_and_generic_paths(self):
+        from pathlib import Path
+        text=(Path(__file__).resolve().parents[1]/'menus/lcd_menues.cfg').read_text()
+        help_text=text.split('[menu __main __gen __bricks __online __help]',1)[1].split('[menu ',1)[0]
+        self.assertIn('Verfuegbare Teile werden vorbereitet',help_text)
+        self.assertIn('fehlende und Fehler im Bericht',help_text)
+        self.assertIn('gekennzeichnete Alternativen',help_text)
+        self.assertIn('Generic-Katalog und Figuren sind separat',help_text)
+        self.assertNotIn('keine Teilausgabe',help_text)
+        self.assertNotIn('Ersatzformen bleiben inaktiv',help_text)
+
 class RCColorVisibility(unittest.TestCase):
     def test_empty_source_is_honest_and_real_color_detail_is_reachable(self):
         import tempfile

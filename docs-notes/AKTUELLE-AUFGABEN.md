@@ -68,14 +68,34 @@ erneut. Der End-Timer nutzt weiterhin M99106 direkt. Keine Geräteprüfung.
 Die geparkten Clamp-/Bridge-Zeilen speichern nur historische Werte; nicht blind
 aktivieren.
 
-**Praxis-Ersatz, uncommittiert:** Bei dauerhaft fehlender Katalogzuordnung
-und fehlender gleichnummeriger Quelle können vorhandene, begrenzt bekannte
-Alternativen wie unbedruckte Basen und explizite Form-IDs verwendet werden.
-Originalzuordnung und Ersatz werden getrennt ausgewiesen; README und Manifest
-nennen die IDs und ungeprüfte Passung. Fehlt auch der Ersatz, bleibt die
-Originalzuordnung ungeklärt. Vorübergehende Netzwerkfehler bleiben nachholbar,
-kein beliebiger Ähnlichkeitsersatz, keine physische Abnahme. Gezielte Prüfung
-156/156; vor Push kompletter Workflow auf identischem Freeze und GitHub-CI.
+**Praxis-Ersatz:** Commit `2f8c9cd300eb270bbe969dfd33ff82390649b165`
+ist gepusht; lokaler Workflow 167/167 auf unverändertem Freeze, Makro
+2090/2090, Megatest 224/237/0, GitHub-CI `50784334072` completed/success.
+Bei dauerhaft fehlender Katalogzuordnung und fehlender gleichnummeriger Quelle
+können vorhandene, begrenzt bekannte Alternativen wie unbedruckte Basen und
+explizite Form-IDs verwendet werden. Originalzuordnung und Ersatz werden
+getrennt ausgewiesen; README und Manifest nennen IDs und ungeprüfte Passung.
+Fehlt auch der Ersatz, bleibt die Originalzuordnung ungeklärt. Vorübergehende
+Netzwerkfehler bleiben nachholbar; kein beliebiger Ähnlichkeitsersatz.
+Keine physische Abnahme.
+
+**Range-Diagnose und Menütext, uncommittiert:** Der experimentelle 3D-Suchpfad
+kann mit `--passage-layer-height MM` zusätzlich einen nicht sperrenden geraden
+Passageschätzer für den tatsächlich gewählten Einstieg und dessen Z-Höhe
+schreiben; unbekannt oder frei ist kein Hohlraum- oder Passungsnachweis. Ein
+zweiter Schnitt entfernt veraltete Schätzungen. Der Bricks-Katalog-Hilfetext
+wurde an Teilaufträge und separat verfügbare Generic-Generatoren angepasst.
+Erster Freeze 165/167: Der neue Menütext enthielt ein Klipper-kritisches
+Semikolon; ein unverändert relevanter PDF-Text wurde durch einen Seitenumbruch
+auseinandergerissen. Menütext und PDF-Absatz wurden korrigiert, die Prüfungen
+bleiben unverändert. Der zweite Freeze bestand 166/167: R197 meldete beim
+Watcher-/One-Shot-Konkurrenztest einen Fehler ohne erfasste Ausgabe. Der
+dritte Freeze scheiterte erneut nur dort; mehrere isolierte serielle Nachläufe
+und ein Kaltstart bestanden jeweils 475/475. Die Ursache ist nicht belegt.
+R197 gibt nun bei demselben unveränderten Test zusätzlich Returncodes, stderr
+und Daemon-Log aus, um eine Wiederholung diagnostizieren zu können. Vor Push
+den gesamten Workflow auf unverändertem Freeze wiederholen, nicht nur R197;
+danach GitHub-CI.
 
 ### Vorrang: Botanicals und Teilaufträge
 

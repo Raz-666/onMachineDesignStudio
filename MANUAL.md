@@ -4605,7 +4605,12 @@ replaces `--lower`/`--upper` with a bounded search for a high rectangular
 candidate in both orientations. Supply the actual assumed bead width and cut
 depth. The search samples labelled top and solid-infill paths: solid infill
 may be inside the object, and sampled cell centres do not prove a surface.
-It may miss usable locations or reject files exceeding its work limits.
+It may miss usable locations or reject files exceeding its work limits. Optionally
+add `--passage-layer-height MM` with the assumed layer height to write a
+non-blocking straight-upright path estimate into the output. It uses the chosen
+orientation and sampled entry elevation, not necessarily the object's highest
+point. An unknown result does not prevent output; an apparently clear route is
+not proof of exterior access, a connected cavity, or physical fit.
 
 Both modes cut labelled top/infill paths, potentially over several layers.
 Walls, bottom and supports are retained and can still block the opening. The

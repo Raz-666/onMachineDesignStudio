@@ -1391,7 +1391,9 @@ try:
                        capture_output=True, text=True, timeout=120)
     check('T6b --once beside the daemon: skipped, exit 0, daemon ALIVE',
           _once.returncode == 0 and 'one-shot run skipped' in _once.stdout
-          and _A.poll() is None, _once.stdout[-160:])
+          and _A.poll() is None, 'once_rc=%s daemon_rc=%s stdout=%r stderr=%r daemon_log=%r' %
+          (_once.returncode, _A.poll(), _once.stdout[-500:], _once.stderr[-500:],
+           open(os.path.join(_gc200, 'A.log'),errors='replace').read()[-1200:]))
     _B = _sp200.Popen([_sy200.executable, _R200, '--watch', _gc200],
                       stdout=open(os.path.join(_gc200, 'B.log'), 'w'),
                       stderr=_sp200.STDOUT, text=True)

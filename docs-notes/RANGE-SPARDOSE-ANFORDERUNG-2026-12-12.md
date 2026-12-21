@@ -11,7 +11,13 @@ verwerfen den jeweiligen Kandidaten. Die Ausgangsdatei wird nach der Suche per
 SHA-256 gegen die Schnittdatei geprüft; erst danach wird ohne Überschreiben
 publiziert. Die Breite, Schnitttiefe und das tatsächliche Z-Hop-Modell muss der
 Nutzer angeben. Der Schnitt geht gegebenenfalls über mehrere Z-Schichten und
-ändert nur Top-/Infill-Rollen. Er startet keinen Druck.
+ändert nur Top-/Infill-Rollen. Er startet keinen Druck. Optional liefert
+`--passage-layer-height MM` nach dem Schnitt eine nicht sperrende Schätzung
+für den geraden aufrechten Korridor an der gewählten Orientierung und
+abgetasteten Eintrittshöhe, nicht an der höchsten Höhe des gesamten Objekts.
+Unbekannte Analyse oder eine Kollision verhindert die Ausgabe nicht; ein
+freier Schätzwert beweist weder Zugang noch Passung oder Hohlraum. Alte
+Passagevermerke werden bei einem erneuten Schnitt entfernt.
 
 **Grenzen:** Solid-Infill kann innen liegen, Rasterpunkte beweisen keine
 zusammenhängende Oberfläche; Bahnbreite, Maschinenzustand und vorhandene Tags

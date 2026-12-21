@@ -35,6 +35,18 @@ class CoinPassage(unittest.TestCase):
         self.assertEqual('blocked',self.estimate(lines,coin_axis='Y')['status'])
         with self.assertRaises(ValueError):self.estimate(lines,coin_axis='Z')
 
+    def test_sampled_lower_entry_uses_its_height_not_global_top(self):
+        # At global top 60 the shelf at Z=20 is outside the tested corridor;
+        # at a lower sampled entry Z=40 it obstructs the actual corridor.
+        lines=block('G0 X-20 Y0 Z20\n;TYPE:Support\nG1 X20 E1\n',top=60)
+        self.assertEqual('clear',self.estimate(lines,'top')['status'])
+        self.assertEqual('blocked',self.estimate(lines,'top',entry_z=40)['status'])
+        self.assertEqual('too_short',self.estimate(lines,'top',entry_z=20)['status'])
+        self.assertEqual('unknown',self.estimate(lines,'top',entry_z=100)['status'])
+        for value in (True,float('nan'),float('inf')):
+            with self.assertRaises(ValueError):self.estimate(lines,'top',entry_z=value)
+        with self.assertRaises(ValueError):self.estimate(lines,'floor',entry_z=40)
+
     def test_unclassified_height_does_not_claim_clear_or_too_short(self):
         for role in ('unrecognized_feature', 'C1', 'TRAVEL'):
             for top in (10, 32):

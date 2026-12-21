@@ -30,7 +30,7 @@ def intersects_box(a,b,lo,hi):
 
 
 def estimate_straight_passage(block_factory, center, side, *, bead_width, layer_height,
-                              hop_uncertainty=6.2, tick=None, coin_axis='X'):
+                              hop_uncertainty=6.2, tick=None, coin_axis='X', entry_z=None):
     """Estimate whether an upright 2-euro bounding box has a vertical route.
 
     block_factory opens a fresh complete self-contained G-code iterable each
@@ -41,12 +41,16 @@ def estimate_straight_passage(block_factory, center, side, *, bead_width, layer_
     confirmed collision; a later core collision still takes precedence.
     XY footprint is 27.75 x 4.20 mm for axis X and 4.20 x 27.75 mm for Y.
     The comparison allows 0.003 mm coordinate rounding at the boundary; it is
-    not a physical dimensional guarantee.
+    not a physical dimensional guarantee. For a sampled top slot, entry_z
+    selects the actual sampled elevation rather than the object's highest Z;
+    it does not establish that the entry is exterior or connects to a cavity.
     """
-    try: cx,cy=map(float,center);width=float(bead_width);height=float(layer_height);unc=float(hop_uncertainty)
+    if isinstance(entry_z, bool):raise ValueError('invalid passage entry')
+    try: cx,cy=map(float,center);width=float(bead_width);height=float(layer_height);unc=float(hop_uncertainty);entry=float(entry_z) if entry_z is not None else None
     except (TypeError, ValueError, OverflowError) as exc:raise ValueError('invalid passage parameters') from exc
     axis=str(coin_axis).upper()
-    if (not all(math.isfinite(v) for v in (cx,cy,width,height,unc)) or width<=0 or height<=0 or unc<0 or side not in ('floor','top') or axis not in ('X','Y')):
+    if (not all(math.isfinite(v) for v in (cx,cy,width,height,unc)) or width<=0 or height<=0 or unc<0 or side not in ('floor','top') or axis not in ('X','Y') or
+            (entry is not None and (not math.isfinite(entry) or side!='top'))):
         raise ValueError('invalid passage parameters')
     opts=dict(initial_retract=0,paired_r2_retract=True,r2_zhop_disabled=True,tick=tick)
     bottom=math.inf;top=-math.inf;count=0
@@ -63,12 +67,17 @@ def estimate_straight_passage(block_factory, center, side, *, bead_width, layer_
             unknown_top=max(unknown_top,seg['start'][2],seg['end'][2])
     if not count:return {'status':'unknown','reason':'no labelled object deposition'}
     unknown_extent = unknown_bottom < bottom - .003 or unknown_top > top + .003
-    if top-bottom < COIN_LENGTH:
+    if entry is not None and not bottom-.003 <= entry <= top+height+.003:
+        return {'status':'unknown','reason':'sampled entry is outside labelled object height'}
+    usable_height=(entry if entry is not None else top)-bottom
+    if usable_height < COIN_LENGTH:
         if unknown_extent:
             return {'status':'unknown','reason':'unclassified deposition extends beyond labelled object height'}
-        return {'status':'too_short','height':top-bottom,'required':COIN_LENGTH}
+        return {'status':'too_short','height':usable_height,'required':COIN_LENGTH}
     if side=='floor': z0,z1=bottom-height, bottom+COIN_LENGTH
-    else: z0,z1=top-COIN_LENGTH,top+height
+    else:
+        entry = top if entry is None else entry
+        z0,z1=entry-COIN_LENGTH,entry+height
     margin=max(0.,width/2-.003)
     halfx,halfy=((COIN_LENGTH/2,COIN_WIDTH/2) if axis=='X' else (COIN_WIDTH/2,COIN_LENGTH/2))
     lo=(cx-halfx-margin,cy-halfy-margin,z0)

@@ -1591,7 +1591,9 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
   P('Experimental 3D COIN terminal tool: python3 tools/r2_coin_top_slot.py --help. A manual '
     'box or the bounded --auto top/solid-infill sampling search can cut across layers in a '
     'separate Range file. Specify the actual assumed bead width, depth and Z-hop model. The '
-    'search is not part of the Range menu and does not prove an exterior surface, connected '
+    'Optionally --passage-layer-height MM adds a non-blocking straight-upright path estimate '
+    'at the selected orientation and sampled entry height; unknown and clear are not a fit proof. '
+    'The search is not part of the Range menu and does not prove an exterior surface, connected '
     'cavity, roof support or coin fit. Inspect the file; no automatic print starts.'),
   P('New queued generator and modifier jobs keep their configured bed boundaries and nozzle diameter '
     'from submission, alongside the selected job settings. Later configuration changes apply to '
@@ -1611,8 +1613,8 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "<b>Tools > After gen</b> holds the sticky answer. With start confirmation enabled, QUEUE "
     "offers the result in the file list without replacing the current or held selection. "
     "With start confirmation disabled, auto-selection is skipped; the current completion path does not "
-    "replace a held selection. Select the finished file for an explicit start. "
-    "PREVIEW writes the file without requesting automatic selection. For queued file fixes, "
+    "replace a held selection. Select the finished file for an explicit start."),
+  P("PREVIEW writes the file without requesting automatic selection. For queued file fixes, "
     "completion does not start or reselect it. Their idle admission uses a snapshot. "
     "This filter is not an exclusive reservation against another start or outside writer; "
     "do not start a print or modify the source while a file fix is running. "

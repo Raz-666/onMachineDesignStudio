@@ -119,6 +119,50 @@ class ManualTopSlot(unittest.TestCase):
                                                  candidate['upper'],clearance=.099999)
                     self.assertGreaterEqual(sum(b-a for a,b in pieces),.999999)
 
+    def test_sampled_passage_estimate_uses_actual_entry_and_is_not_a_gate(self):
+        from r2_coin_top_slot import make_searched_top_slot
+        with tempfile.TemporaryDirectory() as d:
+            src=self.make_range(d);before=src.read_bytes();out=Path(d)/'estimated.gcode'
+            candidate,count=make_searched_top_slot(src,out,bead_width=.6,depth=.8,
+                clearance=.1,zhop='off',passage_layer_height=.2)
+            self.assertGreater(count,0);self.assertEqual(before,src.read_bytes())
+            text=out.read_text()
+            self.assertIn('sampled COIN path estimate: too_short:',text)
+            self.assertIn('entry Z %.4f, axis %s' % (candidate['surface_max'],candidate['axis']),text)
+            self.assertIn('NOT a physical fit or cavity proof',text)
+            self.assertEqual('same',gcode_meta.finalize(str(out),force_generated=True))
+            second=Path(d)/'second.gcode'
+            make_manual_top_slot(out,second,(105,116,3.5),(130,120,4.2),clearance=.2,zhop='off')
+            self.assertNotIn('sampled COIN path estimate:',second.read_text())
+            for value in (0,-1,float('nan'),True):
+                invalid=Path(d)/('invalid-%s.gcode'%value)
+                with self.assertRaises(ValueError):
+                    make_searched_top_slot(src,invalid,bead_width=.6,depth=.8,clearance=.1,
+                                           zhop='off',passage_layer_height=value)
+                self.assertFalse(invalid.exists())
+
+    def test_passage_estimator_receives_cut_paths_and_unknown_does_not_block(self):
+        from unittest.mock import patch
+        from r2_coin_top_slot import make_searched_top_slot
+        with tempfile.TemporaryDirectory() as d:
+            src=self.make_range(d);out=Path(d)/'estimated.gcode';calls=[]
+            def estimate(factory,center,side,**params):
+                calls.append((list(factory()),center,side,params))
+                raise ValueError('arc model unavailable\nextra detail')
+            with patch('r2_coin_clearance.estimate_straight_passage',side_effect=estimate):
+                candidate,count=make_searched_top_slot(src,out,bead_width=.6,depth=.8,
+                    clearance=.1,zhop='off',passage_layer_height=.2)
+            self.assertGreater(count,0);self.assertEqual(1,len(calls))
+            body,center,side,params=calls[0]
+            self.assertEqual('top',side);self.assertEqual(candidate['axis'],params['coin_axis'])
+            self.assertEqual(candidate['surface_max'],params['entry_z'])
+            self.assertEqual((.6,.2),(params['bead_width'],params['layer_height']))
+            self.assertEqual(((candidate['lower'][0]+candidate['upper'][0])/2,
+                              (candidate['lower'][1]+candidate['upper'][1])/2),center)
+            self.assertTrue(any(line.lstrip().startswith('G1 ') for line in body))
+            self.assertIn('unknown: arc model unavailable extra detail',out.read_text())
+            self.assertTrue(out.exists())
+
     def test_searched_cut_source_revision_and_no_candidate_do_not_publish(self):
         from unittest.mock import patch
         import r2_coin_top_slot as coin
@@ -153,14 +197,19 @@ class ManualTopSlot(unittest.TestCase):
             script=Path(__file__).with_name('r2_coin_top_slot.py')
             args=[sys.executable,str(script),str(src),str(out),'--auto','--bead-width','.6',
                   '--depth','.8','--clearance','.1','--zhop-off']
-            result=subprocess.run(args,capture_output=True,text=True)
+            result=subprocess.run(args+['--passage-layer-height','.2'],capture_output=True,text=True)
             self.assertEqual(0,result.returncode,result.stderr)
             self.assertIn('Sampled candidate',result.stdout);self.assertEqual(before,src.read_bytes())
+            self.assertIn('sampled COIN path estimate:',out.read_text())
             output=out.read_bytes();self.assertIn(b'passage NOT verified',output)
             retry=subprocess.run(args,capture_output=True,text=True)
             self.assertNotEqual(0,retry.returncode);self.assertEqual(output,out.read_bytes())
             invalid=subprocess.run(args+['--lower','1','2','3'],capture_output=True,text=True)
             self.assertNotEqual(0,invalid.returncode);self.assertEqual(output,out.read_bytes())
+            invalid_out=Path(d)/'invalid.gcode'
+            invalid_args=args.copy();invalid_args[3]=str(invalid_out)
+            result=subprocess.run(invalid_args+['--passage-layer-height','0'],capture_output=True,text=True)
+            self.assertNotEqual(0,result.returncode);self.assertFalse(invalid_out.exists())
 
     def test_documents_identify_searched_path_and_its_limits(self):
         from pypdf import PdfReader

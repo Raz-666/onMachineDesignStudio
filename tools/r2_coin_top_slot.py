@@ -55,7 +55,7 @@ def _hop_contract(zhop, z_max):
 def make_manual_top_slot(source, destination, lower, upper, *, clearance,
                          zhop, z_max=None, arc_resolution=None,
                          expected_source_sha256=None, require_changed=False,
-                         search_info=None):
+                         search_info=None, passage_info=None):
     """Write a manually positioned experimental cut to a new Range file.
 
     `zhop` is either 'off' or a positive height in mm; the latter requires the
@@ -79,7 +79,9 @@ def make_manual_top_slot(source, destination, lower, upper, *, clearance,
     # Any old estimated passage describes a different geometry. Other Range
     # notes, including unsuccessful body hollowing, remain useful and intact.
     def keep(line):
-        return not (line.startswith('; R2-RANGE note: COIN ') and 'path estimate:' in line)
+        return not (('path estimate:' in line) and
+                    (line.startswith('; R2-RANGE note: COIN ') or
+                     line.startswith('; R2-RANGE sampled COIN path estimate:')))
     prefix = [line for line in lines[:start+1] if keep(line)]
     body = [line for line in lines[start+1:end] if keep(line)]
     suffix = [line for line in lines[end:] if keep(line)]
@@ -98,6 +100,28 @@ def make_manual_top_slot(source, destination, lower, upper, *, clearance,
         note += ('; R2-RANGE sampled COIN search: bead %.4fmm, grid %.4fmm, rim %d cells, '
                  'height span %.4fmm; solid infill may be internal; surface and coin passage NOT verified\n' %
                  (width, cell, rim, span))
+    if passage_info is not None:
+        from r2_coin_clearance import estimate_straight_passage
+        center, axis, entry_z, width, layer_height = passage_info
+        try:
+            estimate=estimate_straight_passage(lambda: iter(result),center,'top',
+                bead_width=width,layer_height=layer_height,coin_axis=axis,entry_z=entry_z)
+            state=estimate['status']
+            if state in ('blocked','uncertain'):
+                detail='%s: %s at body line %d' % (state,estimate['role'],estimate['line'])
+            elif state=='too_short':
+                detail='too_short: %.2fmm below entry' % estimate['height']
+            elif state=='clear':
+                detail='no paths found in straight upright corridor'
+            else:
+                detail='unknown: '+estimate.get('reason','not computed')
+        except (ValueError,UnicodeError) as exc:
+            detail='unknown: '+str(exc)
+        # Generated comments never carry untrusted newlines from parser errors.
+        detail=' '.join(detail.split())[:200]
+        note += ('; R2-RANGE sampled COIN path estimate: %s; entry Z %.4f, axis %s, '
+                 'bead %.4f, layer %.4f mm; fixed upright route, no-hop model with 6.2mm Z uncertainty; '
+                 'NOT a physical fit or cavity proof\n' % (detail,entry_z,axis,width,layer_height))
     # Materialize only in a private file in the output directory; finalize
     # derived metadata before linking, and never overwrite a destination.
     fd, temporary = tempfile.mkstemp(prefix='.r2coin3d-', suffix='.gcode',
@@ -140,17 +164,29 @@ def suggest_top_slot(source, *, bead_width, depth, clearance, zhop, z_max=None,
 
 def make_searched_top_slot(source, destination, *, bead_width, depth, clearance,
                            zhop, z_max=None, arc_resolution=None, cell_size=1.0,
-                           rim_cells=1, max_height_span=2.0):
+                           rim_cells=1, max_height_span=2.0, passage_layer_height=None):
     """Search and publish an experimental 3-D cut, with no automatic print start."""
+    if passage_layer_height is not None:
+        if isinstance(passage_layer_height,bool):raise ValueError('invalid passage layer height')
+        try: passage_layer_height=float(passage_layer_height)
+        except (TypeError,ValueError,OverflowError) as exc:raise ValueError('invalid passage layer height') from exc
+        if not math.isfinite(passage_layer_height) or passage_layer_height<=0:
+            raise ValueError('invalid passage layer height')
     candidate, digest = suggest_top_slot(source, bead_width=bead_width, depth=depth,
         clearance=clearance, zhop=zhop, z_max=z_max, arc_resolution=arc_resolution,
         cell_size=cell_size, rim_cells=rim_cells, max_height_span=max_height_span)
     if candidate is None:
         raise ValueError('no suitable sampled top surface found')
+    passage_info=None
+    if passage_layer_height is not None:
+        lo,hi=candidate['lower'],candidate['upper']
+        passage_info=(((lo[0]+hi[0])/2,(lo[1]+hi[1])/2),candidate['axis'],
+                      candidate['surface_max'],float(bead_width),passage_layer_height)
     count = make_manual_top_slot(source, destination, candidate['lower'], candidate['upper'],
         clearance=clearance, zhop=zhop, z_max=z_max, arc_resolution=arc_resolution,
         expected_source_sha256=digest, require_changed=True,
-        search_info=(float(bead_width), float(cell_size), rim_cells, float(max_height_span)))
+        search_info=(float(bead_width), float(cell_size), rim_cells, float(max_height_span)),
+        passage_info=passage_info)
     return candidate, count
 
 
@@ -166,6 +202,7 @@ def main(argv=None):
     parser.add_argument('--cell-size', type=float, default=1.0, help='sample grid spacing in mm (default 1)')
     parser.add_argument('--rim-cells', type=int, default=1, help='sampled border width in cells (default 1)')
     parser.add_argument('--height-span', type=float, default=2.0, help='maximum sampled height difference in mm')
+    parser.add_argument('--passage-layer-height', type=float, help='assumed layer height for a non-blocking straight passage estimate (auto only)')
     parser.add_argument('--clearance', type=float, required=True, help='additional cut clearance in mm')
     hops = parser.add_mutually_exclusive_group(required=True)
     hops.add_argument('--zhop-off', action='store_true', help='explicitly assume the printer Z-hop is off')
@@ -181,13 +218,14 @@ def main(argv=None):
             candidate, count = make_searched_top_slot(args.source, args.destination,
                 bead_width=args.bead_width, depth=args.depth, clearance=args.clearance,
                 zhop=hop, z_max=args.z_max, arc_resolution=args.arc_resolution,
-                cell_size=args.cell_size, rim_cells=args.rim_cells, max_height_span=args.height_span)
+                cell_size=args.cell_size, rim_cells=args.rim_cells, max_height_span=args.height_span,
+                passage_layer_height=args.passage_layer_height)
             print('Sampled candidate %s: %s to %s, surface %.3f..%.3f mm' %
                   (candidate['axis'],candidate['lower'],candidate['upper'],
                    candidate['surface_min'],candidate['surface_max']))
         else:
-            if args.lower is None or args.upper is None or args.bead_width is not None or args.depth is not None:
-                raise ValueError('manual cut needs --lower and --upper; --depth and --bead-width require --auto')
+            if args.lower is None or args.upper is None or args.bead_width is not None or args.depth is not None or args.passage_layer_height is not None:
+                raise ValueError('manual cut needs --lower and --upper; --depth, --bead-width and --passage-layer-height require --auto')
             count = make_manual_top_slot(args.source, args.destination, args.lower, args.upper,
                 clearance=args.clearance, zhop=hop, z_max=args.z_max, arc_resolution=args.arc_resolution)
     except (OSError, ValueError, RuntimeError, UnicodeError) as exc:
