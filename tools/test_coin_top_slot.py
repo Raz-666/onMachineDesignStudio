@@ -87,6 +87,94 @@ class ManualTopSlot(unittest.TestCase):
             self.assertTrue(out.exists());self.assertEqual(before,src.read_bytes())
             self.assertEqual('same',gcode_meta.finalize(str(out),force_generated=True))
 
+    def test_searched_cut_actual_range_publishes_and_retains_protected_roles(self):
+        from r2_coin_top_slot import make_searched_top_slot
+        from r2_coin_geometry import outside_box_intervals
+        with tempfile.TemporaryDirectory() as d:
+            src=self.make_range(d);before=src.read_bytes();out=Path(d)/'searched.gcode'
+            candidate,count=make_searched_top_slot(src,out,bead_width=.6,depth=.8,
+                                                   clearance=.1,zhop='off')
+            self.assertGreater(count,0);self.assertEqual(before,src.read_bytes())
+            text=out.read_text();self.assertIn('sampled 3D COIN',text)
+            self.assertIn('solid infill may be internal',text)
+            self.assertIn('cavity, fit and roof NOT verified',text)
+            self.assertEqual('same',gcode_meta.finalize(str(out),force_generated=True))
+            opts=dict(initial_retract=0,paired_r2_retract=True,r2_zhop_disabled=True)
+            old=reconstruct_deposition(self.body(src),**opts)
+            new=reconstruct_deposition(self.body(out),**opts)
+            for role in ('WALL-OUTER','WALL-INNER','SUPPORT','SURFACE-BOTTOM'):
+                self.assertEqual([(s['start'],s['end'],s['e']) for s in old if s['role']==role],
+                                 [(s['start'],s['end'],s['e']) for s in new if s['role']==role])
+            self.assertLess(sum(s['e'] for s in new),sum(s['e'] for s in old))
+            old_by_z={};new_by_z={}
+            for seq,by_z in ((old,old_by_z),(new,new_by_z)):
+                for seg in seq:
+                    if seg['role'] in ('SURFACE-TOP','INFILL-SOLID','INFILL-SPARSE','INFILL'):
+                        z=round(seg['start'][2],4);by_z[z]=by_z.get(z,0)+seg['e']
+            self.assertGreaterEqual(sum(old_by_z[z]>new_by_z.get(z,0)+1e-7 for z in old_by_z),2)
+            # Every eligible deposition in the output stays out of the cut.
+            for seg in new:
+                if seg['role'] in ('SURFACE-TOP','INFILL-SOLID','INFILL-SPARSE','INFILL'):
+                    pieces=outside_box_intervals(seg['start'],seg['end'],candidate['lower'],
+                                                 candidate['upper'],clearance=.099999)
+                    self.assertGreaterEqual(sum(b-a for a,b in pieces),.999999)
+
+    def test_searched_cut_source_revision_and_no_candidate_do_not_publish(self):
+        from unittest.mock import patch
+        import r2_coin_top_slot as coin
+        with tempfile.TemporaryDirectory() as d:
+            src=self.make_range(d);out=Path(d)/'searched.gcode'
+            real=coin.suggest_top_slot
+            def changed(*args,**kwargs):
+                c,digest=real(*args,**kwargs)
+                src.write_bytes(src.read_bytes()+b'; changed after search\\n')
+                return c,digest
+            with patch.object(coin,'suggest_top_slot',side_effect=changed):
+                with self.assertRaisesRegex(ValueError,'source changed'):
+                    coin.make_searched_top_slot(src,out,bead_width=.6,depth=.8,clearance=.1,zhop='off')
+            self.assertFalse(out.exists());self.assertFalse(list(Path(d).glob('.r2coin3d-*')))
+            with patch.object(coin,'suggest_top_slot',return_value=(None,'digest')):
+                with self.assertRaisesRegex(ValueError,'no suitable'):
+                    coin.make_searched_top_slot(src,out,bead_width=.6,depth=.8,clearance=.1,zhop='off')
+            self.assertFalse(out.exists())
+            candidate={'axis':'X','lower':(0,0,1),'upper':(28,5,2),
+                       'surface_min':2,'surface_max':2}
+            import hashlib
+            digest=hashlib.sha256(src.read_bytes()).hexdigest()
+            with patch.object(coin,'suggest_top_slot',return_value=(candidate,digest)), \
+                 patch.object(coin,'rewrite_top_slot_block',return_value=([],0)):
+                with self.assertRaisesRegex(ValueError,'did not intersect'):
+                    coin.make_searched_top_slot(src,out,bead_width=.6,depth=.8,clearance=.1,zhop='off')
+            self.assertFalse(out.exists())
+
+    def test_searched_cli_requires_inputs_and_never_overwrites(self):
+        with tempfile.TemporaryDirectory() as d:
+            src=self.make_range(d);before=src.read_bytes();out=Path(d)/'auto.gcode'
+            script=Path(__file__).with_name('r2_coin_top_slot.py')
+            args=[sys.executable,str(script),str(src),str(out),'--auto','--bead-width','.6',
+                  '--depth','.8','--clearance','.1','--zhop-off']
+            result=subprocess.run(args,capture_output=True,text=True)
+            self.assertEqual(0,result.returncode,result.stderr)
+            self.assertIn('Sampled candidate',result.stdout);self.assertEqual(before,src.read_bytes())
+            output=out.read_bytes();self.assertIn(b'passage NOT verified',output)
+            retry=subprocess.run(args,capture_output=True,text=True)
+            self.assertNotEqual(0,retry.returncode);self.assertEqual(output,out.read_bytes())
+            invalid=subprocess.run(args+['--lower','1','2','3'],capture_output=True,text=True)
+            self.assertNotEqual(0,invalid.returncode);self.assertEqual(output,out.read_bytes())
+
+    def test_documents_identify_searched_path_and_its_limits(self):
+        from pypdf import PdfReader
+        root=Path(__file__).resolve().parent.parent
+        text=(root/'MANUAL.md').read_text()
+        self.assertIn('--auto --bead-width MM --depth MM',text)
+        self.assertIn('solid infill',text.lower())
+        self.assertIn('not integrated into the Range menu',text)
+        for name in ('RANGE.pdf','MANUAL.pdf'):
+            with self.subTest(name=name):
+                pdf='\n'.join(p.extract_text() or '' for p in PdfReader(root/name).pages)
+                self.assertIn('r2_coin_top_slot.py',pdf)
+                self.assertIn('--auto',pdf)
+
     def test_fixed_hop_model_is_explicit_and_recorded(self):
         with tempfile.TemporaryDirectory() as d:
             src=self.make_range(d);out=Path(d)/'hop.gcode'

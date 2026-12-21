@@ -20,7 +20,10 @@ ist gepusht. Lokaler Workflow 167/167 auf unverändertem Stand, Makro 2090/2090,
 Megatest 224 Läufe/237 Dateien/0 Fehler. GitHub-CI `50633970770` wurde als
 completed/success bestätigt. Dies ist kein Hardwaretest und noch kein neues Update.
 
-**Nächster Block, uncommittiert:** Generic-Bricks- und Figuren-Presets sind im
+**Abgeschlossener Preset-Block:** Commit `0390901e0515a0eb5584bc023c0cd43aedbfe99b` ist gepusht;
+lokal 167/167 Workflow-Kommandos auf unverändertem Stand, Makro 2090/2090 und
+Megatest 224/237/0. GitHub-CI `50680864291` ist completed/success. Generic-Bricks-
+und Figuren-Presets sind im
 LCD und Web zugänglich; auch der zuvor sichtbare Kit-Presetpfad wurde geprüft.
 Neue Presets speichern die angezeigten Standardwerte auch bei frischer Installation.
 Bricks-Presets umfassen die Schichthöhe, aber nicht die Teileliste. Figuren- und
@@ -34,13 +37,25 @@ Tests prüfen Einstellungen, unveränderte Liste/Quelle, Doppelbestätigung und
 manuellen Start. Figuren-/Botanicals-Dokumentation von alten Passungs- und
 Pauschalsperrbehauptungen bereinigt; PDFs und Web-Export aktualisiert. Gezielte
 Suite 46/46 und isolierter Makronachlauf 2090/2090 bestanden; nach der letzten
-PDF-Textergänzung weitere Dokument-/Presettests 15/15 bestanden. Vollständigen
-lokalen Workflow vor jedem Push ausführen, danach GitHub-CI bis completed/success
-überwachen. Erster Freeze 166/167: ein Katalogtest verlangte weiterhin das
-versteckte Figuren-Presetmenü. Erwartung auf den neu aktivierten Pfad aktualisiert;
-gezielte Katalog-/Preset-/Queueprüfungen 60/60. Danach ist der gesamte Workflow
-erneut auf unverändertem Stand nötig. Andere deaktivierte Gruppen und dynamische
-Gates sind nicht damit vollständig geprüft.
+PDF-Textergänzung weitere Dokument-/Presettests 15/15 bestanden. Erster Freeze
+166/167: ein Katalogtest verlangte weiterhin das versteckte Figuren-Presetmenü.
+Nach Korrektur des Testvertrags bestand der vollständige Nachlauf 167/167 und die
+oben genannte GitHub-CI. Andere deaktivierte Gruppen und dynamische Gates sind nicht
+damit vollständig geprüft.
+
+**Neuer Range-Block, uncommittiert:** Der experimentelle Terminal-3D-Schnitt kann
+nun optional markierte Top-/Solid-Infill-Bahnen rasterbasiert nach einem hohen,
+in X oder Y orientierten Kandidaten durchsuchen und über mehrere Z-Höhen schneiden.
+Der Nutzer muss Breite, Tiefe und Z-Hop explizit angeben. Der Pfad ist getrennt
+vom normalen Range-Menü; Außenfläche, verbundener Innenraum, Münzpassage,
+Tragfähigkeit und physische Passung sind nicht nachgewiesen. Quelle und vorhandene
+Ausgaben bleiben erhalten, zwischen Suche und Schnitt wird die Quellen-SHA geprüft.
+Nähere Grenzen und Aufruf: `RANGE-SPARDOSE-ANFORDERUNG-2026-12-12.md`,
+`MANUAL.md`, `RANGE.pdf`. Gezielter Range-/COIN-/Paketlauf 119/119 vor den
+letzten zusätzlichen Grenztests; danach Such-/Terminal-/Paket-/PDF-Prüfung 35/35
+und Range-Golden 23/23.
+Vor Push vollständigen Workflow auf identischem Freeze, danach GitHub-CI bis
+completed/success überwachen. Nicht als fertige Spardose oder .109-Freigabe ausgeben.
 
 ### Vorrang: Botanicals und Teilaufträge
 

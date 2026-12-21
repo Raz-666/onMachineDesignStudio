@@ -4590,7 +4590,7 @@ Diagnostics: SHOW_STATUS · SELF_TEST · KAMP_STATUS · HOST_CHECK (Pi health) �
 | which g-code files are outdated | System > File check — console lists every file; Retag old (2×) upgrades them |
 | printer off, Pi stays on | PRINTER_POWER_OFF (console — needs the relay, ch. 26) |
 
-**Experimental manual 3D COIN cut (terminal, not a menu action):** From the
+**Experimental 3D COIN cut (terminal, not a menu action):** From the
 installed package directory run `python3 tools/r2_coin_top_slot.py --help`.
 Choose a generated Range file, a new output name, and a three-dimensional
 cutting box in the G-code's millimetre coordinates. For example, the command
@@ -4600,14 +4600,20 @@ Z-hop is actually off. Otherwise use the actual fixed `--zhop MM --z-max MM`;
 if arcs occur, supply the printer's actual `--arc-resolution MM`. The R2
 retract macros and the tool's stated assumptions must match the printer.
 
-This is a manually positioned experimental cut through labelled top/infill
-paths, potentially over several layers, **not** automatic surface selection.
-Walls, bottom and supports are retained and may therefore still block the
-opening. Bead clearance, roof support, connected cavity, collisions, coin fit
-and printability are not verified. Inspect the output and choose whether to
-test print it. Input and existing outputs are not overwritten; no print starts
-automatically. Input is limited to 8 MiB; this in-memory tool has not been
-benchmarked on a Raspberry Pi.
+Alternatively, `--auto --bead-width MM --depth MM --clearance MM --zhop-off`
+replaces `--lower`/`--upper` with a bounded search for a high rectangular
+candidate in both orientations. Supply the actual assumed bead width and cut
+depth. The search samples labelled top and solid-infill paths: solid infill
+may be inside the object, and sampled cell centres do not prove a surface.
+It may miss usable locations or reject files exceeding its work limits.
+
+Both modes cut labelled top/infill paths, potentially over several layers.
+Walls, bottom and supports are retained and can still block the opening. The
+search is not integrated into the Range menu. Surface exposure, roof support,
+connected cavity, collisions, coin fit and printability are **not verified**.
+Inspect the output and choose whether to test print it. Input and existing
+outputs are not overwritten; no print starts automatically. Input is limited
+to 8 MiB; this in-memory tool has not been benchmarked on a Raspberry Pi.
 
 **Mainsail — the 20 you will actually use**
 

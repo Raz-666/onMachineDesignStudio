@@ -120,6 +120,21 @@ class FullPackage(unittest.TestCase):
             for name in required:
                 self.assertIn(builder.PREFIX+'tools/'+name,z.namelist())
 
+    def test_sampled_coin_tool_requires_committed_surface_modules(self):
+        self.put('tools/r2_coin_top_slot.py','from r2_coin_surface import propose_top_slot\n')
+        required=('r2_coin_rewrite.py','r2_coin_geometry.py','r2_coin_path.py',
+                  'r2_path_preview.py','r2_shadow.py','r2_output_group.py','gcode_meta.py')
+        for name in required:self.put('tools/'+name,'# dependency\n')
+        self.git('add','.');self.git('commit','-qm','Sampled coin tool')
+        for name in ('r2_coin_surface.py','r2_coin_clearance.py','r2_range_openings.py'):
+            self.put('tools/'+name,'# untracked surface dependency\n')
+        with self.assertRaisesRegex(ValueError,'surface search modules'):self.build()
+        self.git('add','tools/r2_coin_surface.py','tools/r2_coin_clearance.py','tools/r2_range_openings.py')
+        self.git('commit','-qm','Include surface dependencies')
+        with zipfile.ZipFile(self.build()) as z:
+            for name in ('r2_coin_surface.py','r2_coin_clearance.py','r2_range_openings.py'):
+                self.assertIn(builder.PREFIX+'tools/'+name,z.namelist())
+
     def test_root_link_dependency_must_be_in_committed_package(self):
         self.put('tools/r2_postproc.py', self.files['tools/r2_postproc.py'] +
                  'from r2_root_links import sync_root_links\n')

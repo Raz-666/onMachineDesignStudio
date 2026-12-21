@@ -64,7 +64,7 @@ jobs:
           python3 tools/test_shape_stencil_regressions.py
           python3 tools/test_live_feature_sliced.py
           python3 tools/test_range_texture_handoff.py
-          PYTHONPATH="tools${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest test_range_openings_integration test_range_openings_geometry test_coin_passage test_coin_rewrite test_coin_path test_coin_geometry test_coin_clearance test_coin_top_slot
+          PYTHONPATH="tools${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest test_range_openings_integration test_range_openings_geometry test_coin_passage test_coin_rewrite test_coin_path test_coin_geometry test_coin_clearance test_coin_top_slot test_coin_surface
           python3 tools/test_texture_contour_normals.py
           python3 tools/test_texture_geometry_safety.py
           python3 tools/test_transform_safety.py

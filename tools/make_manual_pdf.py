@@ -1587,6 +1587,11 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "keep-out: label and screw holes, the cable-tie head channel and loop slot, the gasket groove, the "
     "backplate keyhole and stud holes, the frame view opening and the bridge-test spans. FLAT gaskets "
     "and lithophanes have no openings at all — one continuous bead per layer, nothing to cross."),
+  P('Experimental 3D COIN terminal tool: python3 tools/r2_coin_top_slot.py --help. A manual '
+    'box or the bounded --auto top/solid-infill sampling search can cut across layers in a '
+    'separate Range file. Specify the actual assumed bead width, depth and Z-hop model. The '
+    'search is not part of the Range menu and does not prove an exterior surface, connected '
+    'cavity, roof support or coin fit. Inspect the file; no automatic print starts.'),
   P('New queued generator and modifier jobs keep their configured bed boundaries and nozzle diameter '
     'from submission, alongside the selected job settings. Later configuration changes apply to '
     'new jobs. Older queued records without a snapshot use their existing compatibility path.'),

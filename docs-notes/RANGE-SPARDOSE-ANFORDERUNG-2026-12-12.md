@@ -2,6 +2,26 @@
 
 ## Aktuell: Testzugang wieder geöffnet
 
+**Neuer Offline-Versuch, noch uncommittiert:** `r2_coin_top_slot.py --auto`
+probiert beide Schlitzrichtungen auf einem begrenzten Raster anhand markierter
+Top- und Solid-Infill-Bahnen. Ein vollständig abgetasteter Rand und eine obere
+Höhendifferenz begrenzen die Kandidaten; kleine höchste Inseln werden übergangen.
+Geschützte/unbekannte Bahnen im Schnitt und Bahnen über der Kandidatenöffnung
+verwerfen den jeweiligen Kandidaten. Die Ausgangsdatei wird nach der Suche per
+SHA-256 gegen die Schnittdatei geprüft; erst danach wird ohne Überschreiben
+publiziert. Die Breite, Schnitttiefe und das tatsächliche Z-Hop-Modell muss der
+Nutzer angeben. Der Schnitt geht gegebenenfalls über mehrere Z-Schichten und
+ändert nur Top-/Infill-Rollen. Er startet keinen Druck.
+
+**Grenzen:** Solid-Infill kann innen liegen, Rasterpunkte beweisen keine
+zusammenhängende Oberfläche; Bahnbreite, Maschinenzustand und vorhandene Tags
+sind Annahmen. Nur bis zu 16 hohe Kandidaten je Ausrichtung werden geprüft.
+Kein Nachweis für Außenfläche, verbundenen Hohlraum, Münzpassage, Tragfähigkeit,
+Kollisionen oder physische Passung. Bei unbekannten/zu umfangreichen Daten kann
+der Versuch ohne Ausgabe scheitern. Es ist keine Integration in die normale
+Range-Menü-/Queuefunktion und keine automatische Druckfreigabe. Der bisherige
+planare COIN-Pfad bleibt unverändert und nutzbar.
+
 Auf ausdrückliche Nutzeranweisung ist die COIN-Sperre aufgehoben. Boden- und
 Deckelschlitz können als Range-Datei erstellt und praktisch getestet werden.
 Der vorhandene Stand bevorzugt einen mittigen Schlitz in der erzeugten Boden-

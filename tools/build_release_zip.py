@@ -235,6 +235,12 @@ def build_zip(version,ref='HEAD',output_dir=None):
             'tools/r2_path_preview.py', 'tools/r2_shadow.py', 'tools/r2_output_group.py', 'tools/gcode_meta.py',
             'tools/r2_postproc.py'} <= selected:
         raise ValueError('Committed manual 3D coin tool requires its runtime modules')
+    if 'tools/r2_coin_top_slot.py' in selected:
+        coin_tool = subprocess.check_output(['git', 'show', revision + ':tools/r2_coin_top_slot.py'], cwd=REPO)
+        if (b'from r2_coin_surface import' in coin_tool and not {
+                'tools/r2_coin_surface.py', 'tools/r2_coin_clearance.py',
+                'tools/r2_range_openings.py'} <= selected):
+            raise ValueError('Committed sampled 3D coin tool requires its surface search modules')
     if needs_range_openings and 'tools/r2_range_openings.py' not in selected:
         raise ValueError('Committed postprocessor requires range opening geometry')
     if needs_scale_profile and 'tools/r2_scale_profile.py' not in selected:
