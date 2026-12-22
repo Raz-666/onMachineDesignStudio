@@ -1428,6 +1428,10 @@ check('T6d matcher: broadened to ANY r2_postproc name (stray copies '
       and pp._cmdline_is_watcher(b'python3 /x/r2_postproc_old.py -w /g')
       and not pp._cmdline_is_watcher(b'python3 /x/r2_menu.py')
       and not pp._cmdline_is_watcher(b'nano printer.cfg'))
+check('T6d matcher: one-shot and generator CLI are not persistent daemons',
+      not pp._cmdline_is_watcher(b'python3 /x/r2_postproc.py --watch /g --once')
+      and not pp._cmdline_is_watcher(b'python3 /x/r2_postproc.py --shape square')
+      and pp._cmdline_is_watcher(b'python3\x00/x/r2_postproc.py\x00--watch\x00/g\x00'))
 
 # ---- R223 (.136u): the .136s field log - the photo build RAM collapse ---
 # A string-art PHOTO job decoded a full-res JPEG into 300MB+ of python

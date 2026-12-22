@@ -30,21 +30,32 @@ def intersects_box(a,b,lo,hi):
 
 
 def estimate_straight_passage(block_factory, center, side, *, bead_width, layer_height,
-                              hop_uncertainty=6.2, tick=None, coin_axis='X', entry_z=None):
+                              hop_uncertainty=6.2, tick=None, coin_axis='X', entry_z=None,
+                              reach_bottom=False, hop_model=None, arc_resolution=None):
     """Estimate whether an upright 2-euro bounding box has a vertical route.
 
     block_factory opens a fresh complete self-contained G-code iterable each
     time. The caller closes any file and must ensure both iterations refer to
-    the same immutable bytes. G10/G11 are analysed under the paired R2 no-hop
-    model; `hop_uncertainty` enlarges Z to cover possible real hop differences.
-    A collision only in the Z uncertainty band is reported as uncertain, not a
-    confirmed collision; a later core collision still takes precedence.
+    the same immutable bytes. `hop_uncertainty` enlarges Z as an additional
+    uncertainty band; it cannot cover all deviations from the model. By default
+    paired G10/G11 use the R2 no-hop model. `hop_model` can instead
+    specify the validated fixed-hop contract from the caller, and arcs require
+    the actual machine `arc_resolution`. A collision only in the Z uncertainty
+    band is reported as uncertain, not a confirmed collision; a later core
+    collision still takes precedence.
     XY footprint is 27.75 x 4.20 mm for axis X and 4.20 x 27.75 mm for Y.
     The comparison allows 0.003 mm coordinate rounding at the boundary; it is
     not a physical dimensional guarantee. For a sampled top slot, entry_z
-    selects the actual sampled elevation rather than the object's highest Z;
-    it does not establish that the entry is exterior or connects to a cavity.
+    selects the actual sampled elevation rather than the object's highest Z.
+    With reach_bottom, sweep the same upright box from entry down to one
+    assumed layer height above the lowest labelled object path. This may find
+    obstructions below the initial coin-sized entry corridor; it does not prove
+    that the destination is inside a cavity, that the entry is exterior, or
+    that the printed object matches this deposition model. The bounding box
+    intentionally over-approximates a coin, and no rotation is considered.
     """
+    if type(reach_bottom) is not bool or (reach_bottom and side != 'top'):
+        raise ValueError('invalid passage destination')
     if isinstance(entry_z, bool):raise ValueError('invalid passage entry')
     try: cx,cy=map(float,center);width=float(bead_width);height=float(layer_height);unc=float(hop_uncertainty);entry=float(entry_z) if entry_z is not None else None
     except (TypeError, ValueError, OverflowError) as exc:raise ValueError('invalid passage parameters') from exc
@@ -52,7 +63,17 @@ def estimate_straight_passage(block_factory, center, side, *, bead_width, layer_
     if (not all(math.isfinite(v) for v in (cx,cy,width,height,unc)) or width<=0 or height<=0 or unc<0 or side not in ('floor','top') or axis not in ('X','Y') or
             (entry is not None and (not math.isfinite(entry) or side!='top'))):
         raise ValueError('invalid passage parameters')
-    opts=dict(initial_retract=0,paired_r2_retract=True,r2_zhop_disabled=True,tick=tick)
+    if hop_model is None:
+        hop_model={'r2_zhop_disabled':True}
+    elif not isinstance(hop_model,dict) or not (
+            hop_model=={'r2_zhop_disabled':True} or
+            set(hop_model)=={'r2_zhop_height','r2_z_max'}):
+        raise ValueError('invalid passage Z-hop contract')
+    else:
+        hop_model=dict(hop_model)
+    if isinstance(arc_resolution,bool):raise ValueError('invalid passage arc resolution')
+    opts=dict(initial_retract=0,paired_r2_retract=True,arc_resolution=arc_resolution,
+              tick=tick,**hop_model)
     bottom=math.inf;top=-math.inf;count=0
     unknown_bottom=math.inf;unknown_top=-math.inf
     for seg in iter_reconstruct_deposition(block_factory(),**opts):
@@ -70,14 +91,15 @@ def estimate_straight_passage(block_factory, center, side, *, bead_width, layer_
     if entry is not None and not bottom-.003 <= entry <= top+height+.003:
         return {'status':'unknown','reason':'sampled entry is outside labelled object height'}
     usable_height=(entry if entry is not None else top)-bottom
-    if usable_height < COIN_LENGTH:
+    required=COIN_LENGTH+(height if reach_bottom else 0.)
+    if usable_height < required:
         if unknown_extent:
             return {'status':'unknown','reason':'unclassified deposition extends beyond labelled object height'}
-        return {'status':'too_short','height':usable_height,'required':COIN_LENGTH}
+        return {'status':'too_short','height':usable_height,'required':required}
     if side=='floor': z0,z1=bottom-height, bottom+COIN_LENGTH
     else:
         entry = top if entry is None else entry
-        z0,z1=entry-COIN_LENGTH,entry+height
+        z0,z1=(bottom+height if reach_bottom else entry-COIN_LENGTH),entry+height
     margin=max(0.,width/2-.003)
     halfx,halfy=((COIN_LENGTH/2,COIN_WIDTH/2) if axis=='X' else (COIN_WIDTH/2,COIN_LENGTH/2))
     lo=(cx-halfx-margin,cy-halfy-margin,z0)

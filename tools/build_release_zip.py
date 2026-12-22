@@ -224,6 +224,11 @@ def build_zip(version,ref='HEAD',output_dir=None):
         if product_path(rel):modes[rel]=int(header.split()[0],8)
     selected=set(modes)
     if not selected:raise ValueError('No product files in committed reference')
+    if 'tools/r2_audio_synth.py' in selected:
+        audio_source=subprocess.check_output(['git','show',revision+':tools/r2_audio_synth.py'],cwd=REPO)
+        if b'def render_named(' in audio_source and not {
+                'tools/r2_audio_build.py','tools/r2_voice_library.py'} <= selected:
+            raise ValueError('Committed named audio requires its WAV builder and voice library')
     if 'tools/lego_rebrickable_ldraw_catalog.py' in selected:
         catalog_source = subprocess.check_output(
             ['git', 'show', revision + ':tools/lego_rebrickable_ldraw_catalog.py'], cwd=REPO)
@@ -249,6 +254,10 @@ def build_zip(version,ref='HEAD',output_dir=None):
         raise ValueError('Committed postprocessor requires scale profile interpolation')
     if needs_path_preview and not {'tools/r2_path_preview.py','tools/r2_preview_publish.py','tools/r2_preview_data.py','tools/r2_shadow.py','tools/gcode_meta.py'} <= selected:
         raise ValueError('Committed postprocessor requires perspective preview modules')
+    if 'tools/r2_practical.py' in selected:
+        practical_dependencies=subprocess.check_output(['git','show',revision+':tools/r2_practical.py'],cwd=REPO)
+        if b'from r2_part_alternates import' in practical_dependencies and 'tools/r2_part_alternates.py' not in selected:
+            raise ValueError('Committed practical generator requires alternate-part module')
     if needs_substitution_notes:
         if 'tools/r2_practical.py' not in selected:
             raise ValueError('Committed postprocessor requires practical substitution notes')

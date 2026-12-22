@@ -62,6 +62,26 @@ for _name, _reply in {
 }.items():
     PHRASES[_name] = [sentence + _reply for sentence in PHRASES[_name]]
 
+# Host-only call-and-response tails. UI clicks/confirmation deliberately stay
+# brief; urgent events begin immediately with their original alert motif.
+# The piezo melodies and print-time suppression rules are not changed.
+for _name, _reply in {
+    'r2_heating': [(0,180),(740,190),(988,140),(1318,240)],
+    'r2_hot': [(0,160),(1397,110),(1865,130),(2349,230)],
+    'r2_leveling': [(0,170),(988,130),(1245,160),(1568,250)],
+    'r2_leveled': [(0,150),(1175,120),(1760,130),(2349,230)],
+    'r2_pid': [(0,180),(880,160),(1175,180),(988,240)],
+    'r2_printing': [(0,200),(1046,130),(1568,120),(2093,260)],
+    'r2_pause': [(0,220),(659,200),(784,150),(587,280)],
+    'r2_resume': [(0,160),(1046,140),(1568,140),(2093,230)],
+    'r2_filament': [(0,190),(988,130),(1318,140),(1760,260)],
+    'r2_alarm': [(0,100),(1244,120),(830,180),(1046,200)],
+    'r2_error': [(0,150),(740,180),(523,260)],
+    'r2_notice': [(0,160),(988,160),(1318,220)],
+    'r2_gen': [(0,150),(1175,110),(1760,130),(2349,220)],
+}.items():
+    PHRASES[_name] = [sentence + _reply for sentence in PHRASES[_name]]
+
 # Optional short opening fanfare, not enabled at boot unless explicitly selected.
 # An original space-themed flourish, not a movie soundtrack recording.
 FANFARE = [(392,120),(523,160),(659,160),(784,230),(0,100),(1046,230),(784,130),(1175,300),(0,150)]

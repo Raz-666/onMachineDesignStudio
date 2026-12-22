@@ -3529,15 +3529,17 @@ tests.append(('R82 _label_glyphs: per-font baseline + registry fallback',
     abs(_g82['baseline'] - _pp61.FONT_META_COND['cap']) < 0.01
     and _pp61._label_glyphs('UNSINN')['A'] == _pp61._label_glyphs('SMOOTH')['A'],
     'baseline COND=%.2f' % _g82['baseline']))
+# Repeated runs must not accumulate collision variants in the checkout.
+_label_font_test_dir = _tfcl.mkdtemp()
 for _f82 in ('COND', 'NARROW', 'CAPS'):
-    _o82, _i82 = _pp61.make_labels(['R2-D2'], w=50, h=15, font=_f82)
+    _o82, _i82 = _pp61.make_labels(['R2-D2'], w=50, h=15, font=_f82, out_dir=_label_font_test_dir)
     _t82 = open(_o82).read()
     tests.append(('R82 make_labels builds with font %s' % _f82,
         _t82.count('LAYER_MARK') >= 4 and 'APPLY_TYPE' in _t82,
         _i82.get('font', _f82)))
-_o82a, _i82a = _pp61.make_labels(['X'], w=30, h=10, font='PIXEL')
+_o82a, _i82a = _pp61.make_labels(['X'], w=30, h=10, font='PIXEL', out_dir=_label_font_test_dir)
 _t82a = open(_o82a).read()    # read NOW - the SMOOTH call below writes the SAME filename
-_o82b, _i82b = _pp61.make_labels(['X'], w=30, h=10, font='SMOOTH')
+_o82b, _i82b = _pp61.make_labels(['X'], w=30, h=10, font='SMOOTH', out_dir=_label_font_test_dir)
 _t82b = open(_o82b).read()
 tests.append(('R287 retired PIXEL falls back to SMOOTH (same generated body)',
     _t82a == _t82b and 'font SMOOTH' in _t82a, _t82a[:60]))
@@ -3562,10 +3564,10 @@ tests.append(('R116 fonts: DISTINCT data (no silent SMOOTH fallback)',
     and _pp61.FONT_PLATE['A'][1] != _pp61.FONT_SMOOTH['A'][1]
     and _pp61.FONT_PIXEL['A'][1] != _pp61.FONT_SMOOTH['A'][1], ''))
 tests.append(('R116 make_labels builds with SCRIPT/HAND/PLATE/PIXEL',
-    all(open(_pp61.make_labels(['X'], w=30, h=12, font=_f116)[0]).read().count('LAYER_MARK') >= 4
+    all(open(_pp61.make_labels(['X'], w=30, h=12, font=_f116, out_dir=_label_font_test_dir)[0]).read().count('LAYER_MARK') >= 4
         for _f116 in ('SCRIPT', 'HAND', 'PLATE', 'PIXEL')), ''))
 _o116, _i116 = _pp61.make_labels(
-    ['GARAGE', 'WERKZEUG'], w=60, h=30, font='SMOOTH',
+    ['GARAGE', 'WERKZEUG'], w=60, h=30, font='SMOOTH', out_dir=_label_font_test_dir,
     job_cfgs=[{'font': 'CAPS', 'w': 80, 'h': 40, 'size': 0, 'spacing': 0,
                'stroke': 0, 'mode': 'grow', 'hole_side': 0, 'hole_d': 5},
               {'font': 'SCRIPT', 'w': 60, 'h': 30}])
@@ -3583,8 +3585,8 @@ def _pw116(poly):
 tests.append(('R116 job_cfgs: label cells keep their OWN size (80x40 vs 60x30)',
     len(_polys116) == 2 and _pw116(_polys116[0]) == 80.0 and _pw116(_polys116[1]) == 60.0,
     [_pw116(q) for q in _polys116]))
-_o116u, _ = _pp61.make_labels(['A', 'B'], w=60, h=30, font='SMOOTH')
-_o116v, _ = _pp61.make_labels(['A', 'B'], w=60, h=30, font='SMOOTH', job_cfgs=None)
+_o116u, _ = _pp61.make_labels(['A', 'B'], w=60, h=30, font='SMOOTH', out_dir=_label_font_test_dir)
+_o116v, _ = _pp61.make_labels(['A', 'B'], w=60, h=30, font='SMOOTH', job_cfgs=None, out_dir=_label_font_test_dir)
 tests.append(('R116 job_cfgs=None stays byte-identical (golden safety)',
     open(_o116u).read() == open(_o116v).read(), ''))
 _sr116 = open('tools/r2_postproc.py').read()
@@ -17520,6 +17522,11 @@ for _par135, _items135 in (
     ('__main __live __lmo __vel', ['__accrelease'])):
     _ADDED135 = [p for p in _ADDED135 if p not in [_par135+' '+x for x in _items135]]
 _ADDED135 += ['__main __gen __litho __set __invert', '__main __gen __cpic __set __invert']
+# Experimental Range 3D COIN controls are intentional additions, not a
+# claim that the resulting cavity or physical coin passage is validated.
+_ADDED135 += ['__main __preprint __mods __rng __coin3d'] + [
+    '__main __preprint __mods __rng __coin3d __' + p
+    for p in ('bead', 'clear', 'depth', 'hop', 'info', 'layer', 'mode', 'on', 'zmax')]
 _ADDED135 = sorted(set(_ADDED135))
 # Additions already present in the pre-work branch HEAD are explicitly pinned
 # separately. The unsolicited start-recovery menu was deliberately removed in
@@ -20901,7 +20908,7 @@ tests.append(('R2.14 OBJ export: the mesh keeps the OBJECT and drops the '
     # R238/R2.14: object exports land in STL/ with the .gcode tail (Mainsail
     # shows them, one click) - now the OBJ, the STL is gone
     and _os214.path.isfile(_os214.path.join(_d214, 'STL',
-                                            't214_object.obj.gcode')),
+                                            't214-Obj.obj.gcode')),
     str(_inf214)))
 
 # ---- litho stands -----------------------------------------------------------
@@ -21562,7 +21569,7 @@ tests.append(('R238 watcher: kill channel + auto segment fix + OBJ guards',
     "'genq_kill_nonce'" in _pp238 and 'raise _JobCancelled' in _pp238
     and 'if _mr and _mr > 400.0:' in _pp238
     and "endswith(('.stl.gcode', '.obj.gcode'))" in _pp238
-    and '_object.obj.gcode' in _pp238, ''))
+    and "insert_marker(base, 'Obj') + '.obj.gcode'" in _pp238, ''))
 _tx238b = open('tools/r2_texture.py', encoding='utf-8').read()
 tests.append(('R238 texture: PATTERN_TILT + 27 names + map prepare',
     'PATTERN_TILT' in _tx238b and 'def _map_prepare' in _tx238b

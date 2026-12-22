@@ -15,6 +15,177 @@ Warnungen:** [Agentenübergabe 18.12.](AGENTEN-UEBERGABE-2026-12-18.md).
 
 ## Stand und nächste Schritte (18.12.2026, UTC)
 
+**Freeze-Prüfung / gefundene Fehler:** Ein erster breiter CI-äquivalenter
+Lauf brach im R197-Sweep mit zwei Fehlern ab: Web-G-Code-Auswertung für einen
+Bildalgorithmus und ein gelegentlich vom laufenden Watcher beendeter
+`--once`-Prozess. Drei Algorithmus-Menüaktionen wurden vereinfacht, ohne ihre
+Umschaltreihenfolge zu ändern, und der Prozessscanner unterscheidet nun
+Dauer-Watcher von `--once` und Generator-CLI. Neue LCD-/Web-Gegenproben 8/8,
+Watcher-Prüfungen 9/9 einschließlich echter `/proc`-Kinder und R197 476/476
+bestanden. Der breite Workflow wurde bis zum Makrotest erneut ausgeführt;
+anschließend wurden nach Korrektur zweier Test-Infrastrukturprobleme die
+verbleibenden Schritte erfolgreich nachgeholt: Makrotest 2090/2090, R81
+23/23, R91-Simulationen und Megatest 224 Läufe / 237 Dateien / 0 Fehler.
+Das ist ein aufgeteilter Gesamtlauf, kein einzelner durchgehend grüner Lauf.
+Zuvor bestanden 187 Tests für die neuen Ressourcen-, OBJ-, Praxis-, COIN-,
+Queue- und Audio-/Web-Regressionsblöcke. Hardwaretests stehen aus. Die Befunde
+und die fehlgeschlagenen Läufe werden nicht verschwiegen.
+
+**A38-04 Praxisplatten-Herkunft, laufende Änderung:** Der Slicer soll eine
+geprüfte private Arbeitskopie verwenden; deren Hash steht im erzeugten G-Code
+und im best-effort JSON statt aus einer später veränderten Quelle zu stammen.
+Replay älterer Platten bleibt unverändert. Neue und erweiterte Tests sind
+hinzugefügt, aber noch nicht ausgeführt. Einzelheiten, Kompatibilität und
+Grenzen: [PRAXIS-PLATTEN-HERKUNFT-WIP.md](PRAXIS-PLATTEN-HERKUNFT-WIP.md).
+
+**A38-04 OBJ-Ausgabe, laufende Änderung:** Direkte/alte Exporte sollen private
+OBJ-Dateien vor der No-Clobber-Veröffentlichung prüfen, beim Lesen geänderte
+Quellen ablehnen und Kollisionen am neuesten `Obj`-Marker auflösen; die
+persistente Queue und ihre Vorschau folgen derselben Namenskette. Bekannte
+nichtmannigfaltige Ribbon-Geometrie bleibt ausdrücklich möglich. Die neuen
+Tests und Änderungen sind noch nicht ausgeführt/geprüft; Details und Grenzen:
+[OBJ-AUSGABE-WIP.md](OBJ-AUSGABE-WIP.md).
+
+**A38-15 Ressourceninventar, in Arbeit:** Das neue lesende
+`tools/r2_resource_inventory.py` erfasst Timer-, Neuplanungs- und
+`SAVE_VARIABLE`-Quellstellen mit Dateihashes; erste Zahlen und Grenzen stehen
+in [RESSOURCEN-INVENTAR-WIP.md](RESSOURCEN-INVENTAR-WIP.md). Statische
+Fundstellen sind keine tatsächlichen Schreibfrequenzen oder Pi-Messungen. Die
+neuen Tests und der Gesamtstand sind noch nicht ausgeführt. Der ergänzte
+[.47-Teilabgleich](ARBEITSSTAND-ABGLEICH-WIP.md) ordnet den alten Bericht und
+seine Regressionstestdatei ein, schließt den historischen Gesamtvergleich
+aber nicht ab.
+
+**COIN-Kombinationsfall, laufende Änderung:** Neue Range-Dateien tragen einen
+Diagnosemarker für Bodenmitte und -achse. Ein anschließender 3D-Schnitt soll
+mit eindeutig gültigem Marker und verfügbaren Schätzannahmen den Bodendurchgang
+am geänderten Körper neu schätzen; sonst bleibt die Invalidierungswarnung.
+Deckelwarnungen werden bei neuer Deckelschätzung ersetzt. Die neue Implementierung
+und ihre ergänzten Tests sind noch **nicht geprüft**; MANUAL.pdf und RANGE.pdf
+wurden aus den aktualisierten Generatoren neu erzeugt, ihre fachliche Prüfung
+steht noch aus. Älterer Stand vor dieser
+Änderung: Range-/COIN-Batterie 127/127, R81-Golden 23/23. Kein Hohlraum-,
+Passungs- oder Hardware-Nachweis.
+
+**Geschenkverpackung:** Die vorhandenen Integrations-, atomaren Ausgabe- und
+Handbuchtests bestanden gesammelt 85/85. Dies prüft den aktuellen Offlinepfad,
+nicht die praktische Funktion von Verschlüssen, Griffen oder Faltzonen; die
+Konstruktion und der reale Druck-/Faltversuch bleiben offen.
+
+**Verfügbarkeitsprüfung (aktueller Arbeitsbaum):** Der lesende Audit erkennt
+jetzt auch `enable: {0}` und kommentierte konstante Sperren und ordnet nur
+explizit bekannte alte SD- und Lüfterzeilen als solche ein; neue deaktivierte
+Zeilen unter diesen Eltern bleiben `REVIEW`. Zusätzlich werden literal im LCD
+verwendete Kommandonamen mit Makro-/Shell-Definitionen und einer expliziten
+Klipper-Nativliste abgeglichen. Im aktuellen Baum: 55 direkt abgeschaltete
+Zeilen (47 alte Browserzeilen, 5 alte Lüfterzeilen, 3 ersetzte Stockmenüs),
+keine durch diese Literale verborgenen Kinder, keine unaufgelösten statischen
+Kommandonamen. Das beweist weder aktive Includes, Python-Extras und dynamische
+Gates noch die Laufzeitfunktion. Neun reine Raise-Helfer sind inventarisiert;
+`_iter_source_pts` hat keine direkten AST-Aufrufe im Python-Baum, aber die
+Prüfung erfasst dynamische Aufrufe nicht. Audit-Test 11/11, Menüexport synchron;
+Browser-/Intake-Test 55/55 (der Fehlerlog zum absichtlich entfernten Ordner
+ist Teil eines bestandenen Negativtests). Ein größerer gemeinsamer Queue-/
+Toolchainlauf überschritt das 180-s-Zeitlimit und wurde beendet; daraus liegt
+kein Gesamtergebnis vor; danach bestanden der gezielte Toolchain-Map-Lauf 6/6
+und separat die Toolchain-/Verzweigungs-/Adapter-Suiten mit 171/171. Dieser
+Lauf lief während paralleler COIN-Dateiänderungen und ist kein Freeze-Nachweis.
+Ein Test-ResourceWarning wurde anschließend behoben und der betroffene Einzeltest
+zusammen mit den zwei 3D-Queue-Tests erneut bestanden (3/3).
+
+**Browser-/Dokumentationsabgleich:** Die aktive `Dateien Ordner`-Navigation
+liest acht Einträge je Seite auf Anforderung; Ordner stehen vor Dateien,
+beide nach Namen sortiert, nicht nach Änderungszeit. Der alte vollständige
+Baum-Watcher bleibt geparkt, die begrenzte Root-Link-Synchronisation läuft
+bei zulässiger Idle-Aktualisierung weiterhin separat. Klippers `vsdlist`
+ruft `get_file_list()` ohne Unterverzeichnis-Option auf und zeigt deshalb nur
+Root-Dateien; geprüft gegen Klipper-Quellstand
+`9ef7a5b018ce7e5c35ea1a5f25ffe332d9bf9247`, nicht gegen einen konkreten
+installierten Drucker. Überholte Menü-Kommentare und widersprüchliche
+Handbuchangaben wurden angepasst. Physischer LCD-Test bleibt offen.
+
+**Praxis-Zuverlässigkeitsblock (uncommittiert):** Setup und Update richten die
+Praxisdaten für den Benutzer des `r2-postproc`-Dienstes statt blind für den
+aufrufenden Admin ein; falls nötig erfolgt ein nicht-interaktiver Wechsel,
+sonst eine klare Fehlermeldung. `--check` bleibt lesend und prüft denselben
+Benutzer. Die optionale Beziehungsliste wird begrenzt und ohne Symlink-/FIFO-
+Folgen gelesen und ohne Überschreiben parallel sicher installiert. Ein echter
+Queue-Planungstest mischt Original, Ersatz, unbekannte Quelle und Retry; nach
+Neustart und Entfernen der Beziehungsliste bleibt die kopierte Plattenquelle
+identisch. Gezielter Katalog-/Queue-Block 220/220, Paketabhängigkeiten 2/2;
+der erste Lauf hatte fünf Importfehler wegen fehlendem Shapely im Dev-Venv,
+nach Installation bestanden. Kein Raspberry- oder Passungstest.
+
+**Uncommittierter Praxis-Ersatzblock:** Optionales externes, SHA-geprüftes
+Beziehungsarchiv liefert gerichtete P/M/A-Ersatzkandidaten (maximal vier, keine
+Baugruppenrelationen); jede Geometrie wird wie bisher separat geladen. Setup
+versucht den Download, fehlende/beschädigte Daten blockieren andere Teile nicht;
+keine Downloads im Auftrag. Alternative ID, Relation und Quelle stehen im
+Manifest, Identität/Passung sind unbestätigt. Realer Archivtest zeigte Hinweise
+für 7033, 73590c03a, 88489, 89680 und 98560, aber keine Geometrie- oder
+Passungsbestätigung; 5320, 54001pr0002 und 69948 ohne P/M/A-Kandidat. Neuer
+gezielter Test 6/6 einschließlich Queue-Neustart und eingefrorener Ersatzquelle,
+Alttest 11/11 und Paket-Abhängigkeitstest 1/1. Allgemeine geometrische
+Ähnlichkeitssuche und restliche Anforderungen bleiben offen.
+
+
+**Uncommittierter Topologie-Baustein:** `assess_model_cavity` verknüpft auf
+explizit zertifizierten synthetischen Luft-/Material-/Unbekannt-Voxelgittern
+Münzquader-Wegsuche mit dem virtuellen Verschließen eines angegebenen Schlitzes
+und einer begrenzten Hohlraumkomponentenprüfung. Lecks, unbekannte Randzellen,
+Zwischenböden und ein nicht durchquertes Portal werden unterschieden. Noch
+nicht an Range oder Queue angeschlossen: Eine verlässliche Ableitung des
+vollständigen Modells und der tatsächlichen Außenöffnung aus G-Code fehlt.
+`model_enclosed` ist keine physische Druckfreigabe; Details und Grenzen stehen
+in `RANGE-SPARDOSE-ANFORDERUNG-2026-12-12.md`. Der gezielte COIN-Gesamtlauf
+bestand 98/98; der neue Bausteintest ist in der CI-Testliste eingetragen.
+
+**Uncommittierter Diagnosefortschritt:** Für den experimentellen 3D-COIN-Schnitt
+verwendet der nicht sperrende Schätzer jetzt dieselben eingefrorenen Z-Hop- und
+Bogenauflösungsannahmen wie Suche und Schnitt statt immer No-Hop/kein Bogen.
+Ein gezieltes Gegenbeispiel erkennt eine im Fest-Hop-Modell verschobene
+Stützbahn; Kreisbahnen werden nur mit bekannter Auflösung rekonstruiert. Die
+zusätzliche vertikale Unsicherheit bleibt, sie deckt nicht jede Abweichung ab.
+Der COIN-Testlauf bestand 100/100, die 3D-Queue-Tests 2/2; keine Geräteprüfung.
+Der Schätzer prüft den aufrechten Münzquader nun vom abgetasteten
+Eintritt bis eine angenommene Schichthöhe über die niedrigste markierte
+Objektbahn. Ein künstliches Hindernis unter dem bisher geprüften Eintrittsbereich
+wird so erkannt. Zielhöhe, Außenfläche und Hohlraum sind damit nicht als real oder
+verbunden nachgewiesen; die 6,2-mm-Z-Unsicherheit bleibt. Kein Freigabekriterium.
+Gezielter COIN-Testlauf 91/91 und Queue-3D-Testlauf 2/2 bestanden; Handbücher
+aktualisiert. Kein Hardware- oder vollständiger Abschlusstest.
+
+**Uncommitted Arbeitsstand, 3D-COIN-Integration:** LCD/Makro und Queue nehmen
+optional experimentelle Suche samt eingefrorenen Bahn-, Schicht- und expliziten
+Z-Hop-Annahmen entgegen. Der Range-Worker versucht den Schnitt privat und
+veröffentlicht bei Suchfehler nichts. Such- und Passagediagnose bleiben heuristisch;
+Hohlraum, Dach, Passung und Druckbarkeit sind nicht nachgewiesen. Bestehende
+Queue-Suite 42/42 (vor letztem Body-Fix), neue Snapshot-/Worker-Tests 2/2
+mit Erfolg, injiziertem Fehler und Abbruch nach Queue-Neustart sowie Erhalt
+kollidierender Altdateien, 3D-Suite 11/11 und Menu-Sync bestanden. Der Worker
+versucht auch die bisherige XY-Füllungsentfernung im Körper; dies belegt keinen
+verbundenen Hohlraum. Weitere Anforderungen und finale Prüfungen fehlen noch.
+MANUAL.md und RANGE-/MANUAL-PDFs sind angepasst. Änderungen sind nicht
+committet oder gepusht. Die weiteren offenen Aufgaben bleiben offen.
+
+**Neuer Audio-Arbeitsblock:** Der bisherige Raspberry-Pfad erzeugte temporäre
+WAVs zur Laufzeit. Neue eigenständig synthetisierte Droiden-Stimmen verwenden
+ausdrucksvollere Tonhöhenbögen und längere Antworten; keine Filmaufnahmen.
+35 16-bit-Mono-WAVs einschließlich optionalem Startintro können explizit als
+Klipper-Benutzer mit `python3 tools/r2_audio_build.py` in einem versionierten
+lokalen Cache generiert werden; ein Hörbeispiel liegt unter
+`tools/audio/`. Der bestehende Player kopiert eine Variante nach Hashprüfung in
+seine private temporäre Datei und synthetisiert bei fehlendem oder beschädigtem
+Cache denselben Klang. Das hält die bestehende 128-MiB-Quellbudgetgrenze ein,
+ohne historische Nachweise oder Dateiinhalte zu löschen. Custom-Töne, MCU-Piezo,
+Druckzeit-Sperren und sofort einsetzende Alarmmotive bleiben erhalten. Audio-
+Tests 13/13 einschließlich fehlendem, manipuliertem und unvollständigem Cache,
+unterbrochenem und parallelem Cache-Bau; Paket-Abhängigkeitstest 1/1 und
+bestehende Audio-Diagnose 10/10 bestanden. Hörbeispiel `tools/audio/r2_done-0.wav`.
+Keine reale Raspberry-Audioausgabe, Hörabnahme, fertiges Update oder abschließende
+CI behaupten. Vollständiger Workflow und Megatest erst nach den weiteren Aufgaben.
+
+
 **Abgeschlossener Generic-Block:** Commit `348b969e1f6d1d3b3a12be9085cd64512fa0bd26`
 ist gepusht. Lokaler Workflow 167/167 auf unverändertem Stand, Makro 2090/2090,
 Megatest 224 Läufe/237 Dateien/0 Fehler. GitHub-CI `50633970770` wurde als
@@ -125,10 +296,9 @@ ohne den neuen Vertrag erzeugen nicht nachträglich eine Leerdatei. Die fünf Se
 ohne gespeichertes Inventar sind bei Quellen-/Schlüsselausfall als ausdrücklich
 markierte Set-Anforderungen auswählbar, nicht als erfundene Stücklisten; Ausgabe
 und Mengenbericht unterscheiden unbekannte Setzahlen von echten Teilen. Bei
-später verfügbarem Inventar Liste löschen und Set neu auswählen. Allgemeine
-passende Ersatzgeometrie ist nicht implementiert;
-vorhandene praktische Alternativen sind begrenzt und
-markiert. Native 25-Pflanzen-Entwürfe sind nicht die Originalsets. Kein
+später verfügbarem Inventar Liste löschen und Set neu auswählen. Eine allgemeine geometrische Ähnlichkeitssuche ist nicht implementiert;
+die jetzt erweiterten, datenbankgestützten praktischen Alternativen sind
+begrenzt und markiert. Native 25-Pflanzen-Entwürfe sind nicht die Originalsets. Kein
 physisches Testergebnis behaupten. Details und überholte historische Regeln:
 `GENERATOR-GRUNDREGELN.md`.
 

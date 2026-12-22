@@ -10,7 +10,7 @@ from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
 class ObjQueueTests(unittest.TestCase):
     def test_two_requests_after_original_deleted_and_collision(self):
         with tempfile.TemporaryDirectory() as data:
-            root=Path(data)/'gcodes';root.mkdir();src=root/'part.gcode'
+            root=Path(data)/'gcodes';root.mkdir();src=root/'part-S110.gcode'
             src.write_text('G90\nM83\nG0 X0 Y0 Z0.2\n;TYPE:External perimeter\nG1 X20 Y0 E0.8315\n')
             r,q=IntakeTests().rig(root);r.p['save_variables']['variables']['preview_file']=src.name
             r.p['gcode_macro _STATE']['mode']='waiting'
@@ -28,7 +28,7 @@ class ObjQueueTests(unittest.TestCase):
             with self.assertRaises(StopWorker):env['_job_worker']()
             records=[reg.get(jid) for jid in ids]
             self.assertTrue(all(x['state']=='succeeded' for x in records),records)
-            self.assertEqual(['part-Obj.obj.gcode','part-ObjB.obj.gcode'],[Path(x['outputs'][0]).name for x in records])
+            self.assertEqual(['part-Obj-S110.obj.gcode','part-ObjB-S110.obj.gcode'],[Path(x['outputs'][0]).name for x in records])
             from r2_preview_data import is_preview
             for record in records:
                 obj=Path(record['outputs'][0]);image=Path(str(obj)+'.png.gcode')

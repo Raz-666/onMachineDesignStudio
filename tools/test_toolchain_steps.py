@@ -293,7 +293,8 @@ class SystemAdapterTests(unittest.TestCase):
         self.assertTrue(report['ok'],report['error'])
         self.assertEqual(['success']*3,[step['state'] for step in report['steps']])
         self.assertEqual(2,len(report['temp_deleted']))
-        self.assertIn('0.25 deg',open(report['final_output'],encoding='utf-8').read())
+        with open(report['final_output'],encoding='utf-8') as stream:
+            self.assertIn('0.25 deg',stream.read())
 
     def test_full_chain_range_scale_twist(self):
         plan = self._plan([

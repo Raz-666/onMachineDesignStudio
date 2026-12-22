@@ -63,6 +63,79 @@ class MeshTests(unittest.TestCase):
         self.assertEqual(source.read_text(), text)
         return root/rel, info
 
+    def test_direct_export_collision_symlink_and_marker_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); source=root/'part-S110.gcode'
+            source.write_text('G90\nM83\nG0 X0 Y0 Z0.2\n;TYPE:External perimeter\nG1 X20 Y0 E0.8315\n')
+            original=source.read_bytes(); out=root/'STL';out.mkdir()
+            (out/'part-Obj-S110.obj.gcode').write_bytes(b'existing')
+            (out/'part-ObjB-S110.obj.gcode').symlink_to('missing')
+            rel,info=pp._obj_export(str(root),source.name)
+            self.assertEqual('part-ObjBB-S110.obj.gcode',Path(rel).name)
+            self.assertEqual(str(root/rel),info['file'])
+            self.assertEqual(b'existing',(out/'part-Obj-S110.obj.gcode').read_bytes())
+            self.assertTrue((out/'part-ObjB-S110.obj.gcode').is_symlink())
+            self.assertFalse((out/'missing').exists())
+            self.assertEqual(original,source.read_bytes())
+            self.assertFalse(list(out.glob('.r2obj_*')))
+
+    def test_direct_source_must_resolve_under_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            parent=Path(tmp);root=parent/'root';root.mkdir()
+            source=root/'source.gcode'
+            source.write_text('G90\nM83\nG0 X0 Y0 Z0.2\n;TYPE:External perimeter\nG1 X20 Y0 E0.8315\n')
+            outside=parent/'outside.gcode';outside.write_text(source.read_text())
+            (root/'inside.gcode').symlink_to(source)
+            (root/'outside.gcode').symlink_to(outside)
+            for rel in ('../outside.gcode','outside.gcode'):
+                with self.subTest(rel=rel),self.assertRaises(ValueError):
+                    pp._obj_export(str(root),rel)
+            rel,_=pp._obj_export(str(root),'inside.gcode')
+            self.assertTrue((root/rel).is_file())
+            self.assertEqual(outside.read_text(),source.read_text())
+
+    def test_source_changed_during_read_is_not_published(self):
+        import builtins
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);source=root/'source.gcode'
+            source.write_text('G90\nM83\nG0 X0 Y0 Z0.2\n;TYPE:External perimeter\nG1 X20 Y0 E0.8315\n')
+            real_open=builtins.open
+            class MutatingReader:
+                def __init__(self,stream): self.stream=stream
+                def __enter__(self): self.stream.__enter__(); return self
+                def __exit__(self,*args): return self.stream.__exit__(*args)
+                def fileno(self): return self.stream.fileno()
+                def read(self):
+                    data=self.stream.read()
+                    with real_open(source,'a') as extra: extra.write('; changed\n')
+                    return data
+            def changed(path,mode='r',*args,**kwargs):
+                stream=real_open(path,mode,*args,**kwargs)
+                if str(path)==str(source) and mode=='rt': return MutatingReader(stream)
+                return stream
+            with patch('builtins.open',side_effect=changed):
+                with self.assertRaisesRegex(ValueError,'source changed'):
+                    pp._obj_export(str(root),source.name)
+            self.assertFalse((root/'STL').exists())
+
+    def test_invalid_staged_obj_is_not_published(self):
+        import builtins
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);source=root/'source.gcode'
+            source.write_text('G90\nM83\nG0 X0 Y0 Z0.2\n;TYPE:External perimeter\nG1 X20 Y0 E0.8315\n')
+            real_open=builtins.open
+            def corrupt_stage(path,mode='r',*args,**kwargs):
+                if Path(path).name.startswith('.r2obj_') and mode=='r':
+                    with real_open(path,'w',encoding='utf-8') as bad:
+                        bad.write('v 0 0 0\nf 1 2 99\n')
+                return real_open(path,mode,*args,**kwargs)
+            with patch('builtins.open',side_effect=corrupt_stage):
+                with self.assertRaisesRegex(RuntimeError,'index overflow'):
+                    pp._obj_export(str(root),source.name)
+            self.assertEqual([],list((root/'STL').iterdir()))
+
     def test_known_ribbon_geometry_all_axis_directions(self):
         for start, end in [((0,0),(20,0)), ((20,0),(0,0)),
                            ((0,0),(0,20)), ((0,20),(0,0)),

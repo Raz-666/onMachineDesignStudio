@@ -77,6 +77,86 @@ class IntakeTests(unittest.TestCase):
                 self.assertEqual([2,5],[r[2]['start'] for r in rows])
             finally: q.close()
 
+    def test_range_coin3d_snapshot_and_explicit_hop_contract(self):
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir()
+            (root/'source.gcode').write_text('G1 X1 E1\n')
+            r,q=self.rig(root)
+            r.p['save_variables']['variables']['preview_file']='source.gcode'
+            r.cmd('SET_LAYER_RANGE START=1 END=2 TOP_HOLE_KIND=COIN COIN3D=1')
+            self.assertTrue(q.pending.empty())
+            r.cmd('SET_LAYER_RANGE START=1 END=2 TOP_HOLE_KIND=COIN COIN3D=1 COIN3D_HOPMODE=1 COIN3D_BEAD=0.6')
+            request=q.pending.get_nowait();intake.persist(*request)
+            journal=DurableQueue(data)
+            try:
+                _,_,snapshot=journal.queued()[0]
+                payload=pp._intake_payload('range',snapshot,str(root))
+                self.assertEqual('off',payload['coin3d']['zhop'])
+                self.assertEqual(.6,payload['coin3d']['bead_width'])
+                self.assertEqual('COIN',payload['args']['top_hole_kind'])
+                snapshot['values']['r2_machine_snapshot']='{"bed":[0,0,220,220],"nozzle":0.4,"arc_resolution":0.7}'
+                frozen=pp._intake_payload('range',snapshot,str(root))
+                self.assertEqual(.7,frozen['coin3d']['arc_resolution'])
+            finally: journal.close()
+
+    def test_range_coin3d_worker_success_and_failure_are_staged(self):
+        from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
+        import r2_coin_top_slot
+        for mode in ('success', 'floor_and_top', 'failure', 'cancel'):
+            fail=mode in ('failure','cancel')
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as data:
+                root=Path(data)/'gcodes';root.mkdir()
+                source,_=pp.make_shape(shape='SQUARE',size_x=40,size_y=40,height=5,out_dir=str(root))
+                original=Path(source).read_bytes()
+                r,q=self.rig(root);r.p['save_variables']['variables']['preview_file']=Path(source).name
+                command='SET_LAYER_RANGE START=1 END=20 FLOOR=3 TOP=3 TOP_HOLE_KIND=COIN COIN3D=1 COIN3D_HOPMODE=1 COIN3D_BEAD=0.6 COIN3D_DEPTH=0.8 COIN3D_CLEAR=0.1'
+                if mode=='floor_and_top':command+=' FLOOR_HOLE_KIND=COIN'
+                r.cmd(command)
+                intake.persist(*q.pending.get_nowait())
+                journal=DurableQueue(data);self.addCleanup(journal.close)
+                jid,_,snapshot=journal.queued()[0];payload=pp._intake_payload('range',snapshot,str(root))
+                journal.upgrade_intake(jid,'range',payload)
+                journal.close()
+                # Restore the exact request from disk, not live settings.
+                r.p['save_variables']['variables']['range_coin3d_bead']=1.9
+                journal=DurableQueue(data);self.addCleanup(journal.close)
+                saved_id,saved_kind,payload=journal.queued()[0]
+                self.assertEqual((jid,'range'),(saved_id,saved_kind))
+                self.assertEqual(.6,payload['coin3d']['bead_width'])
+                with tempfile.TemporaryDirectory(dir=data) as scratch:
+                    example,_=pp.make_range(source,1,20,floor=3,top=3,out_dir=scratch)
+                    target_name=Path(example).name
+                output_dir=root/'Range';output_dir.mkdir(exist_ok=True)
+                existing=output_dir/target_name;existing.write_bytes(b'original output')
+                state,reg,messages,env=QueueLifecycle().make_queue(root)
+                state.update(durable_journal=journal,durable_jobs={},durable_ready=True)
+                node=copy.deepcopy(FUNCTIONS['_durable_job'])
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])), '<range worker>', 'exec'),env)
+                actual=r2_coin_top_slot.make_searched_top_slot
+                error=ValueError('injected search failure') if mode=='failure' else pp._JobCancelled('SKIP') if mode=='cancel' else actual
+                with patch.object(r2_coin_top_slot,'make_searched_top_slot',side_effect=error):
+                    env['_spawn_job']('Range','test-3d',env['_durable_job']('range',payload),replay_id=jid)
+                    local=state['job_ids']['test-3d']
+                    with self.assertRaises(StopWorker):env['_job_worker']()
+                self.assertEqual({'failure':'failed','cancel':'cancelled','success':'succeeded','floor_and_top':'succeeded'}[mode],reg.get(local)['state'])
+                self.assertEqual(b'original output',existing.read_bytes())
+                outputs=[p for p in (root/'Range').glob('*.gcode') if p!=existing and not p.name.endswith('.png.gcode')]
+                self.assertEqual(0 if fail else 1,len(outputs))
+                self.assertEqual(original,Path(source).read_bytes())
+                if not fail:
+                    self.assertNotEqual(existing.name,outputs[0].name)
+                    text=outputs[0].read_text()
+                    self.assertIn('sampled 3D COIN',text)
+                    self.assertIn('COIN test:',text)
+                    self.assertIn('NOT a physical fit or cavity proof',text)
+                    self.assertIn('PRINT_END',text)
+                    if mode=='floor_and_top':
+                        self.assertIn('floor opening COIN',text)
+                        self.assertIn('COIN floor path estimate:',text)
+                        self.assertIn('recomputed after 3D cut',text)
+                        self.assertNotIn('COIN floor passage estimate invalidated by a later 3D cut',text)
+                        self.assertIn('sampled COIN path estimate:',text)
+
     def test_range_completion_sound_only_after_validated_output(self):
         from test_queue_lifecycle_block import QueueLifecycle, StopWorker, FUNCTIONS
         import r2_job_service

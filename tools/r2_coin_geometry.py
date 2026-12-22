@@ -404,3 +404,92 @@ def split_extrusion_at_box(start, end, filament, lower, upper, *, clearance=0.0)
         cursor=hi
     if cursor<1:add('travel',cursor,1.)
     return result
+
+
+def assess_model_cavity(occupancy, shape, footprint, entry, goal, portal, tick=None):
+    """Assess a caller-certified voxel model, not a physical printed object.
+
+    A fixed-orientation coin box must reach the goal from a grid-boundary
+    placement. The caller supplies free cells of the *one externally certified
+    slot*; these are temporarily sealed to test whether the goal's air region
+    is enclosed. Unknown cells touching that region are inconclusive. The
+    route must actually cross the supplied seal, and the entire goal box must
+    remain in the same sealed-off component. Six-neighbour connectivity is a
+    grid-model convention, not a claim that diagonal pinholes cannot leak.
+
+    Values: 0 certified air, 1 material, 2 unknown. Returns model_enclosed,
+    model_open, unknown, no_model_path, or portal_mismatch. A successful result
+    is conditional on a complete, accurately certified solid/air model and a
+    correctly identified exterior slot; deposition centrelines alone do not
+    supply that certification. This helper neither parses G-code nor changes
+    production output or authorizes printing.
+    """
+    from collections import deque
+    nx,ny,nz = _int3(shape, 'grid shape', 1)
+    sx,sy,sz = _int3(footprint, 'footprint', 1)
+    start,end = _int3(entry, 'entry'),_int3(goal, 'goal')
+    total=nx*ny*nz
+    if total>MAX_VOXELS or (nx+1)*(ny+1)*(nz+1)>MAX_PREFIX_VOXELS:
+        raise ValueError('coin voxel grid exceeds resource limit')
+    try:
+        view=memoryview(occupancy).cast('B')
+    except (TypeError,ValueError) as exc:
+        raise ValueError('invalid occupancy') from exc
+    if len(view)!=total:
+        raise ValueError('invalid occupancy')
+    # Freeze once so caller mutation cannot change the two analyses midway.
+    data=bytes(view)
+    if any(value>2 for value in data):
+        raise ValueError('invalid occupancy')
+    dims=(nx,ny,nz); size=(sx,sy,sz)
+    if any(s>n for s,n in zip(size,dims)) or any(
+            p+s>n for p,s,n in zip(start,size,dims)) or any(
+            p+s>n for p,s,n in zip(end,size,dims)):
+        raise ValueError('coin endpoint outside grid')
+    if not any(p==0 or p+s==n for p,s,n in zip(start,size,dims)):
+        raise ValueError('entry must touch grid boundary')
+    sealed=bytearray(data)
+    cells=[]
+    try:
+        for raw in portal:
+            if len(cells)>=total: raise ValueError('portal exceeds resource limit')
+            point=_int3(raw,'portal cell')
+            if any(v>=n for v,n in zip(point,dims)):
+                raise ValueError('portal outside grid')
+            x,y,z=point; idx=(z*ny+y)*nx+x
+            if sealed[idx]!=0: raise ValueError('portal must contain distinct free cells')
+            sealed[idx]=1;cells.append(point)
+    except TypeError as exc:
+        raise ValueError('invalid portal') from exc
+    if not cells: raise ValueError('portal is empty')
+    if not any(len({p[axis] for p in cells})==1 for axis in range(3)):
+        raise ValueError('portal must be planar')
+    path=clearance_path(data,dims,size,start,end,tick=tick)
+    if path is None:return {'status':'no_model_path'}
+    if len(path)*len(cells)>MAX_RASTER_VOXEL_WRITES:
+        raise ValueError('portal intersection work limit exceeded')
+    crossed=False
+    for number,(x,y,z) in enumerate(path,1):
+        if any(x<=a<x+sx and y<=b<y+sy and z<=c<z+sz for a,b,c in cells):
+            crossed=True;break
+        if tick and number%2048==0:tick()
+    if not crossed:return {'status':'portal_mismatch'}
+    def idx(x,y,z):return (z*ny+y)*nx+x
+    if any(sealed[idx(end[0]+x,end[1]+y,end[2]+z)]!=0
+           for z in range(sz) for y in range(sy) for x in range(sx)):
+        return {'status':'portal_mismatch'}
+    pending=deque([end]);seen=bytearray(total);seen[idx(*end)]=1
+    unknown=False;visited=0
+    while pending:
+        x,y,z=pending.popleft();visited+=1
+        if x in (0,nx-1) or y in (0,ny-1) or z in (0,nz-1):
+            return {'status':'model_open','cells':visited}
+        for a,b,c in ((x-1,y,z),(x+1,y,z),(x,y-1,z),(x,y+1,z),(x,y,z-1),(x,y,z+1)):
+            i=idx(a,b,c)
+            if sealed[i]==2:unknown=True
+            elif sealed[i]==0 and not seen[i]:seen[i]=1;pending.append((a,b,c))
+        if tick and visited%2048==0:tick()
+    if any(not seen[idx(end[0]+x,end[1]+y,end[2]+z)]
+           for z in range(sz) for y in range(sy) for x in range(sx)):
+        return {'status':'portal_mismatch'}
+    return {'status':'unknown' if unknown else 'model_enclosed','cells':visited}

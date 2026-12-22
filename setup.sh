@@ -801,7 +801,7 @@ fi
 # Prepare the Bricks production slicer during normal setup, not in --check.
 if [ -f "${DIR}/tools/setup_practical.sh" ]; then
     if [ "${CHECK_ONLY:-0}" -eq 1 ]; then
-        python3 -c "import sys;sys.path.insert(0,'${DIR}/tools');from r2_practical import checked_engine;checked_engine()" >/dev/null 2>&1 && ok "Praxis-Slicer ready" || info "Praxis-Slicer not installed (--check does not modify anything)"
+        bash "${DIR}/tools/setup_practical.sh" --check && ok "Praxis-Slicer ready for service user" || info "Praxis-Slicer unavailable for service user (--check does not modify anything)"
     else
         bash "${DIR}/tools/setup_practical.sh" && fix "Praxis-Slicer ready" || warn "Praxis-Slicer setup incomplete; rerun setup when online"
     fi

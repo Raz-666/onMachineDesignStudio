@@ -2458,7 +2458,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                floor_hole=0.0, top_hole=0.0, out_dir=None, inside=1,
                floor_hole_kind='ROUND', top_hole_kind='ROUND',
                floor_hole_sides=6, top_hole_sides=6,
-               _modal_normalized=False, finalize=True):
+               _modal_normalized=False, finalize=True, coin_body_top=False):
     """R62/R73/R74: create <stem>_L<s>-<e>.gcode next to src.
 
     The excerpt starts ON THE BED: layer START prints as the FIRST layer at
@@ -2525,7 +2525,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                               floor_hole_kind=floor_hole_kind, top_hole_kind=top_hole_kind,
                               floor_hole_sides=floor_hole_sides, top_hole_sides=top_hole_sides,
                               out_dir=out_dir or os.path.dirname(os.path.abspath(src)),
-                              inside=inside, _modal_normalized=True, finalize=finalize)
+                              inside=inside, _modal_normalized=True, finalize=finalize,
+                              coin_body_top=coin_body_top)
 
     # R286 field fix: the start layer was clamped to >= 2 (legacy), so a
     # range that legitimately begins on layer 1 was refused with "Range:
@@ -2761,7 +2762,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     body_types = 0      # ;TYPE: comments with a known feature
     _ink180 = 0         # R180: extruding moves in the body window
     body_applies = 0    # APPLY_TYPE commands
-    _coin_requested = 'COIN' in (str(floor_hole_kind).upper(), str(top_hole_kind).upper())
+    _coin_requested = bool(coin_body_top) or 'COIN' in (str(floor_hole_kind).upper(), str(top_hole_kind).upper())
     bstats = {}         # R94: honest per-feature stats OF THE BODY - the
                         # excerpt's _FILE_INFO must describe what the excerpt
                         # really prints, not the whole source (field log .73:
@@ -2896,7 +2897,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                 int(sides) != float(sides) or not 3 <= int(sides) <= 64):
             raise ValueError('invalid %s opening settings' % side)
     if _coin_requested:
-        notes.append('COIN experimental: body infill column may be removed; see result and path estimates below; roof not checked')
+        notes.append('COIN experimental: body infill column may be removed; see body result below; roof not checked; connected cavity not checked')
     a = a_idx                 # first line of layer <start> (its LAYER_MARK)
     b = marks[end] if end < total else n_stream   # exclusive end
     # the cap anchor: layer 'end' complete (falls back to the file's last
@@ -3235,6 +3236,13 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         out_lines.append(file_info_line)
     for _nt in notes:
         out_lines.append('; R2-RANGE note: %s' % _nt)
+    if fh and fh['kind'] == 'COIN':
+        # Diagnostic coordinates only. A subsequent 3D cut can use these to
+        # recompute the floor passage on its new staged body. They are not
+        # evidence of the physical opening or a printability guarantee.
+        floor_geometry=dict(cx=fh['cx'],cy=fh['cy'],axis=fh.get('coin_axis','X'))
+        out_lines.append('; R2-RANGE coin-floor-geometry-v1: '+json.dumps(
+            floor_geometry,sort_keys=True,separators=(',',':'),allow_nan=False))
     out_lines += [
         f'PRINT_START MATERIAL={material} BED={bed:g} BED_AFTER={bed:g}'
         f' HOTEND_FIRST={hot:g} HOTEND_AFTER={hot:g} LAYER_HEIGHT={lh:g} TOTAL_LAYERS={n_layers}',
@@ -3514,8 +3522,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
             boxes_seen = {}
             for side, hole, anchor in (
                     ('floor', fh, _anchor_bbox(_as_poly(hull1), mask1, res) if fh and fh['kind'] == 'COIN' else None),
-                    ('top', th, _anchor_bbox(hull_n, mask_n, res) if th and th['kind'] == 'COIN' else None)):
-                if not hole or hole['kind'] != 'COIN':
+                    ('top', th, _anchor_bbox(hull_n, mask_n, res) if coin_body_top or (th and th['kind'] == 'COIN') else None)):
+                if not (side == 'top' and coin_body_top) and (not hole or hole['kind'] != 'COIN'):
                     continue
                 if not anchor:
                     coin_notes.append('COIN %s: no anchor for body cut' % side)
@@ -3532,7 +3540,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                 cuts, reason = _range_coin_hollow_column(out,box,tick=lambda: _job_tick(step=25))
                 boxes_seen[box] = side
                 if cuts:
-                    coin_notes.append('COIN test: removed infill in XY column %.2f,%.2f to %.2f,%.2f, %d moves (%s); walls and support roles retained; see path estimate; roof not checked' % (*box,cuts,side))
+                    coin_notes.append('COIN test: removed infill in XY column %.2f,%.2f to %.2f,%.2f, %d moves (%s); walls and support roles retained; roof not checked; connected cavity not checked' % (*box,cuts,side))
                 else:
                     coin_notes.append('COIN %s body unchanged - %s' % (side, reason))
             if not coin_notes:
@@ -25112,13 +25120,23 @@ def _obj_export(directory, rel, out_dir=None, trusted_source=None, tick=None):
     rel = str(rel).strip().strip('/').replace('\\', '/')
     for bad in (';', '"', "'", '#'):
         rel = rel.replace(bad, '')
-    src = trusted_source if trusted_source is not None else os.path.join(directory, rel)
+    if trusted_source is None:
+        # Older direct/nonce routes do not pass through durable intake's
+        # source resolver. Permit in-root aliases, but never traverse out.
+        rel, src = _file_fix_target(directory, rel)
+    else:
+        src = trusted_source  # already-owned durable intake snapshot
     if not os.path.isfile(src):
         raise FileNotFoundError('file not found: %s' % rel)
     import gzip  # R286: lazy (Generator-only .gz)
     opener = gzip.open if src.lower().endswith('.gz') else open
     with opener(src, 'rt', errors='replace') as f:
+        before = os.fstat(f.fileno())
         raw = f.read()
+        after = os.fstat(f.fileno())
+    identity = lambda st: (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+    if identity(before) != identity(after) or identity(os.stat(src)) != identity(before):
+        raise ValueError('OBJ source changed during read; submit again')
 
     # ---- pass 0a (R253 + C-fix): which feature kinds ACTUALLY EXTRUDE? ----
     # Honors G90/G91 (incl. Klipper G91 E-rel), M82/M83, G92 X/Y/Z/E, and only
@@ -25445,7 +25463,8 @@ def _obj_export(directory, rel, out_dir=None, trusted_source=None, tick=None):
         if base.lower().endswith(ext):
             base = base[:-len(ext)]
             break
-    out = os.path.join(outdir, base + '_object.obj.gcode')
+    from r2_output_names import insert_marker
+    out = os.path.join(outdir, insert_marker(base, 'Obj') + '.obj.gcode')
     n_tri = 0
     n_box = 0
     import tempfile as _tempfile_stl
@@ -25525,51 +25544,59 @@ def _obj_export(directory, rel, out_dir=None, trusted_source=None, tick=None):
         _obj_fo.flush()
         os.fsync(_obj_fo.fileno())
         _obj_fo.close()
-        os.replace(_obj_tmp, out)
-    except Exception:
-        try:
-            os.unlink(_obj_tmp)
-        except OSError:
-            pass
-        if _obj_fo is not None and not _obj_fo.closed:
-            try:
-                _obj_fo.close()
-            except Exception:
-                pass
-        raise
-    # ---- prove the OBJ is a real Wavefront mesh -------------------------------
-    # Same silent-corruption guard as the former STL: the OBJ must carry
-    # vertices AND faces, and the face indices must stay within the vertex
-    # count. The field .142h export was silently corrupted AFTER writing (the
-    # watcher tagged it as a print file and put text in front of it) - this
-    # check makes any future corruption loud instead of silent.
-    try:
-        with open(out, 'r', encoding='utf-8', errors='replace') as _chk:
-            _vlines = _flines = 0
-            _maxidx = 0
-            for _ln in _chk:
+        # Validate the private completed file before it can become visible.
+        # A failed read or a malformed face is an error, not a successful export.
+        with open(_obj_tmp, 'r', encoding='utf-8', errors='strict') as _chk:
+            _vlines = _flines = _maxidx = 0
+            for _line_no, _ln in enumerate(_chk):
+                if tick and _line_no % 2000 == 0: tick()
                 _s = _ln.strip()
+                if not _s or _s.startswith('#'):
+                    continue
                 if _s.startswith('v '):
+                    _parts = _s.split()[1:]
+                    try:
+                        _valid = len(_parts) == 3 and all(math.isfinite(float(v)) for v in _parts)
+                    except (ValueError, OverflowError):
+                        _valid = False
+                    if not _valid:
+                        raise RuntimeError('invalid OBJ vertex')
                     _vlines += 1
                 elif _s.startswith('f '):
                     _flines += 1
-                    for _tok in _s[2:].split():
-                        try:
-                            _iv = int(_tok.split('/')[0])
-                        except ValueError:
-                            continue
-                        if _iv > _maxidx:
-                            _maxidx = _iv
+                    _tokens = _s[2:].split()
+                    if len(_tokens) != 3:
+                        raise RuntimeError('invalid OBJ face')
+                    try:
+                        _indices = [int(_tok) for _tok in _tokens]
+                    except ValueError as _error:
+                        raise RuntimeError('invalid OBJ face index') from _error
+                    if any(_iv <= 0 for _iv in _indices) or len(set(_indices)) != 3:
+                        raise RuntimeError('invalid OBJ face index')
+                    _maxidx = max(_maxidx, *_indices)
+                    if _maxidx > _vlines:
+                        raise RuntimeError('OBJ face index overflow')
+                else:
+                    raise RuntimeError('unexpected OBJ record')
             if _vlines <= 0 or _flines <= 0:
-                raise RuntimeError(
-                    'the written OBJ has no vertices or faces (corrupt): '
-                    'v=%d f=%d' % (_vlines, _flines))
+                raise RuntimeError('the written OBJ has no vertices or faces (corrupt): '
+                                   'v=%d f=%d' % (_vlines, _flines))
             if _maxidx > _vlines:
-                raise RuntimeError(
-                    'the written OBJ references vertex %d but only %d '
-                    'vertices exist (index overflow)' % (_maxidx, _vlines))
-    except OSError:
-        pass
+                raise RuntimeError('the written OBJ references vertex %d but only %d '
+                                   'vertices exist (index overflow)' % (_maxidx, _vlines))
+        from r2_output_group import publish_group
+        def _next_obj(path):
+            from r2_output_names import b_suffix
+            stem = os.path.basename(path)[:-len('.obj.gcode')]
+            return os.path.join(os.path.dirname(path), b_suffix(stem + '.gcode')[:-6] + '.obj.gcode')
+        out = publish_group([(_obj_tmp, out)], collision=_next_obj, tick=tick)[0]
+    finally:
+        if _obj_fo is not None and not _obj_fo.closed:
+            _obj_fo.close()
+        try:
+            os.unlink(_obj_tmp)
+        except FileNotFoundError:
+            pass
     info = {'file': out, 'boxes': n_box, 'tris': n_tri,
             'layers': len(z_h), 'runs': len(runs), 'incl_mm': incl_mm,
             'excl': excl_mm, 'capped': n_box >= _STL_MAX_BOXES214,
@@ -30206,14 +30233,17 @@ def _cmdline_is_watcher(data):
     anywhere' test matched any process whose TEXT carries the name - a
     bash/grep/pgrep/nano command line (the r197 T6e run killed its own
     bash wrapper; in the field a 'grep r2_postproc ...' would have died).
-    A watcher is: a PYTHON interpreter with an r2_postproc*.py file among
-    its ARGUMENTS. /proc cmdlines are NUL-separated; hand-written test
-    blobs (space-joined) are accepted too."""
+    A watcher is a PYTHON interpreter with an r2_postproc*.py argument and
+    a persistent --watch (or legacy -w) argument. One-shot --once and
+    generator/diagnostic CLI invocations are not duplicate daemons and must
+    not be killed by the runtime sweep. /proc cmdlines are NUL-separated;
+    hand-written test blobs (space-joined) are accepted too."""
     if b'\x00' in data:
         parts = [p for p in data.split(b'\x00') if p]
     else:
         parts = data.split()
-    if not parts or b'python' not in parts[0].lower():
+    if (not parts or b'python' not in parts[0].lower() or b'--once' in parts
+            or not any(arg in (b'--watch', b'-w') for arg in parts[1:])):
         return False
     for arg in parts[1:]:
         if arg.endswith(b'.py') and b'r2_postproc' in arg.split(b'/')[-1]:
@@ -33276,6 +33306,26 @@ def _intake_payload(kind, snapshot, directory):
                 raise ValueError('invalid '+side+' opening settings')
         if payload['start'] < 1 or payload['end'] < payload['start']:
             raise ValueError('invalid layer interval')
+        enabled=values.get('range_coin3d_on',0)
+        if str(enabled) not in ('0','1'): raise ValueError('invalid 3D COIN enable flag')
+        if str(enabled)=='1':
+            def cnum(name, low, high, strict=False):
+                n=float(values['range_coin3d_'+name])
+                if not math.isfinite(n) or n>high or (n<=low if strict else n<low):
+                    raise ValueError('invalid 3D COIN '+name)
+                return n
+            mode=int(values['range_coin3d_hopmode'])
+            if mode not in (1,2) or payload['args']['top_hole_kind']!='COIN':
+                raise ValueError('3D COIN requires COIN top and explicit Z-hop model')
+            c=dict(bead_width=cnum('bead',0,5,True),depth=cnum('depth',0,100,True),
+                   clearance=cnum('clear',0,5),passage_layer_height=cnum('layer',0,5,True),
+                   zhop='off' if mode==1 else cnum('hop',0,3,True),
+                   z_max=None if mode==1 else cnum('zmax',0,10000,True))
+            # Arc interpolation must use the immutable configuration accepted
+            # with the request; absent configuration stays unknown, not guessed.
+            if 'arc_resolution' in payload.get('machine',{}):
+                c['arc_resolution']=payload['machine']['arc_resolution']
+            payload['coin3d']=c
     elif kind == 'blocks':
         payload['values'] = {k: values[k] for k in ('blocks_x', 'blocks_y', 'blocks_z',
                              'blocks_include_all', 'blocks_output', 'material') if k in values}
@@ -36177,7 +36227,9 @@ def watch(directory, interval=5.0, once=False):
                     stem = insert_marker(rel, 'Obj')
                     target = os.path.join(output_dir, stem + '.obj.gcode')
                     def next_obj(path):
-                        return path[:-len('.obj.gcode')] + 'B.obj.gcode'
+                        from r2_output_names import b_suffix
+                        stem = os.path.basename(path)[:-len('.obj.gcode')]
+                        return os.path.join(os.path.dirname(path), b_suffix(stem + '.gcode')[:-6] + '.obj.gcode')
                     outputs = _publish_final([(stage, target)], collision=next_obj, tick=_job_tick)
                     _job_report('RESPOND MSG="OBJ ready: %d vertices - download and remove .gcode suffix"' % info['obj_vertices'])
             elif kind == 'filefix':
@@ -36275,9 +36327,22 @@ def watch(directory, interval=5.0, once=False):
                 output_dir=_gensub(directory,'range')
                 with tempfile.TemporaryDirectory(prefix='.r2range-',dir=output_dir) as private:
                     args=dict(payload['args']);args['out_dir']=private
+                    coin3d=payload.get('coin3d')
+                    if coin3d:
+                        # Search the uncut top rather than stacking a planar cut
+                        # under the sampled 3D cut. Fail closed if search fails.
+                        args['top_hole_kind']='OFF';args['top_hole']=0
+                        args['coin_body_top']=True
                     out,_=make_range(src,int(payload['start']),int(payload['end']),**args)
                     if os.path.dirname(os.path.abspath(out))!=os.path.abspath(private):raise ValueError('invalid range output')
-                    outputs=_publish_final([(out,os.path.join(output_dir,os.path.basename(out)))],
+                    target_name=os.path.basename(out)
+                    if coin3d:
+                        from r2_coin_top_slot import make_searched_top_slot
+                        cut=os.path.join(private,'coin3d-output.gcode')
+                        make_searched_top_slot(out,cut,tick=_job_tick,**coin3d)
+                        out=cut
+                        _job_report('RESPOND MSG="Experimental 3D COIN: inspect preview and G-code notes. Cavity and fit are not verified."')
+                    outputs=_publish_final([(out,os.path.join(output_dir,target_name))],
                         collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
             elif kind in ('scale', 'twist', 'mirror'):
                 import tempfile

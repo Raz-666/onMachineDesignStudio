@@ -39,6 +39,7 @@ class ManualTopSlot(unittest.TestCase):
             self.assertIn('manual 3D COIN:',text)
             self.assertIn('cavity, fit and roof NOT verified',text)
             self.assertNotIn('path estimate:',text)
+            self.assertIn('COIN top passage estimate invalidated by a later 3D cut',text)
             self.assertTrue(text.rstrip().splitlines()[-1].startswith('PRINT_END'))
             self.assertEqual('same',gcode_meta.finalize(str(out),force_generated=True))
             kw=dict(initial_retract=0,paired_r2_retract=True,r2_zhop_disabled=True)
@@ -48,6 +49,45 @@ class ManualTopSlot(unittest.TestCase):
                 self.assertEqual([(s['start'],s['end'],s['e']) for s in old if s['role']==role],
                                  [(s['start'],s['end'],s['e']) for s in new if s['role']==role])
             self.assertLess(sum(s['e'] for s in new),sum(s['e'] for s in old))
+
+    def test_invalidation_warnings_survive_repeated_cuts_and_top_recheck(self):
+        with tempfile.TemporaryDirectory() as d:
+            src=self.make_range(d)
+            src.write_text(src.read_text().replace('PRINT_END',
+                '; R2-RANGE note: COIN floor path estimate: blocked\n'
+                '; R2-RANGE note: COIN top path estimate: clear\nPRINT_END',1))
+            first=Path(d)/'first.gcode';second=Path(d)/'second.gcode';third=Path(d)/'third.gcode'
+            args=dict(clearance=.2,zhop='off')
+            lower=(105,116,3.5);upper=(130,120,4.2)
+            make_manual_top_slot(src,first,lower,upper,**args)
+            make_manual_top_slot(first,second,lower,upper,**args)
+            text=second.read_text()
+            for side in ('floor','top'):
+                self.assertEqual(1,text.count('COIN %s passage estimate invalidated by a later 3D cut'%side))
+                self.assertNotIn('COIN %s path estimate:'%side,text)
+            make_manual_top_slot(second,third,lower,upper,passage_info=((117.5,118),'X',4.,.6,.2),**args)
+            text=third.read_text()
+            self.assertEqual(1,text.count('COIN floor passage estimate invalidated by a later 3D cut'))
+            self.assertNotIn('COIN top passage estimate invalidated by a later 3D cut',text)
+            self.assertIn('sampled COIN path estimate:',text)
+            self.assertEqual('same',gcode_meta.finalize(str(third),force_generated=True))
+
+    def test_floor_marker_recomputed_and_bad_or_duplicate_marker_fails_closed(self):
+        with tempfile.TemporaryDirectory() as d:
+            src=self.make_range(d)
+            base=src.read_text().replace('PRINT_END',
+                '; R2-RANGE note: COIN floor path estimate: stale\nPRINT_END',1)
+            marker='; R2-RANGE coin-floor-geometry-v1: {"axis":"X","cx":117.5,"cy":118}\n'
+            for name,markers,expected in (('valid',marker,True),('duplicate',marker+marker,False),
+                    ('invalid','; R2-RANGE coin-floor-geometry-v1: {"axis":"X","cx":NaN,"cy":118}\n',False)):
+                fixture=Path(d)/(name+'-in.gcode');out=Path(d)/(name+'-out.gcode')
+                fixture.write_text(base.replace('PRINT_START',markers+'PRINT_START',1))
+                make_manual_top_slot(fixture,out,(105,116,3.5),(130,120,4.2),
+                    clearance=.2,zhop='off',passage_info=((117.5,118),'X',4.,.6,.2))
+                text=out.read_text()
+                self.assertEqual(expected,'recomputed after 3D cut' in text)
+                self.assertEqual(not expected,'floor passage estimate invalidated' in text)
+                self.assertNotIn('COIN floor path estimate: stale',text)
 
     def test_existing_output_same_source_and_invalid_geometry_never_overwrite(self):
         with tempfile.TemporaryDirectory() as d:
@@ -156,12 +196,22 @@ class ManualTopSlot(unittest.TestCase):
             body,center,side,params=calls[0]
             self.assertEqual('top',side);self.assertEqual(candidate['axis'],params['coin_axis'])
             self.assertEqual(candidate['surface_max'],params['entry_z'])
+            self.assertTrue(params['reach_bottom'])
+            self.assertEqual({'r2_zhop_disabled':True},params['hop_model'])
+            self.assertIsNone(params['arc_resolution'])
             self.assertEqual((.6,.2),(params['bead_width'],params['layer_height']))
             self.assertEqual(((candidate['lower'][0]+candidate['upper'][0])/2,
                               (candidate['lower'][1]+candidate['upper'][1])/2),center)
             self.assertTrue(any(line.lstrip().startswith('G1 ') for line in body))
             self.assertIn('unknown: arc model unavailable extra detail',out.read_text())
             self.assertTrue(out.exists())
+            other=Path(d)/'fixed-hop.gcode';calls.clear()
+            with patch('r2_coin_clearance.estimate_straight_passage',side_effect=estimate):
+                make_searched_top_slot(src,other,bead_width=.6,depth=.8,clearance=.1,
+                    zhop=.4,z_max=250,arc_resolution=.7,passage_layer_height=.2)
+            self.assertEqual({'r2_zhop_height':.4,'r2_z_max':250},calls[0][3]['hop_model'])
+            self.assertEqual(.7,calls[0][3]['arc_resolution'])
+            self.assertIn('Z-hop model 0.4, arc resolution 0.7',other.read_text())
 
     def test_searched_cut_source_revision_and_no_candidate_do_not_publish(self):
         from unittest.mock import patch
@@ -217,7 +267,8 @@ class ManualTopSlot(unittest.TestCase):
         text=(root/'MANUAL.md').read_text()
         self.assertIn('--auto --bead-width MM --depth MM',text)
         self.assertIn('solid infill',text.lower())
-        self.assertIn('not integrated into the Range menu',text)
+        self.assertIn('enable 3D COIN Versuch',text)
+        self.assertIn('if the search fails or is cancelled',text)
         for name in ('RANGE.pdf','MANUAL.pdf'):
             with self.subTest(name=name):
                 pdf='\n'.join(p.extract_text() or '' for p in PdfReader(root/name).pages)

@@ -227,7 +227,7 @@ class PostprocPaket4Tests(unittest.TestCase):
             self.assertGreater(obj_info['obj_vertices'], 0)
 
             # OBJ file exists (the only object export - no STL).
-            self.assertTrue(obj_rel.endswith('_object.obj.gcode'))
+            self.assertTrue(obj_rel.endswith('-Obj.obj.gcode'))
             obj_path = Path(td) / obj_rel
             self.assertTrue(obj_path.is_file())
             self.assertEqual([], list(Path(td).glob('*_object.stl.gcode')))

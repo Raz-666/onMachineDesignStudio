@@ -1561,7 +1561,23 @@ class QueueIntake:
                       'range_floor_hole_kind': gcmd.get('FLOOR_HOLE_KIND','ROUND').upper(),
                       'range_top_hole_kind': gcmd.get('TOP_HOLE_KIND','ROUND').upper(),
                       'range_floor_hole_sides': gcmd.get_int('FLOOR_HOLE_SIDES',6,minval=3,maxval=64),
-                      'range_top_hole_sides': gcmd.get_int('TOP_HOLE_SIDES',6,minval=3,maxval=64)}
+                      'range_top_hole_sides': gcmd.get_int('TOP_HOLE_SIDES',6,minval=3,maxval=64),
+                      'range_coin3d_on': gcmd.get_int('COIN3D',0,minval=0,maxval=1),
+                      'range_coin3d_bead': gcmd.get_float('COIN3D_BEAD',.45),
+                      'range_coin3d_depth': gcmd.get_float('COIN3D_DEPTH',2.),
+                      'range_coin3d_clear': gcmd.get_float('COIN3D_CLEAR',.2),
+                      'range_coin3d_layer': gcmd.get_float('COIN3D_LAYER',.2),
+                      'range_coin3d_hopmode': gcmd.get_int('COIN3D_HOPMODE',0,minval=0,maxval=2),
+                      'range_coin3d_hop': gcmd.get_float('COIN3D_HOP',.4),
+                      'range_coin3d_zmax': gcmd.get_float('COIN3D_ZMAX',0.)}
+            if values['range_coin3d_on']:
+                nums=[values['range_coin3d_'+x] for x in ('bead','depth','clear','layer','hop','zmax')]
+                bead,depth,gap,layer,hop,zmax=nums
+                mode=values['range_coin3d_hopmode']
+                if (values['range_top_hole_kind']!='COIN' or not all(math.isfinite(x) for x in nums)
+                    or not 0<bead<=5 or not 0<depth<=100 or not 0<=gap<=5 or not 0<layer<=5
+                    or mode not in (1,2) or (mode==2 and (not 0<hop<=3 or not 0<zmax<=10000))):
+                    raise gcmd.error('invalid Range 3D COIN assumptions or missing COIN top')
             if any(values[k] not in ('OFF','ROUND','POLYGON','COIN') for k in ('range_floor_hole_kind','range_top_hole_kind')):
                 raise gcmd.error('invalid Range hole type')
             if values['range_end'] < values['range_start']:

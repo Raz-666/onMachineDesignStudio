@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import struct
 import subprocess
 import tarfile
@@ -163,30 +164,45 @@ def source_mesh(http,row,tick):
         # unavailable catalogue mapping need not suppress an available known
         # substitute, but it must not be described as a verified missing part.
         # Transient failures remain retryable and never enter this branch.
+        from r2_part_alternates import alternatives, REPOSITORY, REVISION, MEMBER, SHA256
         match=re.fullmatch(r'([0-9]+[a-z]?)(?:pr|pat)[0-9]+',ident)
         aliases={'64567':'64567a','75c20':'76276','13591':'30088'}
-        if not match and ident not in aliases:raise
-        base=match[1] if match else aliases[ident]
-        base_start=len(source_http.fallback_ids)
-        try:
-            mesh,provenance=source_http.part_mesh(part_mesh,dict(part_num=base),tick)
-        except (CatalogSourceMissing,CatalogMappingUnavailable) as alternate_error:
-            if isinstance(original_error,CatalogMappingUnavailable):
-                raise original_error from alternate_error
-            raise
-        base_unverified=bool(source_http.fallback_ids[base_start:])
-        return mesh,dict(kind='practical-undecorated-base' if match else ('practical-alternate-mold' if ident=='13591' else 'ldraw-explicit-alias'),
-                         requested_part=ident,base_part=base,source=http.annotate(provenance),
-                         original_mapping_unverified=isinstance(original_error,CatalogMappingUnavailable),
-                         mapping_evidence=('Rebrickable A relationship: 13591 -> 30088, squared/rounded trigger alternative' if ident=='13591' else 'LDraw Rebrickable keyword on '+base) if not match else 'explicit undecorated-base alternative',
-                         appearance='printed pattern omitted; base geometry only' if match else 'body color',
-                         exact_source_alias=(not match and ident!='13591' and not base_unverified
-                                             and not isinstance(original_error,CatalogMappingUnavailable)),
-                         mapping_note='Same LDraw ID, catalogue mapping unavailable' if base_unverified else 'Catalogue mapping available',
-                         shape_difference='squared/thick requested trigger/base replaced by rounded/thin alternate' if ident=='13591' else None,
-                         relationship_source=dict(repository='sdu07git/BrickLabo',revision='41e660b9b8f09cba9a21b7a7611a6e702abb66d0',
-                             member='ressources/part_relationships.csv.zip',sha256='246de868f673ae49d58d319bd242e061f336b774503a608ea9b34a3d1735bbe1',
-                             relation='A',child='13591',parent='30088') if ident=='13591' else None)
+        candidates=[]
+        if match:candidates.append((match[1],'pattern',None))
+        elif ident in aliases:candidates.append((aliases[ident],'alias',None))
+        # Optional pinned catalogue evidence, never a recursive substitution.
+        # Each candidate still goes through the real source loader and remains
+        # explicitly marked as an unverified alternative.
+        for relation,base in alternatives(ident):
+            if base!=ident and all(c[0]!=base for c in candidates):
+                candidates.append((base,'relationship',relation))
+        for base,method,relation in candidates:
+            tick();base_start=len(source_http.fallback_ids)
+            try:
+                mesh,provenance=source_http.part_mesh(part_mesh,dict(part_num=base),tick)
+            except (CatalogSourceMissing,CatalogMappingUnavailable):
+                continue
+            base_unverified=bool(source_http.fallback_ids[base_start:])
+            patterned=method=='pattern' or (method=='relationship' and relation=='P')
+            related=method=='relationship'
+            is_13591=ident=='13591' and base=='30088'
+            evidence=(dict(repository=REPOSITORY,revision=REVISION,member=MEMBER,sha256=SHA256,
+                           relation=relation if related else 'A',child=ident,parent=base)
+                      if related or is_13591 else None)
+            return mesh,dict(kind='practical-undecorated-base' if patterned else
+                                  'practical-alternate-mold' if is_13591 or related else 'ldraw-explicit-alias',
+                             requested_part=ident,base_part=base,source=http.annotate(provenance),
+                             original_mapping_unverified=isinstance(original_error,CatalogMappingUnavailable),
+                             mapping_evidence=('catalogue relationship '+relation if related else
+                                 'Rebrickable A relationship: 13591 -> 30088, squared/rounded trigger alternative' if is_13591 else
+                                 'explicit undecorated-base alternative' if patterned else 'LDraw Rebrickable keyword on '+base),
+                             appearance='printed pattern omitted; base geometry only' if patterned else 'body color',
+                             exact_source_alias=(method=='alias' and not is_13591 and not base_unverified
+                                                 and not isinstance(original_error,CatalogMappingUnavailable)),
+                             mapping_note='Same LDraw ID, catalogue mapping unavailable' if base_unverified else 'Catalogue mapping available',
+                             shape_difference='squared/thick requested trigger/base replaced by rounded/thin alternate' if is_13591 else None,
+                             relationship_source=evidence)
+        raise original_error
 
 
 def substitution_notes(rows):
@@ -599,6 +615,71 @@ def build(http,basket,output,bed,nozzle=.2,layer_h=.12,material='PLA',max_z=None
         if target.exists():shutil.rmtree(target)
 
 
+def _plate_source_copy(source, destination, tick, expected_revision=None):
+    """Copy/hash the exact bounded STL input before invoking the slicer.
+
+    Source revision checks detect ordinary concurrent edits, not an adversary
+    controlling directories or an exclusive reservation of the input file.
+    """
+    identity=lambda s:(s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns)
+    fd=os.open(source,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
+    with os.fdopen(fd,'rb') as inp:
+        before=os.fstat(inp.fileno())
+        if not stat.S_ISREG(before.st_mode) or not 0<before.st_size<=MAX_BYTES:
+            raise CatalogError('Praxis: ungueltige oder zu grosse Plattenquelle')
+        if expected_revision is not None:
+            if (not isinstance(expected_revision,(list,tuple)) or len(expected_revision)!=7 or
+                    os.path.abspath(source)!=os.path.abspath(expected_revision[1]) or
+                    identity(before)!=tuple(expected_revision[2:])):
+                raise CatalogError('Praxis: Plattenquelle seit Annahme geaendert')
+        digest=hashlib.sha256();remaining=before.st_size
+        with open(destination,'xb') as out:
+            while remaining:
+                tick();block=inp.read(min(1024*1024,remaining))
+                if not block:raise CatalogError('Praxis: Plattenquelle unvollstaendig')
+                out.write(block);digest.update(block);remaining-=len(block)
+            out.flush();os.fsync(out.fileno())
+        after=os.fstat(inp.fileno())
+        if (identity(before)!=identity(after) or
+                identity(before)!=identity(os.stat(source,follow_symlinks=False))):
+            raise CatalogError('Praxis: Plattenquelle beim Kopieren geaendert')
+    return digest.hexdigest()
+
+
+def _plate_hash(path, tick):
+    """Hash the private slicer input again before publishing its result."""
+    digest=hashlib.sha256()
+    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
+    with os.fdopen(fd,'rb') as inp:
+        before=os.fstat(inp.fileno())
+        if not stat.S_ISREG(before.st_mode) or not 0<before.st_size<=MAX_BYTES:
+            raise CatalogError('Praxis: ungueltige private Plattenquelle')
+        remaining=before.st_size
+        while remaining:
+            tick();block=inp.read(min(1024*1024,remaining))
+            if not block:raise CatalogError('Praxis: private Plattenquelle unvollstaendig')
+            digest.update(block);remaining-=len(block)
+        after=os.fstat(inp.fileno())
+        identity=lambda s:(s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns)
+        if (identity(before)!=identity(after) or
+                identity(before)!=identity(os.stat(path,follow_symlinks=False))):
+            raise CatalogError('Praxis: private Plattenquelle geaendert')
+    return digest.hexdigest()
+
+
+def _bind_plate_source(stage, digest, tick):
+    """Put source identity in the actual output, including crash recovery."""
+    bound=stage.with_name('source-bound.gcode')
+    with bound.open('xb') as out,stage.open('rb') as inp:
+        out.write(('; R2-PRACTICAL source-stl-sha256: '+digest+'\n').encode('ascii'))
+        while True:
+            tick();block=inp.read(1024*1024)
+            if not block:break
+            out.write(block)
+        out.flush();os.fsync(out.fileno())
+    os.replace(bound,stage)  # both are private outputs of this invocation
+
+
 def build_plate(source, payload, directory, tick=lambda:None, durable_id=None, finalize=None, preview_report=None):
     """Slice one frozen plate and publish it without touching siblings."""
     from r2_bricks_gcode import validate_settings
@@ -634,8 +715,13 @@ def build_plate(source, payload, directory, tick=lambda:None, durable_id=None, f
     engine=checked_engine()
     with tempfile.TemporaryDirectory(prefix='.plate-',dir=folder) as temp:
         raw=Path(temp)/'plate.raw';stage=Path(temp)/(name+'.gcode')
-        run_slicer(engine,Path(source),raw,settings,tick)
+        frozen=Path(temp)/'input.stl'
+        source_digest=_plate_source_copy(source,frozen,tick,payload.get('revision'))
+        run_slicer(engine,frozen,raw,settings,tick)
+        if _plate_hash(frozen,tick)!=source_digest:
+            raise CatalogError('Praxis: private Plattenquelle beim Slicen geaendert')
         proof=wrap_gcode(raw,stage,settings,payload['instances'])
+        _bind_plate_source(stage,source_digest,tick)
         tick()
         if durable_id:
             from r2_durable_output import publish
@@ -659,7 +745,7 @@ def build_plate(source, payload, directory, tick=lambda:None, durable_id=None, f
         actual=Path(outputs[0]).name
         document=(json.dumps(dict(status='GENERATED',batch=batch,
                plate=payload['number'],total=payload['total'],file=actual,
-               source_sha256=sha(Path(source).read_bytes()),output=proof),indent=2)+'\n').encode()
+               source_sha256=source_digest,output=proof),indent=2)+'\n').encode()
         with tempfile.TemporaryDirectory(prefix='.plate-info-',dir=folder) as private:
             sidecar=Path(private)/'receipt.json'
             with sidecar.open('wb') as stream:

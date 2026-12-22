@@ -526,6 +526,13 @@ def build_pdf(out_pdf):
                 'Auch bei dauerhaft fehlender Katalogzuordnung kann Praxis eine begrenzt bekannte Alternative verwenden; '
                 'angeforderte und verwendete Nummer, ungepruefte Zuordnung und Passung stehen im README und Manifest. '
                 'Dies beweist weder Fehlen des Originals noch Passung. '
+                'Ein optionales geprueftes Drittanbieter-Beziehungsarchiv erweitert Kandidaten: '
+                'Setup versucht den Download fuer den r2-postproc-Dienstbenutzer; ein erforderlicher '
+                'Benutzerwechsel braucht sudo ohne Passwortabfrage. Alternativ als Dienstbenutzer '
+                'python3 tools/r2_part_alternates.py --archive DATEI ausfuehren. Bestehende abweichende '
+                'Dateien werden nicht ueberschrieben. Nur gerichtete P/M/A-Beziehungen, bis zu vier '
+                'Kandidaten, kein Download im Auftrag. '
+                'Fuer die Drittanbieterdaten gelten gesonderte Bedingungen. '
                 'Gen queue zeigt noch nicht eingeplante Teile getrennt von echten Plattenjobs. '
                 'Nicht verfuegbare Originalgeometrie steht bei Fehlteilen; unklare Zuordnungen und Verarbeitungsfehler getrennt bei Wart/Fehl.')
         st += H1('Einzelne Platten und Fehlteile')
@@ -540,8 +547,12 @@ def build_pdf(out_pdf):
                 'Host: python3 tools/r2_practical.py setup --sources. Keine LCD-Installation.')
         st += P('Neue Platten mit maximal acht Kopien. Vollstaendige alte Jobs werden nur nach '
                 'BOM-, Kopien-, Profil- und Dateihashpruefung wiederverwendet. Privater exakter '
-                'Slicer-Cache fuer Wiederholungen, kein ausfuehrbarer Teilsatz. Kein Autostart, '
-                'keine physische Passungsfreigabe. PRACTICAL-PRINTING-26.107.md.')
+                'Slicer-Cache fuer Wiederholungen, kein ausfuehrbarer Teilsatz. Neue Praxisplatten '
+                'tragen den SHA-256 ihrer privat kopierten gesamten Platten-STL im G-Code; '
+                'dies belegt weder Originalitaet noch Passung einzelner Teile. Das zusaetzliche '
+                'JSON ist best effort; alte und wiederaufgenommene Ausgaben koennen den Vermerk '
+                'nicht enthalten. Kein Autostart, keine physische Passungsfreigabe. '
+                'PRACTICAL-PRINTING-26.107.md.')
         st += H1('26.106: Praxis-G-Code aus gelieferten STL und Minifig')
         st += P('Ein echter CuraEngine-Slicer mit abloesbaren PLA-Stuetzen ergaenzt den strengen '
                 'Originalpfad. 32607/93061 verwenden die gelieferten STL. Keine Skalierung oder '

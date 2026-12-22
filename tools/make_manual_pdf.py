@@ -1561,12 +1561,20 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     'the pinned slicer and dependencies. PLA, PETG, ABS, ASA and TPU are selectable. Plates are written under '
     'BricksPractical and appear in the SD file list. Decorations are rendered in the body color and very fine '
     'features may be lost; remove supports and check fit. Strict-GCode remains available. Catalogue preparation '
-    'is persistent. Remote originals are copied during preparation before individual plate jobs are queued.'),
+    'is persistent. Remote originals are copied during preparation before individual plate jobs are queued. '
+    'New practical plate jobs slice a private working copy and record its SHA-256 in the G-code; '
+    'it identifies the combined plate STL, not a verified original or physical fit. The extra JSON is '
+    'best effort and can be missing after interruption; older or recovered outputs may not have this marker.'),
   P('If catalogue metadata is temporarily unavailable, an existing same-number LDraw source may be used '
     'with its mapping explicitly unverified. If that source is unavailable, the part is retried individually '
     'instead of being listed as confirmed missing or silently replaced. With a missing API key or permanently absent '
-    'metadata, the practical path can use a small set of known, explicitly labelled alternatives if available; '
-    'otherwise it reports an unresolved mapping. This does not prove the original is missing or the fit works.'),
+    'metadata, the practical path can use explicitly labelled alternatives if available. Setup optionally '
+    'downloads a checksum-pinned third-party relationship list into the r2-postproc service user account. '
+    'If switching users requires unavailable noninteractive sudo, setup reports an error. Alternatively run '
+    'python3 tools/r2_part_alternates.py --archive FILE as that user; conflicting files are preserved. '
+    'Only directed P/M/A relations are considered, up to four candidates. Sources must '
+    'actually exist; requested and used IDs, relation and source hash are reported. No relationship download '
+    'occurs during a job. Separate third-party terms apply. These are not verified originals or fit guarantees.'),
   P('Historical offline Botanical inventories are sourced from Rebrickable (https://rebrickable.com/downloads/). '
     'They may be outdated; five of 61 indexed entries have no saved inventory. These can still be chosen '
     'as explicit set requests, not invented parts: SET markers denote unknown inventory, not real part IDs '
@@ -1588,13 +1596,20 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "keep-out: label and screw holes, the cable-tie head channel and loop slot, the gasket groove, the "
     "backplate keyhole and stud holes, the frame view opening and the bridge-test spans. FLAT gaskets "
     "and lithophanes have no openings at all — one continuous bead per layer, nothing to cross."),
-  P('Experimental 3D COIN terminal tool: python3 tools/r2_coin_top_slot.py --help. A manual '
-    'box or the bounded --auto top/solid-infill sampling search can cut across layers in a '
-    'separate Range file. Specify the actual assumed bead width, depth and Z-hop model. The '
-    'Optionally --passage-layer-height MM adds a non-blocking straight-upright path estimate '
-    'at the selected orientation and sampled entry height; unknown and clear are not a fit proof. '
-    'The search is not part of the Range menu and does not prove an exterior surface, connected '
-    'cavity, roof support or coin fit. Inspect the file; no automatic print starts.'),
+  P('Experimental 3D COIN: select a COIN top in the Range menu, enable 3D search, and set '
+    'the assumed bead, depth, clearance, layer height and actual Z-hop model. Fixed hop also '
+    'needs the real Z maximum. The queue freezes these assumptions and publishes nothing on '
+    'search failure or cancellation. Its non-blocking upright path estimate sweeps to one assumed '
+    'layer above the lowest labelled object path, using the specified Z-hop and arc assumptions '
+    'plus a 6.2 mm vertical uncertainty band. Inspect the output note and preview. The sampled top '
+    'and infill may be internal; neither the search nor body hollowing proves exterior access, '
+    'a connected cavity, roof support or coin fit. A later 3D cut invalidates earlier floor '
+    'and top passage estimates. With a valid recorded floor center and orientation and '
+    'top-estimate assumptions, the floor estimate is recomputed on the changed body; '
+    'otherwise the output warns that it remains invalid. Neither marker nor estimate '
+    'proves a physical passage. '
+    'Manual and searched terminal cuts are also available with --auto: '
+    'python3 tools/r2_coin_top_slot.py --help. No automatic print starts.'),
   P('New queued generator and modifier jobs keep their configured bed boundaries and nozzle diameter '
     'from submission, alongside the selected job settings. Later configuration changes apply to '
     'new jobs. Older queued records without a snapshot use their existing compatibility path.'),
@@ -1622,6 +1637,11 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "(example below); the setting survives a reboot."),
   CODE('_GEN_OUT_SET OUT=PREVIEW\n'
        'GEN_CABLE_TIES COUNT=8 OUT=PREVIEW    (this run only)'),
+  P('OBJ_EXPORT creates an approximate ribbon-box mesh of labelled surface paths, not a reconstructed solid. '
+    'Supports and other helpers are omitted; infill and inner walls are normally omitted too. '
+    'Overlapping or stacked ribbons can be non-manifold: inspect or repair before re-slicing. '
+    'Exports are named with an Obj marker; collisions add B without replacing existing files. '
+    'The .obj.gcode file is model data, not a print; download it and remove the .gcode suffix.'),
   H2('5.1 Range — print a section of an existing file'),
   P("Re-print a broken section, test the critical middle of a long print, or make a part from a few layers. "
     "Pre-Print > Range/Stop: From/To (capped to the real layer count), Floor, Top, Brim + their shapes and fills, "
@@ -2506,7 +2526,7 @@ chapter('14','LCD menu reference',
   CENT(d_menu()),CAP('Seven top groups in LCD order — Start Print? (waiting), Live Tuning (printing), then Pre-Print, Quick Macros, Tools (the part generators: Cable ties · Angles+Flat · Lithophane · ColorPic · Gaskets · Frames · Labels · Bricks (source catalogue, sets, Botanicals), RC Modellbau · Plotter · String art), Maintenance, System. Klipper\'s stock menus OctoPrint / Temperature / Setup are HIDDEN — everything lives in the R2 menus; SD Card (Klipper\'s own flat list — eligible subfolder files may be exposed as bounded root links; stock Start/Resume/Pause/Cancel, plus the Optimized and Generated submenus), Control and Tune stay. The menu order inside: Pre-Print = File info, Fixes, Tools (Offset/Texture/Range/Scale X/Y/Cake cut/Plotter), Temps, Motion, Features, utilities, Profiles last; Live Tuning = Temps & Fan first, then the four quick lists (Spd / Acc / PA / Flow per feature) directly under it, Motion, Sources/File, Exclude/Pause last — the separate Live > Features submenu no longer exists, its regulators are those four lists. The old continuous full-tree browser stays parked. SD Card > Dateien Ordner loads one folder page on demand, with eight entries per page and explicit file selection. It reaches nested plates without relying on root links; it does not delete files.'),
   P('Every line fits the 16 characters of the 12864 display — the value you edit is always visible '
     '(test-enforced). Pattern: first line = ON/OFF toggle (value stays stored), then the values.'),
-  P('Dateien Ordner: choose Start / Aktualisieren, open a folder and use the next or previous page. Page loading never selects a file and does not run a continuous watcher. Safe ASCII names and lowercase .gcode/.gco/.g files are shown; hidden entries, symbolic links and OBJ/STL exports are omitted. Paths are limited to 512 characters and folders to 100,000 entries. Folder contents can change between pages. Offline tested; physical LCD test pending.'),
+  P('Dateien Ordner: choose Start / Aktualisieren, open a folder and use the next or previous page. At every level directories come first, followed by files sorted by name (case-insensitive), eight entries per page, not by modification time. Page loading never selects a file and does not run a continuous watcher. Safe ASCII names and lowercase .gcode/.gco/.g files are shown; hidden entries, symbolic links and OBJ/STL exports are omitted. Paths are limited to 512 characters and folders to 100,000 entries. Folder contents can change between pages. Offline tested; physical LCD test pending.'),
   H2('Links in the gcodes root - what they are'),
   P("Eligible subfolder files can be shown by a <b>symbolic link</b> in the gcodes root. "
     "A link is not a copy: deleting it does not delete the source. At most 200 managed links "
@@ -2625,8 +2645,14 @@ chapter('15','Overrides reference',
 
 
 chapter('16','Sound reference',
-  P('20 tunes, played as frequency:ms:volume triples (M300-based, pwm beeper). PLAY_SOUND NAME=… · TOGGLE_SOUNDS '
-    'on/off · TEST_SOUNDS plays them all (Maintenance &gt; Tests).'),
+  P('20 MCU tunes use M300 frequency/duration pairs. Raspberry klinke/HDMI named events '
+    'use original synthesized robot phrases with pitch swoops and longer replies, not movie recordings. '
+    'An optional local cache of 16-bit mono WAVs avoids synthesis delay; if absent or damaged, '
+    'the host synthesizes the same phrase. Build as the Klipper user with python3 tools/r2_audio_build.py; '
+    'conflicting cache files are preserved and playback falls back to synthesis. '
+    'Clicks remain short, alarms begin immediately; MCU tunes and print-time suppression are unchanged. '
+    'Try PLAY_SOUND NAME=r2_done at low volume; actual sound depends on the Pi device and speakers. '
+    'TOGGLE_SOUNDS on/off · TEST_SOUNDS plays them all (Maintenance &gt; Tests).'),
   TBL(['Group','Tunes'],[
    ['UI / dialogs','r2_click (menu ticks) · r2_confirm · r2_notice · r2_question (start dialog, repeats) · r2_pause · r2_resume'],
    ['Start stages','r2_start · r2_leveling · r2_heating · r2_hot (reached) · r2_printing (go!) · r2_leveled'],

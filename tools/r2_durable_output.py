@@ -157,7 +157,8 @@ def _next_group_targets(root, rows):
     def bump(target):
         name = os.path.basename(target)
         if name.lower().endswith('.obj.gcode'):
-            name = name[:-len('.obj.gcode')] + 'B.obj.gcode'
+            stem = name[:-len('.obj.gcode')]
+            name = b_suffix(stem + '.gcode')[:-6] + '.obj.gcode'
         elif name.lower().endswith('.gcode'):
             name = b_suffix(name)
         else:

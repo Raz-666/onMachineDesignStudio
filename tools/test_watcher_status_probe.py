@@ -116,4 +116,40 @@ class StatusProbeTest(unittest.TestCase):
         with patch('urllib.request.urlopen', side_effect=self.moonraker), patch.object(pp.time, 'time', return_value=103):
             self.assertFalse(pp._printer_busy()); self.assertTrue(pp._printer_idle_strict())
 
+class WatcherClassification(unittest.TestCase):
+    def test_one_shot_and_generator_not_duplicate_daemons(self):
+        cases=((b'python3\x00/x/r2_postproc.py\x00--watch\x00/g\x00',True),
+               (b'python3\x00/x/r2_postproc.py\x00--watch\x00/g\x00--once\x00',False),
+               (b'python3 /x/r2_postproc.py --shape SQUARE',False),
+               (b'python3 /x/r2_postproc_old.py -w /g',True),
+               (b'bash -c python3 /x/r2_postproc.py --watch /g',False))
+        for command,expected in cases:
+            with self.subTest(command=command):self.assertEqual(expected,pp._cmdline_is_watcher(command))
+
+    def test_actual_proc_scanner_excludes_live_one_shot_and_cli(self):
+        import selectors,subprocess,sys,tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            script=Path(d)/'r2_postproc_old.py'
+            script.write_text('import time\nprint("ready",flush=True)\ntime.sleep(120)\n')
+            children=[]
+            try:
+                for args in (('--watch',d),('--watch',d,'--once'),('--shape','SQUARE')):
+                    child=subprocess.Popen([sys.executable,str(script),*args],stdout=subprocess.PIPE,text=True)
+                    children.append(child)
+                    with selectors.DefaultSelector() as sel:
+                        sel.register(child.stdout,selectors.EVENT_READ)
+                        self.assertTrue(sel.select(timeout=15),'child did not become ready')
+                        self.assertEqual('ready',child.stdout.readline().strip())
+                found=pp._find_other_watchers()
+                self.assertIn(children[0].pid,found)
+                self.assertNotIn(children[1].pid,found)
+                self.assertNotIn(children[2].pid,found)
+                self.assertTrue(all(c.poll() is None for c in children))
+            finally:
+                for child in children:
+                    child.terminate();child.wait(timeout=10)
+                    if child.stdout:child.stdout.close()
+
+
 if __name__ == '__main__': unittest.main(verbosity=2)

@@ -105,6 +105,32 @@ if(evalName(ex,p)!=='45')throw new Error('legacy '+evalName(ex,p));
         result=subprocess.run(['node','-'],input=js,text=True,capture_output=True)
         self.assertEqual(0,result.returncode,result.stderr)
 
+    def test_image_algorithm_commands_match_web_and_lcd_for_all_values(self):
+        import subprocess
+        from jinja2 import Environment
+        html=(ROOT/'web/index.html').read_text()
+        a,b='// ==== R201 live evaluator','// ==== end R201 live evaluator ===='
+        js=html[html.index(a):html.index(b)+len(b)]
+        env=Environment(variable_start_string='{',variable_end_string='}')
+        cases=[]
+        for group,key,values in (('litho','litho_mapping',['LINEAR','BEER','invalid']),
+                                  ('cpic','colorpic_algorithm',['LINEAR','KMEANS','ADAPTIVE','invalid']),
+                                  ('stencil','stencil_algorithm',['LINEAR','KMEANS','ADAPTIVE','invalid'])):
+            body=self.now.get('menu __main __gen __'+group+' __set __alg273','gcode')
+            for value in values:
+                printer={'save_variables':{'variables':{key:value}}}
+                lcd=[line.strip() for line in env.from_string(body).render(printer=printer).splitlines() if line.strip()]
+                cases.append({'lines':body.splitlines(),'printer':printer,'expected':lcd})
+        js+='\nconst cases='+json.dumps(cases)+';\n'+"""
+for(const c of cases){
+ const out=renderGcode(c.lines,c.printer,42);
+ const got=out===null?null:out.map(x=>x.trim()).filter(Boolean);
+ if(JSON.stringify(got)!==JSON.stringify(c.expected))throw Error(JSON.stringify({c,got}));
+}
+"""
+        result=subprocess.run(['node','-'],input=js,text=True,capture_output=True)
+        self.assertEqual(0,result.returncode,result.stderr)
+
     def test_no_release_submenus_or_extra_controls(self):
         for parent in self.parents:
             if parent != '__main __live __lmo __lrm':

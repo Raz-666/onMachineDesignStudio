@@ -16,9 +16,9 @@
 #  only the modulation is replaced by expressive 16-bit audio playback.
 #
 #  What it does:
-#    1) synthesizes an 16-bit (signed PCM) WAV from the frequency/duration
-#       list - a curved-pitch harmonic voice with a soft attack/decay envelope (click-free,
-#       original electronic robot character), mono, 22050 Hz.
+#    1) copies a locally generated named-voice WAV into private temporary
+#       space (or synthesizes it if absent). Custom frequency/duration lists
+#       are synthesized. All are mono 16-bit signed PCM, 22050 Hz.
 #    2) plays it through the Pi's audio output (aplay first, then paplay,
 #       then ffplay as fallbacks). If no player is available it falls back
 #       to reporting failure (no silent success). Temporary WAVs are cleaned up.

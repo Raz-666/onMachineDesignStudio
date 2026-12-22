@@ -7,6 +7,7 @@ from r2_availability_audit import classify, inventory
 class AvailabilityAudit(unittest.TestCase):
     def test_real_inventory_reports_hidden_rows_and_replaced_blocks_api(self):
         report=inventory()
+        self.assertEqual([],report['menu_unresolved_literal_commands'])
         rows={row['section']:row for row in report['menu_literal_false']}
         self.assertNotIn('__main __gen __rc __colors',rows)
         self.assertIn('__main __live __temp __fclamp',rows)
@@ -123,6 +124,46 @@ class AvailabilityAudit(unittest.TestCase):
                              inherited['__main __old __inner __grandchild']['disabled_ancestors'])
             self.assertNotIn('__main __dynamic',inherited)
             self.assertEqual(2,len(report['menu_literal_false']))
+
+    def test_unresolved_literal_command_reports_live_row_not_hidden_descendants(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            for name in ('menus','macros','tools'):(root/name).mkdir()
+            (root/'macros/commands.cfg').write_text('[gcode_macro REAL_COMMAND]\ngcode: M117 Ready\n')
+            (root/'menus/lcd_menues.cfg').write_text(
+                '[menu __main __active]\ntype: command\ngcode:\n'
+                '    REAL_COMMAND ARG=1\n    M117 Ready\n    MISSING_COMMAND VALUE=1\n'
+                '    # NOT_A_COMMAND\n    {% if condition %}\n    DYNAMIC_TARGET\n    {% endif %}\n'
+                '[menu __main __disabled]\nenable: {0}\ngcode: HIDDEN_COMMAND\n'
+                '[menu __main __disabled __child]\ngcode: HIDDEN_CHILD\n')
+            report=inventory(root)
+            commands=[(x['section'],x['command']) for x in report['menu_unresolved_literal_commands']]
+            # Static names inside Jinja are conservatively listed too; runtime
+            # branch truth and installed includes are not determined here.
+            self.assertEqual([('__main __active','MISSING_COMMAND'),('__main __active','DYNAMIC_TARGET')],commands)
+            self.assertTrue(all(x['line']>0 for x in report['menu_unresolved_literal_commands']))
+
+    def test_new_disabled_siblings_do_not_inherit_legacy_labels(self):
+        for section in ('__main __sdcard __browse', '__main __sdcard __f40',
+                        '__main __sdcard __f0 __new', '__main __live __temp __fnew'):
+            with self.subTest(section=section):self.assertEqual('REVIEW',classify(section))
+        self.assertEqual('LEGACY_BROWSER_ROWS',classify('__main __sdcard __f39'))
+        self.assertEqual('BRICKS_DISABLED_REVIEW',classify('__main __gen __bricks __new'))
+
+    def test_zero_and_commented_literal_disabled_rows_are_found(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);(root/'menus').mkdir();(root/'tools').mkdir()
+            (root/'menus/lcd_menues.cfg').write_text(
+                '[menu __main __sdcard __browse]\nenable: {0} # new disable\n'
+                '[menu __main __sdcard __browse __row]\nenable: {printer.foo}\n'
+                '[menu __main __new]\nenable: {false}\n')
+            result=inventory(root)
+            rows={x['section']:x for x in result['menu_literal_false']}
+            self.assertEqual({'__main __sdcard __browse','__main __new'},set(rows))
+            self.assertEqual('REVIEW',rows['__main __sdcard __browse']['classification'])
+            inherited=result['menu_inherited_literal_false']
+            self.assertEqual(['__main __sdcard __browse'],inherited[0]['disabled_ancestors'])
+            self.assertEqual('REVIEW',inherited[0]['classification'])
 
     def test_new_unclassified_false_row_requires_review(self):
         with tempfile.TemporaryDirectory() as d:

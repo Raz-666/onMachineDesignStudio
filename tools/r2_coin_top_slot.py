@@ -7,6 +7,7 @@ The source remains unchanged; output is never overwritten or started.
 """
 import argparse
 import hashlib
+import json
 import math
 import os
 from pathlib import Path
@@ -32,6 +33,35 @@ def _read_range(source):
     return raw, lines, starts[0], ends[0]
 
 
+_FLOOR_GEOMETRY = '; R2-RANGE coin-floor-geometry-v1: '
+
+
+def _floor_geometry(lines, start):
+    """Read one bounded diagnostic marker, never an authorization to print.
+
+    Old files have none. Duplicate, misplaced, malformed, or out-of-range
+    markers produce no estimate; user-supplied comments cannot prove geometry.
+    """
+    matches=[(i,line[len(_FLOOR_GEOMETRY):].strip()) for i,line in enumerate(lines)
+             if line.startswith(_FLOOR_GEOMETRY)]
+    if len(matches)!=1 or matches[0][0]>=start or len(matches[0][1])>512:
+        return None
+    try:
+        pairs=json.loads(matches[0][1],object_pairs_hook=lambda values:values)
+        if (not isinstance(pairs,list) or len(pairs)!=3 or
+                any(not isinstance(p,(tuple,list)) or len(p)!=2 for p in pairs)):
+            return None
+        obj=dict(pairs)
+        if set(obj)!={'cx','cy','axis'} or obj['axis'] not in ('X','Y'):
+            return None
+        if any(type(obj[k]) not in (int,float) or not math.isfinite(obj[k]) or abs(obj[k])>1000000
+               for k in ('cx','cy')):
+            return None
+        return (float(obj['cx']),float(obj['cy'])),obj['axis']
+    except (ValueError,TypeError,OverflowError,RecursionError):
+        return None
+
+
 def _hop_contract(zhop, z_max):
     if zhop == 'off':
         if z_max is not None:
@@ -55,7 +85,7 @@ def _hop_contract(zhop, z_max):
 def make_manual_top_slot(source, destination, lower, upper, *, clearance,
                          zhop, z_max=None, arc_resolution=None,
                          expected_source_sha256=None, require_changed=False,
-                         search_info=None, passage_info=None):
+                         search_info=None, passage_info=None, tick=None):
     """Write a manually positioned experimental cut to a new Range file.
 
     `zhop` is either 'off' or a positive height in mm; the latter requires the
@@ -72,13 +102,27 @@ def make_manual_top_slot(source, destination, lower, upper, *, clearance,
     outside_box_intervals((0, 0, 0), (0, 0, 0), lower, upper, clearance=clearance)
     clearance = float(clearance)
     source, destination = Path(source), Path(destination)
+    if tick: tick()
     raw, lines, start, end = _read_range(source)
+    if tick: tick()
     if expected_source_sha256 is not None and hashlib.sha256(raw).hexdigest() != expected_source_sha256:
         raise ValueError('source changed after surface search')
     hop, hop_note = _hop_contract(zhop, z_max)
-    # Any old estimated passage describes a different geometry. Other Range
-    # notes, including unsuccessful body hollowing, remain useful and intact.
+    # A top cut can invalidate the floor corridor too. Recompute against the
+    # final staged body if a single valid floor marker and passage assumptions
+    # exist; otherwise preserve an explicit warning instead of stale results.
+    floor_geometry=_floor_geometry(lines,start) if passage_info is not None else None
+    floor_declared=any('floor opening COIN' in line for line in lines[:start])
+    invalidated_floor=any(line.startswith('; R2-RANGE note: COIN floor path estimate:') for line in lines)
+    invalidated_top=any(line.startswith(('; R2-RANGE note: COIN top path estimate:',
+                                          '; R2-RANGE sampled COIN path estimate:')) for line in lines)
     def keep(line):
+        if (floor_geometry is not None and
+                line.startswith('; R2-RANGE note: COIN floor passage estimate invalidated by a later 3D cut;')):
+            return False
+        if (passage_info is not None and
+                line.startswith('; R2-RANGE note: COIN top passage estimate invalidated by a later 3D cut;')):
+            return False
         return not (('path estimate:' in line) and
                     (line.startswith('; R2-RANGE note: COIN ') or
                      line.startswith('; R2-RANGE sampled COIN path estimate:')))
@@ -86,7 +130,7 @@ def make_manual_top_slot(source, destination, lower, upper, *, clearance,
     body = [line for line in lines[start+1:end] if keep(line)]
     suffix = [line for line in lines[end:] if keep(line)]
     result, count = rewrite_top_slot_block(body, lower, upper, clearance=clearance,
-        arc_resolution=arc_resolution, paired_r2_retract=True, **hop)
+        arc_resolution=arc_resolution, paired_r2_retract=True, tick=tick, **hop)
     if require_changed and count == 0:
         raise ValueError('sampled cut did not intersect eligible deposition')
     label = 'sampled 3D COIN' if require_changed else 'manual 3D COIN'
@@ -95,6 +139,14 @@ def make_manual_top_slot(source, destination, lower, upper, *, clearance,
             'cavity, fit and roof NOT verified\n' %
             (label, count, ','.join('%.4f' % v for v in lower),
              ','.join('%.4f' % v for v in upper), clearance, hop_note))
+    def retained_warning(phrase):
+        return any(phrase in line for group in (prefix,body,suffix) for line in group)
+    if (invalidated_floor or floor_declared) and floor_geometry is None and not retained_warning('COIN floor passage estimate invalidated by a later 3D cut'):
+        note += ('; R2-RANGE note: COIN floor passage estimate invalidated by a later 3D cut; '
+                 'not recomputed, floor path remains unverified\n')
+    if invalidated_top and passage_info is None and not retained_warning('COIN top passage estimate invalidated by a later 3D cut'):
+        note += ('; R2-RANGE note: COIN top passage estimate invalidated by a later 3D cut; '
+                 'not recomputed, top path remains unverified\n')
     if search_info is not None:
         width, cell, rim, span = search_info
         note += ('; R2-RANGE sampled COIN search: bead %.4fmm, grid %.4fmm, rim %d cells, '
@@ -105,14 +157,15 @@ def make_manual_top_slot(source, destination, lower, upper, *, clearance,
         center, axis, entry_z, width, layer_height = passage_info
         try:
             estimate=estimate_straight_passage(lambda: iter(result),center,'top',
-                bead_width=width,layer_height=layer_height,coin_axis=axis,entry_z=entry_z)
+                bead_width=width,layer_height=layer_height,coin_axis=axis,entry_z=entry_z,
+                reach_bottom=True,hop_model=hop,arc_resolution=arc_resolution,tick=tick)
             state=estimate['status']
             if state in ('blocked','uncertain'):
                 detail='%s: %s at body line %d' % (state,estimate['role'],estimate['line'])
             elif state=='too_short':
-                detail='too_short: %.2fmm below entry' % estimate['height']
+                detail='too_short: %.2fmm below entry, %.2fmm required' % (estimate['height'],estimate['required'])
             elif state=='clear':
-                detail='no paths found in straight upright corridor'
+                detail='no paths found in straight upright sweep to near lowest object layer'
             else:
                 detail='unknown: '+estimate.get('reason','not computed')
         except (ValueError,UnicodeError) as exc:
@@ -120,8 +173,33 @@ def make_manual_top_slot(source, destination, lower, upper, *, clearance,
         # Generated comments never carry untrusted newlines from parser errors.
         detail=' '.join(detail.split())[:200]
         note += ('; R2-RANGE sampled COIN path estimate: %s; entry Z %.4f, axis %s, '
-                 'bead %.4f, layer %.4f mm; fixed upright route, no-hop model with 6.2mm Z uncertainty; '
-                 'NOT a physical fit or cavity proof\n' % (detail,entry_z,axis,width,layer_height))
+                 'bead %.4f, layer %.4f mm; fixed upright sweep to one layer above lowest object path, '
+                 'Z-hop model %s, arc resolution %s, plus 6.2mm Z uncertainty; NOT a physical fit or cavity proof\n' %
+                 (detail,entry_z,axis,width,layer_height,hop_note,
+                  'unknown' if arc_resolution is None else '%.6g' % float(arc_resolution)))
+        if floor_geometry is not None:
+            floor_center,floor_axis=floor_geometry
+            try:
+                floor=estimate_straight_passage(lambda: iter(result),floor_center,'floor',
+                    bead_width=width,layer_height=layer_height,coin_axis=floor_axis,
+                    hop_model=hop,arc_resolution=arc_resolution,tick=tick)
+                state=floor['status']
+                if state in ('blocked','uncertain'):
+                    floor_detail='%s: %s at body line %d' % (state,floor['role'],floor['line'])
+                elif state=='too_short':
+                    floor_detail='too_short: %.2fmm, %.2fmm required' % (floor['height'],floor['required'])
+                elif state=='clear':
+                    floor_detail='no paths found in initial upright corridor'
+                else:
+                    floor_detail='unknown: '+floor.get('reason','not computed')
+            except (ValueError,UnicodeError) as exc:
+                floor_detail='unknown: '+str(exc)
+            floor_detail=' '.join(floor_detail.split())[:200]
+            note += ('; R2-RANGE note: COIN floor path estimate: %s; recomputed after 3D cut '
+                     'using recorded center %.6g,%.6g and axis %s; assumed bead %.4f, layer %.4f mm; '
+                     'Z-hop %s, arc resolution %s, 6.2mm Z uncertainty; NOT a physical fit or cavity proof\n' %
+                     (floor_detail,*floor_center,floor_axis,width,layer_height,hop_note,
+                      'unknown' if arc_resolution is None else '%.6g' % float(arc_resolution)))
     # Materialize only in a private file in the output directory; finalize
     # derived metadata before linking, and never overwrite a destination.
     fd, temporary = tempfile.mkstemp(prefix='.r2coin3d-', suffix='.gcode',
@@ -137,6 +215,7 @@ def make_manual_top_slot(source, destination, lower, upper, *, clearance,
         status = pp._meta_finalize(temporary, force=True)
         if status not in ('meta', 'same', 'own'):
             raise RuntimeError('metadata failed; no output published (%s)' % status)
+        if tick: tick()
         publish_group([(temporary, str(destination))])
     finally:
         try:
@@ -148,23 +227,24 @@ def make_manual_top_slot(source, destination, lower, upper, *, clearance,
 
 def suggest_top_slot(source, *, bead_width, depth, clearance, zhop, z_max=None,
                      arc_resolution=None, cell_size=1.0, rim_cells=1,
-                     max_height_span=2.0):
+                     max_height_span=2.0, tick=None):
     """Return a sampled high-surface candidate and source digest; no file written."""
     from r2_coin_path import reconstruct_deposition
     from r2_coin_surface import propose_top_slot
     hop, _ = _hop_contract(zhop, z_max)
+    if tick: tick()
     raw, lines, start, end = _read_range(source)
     segments = reconstruct_deposition(lines[start+1:end], initial_retract=0,
-        paired_r2_retract=True, arc_resolution=arc_resolution, **hop)
+        paired_r2_retract=True, arc_resolution=arc_resolution, tick=tick, **hop)
     candidate = propose_top_slot(segments, bead_width=bead_width, depth=depth,
         clearance=clearance, cell_size=cell_size, rim_cells=rim_cells,
-        max_height_span=max_height_span)
+        max_height_span=max_height_span, tick=tick)
     return candidate, hashlib.sha256(raw).hexdigest()
 
 
 def make_searched_top_slot(source, destination, *, bead_width, depth, clearance,
                            zhop, z_max=None, arc_resolution=None, cell_size=1.0,
-                           rim_cells=1, max_height_span=2.0, passage_layer_height=None):
+                           rim_cells=1, max_height_span=2.0, passage_layer_height=None, tick=None):
     """Search and publish an experimental 3-D cut, with no automatic print start."""
     if passage_layer_height is not None:
         if isinstance(passage_layer_height,bool):raise ValueError('invalid passage layer height')
@@ -174,7 +254,7 @@ def make_searched_top_slot(source, destination, *, bead_width, depth, clearance,
             raise ValueError('invalid passage layer height')
     candidate, digest = suggest_top_slot(source, bead_width=bead_width, depth=depth,
         clearance=clearance, zhop=zhop, z_max=z_max, arc_resolution=arc_resolution,
-        cell_size=cell_size, rim_cells=rim_cells, max_height_span=max_height_span)
+        cell_size=cell_size, rim_cells=rim_cells, max_height_span=max_height_span, tick=tick)
     if candidate is None:
         raise ValueError('no suitable sampled top surface found')
     passage_info=None
@@ -186,7 +266,7 @@ def make_searched_top_slot(source, destination, *, bead_width, depth, clearance,
         clearance=clearance, zhop=zhop, z_max=z_max, arc_resolution=arc_resolution,
         expected_source_sha256=digest, require_changed=True,
         search_info=(float(bead_width), float(cell_size), rim_cells, float(max_height_span)),
-        passage_info=passage_info)
+        passage_info=passage_info, tick=tick)
     return candidate, count
 
 

@@ -15,18 +15,33 @@ Nutzer angeben. Der Schnitt geht gegebenenfalls über mehrere Z-Schichten und
 `--passage-layer-height MM` nach dem Schnitt eine nicht sperrende Schätzung
 für den geraden aufrechten Korridor an der gewählten Orientierung und
 abgetasteten Eintrittshöhe, nicht an der höchsten Höhe des gesamten Objekts.
+Im aktuellen Arbeitsstand wird der Münzquader nun bis eine angenommene
+Schichthöhe über die unterste markierte Objektbahn nach unten verschoben;
+so können Hindernisse unterhalb des ursprünglichen Eintrittsbereichs erkannt
+werden. Diese Zielhöhe ist kein Nachweis, dass sich dort ein Innenraum befindet.
+Die 3D-Schätzung verwendet dasselbe explizite Z-Hop-Modell und dieselbe
+Bogenauflösung wie Suche und Schnitt sowie zusätzlich ein vertikales
+Unsicherheitsband von 6,2 mm. Maschinenzustand und diese Angaben bleiben Annahmen.
 Unbekannte Analyse oder eine Kollision verhindert die Ausgabe nicht; ein
 freier Schätzwert beweist weder Zugang noch Passung oder Hohlraum. Alte
-Passagevermerke werden bei einem erneuten Schnitt entfernt.
+Passagevermerke werden bei einem erneuten Schnitt entfernt. Neue Range-Dateien
+speichern die angenommene Bodenmitte und Ausrichtung als Diagnosemarker. Falls
+dieser eindeutig gültig ist und Annahmen für die Deckelschätzung vorliegen,
+wird auch der Bodendurchgang am geänderten Körper neu geschätzt. Fehlen diese
+Angaben, insbesondere bei älteren Dateien, bleibt eine Invalidierungswarnung;
+ohne neue Deckelschätzung gilt dies auch für den Deckel. Marker und Schätzung
+sind Annahmen, kein Nachweis einer physischen Öffnung oder Passage.
 
 **Grenzen:** Solid-Infill kann innen liegen, Rasterpunkte beweisen keine
 zusammenhängende Oberfläche; Bahnbreite, Maschinenzustand und vorhandene Tags
 sind Annahmen. Nur bis zu 16 hohe Kandidaten je Ausrichtung werden geprüft.
 Kein Nachweis für Außenfläche, verbundenen Hohlraum, Münzpassage, Tragfähigkeit,
 Kollisionen oder physische Passung. Bei unbekannten/zu umfangreichen Daten kann
-der Versuch ohne Ausgabe scheitern. Es ist keine Integration in die normale
-Range-Menü-/Queuefunktion und keine automatische Druckfreigabe. Der bisherige
-planare COIN-Pfad bleibt unverändert und nutzbar.
+der Versuch ohne Ausgabe scheitern. Im aktuellen Arbeitsstand ist die Suche optional in die normale Range-Menü-/
+Queuefunktion integriert. Die Queue friert Eingaben und eine verfügbare
+Bogenauflösung ein; bei Suchfehler oder Abbruch wird keine Datei veröffentlicht.
+Eine automatische Druckfreigabe ist das nicht. Der bisherige planare COIN-Pfad
+bleibt unverändert und nutzbar.
 
 Auf ausdrückliche Nutzeranweisung ist die COIN-Sperre aufgehoben. Boden- und
 Deckelschlitz können als Range-Datei erstellt und praktisch getestet werden.
@@ -62,6 +77,30 @@ Druckbarkeit und ein hoch gelegener 3D-Schlitz auf gekrümmter Oberfläche sind
 noch nicht automatisch nachgewiesen beziehungsweise umgesetzt. Die folgenden Arbeitsnotizen sind
 historisch; ältere Sperr- und Nichtintegrationshinweise sind überholt. Druck
 und Test entscheidet der Nutzer.
+
+## Neuer Topologie-Baustein: nur zertifiziertes Testmodell
+
+`assess_model_cavity` in `tools/r2_coin_geometry.py` untersucht ein begrenztes,
+vom Aufrufer vollständig als Luft/Material/unbekannt zertifiziertes Voxelmodell.
+Ein achsenfestes Münzquader-Modell muss vom Gitterrand aus durch einen vom
+Aufrufer festgelegten ebenen Schlitz zu einer Zielposition gelangen. Nach dem
+virtuellen Verschließen dieses Schlitzes wird geprüft, ob die Ziel-Luftkomponente
+noch den Gitterrand oder unbekannte Zellen berührt. Ausgaben unterscheiden
+`model_enclosed`, `model_open`, `unknown`, `no_model_path` und `portal_mismatch`;
+sechsfach benachbarte Voxel sind eine diskrete Annahme, kein Lecknachweis für
+reale diagonale Spalte. Speichermenge und Schlitz-Arbeit sind begrenzt, der
+Eingabezustand wird eingefroren. Synthetische Tests behandeln intakte und
+undichte Hüllen, unbekannte Wände, Zwischenböden, falsche Schlitzangaben und
+veränderliche Eingaben.
+
+**Nicht in Range/Queue integriert:** Ein vollständiges, verlässlich als
+Luft/Material/Unbekannt klassifiziertes Modell und ein als außenliegend
+identifizierter Schlitz fehlen weiterhin. G-Code-Bahnmittellinien oder bloßes
+Fehlen von Extrusion liefern diese Zertifizierung nicht. `model_enclosed` ist
+nur ein Ergebnis relativ zum bereitgestellten Modell, keine Druckfreigabe,
+kein physischer Hohlraum- oder Passungsnachweis. Als nächster Schritt ist eine
+konservative Herkunft und Klassifizierung des Modells erforderlich, bevor der
+Baustein sinnvoll auf erzeugte Dateien angewendet werden kann.
 
 ## Nutzerauftrag
 

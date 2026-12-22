@@ -104,6 +104,30 @@ Auch hier erst Inhalt und Herkunft gegen die ZIP-Mitglieder verifizieren.
 Diesen Abschnitt erst als abgeschlossen markieren, wenn die Änderungen
 inhaltlich zugeordnet und gegebenenfalls integriert oder begründet ersetzt sind.
 
+## Nachtrag: .47-Bericht und Regressionstestdatei
+
+Die in `.47` gesicherten `AUFGABEN_ABGLEICH_BERICHT.md` und
+`tools/test_release_regressions.py` sind keine bislang fehlenden Produktmodule.
+Der historische Bericht beschreibt insbesondere den Stand .28–.30 und selbst
+seine nachfolgenden Korrekturen; seine alten Offen-/Fertig-Angaben dürfen nicht
+als aktueller Status übernommen werden. Die Regressionstestdatei existiert im
+heutigen Baum. Der Vergleich zeigt dieselben fünf Testmethoden und zwei gezielte
+Änderungen: Range-Eingaben werden nicht mehr an eine eventuell veraltete
+Vorschau-Gesamtschichtzahl geklemmt; der Audiotest prüft den späteren 16-Bit-
+Synthese-/temporären Ausgabepfad statt einer alten 8-Bit-Paketcachedatei.
+WebSocket-, Audioimport- und Wizard-EOF-Prüfung bleiben vorhanden. Die Datei
+war im expliziten CI-Workflow nicht aufgeführt und ist dort nun ergänzt; der
+Lauf steht noch aus. Dies ist Quellvergleich, kein neuer Testlauf und keine
+Prüfung des gesamten Berichts.
+
+Ein ergänzender AST-Top-Level-Vergleich der `.47`-Pythondateien zeigt fehlende
+Namen in der ehemaligen zweiten Engine, deren heutige Datei absichtlich ein
+Kompatibilitäts-Shim auf die gemeinsame Engine ist, und in der alten Enginewahl
+bzw. den Testhilfen. Diese Namen nicht automatisch restaurieren; insbesondere
+bleibt die ausdrücklich entfernte Recovery-Latch-Logik entfernt. Namensgleichheit
+beweist keine gleiche Semantik. Die übrigen historischen Unterschiede und die
+in den vorherigen Abschnitten genannten Quellen bleiben offen.
+
 ## Zwischenstand: Erreichbarkeit und Paketabhängigkeiten
 
 Verbindlicher Abgleich: Fertiger Projektcode muss über reale Installation,

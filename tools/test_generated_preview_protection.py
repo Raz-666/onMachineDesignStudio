@@ -64,6 +64,19 @@ class PairedPublication(unittest.TestCase):
             out=publish(str(root),'b'*32,[(str(src),str(root/'out/p.obj.gcode')),(str(image),str(root/'out/p.obj.gcode.png.gcode'))])
             self.assertEqual(['pB.obj.gcode','pB.obj.gcode.png.gcode'],[Path(x).name for x in out])
 
+    def test_obj_history_collision_keeps_newest_marker_and_preview(self):
+        from r2_durable_output import publish
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);(root/'out').mkdir()
+            src=root/'part';src.write_text('v 0 0 0\n')
+            image=root/'image.png.gcode';image.write_bytes(render_png([((0,0,0),(1,2,3))],64))
+            (root/'out/part-Obj-S110.obj.gcode.png.gcode').write_text('foreign')
+            out=publish(str(root),'d'*32,[(str(src),str(root/'out/part-Obj-S110.obj.gcode')),
+                                         (str(image),str(root/'out/part-Obj-S110.obj.gcode.png.gcode'))])
+            self.assertEqual(['part-ObjB-S110.obj.gcode','part-ObjB-S110.obj.gcode.png.gcode'],
+                             [Path(x).name for x in out])
+            self.assertEqual('foreign',(root/'out/part-Obj-S110.obj.gcode.png.gcode').read_text())
+
     def test_interrupted_publication_recovers_both_files(self):
         import os
         from unittest.mock import patch

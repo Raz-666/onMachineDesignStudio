@@ -47,6 +47,43 @@ class CoinPassage(unittest.TestCase):
             with self.assertRaises(ValueError):self.estimate(lines,'top',entry_z=value)
         with self.assertRaises(ValueError):self.estimate(lines,'floor',entry_z=40)
 
+    def test_fixed_hop_changes_reconstructed_obstruction_height(self):
+        lines=block('G0 X-20 Y0 Z28\nG10\nG0 Z28.4\nG11\n'
+                    ';TYPE:Support\nG1 X20 E1\n',top=32)
+        self.assertEqual('clear',self.estimate(lines,'floor')['status'])
+        fixed=self.estimate(lines,'floor',hop_model={'r2_zhop_height':.4,'r2_z_max':250})
+        self.assertEqual(('blocked','SUPPORT'),(fixed['status'],fixed['role']))
+        for invalid in ({'r2_zhop_height':.4},{'r2_zhop_disabled':False},
+                        {'r2_zhop_height':.4,'r2_z_max':250,'extra':1}):
+            with self.subTest(invalid=invalid),self.assertRaises(ValueError):
+                self.estimate(lines,hop_model=invalid)
+
+    def test_arc_requires_actual_resolution_and_then_checks_it(self):
+        lines=block('G0 X-10 Y0 Z15\n;TYPE:Support\nG3 X10 Y0 I10 J0 E1\n')
+        with self.assertRaisesRegex(ValueError,'resolution'):self.estimate(lines)
+        self.assertEqual('blocked',self.estimate(lines,arc_resolution=1.)['status'])
+        with self.assertRaises(ValueError):self.estimate(lines,arc_resolution=True)
+
+    def test_extended_top_sweep_finds_shelf_below_entry_corridor(self):
+        lines=block('G0 X-20 Y0 Z10\n;TYPE:Support\nG1 X20 E1\n',top=60)
+        # The original check covers only the first 27.75 mm below the entry.
+        self.assertEqual('clear',self.estimate(lines,'top',entry_z=60)['status'])
+        extended=self.estimate(lines,'top',entry_z=60,reach_bottom=True)
+        self.assertEqual(('blocked','SUPPORT'),(extended['status'],extended['role']))
+        self.assertEqual('clear',self.estimate(block(top=60),'top',reach_bottom=True)['status'])
+        # A clear sweep is still not evidence that the destination is an
+        # enclosed cavity or that the reconstructed plastic is complete.
+        with self.assertRaises(ValueError):self.estimate(lines,'floor',reach_bottom=True)
+        with self.assertRaises(ValueError):self.estimate(lines,'top',reach_bottom=1)
+
+    def test_extended_sweep_checks_goal_and_unknown_height(self):
+        lines=block(top=28.0)  # bottom .2; clearance needs .2 + 27.75 mm
+        result=self.estimate(lines,'top',reach_bottom=True)
+        self.assertEqual('too_short',result['status'])
+        self.assertAlmostEqual(27.95,result['required'])
+        lines=block('G0 X-25 Y0 Z70\n;TYPE:unknown_feature\nG1 X-20 E1\n',top=60)
+        self.assertEqual('unknown',self.estimate(lines,'top',reach_bottom=True)['status'])
+
     def test_unclassified_height_does_not_claim_clear_or_too_short(self):
         for role in ('unrecognized_feature', 'C1', 'TRAVEL'):
             for top in (10, 32):

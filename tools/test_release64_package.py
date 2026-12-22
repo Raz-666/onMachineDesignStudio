@@ -95,6 +95,17 @@ class FullPackage(unittest.TestCase):
             self.assertEqual(z.read(builder.PREFIX+'tools/r2_postproc_next.py'), shim.encode())
             self.assertIn(b'POSTPROC_RELEASE', z.read(builder.PREFIX+'tools/r2_postproc.py'))
 
+    def test_named_audio_builder_and_library_must_be_in_committed_ref(self):
+        self.put('tools/r2_audio_synth.py','def render_named(): pass\n')
+        self.git('add','.');self.git('commit','-qm','Named audio')
+        with self.assertRaisesRegex(ValueError,'WAV builder and voice library'):self.build()
+        self.put('tools/r2_audio_build.py','# builder\n')
+        self.put('tools/r2_voice_library.py','# voices\n')
+        self.git('add','.');self.git('commit','-qm','Audio dependencies')
+        with zipfile.ZipFile(self.build()) as z:
+            self.assertIn(builder.PREFIX+'tools/r2_audio_build.py',z.namelist())
+            self.assertIn(builder.PREFIX+'tools/r2_voice_library.py',z.namelist())
+
     def test_botanical_offline_snapshot_must_be_in_committed_package(self):
         self.put('tools/lego_rebrickable_ldraw_catalog.py', "SNAPSHOT = 'r2_botanical_inventory_107.json.xz'\n")
         self.git('add', '.'); self.git('commit', '-qm', 'Catalogue needs snapshot')
@@ -134,6 +145,15 @@ class FullPackage(unittest.TestCase):
         with zipfile.ZipFile(self.build()) as z:
             for name in ('r2_coin_surface.py','r2_coin_clearance.py','r2_range_openings.py'):
                 self.assertIn(builder.PREFIX+'tools/'+name,z.namelist())
+
+    def test_practical_alternates_require_committed_module(self):
+        self.put('tools/r2_practical.py','from r2_part_alternates import alternatives\n')
+        self.git('add','.');self.git('commit','-qm','Practical alternates')
+        self.put('tools/r2_part_alternates.py','# untracked helper\n')
+        with self.assertRaisesRegex(ValueError,'alternate-part module'):self.build()
+        self.git('add','tools/r2_part_alternates.py');self.git('commit','-qm','Alternate helper')
+        with zipfile.ZipFile(self.build()) as z:
+            self.assertIn(builder.PREFIX+'tools/r2_part_alternates.py',z.namelist())
 
     def test_practical_substitution_notes_must_be_in_committed_package(self):
         self.put('tools/r2_postproc.py',self.files['tools/r2_postproc.py']+

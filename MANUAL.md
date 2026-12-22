@@ -882,9 +882,10 @@ The copy carries your print's tuning:
   overwritten.
 
 **Printing a copy:** the stock LCD file list shows the gcodes root ONLY
-(Klipper never lists subfolders there) - the post-processor therefore mirrors
-every printable subfolder file as a **link in the root** (ch. 14, SD Card), so the copy
-is in the stock list AND stays in its folder. The top-level **Optimized** menu
+(Klipper never lists subfolders there). The post-processor may expose eligible
+files as bounded **links in the root** (ch. 14, SD Card); not every nested file
+fits the link limits. The on-demand folder browser reaches eligible files in
+their folders without a root link. The top-level **Optimized** menu
 remains the second way in: **40 live slots** (two pages — the list refreshes while the
 menu is open, empty slots show a dot), pick one, **START** (the start dialog
 asks as always) or **Values > Pre-Print** — the same 40 slots also sit in
@@ -1335,13 +1336,12 @@ the gcodes directory — `Labels/`, `CableTies/`, `Angles/`, `Gaskets/`,
 `Range/`, `Texture/`, `Towers/` (calibration/test prints) — and since
 .136n: `Shapes/`, `Scale/`, `Twist/`, `STL/` (geometry generator, the
 scale/taper tool, the twist tool, the STL export). The root stays
-clean for your sliced files and sources. The LCD file browser and Mainsail
-navigate the folders natively; the Gen files list shows the file name and
-selects/deletes via the relative path. **Sort order:** the ROOT lists
-folders first, then files A–Z — inside a SUBFOLDER the NEWEST file sits on
-top (modification time, newest first), folders below it. Long folders page
-through 40 entries per page. Nothing moves on the update: existing
-outputs stay where they are and keep working.
+clean for your sliced files and sources. The on-demand LCD folder browser
+and Mainsail navigate nested folders; the Gen files list selects/deletes via
+the relative path. The LCD folder browser sorts directories first and then
+files by name, case-insensitively, at every level, with eight entries per page.
+Its pages are not sorted by modification time. Nothing moves on the update:
+existing outputs stay where they are and keep working.
 
 **Tools > Gen files.** Every generator output — the 24 newest —
 right on the display: press a slot to SELECT that file (the start dialog catches it —
@@ -3929,7 +3929,7 @@ The old hold setter remains a compatibility interface to fixed output.
 | Range/Stop | Stop@ layer + From/To (checked by the Range generator) + Floor/Top (each FOOTPRINT or OUTLINE, each GRID or SOLID fill) + Brim + Create excerpt (ch. C.1) |
 | Filament | Load / Load length / Unload / Unload length / Change (M600) — available BEFORE the print too |
 | File fixes (in File menu) | **Ret:** verdict line (FIX!/can/fixed/fw) · RetFix ON/OFF — auto-treats every NEW upload's clean retract pairs into G10/G11 (old Bowden-era files) · RetFix file + Vol->mm fix + Fix flow cap (Cap value) + Fix travel accel (TAcc value) — queue a private copy and produce a separate file in FileFix/. Wait for SAVED, then select the result explicitly; completion does not start or reselect it. |
-| OBJ: object only | **G-code → OBJ** of the selected file: every extrusion move becomes a ribbon of measured width + layer height — a mesh of the PURE OBJECT. Supports, skirt, brim, prime tower, custom helper blocks and the ironing pass are skipped (the summary names what went out). Result: an OBJ object-shell export — view it, re-slice it, share it. Idle only (the watcher reads the whole source). Console: `OBJ_EXPORT FILE=…` |
+| OBJ: object only | **G-code → OBJ** of selected labelled surface paths as ribbon boxes. Supports, skirt, brim, prime tower, custom helper blocks and ironing are skipped; infill and inner walls are normally skipped too (a fallback may include inner walls). The result is an approximate viewing/export mesh, not a reconstructed solid: overlapping or stacked ribbons can be non-manifold. Inspect or repair it before re-slicing. Idle only; the watcher reads the whole source. Console: `OBJ_EXPORT FILE=…` |
 | Plotter | only when a plot file is selected: PEN FILE · pen speed % · Pen Z · Shift X/Y · Reset overrides — at the very END of Pre-Print |
 | Texture | Processes the selected G-code into a separate output. Modes: OFF, Fuzzy, Bumps and Displacement (Delta). Select a pattern, direction and appropriate depth; MAP uses a selected image and TILE/ONCE placement. The built-in material and seam libraries load BUMPS settings; My presets are separate. Apply twice to submit, or add to a Toolchain. Detailed steps, all current patterns, images, presets and limits are in TEXTURING.pdf. |
 
@@ -4094,7 +4094,20 @@ your overwrites win when ON, otherwise the file value passes 1:1 (/.35).
 ## 16. Sound reference
 
 20 MCU tunes as frequency:ms pairs (M300-based); 21 named host voices with 33 variants. PLAY_SOUND NAME=… ·
-TOGGLE_SOUNDS · TEST_SOUNDS plays them all (Maintenance > Tests).
+TOGGLE_SOUNDS · TEST_SOUNDS plays them all (Maintenance > Tests). For Raspberry
+`klinke`/`hdmi`, named events now use original synthesized robot conversations
+with pitch swoops and longer replies. They are not film recordings. The
+16-bit mono WAVs can be generated into a versioned local cache to avoid
+per-event synthesis delay; if absent or damaged, the same phrase is
+synthesized on the host. Optionally build the cache as the Klipper user from
+the installed project directory with `python3 tools/r2_audio_build.py`. The
+builder preserves conflicting existing cache files rather than overwriting them;
+if it reports a conflict, playback still synthesizes on demand. The optional
+start theme has its own WAVs.
+UI clicks and confirmations remain short; alarms start immediately. MCU piezo
+melodies, custom numeric tunes and print-time sound suppression are unchanged.
+Try `PLAY_SOUND NAME=r2_done` at a low volume and adjust the Pi audio output;
+actual sound depends on its configured device and speakers.
 
 | Group | Tunes |
 |---|---|
@@ -4590,8 +4603,18 @@ Diagnostics: SHOW_STATUS · SELF_TEST · KAMP_STATUS · HOST_CHECK (Pi health) �
 | which g-code files are outdated | System > File check — console lists every file; Retag old (2×) upgrades them |
 | printer off, Pi stays on | PRINTER_POWER_OFF (console — needs the relay, ch. 26) |
 
-**Experimental 3D COIN cut (terminal, not a menu action):** From the
-installed package directory run `python3 tools/r2_coin_top_slot.py --help`.
+**Experimental 3D COIN cut:** In Pre-Print > Range/Stop, select a COIN top
+and enable 3D COIN Versuch. Enter the actual assumed bead width, cut depth,
+clearance and layer height. Explicitly set Z-hop to OFF or FIXED; for FIXED
+enter the real hop height and Z maximum. The model and printer settings must
+remain consistent. The queue snapshots these values and searches in a private
+staging file; if the search fails or is cancelled, it publishes no Range output.
+The generated body also attempts the existing experimental XY-column infill
+removal and records its result. Inspect the G-code notes and preview: neither
+search nor body removal proves an exposed surface, connected cavity, fit, roof
+support or safe printing. No print starts automatically.
+
+For manual control from the installed package directory run `python3 tools/r2_coin_top_slot.py --help`.
 Choose a generated Range file, a new output name, and a three-dimensional
 cutting box in the G-code's millimetre coordinates. For example, the command
 shape is `python3 tools/r2_coin_top_slot.py INPUT.gcode OUTPUT.gcode --lower X0 Y0 Z0 --upper X1 Y1 Z1 --clearance MM --zhop-off`,
@@ -4607,15 +4630,25 @@ depth. The search samples labelled top and solid-infill paths: solid infill
 may be inside the object, and sampled cell centres do not prove a surface.
 It may miss usable locations or reject files exceeding its work limits. Optionally
 add `--passage-layer-height MM` with the assumed layer height to write a
-non-blocking straight-upright path estimate into the output. It uses the chosen
-orientation and sampled entry elevation, not necessarily the object's highest
-point. An unknown result does not prevent output; an apparently clear route is
-not proof of exterior access, a connected cavity, or physical fit.
+non-blocking straight-upright path estimate into the output. It sweeps the
+coin's bounding box from the sampled entry down to one assumed layer above the
+lowest labelled object path, checking for obstructions beyond the entry alone.
+It uses the chosen orientation and the same explicitly supplied Z-hop and arc
+resolution assumptions as the cut, plus a 6.2 mm vertical uncertainty band;
+unknown commands or other unsupported data can make the result unknown.
+An obstruction or unknown result does not prevent output; an apparently clear
+route does not prove exterior access, an enclosed cavity, or physical fit.
+A later 3D cut invalidates earlier floor and top passage estimates. New Range
+files record the assumed floor opening center and orientation for diagnostics;
+when this marker is valid and top-estimate assumptions are available, the floor
+estimate is recomputed on the changed body. Older or ambiguous files retain an
+invalidation warning instead. A top estimate is also marked invalid unless a
+new one is requested. Neither marker nor estimate proves a physical passage.
 
 Both modes cut labelled top/infill paths, potentially over several layers.
-Walls, bottom and supports are retained and can still block the opening. The
-search is not integrated into the Range menu. Surface exposure, roof support,
-connected cavity, collisions, coin fit and printability are **not verified**.
+Walls, bottom and supports are retained and can still block the opening.
+Surface exposure, roof support, connected cavity, collisions, coin fit and
+printability are **not verified**.
 Inspect the output and choose whether to test print it. Input and existing
 outputs are not overwritten; no print starts automatically. Input is limited
 to 8 MiB; this in-memory tool has not been benchmarked on a Raspberry Pi.
@@ -5893,7 +5926,13 @@ importierten STL-Quelldateien mit Prüfsumme privat kopiert; eine spätere
 Änderung oder Löschung des Imports verändert den angenommenen Auftrag nicht. Bei Online-Teilen bestätigt „Vorbereitung gespeichert“ noch
 keine eingefrorene externe Geometrie. Erst nach erfolgreichem Abruf und
 Planung werden die Plattenjobs bestätigt: Praxisplatten besitzen dann je eine
-private STL-Kopie; Strengplatten besitzen je eine private, fertig berechnete
+private STL-Kopie; beim Einzeljob wird eine weitere begrenzte Arbeitskopie
+verwendet und deren SHA-256 als `R2-PRACTICAL source-stl-sha256` im erzeugten
+G-Code vermerkt. Dieser Hash bezeichnet die zusammengesetzte Platten-STL,
+nicht den Echtheits- oder Passungsnachweis eines einzelnen Teils. Ein
+zusätzliches JSON ist best effort und kann bei Unterbrechung fehlen;
+ältere oder wiederaufgenommene Ausgaben müssen den neuen Vermerk nicht tragen.
+Strengplatten besitzen je eine private, fertig berechnete
 G-Code-Kopie mit Quellen- und Prüfsummenprotokoll. Ändert sich die Quelle vor
 Abschluss der Vorbereitung oder ist sie nicht erreichbar, wird die Vorbereitung
 gegebenenfalls abgelehnt; bitte auf die Plattenbestätigung oder Fehlermeldung
@@ -5971,6 +6010,20 @@ stehen. Der Katalog ist ein nicht verifizierter Entwurf, keine bestätigte
 Original-Setliste. „Teilebericht“ und „R2 Eigenentwurf“ sind getrennte Funktionen.
 Für Praxis-G-Code muss die Praxis-Werkzeugkette installiert sein.
 
+Optional ergänzt eine festgeprüfte externe Beziehungsliste die bekannten
+praktischen Ersatzkandidaten. `setup.sh`/`update.sh` versucht sie beim Einrichten
+von Praxis herunterzuladen; scheitert das, bleiben andere Teile nutzbar. Die
+Praxis-Daten werden für den Benutzer des `r2-postproc`-Dienstes eingerichtet;
+ein nötiger Benutzerwechsel benötigt nicht-interaktives `sudo`, andernfalls
+meldet Setup den Fehler. Manuell im Benutzerkonto des Dienstes ausführen:
+`python3 tools/r2_part_alternates.py --download` oder `--archive DATEI.zip`.
+Vorhandene abweichende Archive werden nicht überschrieben. Die Daten stammen aus dem Drittanbieterarchiv `sdu07git/BrickLabo`, Revision
+`41e660b9b8f09cba9a21b7a7611a6e702abb66d0`; ihre Nutzungsbedingungen sind
+separat zu beachten. Es werden nur gerichtete P-/M-/A-Beziehungen und höchstens
+vier Kandidaten ausgewertet, keine Baugruppenbeziehungen. Jede Ersatzgeometrie
+muss separat verfügbar sein. Angeforderte und verwendete ID, Beziehung und
+Quellenhash stehen im Ergebnis; Passung und Identität sind nicht bestätigt.
+Während eines Auftrags findet kein Download dieser Beziehungsliste statt.
 
 ### Blocks und einzelne strenge Bricks-Platten
 
