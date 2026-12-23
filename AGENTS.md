@@ -15,6 +15,27 @@ ZIPs nach Zweck unter `releases/freigaben/`, `releases/pruef-zips/` und
 kennzeichnen. Bestehende historische Archive und ihre Referenzen nicht
 ungesehen verschieben, löschen oder überschreiben; ältere Pfade bleiben gültig.
 
+## Teststrategie: schnell, bereichsbezogen, Release
+
+Nach normalen Änderungen möglichst gezielt und ressourcenschonend prüfen:
+`make check-fast` prüft Arbeitsbaumänderungen gegen HEAD (inklusive Staging und
+nicht ignorierter neuer Dateien); `make check-changed` ergänzt explizit
+zugeordnete Bereichstests. Nach bereits committeten Änderungen den gewünschten
+Vergleichspunkt mit `BASE=<commit>` angeben. Nicht zugeordnete Python-Pfade
+werden gemeldet: Tests dafür bewusst auswählen. Dynamische Abhängigkeiten und
+untracked Whitespace kann der Helfer nicht vollständig erkennen. Ein grüner
+Schnelllauf ist weder vollständige CI noch Hardware- oder Releasefreigabe.
+
+`make check-release RELEASE_ZIP=... EXPECTED_SHA256=... VERSION=...` startet
+auf ausdrücklichen Wunsch teure lokale Release-orientierte Prüfungen; der
+unabhängig beschaffte Hash beweist für sich keine Herkunft. Das bestehende
+`run_review_checks.sh` umfasst dabei auch den derzeit nicht bereinigten R165-
+Dokumentationscheck und kann daran scheitern. Zusätzlich bleibt der vollständige
+GitHub-CI-Lauf erforderlich. Keine bestehenden Sicherheitschecks aus CI nur
+wegen eines Pfadfilters entfernen; die Abdeckung komplexer Generatoren ist
+nicht zuverlässig aus Dateinamen ableitbar. Reale Installation und Druck sind
+separat zu dokumentieren, Tests nie als Hardwareabnahme ausgeben.
+
 ## Nutzerregel: Testzugang und Entscheidung über den Druck (2026-12-12)
 
 Entwickelte Funktionen dem Nutzer zum Testen zugänglich machen; nicht allein

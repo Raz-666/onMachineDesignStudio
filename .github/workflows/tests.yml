@@ -75,6 +75,7 @@ jobs:
           python3 tools/test_cancel_safety.py
           python3 tools/test_filament_pause_handoff.py
           python3 tools/test_mold_pdf_roles.py
+          python3 tools/test_check_changed.py
           python3 tools/test_pdf_version_parity.py
           python3 tools/r232_preset_audit.py
           python3 tools/test_image_selection_block.py
@@ -248,8 +249,6 @@ jobs:
           python3 tools/test_model_export.py
           python3 tools/test_toolchain.py
           python3 tools/test_toolchain_steps.py
-
-          python3 tools/r91_simulate.py
 
       - name: Streaming simulations (watcher RSS stays flat)
         run: python3 tools/r91_simulate.py
