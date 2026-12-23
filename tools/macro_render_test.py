@@ -1229,13 +1229,19 @@ save_vars['mesh_auto_save']=False
 tests.append(('PRINT_END: auto-save ON -> SAVE_CONFIG', 'SAVE_CONFIG' in out and 'auto-save' in out.lower(), out[:120]))
 state_vars['mesh_saved_pending']=False
 
-body = get_body('macros/09_pause_filament.cfg', 'CHANGE_FILAMENT')
+body = get_body('macros/09_pause_filament.cfg', '_CHANGE_FILAMENT_BEGIN')
 state_vars['mode']='idle'
-out = render(body, {})          # Mock: extruder.target=215 > 170 -> Temperatur bleibt
-tests.append(('CHANGE idle keeps current temp', 'SET_HEATER_TEMPERATURE' not in out and 'E-90' in out, out[:160]))
-gd = dict(build_printer()); gd['extruder'] = M({'temperature':50.0,'target':0.0})
-out = env.from_string(body).render(printer=MP(gd), params={})
-tests.append(('CHANGE idle cold -> min 200/preset', 'TARGET=240' in out and 'TEMPERATURE_WAIT SENSOR=extruder' in out, [l for l in out.split('\n') if 'TARGET' in l][:2]))
+# The entry macro dispatches a fresh render; give that render a genuinely idle
+# SD/print state instead of the normal test harness's active reader.
+_change_idle = build_printer(ps_state='standby')
+_change_idle['virtual_sdcard'] = M({'is_active': False, 'file_path': None})
+out = render(body, {}, extra={'printer': _change_idle})
+tests.append(('CHANGE idle keeps target and waits before unloading',
+    'SET_HEATER_TEMPERATURE' not in out and 'TEMPERATURE_WAIT SENSOR=extruder MINIMUM=212' in out
+    and out.index('TEMPERATURE_WAIT') < out.index('E-90'), out[:200]))
+gd = dict(_change_idle); gd['extruder'] = M({'temperature':50.0,'target':0.0})
+out = render(body, {}, extra={'printer': M(gd)})
+tests.append(('CHANGE idle cold -> min 200/preset', 'TARGET=240' in out and 'TEMPERATURE_WAIT SENSOR=extruder MINIMUM=237' in out and 'E-90' in out, [l for l in out.split('\n') if 'TARGET' in l][:2]))
 state_vars['mode']='printing'
 
 body = get_body('macros/09_pause_filament.cfg', 'CHANGE_FILAMENT_RESUME')
@@ -1676,9 +1682,11 @@ out = render(body, {'HEATER':'extruder','TARGET':'210','AUTOSAVE':'0'})
 save_vars['pid_fan_percent']=100
 tests.append(('PID fan 50% -> S127', 'M99106 S127' in out, [l for l in out.split('\n') if 'M99106' in l][:1]))
 
-body = get_body('macros/09_pause_filament.cfg', 'CHANGE_FILAMENT')
+body = get_body('macros/09_pause_filament.cfg', '_CHANGE_FILAMENT_BEGIN')
 state_vars['mode']='idle'
-out = render(body, {})
+_change_idle = build_printer(ps_state='standby')
+_change_idle['virtual_sdcard'] = M({'is_active': False, 'file_path': None})
+out = render(body, {}, extra={'printer': _change_idle})
 tests.append(('CHANGE uses unload_length 90', 'E-90 F1800' in out, [l for l in out.split('\n') if 'E-90' in l][:1]))
 state_vars['mode']='printing'
 
