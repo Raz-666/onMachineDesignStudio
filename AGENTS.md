@@ -1,3 +1,20 @@
+## Nutzerregel: ZIP-Ordnung und anklickbare Downloads
+
+Für jede angeforderte oder erzeugte ZIP immer im Chat einen direkt anklickbaren
+**HTTPS-Downloadlink** und den Dateinamen nennen; lokale `sandbox:`-/relative
+Pfade allein funktionieren beim Nutzer nicht zuverlässig. Wenn nötig zusätzlich
+einen auf `0.0.0.0` gebundenen Download-Server für genau den freigegebenen
+Ordner über die Arena-Live-Vorschau anbieten; keine privaten Daten ausliefern.
+Die begrenzte Lebensdauer eines temporären Servers nennen. Für dauerhafte Links
+können ausdrücklich angeforderte ZIPs im aktuellen Branch veröffentlicht und
+über einen commit-festen GitHub-Raw-Link angeboten werden; keine Zugangsdaten
+oder unbeabsichtigten Dateien veröffentlichen.
+
+ZIPs nach Zweck unter `releases/freigaben/`, `releases/pruef-zips/` und
+`releases/sicherungen/` ablegen und eindeutig als freigegeben oder Prüfstand
+kennzeichnen. Bestehende historische Archive und ihre Referenzen nicht
+ungesehen verschieben, löschen oder überschreiben; ältere Pfade bleiben gültig.
+
 ## Nutzerregel: Testzugang und Entscheidung über den Druck (2026-12-12)
 
 Entwickelte Funktionen dem Nutzer zum Testen zugänglich machen; nicht allein
