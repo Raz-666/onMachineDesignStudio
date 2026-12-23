@@ -1,4 +1,21 @@
-# Testkandidat R2-2026-12-12.22
+# Testkandidat R2-2026-12-12.110
+
+**Prüfstand, kein final freigegebenes Release:** Der Quellstand mit den
+Funktionsänderungen wurde offline und in CI geprüft; der Versions-/Paketstand
+wird separat geprüft. Das Update wurde nicht auf dem Ziel-Raspberry-Pi oder
+Drucker installiert. Kein automatischer Druckstart. Aktualisieren nur nach
+ausdrücklicher Entscheidung, im beaufsichtigten Wartungsfenster mit eigener
+Sicherung und Rückfallmöglichkeit.
+
+**Bekannte Grenzen:** Experimentelles Range-3D-COIN ist keine verifizierte
+Spardose: verbundener Hohlraum, Münzdurchgang, Passung und Druckbarkeit sind
+nicht nachgewiesen. Botanicals-Originalbestände sind teilweise unbekannt;
+Stützen, Material, Passung und Montage sind nicht physisch abgenommen.
+Pi-Audio, Systemdienste, reales Pause-/Filamentverhalten und Druckerablauf
+benötigen eigene Tests. Im Bricks-Menü heißen zwei unterschiedliche Einträge
+„Botanicals“; einer führt zum Generator, einer zu den Original-Quellsets.
+Ältere Abschnitte unten beschreiben historische
+Zwischenstände, nicht vollständig alle Neuerungen.
 
 Dieser Stand ist ein installierbares **Test-Update** mit dem integrierten
 Arbeitsstand, einschließlich der bestätigten Queues für Geometrie, Dichtungen, Kabelbinder, Winkel, Formrohlinge, Bilderrahmen, Klemmbausteine, Figuren und G-Code-Brick-Kits sowie der dauerhaft quittierten StringArt-Queue und der einmaligen Aktualisierung der Generated-Liste im gehaltenen Druckdialog sowie der verbesserten Erkennung blasser Motive für Plotter und Stempel. Das Projekt ist noch in Arbeit: insbesondere sind Plotter-,
@@ -81,17 +98,17 @@ beobachten; der früher gemeldete MCU-Abbruch ist noch nicht ursächlich geklär
 
 Vorher Konfiguration, G-Code und das bisherige Paket sichern. Druck und Heizer
 beenden und alle Writer einschließlich Klipper und `r2-postproc` stoppen. Die
-Datei `klipper-e3-r2d2-UPDATE-R2-2026-12-12.22.zip` und ihre `.sha256`-Datei
+Datei `klipper-e3-r2d2-UPDATE-R2-2026-12-12.110.zip` und ihre `.sha256`-Datei
 in `~/printer_data/config/` hochladen und den Prüfsummenwert mit dem separat
 übermittelten SHA-256 vergleichen. Für eine bestehende normale Paketinstallation:
 
 ```sh
 cd ~/printer_data/config
-sha256sum -c klipper-e3-r2d2-UPDATE-R2-2026-12-12.22.zip.sha256
-HASH=$(cut -d " " -f 1 klipper-e3-r2d2-UPDATE-R2-2026-12-12.22.zip.sha256)
+sha256sum -c klipper-e3-r2d2-UPDATE-R2-2026-12-12.110.zip.sha256
+HASH=$(cut -d " " -f 1 klipper-e3-r2d2-UPDATE-R2-2026-12-12.110.zip.sha256)
 sudo systemctl stop r2-postproc klipper
-unzip -p klipper-e3-r2d2-UPDATE-R2-2026-12-12.22.zip klipper-e3-r2d2/tools/r2_safe_update.py > /tmp/r2-safe-update.py
-python3 /tmp/r2-safe-update.py klipper-e3-r2d2-UPDATE-R2-2026-12-12.22.zip --sha256 "$HASH" --version R2-2026-12-12.22 --package-dir "$HOME/printer_data/config/klipper-e3-r2d2" --confirm-printer-and-writers-stopped
+unzip -p klipper-e3-r2d2-UPDATE-R2-2026-12-12.110.zip klipper-e3-r2d2/tools/r2_safe_update.py > /tmp/r2-safe-update.py
+python3 /tmp/r2-safe-update.py klipper-e3-r2d2-UPDATE-R2-2026-12-12.110.zip --sha256 "$HASH" --version R2-2026-12-12.110 --package-dir "$HOME/printer_data/config/klipper-e3-r2d2" --confirm-printer-and-writers-stopped
 python3 "$HOME/printer_data/config/klipper-e3-r2d2/tools/r2_install_sd_guard.py"
 bash "$HOME/printer_data/config/klipper-e3-r2d2/tools/setup_practical.sh"
 sudo systemctl start klipper r2-postproc

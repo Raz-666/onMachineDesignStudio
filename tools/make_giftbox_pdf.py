@@ -11,6 +11,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, KeepTogether, Flowable
 from r2_giftbox_geometry import _layout
 from r2_giftbox_plan import VARIANTS
+from r2_version import VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
 pdfmetrics.registerFont(TTFont('DVS','/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'))
@@ -43,7 +44,7 @@ class Blank(Flowable):
 def make(path):
     P=lambda x:Paragraph(x,body)
     H=lambda x:Paragraph(x,head)
-    story=[Paragraph('Geschenkverpackungen',title),P('Vom flachen Druckteil zur faltbaren Schachtel oder Tasche'),
+    story=[Paragraph('Geschenkverpackungen',title),P('Version: '+VERSION),P('Vom flachen Druckteil zur faltbaren Schachtel oder Tasche'),
       H('1 · Schnellstart am Drehknopf'),
       P('Generator → Gift packages öffnen. Unter Style eine Bauart wählen; unter Preset mit Small, Wide oder Tall starten. Width, Depth und Height beschreiben die Nennmaße der Seiten in Millimetern, nicht vermessene Innenmaße.'),
       P('Mit Dimensions and info die angepassten Werte prüfen. Layers, Fold, Slot gap, Speed, Adhesion und Ironing nach Bedarf einstellen. Mit &gt; Build blank den Auftrag in die Warteschlange geben. Je nach Ausgabeeinstellung erscheint das fertige Ergebnis im Ordner Giftbox; die normale Ergebnisdatei zum Drucken wählen.'),

@@ -74,6 +74,9 @@ jobs:
           python3 tools/test_image_tones.py
           python3 tools/test_cancel_safety.py
           python3 tools/test_filament_pause_handoff.py
+          python3 tools/test_mold_pdf_roles.py
+          python3 tools/test_pdf_version_parity.py
+          python3 tools/r232_preset_audit.py
           python3 tools/test_image_selection_block.py
           R2_TEST_ENGINE=active python3 tools/test_image_pick_next.py
           python3 tools/test_image_pick_ack.py

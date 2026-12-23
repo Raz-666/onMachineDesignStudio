@@ -17,9 +17,8 @@ What this battery proves, per generator (all 13 the engine knows):
       values come back QUOTED (shlex-proof), numbers/bools stay naked
   S4  DELETE (page 0, slot 0) writes the store WITHOUT the entry and says so
   S5  the LIBRARY shelf: a lib preset loads, a lib delete REFUSES
-  S6  CORRUPT-STORE SELF-HEAL: a store saved as a plain string (the silent
-      engine killer - dict() on a string raises) no longer kills the macro:
-      save works, the store starts fresh, the user hears why
+  S6  CORRUPT-STORE GUARD: a store saved as a plain string no longer kills
+      the macro; it is preserved and saving is refused with a warning
 
 The macros render through the SAME Klipper-mirroring harness macro_render
 _test uses (single-brace env, save_variables mock, klipper_strip).
@@ -87,7 +86,8 @@ GENS = {
     'seal': ['seal_id', 'seal_od', 'seal_height', 'seal_profile'],
     'frame': ['frame_w', 'frame_h', 'frame_depth', 'frame_walls'],
     'bricks': ['brick_mode', 'brick_count', 'brick_colors'],
-    'brickkit': ['brickkit_mode', 'brickkit_index', 'brickkit_detail'],
+    # The selected source/index is deliberately not part of a reusable preset.
+    'brickkit': ['brickkit_mode', 'brickkit_detail', 'brickkit_colors'],
     'figures': ['figures_mode', 'figures_count', 'figures_scale'],
     'colorpic': ['colorpic_bands', 'colorpic_width', 'colorpic_colors'],
     'stringart': ['stringart_pattern', 'stringart_diameter',
@@ -155,7 +155,7 @@ SEED = {
               'frame_s_dir': 'OUT'},
     'bricks': {'brick_mode': 'BY_LAYER', 'brick_count': 2,
                'brick_colors': 1, 'bricks_layer_h': 0.2,
-               'brick_brim': 2},
+               'brick_brim': 2, 'brick_scale': 125},
     'brickkit': {'brickkit_mode': 'BY_LAYER', 'brickkit_index': 0,
                  'brickkit_detail': 2, 'brickkit_colors': 3},
     'figures': {'figures_mode': 'BY_LAYER', 'figures_count': 8,
@@ -285,21 +285,15 @@ check('S5 texture LIBRARY delete refuses honestly',
       'LIBRARY look - read-only' in out
       and '_user_presets' not in ' '.join(out.split()), out[:120])
 
-# S6: a corrupt store (plain string) must not kill the engine
+# S6: a corrupt store is never silently overwritten by a save.
 save_vars.update(SEED['texture'])
 save_vars['texture_user_presets'] = "{'junk': {'texture_amp': 1}}"
 out = render232(BODY, {'ACTION': 'save', 'GEN': 'texture', 'NAME': 'ROPE'})
 svl = [l.strip() for l in out.split('\n')
-       if 'SAVE_VARIABLE' in l and '_user_presets' in l]
-ok = False
-if svl:
-    try:
-        st = klipper_value(svl[0])
-        ok = isinstance(st, dict) and 'ROPE01' in st
-    except Exception:
-        ok = False
-check('S6 CORRUPT store: engine survives, save starts fresh + says why',
-      ok and 'corrupt' in out, out[:150])
+       if l.strip().startswith('SAVE_VARIABLE') and '_user_presets' in l]
+check('S6 CORRUPT store: preserved with a warning, no SAVE_VARIABLE',
+      not svl and 'preserved without changes' in out and 'Nothing overwritten' in out,
+      out[:150])
 
 # S6b: the corrupt note must not appear on a healthy store
 save_vars['texture_user_presets'] = {}

@@ -11,6 +11,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Image, Table, TableStyle, PageBreak
 import r2_postproc as pp
 from r2_path_preview import gcode_segments,render_png
+from r2_version import VERSION
 
 ROOT=Path(__file__).resolve().parents[1]
 pdfmetrics.registerFont(TTFont('DVS','/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'))
@@ -49,7 +50,7 @@ def build():
     H=lambda text:Paragraph(text,head)
     with tempfile.TemporaryDirectory(prefix='r2-scale-manual-') as d:
         images=_sample(Path(d))
-        story=[Paragraph('Scale X/Y',title),P('Bedienung, Höhenprofil und Wirkung auf die Druckbahnen'),
+        story=[Paragraph('Scale X/Y',title),P('Version: '+VERSION),P('Bedienung, Höhenprofil und Wirkung auf die Druckbahnen'),
           H('1 · Schnellstart'),
           P('Im Dateimenü die gewünschte G-Code-Datei auswählen. Pre-Print → Tools → Scale X/Y öffnen. X und Y stehen für die Faktoren am unteren Ende; 100 % entspricht der ursprünglichen Größe auf der jeweiligen Achse.'),
           P('X und Y am Drehknopf einstellen. Optional Top X/Y und Middle X/Y wählen. Zusätzlich können Punkt 2, 3 und 4 einzeln aktiviert und mit X, Y, Höhe und Kurve eingestellt werden. &gt; Apply drücken und die angezeigte Bestätigung ausführen. Die Queue friert Quelle und Einstellungen ein; das Ergebnis liegt im Ordner Scale. Die Ausgangsdatei bleibt erhalten.'),
