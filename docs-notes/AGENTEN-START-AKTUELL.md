@@ -6,7 +6,8 @@ Dies ist eine Übergabe, kein Ersatz für den tatsächlichen Git-/CI-Zustand.
 Aktuellen Branch, `git status`, PR-Ziel und CI auf GitHub prüfen. Dann
 [`AGENTS.md`](../AGENTS.md), [`AKTUELLE-AUFGABEN.md`](AKTUELLE-AUFGABEN.md),
 [`GENERATOR-GRUNDREGELN.md`](GENERATOR-GRUNDREGELN.md) sowie den
-[Branch- und Repository-Wegweiser](BRANCHES-UND-REPOSITORY-ORDNUNG.md) lesen.
+[Branch- und Repository-Wegweiser](BRANCHES-UND-REPOSITORY-ORDNUNG.md) sowie den
+[Branch-Abgleich und die künftige Arbeitsweise](BRANCH-ABGLEICH-UND-ORDNUNG.md) lesen.
 Bei widersprechenden älteren Notizen tatsächliche Dateien und Commit-Historie
 prüfen. Auf Arena-Vorgaben für den eigenen Arbeitsbranch achten; nicht ungefragt
 andere Branches verändern, löschen oder PRs zusammenführen.

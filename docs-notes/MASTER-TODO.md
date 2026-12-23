@@ -1793,6 +1793,11 @@ Wörterbuch: Exit 0, 0 Verdachtsfälle. Keine neue Hardware-Abnahme.
       TEXTURING.pdf Tiefe 0.05–4. Preview: analyse/
       r266_deep_relief_preview.png (4 Panels feste mm-Skala,
       Querschnitt, E-Dichte aus echtem G-Code).
+      **Historischer Hinweis:** Die folgende PR-Nummer/-Zuordnung ist widersprüchlich;
+      GitHub-PR #20 betrifft laut Beschreibung Kreativ-PDF/Handoff/STL-Recherche,
+      nicht eindeutig das hier genannte V5-Release. Abgleich mit dem abweichenden
+      Branch `arena/21794c12…` und offene Verifikation siehe
+      `docs-notes/BRANCH-ABGLEICH-UND-ORDNUNG.md`. Feldabnahme bleibt offen.
       **OFFEN: nur noch Merge-Go für PR #20 (V5 `R2-2026-11-19.1`) +
       finales ZIP aus `origin/main` + Feldabnahme. Release-Vorbereitung
       IST FERTIG (19.11.): Stempel V5 überall, r81 Stamp-Re-Freeze
