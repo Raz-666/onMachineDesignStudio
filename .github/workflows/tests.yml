@@ -73,6 +73,7 @@ jobs:
           python3 tools/test_motion_fix_safety.py
           python3 tools/test_image_tones.py
           python3 tools/test_cancel_safety.py
+          python3 tools/test_filament_pause_handoff.py
           python3 tools/test_image_selection_block.py
           R2_TEST_ENGINE=active python3 tools/test_image_pick_next.py
           python3 tools/test_image_pick_ack.py

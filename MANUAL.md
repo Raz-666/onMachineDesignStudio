@@ -4821,7 +4821,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-533 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **322 public + 179 internal macros exist in total** (501 `gcode_macro` + 32 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+535 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **322 public + 180 internal macros exist in total** (502 `gcode_macro` + 33 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4982,7 +4982,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _V08_STARTSTOP |  | Version sentinel of 08_print_start_stop.cfg |
 | _WAIT_IDLE_RESTORE |  | Restore the configured idle_timeout after the start dialog |
 
-### Pause & filament — 09_pause_filament.cfg (20)
+### Pause & filament — 09_pause_filament.cfg (21)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **CANCEL_PRINT** |  | 1st press arms (expires 60 s, also while paused), 2nd press cancels + _PRINT_CLEANUP |
@@ -4997,6 +4997,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **RESUME** |  | the full resume sequence (ch. 6) |
 | _CANCEL_ACTIVE_FINISH |  | Verify reader and print state before cleanup after confirmed cancel |
 | _CANCEL_WAITING_FINISH |  | Verify held reader closed before clearing waiting state |
+| _CHANGE_FILAMENT_BEGIN | FROM_PAUSE=0 | Fresh-state filament change after a completed pause or an idle request |
 | _FILAMENT_INSERTED |  | (Insert) Filament detected - acknowledge |
 | _FILAMENT_RUNOUT |  | (Runout) Filament empty - alarm + pause at the next layer boundary |
 | _PARK_HEAD |  | park the head at a safe point before a pause (retract stored for the resume) |
@@ -5401,7 +5402,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 |---|---|---|
 | _V16_MENUS |  | Version sentinel of menus/lcd_menues.cfg |
 
-### delayed_gcode hooks (32)
+### delayed_gcode hooks (33)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | _INIT_AFTER_BOOT | — | delayed_gcode hook (01_state.cfg) |
@@ -5425,6 +5426,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _AV_HOMING_AV | — | delayed_gcode hook (08_print_start_stop.cfg) |
 | _AV_PRINT_AV | — | delayed_gcode hook (08_print_start_stop.cfg) |
 | _PAUSE_NOW_ARM_OFF | — | delayed_gcode hook (09_pause_filament.cfg) |
+| _CHANGE_FILAMENT_AFTER_PAUSE | — | delayed_gcode hook (09_pause_filament.cfg) |
 | _SENSOR_GRACE_OFF | — | delayed_gcode hook (09_pause_filament.cfg) |
 | _AV_PAUSE_AV | — | delayed_gcode hook (09_pause_filament.cfg) |
 | _AV_FILAMENT_AV | — | delayed_gcode hook (09_pause_filament.cfg) |

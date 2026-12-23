@@ -1456,3 +1456,9 @@ Isolierte Makroprüfung `macro-manual-final-candidate.log` 2090/2090 bestanden. 
   regeneriert und MANUAL.pdf aktualisiert; der betroffene Regressionstest
   bestand danach 14/14. Übrige CI-Schritte waren übersprungen und sind damit
   nicht nachgewiesen; Hardware- und Gesamtprüfung bleiben offen.
+
+### Externer Review – Zwischenstand Filamentwechsel
+- Bestätigt: `CHANGE_FILAMENT` prüfte nach `PAUSE` denselben vorab gerenderten Zustand und übersprang dadurch beim aktiven Start/Druck das Entladen. Die Pause zeigte bereits Lade-/RESUME-Hinweise; die Behauptung vollständig fehlender Hinweise stimmt so nicht.
+- Bearbeitet: verzögerter Frischzustand nach Rückkehr des SD-Readers, Nachweis abgeschlossener regulärer Parksequenz und nativer Pause, homed axes, SD-/FLOW-Sperren sowie Temperaturwartezeit vor dem Entladen. Verweigerung bei unklarem Zustand. Nur Template-/Offlineprüfung, keine Firmware- oder Hardwarefreigabe.
+- Offen: FORCE-Aufrufe im Legacy-Start sind absichtlich in Startabläufe eingebettet und dürfen nicht pauschal entfernt werden; Retry-Klassifikation und widersprüchliche Journal-Endzustände sowie die übrigen Reviewpunkte weiter prüfen. Finalisierungsfehler werden im Worker gefangen; ein zwangsläufiger Worker-Absturz ist bisher nicht belegt.
+- CI für `5bb2739`: fehlgeschlagen in „STL numeric geometry and extrusion regressions (offline)“. Detailliertes Log beim Abruf nicht erreichbar (EOF), Ursache noch unbekannt; nicht als erfolgreich darstellen.
