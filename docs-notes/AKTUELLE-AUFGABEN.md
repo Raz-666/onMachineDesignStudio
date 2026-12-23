@@ -34,24 +34,47 @@ und die fehlgeschlagenen Läufe werden nicht verschwiegen.
 **A38-04 Praxisplatten-Herkunft, laufende Änderung:** Der Slicer soll eine
 geprüfte private Arbeitskopie verwenden; deren Hash steht im erzeugten G-Code
 und im best-effort JSON statt aus einer später veränderten Quelle zu stammen.
-Replay älterer Platten bleibt unverändert. Neue und erweiterte Tests sind
-hinzugefügt, aber noch nicht ausgeführt. Einzelheiten, Kompatibilität und
+Replay älterer Platten bleibt unverändert. Gezielte Tests bestanden im
+187-Test-Block und im nachgeholten Workflow-Abschnitt. Einzelheiten, Kompatibilität und
 Grenzen: [PRAXIS-PLATTEN-HERKUNFT-WIP.md](PRAXIS-PLATTEN-HERKUNFT-WIP.md).
 
 **A38-04 OBJ-Ausgabe, laufende Änderung:** Direkte/alte Exporte sollen private
 OBJ-Dateien vor der No-Clobber-Veröffentlichung prüfen, beim Lesen geänderte
 Quellen ablehnen und Kollisionen am neuesten `Obj`-Marker auflösen; die
 persistente Queue und ihre Vorschau folgen derselben Namenskette. Bekannte
-nichtmannigfaltige Ribbon-Geometrie bleibt ausdrücklich möglich. Die neuen
-Tests und Änderungen sind noch nicht ausgeführt/geprüft; Details und Grenzen:
+nichtmannigfaltige Ribbon-Geometrie bleibt ausdrücklich möglich. Die gezielten
+Tests bestanden im 187-Test-Block und im nachgeholten Workflow-Abschnitt; Details und Grenzen:
 [OBJ-AUSGABE-WIP.md](OBJ-AUSGABE-WIP.md).
+
+**A38-05 Bildübernahme, Folgeblock:** Unterordnerbilder werden vor der
+kollisionsgeschützten Veröffentlichung zusätzlich begrenzt erneut gelesen und
+mit Kopierhash, Länge sowie Quellrevision/Pfad verglichen. Gezielte Bildtests
+bestanden; es handelt sich nicht um eine atomare Momentaufnahme oder einen
+Pixel-/Drucknachweis. Texture MAP nutzt nur für den aktuellen Request bestätigte
+Browserergebnisse; verspätete ältere Bestätigungen werden verworfen. Eine
+sichtbare Texture-Zeile wählt Rootbilder, da der alte SD-Browser geparkt bleibt.
+Legacy-Browserauswahlen müssen neu gewählt werden; explizite Maps bleiben.
+Bei Browser-MAPs werden die bestätigte Dateirevision und der SHA-256 der
+Auswahl bei direkten Texture- und Toolchain-Aufträgen bis zum Snapshot geprüft;
+Abweichung verlangt Neuauswahl. Dies ist keine atomare Momentaufnahme und kein
+Schutz gegen beliebige spätere Änderungen des privaten Snapshots.
+Keine belastbare Mehrfach-Queue und kein Hardwaretest. Details und Testgrenzen:
+[BILDAUSWAHL-QUELLPRUEFUNG-WIP.md](BILDAUSWAHL-QUELLPRUEFUNG-WIP.md).
+
+**A38-15 Ressourceninventar, Folgeblock:** `tools/r2_resource_paths.py`
+verfolgt zusätzlich lesend mögliche lexikalische Aufrufketten von jedem Timer
+zu persistenten Schreibstellen, einschließlich Rekursion und mehrfacher
+Definitionen. Kandidaten, Unsicherheiten und Beispielzahlen stehen im
+[Ressourceninventar](RESSOURCEN-INVENTAR-WIP.md); weder Ausführung noch
+Schreibfrequenz werden damit nachgewiesen. Pi-/Laufzeitmessungen und manuelle
+Bewertung bleiben offen. Keine Timer- oder Hardwareänderung.
 
 **A38-15 Ressourceninventar, in Arbeit:** Das neue lesende
 `tools/r2_resource_inventory.py` erfasst Timer-, Neuplanungs- und
 `SAVE_VARIABLE`-Quellstellen mit Dateihashes; erste Zahlen und Grenzen stehen
 in [RESSOURCEN-INVENTAR-WIP.md](RESSOURCEN-INVENTAR-WIP.md). Statische
 Fundstellen sind keine tatsächlichen Schreibfrequenzen oder Pi-Messungen. Die
-neuen Tests und der Gesamtstand sind noch nicht ausgeführt. Der ergänzte
+gezielten Inventartests bestanden; Hardwaremessungen fehlen. Der ergänzte
 [.47-Teilabgleich](ARBEITSSTAND-ABGLEICH-WIP.md) ordnet den alten Bericht und
 seine Regressionstestdatei ein, schließt den historischen Gesamtvergleich
 aber nicht ab.
@@ -60,11 +83,11 @@ aber nicht ab.
 Diagnosemarker für Bodenmitte und -achse. Ein anschließender 3D-Schnitt soll
 mit eindeutig gültigem Marker und verfügbaren Schätzannahmen den Bodendurchgang
 am geänderten Körper neu schätzen; sonst bleibt die Invalidierungswarnung.
-Deckelwarnungen werden bei neuer Deckelschätzung ersetzt. Die neue Implementierung
-und ihre ergänzten Tests sind noch **nicht geprüft**; MANUAL.pdf und RANGE.pdf
-wurden aus den aktualisierten Generatoren neu erzeugt, ihre fachliche Prüfung
-steht noch aus. Älterer Stand vor dieser
-Änderung: Range-/COIN-Batterie 127/127, R81-Golden 23/23. Kein Hohlraum-,
+Deckelwarnungen werden bei neuer Deckelschätzung ersetzt. Die ergänzten Tests
+bestanden im 187-Test-Block; MANUAL.pdf und RANGE.pdf wurden aus den
+aktualisierten Generatoren neu erzeugt, ihre vollständige fachliche Prüfung
+steht noch aus. Frühere Range-/COIN-Batterie 127/127, R81-Golden 23/23.
+Kein Hohlraum-,
 Passungs- oder Hardware-Nachweis.
 
 **Geschenkverpackung:** Die vorhandenen Integrations-, atomaren Ausgabe- und
@@ -1408,3 +1431,22 @@ Isolierte Makroprüfung `macro-manual-final-candidate.log` 2090/2090 bestanden. 
 - `tools/r2_output_group.py` und `tools/r2_output_names.py` sind im gepushten Commit enthalten. R197 ergänzt `tools/` explizit im eigenen Prozess, löscht kein Publisher-Modul und bereinigt nur seine eigenen temporären Verzeichnisse. Der R68-Test in `macro_render_test.py` startet dagegen einen **eigenen** Python-`-c`-Prozess und lädt `r2_postproc.py` per `spec_from_file_location`; Python ergänzt dabei das Modulverzeichnis nicht automatisch. Der lokale 162er-Lauf hatte `tools` in `PYTHONPATH`, GitHub nicht. Das erklärt den Unterschied ohne gelöschte Datei oder Modulzustand aus R197.
 - Reproduktion vor der Änderung: frischer R68-Prozess mit ausschließlich dem Abhängigkeitsverzeichnis in `PYTHONPATH` scheitert mit `ModuleNotFoundError: r2_output_group`; kompletter R197-Lauf unter denselben Bedingungen bestand 475/475. Fix: die Engine ergänzt ihr eigenes absolutes Modulverzeichnis für Geschwisterimporte. Die bestehende Gruppierungs-/Rollback-Implementierung bleibt unverändert.
 - Gezielte Prüfung: isolierter Python-Prozess ohne `PYTHONPATH`, aus fremdem Arbeitsverzeichnis, lädt die Engine und den echten Publisher und erzeugt ein Label; Held-Workflow 30/30, Label-Atomic inklusive Rollback/Kollisionen 5/5, R197 475/475. Vollständiger lokaler und GitHub-Nachlauf stehen noch aus.
+
+- Bricks-Leerauftrag: gesonderte Bestätigung und Queue-Pfad für gültige leere
+  Listen implementiert; Details und verbleibende Prüfgrenzen in
+  `docs-notes/BRICKS-LEERAUFTRAG-WIP.md`. Manueller Start kann heizen und purgen.
+
+- Setup-/Update-Katalog: Die Dienstkonto-Ermittlung berücksichtigt nun eine
+  geladene Unit ohne `User=` als root statt als sudo-Aufrufer. Die CLI speichert
+  bewusst keinen Schlüssel als root; Umgebung und echte Installation bleiben
+  zu prüfen. Einzelabgleich in `ARBEITSSTAND-ABGLEICH-WIP.md`.
+
+- Optimierungs-Baseline: begrenzte Werteprüfung vor Restore und verzögertes
+  Abräumen der Frage; Fehler im PRINT_END-Sonderfall und partielle Writes sind
+  gesondert dokumentiert in `OPT-BASELINE-VALIDIERUNG-WIP.md`. Gesamt-M01 und
+  reale Hardwareprüfung bleiben offen.
+
+- Rate-Print-Ausweg: „Keep current 2x“ beendet eine offene Frage im Idle
+  ausdrücklich ohne Restore oder Dateierzeugung. Aktuelle Werte einschließlich
+  möglicher Teiländerungen bleiben bestehen; vor Druck prüfen. Offline und
+  Einschränkungen: `OPT-BASELINE-VALIDIERUNG-WIP.md`.

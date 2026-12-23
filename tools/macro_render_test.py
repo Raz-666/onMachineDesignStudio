@@ -18804,9 +18804,9 @@ tests.append(('R174 update.sh: letter hotfix zips parse (.129a beats .129, loses
 tests.append(('R174 update.sh: the applied zip is archived to r2_backups after install',
     'mv "${BEST}" "${CFG_DIR}/r2_backups/"' in _upd174,
     'zip archiving missing'))
-tests.append(('R174 SD browser: image clicks pick (and copy) instead of printing',
-    'img_pick_nonce' in _13_174
-    and 'picked - ready for Texture MAP' in _13_174
+tests.append(('SD browser: image clicks request a pick instead of printing',
+    'img_pick_request' in _13_174
+    and 'Image selection pending' in _13_174
     and _13_174.count('SDCARD_PRINT_FILE FILENAME="{ fn }"') == 1,
     'image branch missing'))
 tests.append(('R174 SD browser: the watcher copies the image (nonce channel + job)',
@@ -21419,11 +21419,11 @@ tests.append(('R240 _ACCEL_SET: both _NOZZLE_WIPE call sites renamed',
 # SD browser: a ROOT image (the Mainsail drag+drop standard) picks too now -
 # the old code only talked, Texture > Pattern Map could never load it
 _13_237 = open('macros/13_system.cfg', encoding='utf-8').read()
-tests.append(('R237 SD browser: ROOT image clicks set the pick (not only subfolder copies)',
-    _13_237.count('VARIABLE=img_pick_file VALUE=') == 1
-    and _13_237.find('VARIABLE=img_pick_file') < _13_237.find("{% if path == '' %}")
-    and 'picked - ready for Texture MAP' in _13_237
-    and 'copying' in _13_237, 'root pick missing'))
+tests.append(('SD browser: root and nested image clicks request guarded confirmation',
+    _13_237.count('VARIABLE=img_pick_request VALUE=') == 1
+    and '[gcode_macro _IMAGE_PICK_COMPLETE]' in _13_237
+    and 'VARIABLE=img_pick_result VALUE=' in _13_237
+    and 'Image selection pending' in _13_237, 'guarded pick missing'))
 # TEXTURE_APPLY: MAP without any image fails HERE, not in the watcher queue
 save_vars.update({'texture_mode': 'BUMPS', 'texture_pattern': 'MAP',
                   'texture_dir': 'OUT', 'texture_map': '',
@@ -21433,7 +21433,7 @@ out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'),
              {'PATTERN': 'MAP', 'DIR': 'OUT'})
 tests.append(('TEXTURE MAP with no image is rejected before queue submission',
     'MAP needs an image' in out and not _range_intake61(out), out.strip()[:160]))
-save_vars.update({'img_pick_file': 'foto.png'})
+save_vars.update({'img_pick_request': '1|foto.png', 'img_pick_result': '1|1:2:3:4:5|' + 'a'*64 + '|foto.png'})
 out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'),
              {'PATTERN': 'MAP', 'DIR': 'OUT'})
 _rq237 = _range_intake61(out)
@@ -21446,7 +21446,8 @@ out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'),
 _rq237 = _range_intake61(out)
 tests.append(('TEXTURE MAP prefers the stored map over the browser pick',
     _rq237.get('KIND') == 'texture' and _rq237.get('MAP') == 'alte.png', str(_rq237)))
-save_vars.update({'texture_map': '', 'img_pick_file': '', 'texture_pattern': ''})
+save_vars.update({'texture_map': '', 'img_pick_file': '', 'img_pick_request': '',
+                  'img_pick_result': '', 'texture_pattern': ''})
 # The watcher side: root picks must not copy a file onto itself, the map
 # name must arrive ABSOLUTE (relative broke for sources from Texture/ ...)
 _pp237 = open('tools/r2_postproc.py', encoding='utf-8').read()

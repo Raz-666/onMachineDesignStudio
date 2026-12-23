@@ -781,7 +781,13 @@ fi
 # root/admin account. Never transfer an API key via argv, logs or sudo env.
 if [ -f "${DIR}/tools/r2_catalog_cli.py" ]; then
     _r2_user="$(systemctl show r2-postproc.service -p User --value 2>/dev/null || true)"
-    [ -n "${_r2_user}" ] || _r2_user="${SUDO_USER:-$(id -un)}"
+    if [ -z "${_r2_user}" ]; then
+        # systemd runs a loaded unit without User= as root. Do not configure
+        # the invoking sudo user and claim it belongs to that service.
+        _r2_load="$(systemctl show r2-postproc.service -p LoadState --value 2>/dev/null || true)"
+        if [ "${_r2_load}" = loaded ]; then _r2_user=root
+        else _r2_user="${SUDO_USER:-$(id -un)}"; fi
+    fi
     _r2_check=""
     if [ "${CHECK_ONLY:-0}" -eq 1 ] || [ ! -t 0 ] || [ ! -t 1 ]; then _r2_check="--check"; fi
     echo "[i] Rebrickable-Einstellungen fuer r2-postproc-Benutzer: ${_r2_user}"

@@ -10997,25 +10997,48 @@ def _root_image_entries(directory):
 
 
 def _copy_image_limited(src, out):
+    import hashlib
+    digest = hashlib.sha256()
     copied = 0
     while True:
         block = src.read(min(1024 * 1024, IMAGE_MAX_FILE_BYTES + 1 - copied))
         if not block:
-            return
+            return copied, digest.digest()
         copied += len(block)
         if copied > IMAGE_MAX_FILE_BYTES:
             raise ValueError('image file exceeds 16 MiB during copy')
-        out.write(block)
+        if out.write(block) != len(block):
+            raise OSError('short image staging write')
+        digest.update(block)
 
 
-def _copy_picked_image(directory, relative):
+def _hash_image_limited(src):
+    """Re-read the opened source, bounded exactly like the staging copy."""
+    import hashlib
+    digest = hashlib.sha256()
+    count = 0
+    src.seek(0)
+    while True:
+        block = src.read(min(1024 * 1024, IMAGE_MAX_FILE_BYTES + 1 - count))
+        if not block:
+            return count, digest.digest()
+        count += len(block)
+        if count > IMAGE_MAX_FILE_BYTES:
+            raise ValueError('image file exceeds 16 MiB during verification')
+        digest.update(block)
+
+
+def _copy_picked_image(directory, relative, *, return_revision=False):
     """Copy a selected image into the root without replacing existing files.
 
-    Return (root basename, copied). A root image is validated but not copied.
+    Return (root basename, copied), or add its observed stat revision and
+    content digest when return_revision is true. A root image is not copied.
     A nested path is opened component by component without following symlinks;
     the output is first written under a private temporary name, then published
     by an atomic no-replace hard link. Unsupported filesystems fail closed.
-    This validates path and regular-file status, not the image's pixel data.
+    For nested sources, compare two bounded reads and file/path revisions to
+    detect ordinary changes before publication. This is not a reservation of
+    the path or its parents, an atomic snapshot, or image validation.
     """
     import secrets
     import stat
@@ -11052,6 +11075,15 @@ def _copy_picked_image(directory, relative):
             raise
         with os.fdopen(src_fd, 'rb') as src:
             if len(parts) == 1:
+                if return_revision:
+                    count, digest = _hash_image_limited(src)
+                    after = os.fstat(src.fileno())
+                    current = os.stat(parts[0], dir_fd=root_fd, follow_symlinks=False)
+                    if (count != before.st_size or
+                            _image_stat_identity(before) != _image_stat_identity(after) or
+                            _image_stat_identity(before) != _image_stat_identity(current)):
+                        raise OSError('image changed while being selected')
+                    return parts[0], False, _image_stat_identity(before), digest.hex()
                 return parts[0], False
 
             # The temporary file is exclusively created in the root and is
@@ -11068,15 +11100,22 @@ def _copy_picked_image(directory, relative):
             else:
                 raise OSError('cannot create an exclusive image staging file')
             with os.fdopen(temp_fd, 'wb') as out:
-                _copy_image_limited(src, out)
+                copied, digest = _copy_image_limited(src, out)
                 out.flush()
+                checked, verified_digest = _hash_image_limited(src)
                 after = os.fstat(src.fileno())
-                if ((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
-                        != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns)):
+                try:
+                    current = os.stat(parts[-1], dir_fd=parent_fd, follow_symlinks=False)
+                except FileNotFoundError as exc:
+                    raise OSError('image changed while being copied') from exc
+                if (copied != before.st_size or checked != copied or digest != verified_digest or
+                        _image_stat_identity(before) != _image_stat_identity(after) or
+                        _image_stat_identity(before) != _image_stat_identity(current)):
                     raise OSError('image changed while being copied')
                 os.fchmod(out.fileno(), stat.S_IMODE(before.st_mode))
                 os.utime(out.fileno(), ns=(before.st_atime_ns, before.st_mtime_ns))
                 os.fsync(out.fileno())
+                staged = os.fstat(out.fileno())
 
         stem, ext = os.path.splitext(parts[-1])
         for number in range(10000):
@@ -11084,6 +11123,25 @@ def _copy_picked_image(directory, relative):
             try:
                 os.link(temp_name, target, src_dir_fd=root_fd, dst_dir_fd=root_fd,
                         follow_symlinks=False)
+                if return_revision:
+                    # Removing the staging hardlink changes inode ctime. Capture
+                    # the revision only afterwards, while checking that the
+                    # public name still points to our staged inode.
+                    os.unlink(temp_name, dir_fd=root_fd)
+                    temp_name = None
+                    fd = os.open(target, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=root_fd)
+                    with os.fdopen(fd, 'rb') as selected:
+                        current = os.fstat(selected.fileno())
+                        if not stat.S_ISREG(current.st_mode) or not os.path.samestat(staged, current):
+                            raise OSError('image destination changed while being selected')
+                        count, selected_digest = _hash_image_limited(selected)
+                        after = os.fstat(selected.fileno())
+                        name_stat = os.stat(target, dir_fd=root_fd, follow_symlinks=False)
+                    if (count != copied or selected_digest != digest or
+                            _image_stat_identity(current) != _image_stat_identity(after) or
+                            _image_stat_identity(current) != _image_stat_identity(name_stat)):
+                        raise OSError('image destination changed while being selected')
+                    return target, True, _image_stat_identity(current), selected_digest.hex()
                 return target, True
             except FileExistsError:
                 continue
@@ -11097,6 +11155,28 @@ def _copy_picked_image(directory, relative):
         for fd in reversed(opened_dirs):
             os.close(fd)
         os.close(root_fd)
+
+
+def _image_pick_request_command(directory, request):
+    """Prepare the guarded Klipper completion for one browser request.
+
+    The Klipper macro, not this host-side check, decides whether the request
+    is still current when the response is executed.
+    """
+    import shlex
+    match = re.fullmatch(r'([1-9][0-9]{0,14})\|(.+)', str(request))
+    if not match:
+        raise ValueError('invalid image pick request')
+    seq, relative = match.groups()
+    try:
+        name, _, stat_revision, content_hash = _copy_picked_image(directory, relative, return_revision=True)
+        if any(v < 0 or v >= 10**24 for v in stat_revision):
+            raise ValueError('unsupported image revision; re-save image and select again')
+        revision = ':'.join(str(v) for v in stat_revision)
+    except (OSError, ValueError) as exc:
+        print('[imgpick] refused: %r' % exc, flush=True)
+        return '_IMAGE_PICK_COMPLETE SEQ=%s STATUS=ERROR' % seq
+    return '_IMAGE_PICK_COMPLETE SEQ=%s STATUS=OK REV=%s HASH=%s NAME=%s' % (seq, revision, content_hash, shlex.quote(name))
 
 
 def _job_tick(step=1, every=25, pause=0.02):
@@ -11225,7 +11305,7 @@ NONCE_KEYS = ('frame_jobs_nonce', 'flow_plan_nonce', 'flow_plan_hello_nonce', 'c
               'opt_nonce', 'opt_load_nonce',
               # R174 (.129 field log): SD browser image click - the copy of an
               # image from a subfolder to the g-codes root (litho/plot sources)
-              'img_pick_nonce',
+              'img_pick_nonce', 'img_pick_request',
               # R2.14 (.136m): object-only OBJ export channel - primed like
               # the rest so a restart never re-fires an old export
               'obj_nonce',
@@ -34507,7 +34587,8 @@ def watch(directory, interval=5.0, once=False):
     last_speed_nonce = None          # R216: speed fix (direct ways)
     last_qcancel_nonce = None        # R133c: GEN_QUEUE_CANCEL
     last_gen_del_nonce = None        # R133f: gen file delete
-    last_img_pick_nonce = None       # R174: SD browser image -> root copy
+    last_img_pick_nonce = None       # R174: legacy browser image copy
+    last_img_pick_request = None     # current, acknowledged selection protocol
     last_del_nonce = None            # R175d: SD browser universal delete
     last_scale_nonce = None          # R176: scale X/Y with flow recalc
     last_cake_nonce = None           # R177: cake cut (plane split)
@@ -35768,7 +35849,7 @@ def watch(directory, interval=5.0, once=False):
                            'colorpic','stencil','toolchain','mold','range','scale','twist','mirror',
                            'cake','texture','optimized','obj')
             job_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None)
-            output_job=job_id if kind in receipt_kinds else None
+            output_job=job_id if kind in receipt_kinds or (kind=='catalogplan' and payload.get('action')=='empty') else None
             tree_kind=('blocks' if kind=='blocks' else 'botanicals' if kind=='botanicals' and payload.get('values',{}).get('botanical_export_mode')!='PARTS' else None)
             tree_job=job_id if tree_kind else None
             def _register_optimized_profile(output):
@@ -35987,6 +36068,27 @@ def watch(directory, interval=5.0, once=False):
                 action=payload['action']
                 if action in ('strictfeed','practicalfeed'):
                     return _feed_large_strict(payload,_job_tick)
+                if action == 'empty':
+                    if payload.get('rows') != [] or 'rows_source' in payload:
+                        raise ValueError('invalid explicit empty catalog request')
+                    import tempfile
+                    from r2_bricks_gcode import parse_request
+                    from r2_bricks_job import write_empty_gcode
+                    from r2_output_names import b_suffix
+                    settings=parse_request(repr(payload['settings']))
+                    output_dir=_gensub(directory,'bricks')
+                    with tempfile.TemporaryDirectory(prefix='.r2-empty-',dir=output_dir) as private:
+                        staged=os.path.join(private,'Bricks_Leerauftrag.gcode')
+                        write_empty_gcode(staged,settings,explicit_empty=True)
+                        outputs=_publish_final([(staged,os.path.join(output_dir,'Bricks_Leerauftrag.gcode'))],
+                            collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
+                    _job_report('RESPOND MSG="Bricks Leerauftrag: keine Teile. Kein Autostart. PRINT_START kann heizen, homen, bewegen und purgen."')
+                    for output in outputs:
+                        candidate=os.path.relpath(output,directory)
+                        if (_gen_file_safe_path(candidate) and not candidate.startswith('/') and
+                                all(part not in ('','.','..') for part in candidate.split('/'))):
+                            _job_report('_SELECT_FILE FILE="%s"'%candidate)
+                    return outputs
                 if action == 'minifig':
                     rows=minifig_rows()
                     bundle=payload.get('minifig_bundle')
@@ -37227,7 +37329,7 @@ def watch(directory, interval=5.0, once=False):
                 # X/Y, cake cut, string art. All write files or mutate
                 # the browser: disk I/O during a print waits for idle,
                 # same lesson as .125 above.
-                'del_nonce', 'img_pick_nonce', 'scale_nonce',
+                'del_nonce', 'img_pick_nonce', 'img_pick_request', 'scale_nonce',
                 'cake_nonce', 'stringart_nonce',
                 # R214: the STL export reads the whole source and writes a
                 # mesh - that is disk I/O, it waits for idle like the rest
@@ -37440,6 +37542,7 @@ def watch(directory, interval=5.0, once=False):
                 # file re-created under the same name since.
                 last_del_nonce = _np.get('del_nonce')        # R175
                 last_img_pick_nonce = _np.get('img_pick_nonce')  # R174
+                last_img_pick_request = _np.get('img_pick_request')
                 last_scale_nonce = _np.get('scale_nonce')    # R176
                 last_cake_nonce = _np.get('cake_nonce')      # R177
                 last_stringart_nonce = _np.get('stringart_nonce')  # R178
@@ -38168,6 +38271,19 @@ def watch(directory, interval=5.0, once=False):
                     print('[imgpick] %r -> %s' % (_irel174, _iname174), flush=True)
         except Exception as e:                              # noqa: BLE001
             print(f'[imgpick] error: {e!r}', flush=True)
+
+        # Browser image requests are a single sequence+path snapshot. The
+        # completion macro checks the current sequence after the copy, so an
+        # older in-flight selection cannot publish over a newer one.
+        try:
+            _pick_request = rv.get('img_pick_request', '')
+            if _pick_request and _pick_request != last_img_pick_request:
+                last_img_pick_request = _pick_request
+                _completion = _image_pick_request_command(directory, _pick_request)
+                if not _moonraker_gcode(_completion, retries=1):
+                    print('[imgpick] completion could not be delivered; select again', flush=True)
+        except (ValueError, OSError) as exc:
+            print('[imgpick] invalid request: %r' % exc, flush=True)
 
         # R175d (.130 field wish list): universal delete from the SD browser
         # (generators folder, optimized/, anything on the card). The LCD

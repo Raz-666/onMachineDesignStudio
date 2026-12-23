@@ -28,7 +28,8 @@ def seed(r):
    if name not in NAMES:return original(name,gcmd,kind)
    r.sync();body=r.cfg.get(kind+' '+name,'gcode');body='\n'.join(line.split('#',1)[0]for line in body.splitlines())
    cfg=configparser.RawConfigParser(strict=False,inline_comment_prefixes=(';','#'));cfg.read_string('[template]\ngcode:\n'+'\n'.join(' '+line for line in body.splitlines()));body=cfg.get('template','gcode')
-   output=ENV.from_string(body).render(printer=deepcopy(r.p),params=gcmd.get_command_parameters()if gcmd else {},rawparams=gcmd.get_raw_command_parameters()if gcmd else '')
+   def fail(message):raise r.g.error(message)
+   output=ENV.from_string(body).render(printer=deepcopy(r.p),params=gcmd.get_command_parameters()if gcmd else {},rawparams=gcmd.get_raw_command_parameters()if gcmd else '',action_raise_error=fail)
    r.g.run_script_from_command(output)
   r.render=render;r.writer_render_installed=True
  r.register('_GEN_QUEUE_INTAKE',lambda c:r.events.append(('_GEN_QUEUE_INTAKE',dict(c.get_command_parameters()))),extended=True)
@@ -90,12 +91,12 @@ class ProfileWriters(unittest.TestCase):
    for state in ('idle','printing','paused','finished'):
     for x in(r,o):x.stats.state=state;x.stats.filename='Flow/user.gcode';x.p['gcode_macro _STATE']['mode']=state
     for n in NAMES:
-     if n=='_OPT_QUEUE_JOB':continue # migrated to durable intake, verified separately below
+     if n in ('_OPT_QUEUE_JOB','_OPT_PROMPT_RESOLVE','_OPT_PROMPT_NO'):continue # deliberate queue/restore-order changes tested separately
      for params in ({},{'N':'1','WHICH':'depot','FILE':'part.gcode'},{'N':'2','CONFIRM':'1','FORCE':'1','QUIET':'1'}):
       self.assertEqual(without_machine_fields(render_gcode(o.cfg.get('gcode_macro '+n,'gcode'),o.p,params)),without_machine_fields(render_gcode(r.cfg.get('gcode_macro '+n,'gcode'),r.p,params)))
  def test_unlocked_actual_dispatch_and_save_order_equal_original(self):
   for cmd in COMMANDS:
-   if cmd in ('_OPT_PROMPT_YES','_OPT_SAVE_LATER','_OPT_QUEUE_JOB'):continue # durable queue has a deliberately different dispatch
+   if cmd in ('_OPT_PROMPT_YES','_OPT_SAVE_LATER','_OPT_QUEUE_JOB','_OPT_PROMPT_RESOLVE','_OPT_PROMPT_NO'):continue # deliberate queue/restore-order changes tested separately
    with self.subTest(cmd=cmd),idle()as(r,fr),idle(old=True)as(o,fo):
     before=fr.get_status(0);r.cmd(cmd);o.cmd(cmd);self.assertEqual(without_machine_fields(o.events),without_machine_fields(r.events));self.assertEqual(without_machine_fields(snap(o,fo)),without_machine_fields(snap(r,fr)));self.assertEqual(before,fr.get_status(0))
  def test_optimized_queue_dispatches_frozen_source_without_legacy_nonce(self):
@@ -171,7 +172,7 @@ class ProfileWriters(unittest.TestCase):
       native(c)
      r.register('SAVE_VARIABLE',fail,extended=True)
      with self.assertRaises(r.g.error):r.cmd('_OPT_PROMPT_NO')
-     self.assertEqual(expected,r.p['save_variables']['variables']);self.assertFalse(r.p['gcode_macro _STATE']['opt_pending']);self.assertFalse(any(n=='RESPOND'and 'restored'in p.get('MSG','')for n,p in r.events))
+     self.assertEqual(expected,r.p['save_variables']['variables']);self.assertTrue(r.p['gcode_macro _STATE']['opt_pending']);self.assertFalse(any(n=='RESPOND'and 'restored'in p.get('MSG','')for n,p in r.events))
  def test_nozzle_guidance_is_explicit_not_relabelling_old_archives(self):
   from r2_brick_fit import brick_fit
   fit=brick_fit(.2,.12);self.assertGreater(fit['stud_d'],0)

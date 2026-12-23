@@ -164,6 +164,45 @@ def snapshot_machine(printer, now):
         return None
 
 
+def _valid_image_revision(text):
+    return bool(re.fullmatch(r'[0-9]{1,24}(?::[0-9]{1,24}){4}', str(text)))
+
+
+def _confirmed_browser_selection(variables):
+    """Return acknowledged (root image, stat revision, digest), or empties.
+
+    Legacy img_pick_file cannot distinguish an uncompleted or failed copy.
+    Explicit texture_map and explicit MAP parameters are unaffected.
+    """
+    request = str(variables.get('img_pick_request') or '')
+    result = str(variables.get('img_pick_result') or '')
+    seq, sep, source = request.partition('|')
+    fields = result.split('|', 3)
+    if len(fields) != 4:
+        return '', '', ''
+    result_seq, revision, digest, name = fields
+    if (not sep or not source or not name or not _valid_image_revision(revision) or
+            not re.fullmatch(r'[0-9a-f]{64}', digest) or
+            not re.fullmatch(r'[1-9][0-9]{0,14}', seq) or seq != result_seq or
+            name != name.strip() or '/' in name or '\\' in name or
+            any(ord(c) < 32 or ord(c) == 127 or c in '\"\'\x23;' for c in name) or
+            os.path.splitext(name)[1].lower() not in ('.png', '.jpg', '.jpeg')):
+        return '', '', ''
+    return name, revision, digest
+
+
+def _confirmed_browser_image(variables):
+    return _confirmed_browser_selection(variables)[0]
+
+
+def _check_image_revision(expected, actual):
+    if expected:
+        if not _valid_image_revision(expected):
+            raise ValueError('invalid confirmed image revision')
+        if expected != ':'.join(str(v) for v in actual[2:]):
+            raise ValueError('confirmed MAP image changed; select it again')
+
+
 def _revision(root, relative):
     if not isinstance(relative, str) or not relative or os.path.isabs(relative):
         raise ValueError('invalid source path')
@@ -236,8 +275,10 @@ def _stable_snapshot_digest(path):
     return digest.digest()
 
 
-def _copy_snapshot(root, relative, request_id, role, source_root=None, expected_revision=None, max_bytes=None):
+def _copy_snapshot(root, relative, request_id, role, source_root=None, expected_revision=None, max_bytes=None, expected_sha256=None):
     """Copy a stable source before acknowledgment; never hard-link user data."""
+    if expected_sha256 and not re.fullmatch(r'[0-9a-f]{64}', expected_sha256):
+        raise ValueError('invalid confirmed image hash')
     origin = source_root if source_root is not None else root
     before = _revision(origin, relative)
     if expected_revision is not None and before != expected_revision:
@@ -280,9 +321,12 @@ def _copy_snapshot(root, relative, request_id, role, source_root=None, expected_
         # Check both files while the selected source remains at its revision.
         saved = resolve_snapshot(root, ref)
         st = os.stat(saved)
-        if (st.st_size != before[4] or _stable_snapshot_digest(saved) != _stable_snapshot_digest(original)
+        saved_digest = _stable_snapshot_digest(saved)
+        if (st.st_size != before[4] or saved_digest != _stable_snapshot_digest(original)
                 or _revision(origin, relative) != before):
             raise ValueError('request id already has different source data')
+        if expected_sha256 and saved_digest.hex() != expected_sha256:
+            raise ValueError('confirmed MAP image content changed; select it again')
         st = os.stat(resolve_snapshot(root, ref))
         return ref, ['', dest, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns], False
     pending = None
@@ -293,10 +337,14 @@ def _copy_snapshot(root, relative, request_id, role, source_root=None, expected_
             if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != tuple(before[2:]):
                 raise ValueError('source changed during queue acceptance')
             outfd, pending = tempfile.mkstemp(prefix='.pending-', dir=os.path.dirname(dest))
+            digest = hashlib.sha256() if expected_sha256 else None
             with os.fdopen(outfd, 'wb') as out:
                 for block in _snapshot_chunks(inp,opened.st_size):
                     out.write(block)
+                    if digest is not None: digest.update(block)
                 out.flush(); os.fsync(out.fileno())
+            if digest is not None and digest.hexdigest() != expected_sha256:
+                raise ValueError('confirmed MAP image content changed; select it again')
             end = os.fstat(inp.fileno())
             if ((end.st_dev, end.st_ino, end.st_size, end.st_mtime_ns, end.st_ctime_ns) != tuple(before[2:])
                     or _revision(origin, relative) != before):
@@ -532,13 +580,13 @@ def _persist_catalog_preparation_record(root, values, request_id, bundle=None):
     """Persist a preparation, never claim its remote geometry is frozen yet."""
     if not re.fullmatch(r'[0-9a-f]{32}', request_id):raise ValueError('invalid request id')
     action=str(values.get('action',''))
-    if action not in ('practical','minifig','gcode'):raise ValueError('unsupported catalog preparation')
+    if action not in ('practical','minifig','gcode','empty'):raise ValueError('unsupported catalog preparation')
     settings=json.loads(values['settings'])
     if not isinstance(settings,dict):raise ValueError('invalid catalog settings')
     count=int(values.get('count',1))
     if not 1<=count<=24:raise ValueError('invalid minifig count')
     rows=[]
-    if action in ('practical','gcode'):
+    if action in ('practical','gcode','empty'):
         token=str(values.get('snapshot',''))
         if not re.fullmatch(r'[0-9a-f]{64}',token):raise ValueError('catalog snapshot missing')
         catalog_home=os.environ.get('R2_CATALOG_HOME',os.path.expanduser('~/.local/share/r2-catalog'))
@@ -553,7 +601,8 @@ def _persist_catalog_preparation_record(root, values, request_id, bundle=None):
         snapshot=json.loads(raw)
         if snapshot.get('domain')!='bricks' or not isinstance(snapshot.get('parts'),list):raise ValueError('invalid catalog basket')
         rows=snapshot['parts']
-        if not rows:raise ValueError('catalog basket is empty')
+        if action == 'empty' and rows:raise ValueError('catalog basket is not empty')
+        if action != 'empty' and not rows:raise ValueError('catalog basket is empty')
     ram_mb=int(values.get('ram_mb',256))
     if not 160<=ram_mb<=1000:raise ValueError('invalid practical RAM preference')
     body={'schema':1,'data':{'action':action,'settings':settings,'count':count,'rows':rows,'ram_mb':ram_mb}}
@@ -1006,6 +1055,7 @@ def _persist_locked(root, kind, values, request_id):
     map_revision = None
     if kind == 'texture' and str(values.get('texture_mode', '')).upper() in ('BUMPS', 'DISPLACE') and str(values.get('texture_pattern', '')).upper() == 'MAP':
         map_revision = _revision(root, str(values.get('texture_map') or ''))
+        _check_image_revision(str(values.get('texture_map_revision') or ''), map_revision)
         if map_revision[4] > 16 * 1024 * 1024:
             raise ValueError('Texture MAP image exceeds 16 MiB')
     preset_revision = None
@@ -1023,7 +1073,7 @@ def _persist_locked(root, kind, values, request_id):
             limit = 16 * 1024 * 1024 if kind in ('stencil','litho','colorpic','plot') or (kind == 'stringart' and not is_spiral) else None
             source_copy, revision, _ = _copy_snapshot(root, source, request_id, 'source', expected_revision=revision, max_bytes=limit)
         if map_revision:
-            map_copy, map_revision, _ = _copy_snapshot(root, str(values.get('texture_map') or ''), request_id, 'map', expected_revision=map_revision, max_bytes=16*1024*1024)
+            map_copy, map_revision, _ = _copy_snapshot(root, str(values.get('texture_map') or ''), request_id, 'map', expected_revision=map_revision, max_bytes=16*1024*1024, expected_sha256=str(values.get('texture_map_hash') or ''))
         if preset_revision:
             preset_copy, preset_revision, _ = _copy_snapshot(root, str(values['toolchain_preset']), request_id, 'preset', expected_revision=preset_revision, max_bytes=MAX_PAYLOAD)
         if kind=='toolchain':
@@ -1045,8 +1095,9 @@ def _persist_locked(root, kind, values, request_id):
                 name=str(values.get('toolchain_texture_map') or '')
                 if not name:raise ValueError('Toolchain MAP: Bild im Dateimenue auswaehlen')
                 before=_revision(root,name)
+                _check_image_revision(str(values.get('toolchain_texture_map_revision') or ''), before)
                 if before[4]>16*1024*1024:raise ValueError('Toolchain MAP image exceeds 16 MiB')
-                map_copy,map_revision,_=_copy_snapshot(root,name,request_id,'map',expected_revision=before,max_bytes=16*1024*1024)
+                map_copy,map_revision,_=_copy_snapshot(root,name,request_id,'map',expected_revision=before,max_bytes=16*1024*1024,expected_sha256=str(values.get('toolchain_texture_map_hash') or ''))
     except BaseException:
         if not had_snapshot:
             try: discard_snapshot(os.path.dirname(os.path.abspath(root).rstrip('/')), request_id)
@@ -1669,10 +1720,14 @@ class QueueIntake:
             values = {key: variables.get(key, default) for key, default in defaults.items()}
             values.update(stencil_file=gcmd.get('SOURCE'), stencil_file_rev=gcmd.get('SOURCE_REV', ''))
         elif kind == 'toolchain':
+            picked_map, picked_revision, picked_hash = _confirmed_browser_selection(variables)
+            explicit_map = str(variables.get('texture_map') or '')
             values = {'toolchain_file': gcmd.get('SOURCE'),
                       'toolchain_preset': gcmd.get('PRESET', ''),
                       'toolchain_chain': str(variables.get('toolchain_chain', '')),
-                      'toolchain_texture_map': str(variables.get('texture_map') or variables.get('img_pick_file') or ''),
+                      'toolchain_texture_map': explicit_map or picked_map,
+                      'toolchain_texture_map_revision': '' if explicit_map else picked_revision,
+                      'toolchain_texture_map_hash': '' if explicit_map else picked_hash,
                       'gen_out': variables.get('gen_out', 0)}
         elif kind == 'mold':
             # Snapshot only the values the mold engine actually consumes.
@@ -1709,6 +1764,8 @@ class QueueIntake:
                       'texture_zsize': gcmd.get_float('ZSIZE'),
                       'texture_seed': gcmd.get_int('SEED'),
                       'texture_map': gcmd.get('MAP', ''),
+                      'texture_map_revision': gcmd.get('MAPREV', ''),
+                      'texture_map_hash': gcmd.get('MAPHASH', ''),
                       'texture_map_mode': gcmd.get('MAPMODE', 'TILE'),
                       'texture_map_pos': gcmd.get('MAPPOS', 'CENTER'),
                       'texture_tilt': gcmd.get_int('TILT', 0, minval=0, maxval=1),

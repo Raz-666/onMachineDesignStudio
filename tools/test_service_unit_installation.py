@@ -23,3 +23,28 @@ class ServiceUnitInstallation(unittest.TestCase):
         with self.assertRaises(ValueError): unit.render('User=pi\n', 'pi', '/tmp/x', '/tmp/gcodes')
 
 if __name__ == '__main__': unittest.main()
+
+class CatalogServiceAccount(unittest.TestCase):
+    def test_both_setup_entrypoints_use_the_loaded_service_account(self):
+        import os, subprocess, tempfile
+        # Execute only the catalogue setup block with inert command stubs.
+        # No installer, systemd, sudo, network, credentials or printer is touched.
+        for script in ('setup.sh','update.sh'):
+            text=(ROOT/script).read_text()
+            block=text.split('# Catalogue credentials must belong',1)[1].split('\n# Install the practical Bricks',1)[0] if script=='update.sh' else text.split('# Catalogue credentials must belong',1)[1].split('\n# Prepare the Bricks',1)[0]
+            for user,load,expected in [('maker','loaded','maker'),('','loaded','root'),('','not-found','operator')]:
+                with self.subTest(script=script,user=user,load=load), tempfile.TemporaryDirectory() as tmp:
+                    base=Path(tmp);(base/'tools').mkdir();(base/'tools/r2_catalog_cli.py').touch()
+                    bindir=base/'bin';bindir.mkdir()
+                    def stub(name,body):
+                        f=bindir/name;f.write_text('#!/bin/sh\n'+body+'\n');f.chmod(0o755)
+                    stub('systemctl','case "$*" in *"-p User"*) printf "%s\\n" "$TEST_USER";; *"-p LoadState"*) printf "%s\\n" "$TEST_LOAD";; esac')
+                    stub('id','[ "$1" = -un ] && echo admin')
+                    stub('sudo','printf "%s\\n" "$*" > "$CALLS"')
+                    stub('python3','printf "%s\\n" "$*" > "$CALLS"')
+                    env=dict(os.environ,PATH=str(bindir)+':'+os.environ['PATH'],DIR=str(base),SUDO_USER='operator',CHECK_ONLY='1',TEST_USER=user,TEST_LOAD=load,CALLS=str(base/'calls'))
+                    result=subprocess.run(['bash','-c','# Catalogue credentials must belong'+block],env=env,text=True,capture_output=True)
+                    self.assertEqual(0,result.returncode,result.stderr)
+                    self.assertIn('Benutzer: '+expected,result.stdout)
+                    self.assertIn('-u '+expected, (base/'calls').read_text())
+                    self.assertIn('setup --check',(base/'calls').read_text())

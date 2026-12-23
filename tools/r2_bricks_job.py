@@ -346,7 +346,7 @@ def _build_complete(http,basket,output,batch_builder,settings,tick=lambda:None,m
         if target.exists():shutil.rmtree(target)
 
 
-def write_empty_gcode(path, settings):
+def write_empty_gcode(path, settings, *, explicit_empty=False):
     """Write a deliberately empty manual print using the normal start/end macros."""
     from r2_bricks_gcode import validate_settings
     checked_settings = dict(orientation='ORIGINAL', support_mode='OFF', color_mode='OFF')
@@ -355,9 +355,13 @@ def write_empty_gcode(path, settings):
     material = settings['material']
     layer_h = settings['layer_h']
     nozzle = settings['nozzle']
-    body = ('; R2 Bricks: NO PART GEOMETRY AVAILABLE\n'
-            '; Explicit empty job: normal PRINT_START purge, then PRINT_END.\n'
-            '; Select and start manually; see accompanying missing-parts report.\n'
+    reason = ('; R2 Bricks: EXPLICIT EMPTY REQUEST - NO PARTS\n'
+              if explicit_empty else '; R2 Bricks: NO PART GEOMETRY AVAILABLE\n')
+    instructions = ('; Select and start manually; this file contains no part geometry.\n'
+                    if explicit_empty else '; Select and start manually; see accompanying missing-parts report.\n')
+    body = (reason +
+            '; Explicit empty job: normal PRINT_START purge, then PRINT_END.\n' +
+            instructions +
             '; R2-POSTPROC v5\n'
             '_FILE_INFO MATERIAL=%s LAYER_HEIGHT=%.5f TOTAL_LAYERS=1 '
             'LINE_WIDTH=%.4f NOZZLE=%g BY_OBJECT=0\n'

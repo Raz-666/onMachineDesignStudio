@@ -510,3 +510,24 @@ Nach einer Workspace-Wiederherstellung lag lokal erneut die ältere Basis mit un
 `TOOLCHAIN_APPLY` akzeptiert nun Cake BOTH, Mold BOTH sowie Mold-/Blank-Sektoren. Eine Mehrfachausgabe verzweigt die Kette: jeder folgende Schritt läuft separat auf jedem Ergebnis. Alle Zweige werden im privaten Arbeitsordner geprüft, erst danach einzeln kollisionsgeschützt als `-Chain1`, `-Chain2` usw. veröffentlicht; ein Fehler während der Erzeugung meldet keinen Erfolg und veröffentlicht keinen Teilsatz. Die alte lineare Adapter-API bleibt ausdrücklich einteilig; der aktive Queue-Weg und der alte Nonce-Weg routen Mehrfachaufträge auf den verzweigten Runner. Bestehende physikalische Engine-Prüfungen (z.B. Hinterschneidungen) bleiben bestehen. Die LCD-Jobliste/Preset-Validierung akzeptiert die Mehrfachmodi, ihre Ausgabe landet in Toolchain. Für bis zu zwölf neu erzeugte Dateien wird das gehaltene SD-Untermenü direkt aktualisiert; die drei Schnellzugriffe bleiben auf drei begrenzt. Größere Ergebnismengen und verlorene Moonraker-Meldungen sind auf spätere reguläre Indexierung angewiesen.
 
 Offline getestet: echte Queue mit Cake BOTH → Twist (einschließlich Journal-Neustart) und Mold BOTH → Mirror; echte Blank-Mold-BOTH-Erzeugung, Sektorparameter/-ausgabemenge mit Engine-Mock, Fehler im zweiten Zweig ohne Veröffentlichung/Erfolgsmeldung und vier Ausgaben im SD-Meldepfad. Keine Hardware- oder realen Drucktests; vollständige Sektor-Geometrie in Ketten, lange/mehrfache Verzweigungen und Absturz während der Veröffentlichung bleiben offen. Mehrdateiveröffentlichung bleibt nicht absturz-atomar. Texture-Delta 0 als Aus-Sentinel im Kettenvertrag berichtigt, LCD-Displacement beginnt unverändert bei 0,5 mm.
+
+
+### .47-Teilabgleich: Setup und Update (Dienstbenutzer)
+
+`setup.sh`, `update.sh` und `r2_setup_lib.sh` wurden gegen den wiedergefundenen
+.47-Stand und den heutigen Dienst-/Katalogcode verglichen. Neuere Änderungen
+umfassen unter anderem SD-Guard-/Queue-Installation, sichere Restart-Antworten,
+optionale Praxis-Einrichtung und Prüfungen der Shell-Erweiterung. Sie sind kein
+Grund, ältere Skripte zurückzukopieren. Ein echter Widerspruch zur späteren
+Dienstbenutzer-Regel wurde korrigiert: Eine geladene systemd-Unit ohne `User=`
+läuft als root; Setup und Update meldeten bisher stattdessen den sudo-Aufrufer.
+Sie fragen nun wie das Praxis-Setup `LoadState` ab. Die Katalog-CLI verweigert
+Schlüsselspeicherung als root bewusst; solche Installationen brauchen einen
+passenden nicht-root Dienstbenutzer. Falls die Unit nicht sichtbar ist, bleibt
+der bisherige Fallback auf den Aufrufer nur eine Annahme. systemd-Umgebungs-
+Overrides (z. B. abweichendes HOME/Katalogpfad) und reale Pi-Installation sind
+nicht verifiziert. Andere historische Unterschiede und PDFs bleiben offen.
+
+Offline-Tests führen nur den extrahierten Katalog-Setupblock mit Stub-Befehlen
+aus: expliziter Dienstbenutzer, geladene root-Unit und nicht sichtbare Unit für
+beide Skripte. Keine Installation, keine Credentials, keine Hardwareänderung.

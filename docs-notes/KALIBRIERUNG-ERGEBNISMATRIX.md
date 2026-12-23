@@ -66,3 +66,10 @@ Inventarisierung und begrenzte Smooth-/PA-/Retract-/Temp-Vertraege und manueller
 Produktpaket braucht eigene Nummer, Vollregression und Voll-ZIP/SHA; .96 bleibt.
 
 Profil-Ladegrenze/Restwriter: [PROFILE-LOAD-26.103.md](PROFILE-LOAD-26.103.md). Keine allgemeine Profilvalidierung.
+
+Nachtrag: `_PROFILE_APPLY` und Materialübernahme haben inzwischen den begrenzten
+Preflight aus [PROFILE-VALIDATION-107y.md](PROFILE-VALIDATION-107y.md). Der
+separate Rate-Print-Baseline-Restore besitzt nun ebenfalls einen begrenzten
+Preflight; Fehler-/PRINT_END-Grenzen und Tests stehen in
+[OPT-BASELINE-VALIDIERUNG-WIP.md](OPT-BASELINE-VALIDIERUNG-WIP.md). Daraus folgt
+weder eine vollständige globale Profilvalidierung noch ein Gesamt-M01-Abschluss.

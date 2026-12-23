@@ -855,8 +855,20 @@ adopted silently into Pre-Print (or into a `post` profile):
 | Answer | What happens |
 |---|---|
 | **YES — optimized copy** | the tuning STAYS and the watcher writes an **optimized copy** (below). Confirm sound, `Optimized: saved` on the display. |
-| **NO — discard** | the exact **pre-print baseline** (snapshotted at the print start, memory only) is restored — every override, feature switch, clamp and material — the tuning is gone without a trace. |
+| **NO — discard** | restores the stored pre-print override and feature values from the in-memory baseline; material selection, drive and Z-hop are not restored by this path. An absent baseline leaves current values unchanged. |
+| **Keep current 2x** | explicitly closes the question without restoring the baseline or creating a copy. Current settings, including any partial changes, remain; inspect them before printing. Available only while idle with no active or held SD reader. |
 | **no auto-timeout** | the question STAYS in the menu until you answer. Only picking a new file (or starting a new print) answers it with NO — nothing is ever adopted automatically. |
+
+Before restoring, the baseline fields used by this path are checked. Invalid
+values reject the restore without changing its settings, and the question stays
+pending; selecting a file or loading a profile can therefore also be refused.
+To close the question without a restore, return to idle and choose **Rate print?
+> Keep current 2x**, then confirm again within 10 seconds. This keeps the current
+settings as they stand, including any partial changes.
+This is not a transaction: a storage or native-command failure after restore
+starts can leave partial changes. Check the actual settings before retrying.
+At cancelled/empty print end, an invalid baseline is instead skipped with a
+warning so the remaining end sequence can proceed; current settings remain.
 
 The **optimized copy** lands in `gcodes/optimized/` with **numbered copies**:
 the first save writes `name.gcode`, every further save of the same
@@ -2490,7 +2502,7 @@ source concurrently with a file fix.
 | Height | 0.4–20 mm | pattern repeat in Z (guideline — snapped to whole repeats, ends flush) |
 | Depth | 0.05–4 mm | groove/bump depth — **above 1 mm = DEEP RELIEF** (E follows the real path, see below) |
 | Seed | 1–999 | same seed = same look (Sandstone/Glitch) |
-| Img | root image | MAP source — pick a picture in the SD browser |
+| Img: next/clear | root image | MAP source — press to cycle the current root-image page; wait for the image-ready message before Apply. If an explicit stored map is set, the first press clears it. |
 | Dir | OUT / IN | OUT = grows away from the part, IN = cuts into it |
 
 **Safety and limits:** Texture writes a new file and does not start it. BUMPS
@@ -6051,7 +6063,12 @@ Katalogzuordnungen stehen bei den fehlenden Positionen; der Bericht unterscheide
 getrennt unter „Wart/Fehl“. Bei einem vollständig fehlenden, direkt angeforderten
 Auftrag kann `Bricks-Empty.gcode` beziehungsweise eine entsprechend benannte
 Leerdatei entstehen: nur normaler Start mit Purge und Druckende, keine Teile,
-kein automatischer Start. Bei neuen großen abschnittsweise geplanten Aufträgen
+kein automatischer Start. Bei ausdrücklich leerer Teileliste kann stattdessen
+„Leerauftrag 2x“ gewählt werden: zweimal bestätigen; nur ein gültiger leerer
+Listen-Snapshot wird angenommen. Die Datei enthält keine Teile. Ein späterer
+manueller Start kann trotzdem heizen, homen, bewegen und purgen; Erzeugung
+startet keinen Druck. Fehlende oder ungültige Listen sind keine Zustimmung.
+Bei neuen großen abschnittsweise geplanten Aufträgen
 entsteht sie erst im Elternplan, wenn alle Positionen als fehlend abgeschlossen
 sind; wartende, fehlgeschlagene, abgebrochene oder verfügbare Positionen erzeugen
 keine solche Gesamt-Leerdatei. Für ältere bereits gespeicherte Pläne gilt das
@@ -6112,6 +6129,17 @@ Quelle und Werte werden pro Queueauftrag gespeichert; auch Werkzeugketten
    MAP-Bilddateien dürfen höchstens 16 MiB groß sein. Ein zu großes Bild
    vor der Auswahl verkleinern. Die Bildabmessungen und unterstützten
    Formate unterliegen zusätzlich den Grenzen des Bilddecoders.
+4. Für Texture MAP im Hauptordner `Img: next/clear` drücken, bis das gewünschte
+   Bild erscheint, und die Bestätigung abwarten. Eine neue Auswahl macht die
+   alte Browser-Auswahl bis zur Bestätigung ungültig; bei Fehler oder Watcher-
+   Neustart während der Auswahl erneut wählen. Ein alter, nur über den Browser
+   gespeicherter Bildname ist nicht automatisch bestätigt und muss neu gewählt
+   werden. Ein explizites `MAP=...` oder ein gespeichertes `texture_map` bleibt
+   davon unberührt. Bei Browserbildern werden Revision und Hash der bestätigten
+   Auswahl mit den für den Auftrag kopierten Bildbytes verglichen; bei Abweichung
+   erneut auswählen. Das reserviert die Datei nicht gegen gleichzeitige Änderungen.
+   Die Bildliste nutzt die aktuell angezeigte Bildseite; falls nötig diese in
+   der Bildauswahl umblättern.
 
 ## Calibration generator outputs
 

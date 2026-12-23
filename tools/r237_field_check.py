@@ -126,14 +126,13 @@ try:
         check('B3: a missing map raises with every tried path',
               'tried' in str(e) and 'wo.png' in str(e)
               and os.path.join('Texture', 'wo.png') in str(e), str(e)[:120])
-    check('B4: the watcher resolves the map name absolutely '
-          '(subfolder pick first, then the root copy)',
-          '_mapc91' in open(os.path.join(
-              os.path.dirname(os.path.abspath(__file__)),
-              'r2_postproc.py')).read()
-          and 'map_file=(_map91 or None)' in open(os.path.join(
-              os.path.dirname(os.path.abspath(__file__)),
-              'r2_postproc.py')).read(), '')
+    _post = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              'r2_postproc.py')).read()
+    check('B4: legacy and queued MAP paths are passed to the texture engine',
+          "_file_fix_target(directory, _map91)" in _post
+          and "_texture_watch_params(rv, _map91, _bed91)" in _post
+          and "resolve_snapshot(directory, snapshot['map_copy'])" in _post
+          and 'map_file=(map_path or None)' in _post, '')
 
     print('--- C) the menu + runtime safety net ----------------------------')
     here = os.path.dirname(os.path.abspath(__file__))
@@ -145,17 +144,18 @@ try:
                encoding='utf-8').read()
     _pp = open(os.path.join(here, 'r2_postproc.py'), encoding='utf-8').read()
     _tx = open(os.path.join(here, 'r2_texture.py'), encoding='utf-8').read()
-    check('C1: SD browser root click PICKS (save before the path branch)',
-          _13.count('VARIABLE=img_pick_file VALUE=') == 1
-          and _13.find('VARIABLE=img_pick_file')
-          < _13.find("{% if path == '' %}")
-          and 'picked - ready for Texture MAP' in _13
+    check('C1: SD browser requests guarded image picks (root and subfolder)',
+          _13.count('VARIABLE=img_pick_request VALUE=') == 1
+          and 'VARIABLE=img_pick_result VALUE=' in _13
+          and 'Image selection pending' in _13
           and _13.count('SDCARD_PRINT_FILE FILENAME="{ fn }"') == 1, '')
     check('C2: R240 - the _M204 alias is GONE, _ACCEL_SET is the setter',
           '[gcode_macro _M204]' not in _06
           and 'M204 {rawparams}' not in _06
           and '[gcode_macro _ACCEL_SET]' in _06
-          and 'M99204 S{params.VALUE|default(0)|float|round}' in _06, '')
+          and 'M99204 S{effective}' in _06
+          and 'BASE_SET_VELOCITY_LIMIT ACCEL={effective}' in _06
+          and 'VARIABLE=m204_last VALUE={effective}' in _06, '')
     check('C3: TEXTURE_APPLY fails early on MAP without any image',
           "pat == 'MAP' and params.MAP is not defined" in _17
           and 'MAP needs an image' in _17, '')
