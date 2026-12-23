@@ -1,5 +1,11 @@
 # Auftrag für eine unabhängige Code- und Fehlersuche
 
+**Geltungsbereich:** Dieser historische Auftrag beschreibt das vollständige
+Quell-Review-Bundle, nicht die später gewünschte kompakte Produkt-ZIP. Für
+`R2-Review-05a887f.zip` gilt stattdessen
+`EXTERNER-REVIEW-AUFTRAG-PRODUKTZIP.md`; sie enthält weder Manifest noch
+`source/`, `docs-notes/` oder `analyse/`.
+
 Dieses Archiv ist ein **Quellstand zur Prüfung**, kein installierbares Update
 und keine Druck- oder Hardwarefreigabe. Den genauen Commit und Datei-Hashes
 enthält `MANIFEST.json` im Archiv. `source/` enthält den Projektbaum; Releases,
