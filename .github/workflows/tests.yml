@@ -33,7 +33,7 @@ jobs:
         # R224 (.136v field review): pillow was missing - the render suite
         # died at its first image test (ModuleNotFoundError: PIL) although
         # it passed locally
-        run: pip install jinja2 pillow pypdf "shapely>=1.8,<3"
+        run: pip install jinja2 pillow pypdf reportlab "shapely>=1.8,<3"
              
 
       - name: Full source review capacity (including evidence and manifest)
