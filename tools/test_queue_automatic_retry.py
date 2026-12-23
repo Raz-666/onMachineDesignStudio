@@ -64,6 +64,33 @@ class AutomaticRetry(unittest.TestCase):
         for error in (ValueError('invalid geometry'),FileExistsError('occupied'),pp._JobCancelled('SKIP'),CatalogError('Catalogue key missing')):
             self.assertFalse(pp._job_retryable(error))
 
+    def test_permission_error_finishes_as_failed_without_retry(self):
+        import errno
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();(root/'part.gcode').write_text('G1 X1 E1\n')
+            jid='c'*32;intake.persist(str(root),'range',{'range_src':'part.gcode'},jid)
+            q=DurableQueue(data);self.addCleanup(q.close)
+            state,reg,msg,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=q,durable_jobs={},durable_ready=True)
+            def denied(): raise PermissionError(errno.EACCES, 'permission denied')
+            env['_spawn_job']('denied','one',denied,replay_id=jid);job=state['job_ids']['one']
+            with self.assertRaises(StopWorker): env['_job_worker']()
+            self.assertEqual('failed',reg.get(job)['state'])
+            self.assertEqual(0,q.retry_waiting())
+            self.assertEqual([],q.queued())
+
+    def test_permanent_os_errors_fail_instead_of_retrying_forever(self):
+        import errno
+        from r2_retry_policy import is_transient
+        for code in (errno.EACCES, errno.EPERM, errno.EROFS, errno.ENOTDIR,
+                     errno.EISDIR, errno.ENAMETOOLONG, errno.EINVAL, errno.ELOOP):
+            with self.subTest(errno=code):
+                self.assertFalse(is_transient(OSError(code, 'error')))
+        for code in (errno.ENOSPC, errno.EAGAIN, errno.ETIMEDOUT):
+            with self.subTest(errno=code):
+                self.assertTrue(is_transient(OSError(code, 'temporary')))
+        self.assertTrue(is_transient(OSError('unspecified')))
+
     def test_temporary_catalog_error_is_not_recorded_as_missing_part(self):
         import ast,copy
         import r2_catalog

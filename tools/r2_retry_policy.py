@@ -1,11 +1,23 @@
 """Classify temporary resource/transport problems without changing requests."""
+import errno
 import re
+
+
+# These failures need a correction to permissions, configuration or paths;
+# silently retrying them indefinitely cannot repair the request. Resource
+# exhaustion (including ENOSPC) remains retryable after the operator frees it.
+_PERMANENT_OS_ERRORS = frozenset({
+    errno.EACCES, errno.EPERM, errno.EROFS, errno.ENOTDIR, errno.EISDIR,
+    errno.ENAMETOOLONG, errno.EINVAL, errno.ELOOP,
+})
 
 
 def is_transient(exc):
     if isinstance(exc, FileExistsError):
         return False
-    if isinstance(exc, (OSError, MemoryError)):
+    if isinstance(exc, OSError):
+        return exc.errno not in _PERMANENT_OS_ERRORS
+    if isinstance(exc, MemoryError):
         return True
     if isinstance(exc, ValueError) and str(exc)=='persistent generator queue full':
         return True

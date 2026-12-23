@@ -5656,7 +5656,8 @@ tests.append(('R75 host_check(): healthy host -> Throttle NONE + done sound',
 
 # --- (5) watcher: no nonce re-fire after restart + niced ------------------------
 tests.append(('R75 watcher: _prime_nonces adopts the current counters (no re-fire)',
-    _mod73._prime_nonces({'preview_nonce': '7', 'label_gen_nonce': '2'}) == {
+    _mod73._prime_nonces({'preview_nonce': '7', 'label_gen_nonce': '2',
+                          'img_pick_request': '3|photo.png'}) == {
         'preview_nonce': '7', 'range_nonce': None, 'label_gen_nonce': '2', 'reso_nonce': None,
         'bridge_nonce': None, 'plot_text_nonce': None, 'plot_status_nonce': None, 'host_nonce': None,
         'label_fit_nonce': None, 'retract_fix_nonce': None, 'vol_fix_nonce': None,
@@ -5672,7 +5673,7 @@ tests.append(('R75 watcher: _prime_nonces adopts the current counters (no re-fir
         'queue_cancel_nonce': None, 'gen_del_nonce': None,
         'plot_nonce': None,
         'opt_nonce': None, 'opt_load_nonce': None,
-        'img_pick_nonce': None, 'del_nonce': None,
+        'img_pick_nonce': None, 'img_pick_request': '3|photo.png', 'del_nonce': None,
         'scale_nonce': None,
         'cake_nonce': None,
         'stringart_nonce': None,
@@ -6937,14 +6938,14 @@ tests.append(('R86 modules: 17_generator.cfg sentinel + _CHECK_INSTALL lists 17'
     '_V18_GEN' in open(_gen86).read()
     and "('17_generator.cfg',       ['_V18_GEN'])" in open('macros/01_state.cfg').read()
     and 'all 17 modules' not in open('macros/01_state.cfg').read(), ''))
-tests.append(('R86-R224 watcher: NONCE_KEYS has 60 channels (.46 +Frame list) incl. litho/seal/frame/twist '
+tests.append(('R86-R224 watcher: NONCE_KEYS has 61 channels including acknowledged image requests and litho/seal/frame/twist '
     '+ the three fix channels (.108) + the two optimized-file channels (.128) '
     '+ the SD-browser image channel (.130) + the STL export channel (.136m) '
     '+ the shape generator channel (.136n) + the queue-clear channel (.136u) '
     '+ the mirror channel (.136v) + the toolchain channel (R259) '
     '+ the stencil channel (R267) + the doctor channel (R252 gap) '
     '+ the mold channel (R270) + the blank mold channel (R273)',
-    len(_pp.NONCE_KEYS) == 60 and 'frame_jobs_nonce' in _pp.NONCE_KEYS and 'flow_plan_nonce' in _pp.NONCE_KEYS and 'flow_plan_hello_nonce' in _pp.NONCE_KEYS and 'catalog_nonce' in _pp.NONCE_KEYS and 'botanicals_nonce' in _pp.NONCE_KEYS and 'blocks_nonce' in _pp.NONCE_KEYS and 'obj_nonce' in _pp.NONCE_KEYS
+    len(_pp.NONCE_KEYS) == 61 and len(set(_pp.NONCE_KEYS)) == 61 and 'img_pick_request' in _pp.NONCE_KEYS and 'frame_jobs_nonce' in _pp.NONCE_KEYS and 'flow_plan_nonce' in _pp.NONCE_KEYS and 'flow_plan_hello_nonce' in _pp.NONCE_KEYS and 'catalog_nonce' in _pp.NONCE_KEYS and 'botanicals_nonce' in _pp.NONCE_KEYS and 'blocks_nonce' in _pp.NONCE_KEYS and 'obj_nonce' in _pp.NONCE_KEYS
     and 'mold_nonce' in _pp.NONCE_KEYS
     and 'mold_blank_nonce' in _pp.NONCE_KEYS
     and 'toolchain_nonce' in _pp.NONCE_KEYS
@@ -17522,6 +17523,9 @@ for _par135, _items135 in (
     ('__main __live __lmo __vel', ['__accrelease'])):
     _ADDED135 = [p for p in _ADDED135 if p not in [_par135+' '+x for x in _items135]]
 _ADDED135 += ['__main __gen __litho __set __invert', '__main __gen __cpic __set __invert']
+# Explicit empty Bricks output and the two-press baseline escape are new
+# intentional paths, each covered by its own behavioral tests.
+_ADDED135 += ['__main __gen __bricks __online __jobs __empty', '__main __endq __keep']
 # Experimental Range 3D COIN controls are intentional additions, not a
 # claim that the resulting cavity or physical coin passage is validated.
 _ADDED135 += ['__main __preprint __mods __rng __coin3d'] + [
@@ -18085,12 +18089,13 @@ tests.append(('CABLE_TIE_GENERATE armed confirmation disarms and submits once',
 import re as _re160
 _rows160 = _re160.findall(r'gcode:\n    (?:[^\n]*menu\.exit[^\n]*\n    )?'
                    r'([A-Z_]+(?: INDEX=\d+| PRESET=\w+)? CONFIRM=1)', _lcd160)
-tests.append(('R160 LCD: 65 rows confirm (.77 adds explicit Iron SD creation) by DOUBLE PRESS (macro + CONFIRM=1), '
+tests.append(('R160 LCD: 66 rows confirm including OPT_KEEP_CURRENT by DOUBLE PRESS (macro + CONFIRM=1), '
     'console stays single-shot (R224: +Mirror +Rope/Basket/Chess presets; '
     'R240: +the 6 profile actions +queue stop; R259: +Toolchain; R267: '
     '+the 10 stencil image slots; R270: +the mold build; R273: +the '
     'blank mold build; R287/26.29: +Range Create)',
-    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG', 'CLEAR_DIALOG_RECOVERY'))]) == 65
+    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG', 'CLEAR_DIALOG_RECOVERY'))]) == 66
+    and 'OPT_KEEP_CURRENT CONFIRM=1' in _rows160
     and 'FLOW_PRINT_CREATE CONFIRM=1' in _lcd160 and 'FLOW_SD_START CONFIRM=1' in _lcd160
     and 'FLOW_PLAN_CREATE CONFIRM=1' in _lcd160
     and 'RETRACT_PRINT_CREATE CONFIRM=1' in _lcd160
