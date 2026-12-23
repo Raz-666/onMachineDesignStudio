@@ -1,3 +1,9 @@
+## Orientierung: aktueller Stand und Dateien
+
+- [Branch- und Repository-Wegweiser](docs-notes/BRANCHES-UND-REPOSITORY-ORDNUNG.md): Hauptbranch, Arbeitsstand, Handbücher, Archive und geplante Ordnung.
+- [Aktuelle Agentenübergabe](docs-notes/AGENTEN-START-AKTUELL.md): Ausgangspunkt, Prüfstand und offene Aufgaben.
+- [Testkandidat](TESTKANDIDAT.md): Paket und Hinweise; keine Hardwarefreigabe.
+
 ## .107: Mehr echte Stücklisten, Quellen und fortsetzbare Druckproduktion
 
 56 von 61 Katalogeinträgen haben jetzt eine eingefrorene Stückliste (vorher48).
