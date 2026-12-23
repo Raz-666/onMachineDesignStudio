@@ -1450,3 +1450,9 @@ Isolierte Makroprüfung `macro-manual-final-candidate.log` 2090/2090 bestanden. 
   ausdrücklich ohne Restore oder Dateierzeugung. Aktuelle Werte einschließlich
   möglicher Teiländerungen bleiben bestehen; vor Druck prüfen. Offline und
   Einschränkungen: `OPT-BASELINE-VALIDIERUNG-WIP.md`.
+
+- CI-Folgeprüfung zu `4542a6f`: Der Lauf scheiterte am veralteten vollständigen
+  Handbuch-Makroindex (vier neuere Makros fehlten). Index aus aktuellen Quellen
+  regeneriert und MANUAL.pdf aktualisiert; der betroffene Regressionstest
+  bestand danach 14/14. Übrige CI-Schritte waren übersprungen und sind damit
+  nicht nachgewiesen; Hardware- und Gesamtprüfung bleiben offen.

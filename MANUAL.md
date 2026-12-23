@@ -4821,7 +4821,7 @@ Unknown commands, ambiguous state and arcs stop export rather than inventing
 geometry. Edge/corner-only contacts can need mesh repair. No source G-code altered.
 
 ## 25. Complete macro index
-529 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **321 public + 176 internal macros exist in total** (497 `gcode_macro` + 32 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
+533 entries: every public macro with parameters (defaults in parentheses; blank = no parameters) plus the internal hooks worth knowing. Internal helpers (leading `_`) are not user-facing — **322 public + 179 internal macros exist in total** (501 `gcode_macro` + 32 `delayed_gcode`, counted from the .cfg files, not copied from an older list). Grouped by module file — the same file you would edit.
 
 
 ### State & sentinels — 01_state.cfg (14)
@@ -4866,7 +4866,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **SHOW_STATUS** |  | full status: mode, material, overrides, live values |
 | _V04_NOTIFY |  | Version sentinel of 04_notify.cfg |
 
-### Materials & profiles — 05_materials.cfg (33)
+### Materials & profiles — 05_materials.cfg (34)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **DEFAULT_PRESETS_INFO** |  | list all default profiles (slot, material, marker, epoch) |
@@ -4880,6 +4880,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **LOAD_DEFAULT_PRESET** | N=1..8 | load standalone default profile N (values + ON switches via _PROFILE_APPLY) |
 | **LOAD_DEPOT_PRESET** | CONFIRM=0 | Apply the Depot profile to the Pre-Print settings |
 | **OPT_INFO** |  | Show the last print snapshot / pending question (console) |
+| **OPT_KEEP_CURRENT** | CONFIRM=0 | Explicitly close the rate question without restoring or creating a file (2x) |
 | **SAVE_DEFAULT_PRESET** | N=1..8 | save the current override state as default profile N |
 | **SAVE_DEPOT_PRESET** | CONFIRM=0 | Save ALL current Pre-Print settings as the Depot profile |
 | **SAVE_FILE_PROFILE** | WHICH=pre | save the selected file's CURRENT pre-print state as its 'pre' profile |
@@ -5216,7 +5217,7 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _TEMP_SD_VALUE | TEMP=-1, N=0 | One guarded frozen temperature per streamed block, before its heat/cool gate |
 | _V12_MAINT |  | Version sentinel of 12_maintenance.cfg |
 
-### System — 13_system.cfg (20)
+### System — 13_system.cfg (23)
 | Macro | Parameters | Purpose |
 |---|---|---|
 | **EMERGENCY_STOP** |  | immediate full halt |
@@ -5237,7 +5238,10 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | _FORCE_END_FINISH |  | Verify reader release before reporting force end |
 | _GEN_BROWSE_APPLY | REV=-1, PATH="", ROWS="[]", PREV=0, NEXT=0 | Apply only the latest requested browser page |
 | _GEN_BROWSE_ERROR | REV=-1 | Report unsuccessful on-demand file page |
+| _IMAGE_PICK_COMPLETE | SEQ='', STATUS='ERROR', NAME='', REV='', HASH='' | Complete the current browser image request only |
+| _IMAGE_PICK_REQUEST | FILE='' | Request an image selection without publishing it as ready |
 | _SYS_SAVE_CONFIG_COMMIT |  | Recheck state after motion completes before saving config |
+| _TEXTURE_MAP_NEXT |  | Select the next root image for Texture MAP |
 | _V13_SYSTEM |  | Version sentinel of 13_system.cfg |
 
 ### KAMP — 14_kamp.cfg (8)
