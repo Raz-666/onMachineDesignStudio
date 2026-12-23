@@ -18,10 +18,10 @@ liegt auf `arena/2a924644-onmachinedesignstudio`, vor dieser Übergabe zuletzt
 `3d3deec98c71be313f248dc409476e7495383f36`. Der Branch kann später weitere
 Commits enthalten. Ein neuer Agent muss diesen Branch oder einen daraus
 abgeleiteten Branch als Ausgangspunkt wählen, nicht ungeprüft `main`.
-[PR #66](https://github.com/Raz-666/onMachineDesignStudio/pull/66) zielte bei
-Erstellung dieser Übergabe auf den Vorgängerbranch `arena/c9270225-onmachinedesignstudio`,
-nicht auf `main`. Vor Merge gewünschtes Ziel mit dem Nutzer klären; ein Merge
-in den Vorgänger aktualisiert `main` nicht.
+[PR #66](https://github.com/Raz-666/onMachineDesignStudio/pull/66) wurde auf
+Wunsch des Nutzers vom Vorgängerbranch auf `main` als Ziel umgestellt. Der PR
+ist nicht allein durch diese Umstellung gemergt; Status und CI vor jeder
+Entscheidung aktuell auf GitHub prüfen.
 
 ## Stand und Nachweise
 
@@ -51,8 +51,8 @@ in den Vorgänger aktualisiert `main` nicht.
 
 ## Nächste Schritte
 
-1. Aktuellen PR- und CI-Status nachsehen und die Branch-Zielwahl mit dem Nutzer
-   klären; `main` nicht eigenmächtig mergen oder umschreiben.
+1. Aktuellen PR- und CI-Status nachsehen; Ziel ist nach Nutzerwunsch `main`.
+   Ohne gesonderte Entscheidung `main` nicht mergen oder umschreiben.
 2. Verbleibende Aufgaben und historischen Abgleich mit dem tatsächlichen Code
    vergleichen; R165-Befunde differenziert untersuchen. In größeren inhaltlich
    zusammenhängenden Blöcken arbeiten und zunächst gezielt testen.

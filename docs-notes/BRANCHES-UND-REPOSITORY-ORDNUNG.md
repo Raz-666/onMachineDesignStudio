@@ -20,13 +20,12 @@ Zeiger auf einen Commit; ein Commit-Hash bezeichnet einen konkreten Stand.
   aus diesem Branch in `main` gemergt; danach enthält der noch existierende
   Branch aber weitere Commits. Sein Name beweist also nicht, dass sein heutiger
   Inhalt bereits auf `main` ist.
-- [PR #66](https://github.com/Raz-666/onMachineDesignStudio/pull/66) vergleicht
-  aktuell **Arbeitsbranch → Vorgängerbranch**, nicht gegen `main`. Er wurde so
-  angelegt, weil dies die unmittelbare Abzweigbasis war. Das ist keine
-  Synchronisierung nach `main` und war für das Ziel eines zentralen Hauptstands
-  missverständlich; die Zielwahl muss vor dem Merge bewusst überprüft und mit
-  dem Nutzer geklärt werden. Ein Merge in den Vorgänger würde alleine `main`
-  nicht aktualisieren. Es wurde hier kein Branch umgestellt oder gemergt.
+- [PR #66](https://github.com/Raz-666/onMachineDesignStudio/pull/66) wurde
+  zunächst gegen den Vorgängerbranch angelegt und auf ausdrücklichen Wunsch
+  des Nutzers auf **Arbeitsbranch → `main`** umgestellt. Ein PR ist zunächst
+  nur eine vorgeschlagene Änderung: Solange er nicht gemergt ist, bleibt
+  `main` unverändert. Die Zielwahl und den tatsächlichen Merge-Status jederzeit
+  auf GitHub prüfen; die Umstellung selbst ist keine Releasefreigabe.
 - GitHubs Vergleich `main...arena/2a924644-onmachinedesignstudio` meldete
   vor dieser Dokumentationsänderung 458 Commits voraus, 0 zurück. Damit enthält
   der Arbeitsbranch nach diesem serverseitigen Vergleich den damaligen
@@ -42,9 +41,44 @@ Verglichen mit dem damaligen `main` meldete GitHub: `arena/bda2f726`,
 `arena/6ce4402e`, `arena/82ead60b` und `docs/bilingual-system-overview`
 liegen nur zurück (0 Commits voraus). `arena/21794c12` ist divergiert
 (2 voraus, 323 zurück). Für `codespace-supreme-space-couscous-x6g7v9q9ww9fvwvg`
-meldete GitHub keinen gemeinsamen Vorfahren. Das ist keine Löschfreigabe;
-Inhalt, offene PRs und Sicherungsbedarf erst einzeln prüfen. Weitere Branches
-können inzwischen hinzugekommen oder geändert worden sein.
+meldete GitHub keinen gemeinsamen Vorfahren. Bei dieser Prüfung gab es nur den
+offenen PR #66. Die acht nur zurückliegenden Branches sind grundsätzlich erste
+Aufräumkandidaten: ihre Commits waren laut GitHub über `main` erreichbar. Das
+beweist aber weder, dass externe Links oder Nutzungs-/Installationsanweisungen
+keinen Branch-Namen verwenden, noch dass auf fremden Rechnern keine Arbeit
+existiert. Namen und Spitzen-Hashes sichern, geschlossene PRs und eventuelle
+Referenzen prüfen und Benutzerzustimmung einholen. Der Vorgänger `arena/c927…`
+und der aktive Branch bleiben vor der Übernahme nach `main` bestehen; der
+abweichende `arena/21794c12` und der Codespace-Branch sind gesondert zu
+untersuchen. Keine Löschung erfolgte. Weitere Branches können inzwischen
+hinzugekommen oder geändert worden sein.
+
+## Welche Quelle nutzt eine Installation?
+
+- Ein neuer `git clone <repo-url>` ohne Branch-Angabe checkt normalerweise den
+  vom Server vorgegebenen Standardbranch aus – bei diesem Repository `main`.
+  `git clone --branch <name> ...` wählt ausdrücklich diesen anderen Branch.
+  Eine andere Repository-URL kann natürlich einen anderen Standard haben.
+- Bei einem bestehenden Checkout ist entscheidend, was dort eingestellt ist:
+  `git -C <paketordner> remote -v`, `git -C <paketordner> branch --show-current`
+  und `git -C <paketordner> rev-parse HEAD` zeigen remote, Branch und Commit,
+  ohne Dateien zu ändern. Leerer Branch bedeutet z. B. Detached HEAD.
+- Das auf dem aktuellen Arbeitsstand geprüfte `update.sh --git` ermittelt den
+  lokal ausgecheckten Branch, verwendet bei Detached HEAD ersatzweise `main`,
+  lädt diesen von `origin` und setzt den Checkout darauf zurück; lokale
+  Änderungen werden normalerweise abgewiesen, `--force` kann sie überschreiben.
+  Andere bereits installierte Versionen des Skripts können abweichen. Das ist
+  ein Eingriff mit Neustarts und keine harmlose Abfrage; nicht ungefragt am
+  Drucker ausführen. Vor Updates Quelle, Version und Sicherung prüfen.
+- Ein ZIP enthält einen festgelegten Paketstand und folgt beim Installieren
+  keinem Branch. Das explizite `--safe`-Verfahren erwartet ein ausgewähltes,
+  überprüftes ZIP und akzeptiert keinen Git-Checkout als Ziel; Hashgleichheit
+  alleine beweist nicht die Herkunft. Testkandidat `.110` ist kein automatisch
+  freigegebenes Release. Siehe [TESTKANDIDAT.md](../TESTKANDIDAT.md).
+- `setup.sh` ist kein automatischer Projekt-Branchwähler; der dort vorhandene
+  Clone betrifft die optionale externe KAMP-Komponente. Für andere Linux-
+  Installationsbefehle muss deren konkrete URL und Skript geprüft werden –
+  nicht pauschal annehmen, dass alle `main` verwenden.
 
 ## Wo finde ich was?
 
