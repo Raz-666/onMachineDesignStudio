@@ -89,6 +89,7 @@ jobs:
           python3 tools/test_crash_archive_genfiles.py
           python3 tools/test_sd_file_guard.py
           python3 tools/test_queue_lifecycle_block.py
+          PYTHONPATH="tools${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest test_durable_queue_recovery test_queue_source_consistency test_queue_snapshot_bounds test_queue_receipt_without_source.ReceiptWithoutSource test_catalog_history_recovery test_partial_remote_queue.PartialRemote
           PYTHONPATH="tools${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest test_queue_automatic_retry
           python3 tools/test_update_transaction.py
           PYTHONPATH="tools${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest test_service_unit_installation

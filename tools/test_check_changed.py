@@ -16,8 +16,17 @@ class Selection(unittest.TestCase):
         paths=['tools/r2_retry_policy.py','tools/r2_durable_queue.py','menus/lcd_menues.cfg']
         fast,_=plan(paths,'fast'); changed,_=plan(paths,'changed')
         self.assertIn(('tools/menu_sync_check.py',),fast)
-        queue=('-m','unittest','test_queue_automatic_retry')
+        queue=('-m','unittest','test_queue_automatic_retry','test_durable_queue_recovery',
+               'test_queue_source_consistency','test_queue_snapshot_bounds')
         self.assertNotIn(queue,fast);self.assertEqual(1,changed.count(queue))
+    def test_update_transaction_selects_update_and_preflight_checks(self):
+        for path in ('tools/r2_update_transaction.py', 'tools/r2_safe_update.py', 'update.sh'):
+            with self.subTest(path=path):
+                commands, unknown = plan([path], 'changed')
+                self.assertIn(('-m', 'unittest', 'test_service_unit_installation',
+                               'test_release_preflight', 'test_update_transaction'), commands)
+                self.assertNotIn(path, unknown)
+
     def test_docs_do_not_imply_code_coverage(self):
         cmds,unknown=plan(['docs/RELEASE_REPORT.md'],'changed')
         self.assertEqual([],cmds);self.assertEqual([],unknown)

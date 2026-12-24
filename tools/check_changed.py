@@ -51,12 +51,14 @@ def plan(paths, tier='fast'):
 
     groups = {
         'filament': ('test_filament_pause_handoff', 'test_calibration_and_pause_guards'),
-        'queue': ('test_queue_automatic_retry',),
+        'queue': ('test_queue_automatic_retry', 'test_durable_queue_recovery',
+                  'test_queue_source_consistency', 'test_queue_snapshot_bounds'),
         'image': ('test_image_pick_ack', 'test_image_map_provenance'),
         'bricks': ('test_bricks_empty_job',),
         'texture': ('test_texture_geometry_safety', 'test_texture_periodic_fields'),
         'calibration': ('test_baseline_validation', 'test_opt_keep_current'),
-        'install': ('test_service_unit_installation', 'test_release_preflight'),
+        'install': ('test_service_unit_installation', 'test_release_preflight',
+                    'test_update_transaction'),
         'pdf': ('test_pdf_version_parity', 'test_mold_pdf_roles'),
         'runner': ('test_check_changed',),
     }
@@ -72,7 +74,8 @@ def plan(paths, tier='fast'):
         if p.startswith('tools/') and ('bricks' in p or 'brickkit' in p): selected.add('bricks')
         if p.startswith('tools/') and 'texture' in p: selected.add('texture')
         if p in ('setup.sh', 'update.sh', 'tools/r2_release_preflight.py',
-                 'tools/r2_safe_update.py', 'tools/r2_service_unit.py'):
+                 'tools/r2_safe_update.py', 'tools/r2_update_transaction.py',
+                 'tools/r2_service_unit.py'):
             selected.add('install')
         if ((p.startswith('tools/make_') and p.endswith('.py')) or
                 p == 'MANUAL.md' or
@@ -90,7 +93,7 @@ def plan(paths, tier='fast'):
                 p in ('tools/check_changed.py', 'tools/menu_json_export.py',
                       'tools/menu_sync_check.py', 'tools/feature_type_check.py',
                       'tools/r2_release_preflight.py', 'tools/r2_safe_update.py',
-                      'tools/r2_service_unit.py') or
+                      'tools/r2_update_transaction.py', 'tools/r2_service_unit.py') or
                 any(x in p for x in ('queue', 'retry', 'image_pick', 'image_map', 'bricks', 'brickkit', 'texture'))):
             uncovered.append(p)
     if tier == 'changed':

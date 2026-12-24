@@ -25,6 +25,19 @@ Merge nicht automatisch Teil von `main`.
 
 ## Stand und Nachweise
 
+- [PR #67](https://github.com/Raz-666/onMachineDesignStudio/pull/67) führt
+  Handbuchordnung, Review-Bundle-Schutz, Warnungen für unvollständige OBJ-Vorschauen
+  und den geprüften Updateweg zusammen. GitHub-Status und Head-CI vor einem Merge
+  prüfen; ältere CI-Erfolge gelten nicht für nachfolgende Commits. Das temporär aus
+  `8debad6` gebaute `.110`-Paket bestand ZIP- und Preflight-Prüfung, ist aber kein
+  freigegebenes Release und ersetzt nicht den älteren Testkandidaten unten.
+- Die Offline-Prüfungen für eingefrorene Queue-Eingaben, Journal-Wiederaufnahme,
+  verlorene Bestätigungen und Nachholen warten nicht mehr nur auf manuelle Auswahl:
+  die zugehörigen Tests sind explizit in CI; der lokale Changed-Check prüft jetzt
+  zusätzlich Quelle/Snapshot/Journal und Update-Transaktion. Das sind simulierte
+  Fehlerfälle, keine Stromausfall-, Drucker- oder Sicherheitsfreigabe. Der
+  Updateweg und seine Grenzen stehen auch im Produkt unter
+  [`docs/UPDATE-TRANSAKTION.md`](../docs/UPDATE-TRANSAKTION.md).
 - Testkandidat `.110`: `releases/testkandidaten/ci-korrektur/klipper-e3-r2d2-UPDATE-R2-2026-12-12.110.zip`;
   SHA-256 `51d522e4dfa41a21de1c6219b4cb923f928532f12badaaa8743268d3d35635c9`.
   Quellcommit `b0c91a54e6803c1c11710722332ad4ce6a9ea61a`, CI-Lauf
