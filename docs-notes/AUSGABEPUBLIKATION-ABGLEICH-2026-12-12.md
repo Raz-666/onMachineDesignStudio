@@ -52,3 +52,24 @@ Queue-/Mold-/Botanicals-/Receipt-/Neustartlauf bestand 204 Tests; danach kam
 noch der separat bestandene Lesefehler-Test hinzu. Das ist keine Garantie
 gegen einen unkooperativen Fremdprozess, der zwischen Prüfung und Umbenennung
 modifiziert, und keine vollständige Stromausfall- oder Hardwareabnahme.
+
+## Lange Namen bei wiederholten Kollisionen
+
+Am aktuellen Code war ein Fehler reproduzierbar: Ein 238 Byte langer Name aus
+Bearbeitungsmarkern konnte nach 18 kollidierenden Ausgaben die Grenze von 255
+Bytes überschreiten. Bestehende Dateien blieben erhalten. `b_suffix` verdichtet
+nun bei Bedarf die ältere Historie mit dem bestehenden `Hist`-Digest und hält
+für reguläre G-code-Namen das 240-Byte-Budget ein; der jüngste Marker und die
+B-Kollisionskennzeichnung bleiben erhalten. Kurze bestehende Namen ändern ihr
+Verhalten nicht. Ist der jüngste Marker selbst nicht mehr innerhalb des Budgets
+mit Historien-Digest darstellbar, wird mit Fehler abgebrochen statt dieser
+Marker stillschweigend gekürzt. Eine unbegrenzte Zahl von Varianten ist nicht
+zugesichert; kleinere Dateisystem-Limits können ebenfalls früher scheitern.
+
+Tests umfassen 60 echte aufeinanderfolgende Ausgaben, 32 konkurrierende Writer,
+fehlersicheren Abbruch bei überlangem jüngsten Marker sowie dauerhafte Ausgabe
+mit zugehöriger PNG-Seitendatei nach 24 Kollisionen und Replay. 90 betroffene
+Tests bestanden vor Ergänzung des parallelen Tests, anschließend 16 direkte
+Publikations- und Replaytests einschließlich des neuen Tests. Die oben
+beschriebenen Gruppen-, Crash- und Fremdwritergrenzen bleiben bestehen; der
+Digest ersetzt keine vollständige lesbare Historie und ist kein Identitätsbeweis.
