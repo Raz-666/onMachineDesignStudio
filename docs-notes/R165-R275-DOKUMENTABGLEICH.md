@@ -5,7 +5,19 @@ Quell-/Dokumentenabgleich, keine Prüfung auf einem installierten Drucker.
 `python3 tools/r165_doc_check.py` meldet 18 Befunde; sie sind nicht pauschal
 unterdrückt oder als gelöst markiert.
 
-## R165: alle 18 Meldungen
+## Nachtrag: tatsächlicher Bedienkonflikt behoben
+
+Nach dem unten festgehaltenen Ausgangsstand wurde `__originals` in
+`Botanicals Sets` umbenannt, `__botanicals` heißt weiter `Botanicals`.
+`enable` und Katalogbefehl bleiben unverändert; Menüexport, eingebettete Seite,
+Handbuch und dessen PDF wurden aktualisiert. 99 betroffene Tests und Menü-Sync
+bestanden. Ein erneuter tatsächlicher Lauf meldet **17** Befunde, Exit 1,
+ausschließlich die unten eingeordneten zehn Token und sieben Parameter; die
+Doppelmeldung ist entfallen. R275 bleibt **14/15, Exit 1**, A4 scheitert an
+R165. Keine physische LCD- oder Druckerprüfung. Die Tabelle und der folgende
+Text sind der historische Befund vor der Umbenennung.
+
+## R165: alle 18 ursprünglichen Meldungen
 
 | Meldung | Abgleich und Bewertung |
 |---|---|

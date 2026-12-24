@@ -6017,8 +6017,10 @@ erscheint die Position als ungeklärte Zuordnung im Fehlteilbericht. Eine solche
 Alternative ist kein Nachweis, dass das Original fehlt oder die Passung stimmt.
 
 
-Im Display unter Bricks → Botanicals Pflanze, Haltung und Menge auswählen und
-„Teile erzeugen“ zweimal bestätigen. Verfügbare Teile werden als getrennte
+Im Display unter Bricks → Botanicals Pflanze, Haltung und Menge für den
+Entwurfs-Teileplan auswählen und „Teile erzeugen“ zweimal bestätigen. Der
+separate Menüpunkt Bricks → Botanicals Sets führt zum Laden der Quellset-Suche;
+deren Ergebnisse sind keine Montageanleitung. Verfügbare Teile werden als getrennte
 Plattenjobs vorbereitet. Wo geeignete praktische Alternativen vorhanden sind,
 werden angeforderte und verwendete Nummer im Manifest und im README als solche
 gekennzeichnet; nicht verfügbare Teile stehen

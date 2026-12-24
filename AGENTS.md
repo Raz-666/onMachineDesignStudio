@@ -1,3 +1,10 @@
+## Aktuelle Agentenquelle vor PR-69-Merge
+
+Zuerst `docs-notes/AGENTEN-START-AKTUELL.md` lesen: Solange PR #69 offen ist,
+liegt die fortgesetzte Arbeit auf `origin/arena/bc75814b-onmachinedesignstudio`,
+nicht vollständig auf `main`. Exakten PR- und Branchstand live prüfen. Alle
+älteren Branch- und Statusangaben in diesem Dokument sind Momentaufnahmen.
+
 ## Nutzerregel: ZIP-Ordnung und anklickbare Downloads
 
 Für jede angeforderte oder erzeugte ZIP immer im Chat einen direkt anklickbaren

@@ -3193,6 +3193,7 @@ chapter('R','Current release: offline corrections',
     'remain the task. No complete original set is approved, no printer was contacted or started.'),
   H2('Botanicals, Blocks and the host robot personality'),
   P('Bricks > Botanicals: select plant, posture and quantity, then choose Teile erzeugen twice. '
+    'The separate Bricks > Botanicals Sets menu leads to loading the source-set search, not assembly instructions. '
     'Available catalogue parts are queued as separate plate jobs; missing parts, quantities and reasons '
     'are listed in the batch README and manifest. A report is retained even if no part can be created. '
     'The catalogue is an unverified draft, not a confirmed original set inventory. '

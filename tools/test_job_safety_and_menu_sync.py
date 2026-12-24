@@ -201,6 +201,19 @@ class ObjectOrderSafety(unittest.TestCase):
 
 
 class MenuSyncReadOnly(unittest.TestCase):
+    def test_botanical_draft_and_source_sets_are_distinguishable(self):
+        cfg=Path(__file__).resolve().parents[1]/'menus'/'lcd_menues.cfg'
+        rows={tuple(item['__path']):item for item in menu_json_export.parse_menu_cfg(cfg)}
+        prefix=('__main','__gen','__bricks')
+        self.assertEqual('Botanicals',rows[prefix+('__botanicals',)]['name'])
+        self.assertEqual('Botanicals Sets',rows[prefix+('__originals',)]['name'])
+        self.assertEqual("{'gcode_macro GEN_BOTANICALS' in printer}",rows[prefix+('__botanicals',)]['enable'])
+        self.assertEqual('CATALOG_ACTION DOMAIN=bricks ACTION=page KIND=botanicals',
+                         rows[prefix+('__originals','__open')]['gcode'])
+        names=[item.get('name') for path,item in rows.items() if path[:-1]==prefix]
+        self.assertEqual(1,names.count('Botanicals'))
+        self.assertEqual(1,names.count('Botanicals Sets'))
+
     def test_clean_and_stale_checks_never_rewrite_export_or_cfg(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

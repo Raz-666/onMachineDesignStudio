@@ -13,7 +13,34 @@ markieren, bevor sie einzeln abgeglichen sind.
 Warnungen:** [Agentenübergabe 18.12.](AGENTEN-UEBERGABE-2026-12-18.md).
 [Prompt zum Kopieren](PROMPT-NAECHSTER-AGENT.md).
 
-## Ergänzung: R165 und R275 getrennt abgeglichen
+## Aktueller Fortsetzungsstand: PR #69, Botanicals und Übergabe
+
+Vor Merge ist `origin/arena/bc75814b-onmachinedesignstudio` die vollständige
+Arbeitsgrundlage, nicht `main`. Exakten HEAD, PR und CI live prüfen; siehe
+[aktueller Einstieg](AGENTEN-START-AKTUELL.md). Vorherige Zeit-/CI-Aussagen
+unten sind historische Momentaufnahmen. Die Quelle von PR #69 ist vor einem
+neuen Agentenstart zu kopieren bzw. unter den jeweils geltenden Arena-Regeln
+sicher in dessen Branch zu übernehmen.
+
+Der echte doppelte LCD-Name wurde behoben: das Quellset-Menü heißt jetzt
+`Botanicals Sets`, der Entwurfs-Generator weiterhin `Botanicals`; Befehle und
+Aktivierung bleiben unverändert. Webexport, eingebettete Seite und Handbuch
+inklusive PDF sind aktualisiert. 99 betroffene Tests und Menü-Sync bestanden;
+R165 weiterhin 17 heuristisch erklärte Meldungen und Exit 1, R275 14/15 und
+Exit 1. Keine reale LCD-/Hardwareprüfung. Abschluss-CI nach Push prüfen.
+
+Nächste Aufgaben: R165-Heuristik nur nach reproduzierter Prüfung robust und mit
+negativen Regressionstests verbessern (insbesondere Wrapper-Weiterleitung und
+Token-Kontext); keine Warnungen pauschal unterdrücken. Dann R165 und R275 erneut
+wirklich ausführen. Weitere offene Arbeiten und Vergleiche aus dieser Liste,
+`QUELLENINTEGRITAET-ABGLEICH.md` und `BRANCH-ABGLEICH-UND-ORDNUNG.md`
+priorisieren: sieben nicht byte-identifizierte historische Quellen, abweichende
+Branches/Referenzen, gesamter Anforderungseinzelabgleich und dokumentierte
+Sicherheitsrisiken (Mesh-Velocity und FORCE-Gantry-Guard). Keine pauschale
+Branchlöschung; keine Hardwareeingriffe ohne separates Go. Release-Kandidat
+`.110` enthält nicht die späteren PR-69-Änderungen und ist keine Endfreigabe.
+
+## Historische Ergänzung: R165 und R275 getrennt abgeglichen
 
 Die 18 aktuellen R165-Funde sind einzeln eingeordnet: 17 statische
 Erkennungsfehler und ein tatsächlich möglicher Bedienkonflikt durch zwei
