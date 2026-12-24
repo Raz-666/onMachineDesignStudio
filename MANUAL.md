@@ -6101,6 +6101,18 @@ gleicher Nummer genutzt werden; diese Zuordnung ist im Manifest als nicht
 verifiziert markiert.
 
 
+### Beschädigte gespeicherte Queue-Aufträge
+
+Ist ein gespeicherter Auftragseintrag nicht lesbar oder hat ein ungültiges
+Format, zeigt die Generatorqueue `Defekte Auftraege: N`. Der Eintrag und seine
+privaten Eingangsdaten bleiben zur Prüfung erhalten; andere gültige Aufträge
+können weiterlaufen. Die Auftrags-ID steht im Watcher-Protokoll. Die
+schreibgeschützte Übersicht `python3 tools/r2_durable_queue.py --data-dir ~/printer_data`
+zeigt höchstens die letzten 100 Einträge; sie repariert nichts.
+Eine vollständig defekte Datenbank kann weiterhin die ganze Queue blockieren.
+Ausdrückliches Leeren/Abbrechen kann auch diese Aufträge und ihre privaten
+Eingangskopien entfernen; vorher bei Bedarf sichern. Keine Druckfreigabe.
+
 ### Gespeicherte Maschineneinstellungen in der Queue
 
 Bei neuen Generator- und Modifieraufträgen werden die zu diesem Zeitpunkt

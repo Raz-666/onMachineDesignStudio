@@ -8,6 +8,25 @@ from r2_durable_queue import DurableQueue
 from test_queue_lifecycle_block import QueueLifecycle, StopWorker
 
 class AutomaticRetry(unittest.TestCase):
+    def test_valid_saved_job_runs_while_invalid_record_remains_owned(self):
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';root.mkdir();q=DurableQueue(data);self.addCleanup(q.close)
+            bad=q.enqueue('shape',{});good=q.enqueue('shape',{})
+            with q._connect() as sql:sql.execute('UPDATE jobs SET payload=? WHERE id=?',('{invalid',bad))
+            snapshot=Path(data)/'.r2-queue-inputs'/bad;snapshot.mkdir(parents=True);(snapshot/'source').write_text('retain')
+            state,reg,msg,env=QueueLifecycle().make_queue(root)
+            state.update(durable_journal=q,durable_jobs={},durable_ready=True)
+            def build():
+                result=root/'good.gcode';result.write_text('G90\nG1 X1\n');return [str(result)]
+            records=q.queued();self.assertEqual([good],[row[0] for row in records]);self.assertEqual(1,q.invalid_ready_count())
+            env['_spawn_job']('valid','valid',build,replay_id=good);rid=state['job_ids']['valid']
+            with self.assertRaises(StopWorker):env['_job_worker']()
+            self.assertEqual('succeeded',reg.get(rid)['state'])
+            self.assertTrue((root/'good.gcode').is_file());self.assertEqual('retain',(snapshot/'source').read_text())
+            with q._connect() as sql:
+                self.assertEqual('queued',sql.execute('SELECT state FROM jobs WHERE id=?',(bad,)).fetchone()[0])
+                self.assertEqual('completed',sql.execute('SELECT state FROM jobs WHERE id=?',(good,)).fetchone()[0])
+
     def test_temporary_error_retries_without_blocking_other_work(self):
         with tempfile.TemporaryDirectory() as data:
             root=Path(data)/'gcodes';root.mkdir();(root/'part.gcode').write_text('G1 X1 E1\n')

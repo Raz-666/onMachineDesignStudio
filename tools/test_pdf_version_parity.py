@@ -15,6 +15,12 @@ class PdfVersionParity(unittest.TestCase):
             with self.subTest(pdf=pdf.name):
                 self.assertIn(VERSION, PdfReader(pdf).pages[0].extract_text() or '')
 
+    def test_corrupt_queue_operator_notice_is_present(self):
+        root=Path(__file__).resolve().parents[1]
+        pdf=PdfReader(root/'docs'/'handbuecher'/'MANUAL.pdf')
+        self.assertTrue(any('Defekte Auftraege: N' in (p.extract_text() or '') for p in pdf.pages))
+        self.assertIn('Defekte Auftraege: N',(root/'MANUAL.md').read_text(encoding='utf8'))
+
     def test_index_links_and_no_tracked_root_pdfs(self):
         root=Path(__file__).resolve().parents[1]
         handbook=root/'docs'/'handbuecher'

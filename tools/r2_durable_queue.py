@@ -276,12 +276,29 @@ class DurableQueue:
                               "WHERE j.state='queued' AND (r.due IS NULL OR r.due<=?) "
                               "ORDER BY coalesce(r.due,j.created), j.rowid", (time.time(),)).fetchall()
         result = []
+        invalid = set()
+        previously_invalid = getattr(self, '_invalid_ready_ids', set())
         for jid, kind, text in rows:
-            payload = json.loads(text)
-            if payload.get('schema') != self.SCHEMA or not isinstance(payload.get('data'), dict):
-                raise ValueError('invalid durable job record %s' % jid)
+            try:
+                if not isinstance(text,str) or len(text.encode('utf8'))>self.MAX_PAYLOAD:
+                    raise ValueError('invalid payload size or type')
+                payload = json.loads(text)
+                if not isinstance(payload,dict) or payload.get('schema') != self.SCHEMA or not isinstance(payload.get('data'), dict):
+                    raise ValueError('invalid record envelope')
+            except (ValueError, TypeError, RecursionError):
+                # Preserve the record and private inputs for inspection. A bad
+                # row must not prevent other saved jobs from being restored.
+                invalid.add(jid)
+                if jid not in previously_invalid:
+                    print('[queue] invalid saved record %r retained; other jobs can continue' % str(jid)[:64],flush=True)
+                continue
             result.append((jid, kind, payload['data']))
+        self._invalid_ready_ids = invalid
         return result
+
+    def invalid_ready_count(self):
+        """Invalid due records found by the latest successful queued() scan."""
+        return len(getattr(self, '_invalid_ready_ids', ()))
 
     def unfed_parts(self):
         """Return not-yet-imported part quantities, separately from plate jobs.
@@ -303,7 +320,7 @@ class DurableQueue:
                 if type(value) is not int or not 0<=value<=100000:
                     unknown+=1
                 else:parts+=value
-            except (ValueError,TypeError,KeyError,AttributeError):
+            except (ValueError,TypeError,KeyError,AttributeError,RecursionError):
                 continue
         return parts,unknown
 
@@ -457,7 +474,7 @@ class DurableQueue:
                         candidate=(batch_created,rowid,rel)
                         if self._catalog_history_latest is None or candidate[:2]>self._catalog_history_latest[:2]:
                             self._catalog_history_latest=candidate
-                except (ValueError,TypeError,KeyError,AttributeError):pass
+                except (ValueError,TypeError,KeyError,AttributeError,RecursionError):pass
             record=(jid,kind,text)
             if state == 'completed':
                 if kind in ('strictsource','bricksplate'):completed.append(record)
@@ -566,7 +583,7 @@ class DurableQueue:
                 if not isinstance(root,str) or root in ('','.','..') or os.path.basename(root)!=root:
                     raise ValueError('invalid catalog root')
                 roots.setdefault(root,[]).append(record)
-            except (ValueError,TypeError,KeyError):
+            except (ValueError,TypeError,KeyError,AttributeError,RecursionError):
                 print('[queue] invalid catalog status reference',flush=True)
         for root,items in roots.items():
             sync_catalog_terminal(os.path.join(os.path.dirname(self.path),root),items,state,detail)
@@ -586,7 +603,7 @@ class DurableQueue:
                 if not isinstance(root,str) or root in ('','.','..') or os.path.basename(root)!=root:
                     raise ValueError('invalid catalog root')
                 roots.setdefault(root,[]).append(record)
-            except (ValueError,TypeError,KeyError):
+            except (ValueError,TypeError,KeyError,AttributeError,RecursionError):
                 print('[queue] invalid completed catalog reference',flush=True)
         for root,items in roots.items():
             sync_catalog_completed(os.path.join(os.path.dirname(self.path),root),items)
@@ -605,7 +622,7 @@ class DurableQueue:
                 if not isinstance(root, str) or root in ('', '.', '..') or os.path.basename(root) != root:
                     raise ValueError('invalid plan root')
                 groups.setdefault(root, []).append((jid,kind,text))
-            except (ValueError, TypeError, KeyError):
+            except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
                 print('[queue] invalid strict report recovery reference', flush=True)
         for root, items in groups.items():
             sync_strict_states(os.path.join(os.path.dirname(self.path),root),items,'QUEUED',None)
@@ -627,7 +644,7 @@ class DurableQueue:
                 if not isinstance(root, str) or root in ('', '.', '..') or os.path.basename(root) != root:
                     raise ValueError('invalid plan root')
                 groups.setdefault((root,state), []).append((jid,kind,text))
-            except (ValueError, TypeError, KeyError):
+            except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
                 print('[queue] invalid strict report recovery reference', flush=True)
         for (root,state), records in groups.items():
             sync_strict_states(os.path.join(os.path.dirname(self.path),root),records,
@@ -647,7 +664,7 @@ class DurableQueue:
                 if not isinstance(root, str) or root in ('', '.', '..') or os.path.basename(root) != root:
                     raise ValueError('invalid strict plan root')
                 groups.setdefault(root, []).append(record)
-            except (ValueError, TypeError, KeyError):
+            except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
                 print('[queue] invalid strict cancellation report reference', flush=True)
         for root, items in groups.items():
             sync_strict_cancels(os.path.join(os.path.dirname(self.path), root), items, detail)
@@ -724,7 +741,7 @@ def main():
         for jid, kind, state, created, detail, text in rows:
             try:
                 source = json.loads(text)['data'].get('source', '?')
-            except (ValueError, KeyError, TypeError):
+            except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
                 source = '?'
             print('%s  %-8s %-11s %s  %s%s' %
                   (jid, kind, state, time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(created)),

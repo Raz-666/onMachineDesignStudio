@@ -13,6 +13,18 @@ markieren, bevor sie einzeln abgeglichen sind.
 Warnungen:** [Agentenübergabe 18.12.](AGENTEN-UEBERGABE-2026-12-18.md).
 [Prompt zum Kopieren](PROMPT-NAECHSTER-AGENT.md).
 
+## Ergänzung: beschädigte Queue-Einträge und Wiederaufnahme
+
+PR #69 enthält neben der FIFO-Absicherung einen zusammenhängenden Offline-Block
+für beschädigte gespeicherte Queue-Einträge: defekte fällige Einzelbelege bleiben
+mit ihren Eingängen erhalten und sichtbar, während gültige Folgeaufträge weiter
+bearbeitet werden können. Neustart, Abbruch und CLI-Inspektion wurden ebenfalls
+abgeglichen; eine kaputte Datenbank als Ganzes bleibt eine Grenze. 155 betroffene
+Tests und danach 56 PDF-/Queue-Tests bestanden. Der historische R275-Dokumenttest
+meldet weiter 13/15 statt grün. Details, Anzeige und Sicherungshinweise:
+[Automatische Fortsetzung](QUEUE-AUTOMATISCHE-FORTSETZUNG.md). Keine Änderung am
+Drucker; vollständige CI des neuen PR-Stands ausstehend.
+
 ## Ergänzung: Quellenintegrität nach PR #67
 
 Das historische Quellmanifest meldet an seinen ursprünglichen Pfaden weiter acht

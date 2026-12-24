@@ -10915,8 +10915,9 @@ def _genq_push():
     _genbusy_selfheal()
     with _JOB_STATE['lock']:
         waiting_retry = max(0,int(_JOB_STATE.get('durable_retry_waiting',0)))
+        invalid_ready = max(0,int(_JOB_STATE.get('durable_invalid_ready',0)))
         finishing = len(_JOB_STATE.get('durable_finalization_pending',{}))
-        n = len(_JOB_STATE['queue']) + waiting_retry + finishing
+        n = len(_JOB_STATE['queue']) + waiting_retry + finishing + invalid_ready
         labels = [re.sub(r'[^A-Za-z0-9 .:/+-]', '_', str(item[0]))[:36]
                   for item in _JOB_STATE['queue'][:8]]
         unplanned, unknown = _JOB_STATE.get('durable_unfed_parts',(0,0))
@@ -10924,6 +10925,8 @@ def _genq_push():
             # These are parts awaiting planning, not yet known plate jobs.
             text='Bricks: %d Teile planen' % unplanned if not unknown else 'Bricks: Teile planen%s' % (' + %d' % unplanned if unplanned else '')
             labels.insert(0,text[:36]);labels=labels[:8]
+        if invalid_ready:
+            labels.insert(0,'Defekte Auftraege: %d' % invalid_ready);labels=labels[:8]
         if waiting_retry and len(labels)<8:
             labels.append('Wiederholung: %d' % waiting_retry)
         if finishing and len(labels)<8:
@@ -37236,10 +37239,12 @@ def watch(directory, interval=5.0, once=False):
                 with _JOB_STATE['lock']:
                     _durable_seen.difference_update(_JOB_STATE.pop('durable_retry_forget',set()))
                     old_retry_waiting=_JOB_STATE.get('durable_retry_waiting',0)
+                    old_invalid=_JOB_STATE.get('durable_invalid_ready',0)
                     old_unfed=_JOB_STATE.get('durable_unfed_parts',(0,0))
                     _JOB_STATE['durable_retry_waiting']=journal.retry_waiting()
+                    _JOB_STATE['durable_invalid_ready']=journal.invalid_ready_count()
                     _JOB_STATE['durable_unfed_parts']=journal.unfed_parts()
-                    retry_count_changed=(old_retry_waiting != _JOB_STATE['durable_retry_waiting'] or old_unfed != _JOB_STATE['durable_unfed_parts'])
+                    retry_count_changed=(old_retry_waiting != _JOB_STATE['durable_retry_waiting'] or old_invalid != _JOB_STATE['durable_invalid_ready'] or old_unfed != _JOB_STATE['durable_unfed_parts'])
                 if retry_count_changed:_genq_push()
                 _durable_seen.intersection_update(row[0] for row in records)
                 for jid, kind, payload in records:

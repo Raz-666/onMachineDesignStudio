@@ -40,7 +40,7 @@ def normal_pending_count(db):
                 if (data.get('action') in ('strictfeed','practicalfeed') or
                     (data.get('action') in ('gcode','practical') and data.get('feed_chunk') is True)):
                     continue
-            except (ValueError,TypeError,KeyError,AttributeError):
+            except (ValueError,TypeError,KeyError,AttributeError,RecursionError):
                 pass
         count+=1
     return count
@@ -1262,7 +1262,7 @@ def sync_strict_states(root, records, state, reason):
         try:
             payload = json.loads(text)['data']
             groups.setdefault(payload['plan'], []).append((payload,jid,state,None,reason))
-        except (ValueError, TypeError, KeyError):
+        except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
             logging.exception('invalid strict plate report reference')
     for updates in groups.values():
         try: update_strict_reports(root, updates)
@@ -2138,7 +2138,7 @@ def sync_catalog_terminal(root, records, state, reason):
                 not re.fullmatch(r'[0-9a-f]{32}',str(jid))):
                 raise ValueError('invalid catalog terminal reference')
             groups.setdefault((folder,plan), []).append((ref,target))
-        except (ValueError, TypeError, KeyError):
+        except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
             logging.exception('invalid catalog terminal reference')
     for (folder, plan), updates in groups.items():
         path=os.path.join(root,folder,plan)
@@ -2214,7 +2214,7 @@ def sync_catalog_completed(root, records):
                 not re.fullmatch(r'[0-9a-f]{32}',str(jid)) or not 1<=quantity<=100000):
                 raise ValueError('invalid completed catalog record')
             groups.setdefault((folder,plan),[]).append((jid,ref.get('job_id'),quantity))
-        except (ValueError,TypeError,KeyError):
+        except (ValueError,TypeError,KeyError,AttributeError,RecursionError):
             logging.exception('invalid completed catalog record')
     for (folder,plan),items in groups.items():
         path=os.path.join(root,folder,plan)
