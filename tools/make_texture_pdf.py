@@ -939,7 +939,7 @@ def main():
     A(Spacer(1, 6*mm))
     A(Paragraph('Ende · R2-D2 Texturing · Stand %s' % _R2VER, S['end']))
 
-    doc = Doc(os.path.join(_here, 'TEXTURING.pdf'))
+    doc = Doc(os.path.join(_here, 'docs', 'handbuecher', 'TEXTURING.pdf'))
     doc.build(flow)
     # R246d: the message must not claim more than the pages hold. A
     # preset-less pattern is documented but carries no ready look - both

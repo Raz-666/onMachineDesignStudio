@@ -596,7 +596,7 @@ def build(path):
 
 
 if __name__ == '__main__':
-    out = os.path.join(REPO, 'CREATIVE_POSSIBILITIES.pdf')
+    out = os.path.join(REPO, 'docs', 'handbuecher', 'CREATIVE_POSSIBILITIES.pdf')
     build(out)
     raw = open(out, 'rb').read()
     pages = len(re.findall(rb'/Type\s*/Page[^s]', raw))

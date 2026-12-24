@@ -36,7 +36,7 @@ from reportlab.platypus import Paragraph
 from reportlab.lib.units import mm
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                   'KALIBRIERUNG.pdf')
+                   'docs', 'handbuecher', 'KALIBRIERUNG.pdf')
 TMP = '/tmp/r2pdf_cal'
 os.makedirs(TMP, exist_ok=True)
 

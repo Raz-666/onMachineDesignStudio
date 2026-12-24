@@ -555,7 +555,7 @@ def build(path):
 
 
 if __name__ == '__main__':
-    out = os.path.join(REPO, 'GENERATORS_TOOLS.pdf')
+    out = os.path.join(REPO, 'docs', 'handbuecher', 'GENERATORS_TOOLS.pdf')
     build(out)
     from reportlab.pdfgen import canvas  # noqa: F401  (page count via reader)
     import re as _re

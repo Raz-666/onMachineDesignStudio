@@ -82,7 +82,7 @@ def main():
     hardcoded_ver_re = re.compile(r'R2-202\d-\d\d-\d\d')
 
     for pdf_name, builder_name, min_pages, needles in specs:
-        pdf_p = os.path.join(REPO, pdf_name)
+        pdf_p = os.path.join(REPO, 'docs', 'handbuecher', pdf_name)
         bld_p = os.path.join(HERE, builder_name)
         src = open(bld_p, encoding='utf-8').read() if os.path.isfile(bld_p) else ''
 
@@ -121,7 +121,7 @@ def main():
         'BRICKS.pdf', 'LABELS.pdf', 'FRAMES.pdf', 'PLOTTER.pdf',
         'ANGLES.pdf', 'CABLETIES.pdf', 'GASKETS.pdf', 'GEOMETRY.pdf',
     )
-    missing_d3 = [fn for fn in all_13_d3 if not os.path.isfile(os.path.join(REPO, fn))]
+    missing_d3 = [fn for fn in all_13_d3 if not os.path.isfile(os.path.join(REPO, 'docs', 'handbuecher', fn))]
     check('All 13/13 individual D3 scientific generator PDFs exist in repo root',
           not missing_d3,
           'missing=%s' % missing_d3)

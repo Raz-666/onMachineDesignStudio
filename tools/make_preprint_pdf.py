@@ -28,7 +28,7 @@ from r2_pdf_kit import (Doc, H1, H2, H3, P, B, NUM, CODE, CAP, TBL, BOX, IMG,
                         FORMULA, SP, ladder_fig, bar_fig, S)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ZIEL = os.path.join(ROOT, 'PREPRINT_LIVETUNING.pdf')
+ZIEL = os.path.join(ROOT, 'docs', 'handbuecher', 'PREPRINT_LIVETUNING.pdf')
 PROBE = os.path.join(ROOT, 'tools', 'samples', 'statprobe_tagged.gcode')
 TMP = tempfile.mkdtemp(prefix='r2pdf_pp_')
 from r2_pdf_samples import make_statprobe_pair

@@ -34,7 +34,10 @@ def prepare(pairs, tmpdir, tick=None, allow_gcode=True, max_entries=512, embed_m
             with SegmentSpool(tmpdir) as segments:
                 draw_z=None
                 if is_obj:
-                    obj_segments(source,tick=tick,segments=segments,spool_dir=tmpdir); warnings=[]
+                    obj_warnings=set()
+                    obj_segments(source,tick=tick,segments=segments,spool_dir=tmpdir,
+                                 warnings=obj_warnings)
+                    warnings=sorted(obj_warnings)
                 else:
                     draw_z=plot_pen_height(source)
                     if draw_z is None:

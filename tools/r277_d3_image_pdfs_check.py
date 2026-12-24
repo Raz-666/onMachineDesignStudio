@@ -110,7 +110,7 @@ def main():
     hardcoded_ver_re = re.compile(r'R2-202\d-\d\d-\d\d')
 
     for pdf_name, builder_name, min_pages, needles in specs:
-        pdf_p = os.path.join(REPO, pdf_name)
+        pdf_p = os.path.join(REPO, 'docs', 'handbuecher', pdf_name)
         bld_p = os.path.join(HERE, builder_name)
         src = open(bld_p, encoding='utf-8').read() if os.path.isfile(bld_p) else ''
 

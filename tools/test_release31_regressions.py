@@ -221,7 +221,7 @@ class Release31Regressions(unittest.TestCase):
         self.assertIn('SET_FAN_HARD', rows)
         # Also inspect the shipped PDF's index, not just its Markdown source.
         from pypdf import PdfReader
-        pdf = '\n'.join(page.extract_text() or '' for page in PdfReader(ROOT / 'MANUAL.pdf').pages)
+        pdf = '\n'.join(page.extract_text() or '' for page in PdfReader(ROOT / 'docs' / 'handbuecher' / 'MANUAL.pdf').pages)
         index = pdf.split('25 · Complete macro index', 1)[1].split('26 ·', 1)[0]
         compact = ''.join(index.split())  # PDF line wraps may split macro names
         self.assertEqual([], sorted(name for name in makros() if name not in compact))

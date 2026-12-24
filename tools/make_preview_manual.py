@@ -28,4 +28,4 @@ for block in text.strip().split('\n\n'):
         story.append(Paragraph('Version: '+VERSION,body))
     elif t.startswith('## '):story.append(Paragraph(t[3:],head))
     else:story.append(Paragraph(t,body))
-SimpleDocTemplate(str(root/'VORSCHAU.pdf'),pagesize=A4,leftMargin=20*mm,rightMargin=20*mm,topMargin=18*mm,bottomMargin=18*mm,title='3D-Vorschauen – Bedienung').build(story)
+SimpleDocTemplate(str(root/'docs'/'handbuecher'/'VORSCHAU.pdf'),pagesize=A4,leftMargin=20*mm,rightMargin=20*mm,topMargin=18*mm,bottomMargin=18*mm,title='3D-Vorschauen – Bedienung').build(story)

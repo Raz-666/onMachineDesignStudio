@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def pdf_text(filename):
-    reader = PdfReader(ROOT / filename, strict=True)
+    reader = PdfReader(ROOT / 'docs' / 'handbuecher' / filename, strict=True)
     text = ' '.join(' '.join((page.extract_text() or '').split()) for page in reader.pages)
     return reader, text
 

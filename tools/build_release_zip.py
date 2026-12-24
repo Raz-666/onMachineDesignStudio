@@ -224,6 +224,14 @@ def build_zip(version,ref='HEAD',output_dir=None):
         if product_path(rel):modes[rel]=int(header.split()[0],8)
     selected=set(modes)
     if not selected:raise ValueError('No product files in committed reference')
+    # Product packages retain legacy root PDF paths for installed users, while
+    # the repository and canonical package copies live in docs/handbuecher.
+    pdf_prefix = 'docs/handbuecher/'
+    pdf_aliases = {rel: rel[len(pdf_prefix):] for rel in selected
+                   if rel.startswith(pdf_prefix) and '/' not in rel[len(pdf_prefix):]
+                   and rel.lower().endswith('.pdf')}
+    if set(pdf_aliases.values()) & selected:
+        raise ValueError('Root PDF collides with handbook compatibility alias')
     if 'tools/r2_audio_synth.py' in selected:
         audio_source=subprocess.check_output(['git','show',revision+':tools/r2_audio_synth.py'],cwd=REPO)
         if b'def render_named(' in audio_source and not {
@@ -305,11 +313,30 @@ def build_zip(version,ref='HEAD',output_dir=None):
                     if not entry.isfile():raise ValueError('Unsupported product file type: '+rel)
                     info=zipfile.ZipInfo(PREFIX+rel,(1980,1,1,0,0,0))
                     info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=modes[rel]<<16
-                    with archive.extractfile(entry) as stream,zf.open(info,'w') as target:
-                        while True:
-                            chunk=stream.read(1024*1024)
-                            if not chunk:break
-                            target.write(chunk)
+                    # Spool only duplicated PDFs; avoid reading arbitrary PDFs
+                    # or other large files fully into memory.
+                    with archive.extractfile(entry) as stream:
+                        if rel in pdf_aliases:
+                            with tempfile.TemporaryFile() as copy:
+                                with zf.open(info, 'w') as target:
+                                    while True:
+                                        chunk = stream.read(1024*1024)
+                                        if not chunk: break
+                                        target.write(chunk); copy.write(chunk)
+                                copy.seek(0)
+                                alias = zipfile.ZipInfo(PREFIX+pdf_aliases[rel], (1980,1,1,0,0,0))
+                                alias.compress_type=zipfile.ZIP_DEFLATED; alias.external_attr=modes[rel]<<16
+                                with zf.open(alias, 'w') as target:
+                                    while True:
+                                        chunk = copy.read(1024*1024)
+                                        if not chunk: break
+                                        target.write(chunk)
+                        else:
+                            with zf.open(info, 'w') as target:
+                                while True:
+                                    chunk=stream.read(1024*1024)
+                                    if not chunk:break
+                                    target.write(chunk)
                     seen.add(rel)
             if process.wait()!=0:raise ValueError('git archive failed')
         finally:

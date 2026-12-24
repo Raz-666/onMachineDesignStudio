@@ -350,19 +350,30 @@ def pen_segments(path, draw_z, tick=None, segments=None, arc_resolution=None):
 
 
 def obj_segments(path, max_segments=None, max_vertices=None, tick=None,
-                 segments=None, spool_dir=None):
+                 segments=None, spool_dir=None, warnings=None):
+    """Preview OBJ vertices/edges. Unknown directives must not look complete.
+
+    A caller passing a set receives a partial-preview warning. A caller unable
+    to report warnings must reject unsupported directives instead. Materials,
+    normals and texture coordinates do not alter the wireframe geometry.
+    """
     segments=[] if segments is None else segments
     with VertexSpool(spool_dir) as vertices, open(path, 'r', encoding='utf-8', errors='strict') as stream:
         for number,line in enumerate(stream, 1):
             if tick and number % 2048 == 0: tick()
             words=line.split('#',1)[0].split()
             if not words: continue
-            if words[0]=='v' and len(words)>=4:
+            if words[0]=='v':
+                # An optional homogeneous w, colour extension or malformed
+                # point cannot safely be interpreted as plain XYZ.
+                if len(words)!=4:raise ValueError('Nicht unterstützter OBJ-Punkt')
                 v=tuple(float(x) for x in words[1:4])
                 if not all(math.isfinite(x) for x in v):raise ValueError('Nicht endlicher OBJ-Punkt')
                 if max_vertices is not None and len(vertices)>=max_vertices:raise ValueError('OBJ-Punktgrenze')
                 vertices.append(v)
-            elif words[0] in ('f','l') and len(words)>=3:
+            elif words[0] in ('f','l'):
+                if len(words) < (4 if words[0]=='f' else 3):
+                    raise ValueError('Ungültige OBJ-Fläche oder Linie')
                 first=previous=None
                 for value in words[1:]:
                     i=int(value.split('/')[0]);i=i-1 if i>0 else len(vertices)+i
@@ -375,6 +386,10 @@ def obj_segments(path, max_segments=None, max_vertices=None, tick=None,
                 if words[0]=='f':
                     if max_segments is not None and len(segments)>=max_segments:raise ValueError('OBJ-Segmentgrenze')
                     segments.append((vertices[previous],vertices[first]))
+            elif words[0] not in ('vt','vn','o','g','s','usemtl','mtllib'):
+                if warnings is None:
+                    raise ValueError('Nicht unterstützte OBJ-Anweisung')
+                warnings.add('Nicht unterstützte OBJ-Anweisungen: Vorschau unvollständig')
     return segments
 
 

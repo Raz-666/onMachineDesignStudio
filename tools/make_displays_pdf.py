@@ -123,7 +123,7 @@ class Doc(BaseDocTemplate):
 
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                   'DISPLAYS_WEB_UI.pdf')
+                   'docs', 'handbuecher', 'DISPLAYS_WEB_UI.pdf')
 doc = Doc(OUT)
 flow = []
 A = flow.append

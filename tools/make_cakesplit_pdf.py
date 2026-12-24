@@ -542,7 +542,7 @@ def main():
     A(Paragraph('Ende · R2-D2 Cut &amp; Split · Stand .138 (R242)', S['end']))
 
     out = os.path.join(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__))), 'CUTSPLIT.pdf')
+        os.path.abspath(__file__))), 'docs', 'handbuecher', 'CUTSPLIT.pdf')
     Doc(out).build(flow)
     print('written %s (%d bytes)' % (out, os.path.getsize(out)))
 
