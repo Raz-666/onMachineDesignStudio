@@ -25,6 +25,11 @@ Merge nicht automatisch Teil von `main`.
 
 ## Stand und Nachweise
 
+- Der [Quellenintegritätsabgleich](QUELLENINTEGRITAET-ABGLEICH.md) identifiziert
+  historische Git-Fassungen für vier abweichende Quelldateien und eine der acht
+  am alten Pfad fehlenden Dateien. Sieben weitere wurden in der begrenzten Suche
+  nicht bytegleich gefunden. Die historischen Fassungen sind keine aktuelle
+  Produkt- oder Hardwarefreigabe; Konfigurationsinhalt vertraulich behandeln.
 - [PR #67](https://github.com/Raz-666/onMachineDesignStudio/pull/67) führt
   Handbuchordnung, Review-Bundle-Schutz, Warnungen für unvollständige OBJ-Vorschauen
   und den geprüften Updateweg zusammen. GitHub-Status und Head-CI vor einem Merge
