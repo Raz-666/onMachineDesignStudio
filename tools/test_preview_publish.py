@@ -29,6 +29,25 @@ class PreviewPublication(unittest.TestCase):
         pairs,notes=prepare([(str(self.src),str(self.root/'out.gcode'))],str(self.root))
         self.assertEqual(2,len(pairs));self.assertIn('partial',[note[0] for note in notes])
         self.assertEqual((235,145,30),Image.open(pairs[-1][0]).convert('RGB').getpixel((0,0)))
+    def test_obj_unsupported_geometry_is_visibly_partial_and_original_unchanged(self):
+        raw = b'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\ncurv 0 1 1 2 3\n'
+        self.src.write_bytes(raw)
+        target = str(self.root/'out.obj.gcode')
+        pairs, notes = prepare([(str(self.src), target)], str(self.root))
+        self.assertEqual(2, len(pairs))
+        self.assertIn('partial', [n[0] for n in notes])
+        self.assertIn('OBJ', ' '.join(n[2] for n in notes))
+        self.assertEqual((235,145,30), Image.open(pairs[-1][0]).convert('RGB').getpixel((0,0)))
+        self.assertEqual(raw, self.src.read_bytes())
+
+    def test_obj_unsupported_vertex_form_omits_preview(self):
+        raw = b'v 2 0 0 0.5\nv 1 0 0\nv 0 1 0\nf 1 2 3\n'
+        self.src.write_bytes(raw)
+        pairs, notes = prepare([(str(self.src), str(self.root/'out.obj.gcode'))], str(self.root))
+        self.assertEqual(1, len(pairs))
+        self.assertIn('omitted', [n[0] for n in notes])
+        self.assertEqual(raw, self.src.read_bytes())
+
     def test_output_collision_is_never_adopted(self):
         other=self.root/'other';other.write_bytes(b'user content')
         first=str(self.root/'out.gcode');pairs,notes=prepare([(str(self.src),first),(str(other),first+'.png.gcode')],str(self.root))

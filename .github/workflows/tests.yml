@@ -52,6 +52,7 @@ jobs:
           python3 tools/test_feature_modal_oracles.py
           python3 tools/test_generator_selection_safety.py
           python3 tools/test_preview_lifecycle.py
+          PYTHONPATH="tools${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest test_path_preview test_preview_publish
           python3 tools/test_watcher_status_probe.py
           python3 tools/test_live_priority_archive.py
           python3 tools/test_thermal_archive_block.py

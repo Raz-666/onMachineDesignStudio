@@ -17,6 +17,23 @@ class PathPreview(unittest.TestCase):
     def test_obj_faces_and_negative_indices(self):
         self.file.write_text('v 0 0 0\nv 1 0 0\nv 0 1 1\nf -3 -2 -1\n')
         seg=obj_segments(self.file);self.assertEqual(len(seg),3);self.assertTrue(render_png(seg,64).startswith(PNG))
+    def test_obj_unknown_geometry_requires_explicit_warning_receiver(self):
+        self.file.write_text('v 0 0 0\nv 1 0 0\nl 1 2\ncurv 0 1 1 2\n')
+        with self.assertRaisesRegex(ValueError, 'OBJ'):
+            obj_segments(self.file)
+        warnings=set()
+        segments=obj_segments(self.file,warnings=warnings)
+        self.assertEqual(1,len(segments));self.assertTrue(warnings)
+
+    def test_obj_metadata_remains_supported_and_malformed_geometry_fails(self):
+        self.file.write_text('o part\ng mesh\ns off\nvt 0 0\nvn 0 0 1\nv 0 0 0\nv 1 0 0\nl 1 2\n')
+        warnings=set(); self.assertEqual(1,len(obj_segments(self.file,warnings=warnings)))
+        self.assertFalse(warnings)
+        for line in ('v 0 0', 'v 1 2 3 0.5', 'f 1 2', 'l 1'):
+            with self.subTest(line=line):
+                self.file.write_text('v 0 0 0\nv 1 0 0\n'+line+'\n')
+                with self.assertRaises(ValueError):obj_segments(self.file,warnings=set())
+
     def test_helical_arc_uses_extruded_chords(self):
         self.file.write_text("G90\nM83\nG1 X10 Y0 Z0.2\nG3 X0 Y10 Z1.2 I-10 J0 E2\n")
         seg,w=gcode_segments(self.file,arc_resolution=1.0)
