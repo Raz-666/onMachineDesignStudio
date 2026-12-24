@@ -13,6 +13,17 @@ markieren, bevor sie einzeln abgeglichen sind.
 Warnungen:** [Agentenübergabe 18.12.](AGENTEN-UEBERGABE-2026-12-18.md).
 [Prompt zum Kopieren](PROMPT-NAECHSTER-AGENT.md).
 
+## Ergänzung: Quellenintegrität nach PR #67
+
+Das historische Quellmanifest meldet an seinen ursprünglichen Pfaden weiter acht
+fehlende und vier abweichende Dateien. Für alle vier Abweichungen ist die im
+Manifest bezeichnete Bytefassung in der Git-Historie nachgewiesen; eine der
+acht fehlenden Dateien wurde ebenfalls dort unter anderem Pfad bytegleich
+gefunden. Für die übrigen sieben fand die begrenzte Suche keinen Byte-Treffer.
+Kein Original wurde überschrieben und keine historische Anforderung automatisch
+wieder aktiviert. Belege, Suchumfang und verbleibende Arbeit:
+[Quellenintegrität und Herkunft](QUELLENINTEGRITAET-ABGLEICH.md).
+
 ## Stand und nächste Schritte (18.12.2026, UTC)
 
 **Freeze-Prüfung / gefundene Fehler:** Ein erster breiter CI-äquivalenter

@@ -96,32 +96,50 @@ beobachten; der früher gemeldete MCU-Abbruch ist noch nicht ursächlich geklär
 
 ## Update im Wartungsfenster
 
-Vorher Konfiguration, G-Code und das bisherige Paket sichern. Druck und Heizer
-beenden und alle Writer einschließlich Klipper und `r2-postproc` stoppen. Die
-Datei `klipper-e3-r2d2-UPDATE-R2-2026-12-12.110.zip` und ihre `.sha256`-Datei
-in `~/printer_data/config/` hochladen und den Prüfsummenwert mit dem separat
-übermittelten SHA-256 vergleichen. Für eine bestehende normale Paketinstallation:
+Die folgenden Angaben gelten ausschließlich für den veröffentlichten
+[Testkandidaten](https://raw.githubusercontent.com/Raz-666/onMachineDesignStudio/20caa68347f0d1c19a1e8522eda5d757dbdd29b0/releases/testkandidaten/ci-korrektur/klipper-e3-r2d2-UPDATE-R2-2026-12-12.110.zip)
+aus Quellcommit `b0c91a54e6803c1c11710722332ad4ce6a9ea61a`. Sein SHA-256 ist
+`51d522e4dfa41a21de1c6219b4cb923f928532f12badaaa8743268d3d35635c9`.
+Andere Pakete mit demselben Versionsnamen können andere Inhalte haben; dieser
+Kandidat enthält insbesondere die Änderungen nach seinem Quellcommit nicht.
+Das bereits veröffentlichte ZIP bleibt unverändert und kann eine ältere Fassung
+dieser Anleitung enthalten. Hash und Herkunft unabhängig prüfen; ein Hash
+allein beweist keine Herkunft.
 
+Ein Update ist eine gesonderte Nutzerentscheidung, **keine Aufforderung zur
+sofortigen Ausführung**. Vorher Druck und Heizer beenden, Konfiguration, G-Code
+und gesamtes Paket unabhängig sichern und alle Writer stoppen. Bei laufender
+Produktion kein Update. Der folgende Block ist ein Beispiel für eine bestehende
+normale Paketinstallation. Er setzt zusätzlich das Stoppen der genannten Dienste
+voraus, kann aber weder Druckerzustand noch alle anderen Writer feststellen.
+
+<!-- candidate-maintenance-example:start -->
 ```sh
-cd ~/printer_data/config
-sha256sum -c klipper-e3-r2d2-UPDATE-R2-2026-12-12.110.zip.sha256
-HASH=$(cut -d " " -f 1 klipper-e3-r2d2-UPDATE-R2-2026-12-12.110.zip.sha256)
+bash -euo pipefail <<'R2_MAINTENANCE'
+cd "$HOME/printer_data/config"
+ZIP='klipper-e3-r2d2-UPDATE-R2-2026-12-12.110.zip'
+EXPECTED_HASH='51d522e4dfa41a21de1c6219b4cb923f928532f12badaaa8743268d3d35635c9'
+printf '%s  %s\n' "$EXPECTED_HASH" "$ZIP" | sha256sum -c -
 sudo systemctl stop r2-postproc klipper
-unzip -p klipper-e3-r2d2-UPDATE-R2-2026-12-12.110.zip klipper-e3-r2d2/tools/r2_safe_update.py > /tmp/r2-safe-update.py
-python3 /tmp/r2-safe-update.py klipper-e3-r2d2-UPDATE-R2-2026-12-12.110.zip --sha256 "$HASH" --version R2-2026-12-12.110 --package-dir "$HOME/printer_data/config/klipper-e3-r2d2" --confirm-printer-and-writers-stopped
-python3 "$HOME/printer_data/config/klipper-e3-r2d2/tools/r2_install_sd_guard.py"
-bash "$HOME/printer_data/config/klipper-e3-r2d2/tools/setup_practical.sh"
-sudo systemctl start klipper r2-postproc
+tmpdir=$(mktemp -d)
+trap 'rm -rf -- "$tmpdir"' EXIT
+unzip -p "$ZIP" klipper-e3-r2d2/tools/r2_safe_update.py > "$tmpdir/r2-safe-update.py"
+python3 "$tmpdir/r2-safe-update.py" "$ZIP" --sha256 "$EXPECTED_HASH" --version R2-2026-12-12.110 --package-dir "$HOME/printer_data/config/klipper-e3-r2d2" --confirm-printer-and-writers-stopped
+printf '%s\n' 'Paket getauscht; Dienste bleiben gestoppt. Wiederherstellungspfad aufbewahren und weitere Schritte gesondert prüfen.'
+R2_MAINTENANCE
 ```
+<!-- candidate-maintenance-example:end -->
 
-Die Schritte einzeln ausführen: Prüfsumme erst mit dem separat übermittelten
-Wert vergleichen. Nur bei erfolgreichem Update **und**
-erfolgreichem Installieren beider Klipper-Erweiterungen die Dienste wieder
-starten. Der Updater gibt den Pfad des gesicherten vorherigen Pakets aus;
-dieses Verzeichnis behalten. Der Updater verweigert Git-Checkouts, Paketbäume
-mit Symlinks und abweichende Paketpfade, statt sie umzuschreiben. In diesem
-Fall nicht mit Gewalt überschreiben. Ein Hash prüft Identität der Bytes,
-beweist aber für sich allein nicht deren Herkunft.
+Der Block bricht beim ersten fehlgeschlagenen Schritt ab und startet die Dienste
+**nicht**. Ein Fehler nach dem Paketwechsel kann dennoch Änderungen hinterlassen;
+den ausgegebenen Wiederherstellungspfad aufbewahren. Der Updatehelfer versucht
+nach dem Tausch die SD-Guard-Installation; bei deren Fehler nicht neu starten.
+Das optionale `tools/setup_practical.sh` verändert das System und gehört nicht
+zu diesem Prüfblock. Konfiguration, Erweiterungen und Maschinenzustand vor
+jedem späteren, gesondert entschiedenen Dienststart prüfen. Git-Checkouts,
+Paketbäume mit Symlinks und abweichende Paketpfade werden verweigert; nicht mit
+Gewalt überschreiben. Grenzen und Wiederherstellung des aktuellen Updatewegs:
+[`docs/UPDATE-TRANSAKTION.md`](docs/UPDATE-TRANSAKTION.md).
 
 Offline geprüft wurden u. a. Queue-Neustart, Bildrevisionen, Plotter, Auswahl
 und Update-Transaktion. Das ersetzt nicht den Test des konkreten Druckers.

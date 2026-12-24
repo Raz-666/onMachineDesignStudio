@@ -100,6 +100,7 @@ jobs:
           python3 tools/test_release34_integrations.py
           python3 tools/test_release35_geometry.py
           python3 tools/test_release36_names.py
+          PYTHONPATH="tools${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest test_output_group test_durable_output test_chain_names
           python3 tools/test_release37_console.py
           python3 tools/test_release45_audit.py
           python3 tools/test_release46_tools.py

@@ -57,6 +57,26 @@ class DurableOutput(unittest.TestCase):
             self.assertEqual('competitor',y.read_text());self.assertFalse(x.exists())
             self.assertEqual(paths,output.recover(str(root),'b'*32))
 
+    def test_long_group_collisions_keep_preview_next_to_owner_and_replay(self):
+        from r2_output_names import insert_marker, b_suffix
+        from r2_path_preview import render_png
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);a=root/'a.tmp';p=root/'p.tmp'
+            a.write_text('G90\nG1 X1\n')
+            p.write_bytes(render_png([((0,0,0),(1,1,1))]))
+            source='Long-'+''.join('T%d-' % i for i in range(1,100))+'Shape.gcode'
+            name=insert_marker(source,'T15')+'.gcode'; original_name=name
+            for i in range(24):
+                (root/name).write_text('existing %d' % i)
+                name=b_suffix(name)
+            paths=output.publish(str(root),'a'*32,[(str(a),str(root/original_name)),
+                (str(p),str(root/(original_name+'.png.gcode')))])
+            self.assertEqual(paths[0]+'.png.gcode',paths[1])
+            self.assertTrue(all(len(Path(x).name.encode())<=255 for x in paths))
+            self.assertEqual('G90\nG1 X1\n',Path(paths[0]).read_text())
+            self.assertEqual(paths,output.recover(str(root),'a'*32))
+            self.assertEqual('existing 0',(root/original_name).read_text())
+
     def test_tampered_spool_is_not_published(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);a=root/'a.tmp';a.write_text('one')

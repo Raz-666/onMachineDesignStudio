@@ -276,14 +276,24 @@ def _range_marker(parameters):
 
 
 def b_suffix(name):
-    """Append one big B to the NEWEST marker (collision escape)."""
+    """Append B to the newest marker, compacting old history when needed.
+
+    Keep the same budget as generated names so the filename still leaves room
+    for preview siblings. Very long newest markers cannot always coexist with
+    a history digest: refuse rather than silently dropping the newest operation.
+    """
     stem = name[:-6] if name.lower().endswith('.gcode') else name
     base, tags = split_stem(stem)
     if tags:
         tags[0] = tags[0] + 'B'
     else:
         base = base + 'B'
-    return '-'.join([base] + tags) + '.gcode'
+    result = compact_stem('-'.join([base] + tags))
+    if tags:
+        _, kept = split_stem(result)
+        if not kept or kept[0] != tags[0]:
+            raise ValueError('collision name cannot preserve newest marker within filename budget')
+    return result + '.gcode'
 
 
 class Output:

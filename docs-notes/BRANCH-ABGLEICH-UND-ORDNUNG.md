@@ -49,15 +49,29 @@ Die hier aufgeführten Zweige können sich inzwischen geändert haben.
 - `a76fd08862061c00138d7b1c2e052b595cf751d8` stellt Teile der historischen
   R266.3-/R267-Details wieder her. Der aktuelle Arbeitsstand enthält diese
   Detailblöcke bereits, jedoch noch eine ältere offene PR-Aussage.
-- **Widerspruch nicht blind übernehmen:** Der abweichende Zweig bezeichnet
-  PR #20 als V5-Merge. GitHub bestätigt zwar den Merge von PR #20 mit Commit
-  `1ef51283140b407d4d759ccffbe36300628fbf2e`, dessen Titel und Beschreibung
-  betreffen aber Kreativ-PDF, Handoff und STL-Recherche – nicht den dort
-  behaupteten V5-Release-PR. Historische V5-Beschreibungen existieren im
-  aktuellen `README.md` und `docs/RELEASE_R2-2026-11-19.1_REPORT.md`;
-  korrekte Release-/PR-Zuordnung, ZIP und Feldabnahme sind separat zu prüfen.
-  Keine rückwirkende Behauptung, J8 sei insgesamt abgenommen. Beide Commits
-  sind über ihre Hashes nachvollziehbar; der vollständige Abgleich ist offen.
+- **Korrektur nach genauer Git-Prüfung:** Die frühere Skepsis allein wegen
+  PR-Titel und -Beschreibung war falsch. Die tatsächliche Commitliste von
+  [PR #20](https://github.com/Raz-666/onMachineDesignStudio/pull/20) enthält
+  den V5-Releasecommit `f7f914dc343dbe04876f41c168469bca472ff78c`. Dieser ist
+  Vorfahr des zweiten Elternteils `0ffc9538ab7cea2f9fe31bb695ba46ec709d9e06`
+  des Merge-Commits `1ef51283140b407d4d759ccffbe36300628fbf2e`, nicht des
+  ersten Elternteils. Der V5-Quellstand wurde somit über PR #20 übernommen.
+  Das ist keine Aussage zur Vollabnahme von J8, zur Druckerfreigabe oder zur
+  Übernahme der zwei späteren, weiterhin ausschließlich im alten Branch
+  erreichbaren Aufgabenlisten-Commits.
+- Die dortige Behauptung eines finalen V5-ZIPs nennt nur den gekürzten Hash
+  `fb84d321…6390`; sie ist nicht ausreichend zur Identifikation. In 179
+  untersuchten getrackten ZIPs fand sich kein `macros/01_state.cfg` mit dem
+  exakten V5-Versionsmarker. Anders strukturierte, verschachtelte oder externe
+  Archive wurden damit nicht ausgeschlossen. Historische Details bleiben
+  erhalten; kein Branch wird deswegen gelöscht.
+- Ein begrenzter statischer Abgleich der alten Detailblöcke findet die sechs
+  Muster HEARTS, GOLF, BASKETBALL, RAUFASER, ROOFTILES und CROCHET weiterhin
+  sowohl in `tools/r2_texture.py` als auch in den Makro-Codes; diese enthalten
+  inzwischen 113 Einträge statt der historischen 55. Die Einstiegspunkte
+  `make_stencil` und `_stencil_bridges267` sind in `tools/r2_postproc.py`
+  vorhanden. Das ist weder ein vollständiger Verhaltensvergleich aller J8/J9-
+  Anforderungen noch ein Nachweis von Auswahlbarkeit, Druck oder Passung.
 
 ### Unverbundener Codespace-Zweig
 

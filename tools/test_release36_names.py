@@ -162,6 +162,48 @@ class PublicationTests(unittest.TestCase):
             self.assertEqual(a.read_bytes(),b'ORIGINAL');self.assertTrue(b.is_dir());self.assertTrue(c.is_symlink())
             self.assertFalse(Path(d,'missing').exists())
 
+    def test_long_history_many_collisions_remains_bounded_and_no_clobber(self):
+        with tempfile.TemporaryDirectory() as d:
+            source='Long-'+''.join('T%d-' % i for i in range(1,100))+'Shape.gcode'
+            name=names.insert_marker(source,'T15')+'.gcode'
+            self.assertGreater(len(name.encode()),230)
+            paths=[]
+            for i in range(60):
+                with names.Output(d,name) as job:
+                    Path(job.path).write_text('result %d' % i)
+                    paths.append(Path(job.publish()))
+            self.assertEqual(60,len(set(paths)))
+            self.assertTrue(all(len(p.name.encode())<=240 for p in paths))
+            self.assertEqual(['result %d' % i for i in range(60)], [p.read_text() for p in paths])
+            self.assertTrue(all(names.split_stem(p.name)[1][0].startswith('T15') for p in paths))
+            self.assertFalse(list(Path(d).glob('.r2pending-*')))
+
+    def test_long_collision_names_are_safe_under_concurrent_publishers(self):
+        with tempfile.TemporaryDirectory() as d:
+            source='Long-'+''.join('T%d-' % i for i in range(1,100))+'Shape.gcode'
+            name=names.insert_marker(source,'T15')+'.gcode'
+            def publish(i):
+                with names.Output(d,name) as job:
+                    Path(job.path).write_text(str(i))
+                    return Path(job.publish())
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                paths=list(pool.map(publish,range(32)))
+            self.assertEqual(32,len(set(paths)))
+            self.assertEqual(set(map(str,range(32))),{p.read_text() for p in paths})
+            self.assertTrue(all(len(p.name.encode())<=240 for p in paths))
+            self.assertFalse(list(Path(d).glob('.r2pending-*')))
+
+    def test_collision_rejects_unrepresentable_newest_marker_without_data_loss(self):
+        with tempfile.TemporaryDirectory() as d:
+            name='Part-Tex'+'A'*229+'.gcode'
+            original=Path(d)/name;original.write_text('existing')
+            with self.assertRaisesRegex(ValueError,'preserve newest marker'):
+                with names.Output(d,name) as job:
+                    Path(job.path).write_text('new')
+                    job.publish()
+            self.assertEqual('existing',original.read_text())
+            self.assertEqual([original],list(Path(d).iterdir()))
+
     def test_unsupported_filesystem_fails_closed(self):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaises(OSError):
