@@ -119,3 +119,21 @@ nicht pauschal abgedeckt, ebenso keine beliebigen blockierenden Dateisysteme.
 Der vollständige GitHub-CI-Lauf 51662259691 für den vorherigen PR-Head
 `f518f443` war erfolgreich; für den ergänzten Stand ist ein neuer vollständiger
 Lauf erforderlich. Keine Geräteänderung oder Hardwareprüfung.
+
+### Ergänzung: Wiederanlauf-Zeiger und Vorschau-Spool
+
+Auch die Wiederherstellung des aktuellen Katalogzeigers konnte bei einer FIFO
+anstelle des Zeigers warten; beim Kollisionswechsel einer dauerhaften Gruppe
+konnte dies nach Austausch der privaten Vorschau-Spooldatei geschehen. Beide
+Fälle wurden mit zeitbegrenzten echten FIFOs vor der Korrektur reproduziert.
+Die Öffnung erfolgt jetzt nichtblockierend mit Prüfung der geöffneten regulären
+Datei und ihrer Revision. Ein Test ersetzt den Zeiger während des Lesens und
+prüft, dass er erhalten bleibt. Normale Wiederherstellung, Kollisionen,
+Gruppen, Queue und Seitenanzeige bestanden zusammen 93 Tests; nach Ergänzung
+des Zeiger-Renntests bestanden weitere 48 gezielte Tests. Die Tests sind in
+CI ausgewählt.
+
+Die Prüfung macht den gesamten Lese-/Schreibablauf nicht atomar: insbesondere
+kann ein unkooperativer Fremdprozess einen Zeiger nach seiner Prüfung und vor
+`os.replace` austauschen. Für Dateisystemhänger, alle übrigen Lesewege und
+Hardwareverhalten wird keine pauschale Garantie behauptet.

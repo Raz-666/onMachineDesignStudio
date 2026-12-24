@@ -184,7 +184,16 @@ def _next_group_targets(root, rows):
         is_sidecar = False
         if owner in targets:
             spool = os.path.join(root, row['spool'])
-            with open(spool,'rb') as stream: head=stream.read(33 + len(png_marker()))
+            fd=os.open(spool,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
+            with os.fdopen(fd,'rb') as stream:
+                before=os.fstat(stream.fileno())
+                if not stat.S_ISREG(before.st_mode):raise ValueError('unsafe output spool file')
+                head=stream.read(33 + len(png_marker()))
+                after=os.fstat(stream.fileno())
+                identity=lambda st:(st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns)
+                if (identity(before)!=identity(after) or
+                        identity(os.stat(spool,follow_symlinks=False))!=identity(before)):
+                    raise ValueError('output spool changed while reading preview marker')
             is_sidecar = head.startswith(PNG_SIGNATURE) and head[12:16] == b'IHDR' and head[33:] == png_marker()
         row['target'] = bump(owner) + '.png.gcode' if is_sidecar else bump(target)
     if len({row['target'] for row in rows}) != len(rows):

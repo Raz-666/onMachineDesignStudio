@@ -111,6 +111,27 @@ class CatalogHistoryRecovery(unittest.TestCase):
             history=[0,False,0];pp._catalog_history_tick(db,state,history,now=400)
             self.assertFalse(pointer.exists())
 
+class CatalogPointerRace(unittest.TestCase):
+    def test_pointer_replaced_during_read_is_preserved(self):
+        import os
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as data:
+            root=Path(data)/'gcodes';plan=root/'Bricks'/('Teileplan-'+'a'*32)
+            plan.mkdir(parents=True);(plan/'manifest.json').write_text('{}')
+            db=DurableQueue(data);self.addCleanup(db.close)
+            db._catalog_history_latest=(10,10,'gcodes/Bricks/'+plan.name+'/manifest.json')
+            pointer=Path(data)/'.r2-catalog-current.json'
+            pointer.write_text(json.dumps({'root':'gcodes','plan':'Bricks/Teileplan-'+'b'*32+'/manifest.json'}))
+            replacement=Path(data)/'replacement';replacement.write_text('user selection')
+            real_stat=os.stat;replaced=[]
+            def swap(path,*args,**kwargs):
+                if str(path)==str(pointer) and kwargs.get('follow_symlinks') is False and not replaced:
+                    replaced.append(True);os.replace(replacement,pointer)
+                return real_stat(path,*args,**kwargs)
+            with patch('r2_durable_queue.os.stat',side_effect=swap):
+                self.assertFalse(db.reconcile_catalog_pointer())
+            self.assertTrue(replaced);self.assertEqual('user selection',pointer.read_text())
+
 class BotanicalPointerRecovery(unittest.TestCase):
     def test_completed_botanical_plan_restores_current_pointer(self):
         import r2_postproc as pp

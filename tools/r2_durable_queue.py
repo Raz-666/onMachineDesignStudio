@@ -505,9 +505,16 @@ class DurableQueue:
         if os.path.islink(pointer):return False
         if os.path.exists(pointer):
             try:
-                with open(pointer,encoding='utf8') as stream:
+                fd=os.open(pointer,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
+                with os.fdopen(fd,'rb') as stream:
+                    before=os.fstat(stream.fileno())
+                    if not stat.S_ISREG(before.st_mode) or before.st_size>4096:return False
                     raw=stream.read(4097)
-                if len(raw)>4096:return False
+                    after=os.fstat(stream.fileno())
+                    identity=lambda st:(st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns)
+                    if (len(raw)!=before.st_size or identity(before)!=identity(after) or
+                            identity(os.stat(pointer,follow_symlinks=False))!=identity(before)):
+                        return False
                 current=json.loads(raw)
                 if current.get('root')!=root or not re.fullmatch(pattern,str(current.get('plan',''))):return False
                 old=root+os.sep+current['plan'].replace('/',os.sep)

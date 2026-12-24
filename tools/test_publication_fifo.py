@@ -51,6 +51,16 @@ else: raise AssertionError('FIFO receipt accepted')
 assert not (root/'A-Shape.gcode').exists()
 ''')
 
+    def test_fifo_preview_spool_does_not_block_collision_recovery(self):
+        self.run_case('''
+spool=root/'0001.dat'; os.mkfifo(spool)
+rows=[{'target':'Part-Shape.gcode','spool':'0000.dat'},
+      {'target':'Part-Shape.gcode.png.gcode','spool':'0001.dat'}]
+try: output._next_group_targets(directory,rows)
+except ValueError: pass
+else: raise AssertionError('FIFO preview spool accepted')
+''')
+
     def test_fifo_queue_snapshot_and_frame_list_are_rejected(self):
         for which in ('snapshot', 'frame'):
             with self.subTest(which=which):
@@ -110,6 +120,20 @@ try: action()
 except ValueError: pass
 else: raise AssertionError('FIFO accepted')
 ''' % which)
+
+    def test_fifo_catalog_pointer_does_not_block_restart_reconciliation(self):
+        self.run_case('''
+from r2_durable_queue import DurableQueue
+gcodes=root/'gcodes'; folder=gcodes/'Bricks'/('Teileplan-'+jid)
+folder.mkdir(parents=True); (folder/'manifest.json').write_text('{}')
+queue=DurableQueue(directory)
+queue._catalog_history_latest=(1,1,'gcodes/Bricks/Teileplan-'+jid+'/manifest.json')
+pointer=root/'.r2-catalog-current.json'; os.mkfifo(pointer)
+try:
+    assert queue.reconcile_catalog_pointer() is False
+    assert pointer.exists() and not pointer.is_file()
+finally: queue.close()
+''')
 
     def test_fifo_catalog_sources_and_saved_baskets_are_rejected(self):
         for which in ('source', 'saved'):
